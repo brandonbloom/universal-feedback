@@ -70,6 +70,17 @@ class Contract(TestCase):
             for url in parser.links:
                 self.assertTrue((page.parent / url).is_file(), (page, url))
 
+    def test_review_materials(self):
+        site = Path("dist")
+        self.assertIn('href="vision.html"', (site / "start.html").read_text())
+        self.assertIn('id="vision"', (site / "handbook.html").read_text())
+        private = [Path(name) for name in ("ADOPTION.md", "HANDOFF.md")]
+        for source in private:
+            self.assertFalse((site / source.name).exists())
+            title = source.read_text().splitlines()[0].removeprefix("# ")
+            for page in site.glob("*.html"):
+                self.assertNotIn(title, page.read_text(), page)
+
     def test_cli_round_trip(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "one.ufb"

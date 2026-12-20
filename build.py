@@ -13,6 +13,7 @@ from ufb.model import SDK, VERSION
 out = Path("dist")
 out.mkdir(exist_ok=True)
 sections = {
+    "vision": "Vision",
     "start": "Get started",
     "model": "Terms & model",
     "bundle": "Bundle format",

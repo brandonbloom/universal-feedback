@@ -7,6 +7,7 @@ from pathlib import Path
 root = Path("dist")
 pages = [
     "review",
+    "vision",
     "start",
     "model",
     "bundle",

@@ -6,6 +6,8 @@ An unstable, local-first reference implementation for capturing and delivering f
 
 **Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** No API stability, compatibility, publication or licensing commitment has been made.
 
+**Continuing this project?** Start with the [project handoff and next-pass plan](HANDOFF.md), [product vision](docs/vision.md) and [operator adoption plan](ADOPTION.md). The handoff and adoption plan are private. The website and offline handbook include the general vision.
+
 ## Start here
 
 Python 3.12, Graphviz (dot), and a modern browser are needed for the demo build. With the prebuilt dist directory, install requirements.txt and run the serve command directly.

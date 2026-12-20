@@ -1,6 +1,6 @@
 # First design review
 
-Everything in this draft may change. Review the smallest end-to-end interaction before choosing names or freezing schemas.
+Read the [product vision](vision.html) first. The name is settled for this pass. The wire format, SDKs and implementation choices remain open to revision.
 
 ## Walkthrough
 

@@ -1,4 +1,6 @@
-# Feedback is a gift
+# Get started
+
+Read the [vision](vision.html) for the intended experience and the [design review](review.html) for current limitations.
 
 Someone noticing a small problem has already done useful work. Let them send one sentence or one screenshot. The receiving team can work out where it belongs.
 
