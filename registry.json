@@ -1,0 +1,83 @@
+[
+  {
+    "name": "Web SDK",
+    "kind": "SDK",
+    "stack": "JavaScript \u00b7 browser",
+    "entry": "web/client.js",
+    "use": "Compose a manifest with reviewed files, submit, resume, query and append.",
+    "data": "Caller-supplied fields and files",
+    "guide": "start"
+  },
+  {
+    "name": "Web composer",
+    "kind": "UI",
+    "stack": "Plain HTML \u00b7 JavaScript",
+    "entry": "web/embed.js",
+    "use": "Lazy-load a dialog with capture, preview, removal and offline ZIP export.",
+    "data": "Selected context, attachments and note",
+    "guide": "start"
+  },
+  {
+    "name": "Web collectors",
+    "kind": "Collector",
+    "stack": "JavaScript \u00b7 browser",
+    "entry": "web/collect.js",
+    "use": "Collect a screenshot, bounded event list or a marked page outline on request.",
+    "data": "Chosen screen, event names or opted-in text",
+    "guide": "privacy"
+  },
+  {
+    "name": "Swift SDK",
+    "kind": "SDK",
+    "stack": "Swift \u00b7 iOS \u00b7 macOS \u00b7 Linux",
+    "entry": "swift",
+    "use": "Compose, transmit and track reports with injectable transport.",
+    "data": "Caller-supplied fields and files",
+    "guide": "clients"
+  },
+  {
+    "name": "UFB command line",
+    "kind": "Producer",
+    "stack": "Python \u00b7 CLI",
+    "entry": "ufb/__main__.py",
+    "use": "Create, validate, screen and send portable bundles.",
+    "data": "Arguments and explicitly selected local files",
+    "guide": "start"
+  },
+  {
+    "name": "MCP server",
+    "kind": "Producer",
+    "stack": "Python \u00b7 stdio",
+    "entry": "ufb/agent.py",
+    "use": "Prepare a draft for review, deliver it separately and read a submission.",
+    "data": "Draft text, application and report ID",
+    "guide": "clients"
+  },
+  {
+    "name": "Reference receiver",
+    "kind": "Receiver",
+    "stack": "Python \u00b7 HTTP",
+    "entry": "ufb/server.py",
+    "use": "Accept submissions and serve one local inbox.",
+    "data": "Full submitted contents",
+    "guide": "delivery"
+  },
+  {
+    "name": "SQLite store",
+    "kind": "Adapter",
+    "stack": "SQLite \u00b7 Python",
+    "entry": "ufb/store.py",
+    "use": "Persist notes, chunks, receipts and excision records.",
+    "data": "Full submitted contents and a restricted projection",
+    "guide": "privacy"
+  },
+  {
+    "name": "Browser extension",
+    "kind": "Producer",
+    "stack": "Chromium \u00b7 Manifest V3",
+    "entry": "extension",
+    "use": "Export a bundle from a tab without modifying the site.",
+    "data": "Note and optional visible-tab screenshot",
+    "guide": "clients"
+  }
+]

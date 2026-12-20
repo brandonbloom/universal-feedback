@@ -1,0 +1,64 @@
+"""Render an offline review copy from the same generated documentation."""
+
+import base64
+import re
+from pathlib import Path
+
+root = Path("dist")
+pages = [
+    "review",
+    "start",
+    "model",
+    "bundle",
+    "delivery",
+    "clients",
+    "privacy",
+    "registry",
+    "prior",
+]
+
+
+def local_url(match):
+    path = match[1]
+    if path.endswith(".html"):
+        return 'href="#' + path[:-5] + '"'
+    if path.endswith(".json"):
+        data = base64.b64encode((root / path).read_bytes()).decode()
+        return (
+            f'download="{Path(path).name}" href="data:application/json;base64,{data}"'
+        )
+    return match[0]
+
+
+def chapter(slug):
+    html = (
+        (root / (slug + ".html"))
+        .read_text()
+        .split('<div class="copy">', 1)[1]
+        .split("</div></div></main>", 1)[0]
+    )
+    html = re.sub(
+        r'<input type="search".*?</small>|<script.*?</script>',
+        "",
+        html,
+        flags=re.DOTALL,
+    )
+    html = re.sub(r'href="([^"]+)"', local_url, html)
+    diagram = base64.b64encode((root / "model.svg").read_bytes()).decode()
+    html = html.replace('src="model.svg"', f'src="data:image/svg+xml;base64,{diagram}"')
+    return f'<section id="{slug}" class="copy">{html}<p><a href="#top">Back to contents ↑</a></p></section>'
+
+
+content = "".join(chapter(page) for page in pages)
+links = " ".join(f'<a href="#{page}">{page.title()}</a>' for page in pages)
+css = (root / "style.css").read_text()
+(
+    root / "handbook.html"
+).write_text(f"""<!doctype html><html lang="en"><head><title>UFB · Review handbook</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>{css}
+.wrap{{max-width:880px}}section{{padding:40px 0;border-top:1px solid var(--rule)}}
+@media print{{section{{break-before:page}}tr,pre{{break-inside:avoid}}pre{{white-space:pre-wrap}}}}
+</style></head><body><main id="top" class="wrap"><nav>{links}</nav>
+<h1>Universal Feedback</h1><p class="lead">First review · Offline handbook</p>
+<p id="demo">The interactive demo is included in the project download. Follow the <a href="#start">local setup</a> to run it.</p>
+{content}</main></body></html>""")

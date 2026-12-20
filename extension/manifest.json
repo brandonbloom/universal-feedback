@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "UFB · Save feedback",
+  "description": "Save a local feedback bundle for the current tab. No automatic submission.",
+  "version": "0.1.0",
+  "permissions": ["activeTab"],
+  "action": {"default_popup": "popup.html", "default_title": "Save feedback"}
+}

@@ -1,0 +1,84 @@
+"""Guard the published boundary and examples from accidental drift."""
+
+import json
+import subprocess
+import sys
+import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
+from unittest import TestCase
+
+from ufb.model import SDK, VERSION, Manifest
+from ufb.routes import ROUTES
+
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if (
+                name in ("src", "href")
+                and "://" not in value
+                and not value.startswith(("data:", "#"))
+            ):
+                self.links.append(value.split("#")[0])
+
+
+class Contract(TestCase):
+    def test_regenerate(self):
+        paths = [
+            "spec/openapi.json",
+            "spec/manifest.schema.json",
+            "ufb/routes.py",
+            "swift/Sources/UFB/Routes.swift",
+            "web/routes.js",
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            for path in paths:
+                Path(temp, path).parent.mkdir(exist_ok=True, parents=True)
+            subprocess.run(
+                [sys.executable, str(Path("contract.py").absolute())],
+                cwd=temp,
+                check=True,
+            )
+            for path in paths:
+                self.assertEqual(
+                    Path(path).read_bytes(), Path(temp, path).read_bytes(), path
+                )
+
+    def test_versions(self):
+        self.assertEqual(
+            json.loads(Path("web/package.json").read_text())["version"], SDK
+        )
+        self.assertEqual(
+            json.loads(Path("extension/manifest.json").read_text())["version"], SDK
+        )
+        for path in Path("examples").glob("*.json"):
+            self.assertEqual(
+                Manifest.model_validate_json(path.read_bytes()).ufb, VERSION
+            )
+        self.assertIn("submit", ROUTES)
+
+    def test_site(self):
+        self.assertTrue(Path("dist/index.html").exists(), "Run python build.py first")
+        for page in Path("dist").glob("*.html"):
+            parser = Links()
+            parser.feed(page.read_text())
+            for url in parser.links:
+                self.assertTrue((page.parent / url).is_file(), (page, url))
+
+    def test_cli_round_trip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "one.ufb"
+            cmd = [sys.executable, "-m", "ufb"]
+            subprocess.run(
+                cmd
+                + ["pack", path, "--message", "Test", "--file", "examples/note.json"],
+                check=True,
+            )
+            data = json.loads(subprocess.check_output(cmd + ["inspect", path]))
+            self.assertEqual(data["message"], "Test")
+            self.assertEqual(len(data["artifacts"]), 1)

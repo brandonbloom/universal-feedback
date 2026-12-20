@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+__pycache__/
+.venv/
+*.db*
+*.ufb
+node_modules/
+.DS_Store
+dist/
+extension-build/
+.ruff_cache/

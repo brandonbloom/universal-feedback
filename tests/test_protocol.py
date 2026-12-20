@@ -1,0 +1,116 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from uuid import uuid4
+from zipfile import ZipFile
+
+import jsonschema
+from fastapi.testclient import TestClient
+
+from ufb.archive import compose, pack, unpack
+from ufb.privacy import machine_view
+from ufb.server import create
+from ufb.store import SQLiteStore
+
+
+class Protocol(TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.db = self.root / "inbox.db"
+        self.server = TestClient(create(SQLiteStore(self.db)))
+        sample = self.root / "file.txt"
+        sample.write_text("abcdef")
+        self.manifest, self.data = compose("note", [sample])
+        self.payload = self.manifest.model_dump(mode="json")
+        self.path = "/ufb/submissions"
+        self.read = self.path + "/" + self.payload["id"]
+        self.part = self.read + "/artifacts/" + str(self.manifest.artifacts[0].id)
+
+    def send(self):
+        return self.server.post(self.path, json=self.payload)
+
+    def upload(self, data, offset=0):
+        return self.server.put(
+            self.part,
+            params={"offset": offset},
+            content=data,
+            headers={"content-type": "application/octet-stream"},
+        )
+
+    def test_schema_and_invalid(self):
+        schema = json.loads(Path("spec/manifest.schema.json").read_text())
+        jsonschema.validate(self.payload, schema)
+        for path in Path("examples").glob("*.json"):
+            jsonschema.validate(json.loads(path.read_text()), schema)
+        for changes in [
+            {"message": None, "artifacts": []},
+            {"ufb": "future"},
+            {"message": "  "},
+            {"extra": "bad"},
+            {"artifacts": self.payload["artifacts"] * 2},
+        ]:
+            self.assertEqual(
+                self.server.post(self.path, json=self.payload | changes).status_code,
+                422,
+            )
+        self.assertEqual(
+            self.server.post(
+                self.path,
+                json=self.payload,
+                headers={"origin": "https://outside.example"},
+            ).status_code,
+            403,
+        )
+
+    def test_concurrency(self):
+        with ThreadPoolExecutor(4) as ex:
+            results = list(ex.map(lambda _: self.send().json(), range(6)))
+        self.assertTrue(all(r == results[0] for r in results))
+        self.assertEqual(len(self.server.get(self.path).json()), 1)
+        self.payload["message"] = "different"
+        self.assertEqual(self.send().status_code, 409)
+
+    def test_transfer_restart(self):
+        self.assertEqual(self.send().status_code, 200)
+        self.assertEqual(self.upload(b"abc").json()["offset"], 3)
+        self.assertEqual(self.server.get(self.part).status_code, 409)
+        self.server = TestClient(create(SQLiteStore(self.db)))
+        self.assertEqual(self.server.get(self.read).json()["transfers"][0]["offset"], 3)
+        self.assertEqual(self.upload(b"abc").status_code, 409)
+        self.assertEqual(self.upload(b"xxx", 3).status_code, 422)
+        self.assertTrue(self.upload(b"abcdef").json()["complete"])
+        self.assertEqual(self.server.get(self.part).content, b"abcdef")
+
+    def test_notes_excision(self):
+        self.send()
+        self.upload(b"abc")
+        note = {"id": str(uuid4()), "message": "follow-up"}
+        for _ in range(2):
+            self.assertEqual(
+                self.server.post(self.read + "/notes", json=note).status_code, 200
+            )
+        self.assertEqual(len(self.server.get(self.read).json()["notes"]), 1)
+        self.assertEqual(self.server.delete(self.read).status_code, 204)
+        self.assertEqual(self.send().status_code, 410)
+        self.assertEqual(self.upload(b"def", 3).status_code, 410)
+        self.assertEqual(self.server.get(self.path).json(), [])
+        self.assertNotIn(b"follow-up", self.db.read_bytes())
+
+    def test_offline(self):
+        file = self.root / "test.ufb"
+        pack(file, self.manifest, self.data)
+        self.assertEqual(unpack(file), (self.manifest, self.data))
+        with ZipFile(file, "a") as z:
+            z.writestr("../escape", "bad")
+        with self.assertRaises(ValueError):
+            unpack(file)
+
+    def test_privacy(self):
+        m, _ = compose("Bearer abc123456789 token=example")
+        view = machine_view(m)
+        self.assertEqual(view["reviewFlags"], ["authorization", "credential"])
+        self.assertNotIn("example", str(view))

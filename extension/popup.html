@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Save feedback</title>
+<style>
+body{width:320px;margin:18px;font:14px/1.5 system-ui;color:#1d1c33}
+textarea{padding:10px;box-sizing:border-box;width:100%;font:inherit;border:1px solid #cac8dc;border-radius:8px}
+button{font:600 14px system-ui;border:0;border-radius:8px;background:#efedff;color:#4d36be;padding:10px;margin-top:8px;cursor:pointer}
+#save{background:#5841c9;color:white}img{max-width:100%;max-height:190px}p{color:#53516a}
+</style></head>
+<body><h2>Save feedback</h2><textarea rows="4" placeholder="What did you notice?" aria-label="Message"></textarea>
+<p>Saved on this device. No URL or history included. Check any screenshot for private details.</p>
+<img hidden alt="Visible tab preview"><div><button id="capture">Capture visible tab</button>
+<button id="save">Save bundle</button></div><output role="status"></output>
+<script type="module" src="popup.js"></script></body></html>

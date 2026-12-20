@@ -1,0 +1,5 @@
+-r requirements.txt
+Markdown==3.11.4
+openapi-spec-validator==0.9.0
+jsonschema==4.26.0
+playwright==1.62.0

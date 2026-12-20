@@ -1,0 +1,109 @@
+"""Build a static site. Only explicitly listed assets are copied."""
+
+import json
+import shutil
+import subprocess
+from html import escape
+from pathlib import Path
+
+import markdown
+
+from ufb.model import SDK, VERSION
+
+out = Path("dist")
+out.mkdir(exist_ok=True)
+sections = {
+    "start": "Get started",
+    "model": "Terms & model",
+    "bundle": "Bundle format",
+    "delivery": "HTTP delivery",
+    "clients": "SDKs & agents",
+    "privacy": "Privacy",
+    "registry": "Registry",
+    "prior": "Prior art",
+    "review": "Design review",
+}
+nav = {"start": "Docs", "registry": "Registry", "review": "Design review"}
+for folder in ["spec", "web"]:
+    shutil.copytree(
+        folder,
+        out / folder,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("node_modules", ".DS_Store"),
+    )
+for src in [
+    "site/style.css",
+    "site/hero.svg",
+    "examples/demo.js",
+    "examples/note.json",
+    "examples/video.json",
+]:
+    shutil.copy(src, out)
+subprocess.run(
+    ["dot", "-Tsvg", "docs/model.dot", "-o", str(out / "model.svg")], check=True
+)
+catalog = json.loads(Path("registry.json").read_text())
+for entry in catalog:
+    assert Path(entry["entry"]).exists()
+    entry.update(version=SDK, stability="alpha", spec=VERSION)
+(out / "registry.json").write_text(json.dumps(catalog, indent=2))
+(out / "filter.js").write_text("""
+const input = document.querySelector('#filter');
+input.addEventListener('input',()=>{
+  let count=0;
+  for(const card of document.querySelectorAll('article')){
+    card.hidden=!card.textContent.toLowerCase().includes(input.value.toLowerCase());
+    if(!card.hidden) count++;
+  }
+  document.querySelector('#results').textContent=count+' components';
+});
+""")
+
+
+def cards():
+    content = f'<input type="search" id="filter" placeholder="Search Swift, receiver, JavaScript…" aria-label="Search components"><small id="results" aria-live="polite">{len(catalog)} components</small>'
+    for row in catalog:
+        e = {k: escape(v) for k, v in row.items()}
+        content += """<article><small>{kind} · {stack}</small><h3><a href="{guide}.html">{name} →</a></h3>
+        <p>{use}</p><p>Data · {data}</p><code>{entry}</code></article>""".format(**e)
+    return content + '<script src="filter.js"></script>'
+
+
+for slug, title in dict(index="Overview", demo="Little List", **sections).items():
+
+    def links(items, slug=slug):
+        return "".join(
+            '<a href="'
+            + k
+            + '.html"'
+            + (' aria-current="page"' if k == slug else "")
+            + ">"
+            + v
+            + "</a>"
+            for k, v in items.items()
+        )
+
+    if slug in sections:
+        body = markdown.markdown(
+            Path(f"docs/{slug}.md").read_text(), extensions=["tables", "fenced_code"]
+        )
+        content = f'<div class="docs"><aside><div>{links(sections)}</div></aside><div class="copy"><small>Unstable · {VERSION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+    else:
+        content = Path(f"site/{slug}.html").read_text()
+    (out / f"{slug}.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · Universal Feedback</title><link rel="stylesheet" href="style.css"></head>
+<body><header><nav class="wrap"><a class="brand" href="index.html">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><path fill="#614bd5" d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>UFB</a>
+<div class="links">{links(nav)}<a class="button secondary" href="demo.html">Demo →</a></div></nav></header>
+<main class="wrap">{content}</main>
+<footer><div class="wrap between"><span>Universal Feedback · Unstable draft {VERSION}</span>
+<a href="spec/openapi.json">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
+# A separate load-unpacked Chromium extension. Do not embed it into the public site.
+ext = Path("extension-build")
+ext.mkdir(exist_ok=True)
+for name in ["popup.html", "popup.js", "manifest.json"]:
+    shutil.copy(Path("extension") / name, ext)
+(ext / "web").mkdir(exist_ok=True)
+for name in ["client.js", "archive.js", "routes.js"]:
+    shutil.copy(Path("web") / name, ext / "web")

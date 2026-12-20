@@ -1,0 +1,95 @@
+"""Wire types shared by the receiver and offline tools. No storage or network."""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+VERSION = "2026.12.20"
+SDK = "0.1.0"
+CHUNK = 1024 * 1024
+LIMIT = 128 * CHUNK
+Label = Annotated[str, StringConstraints(min_length=1, max_length=128, pattern=r"\S")]
+Message = Annotated[
+    str, StringConstraints(min_length=1, max_length=16384, pattern=r"\S")
+]
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Artifact(Record):
+    id: UUID
+    name: Label
+    mediaType: Annotated[
+        str, StringConstraints(pattern=r"^[a-z0-9.+-]+/[a-z0-9.+-]+$", max_length=128)
+    ]
+    size: int = Field(gt=0, le=LIMIT, strict=True)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    profile: Label = "file"
+    source: Label | None = None
+
+
+class Manifest(Record):
+    ufb: Literal[VERSION]
+    id: UUID
+    message: Message | None = None
+    app: Label | None = None
+    component: Label | None = None
+    traceId: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    artifacts: list[Artifact] = Field(default_factory=list, max_length=16)
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if not self.message and not self.artifacts:
+            raise ValueError("Include a message or evidence")
+        if len({a.id for a in self.artifacts}) != len(self.artifacts):
+            raise ValueError("Duplicate artifact")
+        if sum(a.size for a in self.artifacts) > LIMIT:
+            raise ValueError("Bundle exceeds total limit")
+        return self
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "anyOf": [
+                {
+                    "required": ["message"],
+                    "properties": {"message": {"type": "string"}},
+                },
+                {
+                    "required": ["artifacts"],
+                    "properties": {"artifacts": {"minItems": 1}},
+                },
+            ]
+        }
+    )
+
+
+class Receipt(Record):
+    id: UUID
+    received: str
+
+
+class Note(Record):
+    id: UUID
+    message: Message
+
+
+class Progress(Record):
+    id: UUID
+    offset: int
+    complete: bool
+
+
+class Submission(Receipt):
+    manifest: Manifest
+    transfers: list[Progress]
+    notes: list[Note]
+
+
+class Capabilities(Record):
+    ufb: str = VERSION
+    chunkBytes: int = CHUNK
+    maxBytes: int = LIMIT
+    features: list[str] = ["history", "offset-upload", "notes", "excision"]

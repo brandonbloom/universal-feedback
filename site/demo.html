@@ -1,0 +1,41 @@
+<div class="demo">
+  <div class="between">
+    <span class="tag">Sandbox · single user</span
+    ><a href="start.html">How it works →</a>
+  </div>
+  <section id="tasks" class="panel" style="margin-top: 20px">
+    <div class="between">
+      <h1 data-ufb-share>Little List</h1>
+      <button id="sent" class="secondary">Sent →</button>
+    </div>
+    <p class="muted">
+      A tiny task list for trying the web SDK. Tasks reset on reload.
+    </p>
+    <form id="new">
+      <input
+        id="task"
+        aria-label="New task"
+        placeholder="Add a task…"
+        required
+        maxlength="180"
+      /><button>Add</button>
+    </form>
+    <div id="list" data-ufb-private></div>
+    <div class="between">
+      <small id="total" data-ufb-share></small
+      ><button id="give">Send feedback</button>
+    </div>
+  </section>
+  <section id="history" hidden>
+    <div class="between">
+      <h2>Sent</h2>
+      <button id="back" class="secondary">Back to tasks</button>
+    </div>
+    <div id="reports"></div>
+  </section>
+  <p class="muted" style="margin-top: 20px">
+    Use sample data. The local demo shares one inbox with anyone who can access
+    the receiver. On a static copy, use Save bundle.
+  </p>
+</div>
+<script type="module" src="demo.js"></script>
