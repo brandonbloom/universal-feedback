@@ -1,0 +1,73 @@
+import { present } from "./web/embed.js";
+
+const trigger = document.querySelector("#site-feedback");
+const local = "http://127.0.0.1:57704/ufb/form";
+const trusted =
+  (location.origin === "https://www.brandonbloom.name" &&
+    location.pathname.startsWith("/universal-feedback/")) ||
+  (["http://127.0.0.1:8787", "http://localhost:8787", "http://127.0.0.1:57704"].includes(location.origin) &&
+    location.pathname !== "/demo.html");
+
+// The local collector accepts one write. Never probe it, read back reports,
+// follow redirects or forward the page URL, credentials or browsing state.
+async function send(report) {
+  const fields = ["message", "title", "titleSource", "app", "component", "reportingApp", "reportingAppVersion"];
+  const data = new FormData();
+  for (const field of fields) {
+    if (report[field] !== undefined) data.append(field, report[field]);
+  }
+  for (const { file } of report.files) data.append("file", file);
+  const request = new Request(local, {
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    headers: { "Idempotency-Key": report.id },
+    body: data,
+    signal: AbortSignal.timeout(30000),
+  });
+  const max = 8 * 1024 ** 2;
+  if (report.files.reduce((n, { file }) => n + file.size, 0) > max ||
+      (await request.clone().blob()).size > max)
+    throw Error("The local form accepts up to 8 MiB. Save a bundle for larger reports.");
+  try {
+    const response = await fetch(request);
+    if (response.ok) return;
+  } catch {
+    // The user can keep the report even if local network access is denied.
+  }
+  throw Error("Delivery was not confirmed. Check the local collector and browser permissions, then retry or save a bundle.");
+}
+
+async function extensionBridge() {
+  const bridge = await import("./web/bridge.js");
+  return await bridge.extensionAvailable() ? bridge : null;
+}
+
+trigger.hidden = false;
+trigger.onclick = async () => {
+  trigger.disabled = true;
+  try {
+    const dialog = await present({
+      app: "Universal Feedback Bus",
+      component: trigger.dataset.page,
+      reportingApp: "UFB Docs",
+      reportingAppVersion: trigger.dataset.version,
+      extensionBridge: trigger.hasAttribute("data-bridge") ? extensionBridge : undefined,
+      exportOnly: !trusted,
+      delivery: trusted ? {
+        url: local,
+        notice: "Send uses the local collector on this device. Files are sent as ordinary attachments.",
+        send,
+      } : undefined,
+    });
+    dialog.addEventListener("close", () => {
+      trigger.disabled = false;
+      trigger.focus();
+    }, { once: true });
+  } catch {
+    trigger.disabled = false;
+    trigger.querySelector("span").textContent = "Retry feedback";
+    trigger.title = "Unable to open feedback. Try again.";
+  }
+};

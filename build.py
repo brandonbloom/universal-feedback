@@ -64,6 +64,7 @@ for folder, pattern in [("spec", "**/*.json"), ("web", "*.js")]:
         shutil.copy(asset, out / asset)
 for src in [
     "site/style.css",
+    "site/feedback.js",
     "site/hero.svg",
     "examples/demo.js",
     "examples/note.json",
@@ -119,6 +120,17 @@ def profile_reference():
                 f'<a href="spec/{schema}">JSON Schema →</a>{example}'
             )
     return "".join(rows)
+
+
+feedback_template = Path("site/feedback.html").read_text()
+
+
+def feedback(page):
+    return feedback_template.format(
+        page=escape(page),
+        version=SDK,
+        bridge=" data-bridge" if Path("web/bridge.js").is_file() else "",
+    )
 
 
 for slug, title in dict(index="Overview", demo="Little List", **sections).items():
@@ -177,7 +189,8 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 <button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>
 <div id="docs-menu" popover>{directory}</div>
 {links(dict(destinations, review="Review"))}
-<a class="button secondary" href="demo.html">Demo →</a></div></nav></header>
+<a class="button secondary" href="demo.html">Demo<span class="demo-arrow"> →</span></a>
+{feedback(title)}</div></nav></header>
 <main class="wrap">{content}</main>
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
 <a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")

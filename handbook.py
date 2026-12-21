@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from site_sections import sections
+from ufb.model import SDK
 
 root = Path("dist")
 
@@ -55,6 +56,9 @@ def chapter(slug):
 
 
 content = "".join(chapter(page) for page in sections)
+feedback = Path("site/feedback.html").read_text().format(
+    page="Handbook", version=SDK, bridge=" data-bridge" if Path("web/bridge.js").is_file() else ""
+)
 links = " ".join(f'<a href="#{page}">{sections[page]}</a>' for page in sections)
 css = (root / "style.css").read_text()
 discovery = '<link rel="ufb" type="application/json" href=".well-known/ufb.json">' if os.getenv("UFB_STATIC_SITE") == "1" else ""
@@ -64,7 +68,7 @@ discovery = '<link rel="ufb" type="application/json" href=".well-known/ufb.json"
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{discovery}<style>{css}
 .wrap{{max-width:880px}}section{{padding:40px 0;border-top:1px solid var(--rule)}}
 @media print{{section{{break-before:page}}tr,pre{{break-inside:avoid}}pre{{white-space:pre-wrap}}}}
-</style></head><body><main id="top" class="wrap"><nav>{links}</nav>
+</style></head><body><main id="top" class="wrap"><nav>{links}{feedback}</nav>
 <h1>Universal Feedback Bus</h1><p class="lead">First review · Offline handbook</p>
 <p id="demo">The interactive demo is included in the project download. Follow the <a href="#start">local setup</a> to run it.</p>
 {content}</main></body></html>""")

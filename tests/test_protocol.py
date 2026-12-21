@@ -42,6 +42,16 @@ class Protocol(TestCase):
             headers={"content-type": "application/octet-stream"},
         )
 
+    def test_docs_form_policy(self):
+        (self.root / "dist").mkdir()
+        with patch("ufb.server.ROOT", self.root):
+            client = TestClient(create(SQLiteStore(self.db)))
+        for host in ("localhost:8787", "127.0.0.1:8787", "127.0.0.1:57704"):
+            for path in ("/", "/builder.html", "/demo.html", "/app/", "/ufb", "/api/go.html"):
+                policy = client.get("http://" + host + path).headers["content-security-policy"]
+                allowed = host != "127.0.0.1:57704" and path in ("/", "/builder.html")
+                self.assertEqual("http://127.0.0.1:57704/ufb/form;" in policy, allowed, (host, path))
+
     def test_media_preview_policy(self):
         site = self.root / "dist"
         (site / "app").mkdir(parents=True)

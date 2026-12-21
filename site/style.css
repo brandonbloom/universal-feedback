@@ -537,3 +537,28 @@ aside {
   border: 1px solid var(--rule);
   border-radius: 12px;
 }
+
+#site-feedback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+}
+#site-feedback[hidden] { display: none }
+@media (max-width: 620px) {
+  #site-feedback { width: 38px; min-height: 38px; padding: 0 }
+  #site-feedback span { display: none }
+}
+@media (max-width: 415px) {
+  .links { gap: 6px }
+  .links .button { padding: 6px }
+  .links .demo-arrow { display: none }
+}
+@media print {
+  #site-feedback { display: none }
+}
+@media (max-width: 350px) {
+  .links .docs-toggle::after { display: none }
+  header .wrap { padding-inline: 8px }
+}

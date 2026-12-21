@@ -5,6 +5,13 @@
  * @param {object} [options] Initial draft and optional integrations.
  * @param {string} [options.app] Reviewable application name.
  * @param {string} [options.component] Reviewable component name.
+ * @param {string} [options.reportingApp] Name of the tool creating the report.
+ * @param {string} [options.reportingAppVersion] Version of that tool.
+ * @param {object} [options.delivery] Custom delivery for an explicit Send action.
+ * @param {string} options.delivery.url Destination displayed in the draft.
+ * @param {string} [options.delivery.notice] Additional destination information.
+ * @param {Function} options.delivery.send Receives the prepared report and returns a promise.
+ * @param {Function} [options.extensionBridge] Optional asynchronous extension lookup.
  * @param {boolean} [options.exportOnly] Offer local export without submission.
  * @param {string} [options.title] Editable title, up to 120 characters.
  * @param {"generated"} [options.titleSource] Only for unedited generated titles.
