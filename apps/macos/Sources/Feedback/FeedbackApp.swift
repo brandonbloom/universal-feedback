@@ -34,6 +34,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var item: NSStatusItem!
     private lazy var stopRecording = NSMenuItem(title: "Stop Recording", action: #selector(stopCapture), keyEquivalent: "")
     private lazy var cancelRecording = NSMenuItem(title: "Cancel Capture", action: #selector(cancelCapture), keyEquivalent: "")
+    private var quickCapture: Task<Void, Never>?
+    private lazy var screenshot = NSMenuItem(title: "New Feedback with Screenshot…",
+                                             action: #selector(captureDisplay), keyEquivalent: "")
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) { [weak self] in
@@ -75,6 +78,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         }
         let capture = menu.addItem(withTitle: "Compose Feedback…", action: #selector(show), keyEquivalent: "")
         capture.target = self
+        screenshot.target = self
+        menu.addItem(screenshot)
         model.didStartDraft = { [weak self] in
             // A hidden composer gets its suggestion when presented instead.
             guard let self, self.window.isVisible else { return }
@@ -147,13 +152,42 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         stopRecording.isHidden = model.capture.seconds == nil || model.capture.finishing
-        cancelRecording.isHidden = !model.capture.active
+        cancelRecording.isHidden = !model.capture.active && quickCapture == nil
+        screenshot.isHidden = quickCapture != nil || model.library == nil || model.busy || model.capture.active || window.attachedSheet != nil
     }
 
     @objc private func stopCapture() { model.capture.stop() }
-    @objc private func cancelCapture() { model.capture.cancel() }
+    @objc private func cancelCapture() {
+        quickCapture?.cancel()
+        model.capture.cancel()
+    }
+
+    @objc private func captureDisplay() {
+        guard quickCapture == nil, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
+        let target = CaptureTarget.currentDisplay()
+        // Default mode resumes after the menu stops tracking. Give its fade-out
+        // time to finish before reading the display or raising the composer.
+        RunLoop.main.perform(inModes: [.default]) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.quickCapture == nil else { return }
+                self.quickCapture = Task {
+                    defer { self.quickCapture = nil }
+                    let present = await self.model.quickScreenshot {
+                        try await Task.sleep(for: .milliseconds(200))
+                        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+                            throw Problem("No screenshot. Check Screen Recording in System Settings → Privacy & Security, then try again.")
+                        }
+                        try Task.checkCancellation()
+                        return try await ScreenCapture.screenshots(target.filters(), limit: ScreenCapture.maxBytes)
+                    }
+                    if present { self.window.presentFeedbackWindow() }
+                }
+            }
+        }
+    }
 
     func windowWillClose(_ notification: Notification) {
+        quickCapture?.cancel()
         model.capture.reset()
         if !model.busy { Task { await model.flushDraft() } }
     }
@@ -175,6 +209,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     func applicationWillTerminate(_ notification: Notification) { model.capture.reset() }
 
     private func presentComposer() {
+        guard quickCapture == nil else { return }
         if !window.isVisible {
             model.suggestForFreshDraft()
         }

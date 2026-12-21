@@ -141,11 +141,45 @@ extension Composer {
         do {
             try await library?.deselect()
             reset()
+            busy = false
             didStartDraft?()
             return true
         } catch {
             draftError = "Could not start a new draft."
             return false
+        }
+    }
+
+    // Capture first. A cancelled or unsuccessful capture must not switch the
+    // selected draft, and automatic suggestions must not fire a second time.
+    func quickScreenshot(captureDisplay: @MainActor () async throws -> [Evidence]) async -> Bool {
+        guard !busy, !capture.active else { return false }
+        guard library != nil else {
+            status = "Draft storage isn’t ready. Try New Feedback with Screenshot again after drafts load."
+            return true
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            try Task.checkCancellation()
+            let images = try await captureDisplay()
+            try Task.checkCancellation()
+            var fresh = Draft()
+            try fresh.addCaptured(images)
+            guard await flushDraft() else {
+                draftError = "Couldn’t save your existing draft. It remains open. Check local storage and try again."
+                return !Task.isCancelled
+            }
+            try Task.checkCancellation()
+            reset()
+            port = presetPort ?? ""
+            draft = fresh
+            return true
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return false }
+            status = (error as? Problem)?.localizedDescription ??
+                "No screenshot. Check Screen Recording access and try again."
+            return true
         }
     }
 
