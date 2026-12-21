@@ -37,7 +37,19 @@ export function openComposer({
   img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
   .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
   fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
-  </style><dialog aria-label="Send feedback"><h2>Send feedback</h2>
+  .sent{width:min(344px,94vw);text-align:center;padding:30px 26px 26px}
+  .sent h2{margin:12px 0 22px}
+  .sent .line{justify-content:center;margin:0}
+  .sent #close{min-height:44px;min-width:130px;padding:10px 24px}
+  .sent #close:focus-visible{outline:2px solid #5742d1;outline-offset:3px}
+  .sent output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #success-icon{display:none}
+  .sent #success-icon{display:block;margin:auto;background:#f0edff;color:#5742d1;border-radius:50%;padding:11px}
+  </style><dialog aria-label="Send feedback">
+  <svg id="success-icon" aria-hidden="true" width="50" height="50" viewBox="0 0 24 24" fill="none">
+    <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <h2>Send feedback</h2>
   <p id="where"></p><form><fieldset><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
   <label class="line" for="title">Title (optional) <span id="generated">· Generated</span></label>
   <input id="title" autocomplete="off" placeholder="Summarize the issue">
@@ -427,11 +439,12 @@ export function openComposer({
     lockDraft();
     $("#close").disabled = true;
     retry.disabled = true;
+    let receipt;
     try {
       if (!frozen && !(await checkEvidence())) return;
       frozen ??= await draft();
       status.textContent = "Sending feedback…";
-      const receipt = delivery ? await delivery.send(frozen) : await frozen.send(client, {
+      receipt = delivery ? await delivery.send(frozen) : await frozen.send(client, {
         accepted() {
           status.textContent = "Received. Uploading evidence…";
         },
@@ -440,26 +453,32 @@ export function openComposer({
           status.textContent = `Received · ${artifact.name} · ${percent}% · ${eta}s left`;
         },
       });
-      $("h2").textContent = "Feedback sent";
-      $("form").hidden = true;
-      retry.style.display = "none";
-      status.textContent = delivery
-        ? "Feedback received by " + delivery.url
-        : "Your submission was received. You can add a note in Sent.";
-      $("#close").textContent = "Done";
-      onSent?.(receipt);
     } catch (err) {
       status.textContent = err.message;
       if (frozen) {
         retry.hidden = false;
         retry.style.display = "inline-block";
       }
+      return;
     } finally {
       busy = false;
       lockDraft();
       retry.disabled = false;
       $("#close").disabled = false;
     }
+    generation++;
+    clear();
+    $("form").hidden = $("#where").hidden = retry.hidden = true;
+    retry.style.display = "none";
+    dialog.classList.add("sent");
+    $("h2").textContent = "Feedback sent";
+    dialog.setAttribute("aria-label", "Feedback sent");
+    status.textContent = "Your feedback was received.";
+    const done = $("#close");
+    done.textContent = "Done";
+    done.className = "send";
+    done.focus();
+    onSent?.(receipt);
   }
   retry.onclick = send;
   $("form").onsubmit = (e) => {

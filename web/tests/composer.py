@@ -123,8 +123,38 @@ with sync_playwright() as playwright:
             if item["profile"] == "page-outline":
                 assert json.loads(body) == [{"tag": "p", "text": "Visible"}]
     page.get_by_role("button", name="Send", exact=True).click()
-    page.get_by_text("Done").click()
+    success = page.get_by_role("dialog", name="Feedback sent", exact=True)
+    expect(success).to_be_visible()
+    expect(page.locator("#where")).to_be_hidden()
+    expect(success.get_by_role("button")).to_have_count(1)
+    expect(success.get_by_role("button", name="Done")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(success).to_have_count(0)
     assert json.loads(page.evaluate("JSON.stringify(sent)")) == [manifest]
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.evaluate("""async () => {
+        const { present } = await import("./embed.js");
+        let attempts = 0;
+        await present({
+          selectedText: "", message: "Check the docs",
+          delivery: {
+            url: "https://example.invalid/ufb/form",
+            notice: "Draft-only notice",
+            async send() { if (++attempts === 1) throw Error("Delivery failed"); },
+          },
+        });
+    }""")
+    page.get_by_role("button", name="Send", exact=True).click()
+    expect(page.locator("output")).to_have_text("Delivery failed")
+    expect(page.locator("#where")).to_contain_text("Draft-only notice")
+    page.get_by_role("button", name="Retry delivery").click()
+    expect(success.get_by_role("heading", name="Feedback sent")).to_be_visible()
+    expect(success.get_by_role("button")).to_have_count(1)
+    expect(page.locator("#where")).to_be_hidden()
+    assert success.evaluate("el => el.scrollWidth <= el.clientWidth && el.offsetWidth <= innerWidth")
+    page.keyboard.press("Escape")
+    expect(success).to_have_count(0)
+    page.set_viewport_size({"width": 390, "height": 800})
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
         getSelection().selectAllChildren(document.querySelector("p"));
