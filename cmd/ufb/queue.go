@@ -26,12 +26,13 @@ type feedbackQueue struct {
 }
 
 type queueItem struct {
-	ID          string `json:"id"`
-	Revision    string `json:"revision"`
-	Status      string `json:"status"`
-	Message     string `json:"message,omitempty"`
-	Attachments int    `json:"attachments"`
-	Notes       int    `json:"unverifiedNotes"`
+	priorRevision string // lookup only, never a confirmation token
+	ID            string `json:"id"`
+	Revision      string `json:"revision"`
+	Status        string `json:"status"`
+	Message       string `json:"message,omitempty"`
+	Attachments   int    `json:"attachments"`
+	Notes         int    `json:"unverifiedNotes"`
 }
 
 type queuePage struct {
@@ -68,12 +69,32 @@ func queueServer(origin, dir string) (*mcp.Server, error) {
 	return s, nil
 }
 
+// Before the subject rename both fingerprints used title and titleSource.
+// Only replace serialized keys. Quotes inside JSON strings are escaped.
+func titleManifest(raw json.RawMessage) json.RawMessage {
+	s := strings.Replace(string(raw), `,"subject":`, `,"title":`, 1)
+	return json.RawMessage(strings.Replace(s, `,"subjectSource":`, `,"titleSource":`, 1))
+}
+
+func fingerprint(fields ...any) (string, error) {
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
+}
+
 func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 	id := s.ID.String()
 	if s.ID == uuid.Nil || s.Manifest.ID != s.ID || s.Manifest.Validate() != nil || len(s.Transfers) != len(s.Manifest.Artifacts) {
 		return queueItem{}, errors.New("invalid feedback queue entry")
 	}
 	item := queueItem{ID: id, Status: "unverified", Attachments: len(s.Manifest.Artifacts), Notes: len(s.Notes)}
+	manifest := receiver.LocalManifest(s.Manifest)
+	var legacy json.RawMessage
+	if s.Manifest.Subject != "" {
+		legacy = titleManifest(manifest)
+	}
 	marker := filepath.Join(q.dir, "approved", id+".sha256")
 	var proof []byte
 	info, err := os.Lstat(marker)
@@ -90,8 +111,14 @@ func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 	if item.Status == "unverified" && q.client.Origin == "http://127.0.0.1:57704" {
 		path := filepath.Join(q.dir, "approved", id+".dev")
 		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && info.Size() == 64 {
-			if raw, err := os.ReadFile(path); err == nil && string(raw) == receiver.LocalSenderProof(s.Receipt, s.Manifest) {
-				item.Status = "approved"
+			if raw, err := os.ReadFile(path); err == nil {
+				if string(raw) == receiver.LocalSenderProof(s.Receipt, s.Manifest) {
+					item.Status = "approved"
+				} else if legacy != nil {
+					if old, err := fingerprint(s.Receipt, legacy); err == nil && string(raw) == old {
+						item.Status = "approved"
+					}
+				}
 			}
 		}
 	}
@@ -103,11 +130,16 @@ func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 	}
 	// A delayed approval or a completed transfer must be reconsidered.
 	// Notes are never approved by the original send. They cannot reopen a task.
-	raw, err := json.Marshal([]any{q.client.Origin, s.Receipt, receiver.LocalManifest(s.Manifest), item.Status})
+	item.Revision, err = fingerprint(q.client.Origin, s.Receipt, manifest, item.Status)
 	if err != nil {
 		return item, err
 	}
-	item.Revision = fmt.Sprintf("%x", sha256.Sum256(raw))
+	if legacy != nil {
+		item.priorRevision, err = fingerprint(q.client.Origin, s.Receipt, legacy, item.Status)
+		if err != nil {
+			return item, err
+		}
+	}
 	// A direct owner confirmation applies only to this exact unverified
 	// snapshot. Keep its original key so later ordinary polls see the outcome.
 	if item.Status == "unverified" && os.Getenv("UFB_CONFIRMED_REVISION") == item.Revision {
@@ -143,11 +175,19 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 			return err
 		}
 		seen[item.ID] = true
-		data, err := os.ReadFile(q.path(item))
+		key := item
+		data, err := os.ReadFile(q.path(key))
+		if errors.Is(err, os.ErrNotExist) && item.priorRevision != "" {
+			key.Revision = item.priorRevision
+			data, err = os.ReadFile(q.path(key))
+		}
 		var prior decision
 		if err == nil {
 			if err := json.Unmarshal(data, &prior); err != nil {
 				return err
+			}
+			if prior.ID != key.ID || prior.Revision != key.Revision {
+				return errors.New("decision does not match queue revision")
 			}
 		}
 		reopen := prior.Outcome == "waiting" && item.Revision == os.Getenv("UFB_CONFIRMED_REVISION")
