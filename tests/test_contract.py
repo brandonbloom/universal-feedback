@@ -119,6 +119,13 @@ class Contract(TestCase):
                     {**example, "comments": [{**comment, field: value}]}, schema
                 )
 
+    def test_review_images(self):
+        handbook = Path("dist/handbook.html").read_text()
+        self.assertNotIn('src="screens/', handbook)
+        self.assertGreaterEqual(handbook.count("data:image/png;base64,"), 7)
+        for image in Path("dist/screens").glob("*.png"):
+            self.assertTrue(image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), image)
+
     def test_site(self):
         self.assertTrue(Path("dist/index.html").exists(), "Run python build.py first")
         for page in Path("dist").glob("*.html"):

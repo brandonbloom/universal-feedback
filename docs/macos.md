@@ -12,6 +12,8 @@ To open a blank composer with a local receiver port prefilled, append `-UFBPort 
 
 The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedback from a browser tab.
 
+<img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with an app label and a local receiver">
+
 ## Capture and review
 
 1. Choose **Compose Feedback** from the speech bubbles menu or press Option-Shift-Command-F if the menu shows that shortcut. The shortcut is registered for the life of the process.
@@ -28,6 +30,8 @@ Successful delivery closes the composer and clears the draft once the local hand
 Open **Recent Feedback** in the menu bar to see up to ten recent sends. Choose one to read its message, date and attachment names in a separate window. Your draft stays open. The Mac stores message text, report IDs, dates and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. Attachment bytes stay out of this index.
 
 **Clear Local History** clears the list on this Mac. Reports at the receiver and local automation records remain intact. On first use with the local collector, the app can recover completed sends whose message matches this Mac’s delivery record. Clearing the list prevents that import from repeating.
+
+<img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the message and attachment filename">
 
 ## Local dogfood sessions
 

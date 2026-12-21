@@ -2,6 +2,8 @@
 
 **Alpha** · [Open Bundle studio](app/) on localhost or HTTPS. Use synthetic data with the single-user demo receiver. Anyone with access to that receiver can read its shared inbox.
 
+<img class="screen" src="screens/studio.png" alt="Bundle Studio with a sample draft and attachment controls">
+
 ## Make a local bundle
 
 Write a sentence, attach files, or do both. App details are optional. **Capture screen** asks for permission, takes one frame and stops sharing. If the browser declines, choose **Add files** to attach an existing screenshot. Review filenames, text, image previews and app details. Remove unwanted evidence before continuing.

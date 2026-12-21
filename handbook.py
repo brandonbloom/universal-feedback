@@ -44,6 +44,11 @@ def chapter(slug):
         flags=re.DOTALL,
     )
     html = re.sub(r'href="([^"]+)"', local_url, html)
+    def embed_screen(match):
+        image = base64.b64encode((root / match[1]).read_bytes()).decode()
+        return f'src="data:image/png;base64,{image}"'
+
+    html = re.sub(r'src="(screens/[a-z-]+[.]png)"', embed_screen, html)
     diagram = base64.b64encode((root / "model.svg").read_bytes()).decode()
     html = html.replace('src="model.svg"', f'src="data:image/svg+xml;base64,{diagram}"')
     return f'<section id="{slug}" class="copy">{html}<p><a href="#top">Back to contents ↑</a></p></section>'

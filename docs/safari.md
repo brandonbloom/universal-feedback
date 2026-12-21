@@ -2,6 +2,8 @@
 
 The [iOS](ios.html) and [macOS](macos.html) Xcode apps embed the same Safari Web Extension. It shares the [browser popup](extension.html), Web SDK and manifest with Chromium. A Safari report starts in the popup. It has no access to drafts or credentials saved by the native app.
 
+<img class="screen" src="screens/popup-dark.png" alt="Shared Safari and Chromium feedback popup in dark mode">
+
 ## Build a containing app
 
 Run one pair of commands from the repository root. XcodeGen reads the shared extension target from `apps/safari/extension.yml`. The Xcode build copies the popup and its SDK modules directly from source. The [Web SDK](web.html) provides capture, masking and export through `@fulbloom/ufb/extension`. The host supplies its tabs API and the canvas used for review.

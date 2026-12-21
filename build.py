@@ -17,6 +17,22 @@ static = os.getenv("UFB_STATIC_SITE") == "1"
 body_tag = "<body data-static>" if static else "<body>"
 out = Path("dist")
 out.mkdir(exist_ok=True)
+# Publish only reviewed synthetic fixtures. Avoid copying test output or user drafts.
+screens = {
+    "mac-draft": "apps/macos/Snapshots/Feedback/Previews/Draft/mac.light.png",
+    "mac-sent": "apps/macos/Snapshots/Feedback/Previews/Sent feedback/mac.dark.png",
+    "studio": "storybook/Snapshots/studio.png",
+    "composer": "storybook/Snapshots/composer.png",
+    "popup": "storybook/Snapshots/popup.png",
+    "popup-dark": "storybook/Snapshots/popup-dark.png",
+    "capture": "storybook/Snapshots/capture.png",
+}
+(out / "screens").mkdir(exist_ok=True)
+for name, source in screens.items():
+    data = Path(source).read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(f"Missing snapshot for {name}. Run git lfs pull before building docs.")
+    (out / "screens" / f"{name}.png").write_bytes(data)
 description = out / ".well-known/ufb.json"
 discovery_link = '<link rel="ufb" type="application/json" href="{}.well-known/ufb.json">' if static else ""
 if static:

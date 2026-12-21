@@ -528,3 +528,12 @@ aside {
 .codehilite .mh, .codehilite .il, .codehilite .no { color: #ffc78f }
 .codehilite .c, .codehilite .c1, .codehilite .cm,
 .codehilite .ch { color: #bbb9d5; font-style: italic }
+
+.copy img.screen {
+  display: block;
+  max-width: min(100%, 680px);
+  max-height: 520px;
+  margin: 1.4rem auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}

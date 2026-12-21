@@ -4,11 +4,15 @@
 
 Run `make extension` and load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required.
 
+<img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
+
 ## Review and save
 
 1. Write a note, choose **Capture visible tab**, or do both. Capture is optional. If it fails, the note stays available.
 2. Check the visible area for names, messages and other private details. Drag across the preview to cover an area in solid black. Repeat as needed. Each completed drag overwrites pixels at the original resolution. To start over, choose **Remove screenshot** and capture again.
 3. Check the contents beside **Save bundle**. Saving requests a local download named `feedback.ufb`. Closing the popup discards the draft. Inspect the downloaded bundle before sharing it.
+
+<img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
 
 ## Find a destination
 

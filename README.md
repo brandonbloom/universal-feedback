@@ -8,6 +8,8 @@ An unstable, local-first reference implementation for capturing and delivering f
 
 **Continuing this project?** Start with the [project handoff and next-pass plan](HANDOFF.md), [design goals](docs/vision.md) and [operator adoption plan](ADOPTION.md). The handoff and adoption plan are private. The website and offline handbook include the general vision.
 
+Run `git lfs install --local` and `git lfs pull` before building the site. The guides reuse reviewed SwiftBook and Storybook images.
+
 ## Published site
 
 [Read the documentation](https://brandonbloom.github.io/universal-feedback/) or [browse the HTTP specification](https://brandonbloom.github.io/universal-feedback/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
