@@ -5,20 +5,22 @@ import { selectedPageText } from "./selection.js";
 export { selectedPageText };
 
 /**
- * Load the feedback dialog on demand. No collection runs at import time.
+ * Load a feedback dialog on demand. No collection runs at import time.
+ * The product provides an embedded composer. A separate tool provides a
+ * standalone composer. Both can send to the same destination.
  * @param {object} [options] Initial draft and optional integrations.
- * @param {string} [options.app] Reviewable application name.
+ * @param {string} [options.app] Product the feedback concerns.
  * @param {string} [options.component] Reviewable component name.
  * @param {string} [options.reportingApp] Name of the tool creating the report.
  * @param {string} [options.reportingAppVersion] Version of that tool.
- * @param {boolean} [options.separateReportingApp] Show a separate opt-out for a third-party reporting tool.
+ * @param {boolean} [options.separateReportingApp] Offer separate product and reporting tool controls for standalone feedback.
  * @param {object} [options.delivery] Custom delivery for an explicit Send action.
  * @param {string} options.delivery.url Destination displayed in the draft.
  * @param {string} [options.delivery.organization] Display-only organization label alongside the endpoint.
  * @param {string} [options.delivery.name] Display-only destination name alongside the endpoint.
  * @param {string} [options.delivery.notice] Additional destination information.
  * @param {Function} options.delivery.send Receives the prepared report and returns a promise.
- * @param {Function} [options.extensionBridge] Optional asynchronous extension lookup.
+ * @param {Function} [options.extensionBridge] Optional async lookup for an extension that shares screenshots with the embedded composer.
  * @param {boolean|object} [options.visualFeedback] Enable optional page annotations. Use {design: true} to allow design suggestions.
  * @param {boolean} [options.exportOnly] Offer local export without submission.
  * @param {string} [options.title] Editable title, up to 120 characters.
