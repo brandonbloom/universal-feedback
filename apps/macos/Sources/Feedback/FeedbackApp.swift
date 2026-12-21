@@ -70,8 +70,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         instance = lock
         NSApp.setActivationPolicy(.accessory)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "bubble.left.and.text.bubble.right",
-                                     accessibilityDescription: "Universal Feedback")
+        item.button?.image = .feedbackMark
         let menu = NSMenu()
         menu.delegate = self
         for control in [stopRecording, cancelRecording] {

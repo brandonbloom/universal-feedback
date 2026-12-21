@@ -9,7 +9,8 @@ let package = Package(
         .package(url: "https://github.com/brandonbloom/SwiftBook.git", exact: "0.9.2")
     ] : []),
     targets: [
-        .executableTarget(name: "Feedback", dependencies: [.product(name: "UFB", package: "swift")]),
+        .executableTarget(name: "Feedback", dependencies: [.product(name: "UFB", package: "swift")],
+                          resources: [.copy("FeedbackMark.pdf")]),
         .testTarget(name: "FeedbackTests", dependencies: ["Feedback"])
     ] + (snapshots ? [
         .testTarget(

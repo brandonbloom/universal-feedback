@@ -30,25 +30,25 @@ export function openComposer({
   :host{all:initial}
   *{box-sizing:border-box}
   dialog{
-    --ink:#202033;--muted:#65647a;--paper:white;--soft:#f5f5fa;--edge:#dfdfe9;--brand:#5437d6;--tint:#efecff;
-    font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--paper);
+    --ink:#162335;--muted:#536170;--paper:white;--soft:#f3f1eb;--edge:#cccfcf;--brand:var(--ufb-accent,#162335);--on-brand:var(--ufb-on-accent,#f3f1eb);--tint:#e4e8eb;
+    font-size:15px;line-height:1.45;font-family:var(--ufb-font,system-ui,sans-serif);color:var(--ink);background:var(--paper);
     width:min(560px,96vw);max-width:96vw;max-height:94dvh;border:1px solid var(--edge);
-    border-radius:20px;padding:24px;box-shadow:0 18px 80px #15132c40;overflow-wrap:anywhere;overscroll-behavior:contain
+    border-radius:20px;padding:24px;box-shadow:0 18px 80px #16233540;overflow-wrap:anywhere;overscroll-behavior:contain
   }
-  dialog::backdrop{background:#17143152;backdrop-filter:blur(4px)}
+  dialog::backdrop{background:#16233552;backdrop-filter:blur(4px)}
   dialog[data-file-drag]{outline:3px dashed var(--brand);outline-offset:-6px}
   @media(prefers-color-scheme:dark){
-    dialog{color-scheme:dark;--ink:#f3f2ff;--muted:#bcbbcc;--paper:#1e1d29;--soft:#292837;--edge:#444354;--brand:#beb2ff;--tint:#373053}
+    dialog{color-scheme:dark;--ink:#f3f1eb;--muted:#bcc5cf;--paper:#213145;--soft:#334457;--edge:#475566;--brand:var(--ufb-accent,#f3f1eb);--on-brand:var(--ufb-on-accent,#162335);--tint:#334457}
   }
   [hidden]{display:none!important}
   :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
   h2{margin:0;font-size:23px;line-height:1.2;letter-spacing:-.6px}
-  button,summary{font:600 14px system-ui;cursor:pointer;color:var(--brand)}
+  button,summary{font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;color:var(--brand)}
   button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px;background:var(--tint);border:0;border-radius:9px;min-height:38px}
   button:hover:not(:disabled),summary:hover{filter:brightness(.9)}
   button:disabled{opacity:.6;cursor:default}
   .plain{background:none;color:var(--muted);padding-inline:6px}
-  .send,[aria-pressed=true]{background:#593ddb;color:white}
+  .send,[aria-pressed=true]{background:var(--brand);color:var(--on-brand)}
   .send{min-width:100px;padding-inline:20px;min-height:42px}
   .line,header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   header,footer,.end{justify-content:space-between}
@@ -60,7 +60,7 @@ export function openComposer({
   #where strong bdi{display:inline;color:inherit;font-size:inherit}
   small{display:block;margin-top:6px;color:var(--muted);font-size:13px}
   fieldset{margin:0;border:none;padding:0;min-width:0}
-  input,textarea{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;accent-color:#593ddb}
+  input,textarea{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;accent-color:var(--brand)}
   input::placeholder,textarea::placeholder{color:var(--muted)}
   input[type=checkbox]{width:17px;height:17px;margin:0;flex:none}
   #annotations ol{padding-left:24px}#annotations li{margin:.8em 0}

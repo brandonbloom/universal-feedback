@@ -35,6 +35,7 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 
 ## Review map
 
+- [Brand & theme](https://www.brandonbloom.name/universal-feedback/branding.html) and [UI principles](docs/ui.md)
 - [Start guide](docs/start.md) and [SDK integration](docs/clients.md)
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
 - [File format](docs/bundle.md) and [JSON Schema](spec/manifest.schema.json)

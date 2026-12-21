@@ -55,10 +55,10 @@ with sync_playwright() as p:
         dark = story.endswith("-dark")
         if group == "composer":
             expect(frame.locator("dialog").first).to_have_css(
-                "background-color", "rgb(30, 29, 41)" if dark else "rgb(255, 255, 255)")
+                "background-color", "rgb(33, 49, 69)" if dark else "rgb(255, 255, 255)")
         elif group == "studio":
             expect(frame.locator("html")).to_have_css(
-                "background-color", "rgb(22, 21, 31)" if dark else "rgb(245, 245, 250)")
+                "background-color", "rgb(22, 35, 53)" if dark else "rgb(243, 241, 235)")
         if record and story in screens:
             if "capture" in story:
                 expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
@@ -104,7 +104,7 @@ with sync_playwright() as p:
                 frame.locator("#exclude-text").click()
                 expect(frame.locator("#exclude-text")).to_have_attribute("aria-pressed", "true")
             expect(frame.locator("canvas")).to_be_visible()
-            expected = "rgb(25, 24, 33)" if story.endswith("-dark") else "rgb(253, 253, 252)"
+            expected = "rgb(22, 35, 53)" if story.endswith("-dark") else "rgb(243, 241, 235)"
             expect(frame.locator("body")).to_have_css("background-color", expected)
             frame.locator("#open").click()
             frame.get_by_role("button", name="Back to draft").click()

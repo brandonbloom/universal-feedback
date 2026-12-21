@@ -47,7 +47,7 @@ def exercise(browser, base, folder):
     }""")
     ui = page.locator
     page.emulate_media(color_scheme="dark")
-    expect(ui("#message")).to_have_css("background-color", "rgb(30, 29, 41)")
+    expect(ui("#message")).to_have_css("background-color", "rgb(33, 49, 69)")
     page.emulate_media(color_scheme="light")
     expect(ui("#message")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(ui("#delivery-info")).to_contain_text("read or delete")

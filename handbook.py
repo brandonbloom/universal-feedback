@@ -31,6 +31,11 @@ def local_url(match):
     return match[0]
 
 
+def embed_brand(match):
+    image = base64.b64encode((root / match[2]).read_bytes()).decode()
+    return f'{match[1]}="data:image/svg+xml;base64,{image}"'
+
+
 def chapter(slug):
     html = (
         (root / (slug + ".html"))
@@ -50,11 +55,6 @@ def chapter(slug):
         return f'{match[1]}="data:image/png;base64,{image}"'
 
     html = re.sub(r'(src|srcset)="(screens/[a-z-]+[.]png)"', embed_screen, html)
-    def embed_brand(match):
-        image = base64.b64encode((root / match[2]).read_bytes()).decode()
-        return f'{match[1]}="data:image/svg+xml;base64,{image}"'
-
-    html = re.sub(r'(src|href)="(brand/[a-z-]+[.]svg)"', embed_brand, html)
     diagram = base64.b64encode((root / "model.svg").read_bytes()).decode()
     html = html.replace('src="model.svg"', f'src="data:image/svg+xml;base64,{diagram}"')
     return f'<section id="{slug}" class="copy">{html}<p><a href="#top">Back to contents ↑</a></p></section>'
@@ -67,13 +67,16 @@ feedback = Path("site/feedback.html").read_text().format(
 links = " ".join(f'<a href="#{page}">{sections[page]}</a>' for page in sections)
 css = (root / "style.css").read_text()
 discovery = '<link rel="ufb" type="application/json" href=".well-known/ufb.json">' if os.getenv("UFB_STATIC_SITE") == "1" else ""
-(
-    root / "handbook.html"
-).write_text(f"""<!doctype html><html lang="en"><head><title>UFB · Review handbook</title>
+html = f"""<!doctype html><html lang="en"><head><title>UFB · Review handbook</title>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{discovery}<style>{css}
 .wrap{{max-width:880px}}section{{padding:40px 0;border-top:1px solid var(--rule)}}
 @media print{{section{{break-before:page}}tr,pre{{break-inside:avoid}}pre{{white-space:pre-wrap}}}}
-</style></head><body><main id="top" class="wrap"><nav>{links}{feedback}</nav>
+</style></head><body><main id="top" class="wrap"><picture class="brand">
+  <source media="screen and (prefers-color-scheme: dark)" srcset="brand/ufb-paper.svg">
+  <img src="brand/ufb.svg" alt="UFB">
+</picture><nav>{links}{feedback}</nav>
 <h1>Universal Feedback Bus</h1><p class="lead">First review · Offline handbook</p>
 <p id="demo">The interactive demo is included in the project download. Follow the <a href="#start">local setup</a> to run it.</p>
-{content}</main></body></html>""")
+{content}</main></body></html>"""
+html = re.sub(r'(src|srcset|href)="(brand/[a-z-]+[.]svg)"', embed_brand, html)
+(root / "handbook.html").write_text(html)

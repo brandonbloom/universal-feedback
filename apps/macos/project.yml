@@ -13,8 +13,9 @@ targets:
   Feedback:
     type: application
     platform: macOS
-    sources: [Sources/Feedback]
+    sources: [Sources/Feedback, Assets.xcassets]
     settings:
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.mac
       INFOPLIST_KEY_LSUIElement: YES
     dependencies:

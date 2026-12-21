@@ -8,33 +8,43 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `
     <style>
-      * { box-sizing:border-box; font:14px/1.4 system-ui,sans-serif; color:#201e35 }
+      * { box-sizing:border-box; font:14px/1.4 system-ui,sans-serif; color:#162335 }
       [hidden] { display:none!important }
       #surface,#layer,#pins { position:absolute; inset:0; touch-action:none }
-      #surface { cursor:crosshair; background:#201e350a }
+      #surface { cursor:crosshair; background:#1623350a }
       #layer,#pins,.box,.sample { pointer-events:none }
       .box,.sample,.pin { position:absolute }
-      .box { outline:2px solid #6044de; background:#6044de18 }
-      .sample { background:white; overflow-wrap:anywhere; outline:2px dashed #6044de }
+      .box { outline:2px solid #526a80; background:#61799329 }
+      .sample { background:white; overflow-wrap:anywhere; outline:2px dashed #526a80 }
       .pin { pointer-events:auto; transform:translate(-50%,-50%); border-radius:50%; border:2px solid white; width:34px; height:34px; padding:0; box-shadow:0 1px 5px #2226 }
       aside { position:absolute; right:12px; bottom:12px; max-height:calc(100% - 24px); overflow:auto; overscroll-behavior:contain;
-        width:min(360px,calc(100% - 24px)); background:white; padding:14px; border-radius:14px; box-shadow:0 3px 22px #201e3538 }
+        width:min(360px,calc(100% - 24px)); background:white; padding:14px; border-radius:14px; box-shadow:0 3px 22px #16233538 }
       aside.top { bottom:auto; top:12px }
       .row { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
       strong { font-weight:650; margin-right:auto }
-      button,input,textarea { padding:8px; border:1px solid #d6d3e5; border-radius:8px; background:white }
+      button,input,textarea { padding:8px; border:1px solid #cccfcf; border-radius:8px; background:white }
       button { cursor:pointer; font-weight:550 }
-      button:hover { border-color:#6044de }
-      :focus-visible { outline:3px solid #846aff; outline-offset:2px }
+      button:hover { border-color:#526a80 }
+      :focus-visible { outline:3px solid #526a80; outline-offset:2px }
       #surface:focus-visible { outline-offset:-3px }
-      .pin,#done,#save { background:#543ac5; color:white }
-      small { display:block; color:#535169; font-size:13px; margin:6px 0 }
+      .pin,#done,#save { background:#162335; color:white }
+      small { display:block; color:#536170; font-size:13px; margin:6px 0 }
       textarea,#replacement { width:100%; margin:5px 0; resize:vertical }
       input[type=color],input[type=number] { display:block; width:84px; height:36px }
-      fieldset { margin:6px 0; border:1px solid #d6d3e5; border-radius:8px; min-width:0 }
+      fieldset { margin:6px 0; border:1px solid #cccfcf; border-radius:8px; min-width:0 }
       #list { max-height:22vh; overflow:auto }
       #list button { width:100%; text-align:left; margin-top:4px; overflow-wrap:anywhere; white-space:pre-wrap }
       #error { color:#9b2432 }
+      .box { box-shadow:0 0 0 3px white }
+      @media(prefers-color-scheme:dark){
+        aside,aside * { color:#f3f1eb }
+        aside { background:#162335; color-scheme:dark }
+        button,input,textarea { background:#213145; border-color:#475566 }
+        small { color:#bcc5cf }
+        #done,#save { background:#f3f1eb; color:#162335 }
+        #error { color:#ffb6b6 }
+        :focus-visible { outline-color:#f3f1eb }
+      }
     </style>
     <section role="dialog" aria-modal="true" aria-label="Annotate page">
       <div id="surface" tabindex="0" role="button" aria-label="Choose page target" aria-describedby="help"></div>

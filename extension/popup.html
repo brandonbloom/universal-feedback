@@ -7,25 +7,26 @@
 <style>
 :root {
   color-scheme: light dark;
-  --paper: #fdfdfc;
+  accent-color: var(--accent);
+  --paper: #f3f1eb;
   --field: white;
-  --ink: #1d1c33;
-  --muted: #626176;
-  --rule: #dedeea;
-  --accent: #5841c9;
-  --wash: #f4f2ff;
-  --on-accent: white;
+  --ink: #162335;
+  --muted: #536170;
+  --rule: #cccfcf;
+  --accent: #162335;
+  --wash: #e4e8eb;
+  --on-accent: #f3f1eb;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #191821;
-    --field: #22212e;
-    --ink: #f6f4ff;
-    --muted: #bbb9cc;
-    --rule: #444255;
-    --accent: #b5a6ff;
-    --wash: #322d50;
-    --on-accent: #181338;
+    --paper: #162335;
+    --field: #213145;
+    --ink: #f3f1eb;
+    --muted: #bcc5cf;
+    --rule: #475566;
+    --accent: #f3f1eb;
+    --wash: #334457;
+    --on-accent: #162335;
   }
 }
 * { box-sizing: border-box }
@@ -81,7 +82,7 @@ textarea {
   background: transparent;
   color: inherit;
 }
-textarea::placeholder { color: var(--muted) }
+input::placeholder, textarea::placeholder { color: var(--muted) }
 button {
   font: inherit;
   font-size: 13px;
@@ -123,7 +124,7 @@ video { display: block; max-height: 160px; max-width: 100% }
 .split { display: flex; position: relative; gap: 1px; flex: none }
 #send { border-radius: 8px 0 0 8px }
 #more { border-radius: 0 8px 8px 0; color: var(--on-accent); background: var(--accent) }
-#draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: min(300px, calc(100vw - 32px)); z-index: 2; max-height: min(300px, 55vh); overflow-y: auto; box-shadow: 0 4px 20px #211c401a;
+#draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: min(300px, calc(100vw - 32px)); z-index: 2; max-height: min(300px, 55vh); overflow-y: auto; box-shadow: 0 4px 20px #1623351a;
   background: var(--field); border: 1px solid var(--rule); border-radius: 10px; padding: 10px }
 #draft-actions label { margin-block: 8px }
 #draft-actions button { width: 100%; justify-content: center }
@@ -143,7 +144,7 @@ canvas { display: block; max-width: 100%; max-height: 160px; cursor: crosshair; 
 #review.suggestion canvas { max-width: 144px }
 html { scroll-padding-bottom: 180px }
 footer { position: sticky; bottom: 0; border-top: 1px solid var(--rule); padding: 12px 20px;
-  background: var(--field); box-shadow: 0 -4px 16px #211c4007 }
+  background: var(--field); box-shadow: 0 -4px 16px #16233507 }
 .delivery { gap: 8px; margin-bottom: 12px }
 .delivery > div { flex: 1; min-width: 0 }
 #discover { justify-content: center; background: transparent; min-width: 36px; padding: 8px; flex-shrink: 0 }
@@ -184,7 +185,7 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
 <body>
 <main>
   <header>
-    <h1><svg aria-hidden="true" class="logo" viewBox="0 0 36 36"><path d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>Feedback</h1>
+    <h1><svg aria-hidden="true" class="logo" viewBox="0 0 240 240"><path fill-rule="evenodd" d="M85 17H155Q159 17 159 21V62Q159 66 155 66H85Q81 66 81 62V21Q81 17 85 17ZM95.84 34.5h14v14h-14ZM130.16 34.5h14v14h-14ZM61 74H179Q181 74 181 76V174Q181 196 159 196H126L88 229V196H81Q59 196 59 174V76Q59 74 61 74ZM86.5 115.5h67v12h-67ZM86.5 142.5h43v12h-43Z"/></svg>Feedback</h1>
     <button id="open" aria-controls="recent">Open…</button>
   </header>
   <div class="editor">

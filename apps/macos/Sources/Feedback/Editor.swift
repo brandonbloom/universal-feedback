@@ -253,6 +253,7 @@ final class Composer: ObservableObject {
 }
 
 struct Editor: View {
+    @Environment(\.colorScheme) private var colors
     @ObservedObject var model: Composer
     let dismiss: () -> Void
     @State private var inspection: Evidence?
@@ -261,8 +262,9 @@ struct Editor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label(model.report == nil ? "Compose feedback" : "Delivery details", systemImage: "bubble.left.and.text.bubble.right.fill")
-                    .font(.title2.bold()).foregroundStyle(.primary, .tint)
+                Image(nsImage: .feedbackMark).accessibilityHidden(true)
+                Text(model.report == nil ? "Compose feedback" : "Delivery details")
+                    .font(.title2.bold()).foregroundStyle(colors.feedbackForeground)
                 Spacer()
                 Button { Task { await model.newDraft() } } label: {
                     Label("New Draft", systemImage: "square.and.pencil")
@@ -322,7 +324,7 @@ struct Editor: View {
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.sent || model.draft.title?.valid == false ||
                               model.receiver == nil || model.capture.preparing)
-                    Rectangle().fill(.white.opacity(0.45)).frame(width: 1, height: 18)
+                    Rectangle().fill(colors.feedbackBackground.opacity(0.45)).frame(width: 1, height: 18)
                     Menu {
                         Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
                             .keyboardShortcut("s")
@@ -345,8 +347,8 @@ struct Editor: View {
                     .menuIndicator(.hidden)
                     .help("Save options")
                 }
-                .foregroundStyle(.white)
-                .background(Color(red: 0.32, green: 0.28, blue: 0.86))
+                .foregroundStyle(colors.feedbackBackground)
+                .background(colors.feedbackForeground)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .opacity(model.busy || model.capture.active ? 0.55 : 1)
                 .fixedSize()
@@ -370,6 +372,7 @@ struct Editor: View {
             }
         }
         .padding(20).frame(minWidth: 480, minHeight: 480)
+        .background(colors.feedbackBackground)
         .disabled(model.busy)
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
