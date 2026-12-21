@@ -23,7 +23,7 @@ if [[ "$suite" == basic ]]; then
     live) python -m py_compile tests/live.py; exit ;;
     android) gradle -p android testDebugUnitTest; exit ;;
     macos|ios)
-      if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; fi
+      if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; else swiftc -frontend -parse ci/evidence/scrub.swift; fi
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
         xargs -0 swiftc -frontend -parse
       plutil -lint apps/safari/Info.plist
@@ -85,6 +85,7 @@ case "$project" in
     command -v xcodegen || brew install xcodegen
     xcodegen generate --spec "apps/$project/project.yml"
     if [[ "$project" == macos ]]; then
+      bash ci/evidence/test.sh
       swift test --package-path apps/macos
       destination='platform=macOS'
     else

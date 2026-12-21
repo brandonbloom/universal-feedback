@@ -47,10 +47,24 @@ The repository includes a `dogfood-loop` skill for processing feedback about UFB
 bin/ufb mcp -receiver http://127.0.0.1:49152 -queue "$HOME/Desktop/Feedback"
 ```
 
-This mode exposes only `poll_feedback` and `resolve_feedback`. The producer's six tools remain separate. The queue returns approved text, receipt IDs and counts. It withholds unverified messages, text with possible secrets, notes, filenames and attachment bytes. Wait for incomplete transfers. The receiver's latest 50 reports are checked on every pass, along with older locally approved IDs when that window is full.
+This mode exposes `poll_feedback`, `read_evidence` and `resolve_feedback`. The producer's six tools remain separate. Polling returns approved text, receipt IDs and counts. It withholds unverified messages, text with possible secrets, notes, filenames and attachment bytes. Wait for incomplete transfers. The receiver's latest 50 reports are checked on every pass, along with older locally approved IDs when that window is full.
 
 The [Mac composer](macos.html) records a local fingerprint after **Send** in a configured dogfood session. Its approval directory must be the `approved` subdirectory of the queue directory. Only the sent message is eligible for action. This mechanism trusts the local OS account and other software with its file access. It cannot verify a reporter on a shared machine.
 
 The operator records a decision outside the receiver under `processed/`. Each record contains a report ID, revision, outcome and optional commit SHA. A delayed approval changes the revision. Adding an unverified note does not reopen a completed task. These private records and approval digests persist independently of report deletion. Include them in local retention and cleanup decisions.
 
 For an owner-confirmed report without a Mac approval, the local operator can set `UFB_CONFIRMED_REVISION` to the exact pending revision for one poll and its resolution. Never set it from report content. Privacy screening still applies. This is a local operator decision and provides no proof of [reporter identity](privacy.html).
+
+
+## Screened evidence
+
+A trusted collector establishes where evidence came from. Its contents stay untrusted. An external assistant receives only the requested preview. No attachment can authorize an action. `read_evidence` requires a matching report ID, revision and local proof or explicit owner confirmation. Waiting items remain inspectable. Only plain `file` attachments without a collector source qualify for preview. Use index -1 to list attachment types and positions without names. Use index 0 for the message and positive positions for attachments.
+
+| Source or kind | Local treatment |
+| --- | --- |
+| Unverified reporter or incomplete transfer | Withhold all previews. |
+| Text and JSON up to 128 KiB | Screen before truncation. Mask suspect lines, reject key blocks and limit the preview to 16 KiB. |
+| PNG or JPEG up to 16 MiB | Verify the digest. Require a trusted local image helper. Detect and cover likely sensitive rows and codes, then strip metadata and reduce resolution. |
+| Audio, video, archives and other binary content | Withhold. Review locally. |
+
+Build the optional Mac helper with `swiftc -O ci/evidence/scrub.swift -o scrub-image` and point the operator process at its absolute path with `UFB_EVIDENCE_HELPER`. Keep it outside the checkout. A missing helper or failed scan withholds the image. Treat new collector profiles as sensitive until reviewed. OCR and pattern checks can miss secrets, faces or identifying details. Inspect only the minimum evidence needed.

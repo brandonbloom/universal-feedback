@@ -22,9 +22,11 @@ def affected(path):
     if path.startswith("receiver/"):
         return {"receiver"} if path.endswith("_test.go") else {"receiver", "cli"}
     if path.startswith(".agents/skills/dogfood-loop/") or path in {
-        "cmd/ufb/queue.go", "cmd/ufb/mcp.go", "tests/dogfood.py"
+        "cmd/ufb/queue.go", "cmd/ufb/evidence.go", "cmd/ufb/mcp.go", "tests/dogfood.py"
     }:
         return {"cli", "dogfood"} if path.startswith("cmd/") else {"dogfood"}
+    if path.startswith("ci/evidence/"):
+        return {"macos"}
     if path.startswith("cmd/ufb/"):
         return {"cli"}
     if path.startswith("swift/"):
