@@ -21,6 +21,24 @@ A successful write can be the end of the interaction. A receipt acknowledges acc
 
 The reference receivers expose `GET /ufb` for discovery and return receipts. Their optional history and notes implement tracking in the same service. Independent tracking links and empty acknowledgments for send-only endpoints remain [design proposals](review.html#batch-delivery).
 
+### Requests for information
+
+A tracker can mark a comment as a **request for information (RFI)**. For example, a maintainer might ask “Which screen was open when playback froze?” Each question has its own ID. A reply answers that question and leaves the original report intact.
+
+The reference cloud tracker sets the report to `needs_info` while any question is open. It returns the report to `received` when the reporter answers the last question. Opening a question or reading a notification leaves the count unchanged.
+
+In this tracker, a signed-in reporter can check `GET /ufb/submissions/{id}/status` without downloading the conversation or files. This optional endpoint returns the report ID, status and number of unanswered questions.
+
+```json
+{
+  "id": "27305e67-05e3-4a9f-80b4-cba9b4ccc2fa",
+  "status": "needs_info",
+  "outstanding": 2
+}
+```
+
+Show the count on the matching report and open its discussion for replies. Scope badges to the destination and signed-in account. Clear them on sign-out. If a client offers notifications, ask first and keep report content off the lock screen.
+
 <h2 id="form">Simple HTTP form</h2>
 
 The Go receiver advertises `form-upload`. Send a complete report to `POST /ufb/form` as `multipart/form-data`. For example, send a message with a title, or add one or more `-F file=@sample.txt` arguments to attach files.

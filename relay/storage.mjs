@@ -1,3 +1,4 @@
+import { tracker, detail, security } from "./tracker.mjs";
 import { createHash } from "node:crypto";
 
 const version = "2026.12.20";
@@ -186,19 +187,119 @@ function download(files, state) {
       if (index === state.keys.length) controller.close();
     },
   });
-  return new Response(stream, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
+  return new Response(stream, { headers: { ...headers, "Content-Type": "application/octet-stream",
+    "Content-Disposition": "attachment", "Content-Security-Policy": "sandbox" } });
 }
 
-async function pending(db, wait) {
-  const deadline = Date.now() + 1000 * Math.min(20, Math.max(0, Number(wait) || 0));
-  const query = db.prepare(`SELECT id,subject,revision FROM reports
-    WHERE ready=1 AND acknowledged IS NULL ORDER BY received, id LIMIT 50`);
+function page(rows, cursor) {
+  const more = rows.length > 50;
+  if (more) rows.pop();
+  return { items: rows, next: more ? rows.at(-1)[cursor] : undefined };
+}
+
+async function list(db, pending, search) {
+  const wait = pending ? Number(search.get("wait")) || 0 : 0;
+  const deadline = Date.now() + 1000 * Math.min(20, Math.max(0, wait));
+  const after = search.get("after");
+  let cursor;
+  if (after !== null) {
+    cursor = await db.prepare("SELECT received,storage_id FROM reports WHERE revision=? AND ready=1")
+      .bind(identifier(after)).first();
+    requireValue(cursor, 412);
+  }
+  const query = db.prepare(`SELECT id,subject,revision,status,received,outstanding FROM reports
+    WHERE ready=1 ${pending ? "AND status='received'" : ""} AND (received,storage_id) > (?,?)
+    ORDER BY received,storage_id LIMIT 51`).bind(cursor?.received ?? "", cursor?.storage_id ?? "");
   for (let i = 0; ; i++) {
     const { results } = await query.all();
     const left = deadline - Date.now();
-    if (results.length || left <= 0 || i === 10) return json({ items: results });
+    if (results.length || left <= 0 || i === 10) return json(page(results, "revision"));
     await new Promise(resolve => setTimeout(resolve, Math.min(2000, left)));
   }
+}
+
+async function history(db, subject, before) {
+  let cursor;
+  if (before !== null) {
+    cursor = await db.prepare("SELECT received,storage_id FROM reports WHERE subject=? AND id=? AND ready=1")
+      .bind(subject, identifier(before)).first();
+    requireValue(cursor, 404);
+  }
+  const { results } = await db.prepare(`SELECT id,received,status,outstanding,json_extract(manifest,'$.title') AS title
+    FROM reports WHERE subject=? AND ready=1 AND (received,storage_id) < (?,?)
+    ORDER BY received DESC,storage_id DESC LIMIT 51`).bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "").all();
+  const { items, next } = page(results, "id");
+  return tracker(items, next);
+}
+
+async function setStatus(request, db, row) {
+  const bytes = await readBody(request, 128, "application/json");
+  const value = /^\s*\{\s*"status"\s*:\s*"(received|in_progress|needs_info|resolved|closed)"\s*\}\s*$/
+    .exec(new TextDecoder().decode(bytes))?.[1];
+  requireValue(value);
+  requireValue(!row.outstanding || value === "needs_info", 409);
+  const revision = crypto.randomUUID();
+  const result = await db.prepare("UPDATE reports SET status=?,revision=?,updated=? WHERE storage_id=? AND revision=?")
+    .bind(value, revision, now(), row.storage_id, row.revision).run();
+  requireValue(result.meta.changes, 412);
+  return json({ revision, status: value });
+}
+
+function conversation(row) {
+  return { status: row.status, revision: row.revision, outstanding: row.outstanding, requests: JSON.parse(row.requests) };
+}
+
+function comment(text) {
+  requireValue(typeof text === "string" && text.trim() && [...text].length <= 4096 &&
+    !/[\ud800-\udfff\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(text));
+  return text.trim();
+}
+
+async function saveConversation(db, row, requests) {
+  const outstanding = requests.filter(item => !item.answered).length;
+  const value = outstanding ? "needs_info" : "received";
+  const revision = crypto.randomUUID();
+  const result = await db.prepare(`UPDATE reports SET requests=?,outstanding=?,status=?,revision=?,updated=?
+    WHERE storage_id=? AND revision=? AND ready=1`)
+    .bind(JSON.stringify(requests), outstanding, value, revision, now(), row.storage_id, row.revision).run();
+  requireValue(result.meta.changes, 412);
+  return { revision, status: value };
+}
+
+async function ask(request, db, row) {
+  const bytes = await readBody(request, 32 << 10, "application/json");
+  let data;
+  try {
+    data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw status(422);
+  }
+  requireValue(data && Object.keys(data).length === 1);
+  const question = comment(data.question);
+  const requests = JSON.parse(row.requests);
+  requireValue(requests.length < 16, 409);
+  const requestId = crypto.randomUUID();
+  requests.push({ id: requestId, question, asked: new Date().toISOString() });
+  return json({ ...await saveConversation(db, row, requests), requestId });
+}
+
+async function answer(request, db, subject, id) {
+  const origin = new URL(request.url).origin;
+  requireValue(request.headers.get("Origin") === origin, 403);
+  const bytes = await readBody(request, 64 << 10, "application/x-www-form-urlencoded");
+  const form = new URLSearchParams(new TextDecoder().decode(bytes));
+  requireValue(form.size === 3 && ["revision", "requestId", "reply"].every(key => form.has(key)));
+  const row = await db.prepare("SELECT * FROM reports WHERE id=? AND subject=? AND ready=1")
+    .bind(id, subject).first();
+  requireValue(row, 404);
+  requireValue(form.get("revision") === row.revision, 412);
+  const requests = JSON.parse(row.requests);
+  const item = requests.find(r => r.id === form.get("requestId"));
+  requireValue(item && !item.answered, 409);
+  item.reply = comment(form.get("reply"));
+  item.answered = new Date().toISOString();
+  await saveConversation(db, row, requests);
+  return new Response(null, { status: 303, headers: { ...headers, Location: "/tracker/" + id } });
 }
 
 async function route(request, env, identity) {
@@ -206,11 +307,35 @@ async function route(request, env, identity) {
   const { method } = request;
   const sync = identity?.kind === "sync";
   if (sync) {
-    if (pathname === "/sync/pending" && method === "GET") {
-      return pending(env.DB, searchParams.get("wait"));
+    if ((pathname === "/sync/pending" || pathname === "/sync/reports") && method === "GET") {
+      return list(env.DB, pathname === "/sync/pending", searchParams);
     }
   } else {
     requireValue(identity?.kind === "user" && typeof identity.subject === "string" && identity.subject, 403);
+    const reply = /^\/tracker\/([^/]+)\/reply$/.exec(pathname);
+    if (method === "POST" && reply) {
+      try {
+        return await answer(request, env.DB, identity.subject, identifier(reply[1]));
+      } catch (error) {
+        if (!(error instanceof Response)) throw error;
+        return new Response("Reply not saved. Go back, copy your answer and refresh the report before trying again.",
+          { status: error.status, headers });
+      }
+    }
+    if (method === "GET") {
+      if (pathname === "/security") return security();
+      if (pathname === "/" || pathname === "/tracker") {
+        return history(env.DB, identity.subject, searchParams.get("before"));
+      }
+      if (pathname.startsWith("/tracker/")) {
+        const id = identifier(pathname.slice("/tracker/".length));
+        const row = await env.DB.prepare("SELECT * FROM reports WHERE id=? AND subject=? AND ready=1")
+          .bind(id, identity.subject).first();
+        requireValue(row, 404);
+        return detail({ id, received: row.received, ...conversation(row),
+          manifest: JSON.parse(row.manifest), transfers: JSON.parse(row.progress).map(transfer) });
+      }
+    }
     if (pathname === "/ufb" && method === "GET") {
       return json({ ufb: version, maxBytes, chunkBytes, features: ["offset-upload"] });
     }
@@ -219,11 +344,17 @@ async function route(request, env, identity) {
     }
   }
 
-  const match = /^\/(ufb|sync)\/submissions\/([^/]+)(?:\/(ack|artifacts\/([^/]+)))?$/.exec(pathname);
+  const match = /^\/(ufb|sync)\/submissions\/([^/]+)(?:\/(status|requests|artifacts\/([^/]+)))?$/.exec(pathname);
   requireValue(match && match[1] === (sync ? "sync" : "ufb"), 404);
   const id = identifier(match[2]);
+  if (match[3] === "status" && !sync && method === "GET") {
+    const summary = await env.DB.prepare("SELECT id,outstanding,status FROM reports WHERE id=? AND subject=? AND ready=1")
+      .bind(id, identity.subject).first();
+    requireValue(summary, 404);
+    return json(summary);
+  }
   // A client-chosen ID is unique only within its reporter. Bind sync reads
-  // and acknowledgements to the exact revision advertised in the pending list.
+  // and status changes to the exact revision advertised in the queue.
   const revision = /^"([a-f0-9-]{36})"$/.exec(request.headers.get("If-Match"))?.[1];
   if (sync) requireValue(revision, 412);
   const row = sync
@@ -231,16 +362,17 @@ async function route(request, env, identity) {
       .bind(id, revision).first()
     : await env.DB.prepare("SELECT * FROM reports WHERE id=? AND subject=?").bind(id, identity.subject).first();
   requireValue(row, sync ? 412 : 404);
-  if (match[3] === "ack" && sync && method === "POST") {
-    await env.DB.prepare("UPDATE reports SET acknowledged=? WHERE storage_id=? AND acknowledged IS NULL AND revision=?")
-      .bind(now(), row.storage_id, row.revision).run();
-    return status(204);
+  if (match[3] === "requests" && sync && method === "POST") {
+    return ask(request, env.DB, row);
+  }
+  if (match[3] === "status" && sync && method === "POST") {
+    return setStatus(request, env.DB, row);
   }
 
   const manifest = JSON.parse(row.manifest);
   const progress = JSON.parse(row.progress);
   if (!match[3] && method === "GET") {
-    return json({ id, received: row.received, manifest, transfers: progress.map(transfer), notes: [] });
+    return json({ id, received: row.received, ...conversation(row), manifest, transfers: progress.map(transfer), notes: [] });
   }
   if (match[4]) {
     const part = identifier(match[4]);
@@ -264,12 +396,12 @@ export async function handle(request, env, identity) {
   }
 }
 
-/** Expire acknowledged reports and stalled uploads, preserving undelivered reports. */
+/** Expire only stalled uploads and orphaned chunks. */
 export async function cleanup({ DB, FILES }) {
   const timestamp = now();
   await DB.prepare(`DELETE FROM reports WHERE storage_id IN (
-    SELECT storage_id FROM reports WHERE acknowledged <= ? OR (ready=0 AND updated <= ?) LIMIT 50
-  )`).bind(timestamp - 86400, timestamp - 7 * 86400).run();
+    SELECT storage_id FROM reports WHERE ready=0 AND updated <= ? LIMIT 50
+  )`).bind(timestamp - 7 * 86400).run();
   const { results } = await DB.prepare("SELECT key FROM objects WHERE purge_after <= ? LIMIT 80")
     .bind(timestamp).all();
   if (!results.length) return;
