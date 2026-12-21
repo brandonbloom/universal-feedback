@@ -239,7 +239,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 <main class="wrap">{content}</main>
 {search_dialog}
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
-<a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
+<a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/{VERSION}/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
 
 # Index only the documentation we rendered, excluding navigation, apps, the
 # duplicate handbook and any unrelated HTML left in a development build.

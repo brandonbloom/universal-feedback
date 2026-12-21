@@ -42,15 +42,40 @@ class ReportTest {
         }
     }
 
+    @Test fun manifestSchema() {
+        val report = Draft("Sample").review()
+        val schema = "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
+        val json = parse(report.manifest).asJsonObject
+        assertEquals(schema, json.string("\$schema"))
+        assertFalse(json.has("ufb"))
+        val yaml = encodeArchiveManifest(report.manifest).decodeToString()
+        assertTrue(yaml.startsWith("\$schema: \"$schema\"\n"))
+        val legacy = decodeArchiveManifest(yaml.replaceFirst("\$schema: \"$schema\"", "ufb: \"$REVISION\""))
+        legacy.normalizeManifest()
+        assertTrue(report.matches(legacy))
+        assertEquals(schema, legacy.string("\$schema"))
+        assertFalse(legacy.has("ufb"))
+        assertThrows(IllegalArgumentException::class.java) {
+            json.apply { addProperty("ufb", REVISION) }.normalizeManifest()
+        }
+        json.remove("ufb")
+        json.addProperty("\$schema", "$schema/")
+        assertThrows(IllegalArgumentException::class.java) { json.inventory() }
+        json.remove("\$schema")
+        assertThrows(IllegalArgumentException::class.java) { json.inventory() }
+        json.addProperty("ufb", "other")
+        assertThrows(IllegalArgumentException::class.java) { json.normalizeManifest() }
+    }
+
     @Test fun legacySubject() {
         val draft = Draft("Message").apply { subject = "Heading"; subjectSource = "generated" }
         val report = draft.review()
         val remote = parse(report.manifest).asJsonObject
         assertFalse(remote.has("title"))
         remote.add("title", remote.remove("subject"))
-        assertThrows(IllegalArgumentException::class.java) { remote.normalizeSubject() }
+        assertThrows(IllegalArgumentException::class.java) { remote.normalizeManifest() }
         remote.add("titleSource", remote.remove("subjectSource"))
-        remote.normalizeSubject()
+        remote.normalizeManifest()
         assertTrue(report.matches(remote))
     }
 

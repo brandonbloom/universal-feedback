@@ -1,5 +1,5 @@
 {
-  "ufb": "2026.12.20",
+  "$schema": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json",
   "id": "c6f4a0b6-7307-47c4-9b7a-0711f2978e07",
   "message": "The player paused.",
   "artifacts": [

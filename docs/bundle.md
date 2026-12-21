@@ -1,6 +1,6 @@
 # Universal Feedback Bundle
 
-This is the format at rest. A [report builder](builder.html) can [send fields and files directly](delivery.html) without ever writing a bundle. The [manifest schema](spec/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
+This is the format at rest. A [report builder](builder.html) can [send fields and files directly](delivery.html) without ever writing a bundle. The [manifest schema](spec/2026.12.20/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
 
 A suggested filename can come from the subject. For example, “Video freezes!” becomes `video-freezes.ufb`. With no usable subject, the exporter falls back to its default name. Renaming the file leaves the report ID unchanged. Check the filename before sharing a sensitive subject.
 
@@ -10,16 +10,18 @@ For a text report, the whole bundle can be one file named `feedback.md`. The YAM
 
 ```markdown
 ---
-ufb: "2026.12.20"
+$schema: "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/feedback.schema.json"
 id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
 subject: "Task order resets"
 ---
 I moved **Buy milk** to the top. After a refresh it was last again.
 ```
 
+The [front matter schema](spec/2026.12.20/feedback.schema.json) checks the header alone. When packing, replace its `$schema` with the manifest schema URL and put the body in `message`. Validate the combined report before writing it. This change of representation preserves the report ID.
+
 Use UTF-8. The first line and the first subsequent line containing exactly `---` enclose the front matter. LF and CRLF are both valid. Apply the [YAML rules](bundle.html#encoding) below. Omit `message` from the header. Everything after the closing line becomes `message`, including blank lines, later horizontal rules and any final newline. A heading stays part of the message. Use `subject` for the subject.
 
-The [Go CLI](cli.html#markdown) can turn this file into a ZIP for other clients. The ZIP uses `feedback.yaml` with the body in `message`. The same [manifest schema](spec/manifest.schema.json) applies to the combined fields. Both the header and the encoded ZIP manifest must fit the manifest limit.
+The [Go CLI](cli.html#markdown) can turn this file into a ZIP for other clients. The ZIP uses `feedback.yaml` with the body in `message`. The same [manifest schema](spec/2026.12.20/manifest.schema.json) applies to the combined fields. Both the header and the encoded ZIP manifest must fit the manifest limit.
 
 ### Packaging linked files
 
@@ -35,15 +37,15 @@ A Markdown file with an explicit inventory needs the declared bytes to be comple
 ## Minimal ZIP manifest
 
 ```yaml
-ufb: "2026.12.20"
+$schema: "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
 id: "192e61c0-5fc0-482a-a038-e660781455f2"
 message: "Can I reorder tasks?"
 ```
 
 A producer MUST assign a fresh UUID for new content. A single attachment is enough without a message. No subject, category, contact details or reproduction steps are required.
 
-- `ufb` identifies the format draft. Quote the date so it stays a string.
-- `id` identifies this report. Keep it for retries of unchanged content. Give a scrubbed copy a fresh ID.
+- `$schema` identifies the format and draft by its exact URL. Match it locally without fetching it. Readers may accept the legacy `ufb` date alone. Reject a document with both keys.
+- `id` identifies this report. Keep it for retries of unchanged content. Give a scrubbed copy a fresh ID. See the [proposal for shorter tracking references](review.html#identifiers).
 - `message` holds the reporter’s words. It can span lines and must include non-whitespace text when supplied. For example, `"I dragged a task to the top. It moved back after refresh."`
 
 <h2 id="report-context">Report context</h2>
@@ -51,7 +53,7 @@ A producer MUST assign a fresh UUID for new content. A single attachment is enou
 Suppose someone uses Help Desk to report a problem in Task Board. This complete report names both apps. A standalone reporter can also send feedback about an unnamed product.
 
 ```yaml
-ufb: "2026.12.20"
+$schema: "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
 id: "e878639d-4329-4612-8b40-7555fb453649"
 message: "Dragging a task to the top works until I refresh."
 app: "Task Board"
@@ -89,7 +91,7 @@ Use a stored ZIP with extension `.ufb`. The root contains one UTF-8 `feedback.ya
 Keep common metadata at the top level. The only collection is an optional list of flat attachment records. Each record points to the actual evidence by ID. Store structured diagnostics inside the files. For example, a report with just a three-byte log containing `abc` has this manifest.
 
 ```yaml
-ufb: "2026.12.20"
+$schema: "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
 id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
 artifacts:
   - id: "ad5c44ec-39ed-422d-811d-cdd884676870"
@@ -111,7 +113,7 @@ The `artifacts` list is the inventory. Each entry describes one file.
 
 <h3 id="encoding">Encoding and directory layout</h3>
 
-For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/manifest.schema.json) to the decoded data. The [resumable HTTP method](delivery.html#resumable) uses the same declaration encoded as JSON.
+For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/2026.12.20/manifest.schema.json) to the decoded data. The [resumable HTTP method](delivery.html#resumable) uses the same declaration encoded as JSON.
 
 An unpacked bundle has the same layout. Look for `feedback.yaml` at the directory root, then verify the declaration and exact set of regular files under `artifacts/`. Never infer consent to include extra files from their presence. The [Go CLI](cli.html) accepts either form.
 

@@ -48,7 +48,7 @@ extension Manifest {
     }
 
     func validatedJSON() throws -> Data {
-        guard ufb == Wire.version, id != zeroID, artifacts.count <= 16,
+        guard schema == Self.schemaID, id != zeroID, artifacts.count <= 16,
               message.map({ validText($0, limit: 16384) }) ?? !artifacts.isEmpty,
               (reportingApp == nil) == (reportingAppVersion == nil),
               [subject, reportingApp, reportingAppVersion].compactMap({ $0 }).allSatisfy({

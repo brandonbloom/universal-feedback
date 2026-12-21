@@ -16,7 +16,7 @@ extension Manifest {
                 .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
             text += "\(key): \(quoted)\n"
         }
-        try field("ufb", ufb)
+        try field("$schema", schema)
         try field("id", id.uuidString.lowercased())
         try field("message", message)
         try field("subject", subject)

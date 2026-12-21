@@ -23,7 +23,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ufb.archive import unpack
 from ufb.client import Client
-from ufb.model import VERSION
+from ufb.model import MANIFEST_SCHEMA, VERSION
 
 
 async def agent(base):
@@ -222,6 +222,7 @@ def docs_feedback(browser):
         page.get_by_role("button", name="Save bundle").click()
     with ZipFile(export.value.path()) as archive:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
+        assert manifest["$schema"] == MANIFEST_SCHEMA and "ufb" not in manifest
         assert manifest["message"] == "Local only"
         assert not {"app", "component", "reportingApp", "reportingAppVersion"}.intersection(manifest)
     assert len(posts) == 3 and not errors, errors

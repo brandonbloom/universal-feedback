@@ -17,11 +17,14 @@ import (
 
 // Protocol limits are independent of the SDK version.
 const (
-	Version     = "2026.12.20"
-	ChunkSize   = 1 << 20
-	MaxBytes    = 128 * ChunkSize
-	MaxManifest = 128 << 10
-	MaxMessage  = 16_384
+	Version        = "2026.12.20"
+	schemaPrefix   = "https://brandonbloom.github.io/universal-feedback/spec/" + Version + "/"
+	ManifestSchema = schemaPrefix + "manifest.schema.json"
+	FeedbackSchema = schemaPrefix + "feedback.schema.json"
+	ChunkSize      = 1 << 20
+	MaxBytes       = 128 * ChunkSize
+	MaxManifest    = 128 << 10
+	MaxMessage     = 16_384
 	// MaxMarkdown budgets two CRLF fences, front matter and a UTF-8 message.
 	MaxMarkdown = 10 + MaxManifest + utf8.UTFMax*MaxMessage
 	MaxFiles    = 16
@@ -29,7 +32,7 @@ const (
 
 // Manifest describes a report independently of transfer state.
 type Manifest struct {
-	Version             string     `json:"ufb"`
+	Version             string     `json:"$schema,omitempty"`
 	ID                  uuid.UUID  `json:"id"`
 	Message             string     `json:"message,omitempty"`
 	Subject             string     `json:"subject,omitempty"`
@@ -174,6 +177,19 @@ func fields(data []byte, allowed ...string) (map[string]json.RawMessage, error) 
 	return result, nil
 }
 
+// MarshalJSON writes the combined manifest schema while keeping Version as a
+// date for SDK callers. An erased receiver record has a zero manifest.
+func (m Manifest) MarshalJSON() ([]byte, error) {
+	type wire Manifest
+	if m.Version != "" {
+		if m.Version != Version {
+			return nil, errors.New("unknown manifest version")
+		}
+		m.Version = ManifestSchema
+	}
+	return json.Marshal(wire(m))
+}
+
 // UnmarshalJSON also accepts older stored submissions. A receiver tombstone
 // can contain a zero manifest, so full validation belongs in ParseManifest.
 func (m *Manifest) UnmarshalJSON(data []byte) error {
@@ -181,6 +197,16 @@ func (m *Manifest) UnmarshalJSON(data []byte) error {
 	var input map[string]json.RawMessage
 	if err := json.Unmarshal(data, &input); err != nil {
 		return err
+	}
+	if raw, ok := input["$schema"]; ok {
+		var schema string
+		if input["ufb"] != nil || json.Unmarshal(raw, &schema) != nil || schema != ManifestSchema {
+			return errors.New("invalid or conflicting manifest schema")
+		}
+		input["$schema"], _ = json.Marshal(Version)
+	} else if legacy, ok := input["ufb"]; ok {
+		input["$schema"] = legacy
+		delete(input, "ufb")
 	}
 	if input["title"] != nil || input["titleSource"] != nil {
 		if input["subject"] != nil || input["subjectSource"] != nil {
@@ -192,11 +218,10 @@ func (m *Manifest) UnmarshalJSON(data []byte) error {
 				delete(input, old)
 			}
 		}
-		var err error
-		data, err = json.Marshal(input)
-		if err != nil {
-			return err
-		}
+	}
+	data, err := json.Marshal(input)
+	if err != nil {
+		return err
 	}
 	return json.Unmarshal(data, (*wire)(m))
 }
@@ -207,7 +232,7 @@ func ParseManifest(data []byte) (Manifest, error) {
 	if len(data) > MaxManifest || !utf8.Valid(data) {
 		return m, errors.New("invalid manifest encoding or size")
 	}
-	obj, err := fields(data, "ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion", "app", "component", "traceId", "artifacts")
+	obj, err := fields(data, "$schema", "ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion", "app", "component", "traceId", "artifacts")
 	if err != nil {
 		return m, err
 	}

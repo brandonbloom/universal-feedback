@@ -15,7 +15,7 @@ func TestMarkdownPack(t *testing.T) {
 	source := filepath.Join(dir, "feedback.md")
 	asset := filepath.Join(dir, "chosen.txt")
 	id := "eadfdbd3-230e-42b1-a535-d5097c98558c"
-	header := "---\nufb: \"" + ufb.Version + "\"\nid: \"" + id + "\"\nsubject: \"Example\"\n---\n"
+	header := "---\n$schema: \"" + ufb.FeedbackSchema + "\"\nid: \"" + id + "\"\nsubject: \"Example\"\n---\n"
 	body := "See [note](note.txt) and ![image](./sample.png) and [again](note.txt).\r\n" +
 		"Unmapped [remote](https://example.invalid) and [other](other.txt).\n" +
 		"`[example](note.txt)`\n\n~~~\n![example](note.txt)\n~~~\n"

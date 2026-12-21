@@ -1,5 +1,5 @@
 /** @module client */
-import { version, routes, chunkBytes } from "./routes.js";
+import { version, manifestSchema, routes, chunkBytes } from "./routes.js";
 import { evaluateSendChecks } from "./send-checks.js";
 
 /**
@@ -11,6 +11,19 @@ export function feedbackReference(id) {
   return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
     ? id.slice(0, 8).toLowerCase()
     : id;
+}
+
+/** Accept a legacy report version only when the schema field is absent. */
+export function canonicalManifest(manifest) {
+  if (Object.hasOwn(manifest, "ufb")) {
+    if (Object.hasOwn(manifest, "$schema") || manifest.ufb !== version)
+      throw Error("Invalid or conflicting manifest version.");
+    const { ufb, ...fields } = manifest;
+    return { $schema: manifestSchema, ...fields };
+  }
+  if (!Object.hasOwn(manifest, "$schema") || manifest.$schema !== manifestSchema)
+    throw Error("Unsupported manifest schema.");
+  return manifest;
 }
 
 let lastNumber = 0;
@@ -134,7 +147,7 @@ export async function compose({
     await add({ file, profile: "annotations" });
   }
   const manifest = {
-    ufb: version,
+    $schema: manifestSchema,
     id: crypto.randomUUID(),
     app,
     reportingApp,
@@ -364,8 +377,10 @@ export class Client {
    * Read a submission and its transfer offsets.
    * @param {string} id Submission UUID.
    */
-  read(id) {
-    return this.request(this.url("read", id));
+  async read(id) {
+    const result = await this.request(this.url("read", id));
+    if (result?.manifest) result.manifest = canonicalManifest(result.manifest);
+    return result;
   }
   /**
    * Append a follow-up. Pass the same noteId when retrying.
@@ -382,7 +397,7 @@ export class Client {
    */
   async submit(manifest) {
     validateReportMetadata(manifest);
-    const receipt = await this.request(this.url("submit"), "POST", manifest);
+    const receipt = await this.request(this.url("submit"), "POST", canonicalManifest(manifest));
     if (receipt.id !== manifest.id) throw Error("Unexpected receipt.");
     return receipt;
   }

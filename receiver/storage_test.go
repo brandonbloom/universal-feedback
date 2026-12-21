@@ -332,3 +332,26 @@ func TestFragmentRecovery(t *testing.T) {
 		t.Fatal("incorrect recovered bytes")
 	}
 }
+
+func TestLegacySchemaRetry(t *testing.T) {
+	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
+	m := ufb.NewDraft("message").Manifest
+	legacy := []byte(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"message","artifacts":[]}`, ufb.Version, m.ID))
+	if !bytes.Equal(LocalManifest(m), legacy) {
+		t.Fatal("local fingerprint encoding changed")
+	}
+	current := encode(t, m)
+	if !bytes.Contains(current, []byte(`"$schema":"`+ufb.ManifestSchema+`"`)) || bytes.Contains(current, []byte(`"ufb":`)) {
+		t.Fatal("missing canonical schema")
+	}
+	receipt := check(t, r, "POST", collection, legacy, 200)
+	if !bytes.Equal(receipt, check(t, r, "POST", collection, current, 200)) {
+		t.Fatal("receipt changed on retry")
+	}
+	for _, key := range []string{`"$schema":null,`, `"$schema":"` + ufb.ManifestSchema + `",`} {
+		check(t, r, "POST", collection, []byte("{"+key+string(legacy[1:])), 422)
+	}
+	check(t, r, "POST", collection, bytes.Replace(current, []byte(ufb.ManifestSchema), []byte(ufb.FeedbackSchema), 1), 422)
+	m.Message = "changed"
+	check(t, r, "POST", collection, encode(t, m), 409)
+}

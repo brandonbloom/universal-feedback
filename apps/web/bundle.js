@@ -1,6 +1,6 @@
 import { parseManifest } from "../web/archive.js";
 import { validateReportMetadata } from "../web/client.js";
-import { version } from "../web/routes.js";
+import { manifestSchema } from "../web/routes.js";
 
 const limit = 128 * 1024 ** 2;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -23,7 +23,7 @@ function label(value, max = 128) {
 
 export function validate(m) {
   fields(m, [
-    "ufb",
+    "$schema",
     "id",
     "app",
     "reportingApp",
@@ -35,7 +35,7 @@ export function validate(m) {
     "subjectSource",
     "artifacts",
   ]);
-  check(m.ufb === version && uuid.test(m.id) && typeof m.id === "string");
+  check(m.$schema === manifestSchema && uuid.test(m.id) && typeof m.id === "string");
   for (const key of ["app", "component"]) if (m[key] != null) label(m[key]);
   if (m.traceId != null)
     check(typeof m.traceId === "string" && /^[a-f0-9]{32}$/.test(m.traceId));

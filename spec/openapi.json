@@ -768,10 +768,10 @@
           ]
         },
         "properties": {
-          "ufb": {
+          "$schema": {
             "type": "string",
-            "const": "2026.12.20",
-            "title": "Ufb"
+            "const": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json",
+            "title": "$Schema"
           },
           "id": {
             "type": "string",
@@ -890,7 +890,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "ufb",
+          "$schema",
           "id"
         ],
         "dependentRequired": {

@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
       return c.toDataURL();
     }};
     """)
-    from ufb.model import DESTINATION_SCHEMA, VERSION
+    from ufb.model import DESTINATION_SCHEMA, MANIFEST_SCHEMA, VERSION
     lookups, submitted = [], []
     delivery = [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
     cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key, Content-Type"}
@@ -156,6 +156,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             route.fulfill(json={"ufb": VERSION, "features": ["offset-upload"], "maxBytes": 10000}, headers=cors)
         elif req.url.endswith("/submissions"):
             report = req.post_data_json
+            assert report["$schema"] == MANIFEST_SCHEMA and "ufb" not in report
             submitted.append(report["message"])
             route.fulfill(json={"id": report["id"]}, headers=cors)
         else:

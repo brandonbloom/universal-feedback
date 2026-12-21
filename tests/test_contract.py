@@ -2,6 +2,7 @@
 
 import json
 import jsonschema
+import yaml
 import subprocess
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest import TestCase
 
-from ufb.model import DESTINATION_SCHEMA, SDK, VERSION, Manifest
+from ufb.model import DESTINATION_SCHEMA, FEEDBACK_SCHEMA, MANIFEST_SCHEMA, SDK, VERSION, Manifest
 from ufb.routes import ROUTES
 
 
@@ -33,6 +34,8 @@ class Contract(TestCase):
         paths = [
             "spec/openapi.json",
             "spec/manifest.schema.json",
+            f"spec/{VERSION}/manifest.schema.json",
+            f"spec/{VERSION}/feedback.schema.json",
             "ufb/routes.py",
             "swift/Sources/UFB/Routes.swift",
             "web/routes.js",
@@ -59,9 +62,34 @@ class Contract(TestCase):
         )
         for path in Path("examples").glob("*.json"):
             self.assertEqual(
-                Manifest.model_validate_json(path.read_bytes()).ufb, VERSION
+                Manifest.model_validate_json(path.read_bytes()).schema_url, MANIFEST_SCHEMA
             )
         self.assertIn("submit", ROUTES)
+
+    def test_manifest_schemas(self):
+        def load(url):
+            path = Path("dist/spec", VERSION, url.rsplit("/", 1)[1])
+            schema = json.loads(path.read_text())
+            self.assertEqual(schema["$id"], url)
+            return schema
+
+        manifest = load(MANIFEST_SCHEMA)
+        front = load(FEEDBACK_SCHEMA)
+        _, header, body = Path("examples/feedback.md").read_text().split("---\n", 2)
+        fields = yaml.safe_load(header)
+        jsonschema.validate(fields, front)
+        combined = fields | {"$schema": MANIFEST_SCHEMA, "message": body}
+        jsonschema.validate(combined, manifest)
+        for obj, schema in [(fields, manifest), (combined, front),
+                            (fields | {"message": body}, front),
+                            (combined | {"ufb": VERSION}, manifest)]:
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(obj, schema)
+        legacy = {"ufb": VERSION, "id": fields["id"], "message": body}
+        report = Manifest.model_validate(legacy)
+        self.assertEqual(report.model_dump(exclude_none=True)["$schema"], MANIFEST_SCHEMA)
+        with self.assertRaises(ValueError):
+            Manifest.model_validate(combined | {"ufb": VERSION})
 
     def test_discovery_schema(self):
         path = Path("dist/spec", VERSION, "destination.schema.json")
