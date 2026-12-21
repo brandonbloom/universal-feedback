@@ -1,12 +1,10 @@
 # Introduction
 
-Universal Feedback Bus (UFB) gives apps a common way to collect and deliver feedback. A TV app, a website and a command-line tool can all send reports to the same receiver.
+Universal Feedback Bus (UFB) gives you and your agents one way to report a problem or suggest a change across apps and websites. You choose what to share, where to send it and whether to save it for later.
 
-For example, a viewer says “it froze again” into the remote. The player can attach the playback position and a short log. The viewer can send the report without knowing which component failed.
+Say a video freezes every time you turn on captions. Even if the site has no feedback button, you can use the [browser extension](extension.html) to capture the player, cover your account name and add a sentence about what happened. Save the [bundle](bundle.html) and open it in the [web app](web-app.html) to review it and [find a destination](discovery.html).
 
-- The [report builder](builder.html) lets the player send the message and selected files directly. The player can also use a [simple HTTP form](delivery.html#form).
-- A [Universal Feedback Bundle](bundle.html) keeps the message and evidence together in a portable `.ufb` file. You can save and inspect it offline.
-- A [destination](discovery.html) can accept feedback and stop there. If it offers a tracker, the viewer can return later to check for replies.
+You can also ask your agent to draft a note from your conversation. With the [MCP server](mcp.html), it can show you the wording and destination before you approve sending. If the destination offers a tracker, you can check back for replies.
 
 ## Try it in two minutes
 
@@ -41,7 +39,9 @@ bin/ufb history
 
 Sending the same file again resumes a partial upload. Use `bin/ufb read ID` or `bin/ufb note ID 'More detail'`. To switch receivers, set UFB_URL to a trusted origin. Use HTTPS beyond loopback.
 
-## From a web app
+## What an app integration adds
+
+A video player can offer to include the playback position, caption language and a short log. You decide which details to keep. Developers can use the [report builder](builder.html) for a custom interface or add a ready-made feedback dialog to a web app.
 
 Serve the web directory at the same origin as the receiver. The entry module loads the composer only on demand.
 
