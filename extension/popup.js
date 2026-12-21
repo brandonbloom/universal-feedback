@@ -68,8 +68,64 @@ let suggested = false;
 let busy = false;
 const included = () => !review.hidden && !suggested;
 let start;
+let request;
+const confirmShare = $("#confirm-share");
+let confirming = false;
+const share = $("#share");
+const cancelShare = $("#cancel-share");
+const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
+
+async function findRequest(tab) {
+  try {
+    const token = await tabs.sendMessage(tab.id, { type: "ufb:pending" }, { frameId: 0 });
+    if (token && !tab.incognito && !extension?.inIncognitoContext) {
+      request = { tab, token };
+      $("#recipient").textContent = "Scripts on " + new URL(tab.url).origin +
+        " can read and save this image, including any visible private details.";
+      update();
+    }
+  } catch {
+    // Other sites and browsers without messaging still support offline export.
+  }
+}
+
+async function deliver(approved) {
+  if (!request || busy || start || !included()) return;
+  busy = true;
+  update();
+  try {
+    const { tab, token } = request;
+    const current = await activeTab();
+    if (current?.id !== tab.id || current.url !== tab.url) throw Error();
+    const png = approved && canvas.toDataURL("image/png");
+    const ok = await tabs.sendMessage(tab.id, { type: "ufb:share", token, png }, { frameId: 0 });
+    if (ok !== true) throw Error();
+    status.textContent = approved ? "Screenshot shared with page." : "Sharing canceled.";
+  } catch {
+    status.textContent = "Could not confirm sharing. Check the page or save a bundle.";
+  } finally {
+    request = undefined;
+    busy = false;
+    update();
+    capture.focus();
+  }
+}
+
+share.onclick = () => {
+  if (!request || !included()) return;
+  confirming = true;
+  update();
+  cancelShare.focus();
+};
+confirmShare.onclick = () => confirming && deliver(true);
+cancelShare.onclick = () => deliver(false);
 
 function update() {
+  $("#sharing").hidden = !request || !included();
+  if (!included() || start) confirming = false;
+  share.hidden = confirming;
+  confirmShare.hidden = !confirming;
+  share.disabled = confirmShare.disabled = cancelShare.disabled = busy || !!start;
   const items = [];
   if (message.value.trim()) items.push("Note");
   if (included()) items.push("Screenshot");
@@ -137,12 +193,12 @@ async function suggestScreenshot() {
   suggesting = true;
   update();
   try {
-    const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
     const tab = await activeTab();
     if (!tab?.id || tab.incognito || extension?.inIncognitoContext || !/^https?:\/\//i.test(tab.url)) return;
     await captureVisibleTab(tabs, canvas);
     const current = await activeTab();
     if (current?.id !== tab.id || current.url !== tab.url) return;
+    await findRequest(tab);
     suggested = true;
     review.hidden = false;
   } catch {
@@ -182,7 +238,12 @@ capture.onclick = async () => {
   busy = true;
   update();
   try {
+    request = undefined;
+    const tab = await activeTab();
     await captureVisibleTab(tabs, canvas);
+    const current = await activeTab();
+    if (!tab?.id || current?.id !== tab.id || current.url !== tab.url) throw Error();
+    await findRequest(tab);
     saved = false;
     review.hidden = false;
   } catch {
