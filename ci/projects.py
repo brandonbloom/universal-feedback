@@ -48,6 +48,7 @@ def affected(path):
     if path in {
         "apps/macos/Sources/Feedback/FeedbackBrand.swift",
         "apps/macos/Sources/Feedback/FeedbackTitle.swift",
+        "apps/macos/Sources/Feedback/MediaCommentEditor.swift",
         "apps/macos/Sources/Feedback/MissingAttachment.swift",
         "apps/macos/Sources/Feedback/ComposeFeedbackIntent.swift",
         "apps/macos/Sources/Feedback/ReportReference.swift",

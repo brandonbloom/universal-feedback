@@ -190,7 +190,8 @@ struct CaptureControls: View {
                     Button("Allow Screen Access…") { capture.requestAccess() }
                 }
             }
-        } else if let file = capture.suggestion, let image = NSImage(data: file.bytes) {
+        }
+        if !capture.active, let file = capture.automatic, let image = NSImage(data: file.bytes) {
             HStack {
                 Button { inspect(file) } label: {
                     Image(nsImage: image).resizable().scaledToFit().frame(width: 96, height: 54)
@@ -198,23 +199,14 @@ struct CaptureControls: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Enlarge screenshot preview")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(capture.choice == .excluded ? "Screenshot excluded" : "Screenshot included")
-                        .fontWeight(.medium)
-                    Text(capture.choice == .automatic ? "Confirm when sending or exporting. Include to keep in drafts." :
-                         "From when you opened this draft").font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("Screenshot")
                 Spacer()
-                Button("Include") { capture.addSuggestion(to: model) }
-                    .disabled(capture.choice == .included)
-                    .accessibilityLabel("Include suggested screenshot")
-                Button("Exclude") { capture.excludeSuggestion(from: model) }
-                    .disabled(capture.choice == .excluded)
-                    .accessibilityLabel("Exclude suggested screenshot")
+                Button("Add screenshot", systemImage: "plus") { capture.addSuggestion(to: model) }
+                    .help("Add screenshot")
+                Button("Dismiss screenshot", systemImage: "xmark") { capture.excludeSuggestion(from: model) }
+                    .help("Dismiss screenshot")
             }
-            .padding(12)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            .labelStyle(.iconOnly)
         }
     }
 }

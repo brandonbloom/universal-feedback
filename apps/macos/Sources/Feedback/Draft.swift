@@ -207,3 +207,24 @@ final class LocalTransport: NSObject, Transport, URLSessionTaskDelegate {
         return data
     }
 }
+
+extension Evidence: CommentFile {
+    var info: Artifact { artifact }
+    var isMedia: Bool { info.mediaType.hasPrefix("image/") || info.mediaType.hasPrefix("video/") }
+
+    init(info: Artifact, bytes: Data) {
+        self.artifact = info
+        self.bytes = bytes
+        self.isRecording = false
+    }
+}
+
+extension Draft {
+    mutating func setComments(_ notes: [MediaComment]) throws {
+        files = try files.replacingComments(notes, limit: 128 << 20)
+    }
+
+    mutating func removeWithComments(_ file: Evidence) throws {
+        files = try files.removing(file, limit: 128 << 20)
+    }
+}

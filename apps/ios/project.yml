@@ -26,6 +26,7 @@ targets:
       - ../macos/Sources/Feedback/ReportReference.swift
       - ../macos/Sources/Feedback/FeedbackTitle.swift
       - ../macos/Sources/Feedback/MissingAttachment.swift
+      - ../macos/Sources/Feedback/MediaCommentEditor.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

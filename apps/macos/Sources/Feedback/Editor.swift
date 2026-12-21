@@ -259,6 +259,18 @@ struct Editor: View {
     @State private var inspection: Evidence?
     @State private var exportScreenshot: UUID?
 
+    @State private var showingSubject = false
+    @State private var mediaOpen = true
+    @State private var filesOpen = true
+    @State private var appOpen = true
+    @State private var annotating: Evidence?
+    @State private var resolving = false
+    @State private var includeScreenshot = false
+    @State private var includeApp = false
+
+    private var suggestedApp: String? { model.includesAppDetails ? nil : model.suggestion }
+    private var pending: Bool { suggestedApp != nil || model.capture.automatic != nil }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -292,8 +304,14 @@ struct Editor: View {
                 }
                 Button("Edit") { model.edit() }
             } else {
-                messageCard
-                contextSection
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        messageCard
+                        if !model.draft.files.isEmpty { attachments }
+                        contextSection
+                    }.padding(2)
+                }
+                if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
             }
             Divider()
             HStack(spacing: 14) {
@@ -313,7 +331,11 @@ struct Editor: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
                     Button {
-                        Task { await model.sendDraft(dismiss: dismiss) }
+                        if model.report == nil && pending {
+                            includeScreenshot = false
+                            includeApp = false
+                            resolving = true
+                        } else { send() }
                     } label: {
                         Label(model.destination == nil ? "Send" : "Retry",
                               systemImage: model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
@@ -384,7 +406,16 @@ struct Editor: View {
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
             Button("Save with Screenshot…") { Task { await model.exportBundle(confirming: id) } }
         } message: { _ in
-            Text("The bundle will include the suggested screenshot of your display. To leave it out, cancel and choose Exclude.")
+            Text("The bundle will include the suggested screenshot of your display. To leave it out, cancel and dismiss the suggestion.")
+        }
+        .sheet(isPresented: $resolving) { sendChoices }
+        .sheet(item: $annotating) { file in
+            MediaCommentEditor(target: file, files: model.draft.files) { notes in
+                guard model.report == nil, !model.busy, model.draft.files.contains(where: { $0.id == file.id }) else {
+                    throw Problem("Draft changed. Reopen the attachment.")
+                }
+                try model.draft.setComments(notes)
+            }
         }
         .sheet(item: $inspection) { file in
             AttachmentInspection(artifact: file.artifact) { file.bytes }
@@ -394,20 +425,28 @@ struct Editor: View {
 
     private var messageCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            FeedbackTitleField(title: $model.draft.title)
-                .textFieldStyle(.plain).font(.title3.weight(.semibold))
-            Divider()
+            if showingSubject || model.draft.title != nil {
+                FeedbackTitleField(title: $model.draft.title)
+                    .textFieldStyle(.plain).font(.title3.weight(.semibold))
+                Divider()
+            }
             MessageEditor(model: model)
                 .accessibilityLabel("Feedback message")
-                .frame(minHeight: 84)
+                .frame(height: 110)
                 .overlay(alignment: .topLeading) {
                     if model.draft.message.isEmpty {
                         Text("What happened?").foregroundStyle(.secondary).allowsHitTesting(false)
                     }
                 }
             HStack {
-                Button { model.choose() } label: { Label("Choose Files…", systemImage: "paperclip") }
-                CaptureMenu(model: model)
+                Menu("Add", systemImage: "plus") {
+                    Button("Choose Files…", systemImage: "paperclip") { model.choose() }
+                    CaptureMenu(model: model)
+                }.fixedSize()
+                if !showingSubject && model.draft.title == nil {
+                    Button("Subject", systemImage: "plus") { showingSubject = true }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if !model.draft.files.isEmpty {
                     Label("\(model.draft.files.count)", systemImage: "doc.on.doc")
@@ -421,66 +460,166 @@ struct Editor: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
     }
 
-    @ViewBuilder private var contextSection: some View {
-        if !model.draft.files.isEmpty {
-            ScrollView { attachments }.frame(minHeight: 95)
-        }
-        CaptureControls(model: model) { inspection = $0 }
-        if let context = model.draft.app ?? model.suggestion, !context.isEmpty {
-            HStack(spacing: 10) {
-                Toggle("Include app details", isOn: $model.includesAppDetails)
-                    .toggleStyle(.checkbox).fixedSize()
-                Text(verbatim: context).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func send() { Task { await model.sendDraft(dismiss: dismiss) } }
+
+    private var sendChoices: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Send checks").font(.title2.bold())
+                Spacer()
+                Button("Add all") { includeScreenshot = true; includeApp = true }
             }
+            Text("Add any suggestions before sending?")
+            if let file = model.capture.automatic, let image = NSImage(data: file.bytes) {
+                HStack {
+                    Toggle("Screenshot", isOn: $includeScreenshot)
+                    Spacer()
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: 165, height: 90)
+                }
+            }
+            if let context = suggestedApp {
+                Toggle(isOn: $includeApp) { Text(verbatim: context) }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { resolving = false }.keyboardShortcut(.cancelAction)
+                Button("Send") {
+                    resolving = false
+                    guard !model.busy, model.report == nil else { return }
+                    if model.capture.automatic != nil {
+                        if includeScreenshot {
+                            model.capture.addSuggestion(to: model)
+                            guard model.capture.choice == .included else { return }
+                        } else { model.capture.excludeSuggestion(from: model) }
+                    }
+                    if suggestedApp != nil {
+                        if includeApp { model.includesAppDetails = true }
+                        else { model.suggestion = nil }
+                    }
+                    send()
+                }.buttonStyle(.borderedProminent)
+            }
+        }.padding(20).frame(width: 400)
+    }
+
+    @ViewBuilder private var contextSection: some View {
+        if let app = model.draft.app {
+            DisclosureGroup("App details", isExpanded: $appOpen) {
+                HStack {
+                    Text(verbatim: app)
+                    Spacer()
+                    Button("Remove app details", systemImage: "xmark") { model.includesAppDetails = false }
+                        .labelStyle(.iconOnly).help("Remove app details")
+                }
+            }
+        }
+        if !model.capture.active, pending || model.capture.preparing || model.capture.notice != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                if pending {
+                    HStack {
+                        Text("Suggestions").font(.headline)
+                        Spacer()
+                        if suggestedApp != nil && model.capture.automatic != nil {
+                            Button("Add all") {
+                                model.capture.addSuggestion(to: model)
+                                if model.capture.choice == .included { model.includesAppDetails = true }
+                            }
+                        }
+                    }
+                }
+                CaptureControls(model: model) { inspection = $0 }
+                if let app = suggestedApp {
+                    HStack {
+                        Text(verbatim: app).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Add app details", systemImage: "plus") { model.includesAppDetails = true }
+                            .help("Add app details")
+                        Button("Dismiss app details", systemImage: "xmark") { model.suggestion = nil }
+                            .help("Dismiss app details")
+                    }.labelStyle(.iconOnly)
+                }
+            }
+            .padding(10)
+            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
         }
     }
 
     private var attachments: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let notice = model.attachmentNotice {
-                Text(notice).foregroundStyle(.secondary)
-            }
-            ForEach(model.draft.files) { file in
-                HStack {
-                    Text(file.artifact.name).bold()
-                    Spacer()
-                    Button("Inspect…") { inspection = file }
-                        .accessibilityLabel("Inspect \(file.artifact.name)")
-                        .disabled(model.capture.active)
-                    if model.report == nil {
-                        Button("Remove") {
-                            if file.id == model.capture.suggestion?.id {
-                                model.capture.excludeSuggestion(from: model)
-                            } else { model.draft.remove(file.id) }
+        let media = model.draft.files.filter(\.isMedia)
+        let files = model.draft.files.filter { !$0.isMedia }
+        return VStack(alignment: .leading, spacing: 10) {
+            if !media.isEmpty {
+                DisclosureGroup("Media (\(media.count))", isExpanded: $mediaOpen) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: media.count == 1 ? 320 : 185))], spacing: 12) {
+                        ForEach(media) { file in
+                            VStack(alignment: .leading) {
+                                preview(file)
+                                fileRow(file)
+                            }
                         }
                     }
                 }
-                Text("\(file.artifact.mediaType) · \(file.bytes.count) bytes").font(.caption)
-                if file.isRecording {
-                    RecordingPreview(file: file)
-                } else if file.artifact.mediaType.hasPrefix("image/"),
-                   let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
-                   let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                       kCGImageSourceCreateThumbnailFromImageAlways: true,
-                       kCGImageSourceCreateThumbnailWithTransform: true,
-                       kCGImageSourceThumbnailMaxPixelSize: 640
-                   ] as CFDictionary) {
-                    Button { inspection = file } label: {
-                        Image(thumbnail, scale: 2, label: Text(verbatim: file.artifact.name))
-                            .resizable().scaledToFit().frame(maxHeight: 180)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Enlarge image")
-                    .disabled(model.capture.active)
-                } else if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
-                    DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
-                        Text(verbatim: text).font(.system(.caption, design: .monospaced))
-                    }
-                } else { Text("No text preview available").foregroundStyle(.secondary) }
-                Divider()
             }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+            if !files.isEmpty {
+                DisclosureGroup("Files (\(files.count))", isExpanded: $filesOpen) {
+                    ForEach(files) { file in fileRow(file) }
+                }
+            }
+            if let notice = model.attachmentNotice {
+                Text(notice).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func fileRow(_ file: Evidence) -> some View {
+        HStack {
+            if !file.isMedia { Image(systemName: "doc").foregroundStyle(.secondary) }
+            Button { inspection = file } label: {
+                Text(verbatim: file.info.name).lineLimit(1).truncationMode(.middle)
+            }.buttonStyle(.plain)
+            Spacer(minLength: 0)
+            Text(file.bytes.count.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+            Menu {
+                Button("Inspect…") { inspection = file }
+                if model.report == nil {
+                    if file.isMedia || file.info.mediaType.hasPrefix("audio/") {
+                        Button("Annotate…", systemImage: "pencil.tip") { annotating = file }
+                    }
+                    Button("Remove", role: .destructive) {
+                        do {
+                            try model.draft.removeWithComments(file)
+                            if file.id == model.capture.suggestion?.id { model.capture.dismissSuggestion() }
+                        } catch { model.status = error.localizedDescription }
+                    }
+                }
+            } label: { Label("Actions for \(file.info.name)", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }.disabled(model.capture.active)
+    }
+
+    @ViewBuilder private func preview(_ file: Evidence) -> some View {
+        if file.isRecording { RecordingPreview(file: file) }
+        else if file.info.mediaType.hasPrefix("image/"),
+                let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
+                let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 960
+                ] as CFDictionary) {
+            Button { inspection = file } label: {
+                Image(thumbnail, scale: 2, label: Text(verbatim: file.info.name))
+                    .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 230)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+            .help("Enlarge image")
+            .disabled(model.capture.active)
+        } else {
+            Image(systemName: file.info.mediaType.hasPrefix("video/") ? "video" : "photo")
+                .font(.title).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 85)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        }
     }
 }
 

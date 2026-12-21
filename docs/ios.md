@@ -4,9 +4,11 @@
 
 ## Start a draft
 
-1. Tap **New feedback**. Write a message, choose a photo or file, or tap **Paste** in Attachments to add an image.
-2. Enter an optional subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
+1. Tap **New feedback**. Write a message, use **Add** to choose a photo or file, or tap **Paste** to add an image.
+2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and tap **Remove** to exclude a file.
+
+Choose **Annotate…** from a media item’s menu to comment on an image, video or audio file. Pick a point on an image or enter a time in seconds for a recording. Add an end time for a range. You can edit or remove comments before sending. Removing the file removes its comments.
 
 Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 

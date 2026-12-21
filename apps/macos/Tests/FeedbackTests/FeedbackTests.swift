@@ -226,3 +226,23 @@ private struct LostUploadResponse: Transport {
         return response
     }
 }
+
+final class MediaAttachmentTests: XCTestCase {
+    func testRemovingTargetPreservesOtherComments() throws {
+        var draft = Draft()
+        let files = ["image/png", "video/mp4"].map { type in
+            let bytes = Data(type.utf8)
+            return Evidence(info: Artifact(name: "example", mediaType: type, data: bytes), bytes: bytes)
+        }
+        draft.append(files)
+        try draft.setComments([
+            MediaComment(artifactID: files[0].id, comment: "Here", x: 0.2, y: 0.4),
+            MediaComment(artifactID: files[1].id, comment: "Pause", startMS: 10)
+        ])
+        XCTAssertFalse(try draft.review().archive().isEmpty)
+        try draft.removeWithComments(files[0])
+        XCTAssertEqual(try draft.files.comments().map(\.artifactID), [files[1].id])
+        try draft.removeWithComments(files[1])
+        XCTAssertTrue(draft.files.isEmpty)
+    }
+}

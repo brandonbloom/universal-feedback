@@ -13,13 +13,15 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 ## Compose feedback
 
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
-2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message field or choose **Choose Files…**.
-3. Give the report a subject if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the subject out or send it as shown. An unchanged suggestion is marked as generated in the report.
-4. To identify the app you were using, select **Include app details**. The app name, bundle identifier and version appear below the checkbox when available. Leave it unchecked to omit those details. Window titles and source paths stay out of the report.
+2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message field or choose **Add → Choose Files…**.
+3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the subject out or send it as shown. An unchanged suggestion is marked as generated in the report.
+4. Under **Suggestions**, choose **+** to add the app name, identifier and version or **×** to dismiss them. Window titles and source paths stay out of the report.
 
-**Reporting app** shows the name and version of the feedback composer. New reports include both values, even when **Include app details** is off. That checkbox controls only the app you were using. A retry preserves the original reporting app details across upgrades. Older reports that omitted them still omit them on retry.
+The reporting app name and version identify Feedback itself. They travel with new reports even if you omit the app you were using. Retries keep the original values.
 
 Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. Click an image to enlarge it or choose **Inspect…** beside any file. **Save As…** saves a copy of the attachment from the draft, even offline. If a file changes on disk, remove it and select it again to include those changes.
+
+Choose **Annotate…** from a media item’s menu to comment on an image, video or audio file. Pick a point on an image or enter a time in seconds for a recording. Add an end time for a range. You can edit or remove comments before sending. Removing the file removes its comments.
 
 The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.
 
@@ -27,10 +29,10 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 Choose **New Feedback with Screenshot…** in the menu bar to capture the display under the pointer before the composer opens. The app saves any existing draft separately and attaches the screenshot to a new editable draft. Nothing is sent. Choose **Cancel Capture** in the menu while capture is running to keep the original draft. If access is denied, the app keeps the original draft and shows how to enable screen recording.
 
-When screen recording access is available, a new draft starts with a screenshot of the display under the pointer selected for sending. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
+With screen recording access, a new draft can suggest a screenshot of the display under the pointer. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
 
-- **Exclude** leaves the screenshot out. **Include** attaches it to the draft and enables autosave for that file. You can switch between them while the draft is open.
-- Leave the default selection unchanged to keep the screenshot in memory only. Confirm **Send with Screenshot** to send it and keep it for retries, or **Save with Screenshot…** to include it in an exported bundle. Closing or switching drafts discards the temporary preview.
+- Choose **+** to attach the screenshot or **×** to dismiss it. **Add all** includes all suggestions.
+- A pending screenshot stays in memory. **Send checks** lets you choose what to include. Closing or switching drafts discards the temporary preview.
 - If screen access is unavailable, choose **Allow Screen Access…** to ask macOS for permission. **Retry** captures the current display and attaches the image. Check **System Settings → Privacy & Security → Screen & System Audio Recording** if needed. After an update, you may need to grant permission again. Use **Capture** to add a screenshot to the open draft.
 
 Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.

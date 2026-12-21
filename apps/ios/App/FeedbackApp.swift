@@ -175,7 +175,13 @@ struct Editor: View {
         let warning: String
     }
     @State private var pendingSend: PendingSend?
+    @State private var showingSubject = false
+    @State private var mediaExpanded = true
+    @State private var annotating: Attachment?
+    @State private var filesExpanded = true
+    @State private var detailsExpanded = false
     @State private var picker = false
+    @State private var choosePhoto = false
     @State private var photo: PhotosPickerItem?
     @State private var document: ExportDocument?
     @State private var exporting = false
@@ -228,66 +234,114 @@ struct Editor: View {
         dismiss()
     }
 
+    private var messageSection: some View {
+        Section {
+            if locked {
+                if let title = report.frozen?.subject { Text(verbatim: title).font(.headline) }
+                Text((try? report.declaration().message) ?? "Files only").textSelection(.enabled)
+            } else {
+                if showingSubject || report.subject != nil {
+                    FeedbackTitleField(title: $report.subject)
+                }
+                TextField("What happened?", text: $report.message, axis: .vertical)
+                    .lineLimit(3...12)
+                ViewThatFits(in: .horizontal) {
+                    HStack { tools }
+                    VStack(alignment: .leading) { tools }
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+    }
+
+    @ViewBuilder private var tools: some View {
+        Menu("Add", systemImage: "plus") {
+            Button("Choose photo", systemImage: "photo") { choosePhoto = true }
+            Button("Choose file", systemImage: "paperclip") { picker = true }
+        }
+        if !showingSubject && report.subject == nil {
+            Button("Subject", systemImage: "plus") { showingSubject = true }
+        }
+        Spacer(minLength: 8)
+        PasteButton(supportedContentTypes: [.image], payloadAction: pasteImages)
+            .accessibilityLabel("Paste images")
+    }
+
+    @ViewBuilder private var attachments: some View {
+        let media = report.files.filter(\.isMedia)
+        let files = report.files.filter { !$0.isMedia }
+        if !report.files.isEmpty {
+            Section {
+                if !media.isEmpty {
+                    DisclosureGroup("Media (\(media.count))", isExpanded: $mediaExpanded) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: media.count == 1 || typeSize.isAccessibilitySize ? 260 : 128))],
+                                  alignment: .leading, spacing: 14) {
+                            ForEach(media) { file in fileRow(file) }
+                        }
+                    }
+                }
+                if !files.isEmpty {
+                    DisclosureGroup("Files (\(files.count))", isExpanded: $filesExpanded) {
+                        ForEach(files) { file in fileRow(file) }
+                    }
+                }
+            } footer: {
+                Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
+            }
+        }
+    }
+
+    private func fileRow(_ file: Attachment) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if file.isMedia { AttachmentPreview(file: file) }
+            HStack {
+                if !file.isMedia { Image(systemName: "doc").foregroundStyle(.secondary) }
+                VStack(alignment: .leading) {
+                    Text(verbatim: file.info.name).lineLimit(2)
+                    Text(file.bytes.count.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Save file…", systemImage: "square.and.arrow.down") {
+                        document = ExportDocument(file: file)
+                        exporting = true
+                    }
+                    if !locked {
+                        if file.isMedia || file.info.mediaType.hasPrefix("audio/") {
+                            Button("Annotate…", systemImage: "pencil.tip") { annotating = file }
+                        }
+                        Button("Remove", role: .destructive) {
+                            perform { report.files = try report.files.removing(file, limit: 16 << 20) }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(minWidth: 36, minHeight: 44)
+                }
+                .accessibilityLabel("Actions for \(file.info.name)")
+                .buttonStyle(.borderless)
+            }
+            if !file.isMedia { AttachmentPreview(file: file) }
+            if locked { Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled) }
+        }
+    }
+
     private var editor: some View {
         NavigationStack {
             Form {
                 if let tracked = HouseholdReport(report) {
                     tracking(tracked)
                 }
-                Section("Message") {
-                    if locked {
-                        if let title = report.frozen?.subject { Text(verbatim: title).font(.headline) }
-                    } else {
-                        FeedbackTitleField(title: $report.subject)
-                    }
-                    if locked {
-                        Text((try? report.declaration().message) ?? "Files only").textSelection(.enabled)
-                    } else {
-                        TextField("What happened?", text: $report.message, axis: .vertical)
-                            .lineLimit(4...12)
-                    }
-                }
-                Section {
-                    ForEach(report.files) { file in
-                        VStack(alignment: .leading) {
-                            AttachmentPreview(file: file)
-                            Text(file.info.name)
-                            Text("\(file.info.mediaType) · \(file.info.size) bytes").font(.caption)
-                            Button("Save file…", systemImage: "square.and.arrow.down") {
-                                document = ExportDocument(file: file)
-                                exporting = true
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Save file, \(file.info.name)")
-                            if locked {
-                                Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
-                            } else {
-                                Button("Remove", role: .destructive) {
-                                    report.files.removeAll { $0.id == file.id }
-                                }.buttonStyle(.borderless)
-                            }
-                        }
-                    }
-                    if !locked {
-                        PhotosPicker(selection: $photo, matching: .images) {
-                            Label("Choose photo", systemImage: "photo")
-                        }
-                        Button("Choose file", systemImage: "paperclip") { picker = true }
-                        HStack {
-                            Label("Clipboard images", systemImage: "photo.on.rectangle")
-                            Spacer()
-                            PasteButton(supportedContentTypes: [.image], payloadAction: pasteImages)
-                                .accessibilityLabel("Paste images")
-                        }
-                    }
-                } header: {
-                    if !report.files.isEmpty { Text("Attachments (\(report.files.count))") }
-                } footer: {
-                    if !report.files.isEmpty {
-                        Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
-                    }
-                }
                 destination
+                messageSection
+                if let producer = report.producer {
+                    Section {
+                        DisclosureGroup("Reporting app", isExpanded: $detailsExpanded) {
+                            LabeledContent("Name", value: producer.name)
+                            LabeledContent("Version", value: producer.version)
+                        }
+                    }
+                }
+                attachments
                 if let receipt = report.receipt {
                     Section("Receipt") {
                         ReportReference(id: receipt.id)
@@ -304,10 +358,14 @@ struct Editor: View {
                 if locked && !busy {
                     Button("Copy to new draft", systemImage: "doc.on.doc") {
                         perform {
-                            let draft = Report(subject: report.subject, message: report.message, files: report.files.map {
-                                let info = Artifact(name: $0.info.name, mediaType: $0.info.mediaType, data: $0.bytes)
+                            // Keep linked targets stable when copying a report with annotations.
+                            let linked = report.files.contains { $0.info.profile == "annotations" }
+                            let copies = linked ? report.files : report.files.map {
+                                let info = Artifact(name: $0.info.name, mediaType: $0.info.mediaType,
+                                                    data: $0.bytes, profile: $0.info.profile)
                                 return Attachment(info: info, bytes: $0.bytes)
-                            })
+                            }
+                            let draft = Report(subject: report.subject, message: report.message, files: copies)
                             try save(draft)
                             titles.clear()
                             report = draft
@@ -387,6 +445,7 @@ struct Editor: View {
                 document = nil
                 if case .failure(let failure) = result { error = failure.localizedDescription }
             }
+            .photosPicker(isPresented: $choosePhoto, selection: $photo, matching: .images)
             .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
                 perform {
                     let url = try result.get()
@@ -409,6 +468,12 @@ struct Editor: View {
                         guard let data = try await item.loadTransferable(type: Data.self) else { throw Issue.file }
                         try report.attachImage(data, name: "Photo")
                     } catch { self.error = error.localizedDescription }
+                }
+            }
+            .sheet(item: $annotating) { file in
+                MediaCommentEditor(target: file, files: report.files) { notes in
+                    guard !locked, !busy, report.files.contains(where: { $0.id == file.id }) else { throw Issue.file }
+                    report.files = try report.files.replacingComments(notes, limit: 16 << 20)
                 }
             }
             .sheet(isPresented: $signingIn) {
@@ -461,9 +526,6 @@ struct Editor: View {
 
     private var destination: some View {
         Section {
-            if let producer = report.producer {
-                LabeledContent("Reporting app", value: "\(producer.name) \(producer.version)")
-            }
             if household {
                 Label("Fulbloom household", systemImage: "house")
                 Text(verbatim: report.destination).textSelection(.enabled)
@@ -491,7 +553,7 @@ struct Editor: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
             }
         } header: {
-            Text("Destination")
+            Text("To")
         } footer: {
             if household {
                 Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account.")
