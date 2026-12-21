@@ -56,7 +56,7 @@ const message = $("textarea");
 const capture = $("#capture");
 const save = $("#save");
 const status = $("output");
-const review = $("section");
+const review = $("#review");
 const canvas = $("canvas");
 const selection = $("#selection");
 let busy = false;
@@ -71,9 +71,10 @@ function update() {
   $("#capture span").textContent = review.hidden
     ? "Capture visible tab"
     : "Remove screenshot";
-  capture.disabled = busy || !!start;
+  $("#open").disabled = capture.disabled = busy || !!start;
   save.disabled = busy || !!start || !items.length;
   sender.disabled = busy || !!start || !saved;
+  remember.disabled = !canRemember || busy;
   title.readOnly = message.readOnly = busy;
 }
 
@@ -169,11 +170,121 @@ save.onclick = async () => {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     saved = true;
     status.textContent = "Download requested. Check your downloads before closing.";
+    if (remember.checked) {
+      try {
+        const entry = {
+          title: title.value.trim(),
+          message: message.value.trim(),
+          screenshot: !review.hidden,
+          date: Date.now(),
+        };
+        localStorage.setItem(historyKey, JSON.stringify([entry, ...readExports()].slice(0, 10)));
+      } catch {
+        status.textContent += " Could not update local history.";
+      }
+    }
   } catch (err) {
     status.textContent = err.message;
   } finally {
     busy = false;
     update();
+  }
+};
+
+const historyKey = "ufb.exports";
+const preferenceKey = "ufb.remember";
+const remember = $("#remember");
+const recent = $("#recent");
+const clear = $("#clear");
+const list = $("#exports");
+const extension = (globalThis.browser ?? globalThis.chrome).extension;
+let canRemember = false;
+try {
+  if (!extension?.inIncognitoContext) {
+    remember.checked = localStorage.getItem(preferenceKey) === "yes";
+    canRemember = true;
+  }
+} catch {
+  // Storage restrictions must never block saving a bundle.
+}
+
+remember.onchange = () => {
+  try {
+    localStorage.setItem(preferenceKey, remember.checked ? "yes" : "no");
+  } catch {
+    status.textContent = "Could not save the history preference.";
+  }
+};
+
+function readExports() {
+  const entries = JSON.parse(localStorage.getItem(historyKey) ?? "[]");
+  return entries.slice(0, 10);
+}
+
+function renderExports() {
+  list.replaceChildren();
+  clear.hidden = true;
+  if (!canRemember) {
+    list.textContent = "Local history is unavailable in this window.";
+    return;
+  }
+  try {
+    const entries = readExports();
+    if (!entries.length) {
+      list.textContent = "No exports recorded. Enable history in the draft to remember future exports.";
+      return;
+    }
+    for (const entry of entries) {
+      const row = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || "Screenshot";
+      const time = document.createElement("time");
+      time.textContent = new Date(entry.date).toLocaleString();
+      summary.append(time);
+      const body = document.createElement("article");
+      body.textContent = entry.message;
+      row.append(summary, body);
+      if (entry.screenshot) {
+        const attachment = document.createElement("p");
+        attachment.textContent = "screenshot.png · Available in the bundle";
+        row.append(attachment);
+      }
+      list.append(row);
+    }
+  } catch {
+    list.textContent = "Could not read export history.";
+  }
+  clear.hidden = false;
+}
+
+$("#open").onclick = () => {
+  renderExports();
+  $("main").hidden = $("footer").hidden = true;
+  recent.hidden = false;
+  $("#back").focus();
+};
+
+$("#back").onclick = () => {
+  recent.hidden = true;
+  $("main").hidden = $("footer").hidden = false;
+  $("#open").focus();
+};
+
+clear.onclick = () => {
+  try {
+    localStorage.removeItem(historyKey);
+    renderExports();
+    $("#back").focus();
+  } catch {
+    list.textContent = "Could not clear export history.";
+  }
+};
+
+$("#studio").onclick = async () => {
+  try {
+    await tabs.create({ url: "http://127.0.0.1:57704/app/#recent" });
+  } catch {
+    $("#studio-note").textContent = "Could not open local Studio. Your draft is still here.";
   }
 };
 

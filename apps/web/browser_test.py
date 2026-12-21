@@ -71,15 +71,26 @@ def exercise(browser, base, folder):
     ui("#send").click()
     expect(ui("#status")).to_contain_text(str(manifest.id))
     assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
+    ui("#open").click()
+    expect(ui("#history")).to_contain_text("Example")
     ui("#history button").click()
+    expect(ui("#heading")).to_have_text("Example")
+    expect(ui("#content")).to_contain_text("sample.txt")
     ui("#note").fill("Synthetic follow-up")
     ui("#post").click()
     expect(ui("#progress")).to_have_text("Note sent.")
-    ui("#close").click()
+    ui("#back").click()
     ui("#history button").click()
     expect(ui("#content")).to_contain_text("Synthetic follow-up")
     assert ("GET", base + "/ufb/submissions") not in requests
     ui("#close").click()
+    page.goto(base + "/app/#recent")
+    page.reload()
+    expect(ui("#history")).not_to_contain_text("Example")
+    ui("#restore-recent").click()
+    expect(ui("#history")).to_contain_text("Example")
+    ui("#close").click()
+    page.evaluate("history.replaceState(null, '', location.pathname)")
     ui("#remember").uncheck()
     expect(ui("#storage")).to_contain_text("Temporary")
     page.reload()
@@ -123,6 +134,12 @@ def exercise(browser, base, folder):
     expect(ui("#status")).to_contain_text("Sent to")
     assert posts == ["https://sample.test/submit"]
     page.context.set_offline(True)
+    ui("#open").click()
+    ui("#history button").click()
+    expect(ui("#heading")).to_have_text("Form title")
+    expect(ui("#content")).to_contain_text("Test destination")
+    expect(ui("#follow")).to_be_hidden()
+    ui("#close").click()
     page.evaluate("""async bytes => {
         const transfer = new DataTransfer();
         transfer.items.add(new File([new Uint8Array(bytes)], "note.ufb"));

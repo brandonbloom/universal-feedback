@@ -14,7 +14,10 @@ final class RecentFeedbackTests: XCTestCase {
         let composer = Composer()
         composer.draft.message = "Unsent"
         history.install(in: menu, composer: composer)
-        let recent = try XCTUnwrap(menu.items.first?.submenu)
+        let open = try XCTUnwrap(menu.item(withTitle: "Open…"))
+        XCTAssertEqual(open.keyEquivalent, "o")
+        XCTAssertTrue(open.target === history)
+        let recent = try XCTUnwrap(menu.item(withTitle: "Recent Feedback")?.submenu)
         XCTAssertEqual(recent.items.first?.title, "No sent feedback")
         for index in 0...10 {
             composer.didSend?(try Manifest(message: "Test \(index)\nnext"))
@@ -37,6 +40,23 @@ final class RecentFeedbackTests: XCTestCase {
         XCTAssertTrue(RecentFeedback(directory: directory).entries.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         XCTAssertEqual(composer.draft.message, "Unsent")
+    }
+
+    @MainActor
+    func testSelectionTracksLocalHistory() async throws {
+        let history = HistorySelection()
+        let first = SentFeedback(try Manifest(message: "First"))
+        let second = SentFeedback(try Manifest(message: "Second"))
+        history.entries = [second, first]
+        XCTAssertEqual(history.selected?.id, second.id)
+        history.selection = first.id
+        XCTAssertEqual(history.selected?.message, "First")
+        history.entries = [SentFeedback(try Manifest(message: "Third")), second, first]
+        XCTAssertEqual(history.selected?.id, first.id)
+        history.entries = [second]
+        XCTAssertEqual(history.selected?.id, second.id)
+        history.entries = []
+        XCTAssertNil(history.selection)
     }
 
     func testImportRequiresMatchingLocalMessage() throws {

@@ -53,6 +53,11 @@ with sync_playwright() as p:
             expect(frame.locator("#remember")).to_be_disabled()
             frame.locator("#send").click()
             expect(frame.locator("#status")).to_contain_text("Delivered")
+            frame.locator("#open").click()
+            frame.locator("#history button").click()
+            expect(frame.locator("#content")).to_contain_text("Changing the sort order")
+            frame.locator("#back").click()
+            expect(frame.locator("#heading")).to_have_text("Recent feedback")
         elif "composer" in story:
             if "suggestion" in story:
                 expect(frame.locator("#generated")).to_be_visible()

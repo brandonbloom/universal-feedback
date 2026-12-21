@@ -31,4 +31,19 @@ private func composerPreview(failed: Bool = false) -> some View {
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
         .frame(width: 500, height: 340)
 }
+
+#Preview("Recent feedback") {
+    let history = HistorySelection()
+    let newest = try! Manifest(message: "Search loses my filters when I go back to the results.",
+                               title: "Search filters reset on return")
+    let prior = try! Manifest(message: "The results list scrolls back to the top.", title: "Results scroll position")
+    history.entries = [
+        SentFeedback(newest, at: Date(timeIntervalSince1970: 1700000000)),
+        SentFeedback(prior, at: Date(timeIntervalSince1970: 1699900000))
+    ]
+    return HistoryView(history: history)
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+        .frame(width: 760, height: 460)
+}
 #endif
