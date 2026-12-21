@@ -1,0 +1,34 @@
+name: Feedback
+packages:
+  UFB:
+    path: ../../swift
+settings:
+  SWIFT_VERSION: "5.0"
+  IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  Feedback:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    dependencies:
+      - package: UFB
+  FeedbackTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype.tests
+    dependencies:
+      - target: Feedback
+schemes:
+  Feedback:
+    build:
+      targets:
+        Feedback: all
+    test:
+      targets: [FeedbackTests]

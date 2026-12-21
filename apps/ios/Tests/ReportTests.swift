@@ -1,0 +1,120 @@
+import XCTest
+import UFB
+@testable import Feedback
+
+private actor SyntheticReceiver: Transport {
+    let loseReceipt: Bool
+    init(loseReceipt: Bool = false) { self.loseReceipt = loseReceipt }
+    var posts = 0
+    var offsets: [Int] = []
+    var manifest: Manifest?
+    var offset = 0
+
+    func perform(_ request: URLRequest) async throws -> Data {
+        XCTAssertEqual(request.url?.host, "example.invalid")
+        if request.httpMethod == "POST" {
+            posts += 1
+            if posts == 1 && loseReceipt { throw URLError(.timedOut) }
+            manifest = try JSONDecoder().decode(Manifest.self, from: XCTUnwrap(request.httpBody))
+        }
+        let report = try XCTUnwrap(manifest)
+        var reply: [String: Any] = ["id": report.id.uuidString, "received": "2026-12-20T12:00:00Z"]
+        if request.httpMethod != "POST" {
+            let file = try XCTUnwrap(report.artifacts.first)
+            if request.httpMethod == "PUT" {
+                XCTAssertEqual(request.url?.query, "offset=\(offset)")
+                offsets.append(offset)
+                if offsets.count == 2 { throw URLError(.networkConnectionLost) }
+                offset += try XCTUnwrap(request.httpBody).count
+            }
+            let transfer: [String: Any] = ["id": file.id.uuidString, "offset": offset, "complete": offset == file.size]
+            if request.httpMethod == "PUT" {
+                reply = transfer
+            } else {
+                reply["manifest"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(report))
+                reply["transfers"] = [transfer]
+                reply["notes"] = []
+            }
+        }
+        return try JSONSerialization.data(withJSONObject: reply)
+    }
+}
+
+final class ReportTests: XCTestCase {
+    func testReviewRequirements() throws {
+        var report = Report()
+        for value in ["", "http://example.invalid", "https://example.invalid/path",
+                      "https://name@example.invalid", "https://example.invalid?token=test"] {
+            report.destination = value
+            XCTAssertThrowsError(try report.origin())
+        }
+        report.destination = "http://127.0.0.1:49212"
+        XCTAssertNoThrow(try report.origin())
+        report.message = "   "
+        XCTAssertThrowsError(try report.declaration())
+        XCTAssertThrowsError(try report.attach(Data(), name: "empty", type: "text/plain"))
+        try report.attach(Data([42]), name: "sample", type: "text/plain")
+        XCTAssertNil(try report.declaration().message)
+        report.files.removeAll()
+        XCTAssertThrowsError(try report.declaration())
+    }
+
+    @MainActor func testWriteOnly() async throws {
+        let receiver = SyntheticReceiver()
+        let report = Report(message: " Synthetic ", destination: "https://example.invalid")
+        var latest = report
+        try await report.send(transport: receiver, checkpoint: { latest = $0 }, progress: { _, _ in })
+        XCTAssertTrue(latest.delivered)
+        let manifest = await receiver.manifest
+        XCTAssertEqual(manifest?.message, "Synthetic")
+        XCTAssertNil(manifest?.app)
+        XCTAssertEqual(manifest?.artifacts.count, 0)
+    }
+
+    @MainActor func testReceiptRetry() async throws {
+        let receiver = SyntheticReceiver(loseReceipt: true)
+        let report = Report(message: "Sample", destination: "https://example.invalid")
+        var latest = report
+        do {
+            try await report.send(transport: receiver, checkpoint: { latest = $0 }, progress: { _, _ in })
+            XCTFail("Expected timeout")
+        } catch URLError.timedOut {}
+        XCTAssertEqual(latest.frozen?.id, report.id)
+        XCTAssertNil(latest.receipt)
+        try await latest.send(transport: receiver, checkpoint: { latest = $0 }, progress: { _, _ in })
+        XCTAssertEqual(latest.receipt?.id, report.id)
+        XCTAssertTrue(latest.delivered)
+    }
+
+    @MainActor func testResumeFromDisk() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = Library(folder: folder)
+        try library.reload()
+        var report = Report()
+        let chunk = 1 << 20
+        try report.attach(Data(repeating: 1, count: chunk + 4), name: "fixture.bin", type: "application/octet-stream")
+        try library.save(report)
+        report = try library.load(report.id)
+        XCTAssertNil(report.frozen)
+        report.destination = "https://example.invalid"
+        let receiver = SyntheticReceiver()
+        do {
+            try await report.send(transport: receiver, checkpoint: library.save, progress: { _, _ in })
+            XCTFail("Expected interruption")
+        } catch URLError.networkConnectionLost {}
+        let reopened = Library(folder: folder)
+        try reopened.reload()
+        let pending = try reopened.load(report.id)
+        XCTAssertEqual(pending.receipt?.id, report.id)
+        XCTAssertFalse(pending.delivered)
+        try await pending.send(transport: receiver, checkpoint: reopened.save, progress: { _, _ in })
+        let posts = await receiver.posts
+        let offsets = await receiver.offsets
+        XCTAssertEqual(posts, 1)
+        XCTAssertEqual(offsets, [0, chunk, chunk])
+        XCTAssertTrue(try reopened.load(report.id).delivered)
+        try reopened.delete(report.id)
+        XCTAssertThrowsError(try reopened.load(report.id))
+    }
+}
