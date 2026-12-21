@@ -29,11 +29,21 @@ function setup(url, privateWindow = false) {
   };
 }
 
+test("manifest restricts injection to the docs path and development port", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../../extension/manifest.json", import.meta.url)));
+  assert.deepEqual(manifest.content_scripts.map(script => script.include_globs), [[
+    "https://www.brandonbloom.name/universal-feedback/*",
+    "http://localhost:8787/*",
+    "http://127.0.0.1:8787/*",
+  ]]);
+});
+
 test("only approved docs pages respond", async () => {
   for (const [url, incognito] of [
     ["https://www.brandonbloom.name/other/"],
     ["http://localhost:9000/"],
-    ["http://127.0.0.1:57704/", true],
+    ["http://127.0.0.1:57704/"],
+    ["http://127.0.0.1:8787/", true],
   ]) {
     setup(url, incognito);
     assert.equal(await extensionAvailable(), false);

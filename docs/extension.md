@@ -43,6 +43,6 @@ When the composer requests a screenshot, open **UFB · Save feedback** in the br
 
 All scripts on the receiving page can read and save the reviewed PNG. The extension shares no note, title, video or export history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
-The bridge runs on the hosted UFB documentation and local HTTP development sites on localhost or 127.0.0.1 at ports 8787 and 57704. Browser site access prompts can cover the whole host. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
+In addition to active tab access, the extension requests permission to run a content script on www.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the hosted /universal-feedback/ path over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
 
 Composer integrations import `extensionAvailable()` and `requestScreenshot()` from `web/bridge.js`. The first resolves to a boolean within about 300 ms. Treat this as a hint because page scripts can imitate responses. The second resolves to a PNG File or rejects on cancellation, a competing request or timeout. Show toolbar instructions while waiting and keep manual attachment available.

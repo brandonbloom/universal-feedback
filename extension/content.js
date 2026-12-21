@@ -4,7 +4,7 @@
   const allowed = () => location.origin === "https://www.brandonbloom.name"
     ? location.pathname.startsWith("/universal-feedback/")
     : ["localhost", "127.0.0.1"].includes(location.hostname) &&
-      location.protocol === "http:" && ["8787", "57704"].includes(location.port);
+      location.protocol === "http:" && location.port === "8787";
   if (extension?.inIncognitoContext || window !== window.top || !allowed()) return;
 
   let pending;
