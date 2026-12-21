@@ -1,0 +1,25 @@
+plugins {
+    id 'org.jetbrains.dokka' version '2.0.0'
+    id 'com.android.library' version '8.7.0'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+
+version = '0.1.0'
+android {
+    namespace 'org.ufb'
+    compileSdk 35
+    kotlinOptions { jvmTarget = '1.8' }
+    defaultConfig { minSdk 21 }
+}
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.11.0'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+if (project.hasProperty('ufbCli')) {
+    tasks.withType(Test).configureEach {
+        systemProperty 'ufbCli', file(project.property('ufbCli')).absolutePath
+        outputs.upToDateWhen { false }
+    }
+}

@@ -1,0 +1,197 @@
+package org.ufb
+
+import com.google.gson.JsonObject
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.Collections
+import java.util.UUID
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+const val REVISION = "2026.12.20"
+internal const val CHUNK = 1024 * 1024
+private const val LIMIT = 128 * CHUNK
+private const val MANIFEST_LIMIT = 128 * 1024
+
+internal fun String.checked(max: Int = 128): String {
+    require(isNotBlank() && codePointCount(0, length) <= max && encodeToByteArray(throwOnInvalidSequence = true).isNotEmpty())
+    return this
+}
+
+private fun ByteArray.digest() = MessageDigest.getInstance("SHA-256").digest(this)
+    .joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+
+/** Display metadata. Only the UUID contributes to the ZIP path. */
+data class Artifact(
+    val id: UUID, val name: String, val mediaType: String, val size: Int,
+    val sha256: String, val profile: String, val source: String?
+) {
+    init {
+        name.checked()
+        profile.checked()
+        source?.checked()
+        require(mediaType.checked().matches(Regex("[a-z0-9.+-]+/[a-z0-9.+-]+")))
+        require(size in 1..LIMIT && sha256.matches(Regex("[0-9a-f]{64}")))
+    }
+
+    internal val path get() = "artifacts/$id"
+}
+
+/** Local composition. Each review creates a new submission identity. */
+class Draft @JvmOverloads constructor(var message: String? = null) {
+    var app: String? = null
+    var component: String? = null
+    var traceId: String? = null
+    private val files = linkedMapOf<Artifact, ByteArray>()
+
+    /** Copies the selected bytes and returns a handle for removal. */
+    @JvmOverloads
+    fun attach(name: String, mediaType: String, bytes: ByteArray, profile: String = "file", source: String? = null): UUID {
+        require(files.size < 16 && bytes.size in 1..(LIMIT - files.keys.sumOf { it.size }))
+        val data = bytes.copyOf()
+        val id = UUID.randomUUID()
+        files[Artifact(id, name, mediaType, data.size, data.digest(), profile, source)] = data
+        return id
+    }
+
+    /** Removes evidence from future snapshots. */
+    fun remove(id: UUID): Boolean = files.keys.removeAll { it.id == id }
+
+    /** Freezes the exact content to preview, save or retry. */
+    fun review(): Report {
+        val json = JsonObject().apply {
+            addProperty("ufb", REVISION)
+            addProperty("id", UUID.randomUUID().toString())
+            message?.let { addProperty("message", it) }
+            app?.let { addProperty("app", it) }
+            component?.let { addProperty("component", it) }
+            traceId?.let { addProperty("traceId", it) }
+            add("artifacts", com.google.gson.JsonArray().also { array ->
+                for (a in files.keys) array.add(JsonObject().apply {
+                    addProperty("id", a.id.toString())
+                    addProperty("name", a.name)
+                    addProperty("mediaType", a.mediaType)
+                    addProperty("size", a.size)
+                    addProperty("sha256", a.sha256)
+                    addProperty("profile", a.profile)
+                    a.source?.let { addProperty("source", it) }
+                })
+            })
+        }
+        return Report(json.toString(), files.mapKeys { it.key.id })
+    }
+}
+
+internal fun JsonObject.inventory(): List<Artifact> {
+    require(keySet().all { it in setOf("ufb", "id", "message", "app", "component", "traceId", "artifacts") })
+    require(string("ufb") == REVISION)
+    uuid()
+    optional("app")?.checked()
+    optional("component")?.checked()
+    optional("traceId")?.let { require(it.matches(Regex("[0-9a-f]{32}"))) }
+    val message = optional("message")?.checked(16384)
+    val entries = if (has("artifacts")) get("artifacts").asJsonArray else com.google.gson.JsonArray()
+    require(entries.size() <= 16 && (message != null || entries.size() > 0))
+    val parts = entries.map {
+        with(it.asJsonObject) {
+            require(keySet().all { key -> key in setOf("id", "name", "mediaType", "size", "sha256", "profile", "source") })
+            Artifact(uuid(), string("name"), string("mediaType"), number("size"), string("sha256"),
+                if (has("profile")) string("profile") else "file", optional("source"))
+        }
+    }
+    require(parts.map { it.id }.distinct().size == parts.size && parts.sumOf { it.size.toLong() } <= LIMIT)
+    return Collections.unmodifiableList(parts)
+}
+
+/** Immutable in-memory snapshot. Retain this instance or its archive across retries. */
+class Report private constructor(val manifest: String, private val data: Map<UUID, ByteArray>, json: JsonObject) {
+    val id = json.uuid()
+    val message = json.optional("message")
+    val app = json.optional("app")
+    val component = json.optional("component")
+    val traceId = json.optional("traceId")
+    val artifacts = json.inventory()
+
+    internal fun matches(remote: JsonObject): Boolean =
+        remote.uuid() == id && remote.inventory() == artifacts &&
+            remote.optional("message") == message && remote.optional("app") == app &&
+            remote.optional("component") == component && remote.optional("traceId") == traceId
+
+    init {
+        require(manifest.toByteArray().size <= MANIFEST_LIMIT)
+    }
+
+    /** Opens an independent preview stream. */
+    fun open(id: UUID): InputStream = ByteArrayInputStream(data.getValue(id))
+
+    internal fun chunk(id: UUID, start: Int, end: Int) = data.getValue(id).copyOfRange(start, end)
+
+    /** Screens metadata and supported text locally. */
+    fun privacy(): List<PrivacyCheck> = screen(parse(manifest).asJsonObject, artifacts, data)
+
+    /** Writes a complete stored ZIP and closes the destination. */
+    @Throws(IOException::class)
+    fun writeTo(output: OutputStream) {
+        ZipOutputStream(output).use { zip ->
+            fun entry(path: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(path).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = size
+                    crc = CRC32().apply { update(bytes) }.value
+                })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            entry("manifest.json", manifest.toByteArray())
+            artifacts.forEach { entry(it.path, data.getValue(it.id)) }
+        }
+    }
+
+    companion object {
+        internal operator fun invoke(manifest: String, data: Map<UUID, ByteArray>) =
+            Report(manifest, data, parse(manifest).asJsonObject)
+
+        /** Loads a complete archive, checking membership, sizes, CRCs and SHA-256. */
+        @JvmStatic
+        @Throws(IOException::class)
+        fun read(file: File): Report = try {
+            ZipFile(file).use { readZip(it) }
+        } catch (e: RuntimeException) {
+            throw IOException("Invalid UFB archive", e)
+        }
+
+        private fun readZip(zip: ZipFile): Report {
+            require(zip.size() in 1..17)
+            val entries = zip.entries().asSequence().associateBy { it.name }
+            require(entries.size == zip.size())
+            fun bytes(path: String, limit: Int): ByteArray {
+                val e = requireNotNull(entries[path])
+                require(e.method == ZipEntry.STORED && e.size == e.compressedSize && e.size in 1..limit.toLong())
+                val data = ByteArray(e.size.toInt())
+                java.io.DataInputStream(zip.getInputStream(e)).use {
+                    it.readFully(data)
+                    require(it.read() == -1)
+                }
+                require(CRC32().apply { update(data) }.value == e.crc)
+                return data
+            }
+            val manifest = bytes("manifest.json", MANIFEST_LIMIT).decodeToString(throwOnInvalidSequence = true)
+            val json = parse(manifest).asJsonObject
+            val parts = json.inventory()
+            require(parts.size + 1 == entries.size)
+            val data = parts.associate { a ->
+                val payload = bytes(a.path, a.size)
+                require(payload.size == a.size && payload.digest() == a.sha256)
+                a.id to payload
+            }
+            return Report(manifest, data, json)
+        }
+    }
+}
