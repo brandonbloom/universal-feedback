@@ -45,6 +45,67 @@ final class CaptureTests: XCTestCase {
     }
 
     @MainActor
+    func testPendingScreenshotCombinesChecksAndSendAnywayOmitsIt() async throws {
+        let model = Composer()
+        model.port = "57704"
+        model.draft.message = "Search results repeat."
+        model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
+        model.suggestion = "Optional app"
+        let file = try screenshot()
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
+        try await waitFor { model.capture.suggestion != nil }
+
+        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+        let pending = try XCTUnwrap(model.sendChecks)
+        XCTAssertNil(pending.missing)
+        XCTAssertTrue(pending.pendingScreenshot)
+        XCTAssertNil(model.report)
+        model.sendChecks = nil
+        XCTAssertEqual(model.capture.suggestion?.id, file.id)
+
+        model.draft.message = "See attached video."
+        model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
+        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+        let combined = try XCTUnwrap(model.sendChecks)
+        XCTAssertEqual(combined.missing, .video)
+        XCTAssertTrue(combined.pendingScreenshot)
+        XCTAssertTrue(combined.message.contains(MissingAttachment.video.rawValue))
+        XCTAssertTrue(combined.message.contains(pending.message))
+        await model.sendDraft(transport: OfflineCaptureTransport(), sendAnyway: true) { XCTFail() }
+        XCTAssertNil(model.sendChecks)
+        XCTAssertNil(model.capture.suggestion)
+        let manifest = try XCTUnwrap(model.report?.manifest)
+        XCTAssertTrue(manifest.artifacts.isEmpty)
+        XCTAssertNil(manifest.app)
+        XCTAssertEqual(manifest.titleSource, "generated")
+        await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
+        XCTAssertNil(model.sendChecks)
+        XCTAssertEqual(model.report?.manifest.id, manifest.id)
+    }
+
+    @MainActor
+    func testResolvedScreenshotAndGeneratedTitleNeedNoExtraCheck() async throws {
+        for include in [true, false] {
+            let model = Composer()
+            model.port = "57704"
+            model.draft.message = include ? "See screenshot." : "Search results repeat."
+            model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
+            model.suggestion = "Optional app"
+            let file = try screenshot()
+            model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
+            try await waitFor { model.capture.suggestion != nil }
+            if include { model.capture.addSuggestion(to: model) }
+            else { model.capture.dismissSuggestion() }
+            await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
+            XCTAssertNil(model.sendChecks)
+            let manifest = try XCTUnwrap(model.report?.manifest)
+            XCTAssertEqual(manifest.artifacts.map(\.id), include ? [file.id] : [])
+            XCTAssertNil(manifest.app)
+            XCTAssertEqual(manifest.titleSource, "generated")
+        }
+    }
+
+    @MainActor
     func testCancellationPreventsLateResultsAndSending() async throws {
         let model = Composer()
         model.port = "57704"
@@ -96,7 +157,14 @@ final class CaptureTests: XCTestCase {
 
 private struct NoCaptureTransport: Transport {
     func perform(_ request: URLRequest) async throws -> Data {
-        XCTFail("No receiver traffic while recording")
+        XCTFail("Unexpected receiver traffic")
         throw URLError(.cancelled)
+    }
+}
+
+
+private struct OfflineCaptureTransport: Transport {
+    func perform(_ request: URLRequest) async throws -> Data {
+        throw URLError(.notConnectedToInternet)
     }
 }

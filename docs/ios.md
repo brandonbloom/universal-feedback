@@ -16,7 +16,7 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 To send, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Tap **Send** and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
-If the message mentions a screenshot, recording or attachment that appears to be missing, the app warns you locally before sending. Choose **Cancel** to return to the draft or **Send Anyway** to send it as written.
+**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. Tap **Cancel** to return to the draft or **Send Anyway** to send it as written.
 
 ## Find and retry reports
 

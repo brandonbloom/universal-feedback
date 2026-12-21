@@ -29,22 +29,22 @@ final class MissingAttachmentTests: XCTestCase {
         let id = model.draft.id
         let transport = Offline()
         await model.sendDraft(transport: transport) { XCTFail() }
-        XCTAssertEqual(model.missingAttachment, .screenshot)
+        XCTAssertEqual(model.sendChecks?.missing, .screenshot)
         XCTAssertNil(model.report)
         XCTAssertNil(model.destination)
-        model.missingAttachment = nil
+        model.sendChecks = nil
         XCTAssertEqual(model.draft.id, id)
         XCTAssertEqual(model.draft.title?.text, "Original")
         XCTAssertEqual(model.draft.message, "See screenshot.")
         XCTAssertEqual(model.draft.app, "Sample")
         await model.sendDraft(transport: transport) { XCTFail() }
-        XCTAssertEqual(model.missingAttachment, .screenshot)
+        XCTAssertEqual(model.sendChecks?.missing, .screenshot)
         await model.sendDraft(transport: transport, sendAnyway: true) { XCTFail() }
-        XCTAssertNil(model.missingAttachment)
+        XCTAssertNil(model.sendChecks)
         XCTAssertNotNil(model.destination)
         let sent = try XCTUnwrap(model.report?.manifest.id)
         await model.sendDraft(transport: transport) { XCTFail() }
-        XCTAssertNil(model.missingAttachment)
+        XCTAssertNil(model.sendChecks)
         XCTAssertEqual(model.report?.manifest.id, sent)
         let attempts = await transport.attempts
         XCTAssertEqual(attempts, 2)

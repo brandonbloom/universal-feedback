@@ -19,7 +19,7 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 ## Capture the screen
 
-If this Mac has already granted screen recording access, opening a new composer can suggest a screenshot of the display under the pointer. **Add Screenshot** puts it in the draft. **Dismiss** discards it. The suggestion stays in memory for up to 90 seconds and disappears when you close the window. It stays out of saved bundles and sends unless you add it.
+If this Mac has already granted screen recording access, opening a new composer can suggest a screenshot of the display under the pointer. **Include** adds it to the draft. **Exclude** discards it. The suggestion stays in memory for up to 90 seconds and disappears when you close the window. It stays out of saved bundles and sends unless you add it.
 
 Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
 
@@ -40,7 +40,7 @@ Neither option sends feedback. If saving fails, the composer keeps your edits in
 
 To send, enter the port of a trusted test receiver running on this Mac at `127.0.0.1`. Choose **Send** or press Command-Return. If the composer says **Local dogfood**, sending also lets Codex act on your message. Attachments provide context only.
 
-If the message mentions a screenshot, recording or attachment that appears to be missing, the app warns you locally before sending. Choose **Cancel** to return to the draft or **Send Anyway** to send it as written.
+**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also flags a suggested screenshot you haven’t included or excluded. Choose **Cancel** to return to the draft, or **Send Anyway** to send just the files already attached.
 
 The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 

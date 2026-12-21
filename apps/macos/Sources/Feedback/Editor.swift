@@ -41,7 +41,7 @@ final class Composer: ObservableObject {
     @Published var receipt: Receipt?
     @Published var sent = false
     @Published var destination: URL? { didSet { draftChanged() } }
-    @Published var missingAttachment: MissingAttachment?
+    @Published var sendChecks: SendChecks?
 
     let capture = CaptureSession()
     var titles = TitleSuggestions()
@@ -71,7 +71,7 @@ final class Composer: ObservableObject {
     }
 
     func edit() {
-        missingAttachment = nil
+        sendChecks = nil
         report = nil
         receipt = nil
         destination = nil
@@ -149,13 +149,14 @@ final class Composer: ObservableObject {
                    dismiss: () -> Void) async {
         guard !busy, !capture.active, let url = LocalTransport.endpoint(port: port) else { return }
         if report == nil {
-            if !sendAnyway, let missing = MissingAttachment.check(
-                message: draft.message, mediaTypes: draft.files.map { $0.artifact.mediaType }
+            if !sendAnyway, let checks = SendChecks(
+                message: draft.message, mediaTypes: draft.files.map { $0.artifact.mediaType },
+                pendingScreenshot: capture.suggestion != nil
             ) {
-                missingAttachment = missing
+                sendChecks = checks
                 return
             }
-            missingAttachment = nil
+            sendChecks = nil
             capture.dismissSuggestion()
             busy = true
             await suggestTitle(whileBusy: true)
@@ -293,7 +294,7 @@ struct Editor: View {
                     .fixedSize()
                 }
                 .disabled(model.capture.active)
-                .attachmentReminder($model.missingAttachment) {
+                .sendChecksAlert($model.sendChecks) {
                     Task { await model.sendDraft(sendAnyway: true, dismiss: dismiss) }
                 }
             }
