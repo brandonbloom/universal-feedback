@@ -46,6 +46,13 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
                                GetApplicationEventTarget(), 0, &shortcut) == noErr {
             capture.title += "    ⌥⇧⌘F"
         }
+
+        // A local demo can open a blank draft without sampling the foreground app.
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        if let port = arguments["UFBPort"] as? String, LocalTransport.endpoint(port: port) != nil {
+            model.port = port
+            presentComposer()
+        }
     }
 
     @objc func show() {
@@ -57,6 +64,10 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
             model.suggestion = [app.localizedName, app.bundleIdentifier, version]
                 .compactMap { $0 }.joined(separator: " · ")
         }
+        presentComposer()
+    }
+
+    private func presentComposer() {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
