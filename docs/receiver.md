@@ -63,3 +63,16 @@ GET `/ufb/submissions/{id}/privacy` returns the manifest check followed by attac
 The receiver screens completed evidence in the upload transaction. Review checks the manifest and notes and reuses file results keyed by artifact ID, digest and screening version. Missing or outdated results trigger verification and screening on first review, which can delay other writes. Failure returns 500 without committing partial results. Cached checks describe intake and do not attest to present file integrity.
 
 Inspect binary media and encoded content separately. Review does not redact data, restrict raw access, notify anyone or authorize forwarding. Obtain separate consent before sharing with another destination.
+
+## Single-user browser development
+
+Only on a private development machine, opt into treating local browser messages as the operator's own feedback. Use a private, existing `approved` directory in the same queue that the MCP operator reads. Leave this option off on shared machines.
+
+```sh
+ufb serve -port 57704 -docs-feedback -db "$queue/inbox.db" \
+  -local-sender-dir "$queue/approved"
+```
+
+The receiver checks the socket, Host, exact Origin and browser fetch metadata. It records a private digest of the receipt and declaration only at creation. Local docs at `http://localhost:8787` and `http://127.0.0.1:8787` can post the write-only form. Studio at `http://127.0.0.1:57704` can also submit a declaration. Hosted docs, missing browser headers and retries of earlier reports cannot acquire this status. To stop trusting new reports, omit the flag and restart.
+
+A local process can imitate a browser. Scripts on either local origin also share that trust. Use only trusted development pages. The assumption covers the screened message after uploads finish. Attachments and replies remain untrusted. See the [Web SDK](web.html#sender) for signed-in sites.

@@ -92,5 +92,5 @@ func (r *Receiver) form(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(422)
 		return
 	}
-	r.store(w, draft.Manifest, draft.Parts)
+	r.store(w, req, draft.Manifest, draft.Parts)
 }
