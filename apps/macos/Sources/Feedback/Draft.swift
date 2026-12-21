@@ -63,7 +63,13 @@ struct Evidence: Identifiable, Sendable {
 
 struct Draft: Sendable {
     private(set) var id = UUID()
-    var message = "" { didSet { id = UUID() } }
+    var title: FeedbackTitle? { didSet { id = UUID() } }
+    var message = "" {
+        didSet {
+            if message != oldValue && title?.generated == true { title = nil }
+            id = UUID()
+        }
+    }
     var app: String? { didSet { id = UUID() } }
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
 
@@ -100,7 +106,7 @@ struct Draft: Sendable {
         guard message.unicodeScalars.count <= 16384, (app?.unicodeScalars.count ?? 0) <= 128 else {
             throw Problem("Limit feedback to 16,384 characters and app context to 128.")
         }
-        let manifest = try Manifest(id: id, message: message, app: app, artifacts: files.map(\.artifact))
+        let manifest = try Manifest(id: id, message: message, title: title?.value, titleSource: title?.source, app: app, artifacts: files.map(\.artifact))
         guard try JSONEncoder().encode(manifest).count <= 128 << 10 else {
             throw Problem("Shorten the message or filenames.")
         }

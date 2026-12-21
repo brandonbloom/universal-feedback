@@ -41,6 +41,23 @@ private actor SyntheticReceiver: Transport {
 }
 
 final class ReportTests: XCTestCase {
+    func testEditableTitleAndExport() throws {
+        var report = Report(subject: FeedbackTitle(text: "Filters", generated: true), message: "Search loses filters")
+        XCTAssertEqual(try report.declaration().titleSource, "generated")
+        XCTAssertEqual(Entry(report).title, "Filters")
+        let first = report.id
+        XCTAssertFalse(try report.archive().isEmpty)
+        XCTAssertEqual(try report.declaration().id, first)
+        report.message = "Filters reset"
+        XCTAssertNil(report.subject)
+        XCTAssertNotEqual(try report.declaration().id, first)
+        report.subject = FeedbackTitle(text: "Search filters")
+        XCTAssertNil(try report.declaration().titleSource)
+        report.frozen = try report.declaration()
+        report.subject = FeedbackTitle(text: "")
+        XCTAssertEqual(try report.declaration().title, "Search filters")
+    }
+
     func testReviewRequirements() throws {
         var report = Report()
         for value in ["", "http://example.invalid", "https://example.invalid/path",

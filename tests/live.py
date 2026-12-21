@@ -115,7 +115,6 @@ def web(base, tmp):
         )
         page.get_by_text("Send feedback", exact=True).click()
         page.get_by_label("Message", exact=True).fill("Browser note sam sample")
-        page.locator("summary").click()
         page.get_by_text("+ Activity log").click()
         page.get_by_text("+ Page outline").click()
         page.locator("input[type=file]").set_input_files(

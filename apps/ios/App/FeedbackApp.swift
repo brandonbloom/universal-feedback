@@ -82,19 +82,25 @@ struct Editor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picker = false
     @State private var photo: PhotosPickerItem?
-    @State private var reviewing = false
+    @State private var bundle: BundleDocument?
+    @State private var exporting = false
+    @State private var titles = TitleSuggestions()
     @State private var busy = false
     @State private var status = ""
     @State private var error: String?
 
     private var locked: Bool { report.frozen != nil }
-    private var reading: Bool { reviewing || locked }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Message") {
-                    if reading {
+                    if locked {
+                        if let title = report.frozen?.title { Text(verbatim: title).font(.headline) }
+                    } else {
+                        FeedbackTitleField(title: $report.subject)
+                    }
+                    if locked {
                         Text((try? report.declaration().message) ?? "Files only").textSelection(.enabled)
                     } else {
                         TextField("What happened?", text: $report.message, axis: .vertical)
@@ -106,10 +112,14 @@ struct Editor: View {
                         VStack(alignment: .leading) {
                             if file.info.mediaType.hasPrefix("image/"), let image = UIImage(data: file.bytes) {
                                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
+                            } else if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
+                                DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
+                                    Text(verbatim: text).font(.caption.monospaced())
+                                }
                             }
                             Text(file.info.name)
                             Text("\(file.info.mediaType) · \(file.info.size) bytes").font(.caption)
-                            if reading {
+                            if locked {
                                 Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
                             } else {
                                 Button("Remove", role: .destructive) {
@@ -118,7 +128,7 @@ struct Editor: View {
                             }
                         }
                     }
-                    if !reading {
+                    if !locked {
                         PhotosPicker(selection: $photo, matching: .images) {
                             Label("Choose photo", systemImage: "photo")
                         }
@@ -129,7 +139,7 @@ struct Editor: View {
                     Text("Files include names and embedded metadata, possibly location. Check for private details. No automatic redaction.")
                 }
                 Section("Receiver") {
-                    if reading {
+                    if locked {
                         Text((try? report.origin().absoluteString) ?? report.destination).textSelection(.enabled)
                     } else {
                         TextField("https://receiver.example", text: $report.destination)
@@ -145,51 +155,54 @@ struct Editor: View {
                 }
                 if busy {
                     ProgressView { Text(status) }
-                } else if !reading {
-                    Button("Review") {
-                        perform {
-                            _ = try report.origin()
-                            _ = try report.declaration()
-                            try library.save(report)
-                            reviewing = true
-                        }
-                    }
                 }
                 if !busy && !report.delivered {
                     Section {
                         Button(locked ? "Retry delivery" : "Send") { Task { await send() } }
+                            .disabled(report.subject?.valid == false)
                     } footer: {
-                        Text("Only the message, selected files and their declarations, report ID and protocol version go to this receiver. Sending locks this copy for retries.")
+                        Text("Only the optional title, message, selected files and their declarations, report ID and protocol version go to this receiver. Sending locks this copy for retries.")
                     }
                 }
+                Button("Save bundle…") { Task { await export() } }
+                    .disabled(report.subject?.valid == false)
                 if locked && !busy {
                     Button("Copy to new draft", systemImage: "doc.on.doc") {
                         perform {
-                            let draft = Report(message: report.message, files: report.files.map {
+                            let draft = Report(subject: report.subject, message: report.message, files: report.files.map {
                                 let info = Artifact(name: $0.info.name, mediaType: $0.info.mediaType, data: $0.bytes)
                                 return Attachment(info: info, bytes: $0.bytes)
                             })
                             try library.save(draft)
-                            reviewing = false
+                            titles.clear()
                             report = draft
                         }
                     }
                 }
             }
             .disabled(busy)
-            .navigationTitle(report.delivered ? "Sent" : reading ? "Review" : "Draft")
+            .task(id: report.message) {
+                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+                await suggestTitle()
+            }
+            .navigationTitle(report.delivered ? "Sent" : locked ? "Delivery details" : "Draft")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(locked ? "Done" : reviewing ? "Edit" : "Cancel") {
-                        if reviewing && !locked { reviewing = false } else { dismiss() }
+                    Button(locked ? "Done" : "Cancel") {
+                        dismiss()
                     }.disabled(busy)
                 }
-                if !reading {
+                if !locked {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save draft") { perform { try library.save(report); dismiss() } }.disabled(busy)
                     }
                 }
+            }
+            .fileExporter(isPresented: $exporting, document: bundle, contentType: BundleDocument.type,
+                          defaultFilename: "Feedback.ufb") { result in
+                bundle = nil
+                if case .failure(let failure) = result { error = failure.localizedDescription }
             }
             .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
                 perform {
@@ -227,9 +240,31 @@ struct Editor: View {
         do { try action() } catch { self.error = error.localizedDescription }
     }
 
+    private func suggestTitle() async {
+        let message = report.message
+        guard !locked, report.subject == nil,
+              let title = await titles.suggestion(for: message),
+              !Task.isCancelled, !locked, report.subject == nil, report.message == message else { return }
+        report.subject = title
+    }
+
+    private func export() async {
+        guard !busy else { return }
+        busy = true
+        status = "Preparing bundle"
+        defer { busy = false }
+        await suggestTitle()
+        perform {
+            bundle = BundleDocument(data: try report.archive())
+            exporting = true
+        }
+    }
+
     private func send() async {
         guard !busy, !report.delivered else { return }
         busy = true
+        status = "Preparing feedback"
+        await suggestTitle()
         status = "Contacting receiver"
         defer { busy = false }
         do {
@@ -242,5 +277,23 @@ struct Editor: View {
         } catch FeedbackError.response(let code) {
             error = "Receiver returned HTTP \(code). Your local copy is saved."
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+
+private struct BundleDocument: FileDocument {
+    static let type = UTType(filenameExtension: "ufb", conformingTo: .data) ?? .data
+    static var readableContentTypes: [UTType] { [type] }
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        data = bytes
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }

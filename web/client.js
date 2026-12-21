@@ -1,9 +1,21 @@
 /** @module client */
 import { version, routes, chunkBytes } from "./routes.js";
 
+/** Check the optional title and its origin on creation or import. */
+export function validateTitle({ title, titleSource }) {
+  if (title !== undefined && (
+    typeof title !== "string" || !title.trim() ||
+    /[\r\n\p{Surrogate}]/u.test(title) || [...title].length > 120
+  )) throw Error("Use a single line of 1–120 characters for the title.");
+  if (titleSource !== undefined && (titleSource !== "generated" || !title))
+    throw Error("Only a generated title can have a title source.");
+}
+
 /**
  * Build a local draft and hash its files without sending anything.
  * @param {object} options Report fields and optional files.
+ * @param {string} [options.title] Editable title, up to 120 characters.
+ * @param {"generated"} [options.titleSource] Only for unedited generated titles.
  * @param {string} [options.message] Note, required without attachments.
  * @param {string} [options.app] Application name.
  * @param {string} [options.component] Component name.
@@ -17,12 +29,15 @@ import { version, routes, chunkBytes } from "./routes.js";
  */
 export async function compose({
   message,
+  title,
+  titleSource,
   app,
   component,
   traceId,
   files = [],
   annotations = [],
 }) {
+  validateTitle({ title, titleSource });
   if (!message?.trim() && !files.length && !annotations.length)
     throw Error("Add a note or attachment.");
   if (
@@ -71,6 +86,8 @@ export async function compose({
     component,
     traceId,
     message: message?.trim() || undefined,
+    title,
+    titleSource,
     artifacts,
   };
   return { manifest, parts };
@@ -78,12 +95,25 @@ export async function compose({
 
 /**
  * Assemble feedback locally for an interactive UI. Edit fields and attachments
- * until review, then keep the prepared report for export and delivery retries.
+ * in the draft, then keep the prepared report for export and delivery retries.
  */
 export class ReportBuilder {
+  #title;
+
+  get title() {
+    return this.#title;
+  }
+
+  set title(value) {
+    this.#title = value;
+    this.titleSource = undefined;
+  }
+
   /** @param {object} [fields] Message, optional context and initial files. */
-  constructor({ message, app, component, traceId, files = [] } = {}) {
+  constructor({ message, title, titleSource, app, component, traceId, files = [] } = {}) {
     this.message = message;
+    this.title = title;
+    this.titleSource = titleSource;
     this.app = app;
     this.component = component;
     this.traceId = traceId;
@@ -120,6 +150,7 @@ export class ReportBuilder {
   async prepare() {
     const draft = await compose({
       ...this,
+      title: this.title,
       annotations: this.annotations.map(({ file, ...rest }) => ({
         file,
         ...structuredClone(rest),
@@ -130,12 +161,14 @@ export class ReportBuilder {
         source,
       })),
     });
-    const { message, app, component, traceId, artifacts } = draft.manifest;
+    const { message, title, titleSource, app, component, traceId, artifacts } = draft.manifest;
     const files = artifacts.map(({ id, profile, source }) =>
       Object.freeze({ file: draft.parts.get(id), profile, source }),
     );
     return Object.freeze({
       message,
+      title,
+      titleSource,
       app,
       component,
       traceId,
@@ -254,6 +287,7 @@ export class Client {
    * @param {object} manifest Declaration returned by compose.
    */
   async submit(manifest) {
+    validateTitle(manifest);
     const receipt = await this.request(this.url("submit"), "POST", manifest);
     if (receipt.id !== manifest.id) throw Error("Unexpected receipt.");
     return receipt;

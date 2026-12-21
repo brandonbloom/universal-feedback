@@ -6,6 +6,8 @@
  * @param {string} [options.app] Reviewable application name.
  * @param {string} [options.component] Reviewable component name.
  * @param {boolean} [options.exportOnly] Offer local export without submission.
+ * @param {string} [options.title] Editable title, up to 120 characters.
+ * @param {"generated"} [options.titleSource] Only for unedited generated titles.
  * @param {string} [options.message] Editable note.
  * @param {object} [options.client] Receiver with base, submit and resume.
  * @param {object[]} [options.collectors] Explicit opt-in actions.

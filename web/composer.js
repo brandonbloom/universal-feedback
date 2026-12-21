@@ -1,4 +1,4 @@
-import { Client, ReportBuilder } from "./client.js";
+import { Client, ReportBuilder, validateTitle } from "./client.js";
 import { isText } from "./privacy.js";
 import { screenshot } from "./collect.js";
 
@@ -9,28 +9,33 @@ export function openComposer({
   exportOnly = false,
   collectors = [],
   message = "",
+  title,
+  titleSource,
   onSent,
 } = {}) {
+  validateTitle({ title, titleSource });
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
   *{box-sizing:border-box}dialog{font:15px/1.45 system-ui;color:#20203b;width:min(490px,96vw);border:1px solid #dad8eb;border-radius:22px;padding:26px;box-shadow:0 20px 90px #18183035}
   dialog::backdrop{background:#1b18385c;backdrop-filter:blur(3px)}
-  h2{margin:0 0 18px;font-size:23px;letter-spacing:-.7px}textarea{font:inherit;width:100%;padding:14px;border:1px solid #cbc9db;border-radius:12px;resize:vertical}
+  h2{margin:0 0 18px;font-size:23px;letter-spacing:-.7px}textarea,#title{font:inherit;width:100%;padding:14px;border:1px solid #cbc9db;border-radius:12px;resize:vertical}
   button,.file{font:600 14px system-ui;cursor:pointer;padding:10px 14px;color:#42397d;background:#f0effa;border:0;border-radius:9px;display:inline-block}
   button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.65} .send{background:#5742d1;color:white}
-  [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}details{margin:18px 0;color:#595673;font-size:14px;overflow-wrap:anywhere}summary{cursor:pointer}
+  [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}small{display:block;margin-top:8px;color:#595673}#title{padding:9px 14px;margin-top:5px}
   img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
   .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
   fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
   </style><dialog aria-label="Send feedback"><h2>Send feedback</h2>
   <p id="where"></p><form><fieldset><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
+  <label class="line" for="title">Title (optional) <span id="generated">· Generated</span></label>
+  <input id="title" autocomplete="off" placeholder="Summarize the issue">
   <div class="line"><button type="button" id="pick">+ Attach</button><input type="file" multiple hidden>
   <button type="button" id="capture">Screenshot</button></div>
-  <details><summary></summary><p>Check files and media metadata for private details. No automatic redaction.</p><div id="items"></div><div id="extra" class="line"></div>
+  <div id="items" class="line"></div><div id="extra" class="line"></div>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
-  <small>Preview whole, case-sensitive matches in the note, filenames and text files. Applying clears app context and file sources. Text and JSON only, up to 4 MiB each.</small></details>
+  <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears app context and file sources. Text and JSON only, up to 4 MiB each.</small>
   <div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
   <button class="send">Send</button></div></fieldset></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
@@ -48,9 +53,23 @@ export function openComposer({
     frozen,
     prepared,
     busy = false;
+  const heading = $("#title");
+  function fillTitle(text, source) {
+    heading.value = text ?? "";
+    titleSource = source;
+    $("#generated").hidden = !source;
+  }
+  fillTitle(title, titleSource);
+  heading.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
+  };
+  heading.oninput = () => {
+    titleSource = undefined;
+    $("#generated").hidden = true;
+    prepared = undefined;
+  };
   $("textarea").oninput = () => {
     prepared = undefined;
-    summarize();
   };
   const retry = $("#retry");
   retry.style.display = "none";
@@ -67,22 +86,12 @@ export function openComposer({
     for (const url of previews) URL.revokeObjectURL(url);
     previews.clear();
   }
-  function summarize() {
-    const contents = [];
-    if ($("textarea").value.trim()) contents.push("Note");
-    if (includeApp) contents.push("App context");
-    if (files.length)
-      contents.push(
-        files.length + (files.length === 1 ? " attachment" : " attachments"),
-      );
-    $("summary").textContent = ["Review", ...contents].join(" · ");
-  }
   function render() {
     prepared = undefined;
     clear();
     const items = $("#items");
     items.replaceChildren();
-    summarize();
+    if (files.length) items.append("Check files and media metadata for private details. No automatic redaction.");
     if (app || component) {
       const label = document.createElement("label"),
         check = document.createElement("input");
@@ -147,7 +156,6 @@ export function openComposer({
     if (dialog.open && !busy && !frozen && !proposal) {
       files.push(item);
       render();
-      $("details").open = true;
     }
   };
   // Late collector results must never change the draft after a review boundary.
@@ -197,6 +205,7 @@ export function openComposer({
     identifier.value = "";
     if (apply) {
       $("textarea").value = result.message;
+      fillTitle(result.title, result.titleSource);
       files.splice(0, files.length, ...result.files);
       includeApp = false;
       render();
@@ -222,7 +231,7 @@ export function openComposer({
     try {
       const { scrub } = await import("./privacy.js");
       const result = await scrub(
-        { message: $("textarea").value, files },
+        { ...textFields(), files },
         identifier.value,
       );
       if (!dialog.open) return;
@@ -232,6 +241,7 @@ export function openComposer({
         pre.textContent = text;
         results.append(label, pre);
       }
+      if (result.title) show("Title · " + result.titleCount + " matches", result.title);
       show(
         "Note · " + result.messageCount + " matches",
         result.message || "(empty)",
@@ -268,7 +278,6 @@ export function openComposer({
   function ready() {
     if (busy || proposal) return false;
     if (identifier.value) {
-      $("details").open = true;
       identifier.focus();
       status.textContent = "Preview the scrub or clear the identifier first.";
       return false;
@@ -276,8 +285,8 @@ export function openComposer({
     generation++;
     return true;
   }
-  $("#pick").onclick = () => $("input").click();
-  $("input").onchange = (e) => {
+  $("#pick").onclick = () => $("input[type=file]").click();
+  $("input[type=file]").onchange = (e) => {
     for (const file of e.target.files) add({ file });
     e.target.value = "";
   };
@@ -291,9 +300,16 @@ export function openComposer({
       dialog.style.visibility = "";
     }
   };
+  function textFields() {
+    return {
+      message: $("textarea").value,
+      title: heading.value.trim() ? heading.value : undefined,
+      titleSource,
+    };
+  }
   const draft = async () =>
     (prepared ??= await new ReportBuilder({
-      message: $("textarea").value,
+      ...textFields(),
       app: includeApp ? app : undefined,
       component: includeApp ? component : undefined,
       files,

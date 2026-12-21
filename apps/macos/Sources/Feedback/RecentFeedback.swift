@@ -5,18 +5,20 @@ import UFB
 struct SentFeedback: Codable, Identifiable {
     let id: UUID
     let date: Date
+    let subject: String?
     let message: String
     let files: [String]
 
     init(_ manifest: Manifest, at date: Date = Date()) {
         id = manifest.id
         self.date = date
+        subject = manifest.title
         message = manifest.message ?? ""
         files = manifest.artifacts.map(\.name)
     }
 
     var title: String {
-        let text = (message.isEmpty ? files.first ?? "Files only" : message)
+        let text = (subject ?? (message.isEmpty ? files.first ?? "Files only" : message))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
     }
@@ -154,6 +156,7 @@ struct SentFeedbackView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
                 Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
                 if !entry.files.isEmpty {

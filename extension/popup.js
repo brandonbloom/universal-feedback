@@ -51,6 +51,7 @@ $("#discover").onclick = async () => {
     $("#discover").disabled = false;
   }
 };
+const title = $("#report-title");
 const message = $("textarea");
 const capture = $("#capture");
 const save = $("#save");
@@ -73,10 +74,10 @@ function update() {
   capture.disabled = busy || !!start;
   save.disabled = busy || !!start || !items.length;
   sender.disabled = busy || !!start || !saved;
-  message.readOnly = busy;
+  title.readOnly = message.readOnly = busy;
 }
 
-message.oninput = () => {
+title.oninput = message.oninput = () => {
   saved = false;
   status.textContent = "";
   update();
@@ -158,6 +159,7 @@ save.onclick = async () => {
   try {
     const bundle = await tabBundle({
       message: message.value,
+      title: title.value.trim() || undefined,
       canvas: review.hidden ? undefined : canvas,
     });
     const link = document.createElement("a");

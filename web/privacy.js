@@ -1,5 +1,7 @@
 /** @module privacy */
 
+import { validateTitle } from "./client.js";
+
 const limit = 4 * 1024 ** 2;
 
 /**
@@ -16,16 +18,18 @@ export function isText(type) {
  * Match literally and case-sensitively. Letters, marks, numbers and underscore
  * on either side prevent a match. No normalization or JSON unescaping.
  * @param {object} draft Input to compose, before hashing.
+ * @param {string} [draft.title] Editable title, up to 120 characters.
+ * @param {"generated"} [draft.titleSource] Only for unedited generated titles.
  * @param {string} [draft.message] Note.
  * @param {object[]} [draft.files] File descriptors in display order.
  * @param {string} identifier Whole identifier of up to 128 UTF-16 code units.
- * @returns {Promise<object>} Message, files, total count, messageCount and
+ * @returns {Promise<object>} Title, message, files, total count, titleCount, messageCount and
  * per-file changes (nameCount, bodyCount, excerpt and metadataRemoved).
  * App, component, trace and file sources are omitted. Pass the reviewed result
  * directly to compose to generate fresh IDs and digests.
  * @throws {Error} Rejects the entire operation for unsupported or unreadable files.
  */
-export async function scrub({ message = "", files = [] }, identifier) {
+export async function scrub({ message = "", title, titleSource, files = [] }, identifier) {
   if (!identifier.trim() || identifier.length > 128)
     throw Error("Enter an identifier of up to 128 characters.");
   if (files.length > 16) throw Error("Choose up to 16 files.");
@@ -65,7 +69,13 @@ export async function scrub({ message = "", files = [] }, identifier) {
   }
 
   const note = replace(message, 16384);
-  let count = note.count;
+  const heading = replace(title ?? "", 240);
+  const metadata = {
+    title: title === undefined ? undefined : heading.value,
+    titleSource: heading.count ? undefined : titleSource,
+  };
+  validateTitle(metadata);
+  let count = note.count + heading.count;
   const next = [],
     changes = [];
   for (const { file, profile = "file", source } of files) {
@@ -105,6 +115,8 @@ export async function scrub({ message = "", files = [] }, identifier) {
   }
   return {
     message: note.value,
+    ...metadata,
+    titleCount: heading.count,
     files: next,
     count,
     messageCount: note.count,

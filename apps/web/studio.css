@@ -238,6 +238,15 @@ dialog::backdrop {
   display: block;
   width: 100%;
   margin-top: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#history small {
+  display: block;
+  margin-top: 5px;
+}
+#back {
+  margin-top: 12px;
 }
 @media (max-width: 740px) {
   .grid {

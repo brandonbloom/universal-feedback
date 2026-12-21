@@ -53,6 +53,7 @@ p, .local, #contents { margin: 0; color: var(--muted); font-size: 12px }
   padding: 12px;
 }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
+#report-title { width: 100%; margin-top: 8px; padding: 8px 0; background: transparent; font: inherit; color: inherit; border: none; border-top: 1px solid var(--rule) }
 textarea {
   display: block;
   width: 100%;
@@ -125,6 +126,7 @@ output:not(:empty) { margin-top: 10px }
       <svg class="remove" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
       <span>Capture visible tab</span>
     </button>
+    <input id="report-title" autocomplete="off" aria-label="Title (optional)" placeholder="Title (optional)">
     <section id="review" hidden>
       <p id="instructions">Drag to black out private details. Remove and recapture to undo.</p>
       <div id="preview">

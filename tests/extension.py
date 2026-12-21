@@ -140,6 +140,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
         })
     page.route("https://site.test/**", lookup)
+    title = page.get_by_label("Title (optional)")
+    title.fill("Example")
+    assert save.is_disabled()
     message.fill("Standalone note")
     assert not lookups
     page.locator("#discover").click()
@@ -149,6 +152,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_text("Capture failed.", exact=False).wait_for()
     note, parts = download(page, tmp)
     assert note.message == "Standalone note" and not parts
+    assert note.title == "Example" and note.titleSource is None
+    title.fill("")
 
     capture.click()
     canvas = page.locator("canvas")

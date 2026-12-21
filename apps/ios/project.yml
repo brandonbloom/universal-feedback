@@ -13,7 +13,7 @@ targets:
   Feedback:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, ../macos/Sources/Feedback/FeedbackTitle.swift]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
