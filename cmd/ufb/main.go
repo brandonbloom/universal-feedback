@@ -11,8 +11,10 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	ufb "github.com/brandonbloom/universal-feedback"
@@ -22,8 +24,10 @@ import (
 
 const usage = `ufb pack [-message TEXT|-] [-subject TEXT] [-app NAME] [-reporting-app NAME -reporting-app-version VERSION] [-system] [-cpu] [-runtime]
          [-reviewed-dumps] [-go-goroutines FILE] [-go-core FILE] OUTPUT.ufb [FILE ...]
+ufb pack --markdown feedback.md [--resource LINK=FILE ...] OUTPUT.ufb
 ufb collect [-system] [-cpu] [-runtime]  (preview only, defaults to -system)
-ufb inspect|verify|list|screen FILE.ufb|DIRECTORY
+ufb inspect|verify|list FILE.ufb|DIRECTORY|feedback.md
+ufb screen FILE.ufb|DIRECTORY
 ufb cat FILE.ufb PATH
 ufb layers [-cat PATH] BASE.ufb ADDENDUM.ufb ...
 ufb scrub -pattern REGEXP INPUT.ufb OUTPUT.ufb
@@ -121,6 +125,21 @@ func run(args []string) error {
 			return errors.New(usage)
 		}
 	}
+	if (op == "inspect" || op == "verify" || op == "list") && strings.EqualFold(filepath.Ext(args[0]), ".md") {
+		if info, err := os.Stat(args[0]); err == nil && info.Mode().IsRegular() {
+			m, err := readMarkdown(args[0])
+			if err != nil {
+				return err
+			}
+			switch op {
+			case "inspect":
+				return output(m)
+			case "list":
+				fmt.Println(filepath.Base(args[0]))
+			}
+			return nil
+		}
+	}
 	b, err := ufb.OpenBundle(args[0])
 	if err != nil {
 		return err
@@ -175,6 +194,16 @@ func pack(args []string) error {
 		fmt.Fprintln(flags.Output(), "ufb pack [flags] OUTPUT.ufb [FILE ...]\nPut flags before the output. Use -go-goroutines for UTF-8 stacks and -go-core for opaque memory dumps.\nOnly selected fields and files are included. No upload.")
 		flags.PrintDefaults()
 	}
+	var markdown string
+	flags.Func("markdown", "pack a standalone Markdown report with YAML front matter", func(path string) error {
+		if path == "" || markdown != "" {
+			return errors.New("provide one Markdown file")
+		}
+		markdown = path
+		return nil
+	})
+	var resources markdownResources
+	flags.Func("resource", "map a relative or HTTPS Markdown destination to a selected file (LINK=FILE, repeatable)", resources.add)
 	msg := flags.String("message", "", "report text or - for stdin")
 	subject := flags.String("subject", "", "optional single-line report subject")
 	app := flags.String("app", "", "application under discussion")
@@ -196,6 +225,18 @@ func pack(args []string) error {
 	}
 	if flags.NArg() < 1 {
 		return errors.New(usage)
+	}
+	if markdown != "" || len(resources) > 0 {
+		other := false
+		flags.Visit(func(f *flag.Flag) {
+			if f.Name != "markdown" && f.Name != "resource" {
+				other = true
+			}
+		})
+		if other || flags.NArg() != 1 || markdown == "" {
+			return errors.New("use ufb pack --markdown feedback.md [--resource LINK=FILE ...] OUTPUT.ufb")
+		}
+		return packMarkdown(markdown, flags.Arg(0), resources)
 	}
 	if len(files) > 0 && !*reviewed {
 		return errors.New("review selected Go dumps before packing, then pass -reviewed-dumps")

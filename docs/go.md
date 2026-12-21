@@ -119,4 +119,6 @@ If the receipt was lost, repeat Submit with the identical manifest. After an int
 
 ## Reading an unpacked bundle
 
+`ufb.ParseMarkdown(data)` reads a [Markdown bundle](bundle.html#markdown) into a validated manifest. It preserves the message and performs no file or network access. To pack a text report, use `draft := ufb.Draft{Manifest: manifest}` and call `draft.WriteToZIP(w)`. Supply any declared files in `draft.Parts` keyed by artifact UUID.
+
 `OpenBundle` accepts a ZIP file or a directory containing `feedback.yaml`. It snapshots directory contents in memory before verification. The writer quotes strings, including dates, leading zeros and merge-like text. The reader expects one UTF-8 document with unique string keys and positive decimal sizes. It rejects anchors, aliases, merge keys and custom tags. Use explicit `null` only for nullable fields. HTTP delivery uses JSON in either case.

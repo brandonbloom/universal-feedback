@@ -17,7 +17,7 @@ Review one batch at a time. Accept the defaults together or flag individual rows
 
 - **Name.** Universal Feedback Bus is the ecosystem. A Universal Feedback Bundle is the portable file. Both use UFB.
 - **Version.** Use one CalVer draft per day (`YYYY.MM.DD`). Changes accumulate under that date. Intermediate builds are unstable and can be incompatible within the day. Pin a commit to reproduce an exact build.
-- **Archive.** Use a shallow [feedback.yaml](bundle.html) at the ZIP root. Store collector output in files. JSON Schema describes the decoded data model. Interactive senders use a [builder](builder.html) independently of this storage format.
+- **Archive.** Start with [feedback.md](bundle.html#markdown) for a standalone note. Pack it into a ZIP with a shallow `feedback.yaml` at the root for existing clients. Store collector output in files. JSON Schema describes the decoded data model. Interactive senders use a [builder](builder.html) independently of this storage format.
 
 <h2 id="batch-delivery">1. Delivery and compatibility</h2>
 

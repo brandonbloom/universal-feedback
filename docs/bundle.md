@@ -4,11 +4,39 @@ This is the format at rest. A [report builder](builder.html) can [send fields an
 
 A suggested filename can come from the subject. For example, “Video freezes!” becomes `video-freezes.ufb`. With no usable subject, the exporter falls back to its default name. Renaming the file leaves the report ID unchanged. Check the filename before sharing a sensitive subject.
 
-## Minimal manifest
+<h2 id="markdown">A single Markdown file</h2>
+
+For a text report, the whole bundle can be one file named `feedback.md`. The YAML front matter holds the metadata. Write the message below it.
+
+```markdown
+---
+ufb: "2026.12.20"
+id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
+subject: "Task order resets"
+---
+I moved **Buy milk** to the top. After a refresh it was last again.
+```
+
+Use UTF-8. The first line and the first subsequent line containing exactly `---` enclose the front matter. LF and CRLF are both valid. Apply the [YAML rules](bundle.html#encoding) below. Omit `message` from the header. Everything after the closing line becomes `message`, including blank lines, later horizontal rules and any final newline. A heading stays part of the message. Use `subject` for the subject.
+
+The [Go CLI](cli.html#markdown) can turn this file into a ZIP for other clients. The ZIP uses `feedback.yaml` with the body in `message`. The same [manifest schema](spec/manifest.schema.json) applies to the combined fields. Both the header and the encoded ZIP manifest must fit the manifest limit.
+
+### Packaging linked files
+
+A link is a reference. Opening or receiving a bundle never authorizes reading a file, fetching a URL or executing HTML. Render the body as text by default. A rich viewer must disable active content and automatic remote loads.
+
+1. Select the links to include and supply the reviewed bytes for each target. For a remote image, save a local copy first. Leave ordinary links in the text. Check the URLs themselves for private information.
+2. Give each included file an artifact UUID. Record its name, media type, size and digest in the inventory. Store its bytes under `artifacts/<uuid>`.
+3. Replace the selected destinations with those archive paths. Keep the link text or image description. For example, `![Task order](order.png)` becomes `![Task order](artifacts/ad5c44ec-39ed-422d-811d-cdd884676870)`.
+4. Check the rewritten message and every file against the bundle limits. Fail if a selected resource is missing. Assign a new report ID when the content changes. Keep the resulting ZIP for retries.
+
+A Markdown file with an explicit inventory needs the declared bytes to be complete. A text-only file needs no companion directory. The ZIP and HTTP representations carry the same report fields.
+
+## Minimal ZIP manifest
 
 ```yaml
 ufb: "2026.12.20"
-id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
+id: "192e61c0-5fc0-482a-a038-e660781455f2"
 message: "Can I reorder tasks?"
 ```
 
@@ -81,7 +109,7 @@ The `artifacts` list is the inventory. Each entry describes one file.
 - `profile` optionally identifies a collector format. It defaults to `file` for ordinary attachments. `source` optionally labels where the file came from, such as a particular export tool.
 - `size` counts bytes. `sha256` lets a reader verify the payload. Adding even one trailing newline to `abc` changes both values.
 
-### Encoding and directory layout
+<h3 id="encoding">Encoding and directory layout</h3>
 
 For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/manifest.schema.json) to the decoded data. The [resumable HTTP method](delivery.html#resumable) uses the same declaration encoded as JSON.
 

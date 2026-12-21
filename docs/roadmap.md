@@ -12,6 +12,10 @@ The first goal is to make it clear where a report goes and who can act on it. Th
 2. **Show who can see the report.** A trusted team might publish feedback as a public issue. Show the audience and privacy policy before sending, and let the reporter leave private logs out. See [trust and audience](vision.html#trust-and-audience).
 3. **Catch sensitive details.** Check attachments as well as the message. If a receiver removes a secret, tell the reporter which file was affected and what was removed without repeating the secret. See the [privacy plan](privacy.html).
 
+## Markdown bundles
+
+Use [feedback.md](bundle.html#markdown) as the main manifest for standalone reports. The Go tools can pack a note for existing ZIP readers. Add the same reader to the web, Apple, Python and Android SDKs before switching ZIP and directory writers to `feedback.md`. Test both roots independently and reject archives with both manifests. Keep delivery independent of the on-disk encoding.
+
 ## Later
 
 - Invite another device to [add evidence](review.html#batch-capture) to an existing report. Keep the original intact and let the other person decline.
