@@ -226,7 +226,7 @@ output:not(:empty) { margin-top: 10px }
   </div>
   <output role="status"></output>
   <p class="warning" id="draft-status" role="status">Closing discards unsaved changes.</p>
-  <label><input id="remember" type="checkbox">Keep the last 10 exported notes and titles on this device</label>
+  <label><input id="remember" type="checkbox">Keep the last 10 sent and exported notes, titles and recipient sites on this device</label>
 </main>
 <footer>
   <button id="discover" aria-describedby="lookup">
@@ -246,9 +246,9 @@ output:not(:empty) { margin-top: 10px }
     <button id="delete-draft">Delete draft</button>
   </section>
   <p id="restore-error" role="status"></p>
-  <p>These are download requests. Check your downloads for the files. The extension never sends them.</p>
+  <p>Sent entries show where feedback went. Download requests save bundles without sending. Files are not kept in this history.</p>
   <div id="exports"></div>
-  <button id="clear">Clear export history</button>
+  <button id="clear">Clear feedback history</button>
   <button id="studio">Open local Studio history</button>
   <p id="studio-note" role="status">View sent reports on 127.0.0.1:57704. Opening Studio closes this draft.</p>
 </section>
