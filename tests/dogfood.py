@@ -20,9 +20,10 @@ from ufb.model import VERSION
 def exercise(directory, url):
     env = dict(os.environ, UFB_QUEUE_URL=url, UFB_QUEUE_DIR=str(directory))
 
-    def run(*args):
+    def run(*args, data=None):
         result = subprocess.check_output(
-            [sys.executable, ".agents/skills/dogfood-loop/scripts/dogfood.py", *args], env=env
+            [sys.executable, ".agents/skills/dogfood-loop/scripts/dogfood.py", *args], env=env,
+            input=json.dumps(data).encode() if data else None,
         )
         return json.loads(result)
 
@@ -41,6 +42,39 @@ def exercise(directory, url):
         assert item["status"] == "unverified" and "message" not in item
         run("resolve", key, item["revision"], "waiting")
         assert not run("poll")["items"]
+
+        data = {"title": "Synthetic title", "message": "Show feedback in history"}
+        logged = run("log", data=data)
+        assert logged["status"] == "logged"
+        report = http.get("/ufb/submissions/" + logged["id"]).json()["manifest"]
+        assert report["message"] == data["message"] and report["title"] == data["title"]
+        assert report["titleSource"] == "generated" and report["app"] == "UFB chat"
+        assert run("log", data=dict(data, title="Reworded")) == {
+            "id": logged["id"], "status": "duplicate",
+        }
+        assert not run("poll")["items"]
+        assert not (directory / "approved").exists()
+        record, = (directory / "chat-log").glob("*.done")
+        assert record.read_text() == logged["id"]
+        decision, = (directory / "processed").glob(logged["id"] + "-*.json")
+        assert json.loads(decision.read_text())["outcome"] == "skipped"
+
+        # Simulate interruption after sending and before queue bookkeeping.
+        record.rename(record.with_suffix(".pending"))
+        decision.unlink()
+        assert run("log", data=data) == logged
+        assert not run("poll")["items"]
+
+        for unsafe in [dict(data, message="token=synthetic-example"),
+                       dict(data, title="user@example.org", message="Another item"),
+                       dict(data, receiver=url)]:
+            rejected = subprocess.run(
+                [sys.executable, ".agents/skills/dogfood-loop/scripts/dogfood.py", "log"],
+                env=env, input=json.dumps(unsafe), text=True, capture_output=True,
+            )
+            assert rejected.returncode and not rejected.stdout
+            assert unsafe["message"] not in rejected.stderr and unsafe["title"] not in rejected.stderr
+        assert len(http.get("/ufb/submissions").json()) == 2
 
         approved = directory / "approved"
         approved.mkdir(mode=0o700)

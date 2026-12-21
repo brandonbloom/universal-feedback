@@ -1,44 +1,135 @@
-"""One operator MCP call. No fallback destination or persistent transcript."""
+"""Local operator MCP calls and deduplicated chat feedback logging."""
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
+import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
+import sys
+from uuid import UUID
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
-async def call(tool, arguments):
+@asynccontextmanager
+async def connect(*, operator=True, confirmation=""):
     root = Path(__file__).resolve().parents[4]
+    args = ["mcp", "-receiver", os.environ["UFB_QUEUE_URL"]]
+    if operator:
+        args.extend(["-queue", os.environ["UFB_QUEUE_DIR"]])
     server = StdioServerParameters(
-        env={"UFB_CONFIRMED_REVISION": os.getenv("UFB_CONFIRMED_REVISION", "")},
+        env={"UFB_CONFIRMED_REVISION": confirmation},
         command=str(root / "bin" / "ufb"),
-        args=["mcp", "-receiver", os.environ["UFB_QUEUE_URL"],
-              "-queue", os.environ["UFB_QUEUE_DIR"]],
+        args=args,
     )
     async with stdio_client(server) as (rx, tx), ClientSession(rx, tx) as session:
         await session.initialize()
-        result = await session.call_tool(tool, arguments)
-        if result.isError or result.structuredContent is None:
-            raise RuntimeError("Queue call failed. Check the receiver and poll revision.")
-        return result.structuredContent
+        yield session
+
+
+async def invoke(session, tool, arguments):
+    result = await session.call_tool(tool, arguments)
+    if result.isError or result.structuredContent is None:
+        raise RuntimeError(f"{tool} failed. Check the receiver and local state.")
+    return result.structuredContent
+
+
+async def call(tool, arguments):
+    async with connect(confirmation=os.getenv("UFB_CONFIRMED_REVISION", "")) as session:
+        return await invoke(session, tool, arguments)
+
+
+def summary(raw):
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {"title", "message"}:
+        raise ValueError("Expected only title and message")
+    for field, limit in (("title", 120), ("message", 16384)):
+        value = data[field]
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise ValueError("Invalid summary")
+        if any(not c.isprintable() and not (field == "message" and c == "\n") for c in value):
+            raise ValueError("Invalid summary")
+        data[field] = value.strip()
+    return dict(data, titleSource="generated", app="UFB chat")
+
+
+async def send_log(data, origin, pending):
+    async with connect(operator=False) as producer:
+        draft = await invoke(producer, "draft_feedback", data)
+        manifest = draft["manifest"]
+        if (draft["receiver"] != origin or draft["reviewFlags"] != []
+                or any(manifest.get(k) != v for k, v in data.items())):
+            raise ValueError("Unsafe draft")
+        key = str(UUID(manifest["id"]))
+        # A new producer session cannot retry the original draft ID. Reserve
+        # it before the first network write, even if the receipt gets lost.
+        with pending.open("x") as record:
+            record.write(key)
+            record.flush()
+            os.fsync(record.fileno())
+        receipt = await invoke(producer, "send_feedback", {"draft_id": key})
+        if receipt["id"] != key:
+            raise ValueError("Unexpected receipt")
+        result = await invoke(producer, "read_feedback", {"id": key})
+        if result["id"] != key or result["manifest"]["message"] != data["message"]:
+            raise ValueError("Cannot verify delivery")
+
+
+async def log(data):
+    # The operator checks the exact loopback origin and private directory
+    # before any summary reaches the less restrictive producer.
+    async with connect() as operator:
+        await invoke(operator, "poll_feedback", {})
+        origin = os.environ["UFB_QUEUE_URL"]
+        directory = Path(os.environ["UFB_QUEUE_DIR"]) / "chat-log"
+        directory.mkdir(mode=0o700, exist_ok=True)
+        if directory.is_symlink() or directory.stat().st_mode & 0o077:
+            raise PermissionError("Private chat log required")
+        with (directory / ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            digest = hashlib.sha256(json.dumps([origin, data["message"]]).encode()).hexdigest()
+            pending = directory / (digest + ".pending")
+            done = directory / (digest + ".done")
+            if done.exists():
+                return {"id": str(UUID(done.read_text())), "status": "duplicate"}
+            if not pending.exists():
+                await send_log(data, origin, pending)
+            key = str(UUID(pending.read_text()))
+            page = await invoke(operator, "poll_feedback", {})
+            item = next((row for row in page["items"] if row["id"] == key), None)
+            if not item or item["status"] != "unverified" or item["attachments"] or item["unverifiedNotes"]:
+                raise ValueError("Cannot safely resolve this revision")
+            await invoke(operator, "resolve_feedback", {
+                "id": key, "revision": item["revision"], "outcome": "skipped",
+            })
+            pending.rename(done)
+            return {"id": key, "status": "logged"}
 
 
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("poll")
+    commands.add_parser("log", help="Read a sanitized title and message as JSON on stdin")
     resolve = commands.add_parser("resolve")
     resolve.add_argument("id")
     resolve.add_argument("revision")
     resolve.add_argument("outcome", choices=("landed", "skipped", "waiting"))
     resolve.add_argument("commit", nargs="?")
     options = vars(parser.parse_args())
-    tool = options.pop("action") + "_feedback"
+    action = options.pop("action")
+    if action == "log":
+        try:
+            print(json.dumps(asyncio.run(log(summary(sys.stdin.read())))))
+        except Exception:
+            sys.exit("Chat log incomplete. Check input, screening, queue and pending IDs. Retry only the same summary.")
+        return
     args = {k: v for k, v in options.items() if v is not None}
-    print(json.dumps(asyncio.run(call(tool, args)), ensure_ascii=False))
+    print(json.dumps(asyncio.run(call(action + "_feedback", args)), ensure_ascii=False))
 
 
 if __name__ == "__main__":
