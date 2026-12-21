@@ -47,7 +47,7 @@ import UFB
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
-                    Button { selected = Report(destination: useHousehold ? Household.origin.absoluteString : "") } label: {
+                    Button { selected = Report.newDraft(useHousehold: useHousehold) } label: {
                         Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).controlSize(.large).padding()
                 }
@@ -86,7 +86,9 @@ extension View {
 }
 
 struct Editor: View {
-    @State var report: Report
+    @State private var report: Report
+    @State private var saved: DraftSnapshot
+    @State private var confirmClose = false
     let library: Library
     let session: HouseholdSession
     @AppStorage("householdDestination") private var useHousehold = false
@@ -95,7 +97,11 @@ struct Editor: View {
 
     private var household: Bool { Household.matches(try? report.origin()) }
     @Environment(\.dismiss) private var dismiss
-    @State private var sendChecks: SendChecks?
+    private struct PendingSend {
+        let draft: Report
+        let warning: String
+    }
+    @State private var pendingSend: PendingSend?
     @State private var picker = false
     @State private var photo: PhotosPickerItem?
     @State private var document: ExportDocument?
@@ -105,7 +111,16 @@ struct Editor: View {
     @State private var status = ""
     @State private var error: String?
 
+    init(report: Report, library: Library, session: HouseholdSession) {
+        _report = State(initialValue: report)
+        _saved = State(initialValue: DraftSnapshot(report))
+        self.library = library
+        self.session = session
+    }
+
     private var locked: Bool { report.frozen != nil }
+    private var needsLogin: Bool { household && !session.signedIn }
+    private var dirty: Bool { saved.risksLosingEdits(in: report) }
 
     var body: some View {
         NavigationStack {
@@ -168,24 +183,14 @@ struct Editor: View {
                 if busy {
                     ProgressView { Text(status) }
                 }
-                if !busy && !report.delivered && (!household || session.signedIn) {
-                    Section {
-                        Button(locked ? "Retry delivery" : "Send") {
-                            if let checks = report.sendChecks {
-                                sendChecks = checks
-                            } else {
-                                Task { await send() }
-                            }
-                        }
-                        .keyboardShortcut(.return, modifiers: .command)
+                Section {
+                    Button("Save bundle…") { Task { await export() } }
                         .disabled(report.subject?.valid == false)
-                        .sendChecksAlert($sendChecks) { Task { await send() } }
-                    } footer: {
+                } footer: {
+                    if !locked {
                         Text("Sending includes the title, message, selected files and their declarations, reporting app and version when shown, report ID and protocol version. It locks this copy for retries.")
                     }
                 }
-                Button("Save bundle…") { Task { await export() } }
-                    .disabled(report.subject?.valid == false)
                 if locked && !busy {
                     Button("Copy to new draft", systemImage: "doc.on.doc") {
                         perform {
@@ -193,7 +198,7 @@ struct Editor: View {
                                 let info = Artifact(name: $0.info.name, mediaType: $0.info.mediaType, data: $0.bytes)
                                 return Attachment(info: info, bytes: $0.bytes)
                             })
-                            try library.save(draft)
+                            try save(draft)
                             titles.clear()
                             report = draft
                         }
@@ -210,14 +215,38 @@ struct Editor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(locked ? "Done" : "Cancel") {
-                        dismiss()
-                    }.disabled(busy)
-                }
-                if !locked {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save draft") { perform { try library.save(report); dismiss() } }.disabled(busy)
+                        if dirty { confirmClose = true } else { dismiss() }
+                    }
+                    .disabled(busy)
+                    .confirmationDialog("Save changes to this draft?", isPresented: $confirmClose,
+                                        titleVisibility: .visible) {
+                        Button("Save Draft") { perform { try save(report); dismiss() } }
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
                     }
                 }
+                if !report.delivered {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(needsLogin ? "Sign In" : locked ? "Retry" : "Send") {
+                            if needsLogin {
+                                perform {
+                                    try save(report)
+                                    signingIn = true
+                                }
+                            } else {
+                                Task { await send() }
+                            }
+                        }
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(busy || (!needsLogin && !locked && report.subject?.valid == false))
+                    }
+                }
+            }
+            .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
+                Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+                Button("Continue") { Task { await send(confirmed: pending.draft) } }
+            } message: { pending in
+                Text(verbatim: pending.warning)
             }
             .fileExporter(isPresented: $exporting, document: document, contentType: document?.type ?? .data,
                           defaultFilename: document?.filename) { result in
@@ -278,7 +307,7 @@ struct Editor: View {
                 }
             }
             .failure($error)
-        }.interactiveDismissDisabled(!locked || busy)
+        }.interactiveDismissDisabled(dirty || busy)
     }
 
     private var destination: some View {
@@ -292,12 +321,8 @@ struct Editor: View {
                 if session.signedIn {
                     Label("Signed in", systemImage: "checkmark.circle")
                 } else if !report.delivered {
-                    Button("Sign in to Fulbloom") {
-                        perform {
-                            try library.save(report)
-                            signingIn = true
-                        }
-                    }
+                    Text("Tap Sign In to save this draft and verify your account before sending.")
+                        .foregroundStyle(.secondary)
                 }
                 if !locked {
                     Button("Use another destination") {
@@ -322,9 +347,18 @@ struct Editor: View {
             if household {
                 Text("Fulbloom stores your report and files in the cloud for delivery to the household Mac. The collector can identify your account.")
             } else if !locked {
-                Text("Choose Fulbloom for this and future drafts, or enter your own HTTPS destination.")
+                if let origin = try? report.origin() {
+                    Text(verbatim: "Only this draft goes to \(origin.absoluteString). Check who can read it.")
+                } else {
+                    Text("Choose Fulbloom for this and future drafts, or enter your own HTTPS destination.")
+                }
             }
         }
+    }
+
+    private func save(_ value: Report) throws {
+        try library.save(value)
+        saved = DraftSnapshot(value)
     }
 
     private func perform(_ action: () throws -> Void) {
@@ -352,24 +386,32 @@ struct Editor: View {
         }
     }
 
-    private func send() async {
+    private func send(confirmed: Report? = nil) async {
         guard !busy, !report.delivered else { return }
         busy = true
         status = "Preparing feedback"
-        await suggestTitle()
-        status = "Contacting receiver"
         defer { busy = false }
         do {
+            if confirmed == nil {
+                await suggestTitle()
+                if let warning = try report.sendWarning() {
+                    pendingSend = PendingSend(draft: report, warning: warning)
+                    return
+                }
+            }
+            let draft = confirmed ?? report
+            let isHousehold = Household.matches(try draft.origin())
+            status = "Contacting receiver"
             let transport: any Transport
-            let account = household ? session.account : nil
-            if household {
+            let account = isHousehold ? session.account : nil
+            if isHousehold {
                 guard let account else { throw FeedbackError.response(401) }
                 transport = account.transport
             } else {
                 transport = DirectTransport()
             }
-            try await report.send(transport: transport, reporter: account?.reporter) { update in
-                try library.save(update)
+            try await draft.send(transport: transport, reporter: account?.reporter) { update in
+                try save(update)
                 report = update
             } progress: { name, bytes in
                 Task { @MainActor in status = "\(name) · \(bytes) bytes acknowledged" }
