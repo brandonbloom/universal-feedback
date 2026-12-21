@@ -37,6 +37,7 @@ groups = {
         "safari": "Safari extension",
     },
     "Contributors": {
+        "branding": "Brand & theme",
         "ui": "UI principles",
         "contribute-web": "Web & extensions",
         "contribute-apple": "Apple apps",

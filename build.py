@@ -80,6 +80,12 @@ for folder, pattern in [("spec", "**/*.json"), ("web", "*.js"), (little_list, "d
             raise ValueError(f"Refusing to publish symlink {asset}")
         (out / asset).parent.mkdir(exist_ok=True, parents=True)
         shutil.copy(asset, out / asset)
+(out / "brand").mkdir(exist_ok=True)
+for name in ("icon", "ufb", "gus"):
+    artwork = Path(f"site/brand/{name}.svg").read_text()
+    (out / f"brand/{name}.svg").write_text(artwork)
+    (out / f"brand/{name}-paper.svg").write_text(artwork.replace("#162335", "#F3F1EB"))
+
 for src in [
     "site/style.css",
     "site/search.js",
