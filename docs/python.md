@@ -41,7 +41,7 @@ assert evidence[draft.artifacts[0].id] == b"token=synthetic-example"
 
 The attachment check flags a credential. Local screening reports categories and one-based attachment positions. It leaves the bytes intact. Binary and unsupported content can be **unchecked**. A clean result can miss sensitive data. Preview the actual contents, including names and optional context, in a safe viewer. Treat every value as untrusted input. Remove unwanted items by composing a fresh draft from the approved selection. Never reuse an accepted ID for changed content.
 
-`verify(manifest, parts)` checks the declaration and exact inventory, byte lengths and SHA-256 digests. Both archive operations verify automatically. The reader accepts JSON bundles only, rejects duplicate JSON keys and unexpected entries, and never extracts display names as paths. Budget memory for the whole bundle, up to 16 files totaling 128 MiB plus processing overhead. A matching digest establishes consistency with the declaration. Anyone can create a matching pair.
+`verify(manifest, parts)` checks the declaration and exact inventory, byte lengths and SHA-256 digests. Both archive operations verify automatically. The reader reads `feedback.yaml`, rejects duplicate keys and unexpected entries, and never extracts display names as paths. Budget memory for the whole bundle, up to 16 files totaling 128 MiB plus processing overhead. A matching digest establishes consistency with the declaration. Anyone can create a matching pair.
 
 ## Deliver after approval
 

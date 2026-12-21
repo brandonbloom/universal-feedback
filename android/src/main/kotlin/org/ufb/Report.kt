@@ -149,7 +149,7 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
                 zip.write(bytes)
                 zip.closeEntry()
             }
-            entry("manifest.json", manifest.toByteArray())
+            entry("feedback.yaml", encodeArchiveManifest(manifest))
             artifacts.forEach { entry(it.path, data.getValue(it.id)) }
         }
     }
@@ -182,8 +182,9 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
                 require(CRC32().apply { update(data) }.value == e.crc)
                 return data
             }
-            val manifest = bytes("manifest.json", MANIFEST_LIMIT).decodeToString(throwOnInvalidSequence = true)
-            val json = parse(manifest).asJsonObject
+            val text = bytes("feedback.yaml", MANIFEST_LIMIT).decodeToString(throwOnInvalidSequence = true)
+            val json = decodeArchiveManifest(text)
+            val manifest = json.toString()
             val parts = json.inventory()
             require(parts.size + 1 == entries.size)
             val data = parts.associate { a ->

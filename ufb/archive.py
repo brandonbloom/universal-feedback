@@ -1,4 +1,4 @@
-"""Create, review and verify complete JSON bundles locally without extracting paths."""
+"""Create, review and verify complete YAML bundles locally without extracting paths."""
 
 import json
 from hashlib import sha256
@@ -6,6 +6,8 @@ from mimetypes import guess_type
 from pathlib import Path
 from uuid import uuid4
 from zipfile import ZIP_STORED, BadZipFile, ZipFile
+
+import yaml
 
 from .model import LIMIT, VERSION, Artifact, Manifest
 from .privacy import machine_view
@@ -79,18 +81,46 @@ def review(manifest, parts):
 
 def pack(path, manifest, parts):
     """Write a verified stored ZIP to a new path, refusing to overwrite a file."""
-    data = _verified_manifest(manifest, parts)
+    _verified_manifest(manifest, parts)
+    data = encode_yaml(manifest)
     with ZipFile(path, "x", compression=ZIP_STORED) as z:
-        z.writestr("manifest.json", data)
+        z.writestr("feedback.yaml", data)
         for a in manifest.artifacts:
             z.writestr(f"artifacts/{a.id}", parts[a.id])
 
 
-def _unique_keys(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate JSON key")
-    return result
+def encode_yaml(manifest):
+    """Emit a single mapping with one optional sequence of flat records."""
+    obj = manifest.model_dump(mode="json", exclude_none=True)
+    artifacts = obj.pop("artifacts")
+    def field(key, value):
+        text = json.dumps(value, ensure_ascii=False)
+        for char in ("\u0085", "\u2028", "\u2029"):
+            text = text.replace(char, "\\u%04x" % ord(char))
+        return f"{key}: {text}"
+    lines = [field(k, v) for k,v in obj.items()]
+    lines.append("artifacts:" if artifacts else "artifacts: []")
+    for item in artifacts:
+        for i,(key,value) in enumerate(item.items()):
+            lines.append(("  - " if i == 0 else "    ") + field(key,value))
+    data = ("\n".join(lines)+"\n").encode()
+    if len(data)>_MAX_MANIFEST:
+        raise ValueError("Oversized YAML manifest")
+    return data
+
+
+class _Loader(yaml.SafeLoader):
+    def compose_node(self, parent, index):
+        event = self.peek_event()
+        if event.anchor or event.tag:
+            raise ValueError("Unsupported YAML anchor, alias or tag")
+        return super().compose_node(parent, index)
+
+    def construct_mapping(self, node, deep=False):
+        keys = [k.value for k, _ in node.value]
+        if any(not isinstance(k, str) for k in keys) or len(keys) != len(set(keys)) or "<<" in keys:
+            raise ValueError("Invalid YAML key")
+        return super().construct_mapping(node, deep)
 
 
 def unpack(path):
@@ -100,14 +130,14 @@ def unpack(path):
     try:
         with ZipFile(path) as z:
             return _read_bundle(z)
-    except (BadZipFile, RecursionError) as exc:
+    except (BadZipFile, RecursionError, yaml.YAMLError) as exc:
         raise ValueError("Invalid bundle") from exc
 
 
 def _read_bundle(z):
     entries = z.infolist()
     names = set(z.namelist())
-    if len(entries) != len(names) or "manifest.json" not in names:
+    if len(entries) != len(names) or "feedback.yaml" not in names:
         raise ValueError("Duplicate entry or missing manifest")
     if len(entries) > 17 or any(
         i.compress_type != ZIP_STORED
@@ -117,12 +147,12 @@ def _read_bundle(z):
         for i in entries
     ):
         raise ValueError("Unsupported ZIP")
-    if z.getinfo("manifest.json").file_size > _MAX_MANIFEST:
+    if z.getinfo("feedback.yaml").file_size > _MAX_MANIFEST:
         raise ValueError("Oversized manifest")
-    raw = z.read("manifest.json").decode("utf-8")
-    manifest = Manifest.model_validate(json.loads(raw, object_pairs_hook=_unique_keys))
+    raw = z.read("feedback.yaml").decode("utf-8")
+    manifest = Manifest.model_validate(yaml.load(raw, Loader=_Loader))
     expected = {f"artifacts/{a.id}": a for a in manifest.artifacts}
-    if names != {"manifest.json", *expected}:
+    if names != {"feedback.yaml", *expected}:
         raise ValueError("Missing or extra entry")
     if any(z.getinfo(name).file_size != a.size for name, a in expected.items()):
         raise ValueError("Evidence size mismatch")

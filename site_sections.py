@@ -21,6 +21,7 @@ groups = {
         "python": "Python SDK",
         "android": "Android SDK",
         "cli": "Command line",
+        "receiver": "Go receiver",
         "mcp": "MCP server",
     },
     "Apps": {

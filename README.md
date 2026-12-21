@@ -21,11 +21,11 @@ make serve
 
 Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save bundle or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
 
-The default Go receiver stores reports in inbox.db. To run the Python prototype instead, use `python -m ufb serve` with its own feedback.db. Never point both receivers at the same database. The Go CLI accepts JSON and experimental YAML manifests. Use the JSON default for interchange with the Python tools.
+The default Go receiver stores reports in inbox.db. To run the Python prototype instead, use `python -m ufb serve` with its own feedback.db. Never point both receivers at the same database. All SDKs export ZIP bundles with a shallow `feedback.yaml`. The Go CLI also reads unpacked directories. HTTP uses JSON. Legacy JSON archives require conversion.
 
 ## SDK documentation
 
-Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with Xcode installed. The site links the generated Swift DocC, Web JSDoc and Go documentation from the [SDK guides](docs/clients.md). Rebuild references after editing SDKs. A basic site build works without the native toolchains and omits links to absent references.
+Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with Xcode installed. The site links the generated Swift DocC, Web JSDoc, Python pydoc and Go documentation from the [SDK guides](docs/clients.md). For Android, run the [Dokka build](docs/android.md) before `make references`. Rebuild references after editing SDKs. A basic site build works without the native toolchains and omits links to absent references.
 
 ## Review map
 

@@ -54,6 +54,15 @@
     "guide": "go"
   },
   {
+    "name": "Android SDK",
+    "kind": "SDK",
+    "stack": "Kotlin \u00b7 Java",
+    "entry": "android/src/main/kotlin/org/ufb/Report.kt",
+    "use": "Review, export and deliver reports from Android.",
+    "data": "Caller-selected fields and attachments",
+    "guide": "android"
+  },
+  {
     "name": "UFB command line",
     "kind": "Producer",
     "stack": "Go \u00b7 CLI",
@@ -74,11 +83,11 @@
   {
     "name": "Go reference receiver",
     "kind": "Receiver",
-    "stack": "Go · HTTP · bbolt",
+    "stack": "Go \u00b7 HTTP \u00b7 bbolt",
     "entry": "receiver/receiver.go",
     "use": "Accept, screen and persist reports in a local inbox.",
     "data": "Full submitted contents",
-    "guide": "go"
+    "guide": "receiver"
   },
   {
     "name": "Python receiver",
@@ -106,5 +115,32 @@
     "use": "Export a bundle from a tab without modifying the site.",
     "data": "Note and optional visible-tab screenshot",
     "guide": "extension"
+  },
+  {
+    "name": "Web app",
+    "kind": "Producer",
+    "stack": "JavaScript",
+    "entry": "apps/web",
+    "use": "Compose and inspect bundles in a browser.",
+    "data": "Selected files, screen capture and local drafts",
+    "guide": "web-app"
+  },
+  {
+    "name": "iOS app",
+    "kind": "Producer",
+    "stack": "Swift",
+    "entry": "apps/ios",
+    "use": "Prepare feedback from an iPhone.",
+    "data": "User-selected text and evidence",
+    "guide": "ios"
+  },
+  {
+    "name": "macOS app",
+    "kind": "Producer",
+    "stack": "Swift",
+    "entry": "apps/macos",
+    "use": "Review, save and send native reports.",
+    "data": "User-selected evidence and diagnostics",
+    "guide": "macos"
   }
 ]

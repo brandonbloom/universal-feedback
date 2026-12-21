@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strings"
 )
 
 // Layers returns an experimental read-only union of already verified bundles.
@@ -31,7 +30,7 @@ func Layers(bundles ...*Bundle) (fs.FS, error) {
 			// A copied ZIP entry retains its original backing reader and offset.
 			// Only the virtual name changes, never the underlying payload.
 			entry := *file
-			if strings.HasPrefix(entry.Name, "manifest.") {
+			if entry.Name == manifestName {
 				entry.Name = fmt.Sprintf("layers/%04d-%s/%s", i+1, id, entry.Name)
 			}
 			if seen[entry.Name] {

@@ -11,7 +11,7 @@ root = Path("dist")
 
 def local_url(match):
     path = match[1]
-    if path.startswith("api/"):
+    if path.startswith("api/") or path == "app/":
         return 'href="http://127.0.0.1:8787/' + path + '"'
     if path.endswith(".html"):
         return 'href="#' + path[:-5] + '"'

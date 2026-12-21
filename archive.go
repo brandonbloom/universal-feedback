@@ -58,52 +58,44 @@ func (d *Draft) Attach(name string, mediaType string, profile string, data []byt
 	return nil
 }
 
-// EncodeManifest returns JSON by default. YAML is experimental and archive-only.
-func EncodeManifest(m Manifest, useYAML bool) ([]byte, error) {
+// EncodeManifest encodes the shallow YAML inventory of an offline bundle.
+func EncodeManifest(m Manifest) ([]byte, error) {
 	if err := m.Validate(); err != nil {
 		return nil, err
 	}
-	if m.Artifacts == nil {
-		m.Artifacts = []Artifact{}
-	}
-	data, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	if useYAML {
-		var obj map[string]any
-		if err = json.Unmarshal(data, &obj); err != nil {
-			return nil, err
+	var buf bytes.Buffer
+	field := func(key string, value string) {
+		if value == "" {
+			return
 		}
-		// JSON numbers otherwise become floats and may be emitted in scientific notation.
-		for i, item := range obj["artifacts"].([]any) {
-			item.(map[string]any)["size"] = m.Artifacts[i].Size
-		}
-		var root yaml.Node
-		if err := root.Encode(obj); err != nil {
-			return nil, err
-		}
-		quoteValues(&root)
-		data, err = yaml.Marshal(&root)
+		data, _ := json.Marshal(value)
+		data = bytes.ReplaceAll(data, []byte("\u0085"), []byte(`\u0085`))
+		fmt.Fprintf(&buf, "%s: %s\n", key, data)
 	}
-	if len(data) > MaxManifest {
+	field("ufb", m.Version)
+	field("id", m.ID.String())
+	field("message", m.Message)
+	field("app", m.App)
+	field("component", m.Component)
+	field("traceId", m.TraceID)
+	if len(m.Artifacts) == 0 {
+		buf.WriteString("artifacts: []\n")
+	} else {
+		buf.WriteString("artifacts:\n")
+		for _, a := range m.Artifacts {
+			field("  - id", a.ID.String())
+			field("    name", a.Name)
+			field("    mediaType", a.MediaType)
+			fmt.Fprintf(&buf, "    size: %d\n", a.Size)
+			field("    sha256", a.SHA256)
+			field("    profile", a.Profile)
+			field("    source", a.Source)
+		}
+	}
+	if buf.Len() > MaxManifest {
 		return nil, errors.New("manifest too large")
 	}
-	return data, err
-}
-
-// Quote values even when the emitter considers them plain strings.
-// In particular, an unquoted "<<" resolves to the YAML merge tag.
-func quoteValues(n *yaml.Node) {
-	if n.Kind == yaml.ScalarNode && n.Tag != "!!int" {
-		n.Tag = "!!str"
-		n.Style = yaml.DoubleQuotedStyle
-	}
-	for i, child := range n.Content {
-		if n.Kind != yaml.MappingNode || i%2 != 0 {
-			quoteValues(child)
-		}
-	}
+	return buf.Bytes(), nil
 }
 
 func parseYAML(data []byte) (Manifest, error) {
@@ -176,15 +168,12 @@ func parseYAML(data []byte) (Manifest, error) {
 }
 
 // WriteToZIP writes a complete stored archive. It never closes w.
-func (d *Draft) WriteToZIP(w io.Writer, useYAML bool) error {
-	data, err := EncodeManifest(d.Manifest, useYAML)
+func (d *Draft) WriteToZIP(w io.Writer) error {
+	data, err := EncodeManifest(d.Manifest)
 	if err != nil {
 		return err
 	}
-	name := "manifest.json"
-	if useYAML {
-		name = "manifest.yaml"
-	}
+	const name = manifestName
 	z := zip.NewWriter(w)
 	put := func(path string, b []byte) error {
 		entry, err := z.CreateHeader(&zip.FileHeader{Name: path, Method: zip.Store})
@@ -241,17 +230,20 @@ func (b *Bundle) Open(name string) (fs.File, error) {
 
 // Close releases the underlying archive.
 func (b *Bundle) Close() error {
-	if b.file == nil || b.closed.Swap(true) {
+	if b.closed.Swap(true) || b.file == nil {
 		return nil
 	}
 	return b.file.Close()
 }
 
-// OpenBundle checks all entry paths, sizes and digests before exposing bytes.
+// OpenBundle verifies a stored ZIP or snapshots and verifies an unpacked directory.
 func OpenBundle(path string) (result *Bundle, err error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
+	}
+	if info.IsDir() {
+		return openDirectory(path)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("expected regular archive")
@@ -273,7 +265,11 @@ func OpenBundle(path string) (result *Bundle, err error) {
 	if !info.Mode().IsRegular() || info.Size() > MaxBytes+262144 {
 		return nil, errors.New("invalid archive size or type")
 	}
-	z, err := zip.NewReader(file, info.Size())
+	return readArchive(b, file, info.Size())
+}
+
+func readArchive(b *Bundle, src io.ReaderAt, size int64) (*Bundle, error) {
+	z, err := zip.NewReader(src, size)
 	if err != nil {
 		return nil, err
 	}
@@ -288,10 +284,7 @@ func OpenBundle(path string) (result *Bundle, err error) {
 		}
 		entries[f.Name] = f
 	}
-	name := "manifest.json"
-	if entries[name] == nil {
-		name = "manifest.yaml"
-	}
+	const name = manifestName
 	if entries[name] == nil || entries[name].UncompressedSize64 > MaxManifest {
 		return nil, errors.New("missing or oversized manifest")
 	}
@@ -299,11 +292,7 @@ func OpenBundle(path string) (result *Bundle, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if name == "manifest.yaml" {
-		b.manifest, err = parseYAML(raw)
-	} else {
-		b.manifest, err = ParseManifest(raw)
-	}
+	b.manifest, err = parseYAML(raw)
 	if err != nil {
 		return nil, err
 	}

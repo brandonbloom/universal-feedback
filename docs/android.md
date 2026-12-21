@@ -24,7 +24,7 @@ Show the message, optional app, component and traceId, and the list of artifacts
 
 `report.privacy()` screens metadata and UTF-8 text or JSON attachments up to 1 MiB each for possible credentials and email addresses. Binary, oversized, invalid UTF-8 and NUL-containing files are unchecked. Findings contain categories and positions. Screening can miss sensitive information. Nothing is redacted.
 
-For a user-selected export, call `report.writeTo(outputStream)`. This closes the stream. Reopen a stored JSON ZIP using `Report.read(file)`. The SDK checks the inventory, CRCs and SHA-256 before returning a report. Keep sensitive copies in app-private storage and handle retention explicitly. Evidence is copied into memory. Apply a device-appropriate budget well below the protocol's 128 MiB ceiling, especially on older TVs.
+For a user-selected export, call `report.writeTo(outputStream)`. This closes the stream. Reopen a stored ZIP with `feedback.yaml` using `Report.read(file)`. The SDK checks the inventory, CRCs and SHA-256 before returning a report. Keep sensitive copies in app-private storage and handle retention explicitly. Evidence is copied into memory. Apply a device-appropriate budget well below the protocol's 128 MiB ceiling, especially on older TVs.
 
 ## Java
 

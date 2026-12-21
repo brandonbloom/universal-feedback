@@ -3,9 +3,16 @@
   "title": "System summary",
   "type": "object",
   "additionalProperties": false,
-  "required": ["os", "arch"],
+  "minProperties": 1,
+  "dependentRequired": {
+    "os": ["arch"], "arch": ["os"],
+    "goVersion": ["gomaxprocs"], "gomaxprocs": ["goVersion"]
+  },
   "properties": {
     "os": {"type": "string", "minLength": 1, "maxLength": 64},
-    "arch": {"type": "string", "minLength": 1, "maxLength": 64}
+    "arch": {"type": "string", "minLength": 1, "maxLength": 64},
+    "logicalCPUs": {"type": "integer", "minimum": 1},
+    "goVersion": {"type": "string", "minLength": 1, "maxLength": 128},
+    "gomaxprocs": {"type": "integer", "minimum": 1}
   }
 }

@@ -6,7 +6,7 @@ The UFB project maintains these SDKs for applications that produce and deliver f
 - **[Swift](swift.html)** — Submit reports and resume transfers from iOS and macOS with Foundation.
 - **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.
 - **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
-- **[Android](android.html)** · In development — A Kotlin SDK with a Java-friendly API.
+- **[Android](android.html)** — Prepare, inspect and deliver reports from Kotlin or Java.
 
 ## How the SDKs work together
 

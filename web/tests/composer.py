@@ -1,6 +1,7 @@
 """Exercise local Web SDK review in Chromium with an intercepted synthetic origin."""
 
 import hashlib
+import yaml
 import json
 import os
 from pathlib import Path
@@ -72,7 +73,7 @@ with sync_playwright() as playwright:
         with page.expect_download() as download:
             page.get_by_text("Save bundle").click()
         with ZipFile(download.value.path()) as archive:
-            return json.loads(archive.read("manifest.json")), archive.testzip()
+            return yaml.safe_load(archive.read("feedback.yaml")), archive.testzip()
 
     original, bad = save()
     assert bad is None and original["app"] == "Sample"
@@ -93,7 +94,7 @@ with sync_playwright() as playwright:
     with page.expect_download() as event:
         page.get_by_text("Save bundle").click()
     with ZipFile(event.value.path()) as archive:
-        manifest = json.loads(archive.read("manifest.json"))
+        manifest = yaml.safe_load(archive.read("feedback.yaml"))
         assert manifest["id"] != original["id"] and "app" not in manifest
         assert manifest["message"] == "[removed] failed"
         assert len(manifest["artifacts"]) == 2

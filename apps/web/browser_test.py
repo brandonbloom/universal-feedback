@@ -50,7 +50,7 @@ def exercise(browser, base, folder):
     with zipfile.ZipFile(path) as source, zipfile.ZipFile(bad, "w") as dest:
         for key in source.namelist():
             data = source.read(key)
-            dest.writestr(key, data if key == "manifest.json" else b"y" * len(data))
+            dest.writestr(key, data if key == "feedback.yaml" else b"y" * len(data))
     ui("#bundle").set_input_files(bad)
     expect(ui("#status")).to_contain_text("digest mismatch")
     page.once("dialog", lambda dialog: dialog.accept())

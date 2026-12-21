@@ -29,7 +29,7 @@ func testSubmission(t *testing.T) (*Bundle, Submission) {
 	for _, a := range s.Manifest.Artifacts {
 		s.Transfers = append(s.Transfers, Transfer{ID: a.ID})
 	}
-	return openTestBundle(t, d, false), s
+	return openTestBundle(t, d), s
 }
 
 func TestRetryProgress(t *testing.T) {

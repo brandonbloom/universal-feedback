@@ -39,7 +39,7 @@
       "mediaType": "application/json",
       "schema": "system.schema.json",
       "example": {"os": "linux", "arch": "amd64"},
-      "format": "Operating system and processor architecture.",
+      "format": "Selected OS and architecture, logical CPU count or Go runtime settings.",
       "privacy": "Omit account names, environment variables and hostnames."
     },
     {

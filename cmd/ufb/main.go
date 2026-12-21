@@ -20,10 +20,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const usage = `ufb pack [-message TEXT|-] [-app NAME] [-system] [-cpu] [-runtime] [-yaml]
+const usage = `ufb pack [-message TEXT|-] [-app NAME] [-system] [-cpu] [-runtime]
          [-reviewed-dumps] [-go-goroutines FILE] [-go-core FILE] OUTPUT.ufb [FILE ...]
 ufb collect [-system] [-cpu] [-runtime]  (preview only, defaults to -system)
-ufb inspect|verify|list|screen FILE.ufb
+ufb inspect|verify|list|screen FILE.ufb|DIRECTORY
 ufb cat FILE.ufb PATH
 ufb layers [-cat PATH] BASE.ufb ADDENDUM.ufb ...
 ufb scrub -pattern REGEXP INPUT.ufb OUTPUT.ufb
@@ -122,6 +122,7 @@ func run(args []string) error {
 	case "inspect":
 		return output(m)
 	case "list":
+		fmt.Println("feedback.yaml")
 		for _, a := range m.Artifacts {
 			fmt.Println(a.Path())
 		}
@@ -175,7 +176,7 @@ func pack(args []string) error {
 			return nil
 		})
 	}
-	yaml := flags.Bool("yaml", false, "experimental YAML archive")
+
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -217,15 +218,15 @@ func pack(args []string) error {
 		}
 		remaining -= d.Manifest.Artifacts[len(d.Manifest.Artifacts)-1].Size
 	}
-	return save(flags.Arg(0), d, *yaml)
+	return save(flags.Arg(0), d)
 }
 
-func save(path string, d *ufb.Draft, yaml bool) error {
+func save(path string, d *ufb.Draft) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
 	}
-	if err = errors.Join(d.WriteToZIP(f, yaml), f.Close()); err != nil {
+	if err = errors.Join(d.WriteToZIP(f), f.Close()); err != nil {
 		os.Remove(path)
 	}
 	return err
@@ -268,7 +269,7 @@ func scrub(args []string) error {
 			return err
 		}
 	}
-	return save(flags.Arg(1), d, false)
+	return save(flags.Arg(1), d)
 }
 
 func serve(args []string) error {

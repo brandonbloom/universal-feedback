@@ -1,6 +1,70 @@
-# First design review
+# Design review
 
-See the [design goals](vision.html) for context. The name is settled for this pass. The wire format, SDKs and implementation choices remain open to revision.
+Start with the four delivery decisions. They determine what every SDK can expect from a receiver. See the [design goals](vision.html) for context.
+
+## Review order
+
+Review one batch at a time. Accept the defaults together or flag individual rows by number. Each batch names the milestone it blocks. The recommendations below are proposals. The [HTTP contract](delivery.html) describes what works in the prototype.
+
+| Review in order | Needed before |
+|---|---|
+| [1. Delivery and compatibility](#batch-delivery) (1–4) | Another team builds a receiver |
+| [2. Access and privacy](#batch-access) (5–8) | More than one person shares an inbox |
+| [3. Capture and addenda](#batch-capture) (9–11) | Devices collaborate on a report |
+| [4. Distribution](#batch-distribution) (12–13) | Third parties publish integrations |
+
+## Already decided
+
+- **Name.** Universal Feedback Bus is the ecosystem. A Universal Feedback Bundle is the portable file. Both use UFB.
+- **Version.** Use one CalVer draft per day (`YYYY.MM.DD`). Changes accumulate under that date. Intermediate builds are unstable and can be incompatible within the day. Pin a commit to reproduce an exact build.
+- **Archive.** Use a shallow [feedback.yaml](bundle.html) at the ZIP root. Store collector output in files. JSON Schema describes the decoded data model. HTTP delivery uses JSON.
+
+<h2 id="batch-delivery">1. Delivery and compatibility</h2>
+
+| Decision | Recommended default | Why |
+|---|---|---|
+| 1. What counts as sent? | Allow an advertised write-only endpoint to acknowledge a complete text report with an empty success response. Require a receipt and resumable offsets for deferred files. Reject unsupported attachments up front. | A simple inbox can accept a sentence in one request. Users can still tell when files are pending. |
+| 2. How do apps find an inbox? | Configure one base URL, including any path prefix. Read capabilities there and require the same draft date. Defer automatic discovery and forwarding. | Self-hosters can share a domain. Senders know where private data goes. |
+| 3. Can I send while recording? | Finish the file first. Declare its length and digest, then resume from the last accepted byte. Defer live streams and alternative upload protocols such as tus. | A receiver can check completeness after an interruption. A long recording delays the first send. |
+| 4. Which reports must work everywhere? | Keep the draft ceilings of 16 files and 128 MiB total evidence. Advertise smaller inbox limits. Preserve unknown collector profiles as opaque files. Test both receivers with the same valid, invalid and interrupted submissions. | Apps can check limits before uploading. A new collector can ship independently. |
+
+### Retry policy to revisit before shared hosting
+
+If a TV loses its connection just after sending, a retry should leave one report. Give each new bundle a random ID. Keep that ID on export and retry. Within one inbox, silently accept a repeat of the same decoded declaration and file digests. Reject changed content under that ID and keep deleted IDs retired. Two independently created reports with the same words remain separate.
+
+Give the receiver its own internal record ID. Return the same generic acknowledgment for a first or repeat write-only send. Require separate proof of access to recover a receipt, resume uploads or read history. A copy of the file alone gives no such permission. This avoids a persistent device identifier. The tradeoff is that a guest who loses the proof cannot recover progress from the file alone. Conflict responses can still reveal that an ID was used. Review that risk with batch 2.
+
+The local prototype returns the original receipt on an identical retry and uses the bundle ID in its URLs. It has one trusted inbox and no access controls.
+
+<h2 id="batch-access">2. Access and privacy</h2>
+
+| Decision | Recommended default | Why |
+|---|---|---|
+| 5. Who can see a report? | Guests may submit. Limit history to the reporter and authorized operators. Check read, upload, reply and deletion permissions separately. | A shared device should not expose another person's reports. |
+| 6. Who wrote a follow-up? | Use receiver timestamps, mark guest notes unverified and show verified authors only with their consent. Keep replies within the report audience. | An anonymous submission can stay anonymous. |
+| 7. What can leave the inbox? | Review metadata and payloads offline, recheck on receipt and give automation only explicitly approved fields. Flag unchecked media. Notify the reporter privately of the affected file, category and action without repeating the value. | A missed secret can be addressed without copying it into a notification. |
+| 8. What does removal cover? | Start with whole-report deletion. Reapply deletions on restore and distinguish local removal from confirmed downstream removal. Defer selective replacement. | Hiding a field leaves copies in files, backups and older layers. |
+
+<h2 id="batch-capture">3. Capture and addenda</h2>
+
+| Decision | Recommended default | Why |
+|---|---|---|
+| 9. Must people categorize feedback? | Keep app, component and templates optional. Offer suggestions after the first input. | A single sentence or attachment is enough. |
+| 10. Can another device add evidence? | Require a one-use, expiring invitation with explicit acceptance. Allow refusal. Keep trace IDs as hints only. | The first submission can finish even if the second device is offline. |
+| 11. How should addenda combine? | Keep independent bundles, order them explicitly, reject path conflicts and check access per layer. Pilot playback reports before a shared board. | Local inspection can validate the design before adding wire features. |
+
+<h2 id="batch-distribution">4. Distribution</h2>
+
+| Decision | Recommended default | Why |
+|---|---|---|
+| 12. Who can list a component? | Keep the registry first-party until there is a publisher verification process, signed metadata and a shared conformance suite. | A listing should make ownership and compatibility clear. |
+| 13. When do packages ship? | Keep using source builds until licensing, package names and release ownership are reviewed. Version SDKs independently of daily drafts. | A protocol edit need not force every package to ship. |
+
+## Proposal for layered bundles
+
+The [Go CLI](cli.html) can overlay an addendum on the original for local inspection. Both inputs are ordinary [bundles](bundle.html). A viewer could open a playback report and a later server log together while each archive remains independently inspectable. Completing an upload already declared in the original manifest would add no layer.
+
+The experiment keeps each manifest under a distinct layer path and rejects conflicting IDs. No addendum relationship is sent over HTTP. Hiding a file in a later layer leaves the original bytes intact. Excision must remove those bytes from the underlying layers.
 
 ## Walkthrough
 
@@ -8,33 +72,6 @@ See the [design goals](vision.html) for context. The name is settled for this pa
 2. Add the activity log, remove context and export locally. Inspect the resulting archive with the CLI.
 3. Send that file twice. Find one receipt. Append a note in Sent.
 4. Compare [the entity model](model.html) with the [HTTP contract](spec/openapi.json). Discuss which features a minimal receiver must have.
-
-## Decisions to challenge
-
-| Current choice | Question for review |
-|---|---|
-| Universal Feedback Bus and Universal Feedback Bundle share UFB | Check naming and rights before public release. |
-| CalVer YYYY.MM.DD, exact match | How should multiple drafts per day and forward-compatible readers work? |
-| JSON manifest, stored ZIP | Test the proposed [mostly flat YAML manifest](bundle.html) against the same fixtures. Consider a Markdown entry point, compression and external content separately. |
-| UUID doubles as retry key | Should receivers issue independent IDs and opaque receipt capabilities? |
-| Receipt required by the reference POST | Allow completely write-only receivers with an empty response? |
-| One receiver origin with fixed paths | Support subpaths, discovery, version negotiation and federated destinations? |
-| Digest and length known up front | How should a recording in progress reserve a slot? Should we adopt tus for transfer? |
-| 128 MiB and 16 files | Which limits belong to the protocol, which to a deployment? |
-| Optional app and component | When should a suggestion or a template appear? Keep Send available throughout. |
-| Notes have IDs but no identity | How should verified replies, authorship, timestamps and visibility work? |
-| One shared local inbox | Specify reporter history and operator rights before shared hosting. |
-| Full-report excision | Design a narrowly scoped replacement, backup purge and evidence of downstream erasure. |
-| Conservative machine view | Which reviewed text and diagnostic fields should an MCP client be allowed to read? |
-| Trace hint only | Define permission-preserving links and paired-device requests, expiry and refusal. |
-| Go reference receiver and Python prototype | Which conformance fixtures should both receivers pass? |
-| Static catalog, one monorepo | Decide third-party registration, signing, license terms and package release policy. |
-
-## Proposal for layered bundles
-
-The [Go CLI](cli.html) can overlay an addendum on the original for local inspection. Both inputs are ordinary [bundles](bundle.html). A viewer could open a playback report and a later server log together while each archive remains independently inspectable. Completing an upload already declared in the original manifest would add no layer.
-
-The experiment keeps each manifest under a distinct layer path and rejects conflicting IDs. No addendum relationship is sent over HTTP. Decide how to record layer order, handle conflicting artifact IDs and export only layers the reader can access. Hiding a file in a later layer leaves the original bytes intact. Excision must remove those bytes from the underlying layers.
 
 ## Adoption scenarios
 
@@ -50,7 +87,7 @@ Finally try external capture with a browser extension and a share sheet. Test a 
 |---|---|---|
 | Contract | OpenAPI validator, generated-file comparison, example schema checks | Negotiated draft changes and independent implementations outside this repository |
 | Web and CLI | Chromium exported a ZIP that Go and Python verified and retried against both receivers. Multi-chunk delivery and notes worked. | Real screen permission flows, annotation, persistent browser outbox |
-| Swift | Foundation transport on macOS and Linux sent an artifact, appended a note and read progress | iOS devices, native composer and share extension |
+| Swift | Foundation transport on macOS and Linux sent an artifact, appended a note and read progress | Physical iOS devices and share extension |
 | MCP | A stdio client drafted, sent and read a report | Host confirmation enforcement and production access scopes |
 | Extension | Popup module saved a bundle with a simulated screenshot | Real toolbar installation and activeTab capture. Automated extension loading was blocked in the test browser. |
 | Storage | Concurrent duplicate delivery, restart, hash failure recovery and excision tested | Household auth, backups and multi-device policies |

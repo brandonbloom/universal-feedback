@@ -1,12 +1,16 @@
 """Generate local SDK references using the installed language toolchains."""
 
 import pydoc
+import shutil
 from html import escape
 from pathlib import Path
 from subprocess import check_output, run
 
 out = Path("dist/api")
 out.mkdir(exist_ok=True, parents=True)
+dokka = Path("android/build/dokka/html")
+if (dokka / "index.html").is_file():
+    shutil.copytree(dokka, out / "android", dirs_exist_ok=True)
 python_docs = "\n".join(
     pydoc.render_doc(module, renderer=pydoc.plaintext).split("\nFILE\n")[0]
     for module in ("ufb.archive", "ufb.client")
@@ -53,6 +57,9 @@ run(
     ],
     check=True,
 )
+graphs = Path("swift/.build/ufb-public-symbols")
+graphs.mkdir(exist_ok=True)
+shutil.copy("swift/.build/out/symbolgraph/UFB.symbols.json", graphs)
 run(
     [
         "xcrun",
@@ -60,7 +67,7 @@ run(
         "convert",
         "swift/Sources/UFB/UFB.docc",
         "--additional-symbol-graph-dir",
-        "swift/.build/out/symbolgraph",
+        str(graphs),
         "--hosting-base-path",
         "api/swift",
         "--transform-for-static-hosting",

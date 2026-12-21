@@ -26,7 +26,7 @@ GET /ufb returns the draft, byte limits and feature names. The following paths a
 3. After interruption or 409, read the current offset and resume from it. Derive percentages and estimates locally. Never alter the manifest to reflect progress.
 4. A final digest mismatch clears that artifact's chunks and returns 422. Recheck the source before retrying. A partial download returns 409.
 
-This profile currently requires materialized evidence before the first POST. Declaring a recording still being produced, tus negotiation, expiring abandoned transfers and background delivery after browser shutdown are open questions.
+This profile requires materialized evidence before the first POST. Declaring a recording still being produced, tus negotiation, expiring abandoned transfers and background delivery after browser shutdown are open questions.
 
 <h2 id="api">API reference</h2>
 

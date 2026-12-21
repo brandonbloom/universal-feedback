@@ -1,6 +1,6 @@
 # Web SDK
 
-[SDKs and tools](clients.html) · Alpha 0.1.0
+[Official SDKs](clients.html) · Alpha 0.1.0
 
 Use the [lazy composer](start.html) for a drop-in dialog. For a custom UI, create a draft without side effects. Review the manifest and file previews before calling submit. Supply an alternative fetch-compatible function as the second Client argument for custom transport.
 

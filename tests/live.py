@@ -100,7 +100,7 @@ def web(base, tmp):
         page.get_by_role("link", name="Manifest", exact=True).first.click()
         assert page.url.endswith("#schema-Manifest")
         page.goto(base + "/registry.html")
-        page.get_by_role("searchbox").fill("Swift")
+        page.get_by_role("searchbox").fill("Swift SDK")
         assert page.locator("article:visible").count() == 1
         page.goto(base + "/demo.html")
         page.get_by_label("New task").fill("private sample")
@@ -121,7 +121,8 @@ def web(base, tmp):
             }
         )
         page.get_by_label("Identifier to remove").fill("sam")
-        page.get_by_role("button", name="Scrub locally").click()
+        page.get_by_role("button", name="Preview scrub").click()
+        page.get_by_role("button", name="Apply changes").click()
         page.get_by_text("2 matches replaced locally", exact=False).wait_for()
         if os.getenv("UFB_SCREENSHOTS"):
             page.screenshot(path="/tmp/ufb-composer.png")

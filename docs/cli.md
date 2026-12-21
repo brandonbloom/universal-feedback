@@ -75,7 +75,7 @@ The default receiver is the [local demo](start.html). Set `UFB_URL` to choose a 
 
 For bundles with either Go dump profile, review the destination and contents again before running `bin/ufb send -reviewed-dumps dumps.ufb`. Each attempt requires the flag before the CLI submits even the manifest. This confirmation applies only to this CLI invocation. Scrubbing converts stack text to the generic file profile, so review that copy independently.
 
-The [Go SDK](go.html) also supports experimental YAML via `pack -yaml`. Use JSON archives for compatibility with Python. Both formats use JSON over HTTP.
+Pass an unpacked bundle directory in place of the archive, for example `bin/ufb verify ./report` or `bin/ufb list ./report`. The [Go SDK](go.html) looks for `feedback.yaml` at its root. Keep unrelated files outside the directory.
 
 ## Inspect addenda together
 

@@ -51,11 +51,11 @@ Use `bin/ufb serve` for the demo. The receiver package exposes an HTTP handler w
 
 Call `ufb.Layers(base, addendum)` to obtain a read-only `fs.FS` over open bundles. Use `fs.WalkDir` to enumerate the combined inventory. Keep the original bundles open until the last read. See the [CLI example](cli.html) for naming and collision rules.
 
-Each manifest appears under `layers/0001-<report-id>/manifest.json` or its YAML equivalent, numbered in argument order. Artifact paths stay unchanged. Repeated report IDs and duplicate artifact paths fail construction. Closing any source makes subsequent opens on the view fail with `fs.ErrClosed`. A layer can expose private data even if another layer omits it. Only combine sources the reader may inspect.
+Each manifest appears under `layers/0001-<report-id>/feedback.yaml`, numbered in argument order. Artifact paths stay unchanged. Repeated report IDs and duplicate artifact paths fail construction. Closing any source makes subsequent opens on the view fail with `fs.ErrClosed`. A layer can expose private data even if another layer omits it. Only combine sources the reader may inspect.
 
 ## Review before sharing
 
-Start with `ufb.NewDraft(message)`. Call `draft.Attach` for evidence the reporter chooses to include. A file alone is enough. Both `draft.Review()` and `bundle.Review()` return local checks without network access. To save locally, call `draft.WriteToZIP(w, false)` and close the destination yourself.
+Start with `ufb.NewDraft(message)`. Call `draft.Attach` for evidence the reporter chooses to include. A file alone is enough. Both `draft.Review()` and `bundle.Review()` return local checks without network access. To save locally, call `draft.WriteToZIP(w)` and close the destination yourself.
 
 ```go
 checks, err := draft.Review()
@@ -86,6 +86,6 @@ The callback runs synchronously after checking the remote manifest and all offse
 
 If the receipt was lost, repeat Submit with the identical manifest. After an interrupted upload or a PUT conflict, call Resume again to read fresh offsets. Use `errors.Is(err, ufb.StatusError(409))` to recognize conflicts. A conflict during Submit means the ID already names different content. Stop and inspect the source on a manifest mismatch or HTTP 422. The SDK does not schedule retries.
 
-## Experimental YAML
+## Reading an unpacked bundle
 
-Use JSON for interchange. Passing `true` to WriteToZIP selects the Go archive experiment. The writer quotes strings, including dates, leading zeros and merge-like text. The reader expects one UTF-8 document with unique string keys and positive decimal sizes. It rejects anchors, aliases, merge keys and custom tags. Use explicit `null` only for nullable fields. HTTP delivery uses JSON in either case.
+`OpenBundle` accepts a ZIP file or a directory containing `feedback.yaml`. It snapshots directory contents in memory before verification. The writer quotes strings, including dates, leading zeros and merge-like text. The reader expects one UTF-8 document with unique string keys and positive decimal sizes. It rejects anchors, aliases, merge keys and custom tags. Use explicit `null` only for nullable fields. HTTP delivery uses JSON in either case.

@@ -1,5 +1,6 @@
 """Exercise FastMCP dispatch with a synthetic in-memory receiver."""
 
+import yaml
 import json
 from base64 import b64decode
 from io import BytesIO
@@ -56,9 +57,9 @@ class MCP(IsolatedAsyncioTestCase):
         bundle = await self.call("export", draft_id=key)
         self.assertEqual(bundle["filename"], key + ".ufb")
         with ZipFile(BytesIO(b64decode(bundle["dataBase64"]))) as archive:
-            self.assertEqual(archive.namelist(), ["manifest.json"])
+            self.assertEqual(archive.namelist(), ["feedback.yaml"])
             self.assertEqual(
-                json.loads(archive.read("manifest.json")),
+                yaml.safe_load(archive.read("feedback.yaml")),
                 {k: v for k, v in draft["manifest"].items() if v is not None},
             )
         await self.call("discard", draft_id=key)
@@ -74,7 +75,7 @@ class MCP(IsolatedAsyncioTestCase):
         key = draft["manifest"]["id"]
         result = await self.call("send", draft_id=key)
         self.assertEqual(result["id"], key)
-        self.assertEqual(self.payload, draft["manifest"])
+        self.assertEqual(self.payload, {k: v for k, v in draft["manifest"].items() if v is not None})
         view = await self.call("read", id=key)
         self.assertEqual(view, dict(result, manifest={"message": "Agent note"}, noteCount=1))
         with self.assertRaises(ToolError):

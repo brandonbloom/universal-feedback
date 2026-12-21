@@ -15,35 +15,33 @@ import (
 )
 
 func TestArchive(t *testing.T) {
-	for _, yaml := range []bool{false, true} {
-		d := NewDraft("yes")
-		if err := d.Attach("🌲.log", "text/plain", "example.org/log/v1", []byte("payload")); err != nil {
-			t.Fatal(err)
-		}
-		var buf bytes.Buffer
-		if err := d.WriteToZIP(&buf, yaml); err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(t.TempDir(), "sample.ufb")
-		if err := os.WriteFile(path, buf.Bytes(), 0600); err != nil {
-			t.Fatal(err)
-		}
-		b, err := OpenBundle(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if b.Manifest().Message != "yes" {
-			t.Fatal("message changed")
-		}
-		member := d.Manifest.Artifacts[0].Path()
-		if err := fstest.TestFS(b, member); err != nil {
-			t.Fatal(err)
-		}
-		if data, err := fs.ReadFile(b, member); err != nil || string(data) != "payload" {
-			t.Fatal(err)
-		}
-		b.Close()
+	d := NewDraft("yes")
+	if err := d.Attach("🌲.log", "text/plain", "example.org/log/v1", []byte("payload")); err != nil {
+		t.Fatal(err)
 	}
+	var buf bytes.Buffer
+	if err := d.WriteToZIP(&buf); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "sample.ufb")
+	if err := os.WriteFile(path, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := OpenBundle(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Manifest().Message != "yes" {
+		t.Fatal("message changed")
+	}
+	member := d.Manifest.Artifacts[0].Path()
+	if err := fstest.TestFS(b, member); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := fs.ReadFile(b, member); err != nil || string(data) != "payload" {
+		t.Fatal(err)
+	}
+	b.Close()
 }
 
 func TestRejectAmbiguity(t *testing.T) {
@@ -65,14 +63,14 @@ func TestRejectAmbiguity(t *testing.T) {
 }
 
 func TestRejectExtraFiles(t *testing.T) {
-	for _, name := range []string{"../escape", "manifest.json", "manifest.yaml", "extra"} {
+	for _, name := range []string{"../escape", "manifest.json", "feedback.yaml", "extra"} {
 		f, err := os.CreateTemp(t.TempDir(), "bundle")
 		if err != nil {
 			t.Fatal(err)
 		}
 		z := zip.NewWriter(f)
-		raw, _ := EncodeManifest(NewDraft("hi").Manifest, false)
-		for _, entry := range []string{"manifest.json", name} {
+		raw, _ := EncodeManifest(NewDraft("hi").Manifest)
+		for _, entry := range []string{"feedback.yaml", name} {
 			w, err := z.CreateHeader(&zip.FileHeader{Name: entry})
 			if err != nil {
 				t.Fatal(err)
@@ -102,13 +100,13 @@ func TestScreening(t *testing.T) {
 	}
 }
 
-func openTestBundle(t *testing.T, d *Draft, yaml bool) *Bundle {
+func openTestBundle(t *testing.T, d *Draft) *Bundle {
 	t.Helper()
 	f, err := os.CreateTemp(t.TempDir(), "layer")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = d.WriteToZIP(f, yaml); err != nil {
+	if err = d.WriteToZIP(f); err != nil {
 		t.Fatal(err)
 	}
 	f.Close()
@@ -128,15 +126,15 @@ func TestLayers(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	a := openTestBundle(t, first, false)
-	b := openTestBundle(t, second, true)
+	a := openTestBundle(t, first)
+	b := openTestBundle(t, second)
 	view, err := Layers(a, b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	paths := []string{
-		"layers/0001-" + a.Manifest().ID.String() + "/manifest.json",
-		"layers/0002-" + b.Manifest().ID.String() + "/manifest.yaml",
+		"layers/0001-" + a.Manifest().ID.String() + "/feedback.yaml",
+		"layers/0002-" + b.Manifest().ID.String() + "/feedback.yaml",
 		a.Manifest().Artifacts[0].Path(),
 		b.Manifest().Artifacts[0].Path(),
 	}
@@ -154,14 +152,14 @@ func TestLayers(t *testing.T) {
 	}
 	second.Manifest.Artifacts = first.Manifest.Artifacts
 	second.Parts = first.Parts
-	if _, err := Layers(a, openTestBundle(t, second, false)); err == nil {
+	if _, err := Layers(a, openTestBundle(t, second)); err == nil {
 		t.Fatal("shadowed evidence")
 	}
 }
 
 func TestClosedViews(t *testing.T) {
-	b := openTestBundle(t, NewDraft("base"), false)
-	other := openTestBundle(t, NewDraft("note"), true)
+	b := openTestBundle(t, NewDraft("base"))
+	other := openTestBundle(t, NewDraft("note"))
 	sources := []*Bundle{b, other}
 	view, err := Layers(sources...)
 	if err != nil {
@@ -169,7 +167,7 @@ func TestClosedViews(t *testing.T) {
 	}
 	sources[0] = other
 	for _, v := range []fs.FS{b, view} {
-		for _, path := range []string{"", "/manifest.json", "../manifest.json", "artifacts//foo", "./manifest.json"} {
+		for _, path := range []string{"", "/feedback.yaml", "../feedback.yaml", "artifacts//foo", "./feedback.yaml"} {
 			if _, err := v.Open(path); !errors.Is(err, fs.ErrInvalid) {
 				t.Errorf("%q: %v", path, err)
 			}
@@ -196,7 +194,7 @@ func TestClosedViews(t *testing.T) {
 func TestYAMLValues(t *testing.T) {
 	for _, value := range []string{"2026-12-21", "001", "true", "yes", "null", "a\nb\n", "a\u0085b", "<<", "!tag", "a\u2028b"} {
 		m := NewDraft(value).Manifest
-		raw, err := EncodeManifest(m, true)
+		raw, err := EncodeManifest(m)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +207,7 @@ func TestYAMLValues(t *testing.T) {
 	if err := d.Attach("a", "text/plain", "file", []byte("12345678")); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := EncodeManifest(d.Manifest, true)
+	raw, err := EncodeManifest(d.Manifest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,12 +244,57 @@ func TestLocalReview(t *testing.T) {
 			t.Fatal("leaked input")
 		}
 	}
-	b := openTestBundle(t, d, true)
+	b := openTestBundle(t, d)
 	if got, err := b.Review(); err != nil || !reflect.DeepEqual(got, checks) {
 		t.Fatal(got, err)
 	}
 	d.Parts[d.Manifest.Artifacts[0].ID][0] = 'X'
 	if got, err := d.Review(); err == nil || got != nil {
 		t.Fatal("accepted changed bytes")
+	}
+}
+
+func TestDirectorySnapshot(t *testing.T) {
+	d := NewDraft("a folder")
+	if err := d.Attach("sample", "text/plain", "file", []byte("abc")); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	raw, err := EncodeManifest(d.Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, manifestName), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(filepath.Join(dir, "artifacts"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	member := d.Manifest.Artifacts[0].Path()
+	path := filepath.Join(dir, member)
+	if err = os.WriteFile(path, []byte("abc"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := OpenBundle(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if err = os.WriteFile(path, []byte("def"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := fs.ReadFile(b, member); err != nil || string(data) != "abc" {
+		t.Fatal("snapshot changed", err)
+	}
+	if _, err = OpenBundle(dir); err == nil {
+		t.Fatal("bad digest accepted")
+	}
+	if err = os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(filepath.Join(dir, manifestName), path); err == nil {
+		if _, err = OpenBundle(dir); err == nil {
+			t.Fatal("linked file accepted")
+		}
 	}
 }

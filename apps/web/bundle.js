@@ -1,13 +1,14 @@
+import { parseManifest } from "/web/archive.js";
 import { version } from "/web/routes.js";
 
 const limit = 128 * 1024 ** 2;
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 function check(ok) {
   if (!ok)
     throw Error(
-      "Invalid or unsupported bundle. Choose a complete stored ZIP with manifest.json.",
+      "Invalid or unsupported bundle. Choose a complete stored ZIP with feedback.yaml.",
     );
 }
 
@@ -130,9 +131,9 @@ function members(buffer) {
 export async function inspect(file) {
   check(file.size <= limit + 256 * 1024);
   const entries = members(await file.arrayBuffer());
-  const raw = entries.get("manifest.json");
+  const raw = entries.get("feedback.yaml");
   check(raw?.length <= 128 * 1024);
-  const manifest = JSON.parse(utf8.decode(raw));
+  const manifest = parseManifest(utf8.decode(raw));
   validate(manifest);
   check(entries.size === manifest.artifacts.length + 1);
   const parts = new Map();

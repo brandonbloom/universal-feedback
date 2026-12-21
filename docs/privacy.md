@@ -7,11 +7,11 @@ Permission to send to a household receiver does not grant permission to forward 
 - The demo has no background recording. Open Review to opt into context collectors and remove files before sending. The outline collector reads explicitly marked leaf text. Never mark sensitive elements.
 - Screen capture uses a browser permission prompt. Review captured pixels, including any other windows. The composer stops the stream after taking a single frame.
 - Binary downloads use attachment disposition and a generic media type. Display labels as text. Do not execute content.
-- The web composer can replace a whole identifier in the message, filenames and UTF-8 text attachments before export or submission. Open **Review**, enter an identifier and choose **Scrub locally**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
+- The web composer can replace a whole identifier in the message, filenames and UTF-8 text attachments before export or submission. Open **Review**, enter an identifier and choose **Preview scrub**, then **Apply changes**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
 - Both receivers support [privacy review](delivery.html). They check the manifest, follow-up notes and complete text or JSON files for a few credential patterns and email addresses. Binary files require manual inspection. In **Sent**, choose **Check privacy** to see categories by location. A finding does not prove disclosure. The original stays in the inbox until removed.
 - To remove a local report, choose **Remove entire submission** and confirm. The demo reports whether the receiver acknowledged removal. It cannot identify or recall downstream copies.
 - The [Go CLI](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
-- Raw content remains in the local store. Scanning cannot detect every secret. No external AI service is contacted. The MCP read tool returns raw submission data, so only grant access to a trusted local host.
+- Raw content remains in the local store. Scanning cannot detect every secret. No external AI service is contacted. The [MCP read tool](mcp.html) limits results to reports sent in its session. Draft previews and exports still expose the full report to the host.
 
 ## Excision
 

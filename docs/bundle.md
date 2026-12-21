@@ -4,33 +4,36 @@ This unstable draft defines one complete offline representation. The [manifest s
 
 ## Minimal manifest
 
-```json
-{
-  "ufb": "2026.12.20",
-  "id": "eadfdbd3-230e-42b1-a535-d5097c98558c",
-  "message": "Can I reorder tasks?"
-}
-```
-
-A producer MUST assign a fresh UUID for new content. It MUST supply a nonblank message or at least one artifact. Titles, components, categories, contact details and reproduction steps are optional or omitted. Never infer identity from a UUID.
-
-## Proposed archive manifest
-
-The Go CLI supports an experimental archive with a mostly flat `manifest.yaml`. Keep report fields at the top level and use one list of records for attachments. Try `bin/ufb pack -yaml -message "Can I reorder tasks?" note.ufb`. The minimal structure is shown below.
-
 ```yaml
 ufb: "2026.12.20"
-id: eadfdbd3-230e-42b1-a535-d5097c98558c
-message: Can I reorder tasks?
+id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
+message: "Can I reorder tasks?"
 ```
 
-Before switching, test that readers agree on strings such as `"yes"`, dates and leading zeros. Require unique keys and exclude tags, aliases and merge keys. The HTTP binding can continue to use JSON for the same data model.
+A producer MUST assign a fresh UUID for new content. A single attachment is enough without a message. No title, category, contact details or reproduction steps are required.
 
 ## Portable archive
 
-Use a ZIP file with extension .ufb and stored entries, without encryption or compression. Encode the single root manifest.json as UTF-8 JSON. For each artifact include exactly one file at artifacts/ followed by its canonical lowercase UUID. No directory entries, additional files or duplicate names. Display names never determine filesystem paths. Consumers must treat content as untrusted bytes and must never execute embedded markup.
+Use a stored ZIP with extension `.ufb`. The root contains one UTF-8 `feedback.yaml`. Each attachment has one entry named `artifacts/<uuid>` with its lowercase UUID. Use display names only as labels. Reject extra entries, duplicate paths, encrypted entries, compression and explicit directory entries.
 
-The archive is complete. A manifest alone can travel over HTTP first, but a partial archive fails validation. Use the CLI inspect operation to check hashes before delivery.
+Keep common metadata at the top level. The only collection is an optional list of flat attachment records. Each record points to the actual evidence by ID. Store structured diagnostics inside the files. For example, a report with just a three-byte log containing `abc` has this manifest.
+
+```yaml
+ufb: "2026.12.20"
+id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
+artifacts:
+  - id: "ad5c44ec-39ed-422d-811d-cdd884676870"
+    name: "sample.log"
+    mediaType: "text/plain"
+    size: 3
+    sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+```
+
+For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/manifest.schema.json) to the decoded data. The [HTTP binding](delivery.html) sends the same declaration as JSON.
+
+An unpacked bundle has the same layout. Look for `feedback.yaml` at the directory root, then verify the declaration and exact set of regular files under `artifacts/`. Never infer consent to include extra files from their presence. The [Go CLI](cli.html) accepts either form.
+
+The archive is complete. Over HTTP a manifest may arrive ahead of its attachments.
 
 ## Limits and integrity
 

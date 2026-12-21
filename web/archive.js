@@ -12,6 +12,63 @@ const table = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
   return n;
 });
+// The archive profile permits only one nested list of flat records.
+function yamlManifest(manifest) {
+  const quote = (value) => JSON.stringify(value).replace(
+    /[\u0085\u2028\u2029]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+  const lines = [];
+  function fields(record, nested) {
+    let prefix = nested ? "  - " : "";
+    for (const [key, value] of Object.entries(record)) {
+      if (value == null) continue;
+      if (!/^[A-Za-z][A-Za-z0-9]*$/.test(key) ||
+          !(typeof value === "string" || (key === "size" && Number.isSafeInteger(value))))
+        throw Error("Expected a flat manifest field.");
+      lines.push(prefix + key + ": " + quote(value));
+      if (nested) prefix = "    ";
+    }
+  }
+  const { artifacts = [], ...metadata } = manifest;
+  fields(metadata, false);
+  lines.push(artifacts.length ? "artifacts:" : "artifacts: []");
+  for (const artifact of artifacts) fields(artifact, true);
+  const data = new Blob([lines.join("\n") + "\n"]);
+  if (data.size > 128 * 1024) throw Error("Oversized manifest.");
+  return data;
+}
+
+/** Read the restricted YAML mapping used by offline UFB archives. */
+export function parseManifest(text) {
+  const report = Object.create(null);
+  let item;
+  const fail = () => { throw Error("Invalid feedback.yaml"); };
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    if (line === "artifacts:" || line === "artifacts: []") {
+      if (Object.hasOwn(report, "artifacts")) fail();
+      report.artifacts = [];
+      item = line === "artifacts:" ? null : undefined;
+      continue;
+    }
+    const match = /^(  - |    )?([A-Za-z][A-Za-z0-9]*): (.+)$/.exec(line);
+    if (!match) fail();
+    const [, indent, key, raw] = match;
+    if (!indent) item = undefined;
+    if (indent === "  - ") {
+      if (item === undefined || report.artifacts.length >= 16) fail();
+      item = Object.create(null);
+      report.artifacts.push(item);
+    }
+    const target = indent ? item : report;
+    if (!target || Object.hasOwn(target, key)) fail();
+    if (key === "size" ? !/^[1-9][0-9]*$/.test(raw) : !raw.startsWith('"')) fail();
+    target[key] = JSON.parse(raw);
+  }
+  return report;
+}
+
 /**
  * Build a portable ZIP Blob from a reviewed draft without making a request.
  */
@@ -19,7 +76,7 @@ export async function archive({ manifest, parts }) {
   const utf8 = new TextEncoder(),
     bodies = [],
     index = [];
-  const files = [["manifest.json", new Blob([JSON.stringify(manifest)])]];
+  const files = [["feedback.yaml", yamlManifest(manifest)]];
   for (const a of manifest.artifacts) {
     if (!/^[a-f0-9-]{36}$/.test(a.id)) throw Error("Invalid artifact ID.");
     files.push(["artifacts/" + a.id, parts.get(a.id)]);

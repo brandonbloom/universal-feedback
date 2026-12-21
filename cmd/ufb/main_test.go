@@ -18,7 +18,7 @@ func TestScrub(t *testing.T) {
 	if err := os.WriteFile(log, []byte("sam sample"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := pack([]string{"-yaml", "-message", "sam", "-app", "sam", input, log}); err != nil {
+	if err := pack([]string{"-message", "sam", "-app", "sam", input, log}); err != nil {
 		t.Fatal(err)
 	}
 	if err := scrub([]string{"-pattern", `\bsam\b`, input, output}); err != nil {

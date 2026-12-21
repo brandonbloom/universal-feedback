@@ -42,7 +42,7 @@ func TestDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = d.WriteToZIP(f, false); err != nil {
+	if err = d.WriteToZIP(f); err != nil {
 		t.Fatal(err)
 	}
 	f.Close()

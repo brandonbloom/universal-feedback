@@ -73,11 +73,11 @@ class PythonSDK(TestCase):
         raw = self.m.model_dump_json()
         for name, manifest, data, compression in [
             ("other", raw, self.parts[self.a.id], 0),
-            ("manifest.json", '{"id":"duplicate",' + raw[1:], self.parts[self.a.id], 0),
-            ("manifest.json", raw, b"x", 0),
-            ("manifest.json", raw, b"x" * self.a.size, 0),
-            ("manifest.json", raw, self.parts[self.a.id], ZIP_DEFLATED),
-            ("manifest.json", " " * 131073, b"x", 0),
+            ("feedback.yaml", '{"id":"duplicate",' + raw[1:], self.parts[self.a.id], 0),
+            ("feedback.yaml", raw, b"x", 0),
+            ("feedback.yaml", raw, b"x" * self.a.size, 0),
+            ("feedback.yaml", raw, self.parts[self.a.id], ZIP_DEFLATED),
+            ("feedback.yaml", " " * 131073, b"x", 0),
         ]:
             with ZipFile(self.bundle, "w", compression=compression) as z:
                 z.writestr(name, manifest)

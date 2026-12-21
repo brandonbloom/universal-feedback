@@ -1,6 +1,6 @@
 # Web app
 
-**Alpha** · Open Bundle studio at `/app/` on localhost or HTTPS. Use synthetic data with the single-user demo receiver. Anyone with access to that receiver can read its shared inbox.
+**Alpha** · [Open Bundle studio](app/) on localhost or HTTPS. Use synthetic data with the single-user demo receiver. Anyone with access to that receiver can read its shared inbox.
 
 ## Make a local bundle
 
@@ -10,7 +10,7 @@ Write a sentence, attach files, or do both. App details are optional. **Capture 
 
 ## Inspect a file
 
-Drop one .ufb onto the page or choose **Open .ufb**. The app checks a stored ZIP32 archive with a JSON manifest, checks member names and sizes, and verifies SHA-256 for every attachment. It accepts the reference writers' contiguous entries in directory order. ZIP comments on the archive, compressed entries, ZIP64 and experimental YAML are unsupported. The app displays the decoded manifest. A matching digest says nothing about authorship or safety.
+Drop one .ufb onto the page or choose **Open .ufb**. The app checks a stored ZIP32 archive with a `feedback.yaml` manifest, checks member names and sizes, and verifies SHA-256 for every attachment. It accepts the reference writers' contiguous entries in directory order. ZIP comments on the archive, compressed entries, ZIP64 and legacy JSON manifests are unsupported. The app displays the decoded manifest. A matching digest says nothing about authorship or safety.
 
 Text previews show up to 8 KiB. PNG, JPEG, WebP and GIF previews use local blob URLs. Other formats show metadata only. Delivery includes the full files. There is no automatic redaction.
 

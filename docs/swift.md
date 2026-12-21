@@ -1,6 +1,6 @@
 # Swift SDK
 
-[SDKs and tools](clients.html) · Alpha 0.1.0
+[Official SDKs](clients.html) · Alpha 0.1.0
 
 Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+ or macOS 12+. Apple builds use CryptoKit and system zlib. Linux builds require OpenSSL and zlib development headers and libraries (libssl-dev and zlib1g-dev on Debian).
 
@@ -18,7 +18,7 @@ func saveNote(to destination: URL) throws {
 }
 ```
 
-Use a user-selected .ufb destination. The [stored ZIP](bundle.html) is unencrypted and assembled in memory. Keep hashing and export off the main actor for large files. Allow memory for the original data and archive. The SDK exports JSON archives and leaves archive reading to the Go and Python tools.
+Use a user-selected .ufb destination. The [stored ZIP](bundle.html) is unencrypted and assembled in memory. Keep hashing and export off the main actor for large files. Allow memory for the original data and archive. The SDK exports archives with `feedback.yaml` and leaves archive reading to the Go and Python tools.
 
 ## Review selected evidence
 

@@ -14,12 +14,15 @@ from ufb.model import SDK, VERSION
 
 out = Path("dist")
 out.mkdir(exist_ok=True)
+(out / "app").mkdir(exist_ok=True)
+for asset in ("index.html", "studio.css", "studio.js", "bundle.js"):
+    shutil.copy(Path("apps/web") / asset, out / "app" / asset)
 for folder in ["spec", "web"]:
     shutil.copytree(
         folder,
         out / folder,
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("node_modules", ".DS_Store"),
+        ignore=shutil.ignore_patterns("node_modules", ".DS_Store", "tests", "package-lock.json"),
     )
 for src in [
     "site/style.css",
@@ -103,12 +106,11 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
     )
     if slug in sections:
         source = Path(f"docs/{slug}.md")
-        if not source.exists():
-            source = Path("docs/previews") / source.name
         body = markdown.markdown(
             source.read_text(), extensions=["tables", "fenced_code"]
         )
         references = {
+            "android": [("Dokka", "android/index.html")],
             "python": [("Python API", "python.html")],
             "web": [("JSDoc", "web/index.html")],
             "swift": [("DocC", "swift/documentation/ufb/index.html")],
