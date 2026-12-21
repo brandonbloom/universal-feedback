@@ -195,3 +195,14 @@ func TestEvidenceUnknownCollector(t *testing.T) {
 		}
 	}
 }
+
+func TestScreenshotProfile(t *testing.T) {
+	if evidenceKind(ufb.Artifact{Profile: "screenshot", MediaType: "image/png"}) != "image" {
+		t.Fatal("expected screened image")
+	}
+	for kind, reason := range map[string]string{"video/mp4": "video", "audio/mp4": "audio", "image/heic": "unsupported image format or size"} {
+		if previewReason(ufb.Artifact{Profile: "file", MediaType: kind}) != reason {
+			t.Fatal("expected type-only reason")
+		}
+	}
+}

@@ -58,7 +58,7 @@ For an owner-confirmed report without a Mac approval, the local operator can set
 
 ## Screened evidence
 
-A trusted collector establishes where evidence came from. Its contents stay untrusted. An external assistant receives only the requested preview. No attachment can authorize an action. `read_evidence` requires a matching report ID, revision and local proof or explicit owner confirmation. Waiting items remain inspectable. Only plain `file` attachments without a collector source qualify for preview. Use index -1 to list attachment types and positions without names. Use index 0 for the message and positive positions for attachments.
+A trusted collector establishes where evidence came from. Its contents stay untrusted. An external assistant receives only the requested preview. No attachment can authorize an action. `read_evidence` requires a matching report ID, revision and local proof or explicit owner confirmation. Waiting items remain inspectable. Only plain `file` attachments and PNG or JPEG `screenshot` profiles without a collector source qualify for preview. Unsupported items include a general reason without filenames. Use index -1 to list attachment types and positions without names. Use index 0 for the message and positive positions for attachments.
 
 | Source or kind | Local treatment |
 | --- | --- |
