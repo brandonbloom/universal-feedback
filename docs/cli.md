@@ -13,7 +13,48 @@ bin/ufb list sample.ufb
 bin/ufb screen sample.ufb
 ```
 
-Collect previews the OS and architecture. Only `-system` includes that summary. Pass selected files after the output path. Use `-message -` to read standard input. Use `cat FILE.ufb PATH` to stream one member listed by `list`. Verification reads every payload without extraction. Screen reports pattern categories and the count of unchecked files.
+Put flags before the output path. Use `-message -` to read standard input. For a report without diagnostics, run `bin/ufb pack -message "Playback paused" note.ufb`. A file alone also works. Ordinary files after the output path retain their base names. Choose a new output name each time.
+
+## Preview optional diagnostics
+
+`collect` prints JSON locally. With no flags it previews `-system`. With flags it shows only the requested fields. For example, compare `bin/ufb collect -cpu` with `bin/ufb collect -system -cpu -runtime`.
+
+| Flag | Fields in system.json |
+| --- | --- |
+| `-system` | OS and architecture of the CLI binary |
+| `-cpu` | Logical CPUs available to the CLI at startup |
+| `-runtime` | CLI Go version and GOMAXPROCS |
+
+Repeat the desired flags on `pack` to take a fresh snapshot. These values describe the CLI's execution environment. They can differ from the affected app's settings. The collectors omit host names, user names, environment listings and command lines.
+
+## Attach reviewed Go dumps
+
+Use synthetic fixtures for the demo. Review the exact files first. Stacks can reveal source paths and arguments. Core dumps can contain credentials, private messages and other process memory. Leave them out if you cannot review them or the destination lacks appropriate protections.
+
+```sh
+printf 'goroutine 1 [running]:\nexample.main()\n' > stacks.txt
+printf '\000\001\002' > sample.bin
+bin/ufb pack -reviewed-dumps -go-goroutines stacks.txt -go-core sample.bin dumps.ufb
+bin/ufb inspect dumps.ufb
+bin/ufb screen dumps.ufb
+```
+
+In PowerShell, create equivalent fixtures with `Set-Content -Encoding utf8 stacks.txt 'goroutine 1 [running]'` and `[IO.File]::WriteAllBytes("$PWD/sample.bin", [byte[]](0,1,2))`. Use the same CLI flags on Windows.
+
+Either flag works alone and can repeat. The CLI reads existing files without attaching to a process. It preserves the bytes and substitutes fixed display names.
+
+| Flag and profile | Display name | Treatment |
+| --- | --- | --- |
+| `-go-goroutines` | goroutines.txt | UTF-8 text without NUL bytes, stored as text/plain. No stack syntax check. |
+| `-go-core` | core.bin | Opaque application/octet-stream. No format check, text scan or scrub. |
+
+Use regular, nonempty files. The entire inventory allows 16 attachments and 128 MiB of payload, including system.json. Oversize inputs fail without truncation. Passing a dump as an ordinary positional file skips profile handling and the review requirement. The CLI cannot infer sensitivity from file contents.
+
+## Review offline
+
+`verify` checks every payload without extraction. Use `inspect` to review the message, context and inventory. `screen` reports matching categories, unchecked file count and, when present, unchecked paths and Go dump paths. A clean scan can miss encoded values, private paths and other sensitive data. See [privacy limits](privacy.html).
+
+Use `cat FILE.ufb PATH` to stream one member listed by `list`. Treat the bytes as untrusted. Avoid printing raw binary or terminal controls. To remove evidence before sharing, pack a new bundle with fewer inputs. Keep local archives private because ZIP contents are unencrypted.
 
 ## Scrub a copy
 
@@ -31,6 +72,8 @@ bin/ufb history
 ```
 
 The default receiver is the [local demo](start.html). Set `UFB_URL` to choose a trusted origin. The CLI prints the receipt before uploading attachments. Check the exit status for completion. Rerun send with the same file to resume. Use `read ID` to inspect progress or `note ID MESSAGE` to append a follow-up.
+
+For bundles with either Go dump profile, review the destination and contents again before running `bin/ufb send -reviewed-dumps dumps.ufb`. Each attempt requires the flag before the CLI submits even the manifest. This confirmation applies only to this CLI invocation. Scrubbing converts stack text to the generic file profile, so review that copy independently.
 
 The [Go SDK](go.html) also supports experimental YAML via `pack -yaml`. Use JSON archives for compatibility with Python. Both formats use JSON over HTTP.
 
