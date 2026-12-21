@@ -84,4 +84,35 @@ final class RecentFeedbackTests: XCTestCase {
         let changed = try Manifest(id: original.id, message: "Changed")
         XCTAssertNil(SentFeedback(verified: changed, directory: directory))
     }
+
+    func testLegacyAndInvalidDestinations() throws {
+        let approval = try XCTUnwrap(Approval(arguments: [
+            "UFBPort": "57704", "UFBApprovalDirectory": "/tmp/unused"
+        ]))
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","message":"Sent","date":1,"files":[]}"#
+        let legacy = try JSONDecoder().decode(SentFeedback.self, from: Data(json.utf8))
+        XCTAssertNil(legacy.endpoint(approval: nil))
+        XCTAssertEqual(legacy.endpoint(approval: approval), approval.endpoint)
+        let invalid = json.dropLast() + #","port":"1234@example.com"}"#
+        let entry = try JSONDecoder().decode(SentFeedback.self, from: Data(invalid.utf8))
+        XCTAssertNil(entry.endpoint(approval: approval))
+        let other = LocalTransport.endpoint(port: "12345")
+        let sent = SentFeedback(try Manifest(message: "Test"), destination: other)
+        XCTAssertEqual(sent.endpoint(approval: approval), other)
+    }
+
+    func testPreviewFormats() async throws {
+        let png = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        guard case .image(let image) = await AttachmentPreview.decode(png, mediaType: "image/png"),
+              case .unavailable = await AttachmentPreview.decode(Data([0, 1]), mediaType: "application/octet-stream"),
+              case .unavailable = await AttachmentPreview.decode(Data([1]), mediaType: "image/png")
+        else { return XCTFail("Unexpected preview") }
+        XCTAssertEqual(image.width, 1)
+        let prefix = String(repeating: "a", count: 65535)
+        let bytes = Data((prefix + "🧪").utf8)
+        guard case .text(let text, true) = await AttachmentPreview.decode(bytes, mediaType: "text/plain")
+        else { return XCTFail("Expected bounded UTF-8 preview") }
+        XCTAssertEqual(text, prefix)
+    }
 }

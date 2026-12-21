@@ -174,7 +174,11 @@ final class FeedbackTests: XCTestCase {
         try verify.run()
         verify.waitUntilExit()
         XCTAssertEqual(verify.terminationStatus, 0)
+        let index = folder.deletingLastPathComponent().appendingPathComponent("history")
+        let recent = RecentFeedback(directory: index)
+        recent.install(in: NSMenu(), composer: model) {}
         await model.send(report, to: url, transport: LostUploadResponse())
+        XCTAssertTrue(recent.entries.isEmpty)
         XCTAssertEqual(model.receipt?.id, report.manifest.id)
         XCTAssertFalse(model.sent)
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
@@ -195,6 +199,20 @@ final class FeedbackTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: proof), Data(expected.utf8))
         XCTAssertEqual(try fm.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int, 0o700)
         XCTAssertEqual(try fm.attributesOfItem(atPath: proof.path)[.posixPermissions] as? Int, 0o600)
+        model.port = "12345"
+        let entry = try XCTUnwrap(RecentFeedback(directory: index).entries.first)
+        let destination = try XCTUnwrap(entry.endpoint(approval: nil))
+        XCTAssertEqual(destination, url)
+        let reader = Client(base: destination, transport: LocalTransport())
+        let snapshot = try await entry.read(using: reader)
+        let attachment = try XCTUnwrap(snapshot.manifest.artifacts.first)
+        let downloaded = try await reader.download(attachment, from: entry.id)
+        XCTAssertEqual(downloaded, report.files[0].bytes)
+        let mismatch = SentFeedback(try Manifest(id: entry.id, message: "Other"))
+        do {
+            _ = try await mismatch.read(using: reader)
+            XCTFail("Expected a mismatched local entry to fail verification")
+        } catch FeedbackError.integrity {}
         let history = try await client.history()
         XCTAssertEqual(history.count, 2)
         XCTAssertEqual(history.first?.transfers.first?.offset, report.files[0].bytes.count)
