@@ -167,8 +167,7 @@ final class RecentFeedback {
             window.center()
             detail = window
         }
-        NSApp.activate()
-        detail?.makeKeyAndOrderFront(nil)
+        detail?.presentFeedbackWindow()
     }
 }
 
