@@ -4,6 +4,16 @@
 
 The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. A host can prepare, review and export a report entirely offline. Run hashing, file operations, screening and blocking network calls on a worker thread. The app owns the consent flow, destination, lifetime and retry schedule.
 
+<h2 id="android-embedding">Embedding</h2>
+
+Open `android/` in Android Studio and run the [Little List app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list) on an emulator. Or build its debug APK from the repository root with JDK 17, Gradle 8.14.9 and Android SDK 35.
+
+```sh
+gradle -p android :little-list:assembleDebug
+```
+
+Mark the sample task complete and edit the suggested note. Choose **Include task status** to attach `status.txt` with the completion flag. Tap **Save bundle** and choose a local folder. The app needs no network permission. The unencrypted bundle includes the note, app details and any selected status file.
+
 ## Kotlin
 
 Start with a sentence or call `Draft()` and attach a file. An app can offer additional diagnostics independently. Collect them only after opt-in.

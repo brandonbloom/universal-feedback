@@ -25,7 +25,7 @@ Drop one or more files onto the draft or choose **Attach**. Check the file list 
 
 ## Try it in two minutes
 
-Open [Little List](demo.html), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Write a note and add an optional title. Attach a sample file or choose **+ Activity log**. Check everything in the draft and choose **Save bundle** to inspect it offline. If you run the local receiver, you can also send it and open **Sent** to append a note.
+Open [Little List](demo.html), the [Web SDK example](web.html#embedding), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Write a note and add an optional title. Attach a sample file or choose **+ Activity log**. Check everything in the draft and choose **Save bundle** to inspect it offline. If you run the local receiver, you can also send it and open **Sent** to append a note.
 
 The demo is for a trusted local user. Anyone with access to this receiver can read and delete all submissions. Use synthetic data. The static site alone supports offline export.
 

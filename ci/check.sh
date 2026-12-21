@@ -21,7 +21,7 @@ if [[ "$suite" == basic ]]; then
       python -m py_compile tests/extension.py
       exit ;;
     live) python -m py_compile tests/live.py; exit ;;
-    android) gradle -p android testDebugUnitTest; exit ;;
+    android) gradle -p android testDebugUnitTest :little-list:assembleDebug; exit ;;
     macos|ios)
       if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; else swiftc -frontend -parse ci/evidence/scrub.swift; fi
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
@@ -61,20 +61,25 @@ case "$project" in
       UFB_STATIC_SITE=1 make site
       python site/test_search.py
     fi ;;
-  python) python -m unittest discover -s tests -p 'test_p*.py' ;;
+  python)
+    python -m unittest discover -s tests -p 'test_p*.py'
+    python -m examples.python ;;
   go|cli|receiver)
     case "$project" in
       go) package=. ;;
       cli) package=./cmd/ufb ;;
       receiver) package=./receiver ;;
     esac
+    if [[ "$project" == go ]]; then go run ./examples/go; fi
     if [[ "$suite" == basic ]]; then
       go test -short "$package"
     else
       go vet "$package"
       go test -race "$package"
     fi ;;
-  swift) swift test --package-path swift ;;
+  swift)
+    swift test --package-path swift
+    swift build --package-path swift/Examples/LittleList ;;
   web)
     node --test web/tests/*.test.js
     python web/tests/composer.py

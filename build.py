@@ -73,7 +73,8 @@ for asset in ("index.html", "studio.css", "studio.js", "bundle.js"):
 if static:
     app = out / "app/index.html"
     app.write_text(app.read_text().replace("<body>", discovery_link.format("../") + body_tag))
-for folder, pattern in [("spec", "**/*.json"), ("web", "*.js")]:
+little_list = Path("web/examples/little-list")
+for folder, pattern in [("spec", "**/*.json"), ("web", "*.js"), (little_list, "demo.js")]:
     for asset in Path(folder).glob(pattern):
         if asset.is_symlink():
             raise ValueError(f"Refusing to publish symlink {asset}")
@@ -84,7 +85,6 @@ for src in [
     "site/search.js",
     "site/feedback.js",
     "site/hero.svg",
-    "examples/demo.js",
     "examples/note.json",
     "examples/video.json",
 ]:
@@ -208,6 +208,8 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         if slug == "delivery":
             body += api_reference()
         content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>Unstable · {VERSION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+    elif slug == "demo":
+        content = (little_list / "demo.html").read_text()
     else:
         content = Path(f"site/{slug}.html").read_text()
     (out / f"{slug}.html").write_text(f"""<!doctype html>

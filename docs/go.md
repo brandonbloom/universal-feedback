@@ -2,6 +2,16 @@
 
 The root package reads and writes bundles. The [CLI](cli.html) uses the same API. Run `go doc -all .` in the checkout for exported types and methods.
 
+<h2 id="go-embedding">Embedding</h2>
+
+Run the [Little List example](https://github.com/brandonbloom/universal-feedback/blob/main/examples/go/main.go) from the repository root.
+
+```sh
+go run ./examples/go
+```
+
+Little List creates a draft about reordering tasks and attaches a synthetic activity log. It records actions without task text. The example saves a bundle in a temporary directory, reopens it and prints the privacy checks and file path. Open the file in [Bundle Studio](web-app.html) to inspect it. Nothing is sent.
+
 ## Send an existing bundle
 
 Open a reviewed file and keep it open until delivery finishes. Submit accepts the declaration. Resume streams the remaining bytes, even after a process restart.

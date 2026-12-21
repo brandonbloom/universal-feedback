@@ -4,6 +4,16 @@
 
 Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+ or macOS 12+. Apple builds use CryptoKit and system zlib. Linux builds require OpenSSL and zlib development headers and libraries (libssl-dev and zlib1g-dev on Debian).
 
+<h2 id="swift-embedding">Embedding</h2>
+
+Run the [Little List command-line example](https://github.com/brandonbloom/universal-feedback/blob/main/swift/Examples/LittleList/Sources/main.swift) from the repository root on macOS or Linux.
+
+```sh
+swift run --package-path swift/Examples/LittleList LittleList
+```
+
+Mark the sample task complete, enter a note or accept the suggestion, then choose whether to include the completion status. The example saves an unencrypted `little-list-<UUID>.ufb` in the working directory. Open it in [Bundle Studio](web-app.html) to inspect the note and optional `status.txt`. Nothing is sent.
+
 ## Save offline
 
 A note needs no account, endpoint or app metadata.

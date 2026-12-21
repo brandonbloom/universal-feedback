@@ -8,6 +8,18 @@ The UFB project maintains these SDKs for applications that produce and deliver f
 - **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
 - **[Android](android.html)** — Prepare, inspect and deliver reports from Kotlin or Java.
 
+## Try Little List
+
+[Open the web demo](demo.html) to see how a task list can offer an activity log with a report. Each SDK includes a Little List example. Choose a guide for setup instructions or open the source directly.
+
+| SDK | Example source |
+| --- | --- |
+| [JavaScript](web.html#embedding) | [Web app](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list) |
+| [Swift](swift.html#swift-embedding) | [Swift executable](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleList) |
+| [Go](go.html#go-embedding) | [Go program](https://github.com/brandonbloom/universal-feedback/tree/main/examples/go) |
+| [Python](python.html#python-embedding) | [Python module](https://github.com/brandonbloom/universal-feedback/tree/main/examples/python) |
+| [Android](android.html#android-embedding) | [Android app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list) |
+
 ## How the SDKs work together
 
 1. **Prepare a report locally.** Collect a message, files or both. Let the reporter review the destination and outgoing evidence.

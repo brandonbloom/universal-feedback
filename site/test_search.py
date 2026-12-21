@@ -144,5 +144,14 @@ with sync_playwright() as p:
     for scheme in ("light", "dark"):
         check_theme(page, scheme)
     check_floating_feedback(page)
+    page.goto(origin + base + "demo.html")
+    page.get_by_label("New task").fill("Private task")
+    page.get_by_role("button", name="Add", exact=True).click()
+    expect(page.locator("#total")).to_have_text("3 remaining")
+    assert page.locator("#sent").is_hidden() == static
+    page.locator("#give").click()
+    expect(page.get_by_label("Message", exact=True)).to_be_visible()
+    if static:
+        expect(page.locator("#send")).to_be_hidden()
     assert not errors, errors
     browser.close()
