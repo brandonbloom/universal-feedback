@@ -33,13 +33,8 @@ def luminance(rgb):
     return sum(c * weight for c, weight in zip(linear, [0.2126, 0.7152, 0.0722]))
 
 
-def check_theme(page, scheme):
-    page.emulate_media(color_scheme=scheme)
-    page.goto(origin + base + "web.html")
-    brightness = luminance(page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor"))
-    assert (brightness < 0.1) == (scheme == "dark")
-    page.locator(".docs-toggle").click()
-    pairs = page.locator("body, #site-feedback, #docs-menu a, .copy a, .codehilite span").evaluate_all("""els => {
+def check_contrast(elements, scheme):
+    pairs = elements.evaluate_all("""els => {
       const pairs = new Map();
       for (const el of els) {
         let bg = el;
@@ -49,10 +44,20 @@ def check_theme(page, scheme):
       }
       return [...pairs.values()];
     }""")
-    assert len(pairs) >= 7  # body, links, navigation, button and syntax tokens
     for fg, bg in pairs:
         low, high = sorted([luminance(fg), luminance(bg)])
         assert (high + 0.05) / (low + 0.05) >= 4.5, (scheme, fg, bg)
+    return pairs
+
+
+def check_theme(page, scheme):
+    page.emulate_media(color_scheme=scheme)
+    page.goto(origin + base + "web.html")
+    brightness = luminance(page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor"))
+    assert (brightness < 0.1) == (scheme == "dark")
+    page.locator(".docs-toggle").click()
+    ui = page.locator("body, #site-feedback, #docs-menu a, .copy a, .codehilite span")
+    assert len(check_contrast(ui, scheme)) >= 7
     for slug in ("macos", "ios", "web", "web-app", "extension", "safari"):
         page.goto(origin + base + slug + ".html")
         images = page.locator("picture img.screen")
@@ -61,10 +66,42 @@ def check_theme(page, scheme):
             url = image.evaluate("async el => { await el.decode(); return el.currentSrc }")
             assert url.endswith("-dark.png") == (scheme == "dark"), url
     page.goto(origin + base + "handbook.html")
+    # Check the plain block style and every token color in the published examples.
+    page.locator(".copy").first.evaluate("""article => {
+      const plain = document.createElement("pre");
+      plain.append(document.createElement("code"));
+      plain.firstChild.textContent = "Plain text";
+      article.append(plain);
+    }""")
+    code_pairs = check_contrast(page.locator("pre, pre code, pre span"), scheme)
+    assert len(code_pairs) >= 6
+    for _, bg in code_pairs:
+        assert luminance(bg) < 0.1 if scheme == "dark" else luminance(bg) > 0.8
     assert page.locator("picture img.screen").evaluate_all("""async images => {
       await Promise.all(images.map(img => img.decode()));
       return images.length >= 9 && images.every(img => img.currentSrc.startsWith("data:image/png;"));
     }""")
+
+
+def check_floating_feedback(page):
+    page.goto(origin + base + "delivery.html")
+    button = page.get_by_role("button", name="Feedback", exact=True)
+    for width in (1200, 390, 320):
+        page.set_viewport_size({"width": width, "height": 700})
+        page.evaluate("scrollTo(0, 600)")
+        expect(button).to_have_css("position", "fixed")
+        box = button.bounding_box()
+        assert width - 32 < box["x"] + box["width"] <= width
+        assert 668 < box["y"] + box["height"] <= 700
+        before = page.evaluate("scrollY")
+        button.tap()
+        expect(page.locator("dialog[open] #close")).to_be_visible()
+        page.locator("dialog[open] #close").click()
+        expect(button).to_be_focused()
+        assert page.evaluate("scrollY") == before
+        page.evaluate("scrollTo(0, 0)")
+        expect(button).to_have_css("position", "static")
+        expect(button).to_be_in_viewport()
 
 
 with sync_playwright() as p:
@@ -106,5 +143,6 @@ with sync_playwright() as p:
     assert any("/pagefind/" in url for url in requests) == static
     for scheme in ("light", "dark"):
         check_theme(page, scheme)
+    check_floating_feedback(page)
     assert not errors, errors
     browser.close()
