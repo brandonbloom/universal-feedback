@@ -40,6 +40,7 @@ run(
         "web/client.js",
         "web/discovery.js",
         "web/collect.js",
+        "web/extension.js",
         "web/privacy.js",
         "web/embed.js",
         "web/archive.js",

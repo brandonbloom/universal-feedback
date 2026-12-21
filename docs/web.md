@@ -24,6 +24,32 @@ The web SDK needs a secure context such as HTTPS or localhost. Inject the option
 
 Use [ReportBuilder.annotate](annotations.html) to attach comments to selected files or browser elements before preparing the report.
 
+## Browser extensions
+
+The [Safari](safari.html) and [Chromium](extension.html) popups import the same `@fulbloom/ufb/extension` module. In a source checkout copy the SDK modules with `make extension` and import `./web/extension.js` from the popup. The module reads no browser globals on import.
+
+```javascript
+import { captureVisibleTab, maskScreenshot, tabBundle } from "@fulbloom/ufb/extension";
+
+const tabs = (globalThis.browser ?? globalThis.chrome).tabs;
+const canvas = document.querySelector("canvas");
+
+capture.onclick = async () => {
+  await captureVisibleTab(tabs, canvas);
+};
+
+mask.onclick = () => {
+  maskScreenshot(canvas, { left: 0, top: 0, right: 1, bottom: 0.1 });
+};
+
+save.onclick = async () => {
+  const blob = await tabBundle({ message: note.value, canvas });
+  download(blob, "feedback.ufb");
+};
+```
+
+Supply your own controls and download handler. Request capture only on user action and use a dedicated canvas. The example masks the top tenth of the image. Mask coordinates range from zero to one and round outwards to bitmap pixels. The SDK exports only the reviewed pixels as a fresh PNG. If capture fails or the user removes the screenshot, omit `canvas` to save a note alone. Export adds no page address or history and sends no network requests.
+
 ## Review and save locally
 
 Open **Review** to inspect the destination, uncheck app context, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.

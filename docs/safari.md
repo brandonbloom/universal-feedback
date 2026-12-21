@@ -4,7 +4,7 @@ The [iOS](ios.html) and [macOS](macos.html) Xcode apps embed the same Safari Web
 
 ## Build a containing app
 
-Run one pair of commands from the repository root. XcodeGen reads the shared extension target from `apps/safari/extension.yml`. The Xcode build copies the popup and its SDK modules directly from source.
+Run one pair of commands from the repository root. XcodeGen reads the shared extension target from `apps/safari/extension.yml`. The Xcode build copies the popup and its SDK modules directly from source. The [Web SDK](web.html) provides capture, masking and export through `@fulbloom/ufb/extension`. The host supplies its tabs API and the canvas used for review.
 
 ```sh
 xcodegen generate --spec apps/ios/project.yml
@@ -20,7 +20,7 @@ Select the Feedback scheme. For a signed build, configure the signing team for F
 
 ## Find a destination
 
-Choose **Find destination** to check whether the active site advertises a feedback endpoint. This optional lookup fetches `/.well-known/ufb.json` from the page origin. It sends no note, screenshot, page path or query. Local export works without discovery.
+Choose **Find destination** to check whether the active site advertises a feedback endpoint. This optional lookup fetches `/.well-known/ufb.json` from the page origin. The [UFB documentation](extension.html) uses its project-specific descriptor during local testing. It sends no note, screenshot, page path or query. Local export works without discovery.
 
 ## Check capture and export
 

@@ -1,6 +1,5 @@
 import { discover, discoverDogfood } from "./web/discovery.js";
-import { compose } from "./web/client.js";
-import { archive } from "./web/archive.js";
+import { captureVisibleTab, maskScreenshot, tabBundle } from "./web/extension.js";
 
 const $ = (selector) => document.querySelector(selector);
 const tabs = (globalThis.browser ?? globalThis.chrome).tabs;
@@ -95,14 +94,7 @@ capture.onclick = async () => {
   busy = true;
   update();
   try {
-    const image = new Image();
-    image.src = await tabs.captureVisibleTab(undefined, {
-      format: "png",
-    });
-    await image.decode();
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext("2d").drawImage(image, 0, 0);
+    await captureVisibleTab(tabs, canvas);
     saved = false;
     review.hidden = false;
   } catch {
@@ -144,17 +136,7 @@ canvas.onpointermove = canvas.onpointerup = (event) => {
     return;
   }
   if (right > left && bottom > top) {
-    // Round outwards so boundary pixels cannot retain partial coverage.
-    const x = Math.floor(left * canvas.width);
-    const y = Math.floor(top * canvas.height);
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#000";
-    context.fillRect(
-      x,
-      y,
-      Math.ceil(right * canvas.width) - x,
-      Math.ceil(bottom * canvas.height) - y,
-    );
+    maskScreenshot(canvas, { left, top, right, bottom });
     saved = false;
     status.textContent = "Area masked.";
   }
@@ -174,21 +156,12 @@ save.onclick = async () => {
   update();
   status.textContent = "Preparing download…";
   try {
-    const files = [];
-    if (!review.hidden) {
-      // Encode only the reviewed pixels. Never attach the capture data URL.
-      const png = await new Promise((resolve) =>
-        canvas.toBlob(resolve, "image/png"),
-      );
-      if (!png) throw Error("Could not encode screenshot. Remove it or retry.");
-      files.push({
-        profile: "screenshot",
-        file: new File([png], "screenshot.png", { type: "image/png" }),
-      });
-    }
-    const bundle = await compose({ message: message.value, files });
+    const bundle = await tabBundle({
+      message: message.value,
+      canvas: review.hidden ? undefined : canvas,
+    });
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(await archive(bundle));
+    link.href = URL.createObjectURL(bundle);
     link.download = "feedback.ufb";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
