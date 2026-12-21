@@ -5,6 +5,7 @@ enum Issue: String, LocalizedError {
     case file = "Choose up to 16 nonempty files totaling at most 16 MiB, with names up to 128 characters."
     case endpoint = "Enter an HTTPS origin or use HTTP on localhost or 127.0.0.1. Leave out credentials, paths and queries."
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
+    case account = "Sign in with the Fulbloom account that started this delivery, or copy it to a new draft."
     case incomplete = "The receiver has not confirmed all files. Retry to check again."
     var errorDescription: String? { rawValue }
 }
@@ -45,6 +46,8 @@ struct Report: Codable, Identifiable {
     }
     var destination = ""
     var files: [Attachment] = [] { didSet { edited() } }
+    // A local retry binding only. Never add it to the manifest or exported bundle.
+    private(set) var householdReporter: String?
     var frozen: Manifest?
     var receipt: Receipt?
     var delivered = false
@@ -103,11 +106,19 @@ struct Report: Codable, Identifiable {
         return value
     }
 
-    @MainActor func send(transport: any Transport = DirectTransport(),
+    @MainActor func send(transport: any Transport = DirectTransport(), reporter: String? = nil,
               checkpoint: (Report) throws -> Void,
               progress: @escaping @Sendable (String, Int) -> Void) async throws {
-        let client = Client(base: try origin(), transport: transport)
+        let url = try origin()
+        let client = Client(base: url, transport: transport)
         var copy = self
+        if Household.matches(url) {
+            guard let reporter, Household.validReporter(reporter),
+                  frozen == nil || householdReporter == reporter else { throw Issue.account }
+            copy.householdReporter = reporter
+        } else if householdReporter != nil || reporter != nil {
+            throw Issue.endpoint
+        }
         let manifest = try declaration()
         copy.frozen = manifest
         try checkpoint(copy)
@@ -136,14 +147,19 @@ final class DirectTransport: NSObject, Transport, URLSessionTaskDelegate {
                     newRequest request: URLRequest) async -> URLRequest? { nil }
 
     func perform(_ request: URLRequest) async throws -> Data {
+        try await response(request).0
+    }
+
+    func response(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
+        config.urlCache = nil
         config.urlCredentialStorage = nil
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw FeedbackError.response(status) }
-        return data
+        guard let http = response as? HTTPURLResponse else { throw FeedbackError.invalid }
+        guard (200..<300).contains(http.statusCode) else { throw FeedbackError.response(http.statusCode) }
+        return (data, http)
     }
 }

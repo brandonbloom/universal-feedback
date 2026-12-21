@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 import UFB
 
 @main struct FeedbackApp: App {
+    @AppStorage("householdDestination") private var useHousehold = false
+    @State private var session = HouseholdSession()
     @State private var library = Library()
     @State private var selected: Report?
     @State private var deleting: Entry?
@@ -37,8 +39,15 @@ import UFB
                     }
                 }
                 .navigationTitle("Feedback")
+                .toolbar {
+                    if session.signedIn {
+                        Button("Sign out of Fulbloom", systemImage: "rectangle.portrait.and.arrow.right") {
+                            session.signOut()
+                        }
+                    }
+                }
                 .safeAreaInset(edge: .bottom) {
-                    Button { selected = Report() } label: {
+                    Button { selected = Report(destination: useHousehold ? Household.origin.absoluteString : "") } label: {
                         Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).controlSize(.large).padding()
                 }
@@ -47,7 +56,7 @@ import UFB
                     catch { self.error = error.localizedDescription }
                 }
                 .sheet(item: $selected) { report in
-                    Editor(report: report, library: library)
+                    Editor(report: report, library: library, session: session)
                 }
                 .confirmationDialog("Delete only the local copy?", isPresented: .presenting($deleting),
                                     titleVisibility: .visible, presenting: deleting) { entry in
@@ -79,6 +88,12 @@ extension View {
 struct Editor: View {
     @State var report: Report
     let library: Library
+    let session: HouseholdSession
+    @AppStorage("householdDestination") private var useHousehold = false
+    @State private var signingIn = false
+    @State private var customOrigin = ""
+
+    private var household: Bool { Household.matches(try? report.origin()) }
     @Environment(\.dismiss) private var dismiss
     @State private var sendChecks: SendChecks?
     @State private var picker = false
@@ -142,17 +157,7 @@ struct Editor: View {
                         Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
                     }
                 }
-                Section("Receiver") {
-                    if let producer = report.producer {
-                        LabeledContent("Reporting app", value: "\(producer.name) \(producer.version)")
-                    }
-                    if locked {
-                        Text((try? report.origin().absoluteString) ?? report.destination).textSelection(.enabled)
-                    } else {
-                        TextField("https://receiver.example", text: $report.destination)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    }
-                }
+                destination
                 if let receipt = report.receipt {
                     Section("Receipt") {
                         Text(receipt.id.uuidString).textSelection(.enabled)
@@ -163,7 +168,7 @@ struct Editor: View {
                 if busy {
                     ProgressView { Text(status) }
                 }
-                if !busy && !report.delivered {
+                if !busy && !report.delivered && (!household || session.signedIn) {
                     Section {
                         Button(locked ? "Retry delivery" : "Send") {
                             if let checks = report.sendChecks {
@@ -247,8 +252,79 @@ struct Editor: View {
                     } catch { self.error = error.localizedDescription }
                 }
             }
+            .sheet(isPresented: $signingIn) {
+                NavigationStack {
+                    HouseholdLogin { credential in
+                        signingIn = false
+                        guard let credential else {
+                            error = "Couldn’t sign in to Fulbloom. Try again or save this draft."
+                            return
+                        }
+                        busy = true
+                        status = "Verifying destination"
+                        Task {
+                            defer { busy = false }
+                            do { try await session.verify(credential) }
+                            catch { self.error = "Couldn’t verify the Fulbloom destination. Try signing in again." }
+                        }
+                    }
+                    .navigationTitle("Fulbloom sign-in")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { signingIn = false }
+                        }
+                    }
+                }
+            }
             .failure($error)
         }.interactiveDismissDisabled(!locked || busy)
+    }
+
+    private var destination: some View {
+        Section {
+            if let producer = report.producer {
+                LabeledContent("Reporting app", value: "\(producer.name) \(producer.version)")
+            }
+            if household {
+                Label("Fulbloom household", systemImage: "house")
+                Text(verbatim: report.destination).textSelection(.enabled)
+                if session.signedIn {
+                    Label("Signed in", systemImage: "checkmark.circle")
+                } else if !report.delivered {
+                    Button("Sign in to Fulbloom") {
+                        perform {
+                            try library.save(report)
+                            signingIn = true
+                        }
+                    }
+                }
+                if !locked {
+                    Button("Use another destination") {
+                        report.destination = customOrigin
+                        useHousehold = false
+                    }
+                }
+            } else if locked {
+                Text(verbatim: report.destination).textSelection(.enabled)
+            } else {
+                Button("Use Fulbloom household", systemImage: "house") {
+                    customOrigin = report.destination
+                    report.destination = Household.origin.absoluteString
+                    useHousehold = true
+                }
+                TextField("https://receiver.example", text: $report.destination)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            }
+        } header: {
+            Text("Destination")
+        } footer: {
+            if household {
+                Text("Fulbloom stores your report and files in the cloud for delivery to the household Mac. The collector can identify your account.")
+            } else if !locked {
+                Text("Choose Fulbloom for this and future drafts, or enter your own HTTPS destination.")
+            }
+        }
     }
 
     private func perform(_ action: () throws -> Void) {
@@ -283,13 +359,29 @@ struct Editor: View {
         status = "Contacting receiver"
         defer { busy = false }
         do {
-            try await report.send { update in
+            let transport: any Transport
+            let account = household ? session.account : nil
+            if household {
+                guard let account else { throw FeedbackError.response(401) }
+                transport = account.transport
+            } else {
+                transport = DirectTransport()
+            }
+            try await report.send(transport: transport, reporter: account?.reporter) { update in
                 try library.save(update)
                 report = update
             } progress: { name, bytes in
                 Task { @MainActor in status = "\(name) · \(bytes) bytes acknowledged" }
             }
+        } catch Issue.account {
+            session.signOut()
+            error = Issue.account.localizedDescription
         } catch FeedbackError.response(let code) {
+            if household && Household.isLoginFailure(code) {
+                session.signOut()
+                error = "Sign in to Fulbloom again to retry. Your report is saved."
+                return
+            }
             error = "Receiver returned HTTP \(code). Your local copy is saved."
         } catch { self.error = error.localizedDescription }
     }
