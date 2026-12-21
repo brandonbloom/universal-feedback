@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -125,5 +126,83 @@ func TestPendingReport(t *testing.T) {
 	item, err := q.classify(s)
 	if err != nil || item.Status != "uploading" || item.Message != "" {
 		t.Fatal(item, err)
+	}
+}
+
+func TestTitleRevisionCompatibility(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"approved", "processed"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := receiver.Open(filepath.Join(dir, "test.db"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	server := httptest.NewServer(r)
+	defer server.Close()
+	q := feedbackQueue{ufb.Client{Origin: server.URL}, dir}
+	m := ufb.NewDraft("Synthetic").Manifest
+	m.Subject = "Example"
+	m.SubjectSource = "generated"
+	receipt, err := q.client.Submit(t.Context(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := ufb.Submission{Receipt: receipt, Manifest: m}
+	// Serialize a historical record independently of the compatibility code.
+	legacy := json.RawMessage(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"Synthetic","title":"Example","titleSource":"generated","artifacts":[]}`, ufb.Version, m.ID))
+	hash := func(values ...any) string {
+		data, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("%x", sha256.Sum256(data))
+	}
+	old := hash(server.URL, receipt, legacy, "unverified")
+	write := func(path string, data []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := m.ID.String()
+	record, err := json.Marshal(decision{ID: id, Revision: old, Outcome: "waiting"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(dir, "processed", id+"-"+old+".json"), record)
+	poll := func(confirmed string) []queueItem {
+		t.Helper()
+		t.Setenv("UFB_CONFIRMED_REVISION", confirmed)
+		_, p, err := q.poll(t.Context(), nil, struct{}{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Items
+	}
+	if len(poll("")) != 0 || len(poll(old)) != 0 {
+		t.Fatal("reopened historical decision")
+	}
+	item, err := q.classify(s)
+	if err != nil || item.Status != "unverified" || item.Revision == old {
+		t.Fatal("legacy revision granted approval")
+	}
+	if items := poll(item.Revision); len(items) != 1 || items[0].Status != "approved" {
+		t.Fatal("current revision cannot reopen waiting decision")
+	}
+	write(filepath.Join(dir, "approved", id+".dev"), []byte(hash(receipt, legacy)))
+	if items := poll(""); len(items) != 0 {
+		t.Fatal("development proof accepted outside trusted origin")
+	}
+	q.client.Origin = "http://127.0.0.1:57704"
+	if item, err := q.classify(s); err != nil || item.Status != "approved" || item.priorRevision != hash(q.client.Origin, receipt, legacy, "approved") {
+		t.Fatal("exact historical sender proof not honored")
+	}
+	s.Manifest.SubjectSource = ""
+	if item, err := q.classify(s); err != nil || item.Status != "unverified" || item.Message != "" {
+		t.Fatal("changed generation provenance inherited approval")
 	}
 }
