@@ -15,6 +15,8 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 const val REVISION = "2026.12.20"
+const val MANIFEST_SCHEMA = "https://brandonbloom.github.io/universal-feedback/spec/$REVISION/manifest.schema.json"
+internal const val SCHEMA_KEY = "\$schema"
 internal const val CHUNK = 1024 * 1024
 private const val LIMIT = 128 * CHUNK
 private const val MANIFEST_LIMIT = 128 * 1024
@@ -83,7 +85,7 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
     /** Freezes the exact content to preview, save or retry. */
     fun review(): Report {
         val json = JsonObject().apply {
-            addProperty("ufb", REVISION)
+            addProperty(SCHEMA_KEY, MANIFEST_SCHEMA)
             addProperty("id", UUID.randomUUID().toString())
             message?.let { addProperty("message", it) }
             subject?.let { addProperty("subject", it) }
@@ -110,7 +112,12 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
 }
 
 // Normalize archived reports and responses from older receivers before validation.
-internal fun JsonObject.normalizeSubject() {
+internal fun JsonObject.normalizeManifest() {
+    if (has("ufb")) {
+        require(!has(SCHEMA_KEY) && string("ufb") == REVISION)
+        remove("ufb")
+        addProperty(SCHEMA_KEY, MANIFEST_SCHEMA)
+    }
     if (!has("title") && !has("titleSource")) return
     require(!has("subject") && !has("subjectSource"))
     remove("title")?.let { add("subject", it) }
@@ -118,9 +125,9 @@ internal fun JsonObject.normalizeSubject() {
 }
 
 internal fun JsonObject.inventory(): List<Artifact> {
-    require(keySet().all { it in setOf("ufb", "id", "message", "subject", "subjectSource", "app",
+    require(keySet().all { it in setOf(SCHEMA_KEY, "id", "message", "subject", "subjectSource", "app",
         "reportingApp", "reportingAppVersion", "component", "traceId", "artifacts") })
-    require(string("ufb") == REVISION)
+    require(has(SCHEMA_KEY) && string(SCHEMA_KEY) == MANIFEST_SCHEMA)
     uuid()
     val subject = optional("subject")
     val reportingApp = optional("reportingApp")
@@ -229,7 +236,7 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
                 return data
             }
             val text = bytes("feedback.yaml", MANIFEST_LIMIT).decodeToString(throwOnInvalidSequence = true)
-            val json = decodeArchiveManifest(text).apply { normalizeSubject() }
+            val json = decodeArchiveManifest(text).apply { normalizeManifest() }
             val manifest = json.toString()
             val parts = json.inventory()
             require(parts.size + 1 == entries.size)

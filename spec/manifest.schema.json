@@ -109,9 +109,9 @@
     ]
   },
   "properties": {
-    "ufb": {
-      "const": "2026.12.20",
-      "title": "Ufb",
+    "$schema": {
+      "const": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json",
+      "title": "$Schema",
       "type": "string"
     },
     "id": {
@@ -235,7 +235,7 @@
     }
   },
   "required": [
-    "ufb",
+    "$schema",
     "id"
   ],
   "then": {
@@ -250,5 +250,6 @@
   },
   "title": "Universal Feedback Bundle · 2026.12.20 · unstable",
   "type": "object",
-  "$schema": "https://json-schema.org/draft/2020-12/schema"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
 }

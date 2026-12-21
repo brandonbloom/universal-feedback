@@ -10,7 +10,7 @@ from zipfile import ZIP_STORED, BadZipFile, ZipFile
 import yaml
 from pydantic.experimental.missing_sentinel import MISSING
 
-from .model import LIMIT, VERSION, Artifact, Manifest
+from .model import LIMIT, MANIFEST_SCHEMA, Artifact, Manifest
 from .privacy import machine_view
 
 _MAX_MANIFEST = 128 * 1024
@@ -41,7 +41,7 @@ def compose(message=None, files=(), app=None, *, subject=None, subject_source=No
         artifacts.append(a)
         parts[a.id] = data
     manifest = Manifest(
-        ufb=VERSION, id=uuid4(), app=app, message=message, subject=subject,
+        **{"$schema": MANIFEST_SCHEMA}, id=uuid4(), app=app, message=message, subject=subject,
         reportingApp=reporting_app, reportingAppVersion=reporting_app_version,
         subjectSource=subject_source, artifacts=artifacts
     )

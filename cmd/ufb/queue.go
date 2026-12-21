@@ -103,7 +103,7 @@ func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 	}
 	// A delayed approval or a completed transfer must be reconsidered.
 	// Notes are never approved by the original send. They cannot reopen a task.
-	raw, err := json.Marshal([]any{q.client.Origin, s.Receipt, s.Manifest, item.Status})
+	raw, err := json.Marshal([]any{q.client.Origin, s.Receipt, receiver.LocalManifest(s.Manifest), item.Status})
 	if err != nil {
 		return item, err
 	}

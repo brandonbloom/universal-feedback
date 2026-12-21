@@ -161,7 +161,7 @@ struct Report: Sendable {
 
     func send(using client: Client, accepted: (Receipt) async -> Void) async throws {
         let limits = try await client.capabilities()
-        guard limits.ufb == manifest.ufb else { throw Problem("Receiver uses another UFB version.") }
+        guard limits.ufb == Wire.version else { throw Problem("Receiver uses another UFB version.") }
         if !files.isEmpty {
             guard limits.features.contains("offset-upload"),
                   limits.maxBytes >= files.reduce(0, { $0 + $1.bytes.count }),

@@ -34,6 +34,20 @@ If a TV loses its connection just after sending, a retry should leave one report
 
 Give the receiver its own internal record ID. Return the same generic acknowledgment for a first or repeat write-only send. Require separate proof of access to recover a receipt, resume uploads or read history. A copy of the file alone gives no such permission. This avoids a persistent device identifier. The tradeoff is that a guest who loses the proof cannot recover progress from the file alone. Conflict responses can still reveal that an ID was used. Review that risk with batch 2.
 
+<h3 id="identifiers">Which number should people see?</h3>
+
+**Proposal.** Send a report to two trackers. The sender needs one key to retry the same report. Each tracker can give it a different reference, such as **Tasks #45** and **Player #218**. A person asking for help can quote the reference from the relevant tracker.
+
+| Who chooses it | Purpose | Where it belongs |
+| --- | --- | --- |
+| Sender | A random ID per report keeps retries safe without identifying the person or device. | Saved bundle and delivery request |
+| Receiver | An internal key keeps storage under the receiver’s control. | Receiver only |
+| Tracker | A short reference identifies the conversation within that tracker. | Receipt, history and support links |
+
+For a send-only destination, **Sent** is enough. Keep any local history number local. Never treat a reference as permission to read a report.
+
+One open question is whether a hand-written Markdown note can omit the ID. Generating it on first pack keeps the source short, but packing the same file twice would create separate reports unless the sender saves the key. For now, the manifest requires the UUID.
+
 The local prototype returns the original receipt for an identical keyed retry. The simple form requires an explicit retry key for this behavior. The demo has one trusted user and no access controls.
 
 <h2 id="batch-access">2. Access and privacy</h2>

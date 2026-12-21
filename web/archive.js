@@ -1,5 +1,5 @@
 /** @module archive */
-import { validateReportMetadata } from "./client.js";
+import { canonicalManifest, validateReportMetadata } from "./client.js";
 
 /** Suggest a portable download name using only the visible subject and optional report ID. */
 export function bundleFilename(subject, id) {
@@ -33,7 +33,7 @@ function yamlManifest(manifest) {
     let prefix = nested ? "  - " : "";
     for (const [key, value] of Object.entries(record)) {
       if (value == null) continue;
-      if (!/^[A-Za-z][A-Za-z0-9]*$/.test(key) ||
+      if (((nested || key !== "$schema") && !/^[A-Za-z][A-Za-z0-9]*$/.test(key)) ||
           !(typeof value === "string" || (key === "size" && Number.isSafeInteger(value))))
         throw Error("Expected a flat manifest field.");
       lines.push(prefix + key + ": " + quote(value));
@@ -62,9 +62,10 @@ export function parseManifest(text) {
       item = line === "artifacts:" ? null : undefined;
       continue;
     }
-    const match = /^(  - |    )?([A-Za-z][A-Za-z0-9]*): (.+)$/.exec(line);
+    const match = /^(  - |    )?(\$schema|[A-Za-z][A-Za-z0-9]*): (.+)$/.exec(line);
     if (!match) fail();
     const [, indent, key, raw] = match;
+    if (indent && key === "$schema") fail();
     if (!indent) item = undefined;
     if (indent === "  - ") {
       if (item === undefined || report.artifacts.length >= 16) fail();
@@ -85,7 +86,7 @@ export function parseManifest(text) {
     delete report.titleSource;
   }
   validateReportMetadata(report);
-  return report;
+  return canonicalManifest(report);
 }
 
 /**
@@ -96,7 +97,7 @@ export async function archive({ manifest, parts }) {
   const utf8 = new TextEncoder(),
     bodies = [],
     index = [];
-  const files = [["feedback.yaml", yamlManifest(manifest)]];
+  const files = [["feedback.yaml", yamlManifest(canonicalManifest(manifest))]];
   for (const a of manifest.artifacts) {
     if (!/^[a-f0-9-]{36}$/.test(a.id)) throw Error("Invalid artifact ID.");
     files.push(["artifacts/" + a.id, parts.get(a.id)]);

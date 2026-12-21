@@ -49,10 +49,26 @@ func localBrowser(req *http.Request) bool {
 	return false
 }
 
+// LocalManifest preserves the date-key encoding of existing local sender
+// proofs and queue revisions independently of the public wire format.
+func LocalManifest(m ufb.Manifest) json.RawMessage {
+	type fields ufb.Manifest
+	date := m.Version
+	m.Version = ""
+	raw, _ := json.Marshal(struct {
+		Version string `json:"ufb"`
+		fields
+	}{
+		Version: date,
+		fields:  fields(m),
+	})
+	return raw
+}
+
 // LocalSenderProof binds a private queue entry to one receipt and declaration.
 // The digest has no authority outside the operator's directory.
 func LocalSenderProof(receipt ufb.Receipt, m ufb.Manifest) string {
-	raw, _ := json.Marshal([]any{receipt, m})
+	raw, _ := json.Marshal([]any{receipt, LocalManifest(m)})
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 

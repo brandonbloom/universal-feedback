@@ -72,7 +72,7 @@ func EncodeManifest(m Manifest) ([]byte, error) {
 		data = bytes.ReplaceAll(data, []byte("\u0085"), []byte(`\u0085`))
 		fmt.Fprintf(&buf, "%s: %s\n", key, data)
 	}
-	field("ufb", m.Version)
+	field("$schema", ManifestSchema)
 	field("id", m.ID.String())
 	field("message", m.Message)
 	field("subject", m.Subject)
@@ -175,6 +175,12 @@ func parseYAMLWithBody(data []byte, body *string) (Manifest, error) {
 	if body != nil {
 		if obj == nil {
 			return Manifest{}, errors.New("expected YAML front matter mapping")
+		}
+		if schema, exists := obj["$schema"]; exists {
+			if schema != FeedbackSchema {
+				return Manifest{}, errors.New("invalid Markdown schema")
+			}
+			obj["$schema"] = ManifestSchema
 		}
 		if _, exists := obj["message"]; exists {
 			return Manifest{}, errors.New("message belongs in the Markdown body")

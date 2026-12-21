@@ -39,7 +39,11 @@ public struct Artifact: Codable, Sendable {
 /// A declaration that can be submitted before its evidence arrives.
 public struct Manifest: Codable, Sendable {
     public let id: UUID
-    public let ufb: String
+    /// The protocol revision used to compare receiver capabilities.
+    public var ufb: String { Wire.version }
+    /// Exact schema identifier written to feedback.yaml and JSON declarations.
+    public let schema: String
+    static let schemaID = "https://brandonbloom.github.io/universal-feedback/spec/\(Wire.version)/manifest.schema.json"
     public let message, app, component, traceId: String?
     /// Name and version of the reporting client. Supply both or omit both.
     public let reportingApp, reportingAppVersion: String?
@@ -56,7 +60,7 @@ public struct Manifest: Codable, Sendable {
                 component: String? = nil, traceId: String? = nil, artifacts: [Artifact] = []) throws {
         let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !(text ?? "").isEmpty || !artifacts.isEmpty else { throw FeedbackError.invalid }
-        self.ufb = Wire.version
+        self.schema = Self.schemaID
         self.id = id
         self.message = text == "" ? nil : text
         self.subject = subject
@@ -88,15 +92,26 @@ extension Artifact {
 }
 
 extension Manifest {
-    private enum LegacyKeys: String, CodingKey { case title, titleSource }
+    private enum CodingKeys: String, CodingKey {
+        case schema = "$schema"
+        case id, message, app, component, traceId, reportingApp, reportingAppVersion, subject, subjectSource, artifacts
+    }
+    private enum LegacyKeys: String, CodingKey { case ufb, title, titleSource }
 
     /// Decode a declaration, preserving message whitespace and defaulting missing evidence to an empty list.
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         id = try fields.decode(UUID.self, forKey: .id)
-        ufb = try fields.decode(String.self, forKey: .ufb)
-        message = try fields.decodeIfPresent(String.self, forKey: .message)
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        if legacy.contains(.ufb) {
+            guard !fields.contains(.schema), try legacy.decode(String.self, forKey: .ufb) == Wire.version else {
+                throw FeedbackError.invalid
+            }
+            schema = Self.schemaID
+        } else {
+            schema = try fields.decode(String.self, forKey: .schema)
+        }
+        message = try fields.decodeIfPresent(String.self, forKey: .message)
         if legacy.contains(.title) || legacy.contains(.titleSource) {
             guard !fields.contains(.subject), !fields.contains(.subjectSource) else { throw FeedbackError.invalid }
             subject = try legacy.decodeIfPresent(String.self, forKey: .title)

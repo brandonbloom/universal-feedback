@@ -405,3 +405,25 @@ func TestLegacySubject(t *testing.T) {
 		}
 	}
 }
+
+func TestManifestSchemaMigration(t *testing.T) {
+	m := NewDraft("report").Manifest
+	data, err := EncodeManifest(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "$schema: \"" + ManifestSchema + "\""
+	if !strings.HasPrefix(string(data), key+"\n") {
+		t.Fatal("missing combined schema")
+	}
+	old := "ufb: \"" + Version + "\""
+	legacy := strings.Replace(string(data), key, old, 1)
+	if got, err := parseYAML([]byte(legacy)); err != nil || !reflect.DeepEqual(got, m) {
+		t.Fatalf("legacy YAML changed: %v", err)
+	}
+	for _, k := range []string{old + "\n" + key, "$schema: \"" + FeedbackSchema + "\"", key + "\n" + key} {
+		if _, err := parseYAML([]byte(strings.Replace(string(data), key, k, 1))); err == nil {
+			t.Errorf("accepted %q", k)
+		}
+	}
+}

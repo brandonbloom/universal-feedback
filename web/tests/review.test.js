@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { Client, compose, missingEvidence } from "../client.js";
 import { archive, bundleFilename, parseManifest } from "../archive.js";
+import { manifestSchema, version } from "../routes.js";
 import { scrub } from "../privacy.js";
 import { breadcrumbs, jsonEvidence } from "../collect.js";
 
@@ -156,8 +157,8 @@ test("interactive report retries the same selection without an archive", async (
 });
 
 test("read old subjects without accepting mixed metadata", () => {
-  const old = 'title: "Example"\ntitleSource: "generated"';
-  assert.deepEqual({ ...parseManifest(old) }, { subject: "Example", subjectSource: "generated" });
+  const old = 'ufb: "2026.12.20"\ntitle: "Example"\ntitleSource: "generated"';
+  assert.deepEqual({ ...parseManifest(old) }, { $schema: manifestSchema, subject: "Example", subjectSource: "generated" });
   assert.throws(() => parseManifest(old + '\nsubject: "Other"'));
   assert.throws(() => parseManifest('subjectSource: "generated"\ntitle: "Example"'));
 });
@@ -203,4 +204,34 @@ test("reporting app and version require two valid single lines", async () => {
     }
     assert.throws(() => parseManifest(key + ': "Example"'), /reporting app/);
   }
+});
+
+test("manifest schema is canonical in archives and retries, without changing capability versions", async () => {
+  const { manifest, parts } = await compose({ message: "Example" });
+  assert.equal(manifest.$schema, manifestSchema);
+  assert.ok(!Object.hasOwn(manifest, "ufb"));
+  const { $schema, ...rest } = manifest;
+  const legacy = { ufb: version, ...rest };
+  const legacyYAML = `ufb: "${version}"\nmessage: "Example"`;
+  assert.equal(parseManifest(legacyYAML).$schema, manifestSchema);
+  const schemaLine = `$schema: "${manifestSchema}"`;
+  assert.equal(parseManifest(schemaLine).$schema, manifestSchema);
+  assert.ok((await (await archive({ manifest: legacy, parts })).text()).includes(schemaLine));
+  const client = new Client("https://example.invalid", (url, init) => {
+    if (url.endsWith("/ufb")) return Response.json({ ufb: version });
+    if (init.method === "GET") return Response.json({ manifest: legacy });
+    assert.deepEqual(JSON.parse(init.body), JSON.parse(JSON.stringify(manifest)));
+    return Response.json({ id: manifest.id });
+  });
+  assert.deepEqual(await client.capabilities(), { ufb: version });
+  await client.submit(legacy);
+  assert.equal((await client.read(manifest.id)).manifest.$schema, manifestSchema);
+  assert.equal(legacy.ufb, version);
+  for (const bad of [rest, { ...manifest, ufb: version }, { ...manifest, $schema: "unknown" }]) {
+    await assert.rejects(client.submit(bad), /manifest/);
+    await assert.rejects(archive({ manifest: bad, parts }), /manifest/);
+  }
+  for (const bad of [schemaLine + "\n" + legacyYAML, schemaLine + "\n" + schemaLine,
+    '$schema: "unknown"', 'ufb: "old"', schemaLine + "\nartifacts:\n  - " + schemaLine])
+    assert.throws(() => parseManifest(bad));
 });

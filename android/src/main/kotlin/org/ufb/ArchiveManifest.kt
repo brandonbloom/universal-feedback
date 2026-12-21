@@ -28,7 +28,7 @@ internal fun decodeArchiveManifest(text: String): JsonObject {
     val files = JsonArray()
     var inList = false
     var item: JsonObject? = null
-    val field = Regex("""(  - |    )?([a-zA-Z][a-zA-Z0-9]*): (.+)""")
+    val field = Regex("""(  - |    )?(${Regex.escape(SCHEMA_KEY)}|[a-zA-Z][a-zA-Z0-9]*): (.+)""")
     for (line in text.lineSequence()) {
         if (line.isEmpty()) continue
         if (line == "artifacts:" || line == "artifacts: []") {

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const markdownHeader = "---\nufb: \"" + Version + "\"\nid: \"eadfdbd3-230e-42b1-a535-d5097c98558c\"\n"
+const markdownHeader = "---\n$schema: \"" + FeedbackSchema + "\"\nid: \"eadfdbd3-230e-42b1-a535-d5097c98558c\"\n"
 
 func TestMarkdownZIP(t *testing.T) {
 	d := NewDraft("")
@@ -24,7 +24,7 @@ func TestMarkdownZIP(t *testing.T) {
 		"\n# Heading\r\n---\r\n[local](" + d.Manifest.Artifacts[0].Path() + ")\n",
 		"![remote](https://example.invalid/example.png) 🌲",
 	} {
-		text := "---\r\n" + strings.ReplaceAll(string(header), "\n", "\r\n") + "---\r\n" + body
+		text := "---\r\n" + strings.ReplaceAll(strings.Replace(string(header), ManifestSchema, FeedbackSchema, 1), "\n", "\r\n") + "---\r\n" + body
 		m, err := ParseMarkdown([]byte(text))
 		if err != nil {
 			t.Fatal(err)
@@ -72,6 +72,20 @@ func TestInvalidMarkdown(t *testing.T) {
 	} {
 		if _, err := ParseMarkdown([]byte(text)); err == nil {
 			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
+func TestMarkdownSchemaMigration(t *testing.T) {
+	schema := "$schema: \"" + FeedbackSchema + "\""
+	legacy := "ufb: \"" + Version + "\""
+	raw := markdownHeader + "---\nA report"
+	if m, err := ParseMarkdown([]byte(strings.Replace(raw, schema, legacy, 1))); err != nil || m.Version != Version {
+		t.Fatalf("legacy Markdown changed: %v", err)
+	}
+	for _, key := range []string{legacy + "\n" + schema, "$schema: \"" + ManifestSchema + "\"", "$schema: null"} {
+		if _, err := ParseMarkdown([]byte(strings.Replace(raw, schema, key, 1))); err == nil {
+			t.Errorf("accepted %q", key)
 		}
 	}
 }

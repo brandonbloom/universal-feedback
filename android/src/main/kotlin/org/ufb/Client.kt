@@ -50,7 +50,7 @@ private fun JsonObject.submission(expected: UUID? = null): Submission {
     val receipt = receipt(expected)
     val manifest = get("manifest").asJsonObject
     require(manifest.uuid() == receipt.id)
-    manifest.normalizeSubject()
+    manifest.normalizeManifest()
     val parts = manifest.inventory()
     val transfers = get("transfers").asJsonArray.map { it.asJsonObject.transfer() }
     require(transfers.size == parts.size)

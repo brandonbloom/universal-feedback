@@ -2,6 +2,7 @@ import { emailDraft } from "../web/mail.js";
 import { bindFileDrop, mountDraftFields, showSuccessfulSend } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
+import { version } from "../web/routes.js";
 import { Client, compose, confirmEvidence, feedbackReference } from "../web/client.js";
 import { archive, bundleFilename } from "../web/archive.js";
 import { screenshot, screenRecording } from "../web/collect.js";
@@ -712,7 +713,7 @@ $("send").onclick = () =>
     if (selected !== local) {
       const limits = await sender.capabilities();
       if (
-        limits.ufb !== draft.manifest.ufb ||
+        limits.ufb !== version ||
         (files.length &&
           (!limits.features?.includes("offset-upload") ||
             files.reduce((bytes, { file }) => bytes + file.size, 0) >

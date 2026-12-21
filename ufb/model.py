@@ -15,7 +15,10 @@ ReportingLabel = Annotated[
 REPORTING_PAIR = {"reportingApp": ["reportingAppVersion"], "reportingAppVersion": ["reportingApp"]}
 
 VERSION = "2026.12.20"
-DESTINATION_SCHEMA = f"https://brandonbloom.github.io/universal-feedback/spec/{VERSION}/destination.schema.json"
+SCHEMA_ROOT = f"https://brandonbloom.github.io/universal-feedback/spec/{VERSION}"
+DESTINATION_SCHEMA = f"{SCHEMA_ROOT}/destination.schema.json"
+MANIFEST_SCHEMA = f"{SCHEMA_ROOT}/manifest.schema.json"
+FEEDBACK_SCHEMA = f"{SCHEMA_ROOT}/feedback.schema.json"
 SDK = "0.1.0"
 CHUNK = 1024 * 1024
 LIMIT = 128 * CHUNK
@@ -42,7 +45,7 @@ class Artifact(Record):
 
 
 class Manifest(Record):
-    ufb: Literal[VERSION]
+    schema_url: Literal[MANIFEST_SCHEMA] = Field(alias="$schema")
     id: UUID
     message: Message | None = None
     subject: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[^\r\n]*\S[^\r\n]*$")
@@ -56,7 +59,13 @@ class Manifest(Record):
 
     @model_validator(mode="before")
     @classmethod
-    def read_legacy_subject(cls, data):
+    def read_legacy_fields(cls, data):
+        if isinstance(data, dict) and "ufb" in data:
+            if "$schema" in data or data["ufb"] != VERSION:
+                raise ValueError("Conflicting or unsupported manifest version")
+            data = data.copy()
+            del data["ufb"]
+            data["$schema"] = MANIFEST_SCHEMA
         if isinstance(data, dict) and ("title" in data or "titleSource" in data):
             if "subject" in data or "subjectSource" in data:
                 raise ValueError("Mixed subject fields")
@@ -81,6 +90,7 @@ class Manifest(Record):
         return self
 
     model_config = ConfigDict(
+        serialize_by_alias=True,
         json_schema_extra={
             "dependentRequired": REPORTING_PAIR,
             "if": {"required": ["subjectSource"], "properties": {"subjectSource": {"const": "generated"}}},

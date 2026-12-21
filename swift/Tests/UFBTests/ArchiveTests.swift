@@ -121,6 +121,30 @@ final class ArchiveTests: XCTestCase {
 }
 
 extension ArchiveTests {
+    func testManifestSchema() throws {
+        let schema = "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
+        let id = UUID()
+        func read(_ fields: String) throws -> Manifest {
+            let json = """
+            {"id":"\(id)","message":"Note"\(fields)}
+            """
+            return try JSONDecoder().decode(Manifest.self, from: Data(json.utf8))
+        }
+        let current = ",\"$schema\":\"\(schema)\""
+        let old = ",\"ufb\":\"\(Wire.version)\""
+        for report in [try Manifest(id: id, message: "Note"), try read(current), try read(old)] {
+            XCTAssertEqual(report.id, id)
+            let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(report)) as? [String: Any]
+            XCTAssertEqual(json?["$schema"] as? String, schema)
+            XCTAssertNil(json?["ufb"])
+            XCTAssertNotNil(try report.archive().range(of: Data("$schema: \"\(schema)\"\n".utf8)))
+        }
+        for invalid in ["", old + current, current + ",\"ufb\":null", current + "/",
+                        current.replacingOccurrences(of: schema, with: schema + "/")] {
+            XCTAssertThrowsError(try read(invalid))
+        }
+    }
+
     func testWireDefaults() throws {
         let message = """
         {"id":"\(UUID())","ufb":"\(Wire.version)","message":" test "}
