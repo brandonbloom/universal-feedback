@@ -73,6 +73,24 @@ class Contract(TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(dict(example, **{"$schema": "https://other.example/schema.json"}), schema)
 
+    def test_docs_destination(self):
+        site = Path("dist")
+        static = "<body data-static>" in (site / "index.html").read_text()
+        description = site / ".well-known/ufb.json"
+        self.assertEqual(description.exists(), static)
+        for page in [*site.glob("*.html"), site / "app/index.html"]:
+            prefix = "../" if page.parent != site else ""
+            link = f'<link rel="ufb" type="application/json" href="{prefix}.well-known/ufb.json">'
+            self.assertEqual(page.read_text().count(link), int(static), page)
+        if static:
+            doc = json.loads(description.read_text())
+            schema = json.loads((site / "spec" / VERSION / "destination.schema.json").read_text())
+            jsonschema.validate(doc, schema)
+            self.assertEqual(doc, {"$schema": DESTINATION_SCHEMA, "delivery": [{
+                "url": "http://127.0.0.1:57704/ufb", "method": "resumable",
+                "auth": "none", "accepts": ["text", "files"],
+            }]})
+
     def test_profiles(self):
         catalog = json.loads(Path("spec/profiles.json").read_text())
         self.assertEqual(catalog["ufb"], VERSION)

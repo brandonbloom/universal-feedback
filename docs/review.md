@@ -60,6 +60,16 @@ The local prototype returns the original receipt for an identical keyed retry. T
 | 12. Who can list a component? | Keep the registry first-party until there is a publisher verification process, signed metadata and a shared conformance suite. | A listing should make ownership and compatibility clear. |
 | 13. When do packages ship? | Keep using source builds until licensing, package names and release ownership are reviewed. Version SDKs independently of daily drafts. | A protocol edit need not force every package to ship. |
 
+## Destination roadmap
+
+Use the [documentation trial](discovery.html) to test local delivery from the browser. Before inviting public reports, choose an HTTPS receiver, define who can read reports and publish retention and deletion rules. Decide whether sites sharing a domain need project-scoped discovery. Keep loopback delivery limited to explicit local testing.
+
+<h2 id="release-checklist">Release checklist</h2>
+
+- Replace the documentation site's loopback destination with a verified HTTPS destination or remove the advertisement. Remove the matching client exception and update discovery tests and examples.
+- Check the deployed pages and description from a clean browser without the collector. Confirm that discovery and delivery never contact localhost. Test text, attachments and offline export.
+- Run the full CI workflow on the exact release candidate and verify every job before publishing.
+
 ## Proposal for layered bundles
 
 The [Go CLI](cli.html) can overlay an addendum on the original for local inspection. Both inputs are ordinary [bundles](bundle.html). A viewer could open a playback report and a later server log together while each archive remains independently inspectable. Completing an upload already declared in the original manifest would add no layer.

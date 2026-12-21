@@ -36,6 +36,12 @@ This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/r
 
 For `form`, the URL is the exact POST target and `maxBodyBytes` bounds the entire encoded request. For `resumable`, the URL is the API base. Read its [capabilities](delivery.html#resumable) and append `/submissions` to create a submission. Neither method requires a bundle upload.
 
+## UFB documentation trial
+
+The [UFB documentation site](https://www.brandonbloom.name/universal-feedback/) shares its host with other projects. It advertises a [project description](https://www.brandonbloom.name/universal-feedback/.well-known/ufb.json) using a relative `<link rel="ufb" type="application/json">` in the page head. Its only delivery address is `http://127.0.0.1:57704/ufb`. That points to the **reader's own machine**. A visitor without the local collector can still save a bundle. Sending to a local collector does not send anything to the site owner.
+
+This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. A client testing the exception must restrict it to the exact documentation site, project path and local endpoint. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
+
 ## Authorization and tracking
 
 Each endpoint declares its own authorization requirements. For example, a site can accept guest reports and require sign-in to track them. Add this optional top-level member to the example above.
