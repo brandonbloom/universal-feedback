@@ -14,7 +14,11 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 **Save draft** keeps an editable copy on this device. **Cancel** discards changes since your last save. **Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Neither action needs a receiver.
 
-To send, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Tap **Send** and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
+For the private household test, tap **Use Fulbloom household**, then **Sign in to Fulbloom**. Use your own household email and the one-time code. The app remembers the destination for new drafts. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
+
+The household relay stores the message and files in the cloud until the Mac retrieves them. **Sent** confirms cloud delivery even when the Mac is offline. The collector records a stable account identifier. The relay schedules its copy for deletion 24 hours after the Mac verifies delivery. Local copies remain.
+
+For a custom destination, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Tap **Send** and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
 **Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. Tap **Cancel** to return to the draft or **Send Anyway** to send it as written.
 
