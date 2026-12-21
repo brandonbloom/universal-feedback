@@ -73,6 +73,22 @@ class Contract(TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(dict(example, **{"$schema": "https://other.example/schema.json"}), schema)
 
+    def test_send_checks(self):
+        schema = json.loads(Path("spec", VERSION, "destination.schema.json").read_text())
+        doc = json.loads(Path("docs/discovery.md").read_text().split("```json")[1].split("```")[0])
+        rule, = doc["sendChecks"]
+        validate = jsonschema.Draft202012Validator(schema).validate
+        for kind in ("image", "video", "file", "message"):
+            validate(dict(doc, sendChecks=[dict(id="a", ifMissing=kind, message="Check")]))
+        for change in ({"id": "bad id"}, {"id": "a\n"}, {"ifMissing": "camera"},
+                       {"whenContains": ""}, {"whenContains": "a" * 65},
+                       {"message": " "}, {"message": "x\ny"}, {"message": "😀" * 201},
+                       {"script": "unexpected"}):
+            with self.subTest(change=change), self.assertRaises(jsonschema.ValidationError):
+                validate(dict(doc, sendChecks=[dict(rule, **change)]))
+        with self.assertRaises(jsonschema.ValidationError):
+            validate(dict(doc, sendChecks=[rule] * 17))
+
     def test_docs_destination(self):
         site = Path("dist")
         static = "<body data-static>" in (site / "index.html").read_text()
