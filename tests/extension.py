@@ -147,7 +147,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         lookups.append(route.request.url)
         route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
             "$schema": DESTINATION_SCHEMA,
-            "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
+            "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}],
+            "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image",
+                            "message": "<b>Add the layout</b>"}],
         })
     page.route("https://site.test/**", lookup)
     title = page.get_by_label("Title (optional)")
@@ -157,6 +159,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert not lookups
     page.locator("#discover").click()
     page.get_by_text("https://site.test/feedback", exact=False).wait_for()
+    checks = page.get_by_role("dialog", name="Send checks")
+    message.fill("The layout changed")
+    save.click()
+    assert "Destination · <b>Add the layout</b>" in checks.inner_text() and checks.locator("b").count() == 0
+    checks.get_by_text("Cancel").click()
+    assert message.input_value() == "The layout changed"
+    save.click()
+    with page.expect_download() as event:
+        checks.get_by_text("Continue").click()
+    note, parts = unpack(event.value.path())
+    assert note.message == "The layout changed" and not parts
+    message.fill("Standalone note")
     assert lookups == ["https://site.test/.well-known/ufb.json"]
     capture.click()
     page.get_by_text("Capture failed.", exact=False).wait_for()
@@ -232,7 +246,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     def dogfood(route):
         lookups.append(route.request.url)
         route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
-            "$schema": DESTINATION_SCHEMA, "delivery": [destination]
+            "$schema": DESTINATION_SCHEMA, "delivery": [destination],
+            "sendChecks": [{"id": "demo", "ifMissing": "video", "whenContains": "demo",
+                            "message": "Include a demonstration"}],
         })
     page.route("https://www.brandonbloom.name/**", dogfood)
     page.route(local + "/**", lambda route: (lookups.append(route.request.url), route.abort()))
@@ -246,6 +262,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert local + "/ufb" in page.locator("#site").inner_text()
     assert lookups == ["https://site.test/.well-known/ufb.json", docs + ".well-known/ufb.json"]
     assert page.evaluate("opened") == []
+    message.fill("The layout changed in the demo")
+    save.click()
+    assert "Include a demonstration" in checks.inner_text()
+    assert "Add the layout" not in checks.inner_text()
+    checks.get_by_text("Cancel").click()
+    message.fill("Check the local handoff")
     download(page, tmp)
     assert sender.is_enabled()
     capture.click()
@@ -260,11 +282,21 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert len(lookups) == 2 and page.evaluate("opened") == []
     sender.click()
     assert page.evaluate("opened") == [{"url": local + "/app/"}]
+    page.evaluate("activePage = 'https://example.test/new'")
+    message.fill("Another demo")
+    download(page, tmp)
+    assert sender.is_hidden() and "page changed" in page.locator("#site").inner_text()
+    page.evaluate("url => activePage = url", docs)
+    page.locator("#discover").click()
+    sender.wait_for()
+    message.fill("Changed draft")
     destination["url"] = "http://127.0.0.1:57705/ufb"
     page.locator("#discover").click()
     page.get_by_text("No supported destination", exact=False).wait_for()
     assert sender.is_hidden()
     assert message.input_value() == "Changed draft" and save.is_enabled()
+    message.fill("The demo changed")
+    download(page, tmp)  # Failed rediscovery cleared the old suggestion.
     page.evaluate("url => activePage = url", docs.rstrip("/") + "-other/index.html")
     page.locator("#discover").click()
     page.locator("#discover:enabled").wait_for()
@@ -308,7 +340,6 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert save.is_disabled() and canvas.is_visible()
     message.fill("Sample")
     save.click()
-    checks = page.get_by_role("dialog", name="Send checks")
     assert "Screenshot" in checks.inner_text()
     checks.get_by_text("Cancel").click()
     assert message.input_value() == "Sample"

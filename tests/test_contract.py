@@ -81,6 +81,7 @@ class Contract(TestCase):
         for kind in ("image", "video", "file", "message"):
             validate(dict(doc, sendChecks=[dict(id="a", ifMissing=kind, message="Check")]))
         for change in ({"id": "bad id"}, {"id": "a\n"}, {"ifMissing": "camera"},
+                       {"message": "a\u0085b"}, {"message": "a\u2028b"}, {"whenContains": "a\u2029b"},
                        {"whenContains": ""}, {"whenContains": "a" * 65},
                        {"message": " "}, {"message": "x\ny"}, {"message": "😀" * 201},
                        {"script": "unexpected"}):

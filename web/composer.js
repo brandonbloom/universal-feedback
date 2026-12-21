@@ -14,6 +14,7 @@ export function openComposer({
   collectors = [],
   message = "",
   selectedText = "",
+  sendChecks = [],
   title,
   titleSource,
   onSent,
@@ -399,7 +400,7 @@ export function openComposer({
     }).prepare());
   const checkEvidence = () =>
     confirmEvidence($("textarea").value, attachments().map(({ file }) => file.type),
-      root, selection && included === undefined ? ["Selected text"] : []);
+      root, selection && included === undefined ? ["Selected text"] : [], sendChecks);
   $("#export").onclick = async () => {
     if (!ready()) return;
     busy = true;

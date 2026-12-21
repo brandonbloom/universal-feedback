@@ -7,6 +7,7 @@ const { tabs, scripting, extension } = globalThis.browser ?? globalThis.chrome;
 const handoff = $("#handoff");
 const sender = $("#sender");
 let saved = false;
+let discovered;
 
 sender.onclick = async () => {
   if (handoff.hidden || !saved || busy || start) return;
@@ -19,6 +20,7 @@ sender.onclick = async () => {
 
 $("#discover").onclick = async () => {
   const site = $("#site");
+  discovered = undefined;
   handoff.hidden = true;
   $("#discover").disabled = true;
   site.textContent = "Checking this site…";
@@ -28,13 +30,15 @@ $("#discover").onclick = async () => {
     if (!["http:", "https:"].includes(page.protocol)) throw Error();
     if (page.origin === "https://www.brandonbloom.name" &&
         page.pathname.startsWith("/universal-feedback/")) {
-      const { delivery } = await discoverDogfood(page.href);
+      const { delivery, sendChecks } = await discoverDogfood(page.href);
       if (delivery[0].url !== "http://127.0.0.1:57704/ufb") throw Error();
+      discovered = { tab, sendChecks };
       site.textContent = "UFB test receiver on this device · " + delivery[0].url;
       handoff.hidden = false;
       return;
     }
-    const { delivery, tracker } = await discover(page.origin);
+    const { delivery, tracker, sendChecks } = await discover(page.origin);
+    discovered = { tab, sendChecks };
     site.textContent =
       delivery
         .map(
@@ -83,6 +87,17 @@ let confirming = false;
 const share = $("#share");
 const cancelShare = $("#cancel-share");
 const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
+
+async function destinationChecks() {
+  if (!discovered?.sendChecks.length) return [];
+  const { tab, sendChecks } = discovered;
+  const current = await activeTab().catch(() => null);
+  if (current?.id === tab.id && current?.url === tab.url) return sendChecks;
+  discovered = undefined;
+  handoff.hidden = true;
+  $("#site").textContent = "The page changed. Find the destination again to use its checks.";
+  return [];
+}
 
 async function findRequest(tab) {
   try {
@@ -335,7 +350,8 @@ save.onclick = async () => {
     if (included()) types.push("image/png");
     if (textIncluded()) types.push("text/plain");
     if (clip) types.push(clip.type);
-    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions()))) return;
+    const checks = await destinationChecks();
+    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], checks))) return;
     status.textContent = "Preparing download…";
     const bundle = await tabBundle({
       message: message.value,

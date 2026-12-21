@@ -12,7 +12,7 @@ Write a note, attach files or do both. Add a short title if it helps you find th
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-If the message mentions a missing attachment, **Cancel** returns you to the draft and **Continue** proceeds without it.
+Before sending or downloading, **Send checks** warns if your message mentions a missing attachment. A site you found with **Find destination** can suggest checks too. Look for the **Destination** label. Studio checks the message and attachment types locally. Changing sites clears those suggestions. Choose **Cancel** to edit or **Continue** to proceed with the draft as shown. **Save Draft** skips these checks.
 
 Open the arrow beside **Send feedback** for two ways to keep your work. Both work without a destination and send nothing.
 

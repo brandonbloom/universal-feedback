@@ -62,7 +62,7 @@ fun checkBeforeSend(draft: Draft, discovered: List<SendCheck>): List<SendFinding
 }
 ```
 
-Run this offline after edits and before review. The optional literal matches a message substring ignoring ASCII case. Omit it for an unconditional check. A blank message is missing. Any attachment counts as `file`. The declared MIME prefix determines `image` or `video`. Each list accepts up to 16 rules and ignores malformed entries and later duplicate IDs. An oversized list is ignored in full. Local findings come first and survive matching destination IDs.
+Run this offline after edits and before sending. The optional literal matches a message substring ignoring ASCII case. Omit it for an unconditional check. A blank message is missing. Any attachment counts as `file`. The declared MIME prefix determines `image` or `video`. Each list accepts up to 16 rules and ignores malformed entries and later duplicate IDs. An oversized list is ignored in full. Local findings come first and survive matching destination IDs.
 
 Show `finding.rule.message` as plain text with no links or markup. For `SendCheckSource.DESTINATION`, label it with the chosen origin. Offer **Cancel** to return to editing and **Continue** to proceed with normal validation, privacy review and consent. The SDK has no UI and never invokes checks automatically.
 

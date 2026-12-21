@@ -34,9 +34,9 @@ let checks = try draft.review(parts: parts)
 
 Local review returns categories without matched values. It screens metadata including the title and up to 1 MiB per UTF-8 text or JSON attachment. Missing bytes are pending. Larger files, unsupported formats, invalid UTF-8 and NUL-containing data are unchecked. Review can miss secrets and does no redaction. Call `try draft.archive(parts: parts)` to save locally. Export requires exactly the declared bytes, keyed by UUID, with matching lengths and SHA-256 digests.
 
-## Check before sending
+## Send checks
 
-Only after an explicit [destination lookup](discovery.html), call `let discovered = try await SendCheck.discover(at: endpoint)` with an absolute HTTPS URL (HTTP for loopback testing). The GET reveals a visit to that origin. It drops the path, query and fragment, rejects redirects and limits the descriptor to 32 KiB. If you already have the descriptor bytes, use `try SendCheck.parseDescriptor(bytes)`. Both APIs check the schema URL and extract reminders only. Keep results scoped to that origin. Clear them on destination changes or lookup failure and preserve the draft.
+Only after an explicit [destination lookup](discovery.html), call `let discovered = try await SendCheck.discover(at: endpoint)` with an absolute HTTPS URL (HTTP for loopback testing). The GET reveals a visit to that origin. It drops the path, query and fragment, rejects redirects and limits the descriptor to 32 KiB. If you already have the descriptor bytes, use `try SendCheck.parseDescriptor(bytes)`. Both APIs check the schema URL and extract only the Send checks. Keep results scoped to that origin. Clear them on destination changes or lookup failure and preserve the draft.
 
 ```swift
 let local = [SendCheck(id: "screenshot", ifMissing: .image,
@@ -45,7 +45,7 @@ let findings = sendFindings(message: draft.message, mediaTypes: draft.artifacts.
                            local: local, discovered: discovered)
 ```
 
-Evaluation runs offline and also accepts raw inputs before manifest creation. Each source allows up to 16 rules. Oversized lists are ignored. The first valid rule per ID wins within each source. Local findings precede destination findings, even for matching IDs. Omit `whenContains` for an unconditional reminder or supply a literal substring with ASCII case-insensitive matching. Check for missing text with `.message`, any attachment with `.file`, or a MIME type prefix with `.image` or `.video`.
+Evaluation runs offline and also accepts raw inputs before manifest creation. Each source allows up to 16 rules. Oversized lists are ignored. The first valid rule per ID wins within each source. Local findings precede destination findings, even for matching IDs. Omit `whenContains` for an unconditional check or supply a literal substring with ASCII case-insensitive matching. Check for missing text with `.message`, any attachment with `.file`, or a MIME type prefix with `.image` or `.video`.
 
 Display each `finding.check.message` as plain text. For `finding.source == .destination`, identify the destination that supplied it. Offer Cancel to edit or Continue to proceed through the usual safeguards. Keep privacy review and validation independent. Submission never looks up or runs these optional checks automatically.
 

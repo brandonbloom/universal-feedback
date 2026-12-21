@@ -21,6 +21,7 @@ export { selectedPageText };
  * @param {"generated"} [options.titleSource] Only for unedited generated titles.
  * @param {string} [options.message] Editable note.
  * @param {string} [options.selectedText] Optional local suggestion captured before focus changed. Pass an empty string to disable selection suggestions.
+ * @param {object[]} [options.sendChecks] Local advisory rules evaluated before sending or exporting.
  * @param {object} [options.client] Receiver with base, submit and resume.
  * @param {object[]} [options.collectors] Explicit opt-in actions.
  * @param {string} options.collectors[].label Button label.
