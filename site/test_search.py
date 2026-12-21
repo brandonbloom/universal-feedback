@@ -93,6 +93,40 @@ def check_theme(page, scheme):
     }""")
 
 
+def check_screenshots(page):
+    page.goto(origin + base + "extension.html")
+    trigger = page.get_by_role("button", name="Enlarge screenshot").last
+    viewer = page.get_by_role("dialog", name="Screenshot")
+    page.set_viewport_size({"width": 390, "height": 700})
+    trigger.tap()
+    image = viewer.locator("img")
+    expect(image).to_be_visible()
+    assert image.bounding_box()["width"] <= 390
+    assert image.bounding_box()["height"] <= 700
+    for scheme in ("light", "dark"):
+        page.emulate_media(color_scheme=scheme)
+        suffix = "-dark.png" if scheme == "dark" else ".png"
+        expect(image).to_have_js_property("currentSrc", origin + base + "screens/capture" + suffix)
+    viewer.get_by_text("Actual size").tap()
+    assert image.evaluate("img => img.width === img.naturalWidth && img.height === img.naturalHeight")
+    viewer.get_by_text("Fit to window").tap()
+    assert image.bounding_box()["width"] <= 390
+    viewer.get_by_text("Close").tap()
+    expect(trigger).to_be_focused()
+    trigger.press("Enter")
+    expect(viewer.get_by_text("Close")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(trigger).to_be_focused()
+    page.set_viewport_size({"width": 1200, "height": 800})
+    for slug in ("extension", "safari"):
+        page.goto(origin + base + slug + ".html")
+        page.get_by_role("button", name="Enlarge screenshot").first.click()
+        expect(image).to_be_visible()
+        expect(viewer.get_by_text("Actual size")).to_be_hidden()
+        page.mouse.click(40, 350)
+        expect(viewer).to_be_hidden()
+
+
 def check_floating_feedback(page):
     page.goto(origin + base + "delivery.html")
     button = page.get_by_role("button", name="Feedback", exact=True)
@@ -153,6 +187,7 @@ with sync_playwright() as p:
     assert any("/pagefind/" in url for url in requests) == static
     for scheme in ("light", "dark"):
         check_theme(page, scheme)
+    check_screenshots(page)
     check_floating_feedback(page)
     page.goto(origin + base + "demo.html")
     page.get_by_label("New task").fill("Private task")
