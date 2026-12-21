@@ -68,6 +68,9 @@ struct ReportInspection: View {
     @ViewBuilder private func details(_ report: Submission) -> some View {
         let manifest = report.manifest
         Text("Received \(report.received)").font(.caption)
+        if let name = manifest.reportingApp, let version = manifest.reportingAppVersion {
+            Text("Reporting app · \(name) \(version)")
+        }
         if let app = manifest.app { Text("App · \(app)") }
         if let component = manifest.component { Text("Component · \(component)") }
         if let trace = manifest.traceId { Text("Trace · \(trace)") }

@@ -22,6 +22,8 @@ extension Manifest {
         try field("title", title)
         try field("titleSource", titleSource)
         try field("app", app)
+        try field("reportingApp", reportingApp)
+        try field("reportingAppVersion", reportingAppVersion)
         try field("component", component)
         try field("traceId", traceId)
         text += artifacts.isEmpty ? "artifacts: []\n" : "artifacts:\n"

@@ -66,8 +66,25 @@ struct Evidence: Identifiable, Sendable {
     }
 }
 
+struct ReportingApp: Codable, Sendable, Equatable {
+    let name: String
+    let version: String
+
+    static let current: Self = {
+        // The SwiftPM executable has no app bundle. Use the marketing version
+        // from project.yml there, never the version of a test or preview host.
+        let bundle = Bundle.main
+        let version = bundle.bundleIdentifier == "com.fulbloom.ufb.mac"
+            ? bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String : nil
+        return Self(name: "Feedback for macOS", version: version ?? "0.1.0")
+    }()
+}
+
 struct Draft: Sendable {
-    private(set) var id = UUID()
+    // An unchanged submission keeps its original producer across upgrades,
+    // including the absence of these fields in older drafts.
+    private(set) var id = UUID() { didSet { producer = .current } }
+    private(set) var producer: ReportingApp? = .current
     var title: FeedbackTitle? { didSet { id = UUID() } }
     var message = "" {
         didSet {
@@ -126,7 +143,9 @@ struct Draft: Sendable {
         guard message.unicodeScalars.count <= 16384, (app?.unicodeScalars.count ?? 0) <= 128 else {
             throw Problem("Limit feedback to 16,384 characters and app context to 128.")
         }
-        let manifest = try Manifest(id: id, message: message, title: title?.value, titleSource: title?.source, app: app, artifacts: files.map(\.artifact))
+        let manifest = try Manifest(id: id, message: message, title: title?.value, titleSource: title?.source,
+                                    app: app, reportingApp: producer?.name, reportingAppVersion: producer?.version,
+                                    artifacts: files.map(\.artifact))
         guard try JSONEncoder().encode(manifest).count <= 128 << 10 else {
             throw Problem("Shorten the message or filenames.")
         }

@@ -11,6 +11,8 @@
 3. Give the report a title if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the title out or send it as shown. An unchanged suggestion is marked as generated in the report.
 4. To identify the app you were using, select **Include app details**. The app name, bundle identifier and version appear below the checkbox when available. Leave it unchecked to omit those details. Window titles and source paths stay out of the report.
 
+**Reporting app** shows the name and version of the feedback composer. New reports include both values, even when **Include app details** is off. That checkbox controls only the app you were using. A retry preserves the original reporting app details across upgrades. Older reports that omitted them still omit them on retry.
+
 Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. If a file changes on disk, remove it and select it again to include those changes.
 
 The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.

@@ -30,6 +30,7 @@ struct DraftStore: Sendable {
 
     private struct Record: Codable {
         let submission: UUID
+        let producer: ReportingApp?
         let title: FeedbackTitle?
         let message: String
         let app: String?
@@ -142,7 +143,7 @@ struct DraftStore: Sendable {
             guard LocalTransport.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
-        let record = Record(submission: draft.id, title: draft.title, message: draft.message, app: draft.app,
+        let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app,
                             port: port, retry: retry, modified: Date(),
                             files: draft.files.map { Part(artifact: $0.artifact, isRecording: $0.isRecording) })
         let data = try JSONEncoder().encode(record)
@@ -186,7 +187,7 @@ struct DraftStore: Sendable {
             remaining -= bytes.count
             return try Evidence(restoring: part.artifact, bytes: bytes, isRecording: part.isRecording)
         }
-        let draft = Draft(id: saved.submission, title: saved.title, message: saved.message, app: saved.app, files: files)
+        let draft = Draft(id: saved.submission, producer: saved.producer, title: saved.title, message: saved.message, app: saved.app, files: files)
         if saved.retry {
             guard LocalTransport.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()

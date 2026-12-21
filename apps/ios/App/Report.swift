@@ -15,11 +15,26 @@ struct Attachment: Codable, Identifiable {
     var id: UUID { info.id }
 }
 
+struct ReportingApp: Codable {
+    let name: String
+    let version: String
+
+    static var current: Self? {
+        let bundle = Bundle.main
+        guard let name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String,
+              let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        else { return nil }
+        return Self(name: name, version: version)
+    }
+}
+
 struct Report: Codable, Identifiable {
     var id = UUID()
     // Keep the library key stable when editing a previously exported draft.
     var submissionID: UUID?
     var exported: Bool?
+    // Keep the original producer when drafts survive app updates.
+    private(set) var producer: ReportingApp? = .current
     var subject: FeedbackTitle? { didSet { edited() } }
     var message = "" {
         didSet {
@@ -81,7 +96,9 @@ struct Report: Codable, Identifiable {
     func declaration() throws -> Manifest {
         if let frozen { return frozen }
         guard message.unicodeScalars.count <= 16384,
-              let value = try? Manifest(id: submissionID ?? id, message: message, title: subject?.value, titleSource: subject?.source, artifacts: files.map(\.info))
+              let value = try? Manifest(id: submissionID ?? id, message: message, title: subject?.value,
+                                        titleSource: subject?.source, reportingApp: producer?.name,
+                                        reportingAppVersion: producer?.version, artifacts: files.map(\.info))
         else { throw Issue.content }
         return value
     }

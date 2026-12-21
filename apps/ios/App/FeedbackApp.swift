@@ -143,6 +143,9 @@ struct Editor: View {
                     }
                 }
                 Section("Receiver") {
+                    if let producer = report.producer {
+                        LabeledContent("Reporting app", value: "\(producer.name) \(producer.version)")
+                    }
                     if locked {
                         Text((try? report.origin().absoluteString) ?? report.destination).textSelection(.enabled)
                     } else {
@@ -173,7 +176,7 @@ struct Editor: View {
                         .disabled(report.subject?.valid == false)
                         .attachmentReminder($missingAttachment) { Task { await send() } }
                     } footer: {
-                        Text("Only the optional title, message, selected files and their declarations, report ID and protocol version go to this receiver. Sending locks this copy for retries.")
+                        Text("Sending includes the title, message, selected files and their declarations, reporting app and version when shown, report ID and protocol version. It locks this copy for retries.")
                     }
                 }
                 Button("Save bundle…") { Task { await export() } }
