@@ -20,7 +20,9 @@ feedbackButton.onclick = () => present({
 });
 ```
 
-Set the app and component to identify what the report concerns. Set the reporting app and version together to identify the software preparing the report. Reporters can omit either group independently.
+Set `app` and `component` to identify what the report concerns. Set `reportingApp` and `reportingAppVersion` together to identify the software preparing the report. **Include page details** shows these values together, such as “Reader 1.2.0 / Player”. The composer uses the values you supply and does not automatically add the page URL or title.
+
+If a third-party tool prepares reports for another app, set `separateReportingApp: true` to offer independent **Include app details** and **Include reporting app** controls.
 
 The composer shows the destination, title, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `titleSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the title. The SDK does not generate titles. Titles are optional, single-line and limited to 120 Unicode scalar values. Include a note, attachment or annotation as well.
 
@@ -120,7 +122,7 @@ Choose **Attach** or drop one or more files onto the open draft. Check the previ
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-In the draft, clear **Include app details** to omit the app and component names, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. If the destination returns a receipt with an ID, the composer shows it after delivery. Otherwise it shows the local report ID, which a send-only destination may not retain.
+Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. If the destination returns a receipt with an ID, the composer shows it after delivery. Otherwise it shows the local report ID, which a send-only destination may not retain.
 
 Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer leaves browser storage untouched.
 

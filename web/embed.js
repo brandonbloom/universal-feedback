@@ -11,6 +11,7 @@ export { selectedPageText };
  * @param {string} [options.component] Reviewable component name.
  * @param {string} [options.reportingApp] Name of the tool creating the report.
  * @param {string} [options.reportingAppVersion] Version of that tool.
+ * @param {boolean} [options.separateReportingApp] Show a separate opt-out for a third-party reporting tool.
  * @param {object} [options.delivery] Custom delivery for an explicit Send action.
  * @param {string} options.delivery.url Destination displayed in the draft.
  * @param {string} [options.delivery.organization] Display-only organization label alongside the endpoint.

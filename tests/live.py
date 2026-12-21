@@ -108,7 +108,11 @@ def docs_feedback(browser):
     page.get_by_role("button", name="Remove remove.txt", exact=True).click()
     assert message.input_value() == "Synthetic docs feedback"
     page.get_by_label("Title (optional)").fill("Clarify the example")
-    assert page.locator("#reporting-app").inner_text() == "UFB Docs 0.1.0"
+    details = page.get_by_role("checkbox", name="Include page details", exact=True)
+    assert details.is_checked()
+    assert page.get_by_role("checkbox", name="Include reporting app").count() == 0
+    context = page.locator("#page-details").inner_text()
+    assert "Report builder" in context and "UFB Docs 0.1.0" in context
     assert collector in page.locator("#where").inner_text()
     assert not posts
     page.get_by_role("button", name="Send", exact=True).click()
@@ -189,9 +193,13 @@ def docs_feedback(browser):
         evidence = archive.read("artifacts/" + item["id"])
         assert b"Suggested heading" in evidence and b"private=yes" not in evidence
         jsonschema.validate(json.loads(evidence), json.loads(Path(f"spec/{VERSION}/annotations.schema.json").read_text()))
+    # Clearing the grouped control must also invalidate an already exported draft.
+    details.uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
     page.get_by_role("button", name="Done").click()
     assert len(posts) == 3 and b'filename="annotations.json"' in posts[-1].post_data_buffer
+    for field in (b"app", b"component", b"reportingApp", b"reportingAppVersion"):
+        assert b'name="' + field + b'"' not in posts[-1].post_data_buffer
 
     page.goto("https://www.brandonbloom.name/universal-feedback-other/start.html")
     button.click()
@@ -201,11 +209,13 @@ def docs_feedback(browser):
     button.click()
     assert page.get_by_role("button", name="Send", exact=True).count() == 0
     page.get_by_label("Message", exact=True).fill("Local only")
-    page.get_by_role("checkbox", name="Include reporting app").uncheck()
+    details.uncheck()
     with page.expect_download() as export:
         page.get_by_role("button", name="Save bundle").click()
     with ZipFile(export.value.path()) as archive:
-        assert b"reportingApp" not in archive.read("feedback.yaml")
+        manifest = yaml.safe_load(archive.read("feedback.yaml"))
+        assert manifest["message"] == "Local only"
+        assert not {"app", "component", "reportingApp", "reportingAppVersion"}.intersection(manifest)
     assert len(posts) == 3 and not errors, errors
     page.close()
 
