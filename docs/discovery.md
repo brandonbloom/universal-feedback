@@ -50,7 +50,7 @@ A destination can publish up to 16 optional rules in `sendChecks`. They apply to
 | `ifMissing` | Warn if the message is blank (`message`), no file is included (`file`), or no included file has the requested media type prefix (`image` for `image/`, `video` for `video/`). |
 | `message` | Plain text to display, up to 200 Unicode scalar values. Identify the destination as the source. |
 
-Text must be nonblank and contain no ASCII control characters or DEL. Ignore a malformed rule, including one with unknown fields. Use the first valid occurrence of each ID within a list. Ignore an oversized list. A bad advisory rule must not prevent delivery.
+Use a single nonblank line for each text field. Exclude ASCII controls, DEL, next line (U+0085), line separator (U+2028) and paragraph separator (U+2029). Ignore a malformed rule, including one with unknown fields. Use the first valid occurrence of each ID within a list. Ignore an oversized list. A bad advisory rule must not prevent delivery.
 
 Evaluate locally against the outgoing message and selected media types. Keep local checks first and destination checks separate, even if their IDs match. Discard destination rules when switching sites. A rule cannot run code, inspect file contents, collect evidence, contact the destination or grant consent. Never render its text as markup. The reporter can cancel to edit or continue without changes. See [draft suggestions](builder.html#suggestions).
 

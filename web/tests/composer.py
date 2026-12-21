@@ -130,6 +130,7 @@ with sync_playwright() as playwright:
         getSelection().selectAllChildren(document.querySelector("p"));
         await present({
           message: "See attached screenshot",
+          sendChecks: [{ id: "proof", whenContains: "see", ifMissing: "file", message: "<b>Add evidence?</b>" }],
           client: {base: location.origin, async submit(m) { sent.push(m) }, async resume() {}},
         });
     }""")
@@ -138,10 +139,13 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Send", exact=True).click()
     expect(warn).to_contain_text("a screenshot")
     expect(warn).to_contain_text("Selected text")
+    expect(warn).to_contain_text("App · <b>Add evidence?</b>")
+    expect(warn.locator("b")).to_have_count(0)
     warn.get_by_text("Cancel", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.get_by_label("Message", exact=True)).to_be_enabled()
     page.locator("#export").click()
+    expect(warn).to_contain_text("App · <b>Add evidence?</b>")
     warn.get_by_text("Cancel", exact=True).click()
     page.get_by_role("button", name="Send", exact=True).click()
     warn.get_by_text("Continue", exact=True).click()

@@ -42,7 +42,7 @@
     },
     "checkText": {
       "type": "string", "minLength": 1,
-      "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f])(?=[\\s\\S]*\\S)"
+      "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029])(?=[\\s\\S]*\\S)"
     },
     "endpoint": {
       "type": "object",

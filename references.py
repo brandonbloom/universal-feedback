@@ -13,7 +13,7 @@ if (dokka / "index.html").is_file():
     shutil.copytree(dokka, out / "android", dirs_exist_ok=True)
 python_docs = "\n".join(
     pydoc.render_doc(module, renderer=pydoc.plaintext).split("\nFILE\n")[0]
-    for module in ("ufb.archive", "ufb.client")
+    for module in ("ufb.archive", "ufb.client", "ufb.send_checks")
 )
 (out / "python.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>UFB · Python API</title>
@@ -39,6 +39,7 @@ run(
         str(out / "web"),
         "web/client.js",
         "web/discovery.js",
+        "web/send-checks.js",
         "web/collect.js",
         "web/extension.js",
         "web/privacy.js",

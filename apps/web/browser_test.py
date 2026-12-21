@@ -250,6 +250,9 @@ def exercise(browser, base, folder):
             route.fulfill(json={"$schema": DESTINATION_SCHEMA, "delivery": [
                 {"method": "form", "accepts": ["text"], "url": "/submit",
                  "auth": auth, "resourceMetadata": "/resource"}
+            ], "sendChecks": [
+                {"id": "proof", "whenContains": "test", "ifMissing": "image",
+                 "message": "<b>Add an image?</b>"}
             ]}, headers=headers)
         else:
             posts.append(request.url)
@@ -278,8 +281,26 @@ def exercise(browser, base, folder):
     expect(ui("#delivery-info")).to_be_hidden()
     ui("#message").fill("Test destination")
     ui("#report-title").fill("Form title")
+    ui("#send").click()
+    expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
+    expect(warning.locator("b")).to_have_count(0)
+    warning.get_by_text("Cancel", exact=True).click()
+    ui("#more").click()
+    ui("#save").click()
+    expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
+    warning.get_by_text("Cancel", exact=True).click()
+    expect(ui("main")).to_have_js_property("inert", False)
+    ui("#domain").fill("other.test")
+    expect(ui("#send")).to_be_disabled()
+    with page.expect_download():
+        ui("#more").click()
+        ui("#save").click()
+    ui("#domain").fill("sample.test")
+    ui("#discover").click()
+    expect(ui("#target")).to_contain_text("https://sample.test/submit")
     assert not posts
     ui("#send").click()
+    warning.get_by_text("Continue", exact=True).click()
     expect(ui("#status")).to_contain_text("Sent to")
     assert posts == ["https://sample.test/submit"]
     ui("#open").click()

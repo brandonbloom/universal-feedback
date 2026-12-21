@@ -11,8 +11,9 @@ The UFB project maintains these SDKs for applications that produce and deliver f
 ## How the SDKs work together
 
 1. **Prepare a report locally.** Collect a message, files or both. Let the reporter review the destination and outgoing evidence.
-2. **Send the selection.** Let the SDK manage [delivery](delivery.html). A receipt can arrive before the last file finishes uploading.
-3. **Retry safely.** Keep the prepared report and destination. Use resumable delivery for large files.
+2. **Run [Send checks](discovery.html#send-checks).** Combine your own rules with any published in the chosen destination’s `/.well-known/ufb.json`. All five SDKs evaluate them locally. Show who suggested each change and let the reporter edit or send anyway.
+3. **Send the selection.** Let the SDK manage [delivery](delivery.html). A receipt can arrive before the last file finishes uploading.
+4. **Retry safely.** Keep the prepared report and destination. Use resumable delivery for large files.
 
 The SDKs are alpha under [StableVer](https://github.com/brandonbloom/StableVer). SDK versions and protocol drafts are independent. Check the receiver’s advertised draft before sending.
 

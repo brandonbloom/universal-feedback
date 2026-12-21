@@ -48,7 +48,7 @@ $("discover").onclick = () =>
     selectDestination(null);
     $("lookup").textContent = "Checking site…";
     try {
-      const { delivery, tracker } = await discover($("domain").value);
+      const { delivery, tracker, sendChecks } = await discover($("domain").value);
       const options = delivery.filter((d) => d.auth === "none");
       if (!options.length) {
         $("lookup").textContent =
@@ -61,7 +61,7 @@ $("discover").onclick = () =>
       $("methods").hidden = options.length < 2;
       $("method").onchange = () => {
         const destination = options[$("method").selectedIndex];
-        selectDestination(destination);
+        selectDestination({ ...destination, sendChecks });
         $("lookup").textContent =
           "Accepts " +
           destination.accepts.join(" and ") +
@@ -497,7 +497,9 @@ async function prepare() {
 }
 
 function checkEvidence() {
-  return confirmEvidence($("message").value, files.map(({ file }) => file.type));
+  return confirmEvidence(
+    $("message").value, files.map(({ file }) => file.type), document.body, [], [], selected?.sendChecks,
+  );
 }
 
 function toggleActions(open) {

@@ -23,6 +23,8 @@ On a shared device, leave history off. The browser can store the title, note, da
 
 **Find destination** checks whether the active site accepts feedback. The lookup contacts the site without your note, title, screenshot, page path, query or cookies. You can skip it and save a bundle offline.
 
+After a successful lookup, **Save bundle** runs the site's [Send checks](discovery.html#send-checks) locally alongside the popup’s own warnings. A site might suggest a screenshot for a layout issue. **Cancel** lets you edit the draft. **Continue** saves your chosen items without sending anything to the site. A new lookup replaces the old rules, even if the lookup fails.
+
 To send, open the [web app](web-app.html), choose **Open .ufb** and select the downloaded file. Check the draft and destination, then choose **Send feedback**. Saving in the extension alone never submits a report.
 
 ### When giving feedback on the UFB docs

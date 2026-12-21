@@ -25,6 +25,23 @@ The composer shows the destination, title, note, context and attachments in the 
 
 The reporter can **Include** the passage as a plain text file named `selection.txt` or **Exclude** it. **Include all** and **Exclude all** affect suggestions only. Before sending or exporting, **Send checks** groups undecided suggestions and missing attachments in one prompt. **Cancel** returns to editing. **Continue** omits undecided suggestions. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
 
+## Add Send checks
+
+Pass local [advisory rules](discovery.html#send-checks) to the composer. The dialog labels these warnings **App**. Checks run locally against the outgoing message and attachment types, without reading files or contacting a site.
+
+```javascript
+await present({
+  sendChecks: [{
+    id: "layout-image",
+    whenContains: "layout",
+    ifMissing: "image",
+    message: "Would a screenshot help explain the layout issue?"
+  }]
+});
+```
+
+For a custom UI, import `evaluateSendChecks` from `./web/discovery.js`. After an explicit destination lookup, call `evaluateSendChecks(message, types, localChecks, site.sendChecks)`. Display the findings as plain text with their source alongside built-in warnings. Discard the destination rules when the user changes sites.
+
 ## Build a custom draft
 
 Display the destination and editable fields together. Prepare the report when the user chooses Send. Retain that prepared report for retry. Disable editing while sending to keep the visible draft in sync.

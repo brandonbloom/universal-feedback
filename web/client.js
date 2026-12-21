@@ -1,5 +1,6 @@
 /** @module client */
 import { version, routes, chunkBytes } from "./routes.js";
+import { evaluateSendChecks } from "./send-checks.js";
 
 function singleLine(value) {
   return typeof value === "string" && value.trim() &&
@@ -384,16 +385,21 @@ export function missingEvidence(message, types) {
  * @param {string[]} types Selected attachment media types.
  * @param {HTMLElement|ShadowRoot} [root] Parent for the temporary dialog.
  * @param {string[]} [pending] Labels of suggestions awaiting a decision.
+ * @param {object[]} [localChecks] Rules provided by the app.
+ * @param {object[]} [discoveredChecks] Rules from the selected destination.
  * @returns {Promise<boolean>} Whether the requested action should proceed.
  */
-export async function confirmEvidence(message, types, root = document.body, pending = []) {
+export async function confirmEvidence(
+  message, types, root = document.body, pending = [], localChecks = [], discoveredChecks = [],
+) {
   const warnings = [];
   const missing = missingEvidence(message, types);
   if (missing.length)
     warnings.push("Your message mentions " + missing.join(" and ") + " missing from this draft.");
   if (pending.length)
     warnings.push("Undecided suggestions will be left out: " + pending.join(", ") + ".");
-  if (!warnings.length) return true;
+  const findings = evaluateSendChecks(message, types, localChecks, discoveredChecks);
+  if (!warnings.length && !findings.length) return true;
   const dialog = document.createElement("dialog");
   dialog.className = "evidence-warning";
   dialog.setAttribute("aria-label", "Send checks");
@@ -403,6 +409,13 @@ export async function confirmEvidence(message, types, root = document.body, pend
   for (const warning of warnings) {
     const note = document.createElement("p");
     note.textContent = warning;
+    dialog.append(note);
+  }
+  for (const finding of findings) {
+    const note = document.createElement("p");
+    const text = document.createElement("bdi");
+    text.textContent = finding.message;
+    note.append(finding.source === "local" ? "App · " : "Destination · ", text);
     dialog.append(note);
   }
   dialog.append("Cancel to edit or continue with the draft as shown.", document.createElement("br"));
