@@ -1,3 +1,4 @@
+/** @module archive */
 // Stored ZIP32 writer for the bounded UFB profile. All member paths are derived from UUIDs.
 function record(size, values) {
   const view = new DataView(new ArrayBuffer(size));
@@ -11,6 +12,9 @@ const table = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
   return n;
 });
+/**
+ * Build a portable ZIP Blob from a reviewed draft without making a request.
+ */
 export async function archive({ manifest, parts }) {
   const utf8 = new TextEncoder(),
     bodies = [],

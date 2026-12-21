@@ -7,12 +7,13 @@ Permission to send to a household receiver does not grant permission to forward 
 - The demo has no background recording. Open Review to opt into context collectors and remove files before sending. The outline collector reads explicitly marked leaf text. Never mark sensitive elements.
 - Screen capture uses a browser permission prompt. Review captured pixels, including any other windows. The composer stops the stream after taking a single frame.
 - Binary downloads use attachment disposition and a generic media type. Display labels as text. Do not execute content.
-- The local receiver scans manifest text deterministically for a few credential patterns and email addresses. Its restricted projection includes only a message-presence flag, artifact count and fixed categories. Inspect it locally with the screen command.
+- The Go receiver screens each manifest, appended note and completed UTF-8 text or JSON attachment for credential patterns and email addresses. It stores categories and an unchecked file count alongside the submission. This scan runs after digest verification. It does not block access or notify the sender. The Python prototype checks only the manifest.
+- The [Go CLI](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
 - Raw content remains in the local store. Scanning cannot detect every secret. No external AI service is contacted. The MCP read tool returns raw submission data, so only grant access to a trusted local host.
 
 ## Excision
 
-The reference DELETE operation removes an entire submission, including comments, transfer fragments and its projection. It retains the ID, original receipt time and deletion time so a retry cannot restore the content. SQLite secure_delete is enabled. This is logical deletion in the active database. It provides no assurance for storage snapshots, previously exported files, caches or copies held by others.
+The reference DELETE operation removes an entire submission, including comments, transfer fragments and its projection. Both receivers retain the ID, original receipt time and deletion time so a retry cannot restore the content. The Python receiver enables SQLite secure_delete. The Go receiver deletes the report bucket and writes a tombstone. Freed bbolt pages may still contain old bytes. This is logical deletion in the active database. It provides no assurance for storage snapshots, previously exported files, caches or copies held by others.
 
 An operator restoring backups would need an independent excision log to reapply deletions before reopening access. Targeted artifact removal, replacement after masking, downstream acknowledgments and restore handling remain design work.
 
@@ -21,3 +22,19 @@ An operator restoring backups would need an independent excision log to reapply 
 A standard integration should show a short inventory with expandable previews and highlight sensitive items. Remember **this time**, **always** and **never** per trusted user, device, data category and destination. A guest starts with fresh choices. A managed integration can preapprove narrowly defined diagnostic profiles. System-level capture on an unfamiliar site starts from explicit selection.
 
 Before production deployment add authenticated principals, separate reporter and operator scopes, origin validation for the target deployment, upload quotas, retention rules, protected storage, preview isolation and audit controls. Keep raw evidence away from external automation by default. The local receiver is unsuitable for a public endpoint.
+
+## Roadmap for scrubbing and notification
+
+Privacy checks must cover the actual payload, including message text, notes, log contents, screenshot pixels, video, audio and embedded metadata. Checking filenames and manifest fields alone leaves the evidence unchecked. Track coverage separately for each attachment and each derived copy.
+
+The prototype flags some patterns. The following processing stages are proposals.
+
+1. **Before export or upload**, let the reporter run checks offline and preview replacements. For example, remove a username from a playback log before bundling it. Compute file sizes and digests from the scrubbed bytes. Receiver checks alone cannot keep the original private from the receiver.
+2. **At intake**, hold new evidence for background processing before allowing access or forwarding. Apply the same policy to late uploads and addenda. Identify unsupported formats and failed scans explicitly so an unchecked file stays out of automatic forwarding.
+3. **After disclosure**, notify the reporter privately through an authenticated receipt view or an optional return channel. Name the affected file, category of data, who received it if known, what was removed and which copies remain unconfirmed. Omit the sensitive value. Distinguish prevention from a confirmed leak. A write-only submission without a return channel cannot promise notification.
+
+### Optional identifier matching
+
+A reporter might supply exact identifiers for local matching, choose whole-word boundaries or use bounded regular expressions. For example, matching `sam` should leave `sample` intact. Define case, Unicode and punctuation rules so both sides agree on what counts as a match.
+
+Explore a receiver capability that accepts a separate, short-lived set of identifier hashes. The receiver would extract candidate tokens and compare their hashes using the same normalization rules. This only works for predictable token boundaries. Common names and short IDs are easy to guess, so treat hashes as sensitive and keep them out of portable bundles, logs and notifications. If the receiver lacks this capability, offer local scrubbing or omission before sending.

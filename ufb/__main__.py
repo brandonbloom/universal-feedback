@@ -46,7 +46,7 @@ elif a.action == "pack":
 elif a.action == "screen":
     from .privacy import machine_view
 
-    print(json.dumps(machine_view(unpack(a.path)[0])))
+    print(json.dumps(machine_view(*unpack(a.path))))
 elif a.action == "inspect":
     print(unpack(a.path)[0].model_dump_json(indent=2, exclude_none=True))
 else:

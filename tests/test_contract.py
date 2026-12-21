@@ -68,7 +68,10 @@ class Contract(TestCase):
             parser = Links()
             parser.feed(page.read_text())
             for url in parser.links:
-                self.assertTrue((page.parent / url).is_file(), (page, url))
+                target = page.parent / url
+                if url.endswith("/"):
+                    target /= "index.html"
+                self.assertTrue(target.is_file(), (page, url))
 
     def test_review_materials(self):
         site = Path("dist")

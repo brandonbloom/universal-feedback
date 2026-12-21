@@ -1,10 +1,21 @@
 {
   "name": "@fulbloom/ufb",
   "version": "0.1.0",
-  "description": "Universal Feedback · alpha web SDK",
+  "description": "Universal Feedback Bus · alpha web SDK",
   "type": "module",
-  "exports": {".":"./client.js","./embed":"./embed.js","./collect":"./collect.js","./archive":"./archive.js"},
-  "files":["*.js"],
+  "exports": {
+    ".": "./client.js",
+    "./embed": "./embed.js",
+    "./collect": "./collect.js",
+    "./privacy": "./privacy.js",
+    "./archive": "./archive.js"
+  },
+  "files": [
+    "*.js"
+  ],
   "private": true,
-  "sideEffects": false
+  "sideEffects": false,
+  "devDependencies": {
+    "jsdoc": "^4.0.5"
+  }
 }

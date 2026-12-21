@@ -1,0 +1,72 @@
+"""Generate local SDK references using the installed language toolchains."""
+
+from html import escape
+from pathlib import Path
+from subprocess import check_output, run
+
+out = Path("dist/api")
+out.mkdir(exist_ok=True, parents=True)
+for package, name in [(".", "go"), ("./receiver", "receiver")]:
+    package_name = "ufb" if name == "go" else "receiver"
+    docs = check_output(["go", "doc", "-all", package], text=True)
+    (out / f"{name}.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>UFB · Go {name}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/style.css"></head>
+<body><main class="wrap copy"><a href="/go.html">← Go SDK</a>
+<h1>Go · {package_name}</h1><pre>{escape(docs)}</pre></main></body></html>""")
+
+run(
+    [
+        "web/node_modules/.bin/jsdoc",
+        "-d",
+        str(out / "web"),
+        "web/client.js",
+        "web/collect.js",
+        "web/privacy.js",
+        "web/embed.js",
+        "web/archive.js",
+    ],
+    check=True,
+)
+run(
+    [
+        "swift",
+        "package",
+        "--package-path",
+        "swift",
+        "dump-symbol-graph",
+        "--minimum-access-level",
+        "public",
+    ],
+    check=True,
+)
+run(
+    [
+        "xcrun",
+        "docc",
+        "convert",
+        "swift/Sources/UFB/UFB.docc",
+        "--additional-symbol-graph-dir",
+        "swift/.build/out/symbolgraph",
+        "--hosting-base-path",
+        "api/swift",
+        "--transform-for-static-hosting",
+        "--output-path",
+        str(out / "swift"),
+    ],
+    check=True,
+)
+
+# DocC emits an inline base URL. Keep both receivers' script policies intact.
+swift = out / "swift"
+bootstrap = 'var baseUrl = "/api/swift/"'
+(swift / "base.js").write_text(bootstrap)
+for page in swift.rglob("index.html"):
+    html = page.read_text()
+    page.write_text(
+        html.replace(
+            f"<script>{bootstrap}</script>",
+            '<script src="/api/swift/base.js"></script>',
+        )
+    )

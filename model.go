@@ -1,0 +1,201 @@
+// Package ufb builds, reads and delivers portable Universal Feedback Bundles.
+// Compose and inspect a draft locally before choosing a receiver.
+package ufb
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+)
+
+// Protocol limits are independent of the SDK version.
+const (
+	Version     = "2026.12.20"
+	ChunkSize   = 1 << 20
+	MaxBytes    = 128 * ChunkSize
+	MaxManifest = 128 << 10
+	MaxFiles    = 16
+)
+
+// Manifest describes a report independently of transfer state.
+type Manifest struct {
+	Version   string     `json:"ufb"`
+	ID        uuid.UUID  `json:"id"`
+	Message   string     `json:"message,omitempty"`
+	App       string     `json:"app,omitempty"`
+	Component string     `json:"component,omitempty"`
+	TraceID   string     `json:"traceId,omitempty"`
+	Artifacts []Artifact `json:"artifacts"`
+}
+
+// Artifact describes one immutable payload. Name is only a display label.
+type Artifact struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	MediaType string    `json:"mediaType"`
+	Size      int64     `json:"size"`
+	SHA256    string    `json:"sha256"`
+	Profile   string    `json:"profile"`
+	Source    string    `json:"source,omitempty"`
+}
+
+// Path returns the portable archive path.
+func (a Artifact) Path() string { return "artifacts/" + a.ID.String() }
+
+// Receipt acknowledges a manifest even when uploads remain pending.
+type Receipt struct {
+	ID       uuid.UUID `json:"id"`
+	Received string    `json:"received"`
+}
+
+// Transfer records the next expected byte offset.
+type Transfer struct {
+	ID       uuid.UUID `json:"id"`
+	Offset   int64     `json:"offset"`
+	Complete bool      `json:"complete"`
+}
+
+// Note is a retryable follow-up message.
+type Note struct {
+	ID      uuid.UUID `json:"id"`
+	Message string    `json:"message"`
+}
+
+// Submission is the receiver's view of a report.
+type Submission struct {
+	Receipt
+	Manifest  Manifest   `json:"manifest"`
+	Transfers []Transfer `json:"transfers"`
+	Notes     []Note     `json:"notes"`
+}
+
+var (
+	media  = regexp.MustCompile(`^[a-z0-9.+-]+/[a-z0-9.+-]+$`)
+	digest = regexp.MustCompile(`^[a-f0-9]{64}$`)
+	trace  = regexp.MustCompile(`^[a-f0-9]{32}$`)
+)
+
+func valid(s string, limit int) bool {
+	return utf8.ValidString(s) && strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= limit
+}
+
+// Validate checks the draft limits and inventory without reading the evidence.
+func (m Manifest) Validate() error {
+	if m.Version != Version || m.ID == uuid.Nil || len(m.Artifacts) > MaxFiles {
+		return errors.New("invalid draft, ID or file count")
+	}
+	if (m.Message != "" || len(m.Artifacts) == 0) && !valid(m.Message, 16384) {
+		return errors.New("expected a message or evidence")
+	}
+	if (m.App != "" && !valid(m.App, 128)) || (m.Component != "" && !valid(m.Component, 128)) || (m.TraceID != "" && !trace.MatchString(m.TraceID)) {
+		return errors.New("invalid context")
+	}
+	seen := map[uuid.UUID]bool{}
+	var total int64
+	for _, a := range m.Artifacts {
+		if a.ID == uuid.Nil || seen[a.ID] || !valid(a.Name, 128) || !valid(a.Profile, 128) || (a.Source != "" && !valid(a.Source, 128)) || !media.MatchString(a.MediaType) || len(a.MediaType) > 128 || !digest.MatchString(a.SHA256) || a.Size <= 0 || a.Size > MaxBytes-total {
+			return fmt.Errorf("invalid artifact %s", a.ID)
+		}
+		total += a.Size
+		seen[a.ID] = true
+	}
+	return nil
+}
+
+// Reject ambiguous keys before decoding into structs, whose JSON matching
+// would otherwise accept case variants and overwrite duplicates.
+func fields(data []byte, allowed ...string) (map[string]json.RawMessage, error) {
+	d := json.NewDecoder(bytes.NewReader(data))
+	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
+		return nil, errors.New("expected object")
+	}
+	result := map[string]json.RawMessage{}
+	for d.More() {
+		k, err := d.Token()
+		if err != nil {
+			return nil, err
+		}
+		name, ok := k.(string)
+		if !ok || result[name] != nil {
+			return nil, errors.New("invalid or duplicate key")
+		}
+		known := false
+		for _, field := range allowed {
+			if field == name {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return nil, errors.New("unknown field")
+		}
+		var raw json.RawMessage
+		if err := d.Decode(&raw); err != nil {
+			return nil, err
+		}
+		if string(raw) == `""` {
+			return nil, errors.New("empty string")
+		}
+		result[name] = raw
+	}
+	if _, err := d.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, errors.New("trailing data")
+	}
+	return result, nil
+}
+
+// ParseManifest validates and normalizes a JSON declaration.
+func ParseManifest(data []byte) (Manifest, error) {
+	var m Manifest
+	if len(data) > MaxManifest || !utf8.Valid(data) {
+		return m, errors.New("invalid manifest encoding or size")
+	}
+	obj, err := fields(data, "ufb", "id", "message", "app", "component", "traceId", "artifacts")
+	if err != nil {
+		return m, err
+	}
+	if err = json.Unmarshal(data, &m); err != nil {
+		return m, err
+	}
+	var records []json.RawMessage
+	if raw := obj["artifacts"]; raw != nil {
+		if err = json.Unmarshal(raw, &records); err != nil || records == nil {
+			return m, errors.New("expected artifacts array")
+		}
+	}
+	if m.Artifacts == nil {
+		m.Artifacts = []Artifact{}
+	}
+	for i, raw := range records {
+		f, err := fields(raw, "id", "name", "size", "mediaType", "sha256", "profile", "source")
+		if err != nil {
+			return m, err
+		}
+		if f["profile"] == nil {
+			m.Artifacts[i].Profile = "file"
+		}
+	}
+	return m, m.Validate()
+}
+
+// ParseNote validates a follow-up before appending it.
+func ParseNote(data []byte) (Note, error) {
+	var n Note
+	if _, err := fields(data, "id", "message"); err != nil {
+		return n, err
+	}
+	if !utf8.Valid(data) || json.Unmarshal(data, &n) != nil || n.ID == uuid.Nil || !valid(n.Message, 16384) {
+		return n, errors.New("invalid note")
+	}
+	return n, nil
+}

@@ -1,4 +1,4 @@
-# UFB Delivery Protocol
+# UFB Protocol
 
 The [OpenAPI 3.1 contract](spec/openapi.json) describes the reference receiver. The base interaction is one POST. A receiver MUST accept a valid text-only submission without requiring any subsequent action. A receiver lacking evidence support should reject unfulfillable declarations before issuing a receipt.
 
@@ -27,3 +27,7 @@ GET /ufb returns the draft, byte limits and feature names. The following paths a
 4. A final digest mismatch clears that artifact's chunks and returns 422. Recheck the source before retrying. A partial download returns 409.
 
 This profile currently requires materialized evidence before the first POST. Declaring a recording still being produced, tus negotiation, expiring abandoned transfers and background delivery after browser shutdown are open questions.
+
+<h2 id="api">API reference</h2>
+
+Expand an operation for request parameters, body formats and responses generated from the [OpenAPI document](spec/openapi.json).

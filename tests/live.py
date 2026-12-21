@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 
 import httpx
+import json
+import jsonschema
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright
@@ -58,6 +60,42 @@ def web(base, tmp):
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= innerWidth"
                 ), (doc, width)
+        for width in (1280, 390, 320):
+            page.set_viewport_size({"width": width, "height": 760})
+            page.goto(base + "/macos.html")
+            toggle = page.get_by_role("button", name="Docs", exact=True)
+            assert page.locator(".brand").bounding_box()["y"] < toggle.bounding_box()["y"] + 10
+            assert page.locator("header").bounding_box()["height"] < 80
+            toggle.press("Enter")
+            menu = page.locator("#docs-menu")
+            assert menu.is_visible()
+            assert menu.locator(".topic").count() == 4
+            assert menu.locator("[aria-current]").inner_text() == "macOS app"
+            assert menu.evaluate("e => e.scrollWidth <= e.clientWidth")
+            page.keyboard.press("Escape")
+            assert not menu.is_visible()
+            toggle.click()
+            menu.get_by_role("link", name="Go SDK").click()
+            page.wait_for_url(base + "/go.html")
+            if width > 830:
+                assert page.locator(".sidebar [aria-current]").inner_text() == "Go SDK"
+        page.set_viewport_size({"width": 390, "height": 900})
+        for guide, title, text in [
+            ("swift", "DocC", "Prepare feedback in a Swift app"),
+            ("web", "JSDoc", "client"),
+            ("go", "Go documentation", "func OpenBundle"),
+        ]:
+            page.goto(base + "/" + guide + ".html")
+            link = page.get_by_role("link", name=title + " →")
+            if link.count():
+                link.click()
+                page.get_by_text(text).first.wait_for()
+        page.goto(base + "/delivery.html")
+        page.locator("summary").filter(
+            has_text="POST /ufb/submissions · Submit"
+        ).click()
+        page.get_by_role("link", name="Manifest", exact=True).first.click()
+        assert page.url.endswith("#schema-Manifest")
         page.goto(base + "/registry.html")
         page.get_by_role("searchbox").fill("Swift")
         assert page.locator("article:visible").count() == 1
@@ -82,8 +120,14 @@ def web(base, tmp):
         path = tmp / "web.ufb"
         event.value.save_as(path)
         m, parts = unpack(path)
+        subprocess.run(["bin/ufb", "verify", path], check=True)
         assert len(parts) == 3 and all(
             b"private sample" not in part for part in parts.values()
+        )
+        outline = next(a for a in m.artifacts if a.profile == "page-outline")
+        jsonschema.validate(
+            json.loads(parts[outline.id]),
+            json.loads(Path("spec/page-outline.schema.json").read_text()),
         )
         client = Client(base)
 
@@ -99,6 +143,9 @@ def web(base, tmp):
         page.locator("article").first.get_by_label("Add a note").fill("Another thought")
         page.locator("article").first.get_by_text("Append").click()
         page.get_by_text("Another thought").wait_for()
+        subprocess.run(
+            ["bin/ufb", "send", path], env=dict(os.environ, UFB_URL=base), check=True
+        )
         assert len(client.request("history")) == 3
         assert all(
             t["complete"] for r in client.request("history") for t in r["transfers"]
@@ -110,14 +157,16 @@ def web(base, tmp):
         )
 
 
-def run(tmp):
+def run(tmp, use_go=False):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
     env = dict(os.environ, UFB_DB=str(tmp / "test.db"), UFB_TEST_URL=base)
     proc = subprocess.Popen(
-        [
+        ["bin/ufb", "serve", "-port", str(port), "-db", str(tmp / "go.db")]
+        if use_go
+        else [
             sys.executable,
             "-m",
             "uvicorn",
@@ -147,6 +196,18 @@ def run(tmp):
             i["manifest"]["app"] == "Swift" for i in Client(base).request("history")
         )
         web(base, tmp)
+        # Go export -> Python unpack -> Go send -> Python read on each receiver.
+        bundle = tmp / ("go.ufb" if use_go else "python.ufb")
+        subprocess.run(
+            ["bin/ufb", "pack", "-message", "File from Go", "-system", str(bundle)],
+            check=True,
+        )
+        manifest, parts = unpack(bundle)
+        assert len(parts) == 1
+        subprocess.run(
+            ["bin/ufb", "send", str(bundle)], env=dict(env, UFB_URL=base), check=True
+        )
+        assert Client(base).read(manifest.id).transfers[0].complete
     finally:
         proc.terminate()
         proc.wait(timeout=10)
@@ -155,3 +216,4 @@ def run(tmp):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as root:
         run(Path(root))
+        run(Path(root), use_go=True)

@@ -5,6 +5,7 @@ export const version = "2026.12.20", chunkBytes = 1048576, routes = {
   "history": "/ufb/submissions",
   "read": "/ufb/submissions/{id}",
   "excise": "/ufb/submissions/{id}",
+  "privacy": "/ufb/submissions/{id}/privacy",
   "addNote": "/ufb/submissions/{id}/notes",
   "upload": "/ufb/submissions/{id}/artifacts/{part}",
   "download": "/ufb/submissions/{id}/artifacts/{part}"

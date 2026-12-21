@@ -25,7 +25,10 @@ export function openComposer({
   <form><fieldset><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
   <div class="line"><button type="button" id="pick">+ Attach</button><input type="file" multiple hidden>
   <button type="button" id="capture">Screenshot</button></div>
-  <details><summary></summary><p id="where"></p><div id="items"></div><div id="extra" class="line"></div></details>
+  <details><summary></summary><p id="where"></p><div id="items"></div><div id="extra" class="line"></div>
+  <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
+  <button type="button" id="scrub">Scrub locally</button></div>
+  <small>Replaces whole, case-sensitive matches in the note, filenames and text files. Clears app context. Check the result before sharing.</small></details>
   <div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
   <button class="send">Send</button></div></fieldset></form>
   <output role="status"></output><div class="line end"><button class="plain" id="close">Cancel</button><button id="retry" hidden>Retry delivery</button></div>
@@ -130,6 +133,29 @@ export function openComposer({
     };
     $("#extra").append(button);
   }
+  $("#scrub").onclick = async () => {
+    if (busy || frozen) return;
+    busy = true;
+    $("fieldset").disabled = true;
+    try {
+      const { scrub } = await import("./privacy.js");
+      const result = await scrub(
+        { message: $("textarea").value, files },
+        $("#identifier").value,
+      );
+      $("textarea").value = result.message;
+      $("#identifier").value = "";
+      files.splice(0, files.length, ...result.files);
+      includeApp = false;
+      render();
+      status.textContent = result.count + " matches replaced locally. App context removed.";
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      busy = false;
+      $("fieldset").disabled = false;
+    }
+  };
   $("#pick").onclick = () => $("input").click();
   $("input").onchange = (e) => {
     for (const file of e.target.files) add({ file });

@@ -10,8 +10,8 @@ The numbers count targets for each source. A submission belongs to one receiver.
 
 | Term | Responsibility |
 |---|---|
-| Reporter | Person or agent contributing feedback. Identity is optional in the format. |
-| Producer | Builds a bundle. Can be an app, extension, command or agent. |
+| Reporter | Person or software contributing feedback. Identity is optional in the format. |
+| Producer | Builds a bundle. Can be an app, extension, command or background service. |
 | Composer | Lets a reporter draft, review and send. |
 | Collector | Provides evidence on request, such as a snapshot or log. |
 | Sender | Delivers a reviewed bundle and handles retries. |

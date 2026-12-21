@@ -1,18 +1,14 @@
-# Feedback is a gift
+# Design goals
 
-A viewer notices the picture freeze. They press one button on the remote, say “it froze again,” send, and go back to watching. The player knows the playback position. A server may know which request failed. The person on the couch should never have to know either.
+These goals extend beyond the prototype. See the [design review](review.html) for tested behavior and open questions.
 
-That is the experience Universal Feedback aims to make ordinary. This page describes **design goals**. See [what actually works](review.html) before choosing an implementation.
+## Keep submission simple
 
-## A small promise
-
-Accept observations anywhere people can make them. A compliment, an idea, a complaint, a screenshot without a caption and an agent's account of a failed task all belong. Make giving feedback cheap enough that someone will do it for a small annoyance. Make adoption inexpensive enough that even a personal project can afford it.
-
-A submission tells someone upstream. A receipt means it arrived. There may never be a response. Keep **delivery**, **optional conversation** and **downstream work** separate. A receiver can feed a high-volume queue. An operator might link five submissions to one bug, split one into three tasks, answer a question or take no action. None of that requires the sender to choose a queue, create an account with a vendor, or open a support case.
+Accept a single image, a suggestion or an automated error report without requiring a category. A receiver can route several reports to one bug, split one into several tasks or take no action. Reporters should be able to submit without an account in the team's issue tracker.
 
 ## Make the bundle useful by itself
 
-A **Universal Feedback Bundle** is the unit of interchange. A person should be able to save, inspect and hand one to another person offline. An agent should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A receiver may expose a write-only inlet. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
+A **Universal Feedback Bundle** is the unit of interchange. A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A receiver may expose a write-only inlet. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
 
 **Interoperability test.** Give two teams only the specification and fixtures. Can one build a producer for an unfamiliar platform and the other a viewer and receiver? Can a developer switch receivers by changing a destination and still convey the same note, screenshot and diagnostic evidence? Test this before calling the draft portable across vendors.
 
@@ -26,7 +22,7 @@ These are adoption choices, not required steps or wire versions. Each should wor
 | 1 · Drop-in | Choose Send feedback from a menu, shortcut or button. | A tiny entry point and a configured destination. Load the composer only when invoked. |
 | 2 · Contextual | Report a problem with this card, page or player. | Optional app, component, view, object reference and diagnostic collectors. |
 | 3 · Error-aware | Report from an error state or accept a quiet invitation after a crash. | A sanitized exception, request or trace hint. A backend can contribute its own report. |
-| 4 · Custom | Dictate from a remote, use a native workflow, script a command or ask an agent. | A custom producer using the same format and delivery contract. No standard UI dependency. |
+| 4 · Custom | Dictate from a remote, use a native workflow, script a command or use an MCP client. | A custom producer using the same format and delivery contract. No standard UI dependency. |
 
 Expose one coherent developer experience per ecosystem. Keep collectors, composer, packaging, transport and storage independently replaceable. A custom sender should never need to load a UI. A browser cannot reconstruct logs from before the SDK loaded. Use an existing buffer or an optional bounded recorder. Avoid a hidden always-on cost for everyone.
 
@@ -55,4 +51,4 @@ Offer **This time**, **Always** and **Never** for individual sensitive items, sc
 
 ## The website is part of the product
 
-A developer should find a compatible SDK by stack or by capability, see the installation cost and data it touches, and get to a working example quickly. An agent should find the same information in a machine-readable catalog. Publish the vocabulary, [entity model](model.html), examples, contracts, implementation lessons and compatibility evidence alongside the [registry](registry.html). Keep the specification usable independently of the reference runtime, framework, cloud provider or programming language.
+A developer should find a compatible SDK by stack or by capability, see the installation cost and data it touches, and get to a working example quickly. Software should find the same information in a machine-readable catalog. Publish the vocabulary, [entity model](model.html), examples, contracts, implementation lessons and compatibility evidence alongside the [registry](registry.html). Keep the specification usable independently of the reference runtime, framework, cloud provider or programming language.

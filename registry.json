@@ -6,7 +6,7 @@
     "entry": "web/client.js",
     "use": "Compose a manifest with reviewed files, submit, resume, query and append.",
     "data": "Caller-supplied fields and files",
-    "guide": "start"
+    "guide": "web"
   },
   {
     "name": "Web composer",
@@ -33,16 +33,25 @@
     "entry": "swift",
     "use": "Compose, transmit and track reports with injectable transport.",
     "data": "Caller-supplied fields and files",
-    "guide": "clients"
+    "guide": "swift"
+  },
+  {
+    "name": "Go SDK",
+    "kind": "SDK",
+    "stack": "Go",
+    "entry": "archive.go",
+    "use": "Build and verify archives, open payloads through fs.FS and deliver reports.",
+    "data": "Local bundles and reviewed files",
+    "guide": "go"
   },
   {
     "name": "UFB command line",
     "kind": "Producer",
-    "stack": "Python \u00b7 CLI",
-    "entry": "ufb/__main__.py",
+    "stack": "Go \u00b7 CLI",
+    "entry": "cmd/ufb/main.go",
     "use": "Create, validate, screen and send portable bundles.",
     "data": "Arguments and explicitly selected local files",
-    "guide": "start"
+    "guide": "cli"
   },
   {
     "name": "MCP server",
@@ -54,7 +63,16 @@
     "guide": "clients"
   },
   {
-    "name": "Reference receiver",
+    "name": "Go reference receiver",
+    "kind": "Receiver",
+    "stack": "Go · HTTP · bbolt",
+    "entry": "receiver/receiver.go",
+    "use": "Accept, screen and persist reports in a local inbox.",
+    "data": "Full submitted contents",
+    "guide": "go"
+  },
+  {
+    "name": "Python receiver",
     "kind": "Receiver",
     "stack": "Python \u00b7 HTTP",
     "entry": "ufb/server.py",
@@ -78,6 +96,6 @@
     "entry": "extension",
     "use": "Export a bundle from a tab without modifying the site.",
     "data": "Note and optional visible-tab screenshot",
-    "guide": "clients"
+    "guide": "extension"
   }
 ]

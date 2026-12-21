@@ -9,3 +9,5 @@ node_modules/
 dist/
 extension-build/
 .ruff_cache/
+
+bin/

@@ -13,7 +13,7 @@ class Draft(Record):
 
 
 def tools(receiver):
-    server = FastMCP("Universal Feedback")
+    server = FastMCP("Universal Feedback Bus")
     client = Client(receiver)
     drafts = {}
 

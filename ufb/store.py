@@ -8,7 +8,8 @@ from hashlib import sha256
 from typing import Protocol
 
 from .model import Artifact, Manifest, Note, Progress, Receipt, Submission
-from .privacy import machine_view
+from .privacy import check_file, findings, machine_view
+from .model import PrivacyCheck
 
 
 class Missing(Exception):
@@ -34,6 +35,7 @@ class Store(Protocol):
     def append(self, key: str, note: Note) -> Note: ...
     def upload(self, key: str, part: str, offset: int, data: bytes) -> Progress: ...
     def download(self, key: str, part: str) -> tuple[Artifact, bytes]: ...
+    def privacy(self, key: str) -> list[PrivacyCheck]: ...
     def excise(self, key: str) -> None: ...
 
 
@@ -131,6 +133,19 @@ class SQLiteStore:
                     (limit,),
                 )
             ]
+
+    def privacy(self, key):
+        with self.db() as db:
+            report = self._view(db, key)
+            checks = machine_view(report.manifest)["checks"]
+            for i, (artifact, transfer) in enumerate(zip(report.manifest.artifacts, report.transfers), 1):
+                if transfer.complete:
+                    data = b"".join(self._chunks(db, key, str(artifact.id)))
+                    checks[i] = check_file(i, artifact, data)
+            for i, note in enumerate(report.notes, 1):
+                checks.append(PrivacyCheck(location="note", index=i, status="screened",
+                                           flags=findings(note.message)))
+            return [PrivacyCheck.model_validate(check) for check in checks]
 
     def append(self, key, note):
         with self.db(True) as db:

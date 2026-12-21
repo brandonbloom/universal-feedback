@@ -54,6 +54,7 @@ async function history() {
   target.textContent = "Loading…";
   try {
     const reports = await client.history();
+    const features = await client.capabilities().then(c => c.features).catch(() => []);
     target.replaceChildren();
     if (!reports.length)
       target.textContent = "Your first submission will appear here.";
@@ -106,6 +107,52 @@ async function history() {
           put("p", "Could not save note.");
         }
       };
+      if (features.includes("privacy-review")) {
+        const review = put("button", "Check privacy");
+        review.className = "secondary";
+        const notice = put("div", "");
+        notice.setAttribute("role", "status");
+        review.onclick = async () => {
+          review.disabled = true;
+          notice.textContent = "Checking the receiver’s copy…";
+          try {
+            const checks = await client.privacy(id);
+            notice.replaceChildren();
+            for (const check of checks) {
+              const item = document.createElement("p");
+              const location = check.location === "manifest" ? "Report details"
+                : (check.location === "note" ? "Note " : "Attachment ") + check.index;
+              const result = check.status === "pending" ? "Upload pending"
+                : check.status === "unchecked" ? "Needs manual review"
+                : check.flags.length ? "Possible " + check.flags.join(", ")
+                : "No pattern matches";
+              item.textContent = location + " · " + result;
+              notice.append(item);
+            }
+            notice.append("The original is still stored. These checks can miss sensitive data.");
+            if (features.includes("excision")) {
+              const erase = document.createElement("button");
+              erase.textContent = "Remove entire submission";
+              erase.onclick = async () => {
+                if (!confirm("Delete this report, all attachments and notes from the local inbox? This cannot be undone.")) return;
+                erase.disabled = true;
+                try {
+                  await client.excise(id);
+                  card.textContent = "Removed from the local inbox. Copies elsewhere are unaffected.";
+                } catch {
+                  erase.disabled = false;
+                  notice.append(" Removal could not be confirmed.");
+                }
+              };
+              notice.append(document.createElement("br"), erase);
+            }
+          } catch {
+            notice.textContent = "Privacy checks unavailable. Review the original files.";
+          } finally {
+            review.disabled = false;
+          }
+        };
+      }
       target.append(card);
     }
   } catch {

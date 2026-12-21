@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "UFB Delivery Protocol · unstable",
+    "title": "UFB Protocol · unstable",
     "version": "2026.12.20"
   },
   "paths": {
@@ -194,6 +194,56 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/submissions/{id}/privacy": {
+      "get": {
+        "summary": "Privacy",
+        "description": "Return category-only checks. Attachment and note positions start at one.",
+        "operationId": "privacy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrivacyCheck"
+                  },
+                  "title": "Response Privacy"
+                }
+              }
+            }
           },
           "404": {
             "description": "Unknown ID"
@@ -494,7 +544,8 @@
               "history",
               "offset-upload",
               "notes",
-              "excision"
+              "excision",
+              "privacy-review"
             ]
           }
         },
@@ -629,6 +680,54 @@
           "message"
         ],
         "title": "Note"
+      },
+      "PrivacyCheck": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "manifest",
+              "attachment",
+              "note"
+            ],
+            "title": "Location"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "unchecked",
+              "screened"
+            ],
+            "title": "Status"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "status"
+        ],
+        "title": "PrivacyCheck"
       },
       "Progress": {
         "properties": {

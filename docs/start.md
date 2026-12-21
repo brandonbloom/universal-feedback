@@ -1,10 +1,11 @@
-# Get started
+# Introduction
 
-Read the [vision](vision.html) for the intended experience and the [design review](review.html) for current limitations.
+Universal Feedback Bus (UFB) gives apps a common way to package and deliver feedback. A TV app, a website and a command-line tool can all send reports to the same receiver.
 
-Someone noticing a small problem has already done useful work. Let them send one sentence or one screenshot. The receiving team can work out where it belongs.
+For example, a viewer says “it froze again” into the remote. The player can attach the playback position and a short log. The viewer can send the report without knowing which component failed.
 
-UFB stands for both Universal Feedback and Universal Feedback Bundle. The specification covers the bundle format and the UFB Delivery Protocol. A reporter can save a bundle without connecting to anyone. A receiver can accept it without opening a ticket. If both sides support follow-up, the reporter can add a note later.
+- A [Universal Feedback Bundle](bundle.html) keeps the message and evidence together in a portable `.ufb` file. You can save and inspect it offline.
+- The [UFB Protocol](delivery.html) lets a receiver accept a report while large attachments are still uploading. A receipt confirms delivery. The receiving team decides whether to open a ticket.
 
 ## Try it in two minutes
 
@@ -14,31 +15,30 @@ The demo is for a trusted local user. Anyone with access to this receiver can re
 
 ## Run the source checkout
 
-Use Python 3.12 and Graphviz with the dot executable on your path. From the repository root on macOS or Linux, run
+Use Go 1.25.4+, Python 3.12 and Graphviz with the dot executable on your path. From the repository root on macOS or Linux, run
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-python build.py
-python -m ufb serve
+make serve
 ```
 
-Visit [the local site](http://127.0.0.1:8787/). The server writes feedback.db in the working directory. Set UFB_DB to choose another SQLite file. Once dependencies are installed, the site and receiver work without internet access.
+Visit [the local site](http://127.0.0.1:8787/). The Go receiver writes inbox.db in the working directory. Use the Python prototype separately with `python -m ufb serve` and its own SQLite feedback.db. Once dependencies are installed, the site and receiver work without internet access.
 
 ## From the command line
 
-In a second activated shell, create and review a bundle before sending it. Add repeated --file options to pack attachments.
+In a second activated shell, create and review a bundle before sending it. Append file paths to the [pack command](cli.html) to include attachments.
 
 ```sh
-python -m ufb pack example.ufb --message 'Please add sorting'
-python -m ufb inspect example.ufb
-python -m ufb screen example.ufb
-python -m ufb send example.ufb
-python -m ufb history
+bin/ufb pack -message 'Please add sorting' example.ufb
+bin/ufb inspect example.ufb
+bin/ufb screen example.ufb
+bin/ufb send example.ufb
+bin/ufb history
 ```
 
-Sending the same file again resumes a partial upload. Use `python -m ufb read ID` or `python -m ufb note ID 'More detail'`. To switch receivers, set UFB_URL to a trusted origin. Use HTTPS beyond loopback.
+Sending the same file again resumes a partial upload. Use `bin/ufb read ID` or `bin/ufb note ID 'More detail'`. To switch receivers, set UFB_URL to a trusted origin. Use HTTPS beyond loopback.
 
 ## From a web app
 
@@ -51,4 +51,6 @@ document.querySelector('#feedback').onclick = () =>
   present({ app: 'Little List', component: 'Tasks' });
 ```
 
-A component is an optional suggestion. Clearing app context removes both fields. See the [integration guide](clients.html) for a custom UI, Swift and agent tools.
+A component is an optional suggestion. Clearing app context removes both fields. See the [integration guide](clients.html) for a custom UI, Swift and MCP tools.
+
+See [design goals](vision.html) for proposed features and [design review](review.html) for implementation limits.

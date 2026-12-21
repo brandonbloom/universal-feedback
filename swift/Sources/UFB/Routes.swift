@@ -7,6 +7,7 @@ public enum Wire {
     static let history = "/ufb/submissions"
     static let read = "/ufb/submissions/{id}"
     static let excise = "/ufb/submissions/{id}"
+    static let privacy = "/ufb/submissions/{id}/privacy"
     static let addNote = "/ufb/submissions/{id}/notes"
     static let upload = "/ufb/submissions/{id}/artifacts/{part}"
     static let download = "/ufb/submissions/{id}/artifacts/{part}"

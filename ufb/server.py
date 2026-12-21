@@ -16,6 +16,7 @@ from .model import (
     Capabilities,
     Manifest,
     Note,
+    PrivacyCheck,
     Progress,
     Receipt,
     Submission,
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def create(store: Store):
     app = FastAPI(
-        title="UFB Delivery Protocol · unstable",
+        title="UFB Protocol · unstable",
         version=VERSION,
         docs_url=None,
         redoc_url=None,
@@ -90,6 +91,11 @@ def create(store: Store):
     @app.get("/ufb/submissions/{id}", operation_id="read")
     def read(id: UUID) -> Submission:
         return store.read(str(id))
+
+    @app.get("/ufb/submissions/{id}/privacy", operation_id="privacy")
+    def privacy(id: UUID) -> list[PrivacyCheck]:
+        """Return category-only checks. Attachment and note positions start at one."""
+        return store.privacy(str(id))
 
     @app.post("/ufb/submissions/{id}/notes", operation_id="addNote")
     def add_note(id: UUID, note: Note) -> Note:

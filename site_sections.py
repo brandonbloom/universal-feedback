@@ -1,0 +1,32 @@
+"""Documentation groups and reading order for the site and offline handbook."""
+
+groups = {
+    "Overview": {
+        "start": "Introduction",
+        "vision": "Design goals",
+        "model": "Terms & model",
+        "prior": "Prior art",
+    },
+    "Specification": {
+        "bundle": "Bundle format",
+        "delivery": "UFB Protocol",
+        "privacy": "Privacy",
+    },
+    "SDKs & tools": {
+        "clients": "Compare SDKs",
+        "web": "Web SDK",
+        "go": "Go SDK",
+        "swift": "Swift SDK",
+        "cli": "Command line",
+    },
+    "Apps": {
+        "web-app": "Web app",
+        "ios": "iOS app",
+        "macos": "macOS app",
+        "extension": "Browser extension",
+    },
+}
+
+destinations = {"registry": "Registry", "review": "Design review"}
+sections = {slug: title for pages in groups.values() for slug, title in pages.items()}
+sections.update(destinations)

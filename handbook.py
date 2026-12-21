@@ -4,23 +4,15 @@ import base64
 import re
 from pathlib import Path
 
+from site_sections import sections
+
 root = Path("dist")
-pages = [
-    "review",
-    "vision",
-    "start",
-    "model",
-    "bundle",
-    "delivery",
-    "clients",
-    "privacy",
-    "registry",
-    "prior",
-]
 
 
 def local_url(match):
     path = match[1]
+    if path.startswith("api/"):
+        return 'href="http://127.0.0.1:8787/' + path + '"'
     if path.endswith(".html"):
         return 'href="#' + path[:-5] + '"'
     if path.endswith(".json"):
@@ -50,8 +42,8 @@ def chapter(slug):
     return f'<section id="{slug}" class="copy">{html}<p><a href="#top">Back to contents ↑</a></p></section>'
 
 
-content = "".join(chapter(page) for page in pages)
-links = " ".join(f'<a href="#{page}">{page.title()}</a>' for page in pages)
+content = "".join(chapter(page) for page in sections)
+links = " ".join(f'<a href="#{page}">{sections[page]}</a>' for page in sections)
 css = (root / "style.css").read_text()
 (
     root / "handbook.html"
@@ -60,6 +52,6 @@ css = (root / "style.css").read_text()
 .wrap{{max-width:880px}}section{{padding:40px 0;border-top:1px solid var(--rule)}}
 @media print{{section{{break-before:page}}tr,pre{{break-inside:avoid}}pre{{white-space:pre-wrap}}}}
 </style></head><body><main id="top" class="wrap"><nav>{links}</nav>
-<h1>Universal Feedback</h1><p class="lead">First review · Offline handbook</p>
+<h1>Universal Feedback Bus</h1><p class="lead">First review · Offline handbook</p>
 <p id="demo">The interactive demo is included in the project download. Follow the <a href="#start">local setup</a> to run it.</p>
 {content}</main></body></html>""")

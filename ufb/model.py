@@ -92,4 +92,11 @@ class Capabilities(Record):
     ufb: str = VERSION
     chunkBytes: int = CHUNK
     maxBytes: int = LIMIT
-    features: list[str] = ["history", "offset-upload", "notes", "excision"]
+    features: list[str] = ["history", "offset-upload", "notes", "excision", "privacy-review"]
+
+
+class PrivacyCheck(Record):
+    location: Literal["manifest", "attachment", "note"]
+    index: int | None = None
+    status: Literal["pending", "unchecked", "screened"]
+    flags: list[str] = []

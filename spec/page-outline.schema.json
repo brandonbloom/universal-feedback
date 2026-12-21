@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Web SDK page outline",
+  "type": "array",
+  "maxItems": 100,
+  "items": {
+    "type": "object",
+    "required": ["tag", "text"],
+    "additionalProperties": false,
+    "properties": {
+      "tag": {"type": "string", "minLength": 1},
+      "text": {"type": "string", "maxLength": 120}
+    }
+  }
+}

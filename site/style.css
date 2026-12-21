@@ -193,22 +193,81 @@ article p,
   gap: 6%;
   padding: 52px 0;
 }
-aside a {
+.topic strong {
   display: block;
-  padding: 8px 12px;
+  padding: 0 12px 5px;
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: .025em;
+}
+.topic a {
+  display: block;
+  padding: 5px 12px;
   color: var(--muted);
+  font-weight: 400;
   text-decoration: none;
   border-radius: 7px;
   font-size: 15px;
 }
-aside a:hover,
-aside [aria-current] {
+.topic a:hover,
+.topic [aria-current] {
   background: var(--wash);
   color: var(--violet);
 }
-aside div {
+.topic [aria-current] {
+  font-weight: 650;
+  box-shadow: inset 3px 0 var(--violet);
+}
+.sidebar {
   position: sticky;
-  top: 28px;
+  top: 24px;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+.sidebar .topic + .topic {
+  margin-top: 22px;
+}
+.docs-toggle {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 10px 0;
+  border: 0;
+}
+.docs-toggle::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 3px 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.docs-toggle:hover,
+.docs-toggle[aria-current],
+.docs-toggle:has(+ :popover-open) {
+  color: var(--violet);
+  background: transparent;
+}
+.docs-toggle:has(+ :popover-open)::after {
+  transform: rotate(225deg);
+  margin-bottom: 0;
+}
+#docs-menu {
+  inset: 68px max(16px, (100vw - 1120px) / 2) auto auto;
+  margin: 0;
+  padding: 22px 16px;
+  width: min(790px, 100% - 32px);
+  max-height: calc(100dvh - 84px);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 12px 38px #1d1c331a;
+}
+#docs-menu:popover-open {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px 4px;
 }
 .copy {
   max-width: 800px;
@@ -347,10 +406,17 @@ article p {
     gap: 20px;
     padding: 24px 0;
   }
-  aside div {
-    display: flex;
-    overflow: auto;
-    white-space: nowrap;
+  aside {
+    display: none;
+  }
+  #docs-menu:popover-open {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #docs-menu .topic a {
+    padding: 9px 8px;
+  }
+  #docs-menu .topic strong {
+    padding-left: 8px;
   }
   .links,
   nav {
@@ -393,4 +459,60 @@ aside {
 }
 .copy th:first-child {
   width: 32%;
+}
+
+@media (max-width: 480px) {
+  header .wrap {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .brand {
+    gap: 5px;
+    font-size: 19px;
+  }
+  .brand svg {
+    width: 26px;
+  }
+  .links {
+    font-size: 13px;
+    gap: 10px;
+  }
+  .links .button {
+    font-size: inherit;
+    padding: 7px;
+  }
+  #docs-menu {
+    padding: 16px 6px;
+  }
+}
+@media (max-width: 370px) {
+  header .brand svg {
+    display: none;
+  }
+  .links {
+    gap: 7px;
+  }
+}
+
+.copy details {
+  border-bottom: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.copy summary {
+  cursor: pointer;
+  color: var(--violet);
+}
+.copy section:target h4 {
+  background: var(--wash);
+}
+
+@media (max-width: 600px) {
+  .copy table {
+    display: block;
+    overflow-x: auto;
+    table-layout: auto;
+  }
+  .copy th, .copy td {
+    min-width: 8rem;
+  }
 }

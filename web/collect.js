@@ -1,4 +1,8 @@
+/** @module collect */
 // Only explicitly marked leaf text is copied. Never serialize the complete document.
+/**
+ * Collect marked leaf text only, omitting private subtrees and inputs.
+ */
 export function outline(root = document) {
   const items = [...root.querySelectorAll("[data-ufb-share]")]
     .filter(
@@ -11,6 +15,9 @@ export function outline(root = document) {
     .map((el) => ({ tag: el.localName, text: el.textContent.slice(0, 120) }));
   return jsonEvidence("page-outline", items);
 }
+/**
+ * Encode structured evidence as a JSON attachment.
+ */
 export function jsonEvidence(profile, value) {
   return {
     profile,
@@ -19,6 +26,9 @@ export function jsonEvidence(profile, value) {
     }),
   };
 }
+/**
+ * Return a bounded recorder of caller-supplied event names.
+ */
 export function breadcrumbs(capacity = 25) {
   const buffer = [];
   return {
@@ -32,6 +42,9 @@ export function breadcrumbs(capacity = 25) {
     collect: () => jsonEvidence("breadcrumbs", buffer),
   };
 }
+/**
+ * Request screen access, capture one frame and stop the stream.
+ */
 export async function screenshot() {
   if (!navigator.mediaDevices?.getDisplayMedia)
     throw Error("Attach a screenshot from your device instead.");

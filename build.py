@@ -8,23 +8,12 @@ from pathlib import Path
 
 import markdown
 
+from api_reference import api_reference
+from site_sections import destinations, groups, sections
 from ufb.model import SDK, VERSION
 
 out = Path("dist")
 out.mkdir(exist_ok=True)
-sections = {
-    "vision": "Vision",
-    "start": "Get started",
-    "model": "Terms & model",
-    "bundle": "Bundle format",
-    "delivery": "HTTP delivery",
-    "clients": "SDKs & agents",
-    "privacy": "Privacy",
-    "registry": "Registry",
-    "prior": "Prior art",
-    "review": "Design review",
-}
-nav = {"start": "Docs", "registry": "Registry", "review": "Design review"}
 for folder in ["spec", "web"]:
     shutil.copytree(
         folder,
@@ -79,27 +68,49 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
             + '.html"'
             + (' aria-current="page"' if k == slug else "")
             + ">"
-            + v
+            + escape(v)
             + "</a>"
             for k, v in items.items()
         )
 
+    directory = "".join(
+        f'<div class="topic"><strong>{escape(label)}</strong>{links(pages)}</div>'
+        for label, pages in groups.items()
+    )
+    docs_state = ' aria-current="true"' if slug in sections and slug not in destinations else ""
     if slug in sections:
         body = markdown.markdown(
             Path(f"docs/{slug}.md").read_text(), extensions=["tables", "fenced_code"]
         )
-        content = f'<div class="docs"><aside><div>{links(sections)}</div></aside><div class="copy"><small>Unstable · {VERSION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+        references = {
+            "web": [("JSDoc", "web/index.html")],
+            "swift": [("DocC", "swift/documentation/ufb/index.html")],
+            "go": [("Go documentation", "go.html"), ("Receiver API", "receiver.html")],
+        }
+        for label, target in references.get(slug, []):
+            if (out / "api" / target).is_file():
+                target = target.removesuffix("index.html")
+                body = body.replace(
+                    "</h1>", f'</h1><p><a href="api/{target}">{label} →</a></p>', 1
+                )
+        if slug == "delivery":
+            body += api_reference()
+        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>Unstable · {VERSION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
     else:
         content = Path(f"site/{slug}.html").read_text()
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Universal Feedback</title><link rel="stylesheet" href="style.css"></head>
+<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css"></head>
 <body><header><nav class="wrap"><a class="brand" href="index.html">
 <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><path fill="#614bd5" d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>UFB</a>
-<div class="links">{links(nav)}<a class="button secondary" href="demo.html">Demo →</a></div></nav></header>
+<div class="links">
+<button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>
+<div id="docs-menu" popover>{directory}</div>
+{links(dict(destinations, review="Review"))}
+<a class="button secondary" href="demo.html">Demo →</a></div></nav></header>
 <main class="wrap">{content}</main>
-<footer><div class="wrap between"><span>Universal Feedback · Unstable draft {VERSION}</span>
-<a href="spec/openapi.json">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
+<footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
+<a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
 # A separate load-unpacked Chromium extension. Do not embed it into the public site.
 ext = Path("extension-build")
 ext.mkdir(exist_ok=True)
