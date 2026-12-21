@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dogfood Loop"
+  short_description: "Process trusted UFB feedback through local MCP"
+  default_prompt: "Use $dogfood-loop to poll the UFB queue and land verified feedback."

@@ -31,7 +31,7 @@ ufb send [-reviewed-dumps] FILE.ufb
 ufb history
 ufb read ID
 ufb note ID MESSAGE
-ufb mcp -receiver ORIGIN
+ufb mcp -receiver ORIGIN [-queue PRIVATE_DIRECTORY]
 ufb serve [-port 8787] [-db inbox.db] [-site dist]
 Review offline with inspect and screen before sending. Core memory is unchecked.
 Go dumps require -reviewed-dumps for both pack and send. Use pack -h for details.

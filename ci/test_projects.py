@@ -1,6 +1,6 @@
 import unittest
 
-from ci.projects import affected
+from ci.projects import affected, plan
 
 
 class Projects(unittest.TestCase):
@@ -17,6 +17,28 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
         self.assertEqual(affected("web/client.js"), {"web", "studio", "extension", "ios", "macos"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
-        self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli"})
+        self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
+        self.assertEqual(affected(".agents/skills/dogfood-loop/SKILL.md"), {"dogfood"})
         self.assertEqual(affected("receiver/form.go"), {"receiver", "cli"})
         self.assertEqual(affected("archive.go"), {"go", "receiver", "cli"})
+
+    def test_pr_checks_are_scoped_and_deduplicated(self):
+        rows = plan("pull_request", ["docs/mcp.md", "cmd/ufb/mcp.go", "cmd/ufb/queue.go"])
+        self.assertEqual([row["project"] for row in rows], ["cli", "docs", "dogfood"])
+        self.assertEqual({row["suite"] for row in rows}, {"basic"})
+        self.assertEqual(plan("pull_request", ["README.md"]), [])
+
+    def test_full_runs_are_independent_of_changes(self):
+        for event in ("schedule", "workflow_dispatch"):
+            rows = plan(event)
+            self.assertEqual({row["suite"] for row in rows}, {"full"})
+            self.assertEqual({row["project"] for row in rows}, {
+                "android", "cli", "docs", "dogfood", "extension", "go", "ios",
+                "live", "macos", "planner", "python", "receiver", "studio", "swift", "web",
+            })
+            self.assertEqual({row["project"] for row in rows if row["runner"] == "macos-latest"},
+                             {"ios", "macos", "swift", "live"})
+
+    def test_push_does_not_schedule_ci(self):
+        with self.assertRaises(ValueError):
+            plan("push")

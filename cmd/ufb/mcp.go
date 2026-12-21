@@ -19,6 +19,7 @@ import (
 
 func serveMCP(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	queue := flags.String("queue", "", "private local dogfood directory (operator mode)")
 	origin := flags.String("receiver", "", "HTTPS origin or loopback HTTP origin")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -26,7 +27,13 @@ func serveMCP(ctx context.Context, args []string) error {
 	if flags.NArg() != 0 {
 		return errors.New(usage)
 	}
-	server, err := feedbackServer(*origin, 100)
+	var server *mcp.Server
+	var err error
+	if *queue != "" {
+		server, err = queueServer(*origin, *queue)
+	} else {
+		server, err = feedbackServer(*origin, 100)
+	}
 	if err != nil {
 		return err
 	}

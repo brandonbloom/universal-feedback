@@ -42,3 +42,9 @@ The prototype flags some patterns. The following processing stages are proposals
 A reporter might supply exact identifiers for local matching, choose whole-word boundaries or use bounded regular expressions. For example, matching `sam` should leave `sample` intact. Define case, Unicode and punctuation rules so both sides agree on what counts as a match.
 
 Explore a receiver capability that accepts a separate, short-lived set of identifier hashes. The receiver would extract candidate tokens and compare their hashes using the same normalization rules. This only works for predictable token boundaries. Common names and short IDs are easy to guess, so treat hashes as sensitive and keep them out of portable bundles, logs and notifications. If the receiver lacks this capability, offer local scrubbing or omission before sending.
+
+## Reporter identity roadmap
+
+Preserve anonymous submission. When a reporter opts in, bind their identity to the exact report and its destination and verify it independently of the submitted text. Distinguish who sent a message from who has permission to act on it. A verified reporter can still quote someone else or attach untrusted page content.
+
+Before running a [dogfood loop](mcp.html) across users or devices, define trusted issuers, delegated scopes, revocation, replay handling and audit records. Verify follow-ups separately. Support an explicit reporter choice about whether agents may act on a message, see particular attachments or request clarification. Keep unverified reports available for human review.

@@ -1,6 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project=${1:?Pass a project name}
+suite=${2:-full}
+if [[ "$suite" == basic ]]; then
+  # Avoid browser downloads, race instrumentation and native release builds on PRs.
+  case "$project" in
+    web) node --test web/tests/*.test.js; exit ;;
+    studio)
+      for file in apps/web/*.js; do node --check "$file"; done
+      python -m py_compile apps/web/browser_test.py
+      exit ;;
+    extension)
+      make extension
+      for file in extension-build/*.js extension-build/web/*.js; do node --check "$file"; done
+      python -m py_compile tests/extension.py
+      exit ;;
+    live) python -m py_compile tests/live.py; exit ;;
+    android) gradle -p android testDebugUnitTest; exit ;;
+    macos|ios)
+      find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
+        xargs -0 swiftc -frontend -parse
+      plutil -lint apps/safari/Info.plist
+      exit ;;
+  esac
+elif [[ "$suite" != full ]]; then
+  echo "Unknown suite $suite" >&2
+  exit 1
+fi
 case "$project" in
   docs|live)
     if [[ "$OSTYPE" == darwin* ]]; then
@@ -10,12 +36,13 @@ case "$project" in
     fi ;;
 esac
 case "$project" in
-  docs|extension|python|studio|web|live) python -m pip install -r requirements-dev.txt ;;
+  dogfood|docs|extension|python|studio|web|live) python -m pip install -r requirements-dev.txt ;;
 esac
 case "$project" in
   extension|studio|web|live) python -m playwright install chromium ;;
 esac
 case "$project" in
+  dogfood) make build && python tests/dogfood.py ;;
   planner) python3 -m unittest ci.test_projects ;;
   docs)
     make site
@@ -28,8 +55,12 @@ case "$project" in
       cli) package=./cmd/ufb ;;
       receiver) package=./receiver ;;
     esac
-    go vet "$package"
-    go test -race "$package" ;;
+    if [[ "$suite" == basic ]]; then
+      go test -short "$package"
+    else
+      go vet "$package"
+      go test -race "$package"
+    fi ;;
   swift) swift test --package-path swift ;;
   web)
     node --test web/tests/*.test.js

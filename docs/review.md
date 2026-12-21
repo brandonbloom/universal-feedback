@@ -41,7 +41,7 @@ The local prototype returns the original receipt for an identical keyed retry. T
 | Decision | Recommended default | Why |
 |---|---|---|
 | 5. Who can see a report? | Guests may submit. Limit history to the reporter and authorized operators. Check read, upload, reply and deletion permissions separately. Review OAuth registration and scopes before supporting sign-in. | A shared device should not expose another person's reports. |
-| 6. Who wrote a follow-up? | Use receiver timestamps, mark guest notes unverified and show verified authors only with their consent. Keep replies within the report audience. | An anonymous submission can stay anonymous. |
+| 6. Who sent a report or reply? | Verify [reporter identity](privacy.html) independently per message. Keep guests anonymous and require separate permission for agent actions. Keep replies within the report audience. | An anonymous submission can stay anonymous. |
 | 7. What can be forwarded? | Review metadata and payloads offline, recheck on receipt and give automation only explicitly approved fields. Flag unchecked media. Notify the reporter privately of the affected file, category and action without repeating the value. | A missed secret can be addressed without copying it into a notification. |
 | 8. What does removal cover? | Start with whole-report deletion. Reapply deletions on restore and distinguish local removal from confirmed downstream removal. Defer selective replacement. | Hiding a field leaves copies in files, backups and older layers. |
 
