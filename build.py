@@ -5,9 +5,11 @@ import os
 import shutil
 import subprocess
 from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 
 import markdown
+from pagefind_bin import get_executable
 
 from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections
@@ -66,6 +68,7 @@ for folder, pattern in [("spec", "**/*.json"), ("web", "*.js")]:
         shutil.copy(asset, out / asset)
 for src in [
     "site/style.css",
+    "site/search.js",
     "site/feedback.js",
     "site/hero.svg",
     "examples/demo.js",
@@ -124,6 +127,8 @@ def profile_reference():
     return "".join(rows)
 
 
+search_button = Path("site/search.html").read_text()
+search_dialog = Path("site/search-dialog.html").read_text()
 feedback_template = Path("site/feedback.html").read_text()
 
 
@@ -188,11 +193,48 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 {body_tag}<header><nav class="wrap"><a class="brand" href="index.html">
 <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><path fill="#614bd5" d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>UFB</a>
 <div class="links">
+{search_button}
 <button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>
 <div id="docs-menu" popover>{directory}</div>
 {links(dict(destinations, review="Review"))}
 <a class="button secondary" href="demo.html">Demo<span class="demo-arrow"> →</span></a>
 {feedback(title)}</div></nav></header>
 <main class="wrap">{content}</main>
+{search_dialog}
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
 <a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
+
+# Index only the documentation we rendered, excluding navigation, apps, the
+# duplicate handbook and any unrelated HTML left in a development build.
+subprocess.run([
+    get_executable(), "--site", str(out), "--root-selector", ".copy",
+    "--glob", "{" + ",".join(sections) + "}.html", "--quiet",
+], check=True)
+
+
+entry = json.loads((out / "pagefind/pagefind-entry.json").read_text())
+if entry["languages"]["en"]["page_count"] != len(sections):
+    raise ValueError("Search index must include every documentation page exactly once")
+
+
+class SearchText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.words = []
+
+    def handle_data(self, data):
+        self.words.extend(data.split())
+
+
+# The local receivers forbid WebAssembly. Keep their policy intact while
+# providing a small, same-origin text index for the same set of guides.
+local_index = out / "search-local.json"
+if static:
+    local_index.unlink(missing_ok=True)
+else:
+    fallback = []
+    for slug, title in sections.items():
+        parser = SearchText()
+        parser.feed((out / f"{slug}.html").read_text().split('<div class="copy">', 1)[1].split("</main>", 1)[0])
+        fallback.append([slug + ".html", title, " ".join(parser.words)])
+    local_index.write_text(json.dumps(fallback))

@@ -562,3 +562,62 @@ aside {
   .links .docs-toggle::after { display: none }
   header .wrap { padding-inline: 8px }
 }
+
+#search-open:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+}
+#search-open:hover { background: var(--wash); color: var(--violet) }
+#search-dialog {
+  margin: 10dvh auto auto;
+  padding: 16px;
+  color: var(--ink);
+  width: min(610px, 96vw);
+  max-height: 80dvh;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 18px 80px #15132c40;
+  overscroll-behavior: contain;
+}
+#search-dialog::backdrop { background: #17143152; backdrop-filter: blur(4px) }
+.search-bar { display: flex; gap: 8px }
+.search-bar button { background: transparent; color: var(--violet); border: 0; padding: 6px }
+#search-dialog :focus-visible { outline: 2px solid var(--violet); outline-offset: 1px }
+#search-status { margin: 14px 6px 0; font-size: 14px; color: var(--muted) }
+#search-results a {
+  display: block;
+  margin: 6px 0;
+  padding: 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#search-results strong { display: block; font-size: 17px; color: var(--violet) }
+#search-results a:hover, #search-results a:focus { background: var(--wash) }
+@media (max-width: 940px) {
+  #search-open span { display: none }
+}
+@media (max-width: 720px) {
+  #search-open:not([hidden]) { padding: 8px 3px }
+  header .links { gap: 8px }
+}
+@media (max-width: 430px) {
+  header .links { gap: 5px }
+  header .brand svg { display: none }
+}
+@media (max-width: 370px) {
+  header .links .docs-toggle::after { display: none }
+  header .links { gap: 4px; font-size: 12px }
+  header .wrap { padding-inline: 6px; gap: 4px }
+}
+@media print {
+  #search-open:not([hidden]) { display: none }
+}

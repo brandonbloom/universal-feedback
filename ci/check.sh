@@ -54,7 +54,13 @@ case "$project" in
   docs)
     make site
     python -m openapi_spec_validator spec/openapi.json
-    python -m unittest discover -s tests -p test_contract.py ;;
+    python -m unittest discover -s tests -p test_contract.py
+    if [[ "$suite" == full ]]; then
+      python -m playwright install chromium
+      python site/test_search.py
+      UFB_STATIC_SITE=1 make site
+      python site/test_search.py
+    fi ;;
   python) python -m unittest discover -s tests -p 'test_p*.py' ;;
   go|cli|receiver)
     case "$project" in
