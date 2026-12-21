@@ -2,6 +2,8 @@ package ufb
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
@@ -44,4 +46,67 @@ func (s *Screening) ScanFile(a Artifact, data []byte) {
 		return
 	}
 	s.ScanText(data)
+}
+
+// PrivacyCheck describes one screening result without names or matched values.
+// Index is one-based within attachments or notes and zero for the manifest.
+type PrivacyCheck struct {
+	Location string   `json:"location"`
+	Index    int      `json:"index,omitempty"`
+	Status   string   `json:"status"`
+	Flags    []string `json:"flags"`
+}
+
+// Review screens a draft locally before export or submission.
+func (d *Draft) Review() ([]PrivacyCheck, error) {
+	return review(d.Manifest, func(a Artifact) ([]byte, error) { return d.Parts[a.ID], nil })
+}
+
+// Review screens a verified archive locally without contacting a receiver.
+func (b *Bundle) Review() ([]PrivacyCheck, error) {
+	if b.isClosed() {
+		return nil, fs.ErrClosed
+	}
+	return review(b.manifest, func(a Artifact) ([]byte, error) { return fs.ReadFile(b, a.Path()) })
+}
+
+func review(m Manifest, read func(Artifact) ([]byte, error)) ([]PrivacyCheck, error) {
+	if err := m.Validate(); err != nil {
+		return nil, err
+	}
+	metadata := Screening{Flags: []string{}}
+	for _, value := range []string{m.Message, m.App, m.Component, m.TraceID} {
+		metadata.ScanText([]byte(value))
+	}
+	checks := make([]PrivacyCheck, 1, len(m.Artifacts)+1)
+	for i, a := range m.Artifacts {
+		for _, value := range []string{a.Name, a.Source, a.Profile, a.MediaType} {
+			metadata.ScanText([]byte(value))
+		}
+		data, err := read(a)
+		if err != nil {
+			return nil, err
+		}
+		if int64(len(data)) != a.Size || checksum(data) != a.SHA256 {
+			return nil, errors.New("evidence changed")
+		}
+		scan := Screening{Flags: []string{}}
+		scan.ScanFile(a, data)
+		status := "screened"
+		if scan.Unchecked != 0 {
+			status = "unchecked"
+		}
+		checks = append(checks, PrivacyCheck{
+			Location: "attachment",
+			Index:    i + 1,
+			Status:   status,
+			Flags:    scan.Flags,
+		})
+	}
+	checks[0] = PrivacyCheck{
+		Location: "manifest",
+		Status:   "screened",
+		Flags:    metadata.Flags,
+	}
+	return checks, nil
 }
