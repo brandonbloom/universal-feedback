@@ -6,7 +6,7 @@ import com.google.gson.stream.JsonToken
 import java.util.UUID
 
 // Read one bounded tree, rejecting duplicate members before building the object.
-internal fun parse(text: String): JsonElement {
+internal fun parse(text: String, skipNumbers: Boolean = false): JsonElement {
     val reader = JsonReader(text.reader())
     reader.strictness = Strictness.STRICT
     fun value(depth: Int): JsonElement {
@@ -26,7 +26,10 @@ internal fun parse(text: String): JsonElement {
                 while (reader.hasNext()) add(value(depth + 1))
                 reader.endArray()
             }
-            JsonToken.NUMBER -> JsonPrimitive(reader.nextString().toInt())
+            JsonToken.NUMBER -> if (skipNumbers) {
+                reader.skipValue()
+                JsonNull.INSTANCE
+            } else JsonPrimitive(reader.nextString().toInt())
             JsonToken.STRING -> JsonPrimitive(reader.nextString())
             JsonToken.BOOLEAN -> JsonPrimitive(reader.nextBoolean())
             JsonToken.NULL -> {
