@@ -8,7 +8,7 @@
 2. Enter an optional title. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the title out or send it as shown. Unchanged suggestions are marked as generated in the report.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and tap **Remove** to exclude a file.
 
-Use sample data only. Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
+Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 
 ## Save or send
 

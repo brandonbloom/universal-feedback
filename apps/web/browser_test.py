@@ -31,6 +31,8 @@ def exercise(browser, base, folder):
     }""")
     page.goto(base + "/app/")
     ui = page.locator
+    expect(ui("#delivery-info")).to_contain_text("read or delete")
+    expect(ui("#delivery-info")).to_be_visible()
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("temporary")
@@ -135,12 +137,17 @@ def exercise(browser, base, folder):
     ui_auth = [True]
     page.route("https://sample.test/**", destination)
     ui("#domain").fill("sample.test")
+    expect(ui("#delivery-info")).to_be_hidden()
+    ui("#local").click()
+    expect(ui("#delivery-info")).to_be_visible()
+    ui("#domain").fill("sample.test")
     ui("#discover").click()
     expect(ui("#lookup")).to_contain_text("Sign-in required")
     expect(ui("#send")).to_be_disabled()
     ui_auth[0] = False
     ui("#discover").click()
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
+    expect(ui("#delivery-info")).to_be_hidden()
     ui("#message").fill("Test destination")
     ui("#report-title").fill("Form title")
     assert not posts

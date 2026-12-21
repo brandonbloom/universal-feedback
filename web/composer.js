@@ -23,6 +23,7 @@ export function openComposer({
   button,.file{font:600 14px system-ui;cursor:pointer;padding:10px 14px;color:#42397d;background:#f0effa;border:0;border-radius:9px;display:inline-block}
   button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.65} .send{background:#5742d1;color:white}
   [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}small{display:block;margin-top:8px;color:#595673}#title{padding:9px 14px;margin-top:5px}
+  #app-details{margin:2px 0 0 24px}
   img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
   .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
   fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
@@ -35,11 +36,11 @@ export function openComposer({
   <div id="items" class="line"></div><div id="extra" class="line"></div>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
-  <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears app context and file sources. Text and JSON only, up to 4 MiB each.</small>
+  <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears app details and file sources. Text and JSON only, up to 4 MiB each.</small>
   <div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
   <button class="send">Send</button></div></fieldset></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
-  <p>Applying drops app context and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
+  <p>Applying drops app details and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
   <div class="line"><button id="discard">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
   <output role="status"></output><div class="line end"><button class="plain" id="close">Cancel</button><button id="retry" hidden>Retry delivery</button></div>
@@ -99,10 +100,16 @@ export function openComposer({
       check.checked = includeApp;
       check.onchange = () => {
         includeApp = check.checked;
-        render();
+        prepared = undefined;
       };
-      label.append(check, " " + [app, component].filter(Boolean).join(" / "));
-      items.append(label);
+      const details = document.createElement("small"),
+        group = document.createElement("div");
+      details.id = "app-details";
+      details.textContent = [app, component].filter(Boolean).join(" / ");
+      check.setAttribute("aria-describedby", details.id);
+      label.append(check, " Include app details");
+      group.append(label, details);
+      items.append(group);
     }
     files.forEach(({ file, profile = "file", source }, index) => {
       const row = document.createElement("div"),

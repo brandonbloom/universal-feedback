@@ -68,7 +68,7 @@ bash apps/macos/interop.sh
 
 The first command runs local model tests and skips live delivery. The second requires Go and Python 3. It starts a disposable loopback receiver with a temporary database, verifies an archive with the Go CLI and tests delivery with a lost chunk response and replay.
 
-For a manual check, invoke from a sample app, leave its context unchecked and send a note alone. Reopen the composer, include the label, attach a synthetic text file and compare the preview with the saved bundle. Verify that New clears consent.
+Open the composer from a sample app. Check that **Include app details** starts unchecked and the draft shows no file count or attachment notice. Save a note alone and verify that the bundle omits the app. Select the checkbox and attach a test file. Compare the details and file preview with the saved bundle. Remove the last file and verify that the notice disappears. Verify that **New** clears consent.
 
 ## Mac roadmap
 

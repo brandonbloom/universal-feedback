@@ -40,7 +40,7 @@ with sync_playwright() as playwright:
         window.sent = [];
         await present({
           title: "canary timeout", titleSource: "generated",
-          message: "canary failed", app: "Sample", client: {
+          message: "canary failed", app: "Sample", component: "Player", client: {
             base: location.origin,
             async submit(manifest) { sent.push(manifest) },
             async resume() {},
@@ -54,7 +54,13 @@ with sync_playwright() as playwright:
         });
     }""")
     page.locator("#generated").wait_for()
+    context = page.get_by_role("checkbox", name="Include app details", exact=True)
+    assert page.locator("#app-details").inner_text() == "Sample / Player"
+    assert context.is_checked()
+    warning = page.get_by_text("Check files and media metadata", exact=False)
+    assert not warning.is_visible()
     page.get_by_text("+ Outline").click()
+    warning.wait_for()
     page.locator("input[type=file]").set_input_files(
         {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
     )
@@ -79,6 +85,15 @@ with sync_playwright() as playwright:
     original, bad = save()
     assert original["title"] == "canary timeout" and original["titleSource"] == "generated"
     assert bad is None and original["app"] == "Sample"
+    assert original["component"] == "Player"
+    context.uncheck()
+    assert context.evaluate("el => el === el.getRootNode().activeElement")
+    without_context, _ = save()
+    assert "app" not in without_context and "component" not in without_context
+    assert original["id"] != without_context["id"]
+    context.check()
+    original, _ = save()
+    assert original["app"] == "Sample" and original["component"] == "Player"
     identifier.fill("canary")
     identifier.press("Enter")
     page.get_by_text("Apply changes").wait_for()
