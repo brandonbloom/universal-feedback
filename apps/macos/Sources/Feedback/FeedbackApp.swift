@@ -133,7 +133,6 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
     }
 
     private func presentComposer() {
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.presentFeedbackWindow()
     }
 }
