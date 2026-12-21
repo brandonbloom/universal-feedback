@@ -118,6 +118,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.add_init_script("""
     window.chrome ??= {};
+    window.chrome.scripting ??= {};
     Object.defineProperty(window, "browser", {value: window.chrome});
     window.calls = 0;
     window.denied = true;
@@ -140,6 +141,40 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
       return c.toDataURL();
     }};
     """)
+    from ufb.model import DESTINATION_SCHEMA, VERSION
+    lookups, submitted = [], []
+    delivery = [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
+    cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key, Content-Type"}
+    def accept(route):
+        req = route.request
+        assert "referer" not in req.headers and "cookie" not in req.headers
+        if req.method == "OPTIONS":
+            route.fulfill(status=204, headers=cors)
+        elif req.method == "GET":
+            assert req.url == "https://site.test/ufb"
+            route.fulfill(json={"ufb": VERSION, "features": ["offset-upload"], "maxBytes": 10000}, headers=cors)
+        elif req.url.endswith("/submissions"):
+            report = req.post_data_json
+            submitted.append(report["message"])
+            route.fulfill(json={"id": report["id"]}, headers=cors)
+        else:
+            assert req.url == "https://site.test/feedback"
+            assert b"Standalone note" in req.post_data_buffer or (
+                b'selection.txt' in req.post_data_buffer and b"<i>Selected words</i>" in req.post_data_buffer)
+            assert b"secret" not in req.post_data_buffer
+            submitted.append(req.headers["idempotency-key"])
+            route.fulfill(status=204, headers=cors)
+
+    def lookup(route):
+        lookups.append(route.request.url)
+        route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
+            "$schema": DESTINATION_SCHEMA,
+            "delivery": delivery,
+            "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image",
+                            "message": "<b>Add the layout</b>"}],
+        })
+    page.route("https://site.test/**", accept)
+    page.route("https://site.test/.well-known/ufb.json", lookup)
     page.goto(origin + "/" + manifest["action"]["default_popup"])
     message = page.get_by_label("Message")
     capture = page.locator("#capture")
@@ -150,23 +185,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.keyboard.press("Tab")
     assert capture.evaluate("el => el.matches(':focus-visible')")
     assert capture.get_attribute("aria-expanded") == "false"
-    from ufb.model import DESTINATION_SCHEMA
-    lookups = []
-    def lookup(route):
-        lookups.append(route.request.url)
-        route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
-            "$schema": DESTINATION_SCHEMA,
-            "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}],
-            "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image",
-                            "message": "<b>Add the layout</b>"}],
-        })
-    page.route("https://site.test/**", lookup)
     title = page.get_by_label("Title (optional)")
     title.fill("Example")
     assert save.is_disabled()
     message.fill("Standalone note")
-    assert not lookups
-    page.locator("#discover").click()
     page.get_by_text("https://site.test/feedback", exact=False).wait_for()
     checks = page.get_by_role("dialog", name="Send checks")
     message.fill("The layout changed")
@@ -186,6 +208,32 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     note, parts = download(page, tmp)
     assert note.message == "Standalone note" and not parts
     assert note.title == "Example" and note.titleSource is None
+    send = page.locator("#send")
+    assert submitted == []
+    send.click()
+    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    assert submitted == [str(note.id)]
+    delivery[0]["maxBodyBytes"] = 20
+    message.fill("Short")
+    page.locator("#discover").click()
+    page.locator("#discover:enabled").wait_for()
+    send.click()
+    page.get_by_text("cannot accept the full report", exact=False).wait_for()
+    assert submitted == [str(note.id)]
+    delivery[0] = {"url": "/ufb", "auth": "none", "method": "resumable", "accepts": ["text"]}
+    page.locator("#discover").click()
+    page.get_by_text("original destination is unavailable", exact=False).wait_for()
+    assert send.is_disabled()
+    message.fill("New draft")
+    page.get_by_text("https://site.test/ufb", exact=False).wait_for()
+    send.click()
+    assert "destination changed" in checks.inner_text()
+    checks.get_by_text("Continue").click()
+    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    assert submitted == [str(note.id), "New draft"]
+    message.fill("Standalone note")
+    assert lookups == ["https://site.test/.well-known/ufb.json"] * 3
+    lookups.clear()
     title.fill("")
     page.evaluate("denied = false")
 
@@ -262,47 +310,64 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.route("https://www.brandonbloom.name/**", dogfood)
     page.route(local + "/**", lambda route: (lookups.append(route.request.url), route.abort()))
     page.evaluate("url => activePage = url", docs + "index.html?q=secret#private")
-    message.fill("Check the local handoff")
-    sender = page.locator("#sender")
-    assert sender.is_hidden()
+    message.fill("Check the local collector")
     page.locator("#discover").click()
-    sender.wait_for()
-    assert sender.is_disabled()
-    assert local + "/ufb" in page.locator("#site").inner_text()
-    assert lookups == ["https://site.test/.well-known/ufb.json", docs + ".well-known/ufb.json"]
+    page.get_by_text(local + "/ufb/form", exact=False).wait_for()
+    assert lookups == [docs + ".well-known/ufb.json"]
     assert page.evaluate("opened") == []
     message.fill("The layout changed in the demo")
-    save.click()
+    send.click()
     assert "Include a demonstration" in checks.inner_text()
     assert "Add the layout" not in checks.inner_text()
     checks.get_by_text("Cancel").click()
-    message.fill("Check the local handoff")
-    download(page, tmp)
-    assert sender.is_enabled()
+    message.fill("Changed draft")
     capture.click()
     canvas.wait_for()
-    assert sender.is_disabled()
-    download(page, tmp)
-    assert sender.is_enabled()
-    message.fill("Changed draft")
-    assert sender.is_disabled()
     note, parts = download(page, tmp)
     assert note.message == "Changed draft" and len(parts) == 1
-    assert len(lookups) == 2 and page.evaluate("opened") == []
-    sender.click()
-    assert page.evaluate("opened") == [{"url": local + "/app/"}]
-    page.evaluate("activePage = 'https://example.test/new'")
-    message.fill("Another demo")
-    download(page, tmp)
-    assert sender.is_hidden() and "page changed" in page.locator("#site").inner_text()
-    page.evaluate("url => activePage = url", docs)
+    assert len(lookups) == 1
+    # Simulate the isolated top frame with a pinned URL and intercepted fetch.
+    page.evaluate("""() => {
+      window.posts = [];
+      window.chrome.scripting.executeScript = async ({target, func, args}) => {
+        if (target.tabId !== 1 || target.frameIds.join() !== "0") throw Error();
+        const submit = Function("location", "fetch", "return (" + func.toString() + ")")(
+          new URL(activePage), async (url, options) => {
+            const req = new Request(url, options);
+            const form = await req.formData();
+            posts.push([url, req.method, req.credentials, req.redirect, req.referrerPolicy,
+              req.headers.get("Idempotency-Key"), form.get("message"), form.get("file").name]);
+            return {ok: posts.length > 1};
+          });
+        return [{result: await submit(...args)}];
+      };
+    }""")
+    send.click()
+    page.get_by_text("Draft kept", exact=False).wait_for()
+    assert len(page.evaluate("posts")) == 1, page.locator("output").inner_text()
+    assert message.input_value() == "Changed draft"
+    send.click()
+    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    assert send.is_disabled()
+    expected = [local + "/ufb/form", "POST", "omit", "error", "no-referrer",
+                str(note.id), "Changed draft", "screenshot.png"]
+    assert page.evaluate("posts") == [expected, expected]
+    page.evaluate("activePage = 'http://localhost:8787/builder.html'")
+    message.fill("Local docs")
+    send.click()
+    page.get_by_text("The page changed", exact=False).first.wait_for()
+    assert len(page.evaluate("posts")) == 2 and send.is_disabled()
     page.locator("#discover").click()
-    sender.wait_for()
+    page.get_by_text(local + "/ufb/form", exact=False).wait_for()
+    send.click()
+    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    assert len(page.evaluate("posts")) == 3 and len(lookups) == 1
+    page.evaluate("url => activePage = url", docs)
     message.fill("Changed draft")
     destination["url"] = "http://127.0.0.1:57705/ufb"
     page.locator("#discover").click()
     page.get_by_text("No supported destination", exact=False).wait_for()
-    assert sender.is_hidden()
+    assert send.is_disabled()
     assert message.input_value() == "Changed draft" and save.is_enabled()
     message.fill("The demo changed")
     download(page, tmp)  # Failed rediscovery cleared the old suggestion.
@@ -310,7 +375,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#discover").click()
     page.locator("#discover:enabled").wait_for()
     assert lookups[-1] == "https://www.brandonbloom.name/.well-known/ufb.json"
-    assert sender.is_hidden()
+    assert send.is_disabled()
     assert page.evaluate("localStorage.length") == 0
     page.locator("#remember").check()
     title.fill("Search failed")
@@ -323,7 +388,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.keyboard.press("Enter")
     assert page.locator("#exports article").inner_text() == "Pressing enter does nothing."
     assert "screenshot.png" in page.locator("#exports").inner_text()
-    assert page.evaluate("opened") == [{"url": local + "/app/"}]
+    assert page.evaluate("opened") == []
     back_to_draft = page.get_by_role("button", name="Back to draft")
     back_to_draft.click()
     assert message.evaluate("el => el === document.activeElement")
@@ -385,6 +450,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         return [{result}];
       }};
     """)
+    delivery[0] = {"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text", "files"]}
     page.reload()
     page.locator("#snippet").wait_for()
     assert page.locator("#snippet").inner_text() == "<i>Selected words</i>"
@@ -404,6 +470,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert part.name == "selection.txt" and part.mediaType == "text/plain"
     assert parts[part.id] == b"<i>Selected words</i>"
     assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
+    send.click()
+    assert "https://site.test" in checks.inner_text() and "selected text" in checks.inner_text()
+    checks.get_by_text("Cancel").click()
+    assert len(submitted) == 2
+    send.click()
+    checks.get_by_text("Continue").click()
+    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    assert submitted[-1] == str(note.id)
     include_image.click()
     box = canvas.bounding_box()
     mouse.move(box["x"] + 10, box["y"] + 10)
@@ -454,8 +528,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     resume = page.locator("#restore-draft")
     resume.click()
     assert message.input_value() == "Private draft" and title.input_value() == "Still working"
-    assert page.locator("#snippet").is_hidden() and canvas.is_hidden()
     assert message.evaluate("el => el === document.activeElement")
+    assert send.is_disabled()
+    page.locator("#discover").click()
+    send.click()
+    assert "saved copy" in checks.inner_text() and "https://site.test" in checks.inner_text()
+    checks.get_by_text("Cancel").click()
+    assert page.locator("#snippet").is_hidden() and canvas.is_hidden()
     assert not download(page, tmp)[1]
     page.reload()
     page.locator("#snippet").wait_for()

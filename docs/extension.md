@@ -4,18 +4,18 @@ Open the page you want to comment on. Select a passage first if you want to quot
 
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
 
-## Save a report
+## Send or save a report
 
-1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. You can change your choices until you save.
+1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. You can change your choices until you send or save.
 2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. Excluding and re-including the screenshot preserves masks. To start over, choose **Remove screenshot** and then **Capture visible tab**. Masking the image leaves the selected text unchanged.
 3. For a recording, choose **Add video** and select an MP4, WebM or MOV file. Check the entire clip, including sound. Screenshot masks do not affect videos. To record a screen, use the [web app](web-app.html).
-4. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards unsaved changes. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
+4. Check the recipient above **Send**. Choose **Send** to deliver the report, or **Save bundle** to download a copy without submitting it. The suggested filename uses your title when possible, such as `search-failed.ufb`, and falls back to `feedback.ufb`. Check the download before closing the popup. Closing discards unsaved changes. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
 
 <img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
 
 ## Keep a draft on this device
 
-On a trusted device, choose the arrow beside **Save bundle**. **Save Draft** keeps one editable copy in this browser. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
+On a trusted device, choose the arrow beside **Send**. **Save Draft** keeps one editable copy in this browser. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
 
 The copy includes the title, note, included text, included screenshot with its masks and any chosen video. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
 
@@ -29,17 +29,17 @@ If you want a local record, select **Keep the last 10 exported notes and titles 
 
 On a shared device, leave history off. The browser can store the title, note, date and whether you included a screenshot or video. It never adds the selected passage to export history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
 
-## Send a saved report
+## Check the recipient
 
-**Find destination** checks whether the active site accepts feedback. The lookup contacts the site without your note, title, screenshot, page path, query or cookies. You can skip it and save a bundle offline.
+When you open the popup on a supported HTTPS site, it checks the site’s feedback address. The lookup contacts the site without your draft, page path, query or cookies. It skips private windows. The popup selects the first compatible method that needs no sign-in and shows the address above **Send**. Adding files can change which method is available. Only **Send** submits your report.
 
-After a successful lookup, **Save bundle** runs the site's [Send checks](discovery.html#send-checks) locally alongside the popup’s own warnings. A site might suggest a screenshot for a layout issue. **Cancel** lets you edit the draft. **Continue** saves your chosen items without sending anything to the site. A new lookup replaces the old rules, even if the lookup fails.
+**Send checks** asks you to check the recipient before sharing selected text, screenshots or video with a site. It combines these reminders with the site's own [checks](discovery.html#send-checks). **Cancel** returns to editing. **Continue** shares only the items included in the draft. Simple forms receive screenshots as ordinary files. A resumable destination also receives their screenshot label.
 
-To send, open the [web app](web-app.html), choose **Open .ufb** and select the downloaded file. Check the draft and destination, then choose **Send feedback**. Saving in the extension alone never submits a report.
+If the page changes or you resume a saved draft, choose **Find destination** again. Check the new address before sending. If delivery fails, keep the popup open and retry without editing to reuse the same report ID. Editing creates a new report. If the site requires sign-in, blocks delivery or offers no compatible method, save a bundle to share later through the [web app](web-app.html).
 
 ### When giving feedback on the UFB docs
 
-On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/), **Find destination** can offer **Open local sender** after you save. This requires a local copy of Studio running on the same device as the browser. It opens a new tab and closes the popup. Save any edits first. Select the downloaded file in Studio yourself.
+On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/), the popup checks the project’s published destination. On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. This destination skips the unfamiliar recipient reminder. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
 
 To see sent reports, choose **Open…** and **Open local Studio history**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s export history and Studio’s sent reports are separate.
 
