@@ -102,8 +102,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         // A local demo opens the composer without sampling the foreground app.
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         if let port = arguments["UFBPort"] as? String, LocalTransport.endpoint(port: port) != nil {
-            model.approval = Approval(arguments: arguments)
-            model.port = port
+            model.configureReceiver(port: port, approval: Approval(arguments: arguments))
             recent.restore(from: model.approval)
             if let path = arguments["UFBManagedBuild"] as? String {
                 monitorBuild(URL(fileURLWithPath: path))

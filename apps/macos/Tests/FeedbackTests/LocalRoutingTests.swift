@@ -1,0 +1,128 @@
+import XCTest
+import UFB
+@testable import Feedback
+
+final class LocalRoutingTests: XCTestCase {
+    private let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private var store: DraftStore { DraftStore(directory: scratch.appendingPathComponent("Drafts")) }
+
+    override func setUpWithError() throws {
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+    }
+
+    override func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: scratch)
+    }
+
+    @MainActor
+    private func start(_ preset: String) async -> Composer {
+        let model = Composer()
+        model.configureReceiver(port: preset, approval: Approval(arguments: [
+            "UFBPort": preset, "UFBApprovalDirectory": scratch.appendingPathComponent("markers").path
+        ]))
+        await model.restoreDrafts(from: store)
+        return model
+    }
+
+    @MainActor
+    func testSavedPortSurvivesPresetChangeAndNewDraftUsesPreset() async throws {
+        let model = await start("50123")
+        XCTAssertTrue(model.approvesMessage)
+        model.draft.message = "First"
+        let initial = model.localID
+        await model.flushDraft()
+
+        let restarted = await start("50124")
+        XCTAssertEqual(restarted.port, "50123")
+        XCTAssertFalse(restarted.approvesMessage)
+        XCTAssertEqual(restarted.receiverName, "Custom local receiver")
+        await restarted.newDraft()
+        XCTAssertEqual(restarted.port, "50124")
+        XCTAssertTrue(restarted.approvesMessage)
+        await restarted.openDraft(initial)
+        XCTAssertEqual(restarted.port, "50123")
+        restarted.usePreset()
+        XCTAssertEqual(restarted.port, "50124")
+        XCTAssertTrue(restarted.approvesMessage)
+        await restarted.flushDraft()
+        XCTAssertEqual(try store.load(initial).port, "50124")
+    }
+
+    @MainActor
+    func testCustomPortChecksPrivateEvidenceAndRejectsStaleConfirmation() async throws {
+        let model = await start("50123")
+        let file = scratch.appendingPathComponent("sample.txt")
+        try Data("tester@example.invalid".utf8).write(to: file)
+        model.draft.title = FeedbackTitle(text: "Example")
+        model.draft.message = "See screenshot"
+        try model.draft.add([file])
+        model.port = "50124"
+        let transport = PortProbe()
+        await model.sendDraft(transport: transport) { XCTFail() }
+        let check = try XCTUnwrap(model.sendChecks)
+        XCTAssertEqual(check.missing, .screenshot)
+        XCTAssertTrue(check.message.contains("http://127.0.0.1:50124"))
+        XCTAssertTrue(check.message.contains("metadata"))
+        XCTAssertTrue(check.message.contains("private address"))
+        XCTAssertFalse(check.message.contains("tester@example.invalid"))
+        model.port = "50125"
+        await model.sendDraft(transport: transport, confirmed: check) { XCTFail() }
+        let next = try XCTUnwrap(model.sendChecks)
+        XCTAssertEqual(next.endpoint.port, 50125)
+        let requests = await transport.ports
+        XCTAssertTrue(requests.isEmpty)
+        await model.sendDraft(transport: transport, confirmed: next) { XCTFail() }
+        XCTAssertNotNil(model.destination)
+
+        let restarted = await start("50126")
+        XCTAssertEqual(restarted.destination?.port, 50125)
+        restarted.usePreset()
+        XCTAssertEqual(restarted.port, "50125")
+        await restarted.sendDraft(transport: transport) { XCTFail() }
+        XCTAssertNil(restarted.sendChecks)
+        let ports = await transport.ports
+        XCTAssertEqual(ports, [50125, 50125])
+    }
+
+    @MainActor
+    func testStaleConfirmationCannotRedirectToTrustedReceiver() async throws {
+        let model = await start("50123")
+        model.draft.message = "tester@example.invalid"
+        model.draft.title = FeedbackTitle(text: "Sample")
+        model.port = "50124"
+        let transport = PortProbe()
+        await model.sendDraft(transport: transport) { XCTFail() }
+        let check = try XCTUnwrap(model.sendChecks)
+        model.usePreset()
+        await model.sendDraft(transport: transport, confirmed: check) { XCTFail() }
+        let ports = await transport.ports
+        XCTAssertTrue(ports.isEmpty)
+        XCTAssertNil(model.report)
+    }
+
+    @MainActor
+    func testChangedToPresetStillChecksSensitiveContentAfterSaving() async throws {
+        let model = await start("50123")
+        model.port = "50124"
+        model.draft.message = "tester@example.invalid"
+        model.draft.title = FeedbackTitle(text: "Sample")
+        model.usePreset()
+        await model.flushDraft()
+        let restarted = await start("50123")
+        let transport = PortProbe()
+        await restarted.sendDraft(transport: transport) { XCTFail() }
+        let warning = try XCTUnwrap(restarted.sendChecks)
+        XCTAssertTrue(warning.message.contains("Codex dogfood"))
+        XCTAssertTrue(warning.message.contains("private address"))
+        let ports = await transport.ports
+        XCTAssertTrue(ports.isEmpty)
+    }
+}
+
+private actor PortProbe: Transport {
+    var ports: [Int] = []
+    func perform(_ request: URLRequest) async throws -> Data {
+        ports.append(try XCTUnwrap(request.url?.port))
+        throw URLError(.notConnectedToInternet)
+    }
+}

@@ -38,9 +38,11 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-To send, enter the port of a trusted test receiver running on this Mac at `127.0.0.1`. Choose **Send** or press Command-Return. If the composer says **Local dogfood**, sending also lets Codex act on your message. Attachments provide context only.
+Check the receiver name and address above **Send**. The Mac app sends only to `127.0.0.1`. New drafts use the preset supplied at launch, if configured. To use another receiver on this Mac, enter its port. **Use preset** restores the launch port. Each saved draft keeps its own port across restarts, even if the preset changes.
 
-**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also flags a suggested screenshot you haven’t included or excluded. Choose **Cancel** to return to the draft, or **Send Anyway** to send just the files already attached.
+**Codex dogfood** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
+
+**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also flags a suggested screenshot you haven’t included or excluded. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or **Send Anyway** to send just the files already attached.
 
 The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 

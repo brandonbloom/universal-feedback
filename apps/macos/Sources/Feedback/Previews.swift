@@ -5,7 +5,9 @@ import UFB
 @MainActor
 private func composerPreview(failed: Bool = false) -> some View {
     let model = Composer()
-    model.port = "57704"
+    model.configureReceiver(port: "57704", approval: Approval(arguments: [
+        "UFBPort": "57704", "UFBApprovalDirectory": "/example/approved"
+    ]))
     model.draft.message = "Search loses my filters when I go back to the results."
     model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
     model.suggestion = "Sample Catalog · com.example.catalog · 2.1.0"

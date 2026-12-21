@@ -28,21 +28,29 @@ final class Composer: ObservableObject {
     }
 
     @Published var report: Report?
+    var launchPort: String?
     var approval: Approval?
     var didStartDraft: (() -> Void)?
     var didSend: ((Manifest) -> Void)?
     var approvesMessage: Bool {
         guard let approval else { return false }
-        return LocalTransport.endpoint(port: port) == approval.endpoint
+        return receiver == approval.endpoint
     }
 
-    @Published var port = "" { didSet { draftChanged() } }
+    @Published var port = "" {
+        didSet {
+            if !replacingDraft, hasDraft, draft.originalPort == nil, LocalTransport.endpoint(port: oldValue) != nil {
+                draft.originalPort = oldValue
+            }
+            draftChanged()
+        }
+    }
     @Published var busy = false
     @Published var status = ""
     @Published var receipt: Receipt?
     @Published var sent = false
     @Published var destination: URL? { didSet { draftChanged() } }
-    @Published var sendChecks: SendChecks?
+    @Published var sendChecks: LocalSendChecks?
 
     let capture = CaptureSession()
     var titles = TitleSuggestions()
@@ -67,6 +75,7 @@ final class Composer: ObservableObject {
         capture.reset()
         titles.clear()
         draft = Draft()
+        if let presetPort { port = presetPort }
         suggestion = nil
         edit()
     }
@@ -146,23 +155,41 @@ final class Composer: ObservableObject {
         }
     }
 
-    func sendDraft(transport: any Transport = LocalTransport(), sendAnyway: Bool = false,
+    func sendDraft(transport: any Transport = LocalTransport(), confirmed: LocalSendChecks? = nil,
                    dismiss: () -> Void) async {
-        guard !busy, !capture.active, let url = LocalTransport.endpoint(port: port) else { return }
+        guard !busy, !capture.active, let url = receiver else { return }
         if report == nil {
-            if !sendAnyway, let checks = SendChecks(
-                message: draft.message, mediaTypes: draft.files.map { $0.artifact.mediaType },
-                pendingScreenshot: capture.suggestion != nil
-            ) {
-                sendChecks = checks
-                return
-            }
-            sendChecks = nil
-            capture.dismissSuggestion()
             busy = true
             await suggestTitle(whileBusy: true)
-            busy = false
-            review()
+            do {
+                let snapshot = try draft.review()
+                let pending = capture.suggestion != nil
+                let custom = url.port.map(String.init) != presetPort
+                let changed = draft.originalPort.map { $0 != port } ?? false
+                let name = receiverName
+                let checks = try await Task.detached {
+                    try LocalSendChecks(report: snapshot, endpoint: url, name: name,
+                                        pendingScreenshot: pending, checkEvidence: custom || changed)
+                }.value
+                busy = false
+                guard receiver == url, snapshot.manifest.id == draft.id else { return }
+                if let checks, checks != confirmed {
+                    sendChecks = checks
+                    return
+                }
+                sendChecks = nil
+                if let confirmed, confirmed != checks {
+                    status = "The report or destination changed. Check it and send again."
+                    return
+                }
+                capture.dismissSuggestion()
+                report = snapshot
+                status = ""
+            } catch {
+                busy = false
+                status = (error as? Problem)?.localizedDescription ?? "Check the message and attached files."
+                return
+            }
         }
         guard let report else { return }
         await sendReviewed(report, to: url, transport: transport, dismiss: dismiss)
@@ -183,7 +210,7 @@ final class Composer: ObservableObject {
     }
 
     func send(_ report: Report, to url: URL, transport: any Transport = LocalTransport()) async {
-        guard !busy, !sent else { return }
+        guard !busy, !sent, destination == nil || destination == url else { return }
         busy = true
         destination = url
         defer { busy = false }
@@ -265,14 +292,27 @@ struct Editor: View {
             if let producer = model.draft.producer {
                 Text("Reporting app · \(producer.name) \(producer.version)").font(.callout)
             }
+            HStack {
+                Text(model.receiverName).font(.headline)
+                Spacer()
+                if model.destination == nil, let preset = model.presetPort, model.port != preset {
+                    Button("Use preset (\(preset))") { model.usePreset() }
+                }
+            }
             if model.approvesMessage {
-                Text("Local dogfood · Codex can act on your message. Attachments are for context only.")
+                Text("Codex can act on your message. Attachments are for context only.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text("http://127.0.0.1:")
-                TextField("Port", text: $model.port).frame(width: 72)
-                    .accessibilityLabel("Local receiver port").disabled(model.destination != nil)
+                if let destination = model.destination {
+                    Text(verbatim: destination.absoluteString).textSelection(.enabled)
+                } else {
+                    HStack(spacing: 3) {
+                        Text(verbatim: "http://127.0.0.1:")
+                        TextField("Port", text: $model.port).frame(width: 72)
+                            .accessibilityLabel("Local receiver port")
+                    }
+                }
                 Spacer()
                 HStack(spacing: 2) {
                     Button(model.destination == nil ? "Send" : "Retry") {
@@ -281,7 +321,7 @@ struct Editor: View {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.sent || model.draft.title?.valid == false ||
-                              LocalTransport.endpoint(port: model.port) == nil)
+                              model.receiver == nil)
                     Menu {
                         Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
                             .keyboardShortcut("s")
@@ -295,9 +335,13 @@ struct Editor: View {
                     .fixedSize()
                 }
                 .disabled(model.capture.active)
-                .sendChecksAlert($model.sendChecks) {
-                    Task { await model.sendDraft(sendAnyway: true, dismiss: dismiss) }
-                }
+                .alert("Send checks", isPresented: Binding(
+                    get: { model.sendChecks != nil },
+                    set: { if !$0 { model.sendChecks = nil } }
+                ), presenting: model.sendChecks) { checks in
+                    Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+                    Button("Send Anyway") { Task { await model.sendDraft(confirmed: checks, dismiss: dismiss) } }
+                } message: { checks in Text(checks.message) }
             }
             if let error = model.draftError {
                 Text(error).foregroundStyle(.red)

@@ -84,6 +84,8 @@ struct Draft: Sendable {
     // An unchanged submission keeps its original producer across upgrades,
     // including the absence of these fields in older drafts.
     private(set) var id = UUID() { didSet { producer = .current } }
+    // Local routing only. Never include a receiver in the portable manifest.
+    var originalPort: String?
     private(set) var producer: ReportingApp? = .current
     var title: FeedbackTitle? { didSet { id = UUID() } }
     var message = "" {
