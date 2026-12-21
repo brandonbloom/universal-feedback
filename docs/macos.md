@@ -27,23 +27,34 @@ Each capture can add up to 64 MiB within the draft’s file limits. If a capture
 
 ## Save or send
 
-**Save Bundle…** writes an unencrypted [bundle](bundle.html) without contacting a receiver. Closing the window keeps your draft until the app quits. Save a bundle before quitting if you want a copy for [inspection or delivery](cli.html). **New…** discards the draft after confirmation.
+Edits and selected attachments save automatically on this Mac. Closing the window or quitting keeps the active draft. Open the composer again to resume it. **New Draft** saves the previous draft and starts a blank one.
+
+Open the arrow beside **Send** or **Retry** for two ways to save.
+
+- **Save Draft** (Command-S) saves immediately and closes the composer.
+- **Save Bundle…** exports an unencrypted [bundle](bundle.html) for [inspection or delivery](cli.html) and leaves the draft open.
+
+Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
 To send, enter the port of a trusted test receiver running on this Mac at `127.0.0.1`. Choose **Send** or press Command-Return. If the composer says **Local dogfood**, sending also lets Codex act on your message. Attachments provide context only.
 
 If the message mentions a screenshot, recording or attachment that appears to be missing, the app warns you locally before sending. Choose **Cancel** to return to the draft or **Send Anyway** to send it as written.
 
-The window closes once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
+The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
-## Recent feedback
+## Drafts and sent feedback
 
-Choose **Open…** from the menu bar to browse up to ten recent sends on this Mac. Select a report to read its title, message, date and attachment names. You can also jump directly to a report from the **Recent Feedback** submenu. Choose **Compose Feedback…** or **Resume Draft** in the history window, or press Command-N, to return to the composer without losing your work.
+Choose **Open…** from the menu bar. Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
+
+**Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, title, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
+
+Under **Sent feedback**, select a report to read its title, message, date and attachment names. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the title, message and attachment filename">
 
-Selecting a report requests details and follow-up notes from its saved loopback port. For older entries without a saved port, **Load Report** checks the local receiver configured for Codex approval. Check the displayed address first. Changing the draft’s port does not redirect history. If the receiver is unavailable or the details don’t match, the local summary remains readable. Choose **Retry** to check again.
+Selecting a report automatically loads details and follow-up notes from its saved local receiver. Older entries without a saved port use the local receiver configured for dogfooding, if available. Changing the draft’s port does not redirect history. If the receiver is unavailable or the details don’t match, the local summary remains readable. Choose **Retry** to check again.
 
-Choose **Inspect…** to download one completed attachment and verify its length and SHA-256 against the receiver’s declaration. Use **Full Size** to scroll through an image. Text previews show the first 64 KB of UTF-8 text. **Save As…** writes the complete verified file, including files without previews. **Done** closes the preview.
+Completed images download automatically for thumbnail previews. Click a thumbnail to enlarge it or choose **Inspect…** beside any completed file. The app verifies each download’s length and SHA-256 against the receiver’s declaration. **Full Size** lets you scroll through an image. Text previews show the first 64 KB of UTF-8 text. **Save As…** writes the complete verified file, including files without previews. **Done** closes the preview.
 
 The local history stores titles, messages, report IDs, dates, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
 

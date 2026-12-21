@@ -94,7 +94,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             capture.title += "    ⌥⇧⌘F"
         }
 
-        // A local demo can open a blank draft without sampling the foreground app.
+        // A local demo opens the composer without sampling the foreground app.
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         if let port = arguments["UFBPort"] as? String, LocalTransport.endpoint(port: port) != nil {
             model.approval = Approval(arguments: arguments)
@@ -106,6 +106,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
                 window.presentFeedbackWindow()
             }
         }
+        Task { await model.restoreDrafts(from: DraftStore()) }
     }
 
     // The local supervisor relaunches through an atomically updated symlink.
@@ -148,7 +149,25 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc private func stopCapture() { model.capture.stop() }
     @objc private func cancelCapture() { model.capture.cancel() }
 
-    func windowWillClose(_ notification: Notification) { model.capture.cancel() }
+    func windowWillClose(_ notification: Notification) {
+        model.capture.cancel()
+        if !model.busy { Task { await model.flushDraft() } }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard instance != nil else { return .terminateNow }
+        guard !model.busy else { return .terminateCancel }
+        guard model.needsSave else { return .terminateNow }
+        model.busy = true
+        Task {
+            let saved = await model.flushDraft()
+            model.busy = false
+            if !saved { window.presentFeedbackWindow() }
+            sender.reply(toApplicationShouldTerminate: saved)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) { model.capture.cancel() }
 
     private func presentComposer() {

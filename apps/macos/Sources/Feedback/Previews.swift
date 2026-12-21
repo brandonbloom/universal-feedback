@@ -45,7 +45,13 @@ private func composerPreview(failed: Bool = false) -> some View {
         SentFeedback(prior, at: Date(timeIntervalSince1970: 1699900000))
     ]
     let composer = Composer()
-    composer.draft.message = "My next report"
+    composer.draft.message = "Search results appear twice"
+    composer.draftEntries = [
+        DraftEntry(id: composer.localID, title: composer.draft.message,
+                   modified: Date(timeIntervalSince1970: 1700100000), retry: false, fileCount: 0),
+        DraftEntry(id: UUID(), title: "Collection page won’t load",
+                   modified: Date(timeIntervalSince1970: 1700050000), retry: true, fileCount: 1)
+    ]
     return HistoryView(history: history, composer: composer, openDraft: {})
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
