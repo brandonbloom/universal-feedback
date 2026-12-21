@@ -19,7 +19,11 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 ## Capture the screen
 
-If this Mac has already granted screen recording access, opening a new composer can suggest a screenshot of the display under the pointer. **Include** adds it to the draft. **Exclude** discards it. The suggestion stays in memory for up to 90 seconds and disappears when you close the window. It stays out of saved bundles and sends unless you add it.
+When screen recording access is available, a new draft starts with a screenshot of the display under the pointer selected for sending. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
+
+- **Exclude** leaves the screenshot out. **Include** attaches it to the draft and enables autosave for that file. You can switch between them while the draft is open.
+- Leave the default selection unchanged to keep the screenshot in memory only. Confirm **Send with Screenshot** to send it and keep it for retries, or **Save with Screenshot…** to include it in an exported bundle. Closing or switching drafts discards the temporary preview.
+- If you see **No screenshot**, choose **Allow Screen Access…** to ask macOS for permission. Check **System Settings → Privacy & Security → Screen & System Audio Recording** if needed. After an update, you may need to grant permission again. Use **Capture** to add a screenshot to the open draft.
 
 Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
 
@@ -42,7 +46,7 @@ Check the receiver name and address above **Send**. The Mac app sends only to `1
 
 **Codex dogfood** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
-**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also flags a suggested screenshot you haven’t included or excluded. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or **Send Anyway** to send just the files already attached.
+**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also asks you to confirm a screenshot selected automatically. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
 
 The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
