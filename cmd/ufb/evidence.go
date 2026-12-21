@@ -33,8 +33,9 @@ type evidenceInput struct {
 }
 
 type evidenceType struct {
-	Index int    `json:"index"`
-	Type  string `json:"type"`
+	Index  int    `json:"index"`
+	Type   string `json:"type"`
+	Reason string `json:"reason,omitempty"`
 }
 
 type evidenceResult struct {
@@ -50,9 +51,14 @@ func withheld(reason string) evidenceResult {
 	return evidenceResult{Kind: "withheld", Reason: reason}
 }
 
+func reviewedProfile(a ufb.Artifact) bool {
+	return a.Source == "" && (a.Profile == "file" ||
+		(a.Profile == "screenshot" && (a.MediaType == "image/png" || a.MediaType == "image/jpeg")))
+}
+
 func evidenceKind(a ufb.Artifact) string {
 	// A MIME type alone cannot authorize previews of a diagnostic collector.
-	if a.Profile != "file" || a.Source != "" {
+	if !reviewedProfile(a) {
 		return "unsupported"
 	}
 	switch {
@@ -69,6 +75,22 @@ func evidenceKind(a ufb.Artifact) string {
 }
 
 // Processed decisions hide items from polling, but never establish trust.
+// Explain withheld previews without exposing names, custom identifiers or file contents.
+func previewReason(a ufb.Artifact) string {
+	switch {
+	case !reviewedProfile(a):
+		return "unreviewed collector"
+	case strings.HasPrefix(a.MediaType, "audio/"):
+		return "audio"
+	case strings.HasPrefix(a.MediaType, "video/"):
+		return "video"
+	case strings.HasPrefix(a.MediaType, "image/"):
+		return "unsupported image format or size"
+	default:
+		return "unsupported type or size"
+	}
+}
+
 // Recheck the local proof against the receiver's immutable report each time.
 func (q feedbackQueue) trustedEvidence(ctx context.Context, in evidenceInput) (ufb.Submission, bool) {
 	id, err := uuid.Parse(in.ID)
@@ -95,6 +117,9 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 		items := make([]evidenceType, len(files))
 		for i, a := range files {
 			items[i] = evidenceType{Index: i + 1, Type: evidenceKind(a)}
+			if items[i].Type == "unsupported" {
+				items[i].Reason = previewReason(a)
+			}
 		}
 		n := len(items)
 		return nil, evidenceResult{Kind: "metadata", Count: &n, Items: &items}, nil
@@ -106,7 +131,7 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 	a := files[in.Index-1]
 	kind := evidenceKind(a)
 	if kind == "unsupported" {
-		return nil, withheld("unsupported type or size"), nil
+		return nil, withheld(previewReason(a)), nil
 	}
 	raw, ok := q.evidenceBytes(ctx, s.ID, a)
 	if !ok {
