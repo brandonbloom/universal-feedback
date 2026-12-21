@@ -23,11 +23,30 @@ Use synthetic samples only. Filenames, file contents and embedded metadata can d
 
 Successful delivery closes the composer and clears the draft once the local handoff, if configured, succeeds. A failed send or handoff keeps the review open for retry. Manually closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
 
+## Recent Feedback
+
+Open **Recent Feedback** in the menu bar to see up to ten recent sends. Choose one to read its message, date and attachment names in a separate window. Your draft stays open. The Mac stores message text, report IDs, dates and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. Attachment bytes stay out of this index.
+
+**Clear Local History** clears the list on this Mac. Reports at the receiver and local automation records remain intact. On first use with the local collector, the app can recover completed sends whose message matches this Mac’s delivery record. Clearing the list prevents that import from repeating.
+
 ## Local dogfood sessions
 
 For an opt-in dogfood session, launch with both `-UFBPort 57704` and `-UFBApprovalDirectory "$HOME/Desktop/Feedback/approved"`. Use a trusted receiver and a private parent directory that already exists. At the configured loopback port, **Send** also lets Codex act on the message. The composer indicates when this applies. Attachments provide context only.
 
 After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file containing the lowercase SHA-256 digest of the exact UTF-8 manifest message, or of empty bytes for a file-only report. The owner directory uses mode 0700 and files use 0600. Anyone with access as the local user can create proofs. Treat digests as private. If the local handoff fails after delivery, fix directory access and retry the unchanged report. Offline export and other destinations skip the handoff.
+
+### Keep a local build running
+
+Run the following from the repository root with XcodeGen on PATH, a local receiver running and a private feedback directory. Save any open draft and quit a manually launched copy before installing.
+
+```sh
+git fetch origin main
+python3 apps/macos/dogfood.py --install --port 57704 --directory "$HOME/Desktop/Feedback"
+```
+
+The login service keeps one composer running. It restarts after Quit. Run `python3 apps/macos/dogfood.py` after fetching changes to stage a build from `origin/main`. Set `XCODEGEN` to an absolute executable path if needed. The app waits for closed windows, an empty draft and completed transfers before switching. A build failure leaves the running version in place. The collector and event watcher are separate processes.
+
+To stop the managed composer, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.composer` after saving any draft. Move `~/Library/LaunchAgents/com.fulbloom.ufb.composer.plist` out of LaunchAgents to disable startup at login.
 
 ## Verification
 
@@ -54,4 +73,4 @@ Before adopting an editor, verify keyboard navigation, VoiceOver, input methods,
 
 - Offer a user-selected window capture and bounded diagnostics with source and time range.
 - Open a saved bundle offline, inspect individual files and export a scrubbed copy in the app.
-- Add persistent drafts, Sent and follow-up notes. The prototype has no background queue.
+- Add persistent drafts and follow-up notes. The prototype has no background queue.

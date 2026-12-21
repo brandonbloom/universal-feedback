@@ -1,0 +1,159 @@
+import CryptoKit
+import SwiftUI
+import UFB
+
+struct SentFeedback: Codable, Identifiable {
+    let id: UUID
+    let date: Date
+    let message: String
+    let files: [String]
+
+    init(_ manifest: Manifest, at date: Date = Date()) {
+        id = manifest.id
+        self.date = date
+        message = manifest.message ?? ""
+        files = manifest.artifacts.map(\.name)
+    }
+
+    var title: String {
+        let text = (message.isEmpty ? files.first ?? "Files only" : message)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return text.count > 54 ? String(text.prefix(53)) + "…" : text
+    }
+
+    // Only import a local send whose exact message matches the Mac's delivery record.
+    init?(verified manifest: Manifest, directory: URL) {
+        let marker = directory.appendingPathComponent(manifest.id.uuidString.lowercased() + ".sha256")
+        let expected = SHA256.hash(data: Data((manifest.message ?? "").utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        guard let info = try? marker.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
+                                                               .fileSizeKey, .contentModificationDateKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true, info.fileSize == 64,
+              let date = info.contentModificationDate, (try? Data(contentsOf: marker)) == Data(expected.utf8)
+        else { return nil }
+        self.init(manifest, at: date)
+    }
+}
+
+@MainActor
+final class RecentFeedback {
+    private let file: URL
+    private let menu = NSMenu(title: "Recent Feedback")
+    private var detail: NSWindow?
+    private(set) var entries: [SentFeedback] = []
+    private var failure = false
+    var isShowingDetail: Bool { detail?.isVisible == true }
+
+    init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("com.fulbloom.ufb.mac")) {
+        file = directory.appendingPathComponent("recent.json")
+        if FileManager.default.fileExists(atPath: file.path) {
+            do {
+                entries = Array(try JSONDecoder().decode([SentFeedback].self, from: Data(contentsOf: file)).prefix(10))
+            } catch { failure = true }
+        }
+        rebuild()
+    }
+
+    func install(in parent: NSMenu, composer: Composer) {
+        parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
+        composer.didSend = { [weak self] manifest in self?.record(SentFeedback(manifest)) }
+    }
+
+    func restore(from approval: Approval?) {
+        guard let approval, !FileManager.default.fileExists(atPath: file.path),
+              FileManager.default.fileExists(atPath: approval.directory.path) else { return }
+        Task {
+            let client = Client(base: approval.endpoint, transport: LocalTransport())
+            guard let history = try? await client.history(),
+                  !FileManager.default.fileExists(atPath: file.path) else { return }
+            entries = Array(history.compactMap { report -> SentFeedback? in
+                guard report.id == report.manifest.id, report.transfers.allSatisfy(\.complete) else { return nil }
+                return SentFeedback(verified: report.manifest, directory: approval.directory)
+            }.sorted { $0.date > $1.date }.prefix(10))
+            persist()
+        }
+    }
+
+    func record(_ entry: SentFeedback) {
+        entries.removeAll { $0.id == entry.id }
+        entries.insert(entry, at: 0)
+        entries = Array(entries.prefix(10))
+        persist()
+    }
+
+    private func persist() {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let temp = file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: temp) }
+            let data = try JSONEncoder().encode(entries)
+            guard FileManager.default.createFile(atPath: temp.path, contents: data, attributes: [.posixPermissions: 0o600]),
+                  rename(temp.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+            failure = false
+        } catch { failure = true }
+        rebuild()
+    }
+
+    private func rebuild() {
+        menu.removeAllItems()
+        if failure {
+            menu.addItem(withTitle: "Local history unavailable", action: nil, keyEquivalent: "")
+        }
+        if entries.isEmpty && !failure {
+            menu.addItem(withTitle: "No sent feedback", action: nil, keyEquivalent: "")
+            return
+        }
+        for entry in entries {
+            let item = menu.addItem(withTitle: entry.title, action: #selector(show(_:)), keyEquivalent: "")
+            item.representedObject = entry.id
+            item.toolTip = entry.date.formatted()
+            item.target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Clear Local History…", action: #selector(confirmClear), keyEquivalent: "").target = self
+    }
+
+    @objc private func confirmClear() {
+        let alert = NSAlert()
+        alert.messageText = "Clear recent feedback on this Mac?"
+        alert.informativeText = "Sent reports at the receiver and the draft stay intact."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Clear Local History")
+        if alert.runModal() == .alertSecondButtonReturn { clear() }
+    }
+
+    func clear() {
+        detail?.close()
+        detail = nil
+        entries.removeAll()
+        // Persist an empty index to prevent old sends from being imported again.
+        persist()
+    }
+
+    @objc private func show(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID, let entry = entries.first(where: { $0.id == id }) else { return }
+        let view = ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(entry.date.formatted()).foregroundStyle(.secondary)
+                Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
+                if !entry.files.isEmpty {
+                    Divider()
+                    Text("Attachments").bold()
+                    Text(verbatim: entry.files.joined(separator: "\n"))
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
+        }.frame(minWidth: 320, minHeight: 200)
+        let window = detail ?? NSWindow()
+        window.isReleasedWhenClosed = false
+        window.contentViewController = NSHostingController(rootView: view)
+        window.title = "Sent Feedback"
+        if detail == nil {
+            window.setContentSize(NSSize(width: 500, height: 340))
+            window.center()
+        }
+        detail = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+}

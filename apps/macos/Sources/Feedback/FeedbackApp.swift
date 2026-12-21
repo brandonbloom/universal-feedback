@@ -29,6 +29,8 @@ final class InstanceLock {
 final class MenuAgent: NSObject, NSApplicationDelegate {
     private var instance: InstanceLock?
     private let model = Composer()
+    private let recent = RecentFeedback()
+    private var updateTimer: Timer?
     private var item: NSStatusItem!
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
@@ -65,6 +67,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         let capture = menu.addItem(withTitle: "Compose Feedback…", action: #selector(show), keyEquivalent: "")
         capture.target = self
+        recent.install(in: menu, composer: model)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Universal Feedback", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
@@ -88,7 +91,27 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
         if let port = arguments["UFBPort"] as? String, LocalTransport.endpoint(port: port) != nil {
             model.approval = Approval(arguments: arguments)
             model.port = port
-            presentComposer()
+            recent.restore(from: model.approval)
+            if let path = arguments["UFBManagedBuild"] as? String {
+                monitorBuild(URL(fileURLWithPath: path))
+            } else {
+                presentComposer()
+            }
+        }
+    }
+
+    // The local supervisor relaunches through an atomically updated symlink.
+    // A manually closed window can still hold an unsent draft.
+    private func monitorBuild(_ link: URL) {
+        let running = link.resolvingSymlinksInPath()
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, link.resolvingSymlinksInPath() != running,
+                      FileManager.default.isExecutableFile(atPath: link.appendingPathComponent("Contents/MacOS/Feedback").path),
+                      !self.window.isVisible, !self.recent.isShowingDetail,
+                      self.model.canRestartForUpdate else { return }
+                NSApp.terminate(nil)
+            }
         }
     }
 
