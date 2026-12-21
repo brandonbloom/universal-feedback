@@ -9,6 +9,7 @@ export function openComposer({
   component,
   reportingApp,
   reportingAppVersion,
+  separateReportingApp = false,
   delivery,
   extensionBridge,
   visualFeedback = false,
@@ -94,7 +95,7 @@ export function openComposer({
     dialog{padding:16px;border-radius:16px}
     textarea,#title,#identifier{font-size:16px}
     #items label{flex-wrap:wrap}
-    #items small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left}
+    #items small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left;text-wrap:balance}
     button,#suggestions .plain{min-height:42px}
   }
   </style><dialog aria-label="Send feedback">
@@ -123,13 +124,13 @@ export function openComposer({
   <details id="privacy" hidden><summary>Privacy controls</summary>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
-  <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears app details and file sources. Text and JSON only, up to 4 MiB each.</small>
+  <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears page and reporting details and file sources. Text and JSON only, up to 4 MiB each.</small>
   </details></fieldset>
   <footer><button type="button" id="export" class="plain">Save bundle</button>
   <button class="send" id="send">Send</button>
   <button type="button" id="retry" class="send" hidden>Retry delivery</button></footer></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
-  <p>Applying drops app details and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
+  <p>Applying drops page and reporting details and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
   <div class="line"><button id="discard">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
   <output role="status"></output>
@@ -341,12 +342,23 @@ export function openComposer({
       group.append(label);
       items.append(group);
     }
-    if (app || component)
-      context("app-details", "Include app details", [app, component].filter(Boolean).join(" / "),
-        includeApp, (checked) => { includeApp = checked; });
-    if (reportingApp)
-      context("reporting-app", "Include reporting app", [reportingApp, reportingAppVersion].filter(Boolean).join(" "),
-        includeReporter, (checked) => { includeReporter = checked; });
+    const reporter = [reportingApp, reportingAppVersion].filter(Boolean).join(" ");
+    const target = [app, component].filter(Boolean).join(" / ");
+    if (separateReportingApp) {
+      if (target) context("app-details", "Include app details", target,
+        includeApp, checked => { includeApp = checked; });
+      if (reporter) context("reporting-app", "Include reporting app", reporter,
+        includeReporter, checked => { includeReporter = checked; });
+    } else if (target || reporter) {
+      const details = app && app === reportingApp
+        ? [reporter, component].filter(Boolean).join(" / ")
+        : [target, reporter].filter(Boolean).join(" · ");
+      context("page-details", "Include page details", details,
+        includeApp || includeReporter, checked => {
+          includeApp = checked && Boolean(target);
+          includeReporter = checked && Boolean(reporter);
+        });
+    }
     files.forEach(({ file, profile = "file", source }, index) => {
       const row = document.createElement("div"),
         remove = document.createElement("button");

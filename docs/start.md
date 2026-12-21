@@ -8,7 +8,7 @@ You can also ask your agent to draft a note from your conversation. With the [MC
 
 ## Give feedback on these docs
 
-Choose **Feedback** in the header. On narrow screens, look for the speech bubble. Write a note and check the page name and reporting app shown in the draft. You can uncheck either. **Save bundle** downloads a copy without contacting a collector.
+Choose **Feedback** in the header. On narrow screens, look for the speech bubble. Write a note and check the site, page name and reporting app version shown beside **Include page details**. Uncheck it to omit all of those details. **Save bundle** downloads a copy without contacting a collector.
 
 Choose **Annotate page** to comment on an element or drag a box around an area. Try a different heading, color or spacing and preview the result. Choose **Done** to return to your draft. You can edit or remove comments before you send. [Page annotations](annotations.html#page-annotations) work without a screenshot.
 

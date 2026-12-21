@@ -103,7 +103,8 @@ with sync_playwright() as playwright:
         window.sent = [];
         await present({
           title: "canary timeout", titleSource: "generated",
-          message: "canary failed", app: "Sample", component: "Player", client: {
+          message: "canary failed", app: "Sample", component: "Player",
+          reportingApp: "Sample", reportingAppVersion: "1.2.0", client: {
             base: location.origin,
             async submit(manifest) { sent.push(manifest); return {id: manifest.id} },
             async resume() {},
@@ -117,8 +118,10 @@ with sync_playwright() as playwright:
         });
     }""")
     page.locator("#generated").wait_for()
-    context = page.get_by_role("checkbox", name="Include app details", exact=True)
-    assert page.locator("#app-details").inner_text() == "Sample / Player"
+    details_keys = {"app", "component", "reportingApp", "reportingAppVersion"}
+    context = page.get_by_role("checkbox", name="Include page details", exact=True)
+    expect(page.locator("#items input[type=checkbox]")).to_have_count(1)
+    expect(context).to_have_accessible_description("Sample 1.2.0 / Player")
     assert context.is_checked()
     warning = page.get_by_text("Check files and media metadata", exact=False)
     assert not warning.is_visible()
@@ -155,11 +158,12 @@ with sync_playwright() as playwright:
     context.uncheck()
     assert context.evaluate("el => el === el.getRootNode().activeElement")
     without_context, _ = save()
-    assert "app" not in without_context and "component" not in without_context
+    assert details_keys.isdisjoint(without_context)
     assert original["id"] != without_context["id"]
     context.check()
     original, _ = save()
     assert original["app"] == "Sample" and original["component"] == "Player"
+    assert original["reportingApp"] == "Sample" and original["reportingAppVersion"] == "1.2.0"
     identifier.fill("canary")
     identifier.press("Enter")
     page.get_by_text("Apply changes").wait_for()
@@ -178,7 +182,8 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="Save bundle").click()
     with ZipFile(event.value.path()) as archive:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
-        assert manifest["id"] != original["id"] and "app" not in manifest
+        assert manifest["id"] != original["id"] and details_keys.isdisjoint(manifest)
+        expect(context).not_to_be_checked()
         assert manifest["title"] == "[removed] timeout" and "titleSource" not in manifest
         assert manifest["message"] == "[removed] failed"
         assert len(manifest["artifacts"]) == 2
@@ -204,16 +209,24 @@ with sync_playwright() as playwright:
         let attempts = 0;
         await present({
           selectedText: "", message: "Check the docs",
+          app: "Guide", component: "Search", reportingApp: "Web", reportingAppVersion: "2",
           delivery: {
             url: "https://example.invalid/ufb/form",
             organization: "Company <b>display only</b>", name: "Support",
             notice: "Draft-only notice",
-            async send() { if (++attempts === 1) throw Error("Delivery failed"); },
+            async send(report) {
+              if (report.app || report.component || report.reportingApp || report.reportingAppVersion)
+                throw Error("Page details leaked");
+              if (++attempts === 1) throw Error("Delivery failed");
+            },
           },
         });
     }""")
+    expect(context).to_have_accessible_description("Guide / Search · Web 2")
+    context.uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator("output")).to_have_text("Delivery failed")
+    expect(context).to_be_disabled()
     drop(page.locator("#where"), ["locked.txt"])
     expect(page.locator("#items pre")).to_have_count(0)
     page.mouse.click(1, 1)
@@ -348,7 +361,8 @@ with sync_playwright() as playwright:
         window.deliveries = [];
         const dialog = await present({
             selectedText: "", visualFeedback: {design: true},
-            app: "List", component: "Search", reportingApp: "List", reportingAppVersion: "1.2.0",
+            app: "List", component: "Search", reportingApp: "Reporter", reportingAppVersion: "1.2.0",
+            separateReportingApp: true,
             delivery: {url: location.origin, async send(report) {
                 deliveries.push([report.id, await report.files[0].file.text()]);
                 if (deliveries.length === 1) throw Error("Receipt lost");
@@ -357,9 +371,9 @@ with sync_playwright() as playwright:
         dialog.addEventListener("close", () => closes++, {once: true});
     }""")
     expect(privacy).to_be_hidden()
-    expect(page.locator("#reporting-app")).to_have_text("List 1.2.0")
+    expect(page.locator("#reporting-app")).to_have_text("Reporter 1.2.0")
     expect(page.locator("#app-details")).to_have_text("List / Search")
-    context.uncheck()
+    page.get_by_role("checkbox", name="Include app details", exact=True).uncheck()
     editor = page.locator("ufb-visual-feedback")
     annotate = page.locator("#annotate")
     annotate.click()
@@ -371,7 +385,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#annotations li")).to_contain_text("Make this <b>bigger</b>")
     expect(page.locator("#annotations b")).to_have_count(0)
     original, _ = save()
-    assert "app" not in original and original["reportingApp"] == "List"
+    assert "app" not in original and original["reportingApp"] == "Reporter"
     assert original["reportingAppVersion"] == "1.2.0"
     assert original["artifacts"][0]["profile"] == "annotations"
     annotate.click()
