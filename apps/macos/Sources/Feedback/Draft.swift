@@ -7,10 +7,12 @@ struct Problem: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
-struct Evidence: Identifiable, Sendable {
-    let artifact: Artifact
-    let bytes: Data
-    var id: UUID { artifact.id }
+// Hold the file open before a screenshot drag source can unlink its temporary URL.
+struct SelectedFile: Sendable {
+    let handle: FileHandle
+    let name: String
+    let size: Int
+    let mime: String
 
     init(url: URL, remaining: Int) throws {
         let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
@@ -18,19 +20,31 @@ struct Evidence: Identifiable, Sendable {
               let size = info.fileSize, size > 0, size <= remaining else {
             throw Problem("Choose nonempty regular files totaling at most 128 MiB.")
         }
-        let name = url.lastPathComponent
+        self.size = size
+        name = url.lastPathComponent
         guard name.unicodeScalars.count <= 128, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               name.rangeOfCharacter(from: .controlCharacters) == nil else {
             throw Problem("Use a filename of 1–128 characters without control characters.")
         }
-        let handle = try FileHandle(forReadingFrom: url)
+        handle = try FileHandle(forReadingFrom: url)
+        mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType?.lowercased() ?? "application/octet-stream"
+    }
+}
+
+struct Evidence: Identifiable, Sendable {
+    let artifact: Artifact
+    let bytes: Data
+    var id: UUID { artifact.id }
+
+    init(_ file: SelectedFile) throws {
+        let handle = file.handle
+        let size = file.size
         defer { try? handle.close() }
         guard let data = try handle.read(upToCount: size + 1), data.count == size else {
             throw Problem("File changed while reading. Select it again.")
         }
         bytes = data
-        let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType?.lowercased()
-        artifact = Artifact(name: name, mediaType: mime ?? "application/octet-stream", data: data)
+        artifact = Artifact(name: file.name, mediaType: file.mime, data: data)
     }
 }
 
@@ -40,14 +54,21 @@ struct Draft: Sendable {
     var app: String? { didSet { id = UUID() } }
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
 
-    mutating func add(_ urls: [URL]) throws {
+    func openFiles(_ urls: [URL]) throws -> [SelectedFile] {
         guard files.count + urls.count <= 16 else { throw Problem("Choose up to 16 files.") }
         var remaining = (128 << 20) - files.reduce(0) { $0 + $1.bytes.count }
-        let additions = try urls.map { url in
-            let file = try Evidence(url: url, remaining: remaining)
-            remaining -= file.bytes.count
+        return try urls.map { url in
+            let file = try SelectedFile(url: url, remaining: remaining)
+            remaining -= file.size
             return file
         }
+    }
+
+    mutating func add(_ urls: [URL]) throws {
+        files += try openFiles(urls).map(Evidence.init)
+    }
+
+    mutating func append(_ additions: [Evidence]) {
         files += additions
     }
 

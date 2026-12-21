@@ -48,21 +48,31 @@ final class Composer: ObservableObject {
         panel.canChooseDirectories = false
         panel.resolvesAliases = false
         guard panel.runModal() == .OK else { return }
-        let urls = panel.urls
+        attach(panel.urls)
+    }
+
+    @discardableResult
+    func attach(_ urls: [URL]) -> Bool {
+        guard !busy, report == nil, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
+        let files: [SelectedFile]
+        do {
+            files = try draft.openFiles(urls)
+        } catch {
+            status = (error as? Problem)?.localizedDescription ?? "Could not open the selection. No files added."
+            return false
+        }
         busy = true
         status = "Reading files…"
-        Task { [draft] in
+        Task {
             defer { busy = false }
             do {
-                self.draft = try await Task.detached {
-                    var copy = draft
-                    try copy.add(urls)
-                    return copy
-                }.value
+                let additions = try await Task.detached { try files.map(Evidence.init) }.value
+                draft.append(additions)
                 status = ""
             } catch let error as Problem { status = error.localizedDescription }
             catch { status = "Could not read the selection. No files added." }
         }
+        return true
     }
 
     func save(_ report: Report) {
@@ -153,9 +163,9 @@ struct Editor: View {
                     Button("Save Bundle…") { model.save(report) }
                 }
             } else {
-                TextEditor(text: $model.draft.message)
+                MessageEditor(model: model)
                     .accessibilityLabel("Feedback message")
-                    .font(.body).frame(minHeight: 100)
+                    .frame(minHeight: 100)
                     .border(.separator)
                 if let context = model.draft.app ?? model.suggestion, !context.isEmpty {
                     Toggle("Include \(context)", isOn: Binding(

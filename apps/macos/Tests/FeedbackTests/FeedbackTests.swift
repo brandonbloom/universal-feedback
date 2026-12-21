@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import XCTest
 import UFB
@@ -11,6 +12,32 @@ final class FeedbackTests: XCTestCase {
         let file = dir.appendingPathComponent("demo.txt")
         try data.write(to: file)
         return file
+    }
+
+    @MainActor
+    func testFileDropKeepsMessageAndSnapshotsAttachments() async throws {
+        _ = NSApplication.shared
+        let model = Composer()
+        let text = try XCTUnwrap(MessageTextView.scrollableTextView().documentView as? MessageTextView)
+        text.model = model
+        text.string = "My report"
+        text.didChangeText()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let files = try [sample(Data([1])), sample(Data([2]))]
+        XCTAssertTrue(board.writeObjects(files as [NSURL]))
+        XCTAssertTrue(text.attachFiles(from: board))
+        XCTAssertFalse(text.attachFiles(from: board))
+        for url in files { try FileManager.default.removeItem(at: url) }
+        while model.busy { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(model.draft.message, "My report")
+        XCTAssertEqual(model.draft.files.map(\.bytes), [Data([1]), Data([2])])
+        model.review()
+        XCTAssertFalse(text.attachFiles(from: board))
+        model.edit()
+        board.clearContents()
+        board.setString(files[0].path, forType: .string)
+        XCTAssertFalse(text.attachFiles(from: board))
     }
 
     @MainActor
