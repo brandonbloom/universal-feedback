@@ -4,6 +4,8 @@
 
 Use the [lazy composer](start.html) for a drop-in dialog. For a custom UI, use the [report builder](builder.html). Preparing the report is local.
 
+<img class="screen" src="screens/composer.png" alt="Web feedback dialog with capture and review controls">
+
 ```javascript
 import { Client, ReportBuilder } from './web/client.js';
 
