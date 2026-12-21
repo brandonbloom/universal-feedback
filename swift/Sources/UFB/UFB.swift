@@ -2,9 +2,6 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if canImport(CryptoKit)
-import CryptoKit
-#endif
 
 /// A local validation failure, HTTP error or inconsistent receiver response.
 public enum FeedbackError: Error { case invalid, response(Int), integrity }
@@ -27,13 +24,16 @@ public struct Artifact: Codable, Sendable {
         self.source = source
     }
 
-    #if canImport(CryptoKit)
-    /// Compute the SHA-256 digest from local bytes with CryptoKit.
+    /// Compute the SHA-256 digest from local bytes.
     public init(name: String, mediaType: String, data: Data) {
-        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        self.init(name: name, mediaType: mediaType, size: data.count, sha256: hash)
+        self.init(name: name, mediaType: mediaType, data: data, profile: "file")
     }
-    #endif
+
+    /// Hash selected bytes and include an explicit evidence profile or source.
+    public init(name: String, mediaType: String, data: Data, profile: String = "file", source: String? = nil) {
+        self.init(name: name, mediaType: mediaType, size: data.count, sha256: Self.digest(data),
+                  profile: profile, source: source)
+    }
 }
 
 /// A declaration that can be submitted before its evidence arrives.
@@ -55,6 +55,38 @@ public struct Manifest: Codable, Sendable {
         self.component = component
         self.traceId = traceId
         self.artifacts = artifacts
+        try validate()
+    }
+}
+
+// Apply wire defaults only to omitted keys. Explicit null is invalid for both.
+extension Artifact {
+    /// Decode a declaration, defaulting an omitted profile to file.
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        id = try fields.decode(UUID.self, forKey: .id)
+        name = try fields.decode(String.self, forKey: .name)
+        mediaType = try fields.decode(String.self, forKey: .mediaType)
+        size = try fields.decode(Int.self, forKey: .size)
+        sha256 = try fields.decode(String.self, forKey: .sha256)
+        profile = fields.contains(.profile) ? try fields.decode(String.self, forKey: .profile) : "file"
+        source = try fields.decodeIfPresent(String.self, forKey: .source)
+        try validateMetadata()
+    }
+}
+
+extension Manifest {
+    /// Decode a declaration, preserving message whitespace and defaulting missing evidence to an empty list.
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        id = try fields.decode(UUID.self, forKey: .id)
+        ufb = try fields.decode(String.self, forKey: .ufb)
+        message = try fields.decodeIfPresent(String.self, forKey: .message)
+        app = try fields.decodeIfPresent(String.self, forKey: .app)
+        component = try fields.decodeIfPresent(String.self, forKey: .component)
+        traceId = try fields.decodeIfPresent(String.self, forKey: .traceId)
+        artifacts = fields.contains(.artifacts) ? try fields.decode([Artifact].self, forKey: .artifacts) : []
+        try validate()
     }
 }
 
@@ -128,8 +160,8 @@ public struct Client: Receiver {
         self.base = base
         self.transport = transport
     }
-    private func call<T: Decodable>(_ path: String, _ method: String = "GET", id: UUID? = nil,
-        part: UUID? = nil, offset: Int? = nil, body: Data? = nil) async throws -> T {
+    private func request(_ path: String, _ method: String = "GET", id: UUID? = nil,
+        part: UUID? = nil, offset: Int? = nil, body: Data? = nil) async throws -> Data {
         var route = path.replacingOccurrences(of: "{id}", with: id?.uuidString ?? "")
             .replacingOccurrences(of: "{part}", with: part?.uuidString ?? "")
         if let offset { route += "?offset=\(offset)" }
@@ -141,7 +173,13 @@ public struct Client: Receiver {
             req.setValue(part == nil ? "application/json" : "application/octet-stream",
                          forHTTPHeaderField: "Content-Type")
         }
-        return try JSONDecoder().decode(T.self, from: await transport.perform(req))
+        return try await transport.perform(req)
+    }
+
+    private func call<T: Decodable>(_ path: String, _ method: String = "GET", id: UUID? = nil,
+        part: UUID? = nil, offset: Int? = nil, body: Data? = nil) async throws -> T {
+        let data = try await request(path, method, id: id, part: part, offset: offset, body: body)
+        return try JSONDecoder().decode(T.self, from: data)
     }
     /// Discover receiver limits and optional operations without sending a report.
     public func capabilities() async throws -> Capabilities {
@@ -150,31 +188,59 @@ public struct Client: Receiver {
 
     /// Submit a reviewed declaration. Retrying the same value recovers its receipt.
     public func submit(_ manifest: Manifest) async throws -> Receipt {
-        let r: Receipt = try await call(Wire.submit, "POST", body: JSONEncoder().encode(manifest))
+        let r: Receipt = try await call(Wire.submit, "POST", body: manifest.validatedJSON())
         guard r.id == manifest.id else { throw FeedbackError.integrity }
         return r
     }
     /// Fetch a snapshot of a submission, including current transfer offsets.
-    public func read(_ id: UUID) async throws -> Submission { try await call(Wire.read, id: id) }
+    public func read(_ id: UUID) async throws -> Submission {
+        let result: Submission = try await call(Wire.read, id: id)
+        guard result.id == id, result.manifest.id == id else { throw FeedbackError.integrity }
+        return result
+    }
+
+    /// Read receiver screening results after submission, including pending evidence.
+    public func privacy(_ id: UUID) async throws -> [PrivacyCheck] {
+        try await call(Wire.privacy, id: id)
+    }
+
+    /// Fetch one complete attachment and check it against the declaration.
+    public func download(_ artifact: Artifact, from id: UUID) async throws -> Data {
+        let bytes = try await request(Wire.download, id: id, part: artifact.id)
+        try artifact.verify(bytes)
+        return bytes
+    }
+
+    /// Permanently remove this receiver's copy after the caller confirms deletion.
+    public func excise(_ id: UUID) async throws {
+        _ = try await request(Wire.excise, "DELETE", id: id)
+    }
+
     /// List the most recent submissions visible to this receiver.
     public func history() async throws -> [Submission] { try await call(Wire.history) }
     /// Append a follow-up without modifying the original declaration.
     public func append(_ note: Note, to id: UUID) async throws -> Note {
-        try await call(Wire.addNote, "POST", id: id, body: JSONEncoder().encode(note))
+        guard validText(note.message, limit: 16384) else { throw FeedbackError.invalid }
+        let result: Note = try await call(Wire.addNote, "POST", id: id, body: JSONEncoder().encode(note))
+        guard result.id == note.id, result.message == note.message else { throw FeedbackError.integrity }
+        return result
     }
     /// Resume a declared artifact. The progress callback receives acknowledged byte counts.
     public func upload(_ data: Data, artifact: Artifact, to id: UUID,
                        progress: @Sendable (Int) -> Void = { _ in }) async throws {
+        try artifact.verify(data)
         let current = try await read(id)
         guard let state = current.transfers.first(where: { $0.id == artifact.id }),
-              data.count == artifact.size, (0...data.count).contains(state.offset)
+              current.manifest.artifacts.contains(where: {
+                  $0.id == artifact.id && $0.sha256 == artifact.sha256 && $0.size == artifact.size
+              }), (0...data.count).contains(state.offset), state.complete == (state.offset == data.count)
         else { throw FeedbackError.invalid }
         var start = state.offset
         while start < data.count {
             let end = min(data.count, start + Wire.chunkBytes)
             let result: Transfer = try await call(Wire.upload, "PUT", id: id, part: artifact.id,
                 offset: start, body: data.subdata(in: (data.startIndex + start)..<(data.startIndex + end)))
-            guard result.offset == end, result.id == artifact.id else { throw FeedbackError.integrity }
+            guard result.offset == end, result.id == artifact.id, result.complete == (end == data.count) else { throw FeedbackError.integrity }
             start = end
             progress(start)
         }
