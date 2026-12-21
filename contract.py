@@ -37,13 +37,13 @@ api["paths"]["/ufb/form"] = {
             "content": {"multipart/form-data": {"schema": {
                 "type": "object",
                 "additionalProperties": False,
-                "dependentRequired": {"titleSource": ["title"], **REPORTING_PAIR},
+                "dependentRequired": {"subjectSource": ["subject"], **REPORTING_PAIR},
                 "anyOf": [{"required": ["message"]}, {"required": ["file"]}],
                 "properties": {
                     "message": {"type": "string", "maxLength": 16384},
-                    "title": {"type": "string", "minLength": 1, "maxLength": 120,
+                    "subject": {"type": "string", "minLength": 1, "maxLength": 120,
                               "pattern": r"^[^\r\n]*\S[^\r\n]*$"},
-                    "titleSource": {"const": "generated"},
+                    "subjectSource": {"const": "generated"},
                     **{key: Manifest.model_json_schema()["properties"][key] for key in REPORTING_PAIR},
                     "app": {"type": "string", "maxLength": 128},
                     "component": {"type": "string", "maxLength": 128},

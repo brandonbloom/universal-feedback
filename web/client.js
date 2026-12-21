@@ -44,17 +44,17 @@ function singleLine(value) {
     !/[\r\n\p{Surrogate}]/u.test(value) && [...value].length <= 120;
 }
 
-/** Check the optional title and its origin on creation or import. */
-export function validateTitle({ title, titleSource }) {
-  if (title !== undefined && !singleLine(title))
-    throw Error("Use a single line of 1–120 characters for the title.");
-  if (titleSource !== undefined && (titleSource !== "generated" || !title))
-    throw Error("Only a generated title can have a title source.");
+/** Check the optional subject and its origin on creation or import. */
+export function validateSubject({ subject, subjectSource }) {
+  if (subject !== undefined && !singleLine(subject))
+    throw Error("Use a single line of 1–120 characters for the subject.");
+  if (subjectSource !== undefined && (subjectSource !== "generated" || !subject))
+    throw Error("Invalid subject source.");
 }
 
-/** Check title provenance and the optional reporting app pair. */
+/** Check subject provenance and the optional reporting app pair. */
 export function validateReportMetadata(report) {
-  validateTitle(report);
+  validateSubject(report);
   const { reportingApp, reportingAppVersion } = report;
   if (reportingApp === undefined && reportingAppVersion === undefined) return;
   if (!singleLine(reportingApp) || !singleLine(reportingAppVersion))
@@ -64,8 +64,8 @@ export function validateReportMetadata(report) {
 /**
  * Build a local draft and hash its files without sending anything.
  * @param {object} options Report fields and optional files.
- * @param {string} [options.title] Editable title, up to 120 characters.
- * @param {"generated"} [options.titleSource] Only for unedited generated titles.
+ * @param {string} [options.subject] Editable subject, up to 120 characters.
+ * @param {"generated"} [options.subjectSource] Only for unedited generated subjects.
  * @param {string} [options.message] Note, required without attachments.
  * @param {string} [options.app] Application name.
  * @param {string} [options.reportingApp] Reporting client name, paired with its version.
@@ -81,8 +81,8 @@ export function validateReportMetadata(report) {
  */
 export async function compose({
   message,
-  title,
-  titleSource,
+  subject,
+  subjectSource,
   app,
   reportingApp,
   reportingAppVersion,
@@ -91,7 +91,7 @@ export async function compose({
   files = [],
   annotations = [],
 }) {
-  validateReportMetadata({ title, titleSource, reportingApp, reportingAppVersion });
+  validateReportMetadata({ subject, subjectSource, reportingApp, reportingAppVersion });
   if (!message?.trim() && !files.length && !annotations.length)
     throw Error("Add a note or attachment.");
   if (
@@ -142,8 +142,8 @@ export async function compose({
     component,
     traceId,
     message: message?.trim() || undefined,
-    title,
-    titleSource,
+    subject,
+    subjectSource,
     artifacts,
   };
   return { manifest, parts };
@@ -154,25 +154,25 @@ export async function compose({
  * in the draft, then keep the prepared report for export and delivery retries.
  */
 export class ReportBuilder {
-  #title;
+  #subject;
 
-  get title() {
-    return this.#title;
+  get subject() {
+    return this.#subject;
   }
 
-  set title(value) {
-    this.#title = value;
-    this.titleSource = undefined;
+  set subject(value) {
+    this.#subject = value;
+    this.subjectSource = undefined;
   }
 
   /** @param {object} [fields] Message, optional context and initial files. */
   constructor({
-    message, title, titleSource, app, reportingApp, reportingAppVersion,
+    message, subject, subjectSource, app, reportingApp, reportingAppVersion,
     component, traceId, files = [],
   } = {}) {
     this.message = message;
-    this.title = title;
-    this.titleSource = titleSource;
+    this.subject = subject;
+    this.subjectSource = subjectSource;
     this.app = app;
     this.reportingApp = reportingApp;
     this.reportingAppVersion = reportingAppVersion;
@@ -212,7 +212,7 @@ export class ReportBuilder {
   async prepare() {
     const draft = await compose({
       ...this,
-      title: this.title,
+      subject: this.subject,
       annotations: this.annotations.map(({ file, ...rest }) => ({
         file,
         ...structuredClone(rest),
@@ -224,7 +224,7 @@ export class ReportBuilder {
       })),
     });
     const {
-      id, message, title, titleSource, app, reportingApp, reportingAppVersion,
+      id, message, subject, subjectSource, app, reportingApp, reportingAppVersion,
       component, traceId, artifacts,
     } = draft.manifest;
     const files = artifacts.map(({ id, profile, source }) =>
@@ -233,8 +233,8 @@ export class ReportBuilder {
     return Object.freeze({
       id,
       message,
-      title,
-      titleSource,
+      subject,
+      subjectSource,
       app,
       reportingApp,
       reportingAppVersion,
@@ -425,7 +425,7 @@ export class Client {
 
 /**
  * Identify attachments mentioned in the message but absent from the draft.
- * @param {string} message Reporter text, excluding any suggested title.
+ * @param {string} message Reporter text, excluding any suggested subject.
  * @param {string[]} types Selected attachment media types.
  * @returns {string[]} Missing kinds in display order.
  */

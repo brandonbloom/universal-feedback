@@ -189,7 +189,7 @@ final class CaptureTests: XCTestCase {
         let manifest = try XCTUnwrap(model.report?.manifest)
         XCTAssertEqual(manifest.artifacts.map(\.id), [file.id])
         XCTAssertNil(manifest.app)
-        XCTAssertEqual(manifest.titleSource, "generated")
+        XCTAssertEqual(manifest.subjectSource, "generated")
         await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
         XCTAssertNil(model.sendChecks)
         XCTAssertEqual(model.report?.manifest.id, manifest.id)
@@ -236,7 +236,7 @@ final class CaptureTests: XCTestCase {
             let manifest = try XCTUnwrap(model.report?.manifest)
             XCTAssertEqual(manifest.artifacts.map(\.id), include ? [file.id] : [])
             XCTAssertNil(manifest.app)
-            XCTAssertEqual(manifest.titleSource, "generated")
+            XCTAssertEqual(manifest.subjectSource, "generated")
         }
     }
 

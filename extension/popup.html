@@ -68,7 +68,7 @@ p, #contents { margin: 0; color: var(--muted); font-size: 12px }
 }
 .editor[data-file-drag] { outline: 2px dashed var(--accent); background: var(--wash) }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
-#report-title { width: 100%; margin-top: 8px; padding: 8px 0; background: transparent; font: inherit; color: inherit; border: none; border-top: 1px solid var(--rule) }
+#report-subject { width: 100%; margin-top: 8px; padding: 8px 0; background: transparent; font: inherit; color: inherit; border: none; border-top: 1px solid var(--rule) }
 textarea {
   display: block;
   width: 100%;
@@ -200,7 +200,7 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
       <button id="video">Add video</button>
       <input id="pick-video" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
     </div>
-    <input id="report-title" autocomplete="off" aria-label="Title (optional)" placeholder="Title (optional)">
+    <input id="report-subject" autocomplete="off" aria-label="Subject (optional)" placeholder="Subject (optional)">
   </div>
   <section id="attachments" aria-label="Attached files" hidden>
     <p>Whole files and filenames are included. Screenshot masks do not affect them.</p>
@@ -272,9 +272,9 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div id="draft-actions" hidden>
-        <p id="retention">Stores the note, title and included files on this device until you replace or delete the draft in Open…</p>
+        <p id="retention">Stores the note, subject and included files on this device until you replace or delete the draft in Open…</p>
         <label><input id="autosave" type="checkbox" aria-describedby="retention" disabled> Autosave this draft</label>
-        <label><input id="remember" type="checkbox">Keep the last 10 sent and exported notes, titles and recipient sites on this device</label>
+        <label><input id="remember" type="checkbox">Keep the last 10 sent and exported notes, subjects and recipient sites on this device</label>
         <button id="save-draft" aria-describedby="retention" disabled>Save Draft</button>
       </div>
     </div>

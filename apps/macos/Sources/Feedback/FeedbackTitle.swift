@@ -92,7 +92,7 @@ struct FeedbackTitleField: View {
 
     var body: some View {
         HStack {
-            TextField("Title (optional)", text: Binding(
+            TextField("Subject (optional)", text: Binding(
                 get: { title?.text ?? "" },
                 set: { title = FeedbackTitle(text: $0) }
             ))

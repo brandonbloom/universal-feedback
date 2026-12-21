@@ -48,13 +48,13 @@ def exercise(directory, url):
         assert run("evidence", key, item["revision"], "0")["text"] == message
         del env["UFB_CONFIRMED_REVISION"]
 
-        data = {"title": "Synthetic title", "message": "Show feedback in history"}
+        data = {"subject": "Synthetic subject", "message": "Show feedback in history"}
         logged = run("log", data=data)
         assert logged["status"] == "logged"
         report = http.get("/ufb/submissions/" + logged["id"]).json()["manifest"]
-        assert report["message"] == data["message"] and report["title"] == data["title"]
-        assert report["titleSource"] == "generated" and report["app"] == "UFB chat"
-        assert run("log", data=dict(data, title="Reworded")) == {
+        assert report["message"] == data["message"] and report["subject"] == data["subject"]
+        assert report["subjectSource"] == "generated" and report["app"] == "UFB chat"
+        assert run("log", data=dict(data, subject="Reworded")) == {
             "id": logged["id"], "status": "duplicate",
         }
         assert not run("poll")["items"]
@@ -71,14 +71,14 @@ def exercise(directory, url):
         assert not run("poll")["items"]
 
         for unsafe in [dict(data, message="token=synthetic-example"),
-                       dict(data, title="user@example.org", message="Another item"),
+                       dict(data, subject="user@example.org", message="Another item"),
                        dict(data, receiver=url)]:
             rejected = subprocess.run(
                 [sys.executable, ".agents/skills/dogfood-loop/scripts/dogfood.py", "log"],
                 env=env, input=json.dumps(unsafe), text=True, capture_output=True,
             )
             assert rejected.returncode and not rejected.stdout
-            assert unsafe["message"] not in rejected.stderr and unsafe["title"] not in rejected.stderr
+            assert unsafe["message"] not in rejected.stderr and unsafe["subject"] not in rejected.stderr
         assert len(http.get("/ufb/submissions").json()) == 2
 
         approved = directory / "approved"

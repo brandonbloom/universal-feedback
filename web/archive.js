@@ -1,9 +1,9 @@
 /** @module archive */
 import { validateReportMetadata } from "./client.js";
 
-/** Suggest a portable download name using only the visible title and optional report ID. */
-export function bundleFilename(title, id) {
-  const slug = (title ?? "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()
+/** Suggest a portable download name using only the visible subject and optional report ID. */
+export function bundleFilename(subject, id) {
+  const slug = (subject ?? "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()
     .replace(/^-/, "").slice(0, 48).replace(/-$/, "");
   if (slug && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(slug)) return slug + ".ufb";
   return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id + ".ufb" : "feedback.ufb";
@@ -75,6 +75,14 @@ export function parseManifest(text) {
     if (!target || Object.hasOwn(target, key)) fail();
     if (key === "size" ? !/^[1-9][0-9]*$/.test(raw) : !raw.startsWith('"')) fail();
     target[key] = JSON.parse(raw);
+  }
+  // Older bundles used title and titleSource. Never guess between both spellings.
+  if ("title" in report || "titleSource" in report) {
+    if ("subject" in report || "subjectSource" in report) fail();
+    if ("title" in report) report.subject = report.title;
+    if ("titleSource" in report) report.subjectSource = report.titleSource;
+    delete report.title;
+    delete report.titleSource;
   }
   validateReportMetadata(report);
   return report;

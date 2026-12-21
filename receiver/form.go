@@ -36,8 +36,10 @@ func (r *Receiver) form(w http.ResponseWriter, req *http.Request) {
 	}
 	fields := map[string]*string{
 		"message":             &draft.Manifest.Message,
-		"title":               &draft.Manifest.Title,
-		"titleSource":         &draft.Manifest.TitleSource,
+		"title":               &draft.Manifest.Subject,
+		"titleSource":         &draft.Manifest.SubjectSource,
+		"subject":             &draft.Manifest.Subject,
+		"subjectSource":       &draft.Manifest.SubjectSource,
 		"app":                 &draft.Manifest.App,
 		"reportingApp":        &draft.Manifest.ReportingApp,
 		"reportingAppVersion": &draft.Manifest.ReportingAppVersion,
@@ -61,7 +63,19 @@ func (r *Receiver) form(w http.ResponseWriter, req *http.Request) {
 		}
 		if name != "file" {
 			dst := fields[name]
-			if (len(data) == 0 && (name == "reportingApp" || name == "reportingAppVersion")) || dst == nil || part.FileName() != "" {
+			// Accept either spelling for the entire form, never a mixture.
+			required := true
+			switch name {
+			case "subject", "subjectSource":
+				delete(fields, "title")
+				delete(fields, "titleSource")
+			case "title", "titleSource":
+				delete(fields, "subject")
+				delete(fields, "subjectSource")
+			default:
+				required = name == "reportingApp" || name == "reportingAppVersion"
+			}
+			if (required && len(data) == 0) || dst == nil || part.FileName() != "" {
 				w.WriteHeader(422)
 				return
 			}

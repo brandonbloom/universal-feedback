@@ -100,9 +100,9 @@ def download(page, tmp):
     with page.expect_download() as event:
         page.locator("#save").click()
     path = Path(tmp) / "tab.ufb"
-    if page.locator("#report-title").input_value() == "Example":
+    if page.locator("#report-subject").input_value() == "Example":
         assert event.value.suggested_filename == "example.ufb"
-    elif not page.locator("#report-title").input_value():
+    elif not page.locator("#report-subject").input_value():
         assert event.value.suggested_filename == "feedback.ufb"
     event.value.save_as(path)
     assert b"popup.test" not in path.read_bytes()
@@ -180,7 +180,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
                             "message": "<b>Add the layout</b>"}],
         })
     page.route("https://site.test/**", accept)
-    page.route("https://site.test/.well-known/ufb.json", lookup)
+    endpoint = "https://site.test/.well-known/ufb.json"
+    page.route(endpoint, lambda route: route.fulfill(headers=cors, json={
+        "$schema": DESTINATION_SCHEMA, "email": "feedback@example.org",
+    }))
+    page.goto(origin + "/" + manifest["action"]["default_popup"])
+    page.get_by_text("feedback@example.org", exact=True).wait_for()
+    page.get_by_label("Message").fill("Email example")
+    with page.expect_download() as event:
+        page.get_by_role("button", name="Save email draft").click()
+    assert event.value.suggested_filename == "feedback.eml"
+    assert b"To: feedback@example.org\r\n" in event.value.path().read_bytes()
+    assert not submitted and page.get_by_label("Message").input_value() == "Email example"
+    page.unroute(endpoint)
+    page.route(endpoint, lookup)
     page.goto(origin + "/" + manifest["action"]["default_popup"])
     message = page.get_by_label("Message")
     capture = page.locator("#capture")
@@ -193,8 +206,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.keyboard.press("Tab")
     assert capture.evaluate("el => el.matches(':focus-visible')")
     assert capture.get_attribute("aria-expanded") == "false"
-    title = page.get_by_label("Title (optional)")
-    title.fill("Example")
+    subject = page.get_by_label("Subject (optional)")
+    subject.fill("Example")
     assert save.is_disabled()
     message.fill("Standalone note")
     page.locator("#origin").wait_for()
@@ -227,7 +240,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_text("Capture failed.", exact=False).wait_for()
     note, parts = download(page, tmp)
     assert note.message == "Standalone note" and not parts
-    assert note.title == "Example" and note.titleSource is None
+    assert note.subject == "Example" and note.subjectSource is None
     send = page.locator("#send")
     assert submitted == []
     send.click()
@@ -278,7 +291,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     message.fill("Standalone note")
     assert lookups == ["https://site.test/.well-known/ufb.json"] * 3
     lookups.clear()
-    title.fill("")
+    subject.fill("")
     page.evaluate("denied = false")
 
     capture.click()
@@ -440,7 +453,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#more").click()
     page.locator("#remember").check()
     page.keyboard.press("Escape")
-    title.fill("Search failed")
+    subject.fill("Search failed")
     message.fill("Pressing enter does nothing.")
     download(page, tmp)
     message.fill("Unfinished draft")
@@ -454,14 +467,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     back_to_draft = page.get_by_role("button", name="Back to draft")
     back_to_draft.click()
     assert message.evaluate("el => el === document.activeElement")
-    assert title.input_value() == "Search failed"
+    assert subject.input_value() == "Search failed"
     assert message.input_value() == "Unfinished draft" and canvas.is_visible()
     page.reload()
     assert page.locator("#remember").is_checked()
     page.locator("#open").click()
     back_to_draft.click()
     assert message.evaluate("el => el === document.activeElement")
-    assert message.input_value() == "" and title.input_value() == ""
+    assert message.input_value() == "" and subject.input_value() == ""
     page.locator("#open").click()
     assert "Search failed" in page.locator("#exports summary").inner_text()
     assert "data:image" not in page.evaluate("JSON.stringify(localStorage)")
@@ -635,7 +648,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.reload()
     page.locator("#snippet").wait_for()
     message.fill("Private draft")
-    title.fill("Still working")
+    subject.fill("Still working")
     more = page.get_by_role("button", name="More actions")
     more.click()
     page.evaluate("window.close = () => window.dismissed = true")
@@ -643,12 +656,30 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_text("Draft saved once", exact=False).wait_for()
     assert page.evaluate("window.dismissed")
     message.fill("Unsaved edit")
+    # Restore a draft written by a pre-subject client.
+    page.evaluate("""() => new Promise((resolve, reject) => {
+      const open = indexedDB.open("ufb-popup");
+      open.onerror = reject;
+      open.onsuccess = () => {
+        const transaction = open.result.transaction("drafts", "readwrite");
+        transaction.oncomplete = () => { open.result.close(); resolve(); };
+        transaction.onabort = reject;
+        const store = transaction.objectStore("drafts");
+        const read = store.get("current");
+        read.onsuccess = () => {
+          const draft = read.result;
+          draft.title = draft.subject;
+          delete draft.subject;
+          store.put(read.result, "current");
+        };
+      };
+    })""")
     page.reload()
     page.locator("#snippet").wait_for()
     page.locator("#open").click()
     resume = page.locator("#restore-draft")
     resume.click()
-    assert message.input_value() == "Private draft" and title.input_value() == "Still working"
+    assert message.input_value() == "Private draft" and subject.input_value() == "Still working"
     assert message.evaluate("el => el === document.activeElement")
     assert send.is_disabled()
     page.locator("#discover").click()

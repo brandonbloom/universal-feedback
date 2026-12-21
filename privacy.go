@@ -75,7 +75,7 @@ func review(m Manifest, read func(Artifact) ([]byte, error)) ([]PrivacyCheck, er
 		return nil, err
 	}
 	metadata := Screening{Flags: []string{}}
-	for _, value := range []string{m.Message, m.Title, m.ReportingApp, m.ReportingAppVersion, m.App, m.Component, m.TraceID} {
+	for _, value := range []string{m.Message, m.Subject, m.ReportingApp, m.ReportingAppVersion, m.App, m.Component, m.TraceID} {
 		metadata.ScanText([]byte(value))
 	}
 	checks := make([]PrivacyCheck, 1, len(m.Artifacts)+1)

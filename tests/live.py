@@ -108,7 +108,7 @@ def docs_feedback(browser):
     ]})
     page.get_by_role("button", name="Remove remove.txt", exact=True).click()
     assert message.input_value() == "Synthetic docs feedback"
-    page.get_by_label("Title (optional)").fill("Clarify the example")
+    page.get_by_label("Subject (optional)").fill("Clarify the example")
     details = page.get_by_role("checkbox", name="Include page details", exact=True)
     assert details.is_checked()
     assert page.get_by_role("checkbox", name="Include reporting app").count() == 0

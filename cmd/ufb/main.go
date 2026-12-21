@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const usage = `ufb pack [-message TEXT|-] [-title TEXT] [-app NAME] [-reporting-app NAME -reporting-app-version VERSION] [-system] [-cpu] [-runtime]
+const usage = `ufb pack [-message TEXT|-] [-subject TEXT] [-app NAME] [-reporting-app NAME -reporting-app-version VERSION] [-system] [-cpu] [-runtime]
          [-reviewed-dumps] [-go-goroutines FILE] [-go-core FILE] OUTPUT.ufb [FILE ...]
 ufb collect [-system] [-cpu] [-runtime]  (preview only, defaults to -system)
 ufb inspect|verify|list|screen FILE.ufb|DIRECTORY
@@ -176,7 +176,7 @@ func pack(args []string) error {
 		flags.PrintDefaults()
 	}
 	msg := flags.String("message", "", "report text or - for stdin")
-	title := flags.String("title", "", "optional single-line report title")
+	subject := flags.String("subject", "", "optional single-line report subject")
 	app := flags.String("app", "", "application under discussion")
 	reportingApp := flags.String("reporting-app", "", "application creating the report")
 	reportingVersion := flags.String("reporting-app-version", "", "version of the reporting application")
@@ -213,7 +213,7 @@ func pack(args []string) error {
 	d := ufb.NewDraft(*msg)
 	d.Manifest.App = *app
 	d.Manifest.ReportingApp, d.Manifest.ReportingAppVersion = *reportingApp, *reportingVersion
-	d.Manifest.Title = *title
+	d.Manifest.Subject = *subject
 	remaining := int64(ufb.MaxBytes)
 	if fields := selection.snapshot(); len(fields) > 0 {
 		data, err := json.Marshal(fields)
@@ -272,9 +272,9 @@ func scrub(args []string) error {
 	defer b.Close()
 	m := b.Manifest()
 	d := ufb.NewDraft(re.ReplaceAllString(m.Message, "[removed]"))
-	d.Manifest.Title = re.ReplaceAllString(m.Title, "[removed]")
-	if d.Manifest.Title == m.Title {
-		d.Manifest.TitleSource = m.TitleSource
+	d.Manifest.Subject = re.ReplaceAllString(m.Subject, "[removed]")
+	if d.Manifest.Subject == m.Subject {
+		d.Manifest.SubjectSource = m.SubjectSource
 	}
 	for _, a := range m.Artifacts {
 		data, err := fs.ReadFile(b, a.Path())

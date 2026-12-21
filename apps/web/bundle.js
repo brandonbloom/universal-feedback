@@ -31,8 +31,8 @@ export function validate(m) {
     "component",
     "traceId",
     "message",
-    "title",
-    "titleSource",
+    "subject",
+    "subjectSource",
     "artifacts",
   ]);
   check(m.ufb === version && uuid.test(m.id) && typeof m.id === "string");

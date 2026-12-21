@@ -11,7 +11,7 @@ const trusted =
 // The local collector accepts one write. Never probe it, read back reports,
 // follow redirects or attach credentials. Only explicit annotations include page targets.
 async function send(report) {
-  const fields = ["message", "title", "titleSource", "app", "component", "reportingApp", "reportingAppVersion"];
+  const fields = ["message", "subject", "subjectSource", "app", "component", "reportingApp", "reportingAppVersion"];
   const data = new FormData();
   for (const field of fields) {
     if (report[field] !== undefined) data.append(field, report[field]);

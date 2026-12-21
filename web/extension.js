@@ -51,8 +51,8 @@ export function maskScreenshot(canvas, { left, top, right, bottom }) {
 /**
  * Create a portable feedback bundle without looking up a tab or destination.
  * @param {object} options Reviewed inputs.
- * @param {string} [options.title] Editable title, up to 120 characters.
- * @param {"generated"} [options.titleSource] Only for unedited generated titles.
+ * @param {string} [options.subject] Editable subject, up to 120 characters.
+ * @param {"generated"} [options.subjectSource] Only for unedited generated subjects.
  * @param {string} [options.message] Reporter's note.
  * @param {HTMLCanvasElement} [options.canvas] Reviewed pixels, including masks.
  * @param {string} [options.selectedText] Explicitly included plain text.
@@ -61,12 +61,12 @@ export function maskScreenshot(canvas, { left, top, right, bottom }) {
  * @param {object[]} [options.annotations] Comments with explicit page targets.
  * @returns {Promise<Blob>} A local .ufb archive ready to save.
  */
-export async function tabBundle({ message, title, titleSource, canvas, selectedText, video, attachments, annotations }) {
-  return (await prepareTabReport({ message, title, titleSource, canvas, selectedText, video, attachments, annotations })).export();
+export async function tabBundle({ message, subject, subjectSource, canvas, selectedText, video, attachments, annotations }) {
+  return (await prepareTabReport({ message, subject, subjectSource, canvas, selectedText, video, attachments, annotations })).export();
 }
 
 /** Prepare the reviewed inputs for retryable delivery or local export. */
-export async function prepareTabReport({ message, title, titleSource, canvas, selectedText, video, attachments = [], annotations = [] }) {
+export async function prepareTabReport({ message, subject, subjectSource, canvas, selectedText, video, attachments = [], annotations = [] }) {
   const files = [];
   if (canvas) {
     const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -85,7 +85,7 @@ export async function prepareTabReport({ message, title, titleSource, canvas, se
     files.push({ file: video });
   }
   for (const file of attachments) files.push({ file });
-  const builder = new ReportBuilder({ message, title, titleSource, files });
+  const builder = new ReportBuilder({ message, subject, subjectSource, files });
   for (const entry of annotations) builder.annotate(entry);
   return builder.prepare();
 }

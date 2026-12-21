@@ -42,8 +42,8 @@ func serveMCP(ctx context.Context, args []string) error {
 }
 
 type draftInput struct {
-	Title               string `json:"title,omitempty"`
-	TitleSource         string `json:"titleSource,omitempty"`
+	Subject             string `json:"subject,omitempty"`
+	SubjectSource       string `json:"subjectSource,omitempty"`
 	Message             string `json:"message"`
 	ReportingApp        string `json:"reportingApp,omitempty"`
 	ReportingAppVersion string `json:"reportingAppVersion,omitempty"`
@@ -160,7 +160,7 @@ func (f *feedbackSession) draft(_ context.Context, _ *mcp.CallToolRequest, in dr
 	m := ufb.NewDraft(in.Message).Manifest
 	m.App = in.App
 	m.ReportingApp, m.ReportingAppVersion = in.ReportingApp, in.ReportingAppVersion
-	m.Title, m.TitleSource = in.Title, in.TitleSource
+	m.Subject, m.SubjectSource = in.Subject, in.SubjectSource
 	if err := m.Validate(); err != nil {
 		return nil, preview{}, err
 	}
@@ -169,7 +169,7 @@ func (f *feedbackSession) draft(_ context.Context, _ *mcp.CallToolRequest, in dr
 	check.ScanText([]byte(in.App))
 	check.ScanText([]byte(in.ReportingApp))
 	check.ScanText([]byte(in.ReportingAppVersion))
-	check.ScanText([]byte(in.Title))
+	check.ScanText([]byte(in.Subject))
 	p := preview{Receiver: f.client.Origin, Manifest: m, Flags: check.Flags}
 	f.drafts[m.ID.String()] = p
 	return nil, p, nil
@@ -202,7 +202,7 @@ var filenameSeparator = regexp.MustCompile("[^A-Za-z0-9]+")
 var reservedFilename = regexp.MustCompile("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$")
 
 func bundleFilename(m ufb.Manifest) string {
-	slug := strings.Trim(filenameSeparator.ReplaceAllString(m.Title, "-"), "-")
+	slug := strings.Trim(filenameSeparator.ReplaceAllString(m.Subject, "-"), "-")
 	slug = strings.ToLower(strings.TrimSuffix(slug[:min(len(slug), 48)], "-"))
 	if slug == "" || reservedFilename.MatchString(slug) {
 		return m.ID.String() + ".ufb"

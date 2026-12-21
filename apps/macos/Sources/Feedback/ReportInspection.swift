@@ -12,7 +12,7 @@ extension SentFeedback {
         let report = try await client.read(id)
         let manifest = report.manifest
         guard (manifest.message ?? "").utf8.elementsEqual(message.utf8),
-              manifest.title == subject, manifest.artifacts.map(\.name) == files
+              manifest.subject == subject, manifest.artifacts.map(\.name) == files
         else { throw FeedbackError.integrity }
         return report
     }
@@ -75,7 +75,7 @@ struct ReportInspection: View {
         if let app = manifest.app { Text("App · \(app)") }
         if let component = manifest.component { Text("Component · \(component)") }
         if let trace = manifest.traceId { Text("Trace · \(trace)") }
-        if let source = manifest.titleSource { Text("Title source · \(source)") }
+        if let source = manifest.subjectSource { Text("Subject source · \(source)") }
         if !manifest.artifacts.isEmpty { Text("Attachments").bold() }
         ForEach(manifest.artifacts, id: \.id) { file in
             VStack(alignment: .leading, spacing: 5) {

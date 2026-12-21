@@ -8,7 +8,7 @@ Use `bin/ufb mcp -receiver http://127.0.0.1:8787` to start the [MCP server](mcp.
 
 ```sh
 bin/ufb collect
-bin/ufb pack -message "Playback paused" -title "Playback issue" -system sample.ufb examples/note.json
+bin/ufb pack -message "Playback paused" -subject "Playback issue" -system sample.ufb examples/note.json
 bin/ufb verify sample.ufb
 bin/ufb inspect sample.ufb
 bin/ufb list sample.ufb
@@ -17,7 +17,7 @@ bin/ufb screen sample.ufb
 
 Use `-app "Task Board"` for the product under discussion. To identify the software creating the report, supply `-reporting-app "Help Desk" -reporting-app-version "2.4"` together. Both labels follow the [report context rules](bundle.html#report-context).
 
-Put flags before the output path. Use `-title` for an optional [single-line label](bundle.html#titles) of up to 120 Unicode scalar values. The CLI treats this as a typed title. Keep private text out of shell history. Use `-message -` to read standard input. For a report without diagnostics, run `bin/ufb pack -message "Playback paused" note.ufb`. A file alone also works. Ordinary files after the output path retain their base names. Choose a new output name each time.
+Put flags before the output path. Use `-subject` for an optional [single-line label](bundle.html#subjects) of up to 120 Unicode scalar values. The CLI treats this as a typed subject. Keep private text out of shell history. Use `-message -` to read standard input. For a report without diagnostics, run `bin/ufb pack -message "Playback paused" note.ufb`. A file alone also works. Ordinary files after the output path retain their base names. Choose a new output name each time.
 
 ## Preview optional diagnostics
 
@@ -56,7 +56,7 @@ Use regular, nonempty files. The entire inventory allows 16 attachments and 128 
 
 ## Review offline
 
-`verify` checks every payload without extraction. Use `inspect` to review the title, message, context and inventory. `screen` reports matching categories, unchecked file count and, when present, unchecked paths and Go dump paths. A clean scan can miss encoded values, private paths and other sensitive data. See [privacy limits](privacy.html).
+`verify` checks every payload without extraction. Use `inspect` to review the subject, message, context and inventory. `screen` reports matching categories, unchecked file count and, when present, unchecked paths and Go dump paths. A clean scan can miss encoded values, private paths and other sensitive data. See [privacy limits](privacy.html).
 
 Use `cat FILE.ufb PATH` to stream one member listed by `list`. Treat the bytes as untrusted. Avoid printing raw binary or terminal controls. To remove evidence before sharing, pack a new bundle with fewer inputs. Keep local archives private because ZIP contents are unencrypted.
 
@@ -66,7 +66,7 @@ Use `cat FILE.ufb PATH` to stream one member listed by `list`. Treat the bytes a
 bin/ufb scrub -pattern '\bExampleUser\b' sample.ufb reviewed.ufb
 ```
 
-This local experiment replaces matches in text, display names, the title and the message. It clears `titleSource` if the title changes. It assigns new IDs, drops both reporting fields, app, component and trace context and converts attachments to plain text. Binary files and unsupported encodings stop the export. Inspect the result before sending. The source stays intact. Use synthetic examples because shell history and process listings may retain arguments.
+This local experiment replaces matches in text, display names, the subject and the message. It clears `subjectSource` if the subject changes. It assigns new IDs, drops both reporting fields, app, component and trace context and converts attachments to plain text. Binary files and unsupported encodings stop the export. Inspect the result before sending. The source stays intact. Use synthetic examples because shell history and process listings may retain arguments.
 
 ## Deliver and retry
 

@@ -44,7 +44,7 @@ node --test web/tests/*.test.js
 python web/tests/composer.py
 ```
 
-Studio’s test starts a temporary local receiver. It covers capture denial, bundle integrity, read-only imports, title edits, resumable delivery after interruption, restoring receipts, recent report details and form submission. The composer test intercepts requests and uses synthetic attachments to verify local scrubbing and export. Use [Storybook](storybook.html) to inspect the screens and refresh snapshots.
+Studio’s test starts a temporary local receiver. It covers capture denial, bundle integrity, read-only imports, subject edits, resumable delivery after interruption, restoring receipts, recent report details and form submission. The composer test intercepts requests and uses synthetic attachments to verify local scrubbing and export. Use [Storybook](storybook.html) to inspect the screens and refresh snapshots.
 
 Studio accepts contiguous stored ZIP32 entries in directory order. It validates `feedback.yaml`, member names, lengths and SHA-256 digests. Compressed entries, archive comments, ZIP64 and legacy JSON manifests are unsupported. Check that text previews stop at 8 KiB and PNG, JPEG, WebP and GIF previews use local blob URLs. Other files display metadata only.
 
@@ -83,7 +83,7 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 
 ## Verify Safari on each platform
 
-1. Invoke the extension on a sample page. Enter a note and title, save a bundle and verify the download before closing.
+1. Invoke the extension on a sample page. Enter a note and subject, save a bundle and verify the download before closing.
 2. Choose **Find destination**. Check advertised methods against the [site description](discovery.html) and confirm lookup sends no draft data.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
 4. Inspect the file and masked pixels in [Studio](web-app.html). Check archive integrity with `bin/ufb verify feedback.ufb`.

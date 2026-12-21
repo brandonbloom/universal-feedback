@@ -102,7 +102,7 @@ with sync_playwright() as playwright:
         const {outline, jsonEvidence} = await import("./collect.js");
         window.sent = [];
         await present({
-          title: "canary timeout", titleSource: "generated",
+          subject: "canary timeout", subjectSource: "generated",
           message: "canary failed", app: "Sample", component: "Player",
           reportingApp: "Sample", reportingAppVersion: "1.2.0", client: {
             base: location.origin,
@@ -153,7 +153,7 @@ with sync_playwright() as playwright:
 
     original, bad = save()
     assert page.evaluate("sessionStorage.length") == 0
-    assert original["title"] == "canary timeout" and original["titleSource"] == "generated"
+    assert original["subject"] == "canary timeout" and original["subjectSource"] == "generated"
     assert bad is None and original["app"] == "Sample"
     assert original["component"] == "Player"
     context.uncheck()
@@ -185,7 +185,7 @@ with sync_playwright() as playwright:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
         assert manifest["id"] != original["id"] and details_keys.isdisjoint(manifest)
         expect(context).not_to_be_checked()
-        assert manifest["title"] == "[removed] timeout" and "titleSource" not in manifest
+        assert manifest["subject"] == "[removed] timeout" and "subjectSource" not in manifest
         assert manifest["message"] == "[removed] failed"
         assert len(manifest["artifacts"]) == 2
         for item in manifest["artifacts"]:
@@ -264,7 +264,7 @@ with sync_playwright() as playwright:
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
         await present({
-          message: "Contact me", title: "private@example.invalid", selectedText: "",
+          message: "Contact me", subject: "private@example.invalid", selectedText: "",
           delivery: {
             url: "https://example.invalid/form",
             async send() { sent.push("custom"); },
@@ -278,7 +278,7 @@ with sync_playwright() as playwright:
     expect(checks).not_to_contain_text("private@example.invalid")
     checks.get_by_text("Cancel", exact=True).click()
     assert page.evaluate("sent.length") == 1
-    expect(page.locator("#title")).to_have_value("private@example.invalid")
+    expect(page.locator("#subject")).to_have_value("private@example.invalid")
     page.locator("#close").click()
     discard.get_by_text("Discard", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
@@ -332,7 +332,7 @@ with sync_playwright() as playwright:
         check(el, el.textContent);
         el.textContent = "<secret> 🪐";
         check(el, el.textContent);
-        const opening = present({message: "Note", title: "Typed title", exportOnly: true});
+        const opening = present({message: "Note", subject: "Typed subject", exportOnly: true});
         getSelection().removeAllRanges();
         await opening;
     }""")
@@ -351,10 +351,10 @@ with sync_playwright() as playwright:
     page.locator("#include").click()
     with page.expect_download() as download:
         page.locator("#export").click()
-    assert download.value.suggested_filename == "typed-title.ufb"
+    assert download.value.suggested_filename == "typed-subject.ufb"
     with ZipFile(download.value.path()) as archive:
         sent = yaml.safe_load(archive.read("feedback.yaml"))
-        assert sent["title"] == "Typed title" and "titleSource" not in sent
+        assert sent["subject"] == "Typed subject" and "subjectSource" not in sent
         artifact, = sent["artifacts"]
         assert artifact["name"] == "selection.txt" and artifact["mediaType"] == "text/plain"
         assert archive.read("artifacts/" + artifact["id"]).decode() == "<secret> 🪐"

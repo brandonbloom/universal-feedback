@@ -87,7 +87,7 @@ with sync_playwright() as p:
         elif "composer" in story:
             if "suggestion" in story:
                 expect(frame.locator("#generated")).to_be_visible()
-                frame.locator("#title").fill("Sorting clears the search field")
+                frame.locator("#subject").fill("Sorting clears the search field")
                 expect(frame.locator("#generated")).to_be_hidden()
             frame.locator("#exclude").click()
             frame.locator("button.send").first.click()

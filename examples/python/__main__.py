@@ -12,7 +12,7 @@ with TemporaryDirectory() as directory:
     draft, evidence = compose(
         "Can I drag a task to the top of the list?",
         files=[activity],
-        title="Reorder tasks",
+        subject="Reorder tasks",
         app="Little List",
         reporting_app="Little List",
         reporting_app_version="0.1.0",
@@ -21,7 +21,7 @@ with TemporaryDirectory() as directory:
 path = Path(mkdtemp(prefix="little-list-")) / "reorder-tasks.ufb"
 pack(path, draft, evidence)
 report, parts = unpack(path)
-print(report.title, "—", report.message)
+print(report.subject, "—", report.message)
 print("Attachment:", report.artifacts[0].name)
 print("Privacy checks:", review(report, parts)["checks"])
 print("Saved:", path)

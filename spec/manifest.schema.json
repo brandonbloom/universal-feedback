@@ -100,12 +100,12 @@
   },
   "if": {
     "properties": {
-      "titleSource": {
+      "subjectSource": {
         "const": "generated"
       }
     },
     "required": [
-      "titleSource"
+      "subjectSource"
     ]
   },
   "properties": {
@@ -134,7 +134,7 @@
       "default": null,
       "title": "Message"
     },
-    "title": {
+    "subject": {
       "anyOf": [
         {
           "maxLength": 120,
@@ -147,9 +147,9 @@
         }
       ],
       "default": null,
-      "title": "Title"
+      "title": "Subject"
     },
-    "titleSource": {
+    "subjectSource": {
       "anyOf": [
         {
           "const": "generated",
@@ -160,7 +160,7 @@
         }
       ],
       "default": null,
-      "title": "Titlesource"
+      "title": "Subjectsource"
     },
     "reportingApp": {
       "maxLength": 120,
@@ -240,12 +240,12 @@
   ],
   "then": {
     "properties": {
-      "title": {
+      "subject": {
         "type": "string"
       }
     },
     "required": [
-      "title"
+      "subject"
     ]
   },
   "title": "Universal Feedback Bundle · 2026.12.20 · unstable",

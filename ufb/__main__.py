@@ -23,7 +23,7 @@ for op in [
         c.add_argument("path")
     if op == "pack":
         c.add_argument("--message")
-        c.add_argument("--title")
+        c.add_argument("--subject")
         c.add_argument("--app")
         c.add_argument("--reporting-app", default=argparse.SUPPRESS)
         c.add_argument("--reporting-app-version", default=argparse.SUPPRESS)
@@ -41,7 +41,7 @@ if a.action == "serve":
     )
 elif a.action == "pack":
     reporting = {k: v for k, v in vars(a).items() if k.startswith("reporting_")}
-    pack(a.path, *compose(a.message, a.file, a.app, title=a.title, **reporting))
+    pack(a.path, *compose(a.message, a.file, a.app, subject=a.subject, **reporting))
 elif a.action == "screen":
     from .privacy import machine_view
 

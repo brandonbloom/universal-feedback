@@ -299,10 +299,10 @@ func TestDirectorySnapshot(t *testing.T) {
 	}
 }
 
-func TestReportTitle(t *testing.T) {
+func TestReportSubject(t *testing.T) {
 	d := NewDraft("Playback stopped")
-	d.Manifest.Title = strings.Repeat("🌲", 120)
-	d.Manifest.TitleSource = "generated"
+	d.Manifest.Subject = strings.Repeat("🌲", 120)
+	d.Manifest.SubjectSource = "generated"
 	var buf bytes.Buffer
 	if err := d.WriteToZIP(&buf); err != nil {
 		t.Fatal(err)
@@ -316,22 +316,22 @@ func TestReportTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if b.Manifest().Title != d.Manifest.Title || b.Manifest().TitleSource != "generated" {
-		t.Fatal("title changed during export")
+	if b.Manifest().Subject != d.Manifest.Subject || b.Manifest().SubjectSource != "generated" {
+		t.Fatal("subject changed during export")
 	}
-	for _, tc := range []struct{ title, source, message string }{
-		{"Title", "", ""}, {"", "generated", "note"}, {"Title", "unknown", "note"},
+	for _, tc := range []struct{ subject, source, message string }{
+		{"Subject", "", ""}, {"", "generated", "note"}, {"Subject", "unknown", "note"},
 		{"  ", "", "note"}, {"a\nb", "", "note"}, {"a\rb", "", "note"},
 		{strings.Repeat("🌲", 121), "", "note"},
 	} {
 		m := NewDraft(tc.message).Manifest
-		m.Title, m.TitleSource = tc.title, tc.source
+		m.Subject, m.SubjectSource = tc.subject, tc.source
 		data, err := json.Marshal(m)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := ParseManifest(data); err == nil {
-			t.Errorf("accepted invalid title fields %+v", tc)
+			t.Errorf("accepted invalid subject fields %+v", tc)
 		}
 	}
 }
@@ -339,7 +339,7 @@ func TestReportTitle(t *testing.T) {
 func TestReportingApp(t *testing.T) {
 	d := NewDraft("note")
 	m := &d.Manifest
-	m.Title, m.TitleSource = "Playback", "generated"
+	m.Subject, m.SubjectSource = "Playback", "generated"
 	m.App, m.Component, m.TraceID = "Player", "Queue", strings.Repeat("a", 32)
 	m.ReportingApp, m.ReportingAppVersion = strings.Repeat("🌲", 120), "sample@example.org"
 	raw, err := EncodeManifest(*m)
@@ -360,6 +360,48 @@ func TestReportingApp(t *testing.T) {
 			if m.Validate() == nil {
 				t.Error("accepted invalid reporting context")
 			}
+		}
+	}
+}
+
+func TestLegacySubject(t *testing.T) {
+	m := NewDraft("hello").Manifest
+	m.Subject = "Example"
+	m.SubjectSource = "generated"
+	data, err := EncodeManifest(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte("subject: ")) || bytes.Contains(data, []byte("title")) {
+		t.Fatal("noncanonical manifest")
+	}
+	legacy, err := parseYAML(bytes.ReplaceAll(data, []byte("subject"), []byte("title")))
+	if err != nil || !reflect.DeepEqual(legacy, m) {
+		t.Fatal("legacy YAML", err)
+	}
+	payload, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(payload, []byte(`"subject":`)) || bytes.Contains(payload, []byte("title")) {
+		t.Fatal("noncanonical declaration")
+	}
+	var stored Manifest
+	if err := json.Unmarshal(bytes.ReplaceAll(payload, []byte("subject"), []byte("title")), &stored); err != nil || !reflect.DeepEqual(stored, m) {
+		t.Fatal("legacy stored record", err)
+	}
+	// A receiver can serialize absent optional fields as explicit JSON nulls.
+	empty := strings.NewReplacer(`"generated"`, "null", `"Example"`, "null").Replace(string(payload))
+	if got, err := ParseManifest([]byte(empty)); err != nil || got.Subject != "" || got.SubjectSource != "" {
+		t.Fatal("nullable subject", err)
+	}
+	for _, bad := range []string{
+		strings.Replace(string(payload), "subjectSource", "titleSource", 1),
+		strings.Replace(string(payload), "subject", "title", 1),
+		strings.Replace(string(payload), "{", `{"title":"Example",`, 1),
+	} {
+		if _, err := ParseManifest([]byte(bad)); err == nil {
+			t.Fatal("accepted mixed subject", bad)
 		}
 	}
 }

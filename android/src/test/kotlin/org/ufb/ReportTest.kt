@@ -42,33 +42,45 @@ class ReportTest {
         }
     }
 
-    @Test fun titles() {
+    @Test fun legacySubject() {
+        val draft = Draft("Message").apply { subject = "Heading"; subjectSource = "generated" }
+        val report = draft.review()
+        val remote = parse(report.manifest).asJsonObject
+        assertFalse(remote.has("title"))
+        remote.add("title", remote.remove("subject"))
+        assertThrows(IllegalArgumentException::class.java) { remote.normalizeSubject() }
+        remote.add("titleSource", remote.remove("subjectSource"))
+        remote.normalizeSubject()
+        assertTrue(report.matches(remote))
+    }
+
+    @Test fun subjects() {
         val draft = Draft("Feedback")
-        assertNull(draft.review().title)
-        draft.titleSource = "generated"
+        assertNull(draft.review().subject)
+        draft.subjectSource = "generated"
         assertThrows(IllegalArgumentException::class.java) { draft.review() }
-        draft.title = "Contact test@example.org"
-        draft.titleSource = "generated"
+        draft.subject = "Contact test@example.org"
+        draft.subjectSource = "generated"
         val report = draft.review()
         val file = tmp.newFile()
         report.writeTo(file.outputStream())
         val copy = Report.read(file)
-        assertEquals(draft.title, copy.title)
-        assertEquals("generated", copy.titleSource)
+        assertEquals(draft.subject, copy.subject)
+        assertEquals("generated", copy.subjectSource)
         assertEquals(listOf("email"), copy.privacy().first().flags)
         val remote = parse(copy.manifest).asJsonObject
         assertTrue(report.matches(remote))
-        remote.remove("titleSource")
+        remote.remove("subjectSource")
         assertFalse(report.matches(remote))
-        draft.title = "🎧".repeat(120)
-        assertNull(draft.review().titleSource)
-        draft.titleSource = "other"
+        draft.subject = "🎧".repeat(120)
+        assertNull(draft.review().subjectSource)
+        draft.subjectSource = "other"
         assertThrows(IllegalArgumentException::class.java) { draft.review() }
         for (bad in listOf(" ", "x\ny", "x\ry", "🎧".repeat(121))) {
-            draft.title = bad
+            draft.subject = bad
             assertThrows(IllegalArgumentException::class.java) { draft.review() }
         }
-        assertThrows(IllegalArgumentException::class.java) { Draft().apply { title = "Only" }.review() }
+        assertThrows(IllegalArgumentException::class.java) { Draft().apply { subject = "Only" }.review() }
     }
 
     @Test fun offline() {

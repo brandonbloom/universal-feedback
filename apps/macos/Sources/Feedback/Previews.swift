@@ -27,7 +27,7 @@ private func composerPreview(failed: Bool = false) -> some View {
         model.includesAppDetails = true
         let manifest = try! Manifest(
             id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-            message: model.draft.message, title: model.draft.title?.value, titleSource: "generated", app: model.draft.app,
+            message: model.draft.message, subject: model.draft.title?.value, subjectSource: "generated", app: model.draft.app,
             reportingApp: model.draft.producer?.name, reportingAppVersion: model.draft.producer?.version)
         model.report = Report(manifest: manifest, files: [])
         model.destination = LocalTransport.endpoint(port: model.port)
@@ -42,7 +42,7 @@ private func composerPreview(failed: Bool = false) -> some View {
 #Preview("Sent feedback") {
     let file = Artifact(name: "results.png", mediaType: "image/png", data: Data([1]))
     let manifest = try! Manifest(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-                                 message: "The results list scrolls back to the top.", title: "Results scroll position", artifacts: [file])
+                                 message: "The results list scrolls back to the top.", subject: "Results scroll position", artifacts: [file])
     let history = HistorySelection()
     history.entries = [SentFeedback(manifest, at: Date(timeIntervalSince1970: 1700000000))]
     return HistoryView(history: history, composer: Composer(), openDraft: {})
@@ -55,9 +55,9 @@ private func composerPreview(failed: Bool = false) -> some View {
     let history = HistorySelection()
     let newest = try! Manifest(id: UUID(uuidString: "5ae975d1-9e07-4f9d-8b8f-76d58307443a")!,
                                message: "Search loses my filters when I go back to the results.",
-                               title: "Search filters reset on return")
+                               subject: "Search filters reset on return")
     let prior = try! Manifest(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-                              message: "The results list scrolls back to the top.", title: "Results scroll position")
+                              message: "The results list scrolls back to the top.", subject: "Results scroll position")
     history.entries = [
         SentFeedback(newest, at: Date(timeIntervalSince1970: 1700000000)),
         SentFeedback(prior, at: Date(timeIntervalSince1970: 1699900000))

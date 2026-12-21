@@ -6,7 +6,9 @@ The [iOS](ios.html) and [macOS](macos.html) apps can include **UFB · Save feedb
 
 ## Send or save feedback from a page
 
-Select a passage before opening the popup to suggest it as plain text where Safari permits access. Write a note and add an optional title. Choose **Include** or **Exclude** beside each suggested passage or screenshot. If both appear, use **Include all** or **Exclude all** and adjust either choice individually. You can also choose **Capture visible tab** when available. Drag on an included screenshot to cover private details. This leaves the separate text in `selection.txt` unchanged. Use **Add video** to select a recording. If capture is unavailable or you cannot mask the image, save the note alone.
+If the site lists an [email destination](discovery.html#email), check **To** and choose **Save email draft**. Open `feedback.eml` in your mail app. Check the sending account and the attached bundle before sending. If your mail app only displays the file, choose **Save bundle** and attach it to a new message instead.
+
+Select a passage before opening the popup to suggest it as plain text where Safari permits access. Write a note and add an optional subject. Choose **Include** or **Exclude** beside each suggested passage or screenshot. If both appear, use **Include all** or **Exclude all** and adjust either choice individually. You can also choose **Capture visible tab** when available. Drag on an included screenshot to cover private details. This leaves the separate text in `selection.txt` unchanged. Use **Add video** to select a recording. If capture is unavailable or you cannot mask the image, save the note alone.
 
 The screenshot starts selected in memory. Choose **Exclude** to leave it out or **Include** to mask it and allow saving it with the draft. If you leave the default unchanged, **Send checks** requires **Send with screenshot** or **Save with screenshot**. Selected text stays out until you include it.
 
@@ -16,7 +18,7 @@ For a local copy, or if Safari blocks delivery, choose **Save bundle**. The popu
 
 ## Keep a draft
 
-On a trusted device, use the arrow beside **Send** to **Save Draft** and close the popup or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the title, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
+On a trusted device, use the arrow beside **Send** to **Save Draft** and close the popup or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the subject, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
 
 ## Find recent feedback
 

@@ -10,7 +10,7 @@ Try [Little List](demo.html), then [open its source](https://github.com/brandonb
 
 The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or use the [report builder](builder.html) for a custom UI. Preparing the report is local.
 
-<img class="screen" src="screens/composer.png" alt="Web feedback draft with a title field and a selected passage ready to include or exclude">
+<img class="screen" src="screens/composer.png" alt="Web feedback draft with a subject field and a selected passage ready to include or exclude">
 
 ```javascript
 import { present } from "./web/embed.js";
@@ -21,8 +21,8 @@ feedbackButton.onclick = () => present({
   reportingApp: "Reader",
   reportingAppVersion: "1.2.0",
   message: "Playback paused",
-  title: "Playback paused after enabling captions",
-  titleSource: "generated"
+  subject: "Playback paused after enabling captions",
+  subjectSource: "generated"
 });
 ```
 
@@ -30,7 +30,24 @@ Set `app` and `component` to identify what the report concerns. Set `reportingAp
 
 A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This option only changes how the choices appear.
 
-The composer shows the destination, title, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `titleSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the title. The SDK does not generate titles. Titles are optional, single-line and limited to 120 Unicode scalar values. Include a note, attachment or annotation as well.
+The composer shows the destination, subject, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
+
+## Email drafts
+
+When discovery returns an [email destination](discovery.html#email), show its address and offer **Save email draft**. After Send checks, pass the reviewed bundle and its matching fields to `emailDraft`. The helper returns a local `message/rfc822` Blob with a `feedback.ufb` attachment. The Web SDK accepts bundles up to 16 MiB before encoding. The mail provider may have a smaller limit.
+
+```javascript
+import { emailDraft } from "./web/mail.js";
+
+const file = await emailDraft({
+  email: destination.email,
+  subject: report.subject,
+  message: report.message,
+  bundle: await report.export()
+});
+```
+
+Offer the file as a `feedback.eml` download. Keep the draft available. Only the reporter’s mail app can send the email.
 
 <h2 id="visual-feedback">Visual feedback</h2>
 
@@ -138,7 +155,7 @@ The number counts successful sends on this site in this tab. For follow-up, use 
 
 Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
 
-After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed title, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
+After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
 For a custom UI, scrub the editable input before hashing. Render previews as text and keep them local.
 
@@ -160,7 +177,7 @@ if (await applyChanges(proposal)) {
 }
 ```
 
-Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the title, note, filenames and contents. Editing a generated title through scrubbing clears its origin marker. A matching custom profile or media type also triggers conversion to plain text. The first excerpt can omit later matches.
+Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the subject, note, filenames and contents. Editing a generated subject through scrubbing clears its origin marker. A matching custom profile or media type also triggers conversion to plain text. The first excerpt can omit later matches.
 
 Scrubbing requires UTF-8 text or JSON with a recognized media type, no NUL characters and at most 4 MiB per file. One unsupported file stops the whole preview. Remove it or clear the identifier to keep the original. Check pixels, audio and embedded metadata separately. The SDK cannot retract disclosed copies.
 

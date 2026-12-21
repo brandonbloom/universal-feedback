@@ -1,3 +1,4 @@
+import { emailDraft } from "./web/mail.js";
 import { bindFileDrop, showSuccessfulSend } from "./web/draft-fields.js";
 import { version, chunkBytes } from "./web/routes.js";
 import { Client, confirmEvidence } from "./web/client.js";
@@ -68,7 +69,7 @@ $("#discover").onclick = () => lookup();
 
 function compatible() {
   const options = discovered?.delivery.filter(({ accepts }) =>
-    (accepts.includes("text") || !(message.value.trim() || title.value.trim())) &&
+    (accepts.includes("text") || !(message.value.trim() || subject.value.trim())) &&
     (accepts.includes("files") || !(included() || textIncluded() || clip || attachments.length)));
   if (!options) return;
   if (attemptedRoute) return options.find(item => sameRoute(item, attemptedRoute));
@@ -86,7 +87,7 @@ function invalidateDestination() {
   site.textContent = "The page changed. Find the destination again.";
 }
 
-const title = $("#report-title");
+const subject = $("#report-subject");
 const message = $("textarea");
 const capture = $("#capture");
 const save = $("#save");
@@ -185,6 +186,7 @@ for (const action of ["include", "exclude"]) {
 function renderRecipient(destination) {
   const details = $("#address");
   const names = $("#names");
+  send.textContent = destination?.email ? "Save email draft" : "Send";
   details.hidden = !destination;
   if (!destination) {
     details.open = false;
@@ -197,9 +199,9 @@ function renderRecipient(destination) {
   }
   site.textContent = "";
   $("#route-label").textContent = destination.docs ? "Local collector" : "To";
-  $("#origin").textContent = new URL(destination.url).origin;
+  $("#origin").textContent = destination.email ?? new URL(destination.url).origin;
   $("#endpoint").textContent = destination.url;
-  $("#method").textContent = destination.method === "form"
+  $("#method").textContent = destination.email ? "Open the .eml file in your mail app to send." : destination.method === "form"
     ? (included() ? "Form · Screenshot sent as a file" : "Form")
     : "Resumable upload";
   names.replaceChildren();
@@ -252,7 +254,7 @@ function update() {
   $("#more").disabled = busy || !!start || suggesting;
   $("#restore-draft").disabled = $("#delete-draft").disabled = writing || busy;
   $("#back").disabled = busy || writing;
-  $("#save-draft").disabled = busy || !database || writing || (!message.value.trim() && !title.value.trim() && !confirmedImage() && !textIncluded() && !clip && !attachments.length);
+  $("#save-draft").disabled = busy || !database || writing || (!message.value.trim() && !subject.value.trim() && !confirmedImage() && !textIncluded() && !clip && !attachments.length);
   $("#autosave").disabled = busy || !database || writing;
   save.disabled = busy || suggesting || !!start || !items.length;
   const destination = compatible();
@@ -262,10 +264,10 @@ function update() {
   $("#discover").disabled = busy || lookingUp;
 
   remember.disabled = !canRemember || busy;
-  title.readOnly = message.readOnly = busy;
+  subject.readOnly = message.readOnly = busy;
 }
 
-title.oninput = message.oninput = () => {
+subject.oninput = message.oninput = () => {
   changed();
   status.textContent = "";
   update();
@@ -584,7 +586,7 @@ async function submitReport(report, destination, tab) {
     return (await report.send(client)).id;
   }
   const body = new FormData();
-  for (const key of ["message", "title"]) if (report[key]) body.append(key, report[key]);
+  for (const key of ["message", "subject"]) if (report[key]) body.append(key, report[key]);
   for (const { file } of files) body.append("file", file);
   const request = new Request(destination.url, {
     method: "POST", body, headers: { "Idempotency-Key": id },
@@ -622,6 +624,7 @@ async function finish(sending) {
   const destination = compatible();
   if (busy || (sending && !destination)) return;
   const target = discovered;
+  const email = sending && destination.email;
   busy = true;
   update();
   try {
@@ -634,37 +637,37 @@ async function finish(sending) {
       if (sending) throw Error(site.textContent);
     }
     const notices = [];
-    const action = suggested() ? (sending ? "Send with screenshot" : "Save with screenshot") : undefined;
+    const action = email ? "Save email draft" : suggested() ? (sending ? "Send with screenshot" : "Save with screenshot") : undefined;
     if (suggested())
       notices.push("Screenshot selected by default. It may show private details. Return to the draft to mask or exclude it.");
     if (sending && attachments.length) {
       notices.push(...recipientNotices({
-        recipient: new URL(destination.url).origin, files: attachments.length,
+        recipient: destination.email ?? new URL(destination.url).origin, files: attachments.length,
       }));
     }
     if (sending && !destination.docs) {
-      const recipient = new URL(destination.url).origin;
+      const recipient = destination.email ?? new URL(destination.url).origin;
       if (!openingTab || target.tab.id !== openingTab.id || target.tab.url !== openingTab.url)
         notices.push("This draft came from a different page or a saved copy. Check the recipient before sending to " + recipient + ".");
       else if (draftRoute && !sameRoute(destination, draftRoute))
         notices.push("The destination changed. Check the new address before sending to " + destination.url + ".");
-      notices.push(...recipientNotices({ recipient, message: message.value, title: title.value }));
+      notices.push(...recipientNotices({ recipient, message: message.value, subject: subject.value }));
       if (textIncluded() || included() || clip) {
         const evidence = [textIncluded() && "selected text", included() && "screenshot", clip && "video"].filter(Boolean);
         notices.push("Check these items for private details before sharing with " + recipient + " · " + evidence.join(", ") + ".");
       }
     }
     if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], discovered?.sendChecks, notices, action))) return;
-    status.textContent = sending ? "Sending feedback…" : "Preparing download…";
+    status.textContent = sending && !email ? "Sending feedback…" : "Preparing download…";
     prepared ??= await prepareTabReport({
       message: message.value,
-      title: title.value.trim() || undefined,
+      subject: subject.value.trim() || undefined,
       canvas: included() ? canvas : undefined,
       selectedText: textIncluded() ? selectedText : undefined,
       video: clip,
       attachments,
     });
-    if (sending) {
+    if (sending && !email) {
       attemptedRoute = draftRoute = destination;
       const reference = await submitReport(prepared, destination, target.tab);
       delivered = destination.url;
@@ -680,14 +683,20 @@ async function finish(sending) {
     }
     const bundle = await prepared.export();
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(bundle);
-    link.download = bundleFilename(title.value);
+    link.href = URL.createObjectURL(email ? await emailDraft({
+      email, subject: prepared.subject, message: prepared.message, bundle,
+    }) : bundle);
+    link.download = email ? "feedback.eml" : bundleFilename(subject.value);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    if (email) {
+      status.textContent = "Email draft requested. Nothing sent.";
+      return;
+    }
     status.textContent = "Download requested. Check your downloads before closing.";
     rememberFeedback();
   } catch (err) {
-    status.textContent = err.message + (sending ? " Draft kept. Retry without editing or save a bundle." : "");
+    status.textContent = err.message + (sending && !email ? " Draft kept. Retry without editing or save a bundle." : "");
   } finally {
     busy = false;
     update();
@@ -724,7 +733,7 @@ function rememberFeedback(recipient) {
   if (!canRemember || !remember.checked) return;
   try {
     const entry = {
-      title: title.value.trim(),
+      subject: subject.value.trim(),
       message: message.value.trim(),
       screenshot: included(),
       selection: textIncluded(),
@@ -759,7 +768,7 @@ function renderHistory() {
     for (const entry of entries) {
       const row = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || (entry.screenshot ? "Screenshot" : entry.video ? "Video" : "Feedback");
+      summary.textContent = (entry.subject ?? entry.title) || entry.message.split("\n")[0].slice(0, 80) || (entry.screenshot ? "Screenshot" : entry.video ? "Video" : "Feedback");
       const time = document.createElement("time");
       time.textContent = (entry.recipient ? "Sent to " + entry.recipient : "Download requested") +
         " · " + new Date(entry.date).toLocaleString();
@@ -849,7 +858,7 @@ document.addEventListener("click", (event) => {
 function draftLabel() {
   $("#saved-draft").hidden = !savedDraft;
   $("#draft-label").textContent = savedDraft
-    ? (savedDraft.title.trim() || savedDraft.message.trim() || "Attachments").slice(0, 100) : "";
+    ? (savedDraft.subject.trim() || savedDraft.message.trim() || "Attachments").slice(0, 100) : "";
 }
 
 function openDraftStore() {
@@ -869,6 +878,7 @@ function openDraftStore() {
       read.onsuccess = () => {
         database = request.result;
         savedDraft = read.result;
+        if (savedDraft) savedDraft.subject ??= savedDraft.title ?? "";
         draftLabel();
         if (savedDraft) storage.textContent = "Saved draft available in Open… New edits are temporary.";
         update();
@@ -890,7 +900,7 @@ function persist(remove = false, dismiss = false) {
   // Cache only included evidence. Reuse immutable blobs across text edits.
   const ticket = ++revision;
   const snapshot = {
-    message: message.value, title: title.value, automatic: autosave.checked,
+    message: message.value, subject: subject.value, automatic: autosave.checked,
     text: textIncluded() ? selectedText : undefined,
     attachments: [...attachments],
   };
@@ -975,7 +985,7 @@ $("#delete-draft").onclick = () => {
 
 $("#restore-draft").onclick = async () => {
   if (!savedDraft || busy || writing) return;
-  if ((message.value || title.value || confirmedImage() || textIncluded() || clip || attachments.length) &&
+  if ((message.value || subject.value || confirmedImage() || textIncluded() || clip || attachments.length) &&
       !confirm("Replace this open draft with the saved copy?")) return;
   busy = true;
   update();
@@ -987,7 +997,7 @@ $("#restore-draft").onclick = async () => {
     request = prepared = delivered = undefined;
     $("#site").textContent = "Choose Find destination for this restored draft.";
     confirming = false;
-    title.value = draft.title;
+    subject.value = draft.subject;
     message.value = draft.message;
     selectedText = draft.text;
     snippet.hidden = !selectedText;

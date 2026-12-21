@@ -17,7 +17,7 @@ If retrying won’t help, say what will. Keep the draft.
 
 ## The draft is the review
 
-Show the destination, message, generated title and included evidence together. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
+Show the destination, message, generated subject and included evidence together. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
 
 Keep **Send**, **Save Draft** and **Save Bundle** distinct. Confirm delivery only when the destination accepts the report and its files.
 

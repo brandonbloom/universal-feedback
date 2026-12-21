@@ -64,12 +64,12 @@ export function evaluateSendChecks(message, types, localChecks = [], discoveredC
 }
 
 /** Flag possible private details locally without repeating matched text in the dialog. */
-export function recipientNotices({ recipient, message = "", title = "", files = 0, metadata = false }) {
+export function recipientNotices({ recipient, message = "", subject = "", files = 0, metadata = false }) {
   const items = [];
   if (files) items.push(files === 1 ? "one whole file" : files + " whole files");
   if (metadata) items.push("app or trace details");
   const privateText = /[\w.+-]@[\w.-]+\.[a-z]{2,}|\b(?:password|passcode|secret|token|api[_ -]?key|authorization|cookie)\s*[:=]|\bbearer\s+\S+|-----BEGIN [\w ]*PRIVATE KEY-----|(?:\d[ -]?){13,19}/i;
-  if (privateText.test(message) || privateText.test(title))
+  if (privateText.test(message) || privateText.test(subject))
     items.push("potentially sensitive text");
   return items.length
     ? ["Check for private details before sharing with " + recipient + " · " + items.join(", ") + "."]

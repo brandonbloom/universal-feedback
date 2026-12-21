@@ -14,7 +14,7 @@ struct SentFeedback: Codable, Identifiable {
         port = destination?.port.map(String.init)
         id = manifest.id
         self.date = date
-        subject = manifest.title
+        subject = manifest.subject
         message = manifest.message ?? ""
         files = manifest.artifacts.map(\.name)
     }

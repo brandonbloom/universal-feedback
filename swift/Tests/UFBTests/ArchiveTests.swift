@@ -22,21 +22,34 @@ final class ArchiveTests: XCTestCase {
         }
     }
 
-    func testTitles() throws {
-        let original = try Manifest(message: "Feedback", title: "Contact test@example.org", titleSource: "generated")
+    func testLegacyDraftSubject() throws {
+        let original = try Manifest(message: "Note", subject: "Heading", subjectSource: "generated")
+        let encoded = try JSONEncoder().encode(original)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("title"))
+        let legacy = text.replacingOccurrences(of: "subject", with: "title")
+        let decoded = try JSONDecoder().decode(Manifest.self, from: Data(legacy.utf8))
+        XCTAssertEqual(decoded.subject, original.subject)
+        XCTAssertEqual(decoded.subjectSource, "generated")
+        let mixed = legacy.replacingOccurrences(of: "titleSource", with: "subjectSource")
+        XCTAssertThrowsError(try JSONDecoder().decode(Manifest.self, from: Data(mixed.utf8)))
+    }
+
+    func testSubjects() throws {
+        let original = try Manifest(message: "Feedback", subject: "Contact test@example.org", subjectSource: "generated")
         let encoded = try JSONEncoder().encode(original)
         let copy = try JSONDecoder().decode(Manifest.self, from: encoded)
-        XCTAssertEqual(copy.title, original.title)
-        XCTAssertEqual(copy.titleSource, "generated")
+        XCTAssertEqual(copy.subject, original.subject)
+        XCTAssertEqual(copy.subjectSource, "generated")
         XCTAssertEqual(try copy.review().first?.flags, ["email"])
         let zip = try copy.archive()
-        XCTAssertNotNil(zip.range(of: Data("title: \"Contact test@example.org\"\ntitleSource: \"generated\"\n".utf8)))
-        XCTAssertThrowsError(try Manifest(title: "Only"))
-        XCTAssertThrowsError(try Manifest(message: "Feedback", titleSource: "generated"))
-        XCTAssertThrowsError(try Manifest(message: "Feedback", title: "Summary", titleSource: "other"))
-        XCTAssertNil(try Manifest(message: "Feedback", title: String(repeating: "🎧", count: 120)).titleSource)
+        XCTAssertNotNil(zip.range(of: Data("subject: \"Contact test@example.org\"\nsubjectSource: \"generated\"\n".utf8)))
+        XCTAssertThrowsError(try Manifest(subject: "Only"))
+        XCTAssertThrowsError(try Manifest(message: "Feedback", subjectSource: "generated"))
+        XCTAssertThrowsError(try Manifest(message: "Feedback", subject: "Summary", subjectSource: "other"))
+        XCTAssertNil(try Manifest(message: "Feedback", subject: String(repeating: "🎧", count: 120)).subjectSource)
         for invalid in [" ", "x\ry", "x\ny", "x\r\ny", String(repeating: "🎧", count: 121)] {
-            XCTAssertThrowsError(try Manifest(message: "Feedback", title: invalid))
+            XCTAssertThrowsError(try Manifest(message: "Feedback", subject: invalid))
         }
     }
 

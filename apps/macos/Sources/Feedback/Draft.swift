@@ -145,7 +145,7 @@ struct Draft: Sendable {
         guard message.unicodeScalars.count <= 16384, (app?.unicodeScalars.count ?? 0) <= 128 else {
             throw Problem("Limit feedback to 16,384 characters and app context to 128.")
         }
-        let manifest = try Manifest(id: id, message: message, title: title?.value, titleSource: title?.source,
+        let manifest = try Manifest(id: id, message: message, subject: title?.value, subjectSource: title?.source,
                                     app: app, reportingApp: producer?.name, reportingAppVersion: producer?.version,
                                     artifacts: files.map(\.artifact))
         guard try JSONEncoder().encode(manifest).count <= 128 << 10 else {

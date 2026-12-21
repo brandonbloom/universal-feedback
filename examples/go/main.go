@@ -11,7 +11,7 @@ import (
 
 func main() {
 	draft := ufb.NewDraft("Can I drag a task to the top of the list?")
-	draft.Manifest.Title = "Reorder tasks"
+	draft.Manifest.Subject = "Reorder tasks"
 	draft.Manifest.App = "Little List"
 	draft.Manifest.ReportingApp = "Little List"
 	draft.Manifest.ReportingAppVersion = "0.1.0"
@@ -43,7 +43,7 @@ func main() {
 		log.Fatal(err)
 	}
 	report := bundle.Manifest()
-	fmt.Println(report.Title, "—", report.Message)
+	fmt.Println(report.Subject, "—", report.Message)
 	fmt.Println("Attachment:", report.Artifacts[0].Name)
 	fmt.Println("Privacy checks:", checks)
 	fmt.Println("Saved:", file.Name())

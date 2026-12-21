@@ -36,7 +36,7 @@ export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
 // Keep text entry, file picking and the capture toolbar identical in the SDK
 // dialog and Bundle Studio. The host owns capture lifetimes and draft storage.
 export function mountDraftFields(container, { onFiles, embed = false }) {
-  const title = embed ? "title" : "report-title";
+  const subject = embed ? "subject" : "report-subject";
   container.innerHTML = `
     <div id="message-box">
       <textarea id="message" ${embed ? "autofocus" : ""} rows="4" autocomplete="off"
@@ -56,8 +56,8 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
           <div id="extra"></div>` : ""}
       </div>
     </div>
-    <label for="${title}">Title (optional) <span id="generated" hidden>· Generated</span></label>
-    <input id="${title}" autocomplete="off" placeholder="Summarize the issue">`;
+    <label for="${subject}">Subject (optional) <span id="generated" hidden>· Generated</span></label>
+    <input id="${subject}" autocomplete="off" placeholder="Summarize the issue">`;
 
   const files = container.querySelector("#files");
   container.querySelector("#pick").onclick = () => files.click();

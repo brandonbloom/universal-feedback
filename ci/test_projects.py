@@ -26,6 +26,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
+        self.assertEqual(affected("web/mail.js"), affected("web/client.js"))
         self.assertEqual(affected("web/send-checks.js"), affected("web/client.js"))
         self.assertEqual(affected("web/client.js"), {"web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})

@@ -2,7 +2,7 @@
 
 This is the format at rest. A [report builder](builder.html) can [send fields and files directly](delivery.html) without ever writing a bundle. The [manifest schema](spec/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
 
-A suggested filename can come from the title. For example, “Video freezes!” becomes `video-freezes.ufb`. With no usable title, the exporter falls back to its default name. Renaming the file leaves the report ID unchanged. Check the filename before sharing a sensitive title.
+A suggested filename can come from the subject. For example, “Video freezes!” becomes `video-freezes.ufb`. With no usable subject, the exporter falls back to its default name. Renaming the file leaves the report ID unchanged. Check the filename before sharing a sensitive subject.
 
 ## Minimal manifest
 
@@ -12,7 +12,7 @@ id: "eadfdbd3-230e-42b1-a535-d5097c98558c"
 message: "Can I reorder tasks?"
 ```
 
-A producer MUST assign a fresh UUID for new content. A single attachment is enough without a message. No title, category, contact details or reproduction steps are required.
+A producer MUST assign a fresh UUID for new content. A single attachment is enough without a message. No subject, category, contact details or reproduction steps are required.
 
 - `ufb` identifies the format draft. Quote the date so it stays a string.
 - `id` identifies this report. Keep it for retries of unchanged content. Give a scrubbed copy a fresh ID.
@@ -41,18 +41,18 @@ Include both reporting fields or omit both. Each must contain 1–120 Unicode sc
 
 The pair travels together in YAML, JSON and multipart forms. Reports without it remain valid. Upgrade strict readers and receivers before sending these fields because older implementations may reject unknown keys.
 
-<h2 id="titles">Titles</h2>
+<h2 id="subjects">Subject</h2>
 
-A title is an optional label for a report. A title alone cannot satisfy the requirement for a message or an attachment. For example, a client can add these top-level fields to the minimal manifest before assigning its ID.
+The **Subject** field maps to `subject` in the manifest and to the subject line for [email delivery](delivery.html#email-delivery). A subject alone cannot satisfy the requirement for a message or an attachment. For example, a client can add these top-level fields to the minimal manifest before assigning its ID.
 
 ```yaml
-title: "Task reordering"
-titleSource: "generated"
+subject: "Task reordering"
+subjectSource: "generated"
 ```
 
-- `title` must contain 1–120 Unicode scalar values, including at least one non-whitespace character. Carriage returns and line feeds are forbidden.
-- `titleSource` requires a title. Its only allowed value is `generated`, for an unedited AI suggestion. Omit the field for typed or edited titles. Clearing the title removes both fields.
-- The same fields travel in [delivery](delivery.html) and offline exports. Screen titles alongside messages. Treat both as untrusted text.
+- `subject` must contain 1–120 Unicode scalar values, including at least one non-whitespace character. Carriage returns and line feeds are forbidden.
+- `subjectSource` requires a subject. Its only allowed value is `generated`, for an unedited AI suggestion. Omit the field for typed or edited subjects. Clearing the subject removes both fields.
+- The same fields travel in [delivery](delivery.html) and offline exports. Screen subjects alongside messages. Treat both as untrusted text.
 
 ## Portable archive
 

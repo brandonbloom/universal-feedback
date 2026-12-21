@@ -5,7 +5,7 @@
 ## Start a draft
 
 1. Tap **New feedback**. Write a message or tap **Choose photo** or **Choose file**.
-2. Enter an optional title. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the title out or send it as shown. Unchanged suggestions are marked as generated in the report.
+2. Enter an optional subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and tap **Remove** to exclude a file.
 
 Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
@@ -36,7 +36,7 @@ After **Feedback sent** appears, tap **Details** to keep the receipt open or **D
 
 ## Find and retry reports
 
-Search **Feedback** by title, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, tap the eight-character **Reference** to reveal the full report ID for copying. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+Search **Feedback** by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, tap the eight-character **Reference** to reveal the full report ID for copying. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
 <img class="screen" src="screens/ios-sent.png" alt="Sent report with the destination, receipt, short reference and Copy to new draft">
 

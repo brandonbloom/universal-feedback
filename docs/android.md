@@ -23,7 +23,7 @@ import org.ufb.*
 
 fun prepare(includeLog: Boolean): Report {
     val draft = Draft("Can I reorder tasks?")
-    draft.title = "Task reordering"
+    draft.subject = "Task reordering"
     if (includeLog) {
         draft.attach("sample.txt", "text/plain", "Sample event".toByteArray())
     }
@@ -31,9 +31,9 @@ fun prepare(includeLog: Boolean): Report {
 }
 ```
 
-Show the editable [title](bundle.html#titles), message, optional app, component and traceId, and the list of artifacts in one draft. For an unchanged AI suggestion set `draft.titleSource = "generated"` after setting the title. Changing the title clears its source. Set the title to null to remove it. Use `report.open(artifact.id)` for a preview and `report.manifest` for the full declaration. Treat labels and payloads as untrusted. Never render active content. To revise, change the draft, remove unwanted attachments with `draft.remove(id)` and call `draft.review()` again. This local call creates a snapshot with a fresh ID. Keep the same Report for every retry.
+Show the editable [subject](bundle.html#subjects), message, optional app, component and traceId, and the list of artifacts in one draft. For an unchanged AI suggestion set `draft.subjectSource = "generated"` after setting the subject. Changing the subject clears its source. Set the subject to null to remove it. Use `report.open(artifact.id)` for a preview and `report.manifest` for the full declaration. Treat labels and payloads as untrusted. Never render active content. To revise, change the draft, remove unwanted attachments with `draft.remove(id)` and call `draft.review()` again. This local call creates a snapshot with a fresh ID. Keep the same Report for every retry.
 
-`report.privacy()` screens metadata including the title and UTF-8 text or JSON attachments up to 1 MiB each for possible credentials and email addresses. Binary, oversized, invalid UTF-8 and NUL-containing files are unchecked. Findings contain categories and positions. Screening can miss sensitive information. Nothing is redacted.
+`report.privacy()` screens metadata including the subject and UTF-8 text or JSON attachments up to 1 MiB each for possible credentials and email addresses. Binary, oversized, invalid UTF-8 and NUL-containing files are unchecked. Findings contain categories and positions. Screening can miss sensitive information. Nothing is redacted.
 
 For a user-selected export, call `report.writeTo(outputStream)`. This closes the stream. Reopen a stored ZIP with `feedback.yaml` using `Report.read(file)`. The SDK checks the inventory, CRCs and SHA-256 before returning a report. Keep sensitive copies in app-private storage and handle retention explicitly. Evidence is copied into memory. Apply a device-appropriate budget well below the protocol's 128 MiB ceiling, especially on older TVs.
 
@@ -47,7 +47,7 @@ import java.io.OutputStream;
 class Feedback {
     static Report export(OutputStream destination) throws IOException {
         Draft draft = new Draft("Can I reorder tasks?");
-        draft.setTitle("Task reordering");
+        draft.setSubject("Task reordering");
         Report report = draft.review();
         report.writeTo(destination);
         return report;

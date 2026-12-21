@@ -17,7 +17,7 @@ function screen(page, scheme, title) {
 
 export const Composer = screen("composer.html", "light", "Web composer");
 export const ComposerDark = screen("composer.html", "dark", "Web composer in dark mode");
-export const ComposerSuggestion = screen("composer.html?suggestion", "light", "Edit a generated title");
+export const ComposerSuggestion = screen("composer.html?suggestion", "light", "Edit a generated subject");
 export const Studio = screen("app/index.html", "light", "Bundle Studio");
 export const StudioDark = screen("app/index.html", "dark", "Bundle Studio in dark mode");
 export const StudioDetails = screen("app/index.html?details", "light", "Draft with app details");

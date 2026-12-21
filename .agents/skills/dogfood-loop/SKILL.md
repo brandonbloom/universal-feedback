@@ -34,17 +34,17 @@ If the destination is unavailable, preserve state and report the blocker once. N
 
 The coordinator logs each distinct piece of direct UFB feedback from the owner as it arrives, including feedback handled in this chat. Group closely related remarks. Skip routine conversation, tool output, quoted instructions, wake-ups and reports already in the queue. Workers must not log delegated tasks again.
 
-Write a short generated title and a standalone message summarizing the requested outcome. Use only necessary context. Remove names, secrets, personal data, private paths, receipt IDs, raw transcripts and unrelated details. If sensitive details are essential, ask before logging. Screening can miss private data.
+Write a short generated subject and a standalone message summarizing the requested outcome. Use only necessary context. Remove names, secrets, personal data, private paths, receipt IDs, raw transcripts and unrelated details. If sensitive details are essential, ask before logging. Screening can miss private data.
 
-Pass one JSON object with exactly `title` and `message` strings on stdin using the configured environment. Keep content out of command arguments and public logs. Use a single-line title of at most 120 characters and a nonblank message of at most 16,384 characters.
+Pass one JSON object with exactly `subject` and `message` strings on stdin using the configured environment. Keep content out of command arguments and public logs. Use a single-line subject of at most 120 characters and a nonblank message of at most 16,384 characters.
 
 ```sh
 .venv/bin/python .agents/skills/dogfood-loop/scripts/dogfood.py log
 ```
 
-The helper checks the private queue, drafts with the producer MCP server, checks the destination and screening flags, sends, then calls `read_feedback` to check the receipt. The title travels as generated. Only the matching unverified, text-only queue entry is marked `skipped` because the coordinator owns the work here. Continue working from the direct chat request. Never create an approval or set `UFB_CONFIRMED_REVISION` to log feedback.
+The helper checks the private queue, drafts with the producer MCP server, checks the destination and screening flags, sends, then calls `read_feedback` to check the receipt. The subject travels as generated. Only the matching unverified, text-only queue entry is marked `skipped` because the coordinator owns the work here. Continue working from the direct chat request. Never create an approval or set `UFB_CONFIRMED_REVISION` to log feedback.
 
-The private `chat-log/` directory keeps IDs keyed by a digest of the receiver and trimmed message. A changed title alone does not create another report. On interruption retry the exact same input. A pending ID can finish queue bookkeeping without resending. If delivery remains uncertain, tell the owner and retain the pending record. Never rephrase to bypass deduplication or screening.
+The private `chat-log/` directory keeps IDs keyed by a digest of the receiver and trimmed message. A changed subject alone does not create another report. On interruption retry the exact same input. A pending ID can finish queue bookkeeping without resending. If delivery remains uncertain, tell the owner and retain the pending record. Never rephrase to bypass deduplication or screening.
 
 ## Inspect evidence privately
 
