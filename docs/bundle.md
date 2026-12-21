@@ -35,7 +35,7 @@ reportingAppVersion: "2.4 (108)"
 
 - `app` names the product under discussion. `component` narrows the problem to a screen, feature or service. Both are optional.
 - `traceId` can help the operator find the corresponding request in a trace. Omit it when there is no relevant trace or sharing it would reveal private context.
-- `reportingApp` names the software that created the report. `reportingAppVersion` identifies its release or build so maintainers can investigate problems such as missing screenshots. An embedded reporter can name the same product in `app` and `reportingApp`.
+- `reportingApp` names the software that created the report. `reportingAppVersion` identifies its release or build so maintainers can investigate problems such as missing screenshots. In the [standalone feedback](model.html#feedback-entry) example above, Help Desk prepares a report about Task Board. With an embedded composer, Task Board could appear in both fields.
 
 Include both reporting fields or omit both. Each must contain 1–120 Unicode scalar values, including a non-whitespace character, with no carriage return or line feed. Use strings even for numeric versions. Screen both values for sensitive text and avoid device or account identifiers. Treat these labels as unverified claims.
 

@@ -2,7 +2,12 @@
 
 Universal Feedback Bus (UFB) gives you and your agents one way to report a problem or suggest a change across apps and websites. You choose what to share, where to send it and whether to save it for later.
 
-Say a video freezes every time you turn on captions. Even if the site has no feedback button, you can use the [browser extension](extension.html) to capture the player, cover your account name and add a sentence about what happened. Save the [bundle](bundle.html) and open it in the [web app](web-app.html) to check the contents and [find a destination](discovery.html).
+Say a video freezes when you turn on captions. You have [two ways to report it](model.html#feedback-entry).
+
+- **Embedded feedback.** Choose **Feedback** in the player. It can offer to include the playback position.
+- **Standalone feedback.** Open the [browser extension](extension.html) to capture the player and cover your account name. This works even if the player has no feedback button.
+
+To finish later, save a [bundle](bundle.html) and open it in the [web app](web-app.html) to check the contents and [find a destination](discovery.html).
 
 You can also ask your agent to draft a note from your conversation. With the [MCP server](mcp.html), it can show you the wording and destination before you ask it to send. If the destination offers a tracker, you can check back for replies.
 

@@ -2,7 +2,11 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Use `present` for a drop-in dialog that loads on demand. For a custom UI, use the [report builder](builder.html). Preparing the report is local.
+The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer.
+
+<h2 id="embedding">Embedding</h2>
+
+The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or use the [report builder](builder.html) for a custom UI. Preparing the report is local.
 
 <img class="screen" src="screens/composer.png" alt="Web feedback draft with a title field and a selected passage ready to include or exclude">
 
@@ -22,7 +26,7 @@ feedbackButton.onclick = () => present({
 
 Set `app` and `component` to identify what the report concerns. Set `reportingApp` and `reportingAppVersion` together to identify the software preparing the report. **Include page details** shows these values together, such as “Reader 1.2.0 / Player”. The composer uses the values you supply and does not automatically add the page URL or title.
 
-If a third-party tool prepares reports for another app, set `separateReportingApp: true` to offer independent **Include app details** and **Include reporting app** controls.
+A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This option only changes how the choices appear.
 
 The composer shows the destination, title, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `titleSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the title. The SDK does not generate titles. Titles are optional, single-line and limited to 120 Unicode scalar values. Include a note, attachment or annotation as well.
 
@@ -91,6 +95,8 @@ The web SDK needs a secure context such as HTTPS or localhost. Inject the option
 Use [ReportBuilder.annotate](annotations.html) to attach comments to selected files or browser elements before preparing the report.
 
 ## Browser extensions
+
+Starting a report in the extension popup is **standalone feedback**. Sharing a tab screenshot with the site’s embedded composer is still **embedded feedback**. The extension supplies evidence while the site keeps the draft.
 
 The [Safari](safari.html) and [Chromium](extension.html) popups import the same `@fulbloom/ufb/extension` module. See the [web contributor guide](contribute-web.html) for the source layout and build steps. The module reads no browser globals on import.
 

@@ -16,12 +16,12 @@ A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [s
 
 ## How much integration should an app need?
 
-These are adoption choices, not required steps or wire versions. Each should work on its own.
+A [standalone composer](model.html#feedback-entry) works without product integration. Embedding a composer lets the product offer context such as playback position. Each should work on its own.
 
 | Level | What the reporter does | What the host provides |
 |---|---|---|
-| 0 · External | Share an existing photo or video from a phone, capture a tab, or open a standalone app. | Nothing. The reporter chooses what to include and where to send it. |
-| 1 · Drop-in | Choose Send feedback from a menu, shortcut or button. | A tiny entry point and a configured destination. Load the composer only when invoked. |
+| 0 · Standalone | Share an existing photo or video from a phone, capture a tab, or open a standalone app. | Nothing. The reporter chooses what to include and where to send it. |
+| 1 · Embedded | Choose Send feedback from a menu, shortcut or button. | A tiny entry point and a configured destination. Load the composer only when invoked. |
 | 2 · Contextual | Report a problem with this card, page or player. | Optional app, component, view, object reference and diagnostic collectors. |
 | 3 · Error-aware | Report from an error state or accept a quiet invitation after a crash. | A sanitized exception, request or trace hint. A backend can contribute its own report. |
 | 4 · Custom | Dictate from a remote, use a native workflow, script a command or use an MCP client. | A custom producer using the same format and delivery contract. No standard UI dependency. |
