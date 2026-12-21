@@ -143,11 +143,3 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 <main class="wrap">{content}</main>
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
 <a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
-# A separate load-unpacked Chromium extension. Do not embed it into the public site.
-ext = Path("extension-build")
-ext.mkdir(exist_ok=True)
-for name in ["popup.html", "popup.js", "manifest.json"]:
-    shutil.copy(Path("extension") / name, ext)
-(ext / "web").mkdir(exist_ok=True)
-for name in ["client.js", "archive.js", "routes.js", "discovery.js", "annotations.js"]:
-    shutil.copy(Path("web") / name, ext / "web")

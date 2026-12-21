@@ -2,7 +2,7 @@
 
 **Alpha · Chromium and [Safari](safari.html) · Local export and destination lookup**
 
-Run `make site` and load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required.
+Run `make extension` and load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required.
 
 ## Review and save
 

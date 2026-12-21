@@ -2,7 +2,7 @@
 set -euo pipefail
 project=${1:?Pass a project name}
 case "$project" in
-  docs|extension|live)
+  docs|live)
     if [[ "$OSTYPE" == darwin* ]]; then
       command -v dot || brew install graphviz
     else
@@ -36,7 +36,7 @@ case "$project" in
     python web/tests/composer.py ;;
   studio) python apps/web/browser_test.py ;;
   extension)
-    make site
+    make extension
     python tests/extension.py ;;
   live)
     make build site

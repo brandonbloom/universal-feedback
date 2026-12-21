@@ -8,7 +8,6 @@ from pathlib import Path
 APPLE = {"ios", "macos"}
 GO = {"go", "receiver", "cli"}
 WEB = {"web", "studio", "extension", *APPLE}
-ALL = {*GO, *WEB, "docs", "python", "android", "swift", "live"}
 
 
 def affected(path):
@@ -29,6 +28,8 @@ def affected(path):
         return {p.parts[1]}
     if path.startswith("apps/web/"):
         return {"studio"}
+    if path == "extension/build.py":
+        return {"extension"}
     if path.startswith("extension/"):
         return {"extension", *APPLE}
     if path.startswith("web/"):
@@ -51,7 +52,7 @@ def affected(path):
     }:
         return {"docs"}
     if path in {"build.py", "contract.py"}:
-        return {"docs", "extension"} if path == "build.py" else {"docs"}
+        return {"docs"}
     if path.startswith("requirements"):
         return {"docs", "python", "studio", "web", "extension"}
     if path.startswith(("ci/", ".github/workflows/")) or path == "Makefile":
