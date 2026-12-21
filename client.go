@@ -23,7 +23,7 @@ type Client struct {
 	HTTP   *http.Client
 }
 
-func (c Client) call(ctx context.Context, method string, path string, body any, out any) error {
+func (c Client) validateOrigin() error {
 	u, err := url.Parse(c.Origin)
 	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(c.Origin, "?#") ||
 		(u.EscapedPath() != "" && u.EscapedPath() != "/") {
@@ -32,6 +32,13 @@ func (c Client) call(ctx context.Context, method string, path string, body any, 
 	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
 	if u.Scheme != "https" && !(local && u.Scheme == "http") {
 		return errors.New("use HTTPS or loopback HTTP")
+	}
+	return nil
+}
+
+func (c Client) call(ctx context.Context, method string, path string, body any, out any) error {
+	if err := c.validateOrigin(); err != nil {
+		return err
 	}
 	var reader io.Reader
 	kind := "application/json"
