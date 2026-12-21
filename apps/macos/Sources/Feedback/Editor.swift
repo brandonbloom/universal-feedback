@@ -309,18 +309,20 @@ struct Editor: View {
                     }
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     Button {
                         Task { await model.sendDraft(dismiss: dismiss) }
                     } label: {
                         Label(model.destination == nil ? "Send" : "Retry",
                               systemImage: model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
                             .fontWeight(.semibold)
+                            .padding(.horizontal, 14)
                     }
-                    .buttonStyle(PrimarySendStyle())
+                    .buttonStyle(SendSegmentStyle())
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.sent || model.draft.title?.valid == false ||
                               model.receiver == nil || model.capture.preparing)
+                    Rectangle().fill(.white.opacity(0.45)).frame(width: 1, height: 18)
                     Menu {
                         Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
                             .keyboardShortcut("s")
@@ -332,12 +334,21 @@ struct Editor: View {
                         .disabled(model.capture.preparing || model.draft.title?.valid == false ||
                                   (!model.hasDraft && model.capture.automatic == nil))
                     } label: {
-                        Label("Save options", systemImage: "chevron.down").labelStyle(.iconOnly)
+                        Label("Save options", systemImage: "chevron.down")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 11, weight: .bold))
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
                     }
+                    .menuStyle(.button)
+                    .buttonStyle(SendSegmentStyle())
                     .menuIndicator(.hidden)
-                    .fixedSize()
+                    .help("Save options")
                 }
-                .controlSize(.large)
+                .foregroundStyle(.white)
+                .background(Color(red: 0.32, green: 0.28, blue: 0.86))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .opacity(model.busy || model.capture.active ? 0.55 : 1)
                 .fixedSize()
                 .disabled(model.capture.active)
                 .alert("Send checks", isPresented: Binding(
@@ -470,18 +481,15 @@ struct Editor: View {
     }
 }
 
-private struct PrimarySendStyle: ButtonStyle {
+private struct SendSegmentStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .foregroundStyle(.white)
-            .background(Color.indigo, in: Capsule())
-            .brightness(configuration.isPressed ? -0.12 : 0)
+            .frame(height: 32)
+            .background(.black.opacity(configuration.isPressed ? 0.15 : 0))
             .opacity(enabled ? 1 : 0.5)
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
     }
 }
 
