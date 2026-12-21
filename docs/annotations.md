@@ -41,13 +41,31 @@ Each file holds 1–256 comments in display order. Give each a unique lowercase 
 |---|---|---|
 | Image point | `"region": {"x": 0.25, "y": 0.6}` | One quarter across and 60% down. |
 | Image rectangle | `"region": {"x": 0.2, "y": 0.1, "width": 0.5, "height": 0.3}` | Top left and size as fractions of the oriented image. |
-| Audio or video instant | `"time": {"startMs": 12500}` | At 12.5 seconds from the start of the attached recording. |
-| Audio or video range | `"time": {"startMs": 2500, "endMs": 4200}` | From 2.5 seconds up to, but excluding, 4.2 seconds. |
+| Audio or video instant | `"time": {"start": "00:12.5"}` | At 12.5 seconds from the start of the attached recording. |
+| Audio or video range | `"time": {"start": "2.5s", "end": "4.2s"}` | From 2.5 seconds up to, but excluding, 4.2 seconds. |
 | Video detail | Both `region` and `time` | Show the marker on that frame or throughout that range. |
 
 Measure regions on the displayed media after orientation and before scaling, cropping or adding player controls. The origin is the top left. X grows rightward and Y downward. Each coordinate is at least zero and less than one. Include both dimensions for a rectangle. Each must be positive and the rectangle must fit entirely inside the media. Audio cannot have a region.
 
-Times are nonnegative integer milliseconds on the attached media's presentation timeline, with zero at the start. The end must exceed the start. Check bounds against the duration when known. Images cannot have a time. Preserve the text and mark the target unavailable if the media is missing, incomplete or out of bounds. Never guess a replacement by filename.
+## Media timestamps
+
+Use a `time` object with a required `start` string and an optional `end` string. Measure both from the beginning of the attached recording. An instant has only a start. A range includes the start and excludes the end. Images cannot have a time.
+
+All of these strings refer to the same instant.
+
+| Format | Examples |
+|---|---|
+| Seconds, with an optional lowercase `s` | `"2.5"`, `"2.5s"` |
+| Whole milliseconds with lowercase `ms` | `"2500ms"` |
+| Media clock in `MM:SS` or `HH:MM:SS` | `"00:02.500"`, `"00:00:02.5"` |
+
+Use unsigned decimal digits without spaces. Seconds may include a decimal point followed by one to three digits. On a media clock, minutes and seconds each use two digits from 00 to 59. Hours use at least two digits. For an hour use `"01:00:00"` or `"3600s"`.
+
+The schema checks syntax. Readers and writers must also convert both offsets to exact integer milliseconds, padding the fractional part on the right with zeros. Reject values above 9,007,199,254,740,991 milliseconds. The end must exceed the start after conversion, so a range from `"2.5s"` to `"2500ms"` is invalid. Check bounds against the duration when known.
+
+To migrate a draft using numeric `startMs` and `endMs`, rename the fields to `start` and `end` and append `ms` to each value. For example, 2500 becomes `"2500ms"`. A bare `"2500"` means 2,500 seconds.
+
+Preserve the text and mark the target unavailable if the media is missing, incomplete or out of bounds. Never guess a replacement by filename.
 
 ## Sending browser feedback to an agent
 
@@ -67,7 +85,7 @@ const report = await new ReportBuilder()
   .annotate({
     file: recording,
     comment: 'The echo starts here.',
-    time: { startMs: 2500, endMs: 4200 }
+    time: { start: '2.5s', end: '4.2s' }
   })
   .prepare();
 ```

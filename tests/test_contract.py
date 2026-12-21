@@ -111,13 +111,35 @@ class Contract(TestCase):
         comment = example["comments"][0]
         for field, value in [
             ("region", {"x": 0.5, "y": 0.3, "width": 0.1}),
-            ("time", {"startMs": -1}),
+            ("time", {"startMs": 2500, "endMs": 4200}),
+            ("time", {"end": "3s"}),
+            ("time", {"start": "0", "end": 3}),
             ("page", {"selector": "a", "url": "https://example.org/?token=test"}),
         ]:
             with self.subTest(field=field), self.assertRaises(jsonschema.ValidationError):
                 jsonschema.validate(
                     {**example, "comments": [{**comment, field: value}]}, schema
                 )
+
+    def test_annotation_timestamp_syntax(self):
+        schema = json.loads(Path("spec", VERSION, "annotations.schema.json").read_text())
+        catalog = json.loads(Path("spec/profiles.json").read_text())
+        example = next(row["example"] for row in catalog["profiles"] if row["id"] == "annotations")
+        comment = example["comments"][1]
+        validator = jsonschema.Draft202012Validator(schema)
+
+        def valid(value):
+            timed = dict(comment, time={"start": value})
+            return validator.is_valid(dict(example, comments=[timed]))
+
+        for value in [*schema["$defs"]["timestamp"]["examples"], "0", "59:59.99",
+                      "100:00:00", "9007199254740991ms"]:
+            with self.subTest(value=value):
+                self.assertTrue(valid(value))
+        for value in [0, "", "-1", "+1", "1.2ms", "1.2345", "2s\n", "2 s", ".5",
+                      "1:02", "60:00", "00:60", "1:00:00", "01:60:00", "00:01.0000"]:
+            with self.subTest(value=value):
+                self.assertFalse(valid(value))
 
     def test_review_images(self):
         handbook = Path("dist/handbook.html").read_text()

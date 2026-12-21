@@ -40,13 +40,13 @@
             "id": "e3e0fc38-6d41-448f-91f6-662d5a042653",
             "comment": "The picture freezes here.",
             "artifactId": "91595284-937e-4f51-b887-433226a80b18",
-            "time": {"startMs": 12500}
+            "time": {"start": "00:12.5"}
           },
           {
             "id": "26fc0f3e-a648-4871-b1c5-7f5450a988ed",
             "comment": "There is an echo on this phrase.",
             "artifactId": "2b0fc0df-f928-4175-903c-4157bb267558",
-            "time": {"startMs": 2500, "endMs": 4200}
+            "time": {"start": "2.5s", "end": "4.2s"}
           }
         ]
       },
