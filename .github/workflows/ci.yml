@@ -33,11 +33,11 @@ jobs:
         with:
           go-version-file: go.mod
       - uses: actions/setup-python@v5
-        if: contains(fromJSON('["dogfood","docs","python","studio","extension","web","live"]'), matrix.project)
+        if: contains(fromJSON('["dogfood","docs","python","storybook","studio","extension","web","live"]'), matrix.project)
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
-        if: contains(fromJSON('["web","extension","studio"]'), matrix.project)
+        if: contains(fromJSON('["web","extension","storybook","studio"]'), matrix.project)
         with:
           node-version: '24'
       - uses: actions/setup-java@v4

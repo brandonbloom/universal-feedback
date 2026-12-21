@@ -7,7 +7,7 @@ from pathlib import Path
 
 APPLE = {"ios", "macos"}
 GO = {"go", "receiver", "cli"}
-WEB = {"web", "studio", "extension", *APPLE}
+WEB = {"web", "studio", "extension", "storybook", *APPLE}
 ALL = GO | WEB | {"android", "docs", "dogfood", "live", "planner", "python", "swift"}
 
 
@@ -31,17 +31,23 @@ def affected(path):
         return APPLE
     if path.startswith(("apps/ios/", "apps/macos/")):
         return {p.parts[1]}
+    if path.startswith("storybook/"):
+        return {"storybook"}
     if path.startswith("apps/web/"):
-        return {"studio"}
+        return {"studio", "storybook"} if p.suffix in {".html", ".css", ".js"} else {"studio"}
     if path == "extension/build.py":
         return {"extension"}
     if path.startswith("extension/"):
-        return {"extension", *APPLE}
+        return {"extension", "storybook", *APPLE}
     if path.startswith("web/"):
         if p.name in {"annotations.js", "client.js", "archive.js", "discovery.js", "routes.js"}:
             return WEB
+        if path in {"web/extension.js", "web/package.json"}:
+            return {"web", "extension", "storybook", *APPLE}
         if p.name == "collect.js":
-            return {"web", "studio"}
+            return {"web", "studio", "storybook"}
+        if p.parent == Path("web") and p.suffix == ".js":
+            return {"web", "storybook"}
         return {"web"}
     if path == "tests/extension.py":
         return {"extension"}
@@ -59,7 +65,7 @@ def affected(path):
     if path in {"build.py", "contract.py"}:
         return {"docs"}
     if path.startswith("requirements"):
-        return {"docs", "python", "studio", "web", "extension", "dogfood", "live"}
+        return {"docs", "python", "studio", "web", "extension", "dogfood", "live", "storybook"}
     if path.startswith(("ci/", ".github/workflows/")) or path == "Makefile":
         return {"planner"}
     return set()

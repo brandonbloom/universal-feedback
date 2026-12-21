@@ -8,19 +8,26 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("docs/ios.md"), {"docs"})
         self.assertEqual(affected("build.py"), {"docs"})
         self.assertEqual(affected("extension/build.py"), {"extension"})
-        self.assertEqual(affected("extension/popup.js"), {"extension", "ios", "macos"})
+        self.assertEqual(affected("extension/popup.js"), {"extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("README.md"), set())
         self.assertEqual(affected("apps/ios/App/View.swift"), {"ios"})
         self.assertEqual(affected("apps/macos/project.yml"), {"macos"})
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
-        self.assertEqual(affected("web/client.js"), {"web", "studio", "extension", "ios", "macos"})
+        self.assertEqual(affected("web/client.js"), {"web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
         self.assertEqual(affected(".agents/skills/dogfood-loop/SKILL.md"), {"dogfood"})
         self.assertEqual(affected("receiver/form.go"), {"receiver", "cli"})
         self.assertEqual(affected("archive.go"), {"go", "receiver", "cli"})
+
+    def test_storybook_dependencies(self):
+        self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})
+        self.assertEqual(affected("apps/web/index.html"), {"studio", "storybook"})
+        self.assertEqual(affected("web/composer.js"), {"web", "storybook"})
+        for path in ("web/extension.js", "web/package.json"):
+            self.assertEqual(affected(path), {"web", "extension", "storybook", "ios", "macos"})
 
     def test_pr_checks_are_scoped_and_deduplicated(self):
         rows = plan("pull_request", ["docs/mcp.md", "cmd/ufb/mcp.go", "cmd/ufb/queue.go"])
@@ -34,7 +41,7 @@ class Projects(unittest.TestCase):
             self.assertEqual({row["suite"] for row in rows}, {"full"})
             self.assertEqual({row["project"] for row in rows}, {
                 "android", "cli", "docs", "dogfood", "extension", "go", "ios",
-                "live", "macos", "planner", "python", "receiver", "studio", "swift", "web",
+                "live", "macos", "planner", "python", "receiver", "storybook", "studio", "swift", "web",
             })
             self.assertEqual({row["project"] for row in rows if row["runner"] == "macos-latest"},
                              {"ios", "macos", "swift", "live"})

@@ -33,6 +33,7 @@ groups = {
         "macos": "macOS app",
         "extension": "Browser extension",
         "safari": "Safari extension",
+        "storybook": "Storybook",
     },
 }
 

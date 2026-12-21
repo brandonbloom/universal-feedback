@@ -2,9 +2,14 @@
 set -euo pipefail
 project=${1:?Pass a project name}
 suite=${2:-full}
+if [[ "$project" == storybook ]]; then
+  npm --prefix storybook ci --no-audit --no-fund
+  npm --prefix storybook run build
+fi
 if [[ "$suite" == basic ]]; then
   # Avoid browser downloads, race instrumentation and native release builds on PRs.
   case "$project" in
+    storybook) exit 0 ;;
     web) node --test web/tests/*.test.js; exit ;;
     studio)
       for file in apps/web/*.js; do node --check "$file"; done
@@ -36,10 +41,10 @@ case "$project" in
     fi ;;
 esac
 case "$project" in
-  dogfood|docs|extension|python|studio|web|live) python -m pip install -r requirements-dev.txt ;;
+  dogfood|docs|extension|python|storybook|studio|web|live) python -m pip install -r requirements-dev.txt ;;
 esac
 case "$project" in
-  extension|studio|web|live) python -m playwright install chromium ;;
+  extension|storybook|studio|web|live) python -m playwright install chromium ;;
 esac
 case "$project" in
   dogfood) make build && python tests/dogfood.py ;;
@@ -65,6 +70,7 @@ case "$project" in
   web)
     node --test web/tests/*.test.js
     python web/tests/composer.py ;;
+  storybook) python storybook/test.py ;;
   studio) python apps/web/browser_test.py ;;
   extension)
     make extension
