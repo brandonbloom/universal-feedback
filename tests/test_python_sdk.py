@@ -1,5 +1,6 @@
 """Synthetic SDK tests using in-memory transports and an isolated receiver."""
 
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -11,7 +12,8 @@ from fastapi.testclient import TestClient
 
 from ufb.archive import compose, pack, review, unpack, verify
 from ufb.client import Client
-from ufb.model import Capabilities, Note
+from ufb.model import DESTINATION_SCHEMA, Capabilities, Note
+from ufb.send_checks import Finding, check_send, discover_send_checks, parse_send_checks
 from ufb.server import create
 from ufb.store import SQLiteStore
 
@@ -218,3 +220,89 @@ class PythonSDK(TestCase):
         self.assertEqual(client.note(receipt.id, "More")["message"], "More")
         client.excise(receipt.id)
         self.assertEqual(client.history(), [])
+
+
+class SendChecks(TestCase):
+    rule = dict(id="picture", ifMissing="image", message="Add a screenshot?")
+
+    def descriptor(self, rules):
+        return json.dumps({"$schema": DESTINATION_SCHEMA, "sendChecks": rules}).encode()
+
+    def test_sources_and_literal(self):
+        remote = dict(self.rule, whenContains="É.*x", message="<b>Image?</b>")
+        rules = parse_send_checks(self.descriptor([remote, self.rule]))
+        self.assertEqual(check_send("é.*X", discovered=rules), [])
+        self.assertEqual(check_send("ÉabcX", discovered=rules), [])
+        self.assertEqual(
+            check_send("aÉ.*Xb", ["video/mp4"], local=[self.rule], discovered=rules),
+            [Finding("local", "picture", "image", "Add a screenshot?"),
+             Finding("destination", "picture", "image", "<b>Image?</b>")],
+        )
+
+    def test_evidence(self):
+        kinds = ["message", "file", "image", "video"]
+        rules = [dict(self.rule, id=k, ifMissing=k) for k in kinds]
+
+        def missing(text, *types):
+            return [f.if_missing for f in check_send(text, types, local=rules)]
+
+        self.assertEqual(missing(" \t"), kinds)
+        self.assertEqual(missing(None, "text/plain"), ["message", "image", "video"])
+        self.assertEqual(missing("ok", "IMAGE/png"), ["video"])
+        self.assertEqual(missing("ok", "image/png", "video/mp4"), [])
+
+    def test_validation(self):
+        invalid = [None, [], {}, dict(self.rule, extra=True), dict(self.rule, ifMissing=[]),
+                   dict(self.rule, ifMissing="audio")]
+        for key, limit in [("message", 200), ("whenContains", 64)]:
+            for value in [None, 3, "", " ", "x\n", "a\x7f", "b\0", "\ud800", "😀" * (limit + 1)]:
+                invalid.append({**self.rule, key: value})
+        for id in ["", "1a", "A", "a_b", "a\n", "a" * 49, 1]:
+            invalid.append(dict(self.rule, id=id))
+        valid = dict(self.rule, message="😀" * 200, whenContains="😀" * 64)
+        for bad in invalid:
+            with self.subTest(bad=bad):
+                self.assertEqual(parse_send_checks(self.descriptor([bad, valid, self.rule])), [valid])
+        for rules in [None, {}, [self.rule] * 17]:
+            self.assertEqual(parse_send_checks(self.descriptor(rules)), [])
+            self.assertEqual(check_send("", local=rules), [])
+        self.assertEqual(len(check_send("", local=[self.rule] * 16)), 1)
+
+    def test_descriptor(self):
+        data = self.descriptor([self.rule])
+        for bad in [b"[]", b"{", b"\xff", b"[" * 2000, data.replace(b"https:", b"http:")]:
+            self.assertEqual(parse_send_checks(bad), [])
+        self.assertEqual(parse_send_checks(data.ljust(32768)), [self.rule])
+        self.assertEqual(parse_send_checks(data.ljust(32769)), [])
+
+    def test_explicit_lookup(self):
+        def handler(request):
+            self.assertEqual(request.method, "GET")
+            self.assertEqual(request.url, "https://example.org:444/.well-known/ufb.json")
+            self.assertFalse({"authorization", "cookie", "referer"} & set(request.headers))
+            self.assertEqual(request.content, b"")
+            return httpx.Response(200, json=json.loads(self.descriptor([self.rule])))
+
+        for origin in ["example.org:444", "https://example.org:444/page?q=private#fragment"]:
+            self.assertEqual(discover_send_checks(origin, transport=httpx.MockTransport(handler)), [self.rule])
+        for origin in ["http://example.org", "https://user:pass@example.org", "ftp://localhost"]:
+            with self.assertRaises(ValueError):
+                discover_send_checks(origin, transport=httpx.MockTransport(handler))
+
+    def test_redirect_and_stream_limit(self):
+        def redirect(request):
+            self.assertEqual(request.url.host, "::1")
+            return httpx.Response(302, headers={"Location": "https://example.org"})
+
+        with self.assertRaises(httpx.HTTPStatusError):
+            discover_send_checks("http://[::1]", transport=httpx.MockTransport(redirect))
+
+        def chunks():
+            yield self.descriptor([self.rule]).ljust(32768)
+            yield b" "
+            self.fail("read beyond cap")
+
+        def oversized(request):
+            return httpx.Response(200, content=chunks())
+
+        self.assertEqual(discover_send_checks("http://127.0.0.1", transport=httpx.MockTransport(oversized)), [])
