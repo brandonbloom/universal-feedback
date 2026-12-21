@@ -4,6 +4,27 @@ import UniformTypeIdentifiers
 @testable import Feedback
 
 final class AttachmentPreviewTests: XCTestCase {
+    @MainActor
+    func testImagePaste() async throws {
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 16)).pngData { _ in }
+        let image = NSItemProvider(item: data as NSData, typeIdentifier: UTType.png.identifier)
+        let bad = NSItemProvider(item: Data([1]) as NSData, typeIdentifier: UTType.png.identifier)
+        var report = Report(message: "Original text")
+        let files = try await report.pastedImages([image, image])
+        XCTAssertEqual(files.map(\.bytes), [data, data])
+        XCTAssertEqual(files.map { $0.info.name }, ["Pasted image 1.png", "Pasted image 2.png"])
+        XCTAssertEqual(files.first?.info.mediaType, "image/png")
+        for items in [[image, bad], Array(repeating: image, count: 17)] {
+            do { _ = try await report.pastedImages(items); XCTFail("Unexpected successful paste") }
+            catch Issue.file {}
+        }
+        XCTAssertTrue(report.files.isEmpty)
+        XCTAssertEqual(report.message, "Original text")
+        report.frozen = try report.declaration()
+        do { _ = try await report.pastedImages([image]); XCTFail("Locked report") }
+        catch Issue.file {}
+    }
+
     func testBundleExportName() {
         XCTAssertEqual(ExportDocument(bundle: Data(), title: nil).filename, "Feedback.ufb")
         XCTAssertEqual(ExportDocument(bundle: Data(), title: "PRN").filename, "Feedback.ufb")

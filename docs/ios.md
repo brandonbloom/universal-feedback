@@ -4,7 +4,7 @@
 
 ## Start a draft
 
-1. Tap **New feedback**. Write a message or tap **Choose photo** or **Choose file**.
+1. Tap **New feedback**. Write a message, choose a photo or file, or tap **Paste** in Attachments to add an image.
 2. Enter an optional subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and tap **Remove** to exclude a file.
 
@@ -20,7 +20,7 @@ Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave 
 
 The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies omit invalid or incomplete addresses.
 
-Tap **Save Draft** to keep your edits and close the editor. **Cancel** offers **Save Draft**, **Discard Changes** or **Keep Editing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. Discarding a new draft removes its recovery copy. You can swipe down to close an unchanged draft.
+Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits and close the editor. **Cancel** offers **Save Draft**, **Discard Changes** or **Keep Editing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. Discarding a new draft removes its recovery copy. You can swipe down to close an unchanged draft.
 
 **Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Saving a draft or exporting a bundle works offline.
 

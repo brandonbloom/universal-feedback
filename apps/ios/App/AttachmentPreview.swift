@@ -1,6 +1,35 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension Report {
+    mutating func attachImage(_ bytes: Data, name: String) throws {
+        guard bytes.count <= remaining, let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+              CGImageSourceGetCount(source) > 0, let identifier = CGImageSourceGetType(source),
+              let type = UTType(identifier as String), type.conforms(to: .image) else { throw Issue.file }
+        try attach(bytes, name: "\(name).\(type.preferredFilenameExtension ?? "img")",
+                   type: type.preferredMIMEType ?? "application/octet-stream")
+    }
+
+    // Stage the entire paste so a failed item never leaves a partial selection.
+    @MainActor func pastedImages(_ providers: [NSItemProvider]) async throws -> [Attachment] {
+        guard frozen == nil, providers.count <= 16 - files.count else { throw Issue.file }
+        var draft = self
+        for provider in providers {
+            guard let type = provider.registeredContentTypes.first(where: { $0.conforms(to: .image) }) else {
+                throw Issue.file
+            }
+            let data: Data = try await withCheckedThrowingContinuation { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
+                    if let data { continuation.resume(returning: data) }
+                    else { continuation.resume(throwing: Issue.file) }
+                }
+            }
+            try draft.attachImage(data, name: "Pasted image \(draft.files.count + 1)")
+        }
+        return Array(draft.files.dropFirst(files.count))
+    }
+}
+
 extension Attachment {
     var previewImage: UIImage? {
         guard info.mediaType.hasPrefix("image/") else { return nil }
