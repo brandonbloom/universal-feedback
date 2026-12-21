@@ -83,7 +83,7 @@ struct Editor: View {
     @State private var missingAttachment: MissingAttachment?
     @State private var picker = false
     @State private var photo: PhotosPickerItem?
-    @State private var bundle: BundleDocument?
+    @State private var document: ExportDocument?
     @State private var exporting = false
     @State private var titles = TitleSuggestions()
     @State private var busy = false
@@ -111,15 +111,15 @@ struct Editor: View {
                 Section {
                     ForEach(report.files) { file in
                         VStack(alignment: .leading) {
-                            if file.info.mediaType.hasPrefix("image/"), let image = UIImage(data: file.bytes) {
-                                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
-                            } else if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
-                                DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
-                                    Text(verbatim: text).font(.caption.monospaced())
-                                }
-                            }
+                            AttachmentPreview(file: file)
                             Text(file.info.name)
                             Text("\(file.info.mediaType) · \(file.info.size) bytes").font(.caption)
+                            Button("Save file…", systemImage: "square.and.arrow.down") {
+                                document = ExportDocument(file: file)
+                                exporting = true
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Save file, \(file.info.name)")
                             if locked {
                                 Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
                             } else {
@@ -211,9 +211,9 @@ struct Editor: View {
                     }
                 }
             }
-            .fileExporter(isPresented: $exporting, document: bundle, contentType: BundleDocument.type,
-                          defaultFilename: "Feedback.ufb") { result in
-                bundle = nil
+            .fileExporter(isPresented: $exporting, document: document, contentType: document?.type ?? .data,
+                          defaultFilename: document?.filename) { result in
+                document = nil
                 if case .failure(let failure) = result { error = failure.localizedDescription }
             }
             .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
@@ -267,7 +267,7 @@ struct Editor: View {
         defer { busy = false }
         await suggestTitle()
         perform {
-            bundle = BundleDocument(data: try report.archive())
+            document = ExportDocument(bundle: try report.archive())
             exporting = true
         }
     }
@@ -293,16 +293,29 @@ struct Editor: View {
 }
 
 
-private struct BundleDocument: FileDocument {
-    static let type = UTType(filenameExtension: "ufb", conformingTo: .data) ?? .data
-    static var readableContentTypes: [UTType] { [type] }
+struct ExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
     let data: Data
+    let filename: String
+    let type: UTType
 
-    init(data: Data) { self.data = data }
+    init(bundle: Data) {
+        data = bundle
+        filename = "Feedback.ufb"
+        type = UTType(filenameExtension: "ufb", conformingTo: .data) ?? .data
+    }
+
+    init(file: Attachment) {
+        data = file.bytes
+        filename = file.exportName
+        type = UTType(filenameExtension: (filename as NSString).pathExtension, conformingTo: .data) ?? .data
+    }
 
     init(configuration: ReadConfiguration) throws {
         guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
         data = bytes
+        filename = configuration.file.preferredFilename ?? "Attachment"
+        type = configuration.contentType
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
