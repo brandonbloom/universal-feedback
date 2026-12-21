@@ -12,8 +12,14 @@ final class RecentFeedbackTests: XCTestCase {
         let history = RecentFeedback(directory: directory)
         let menu = NSMenu()
         let composer = Composer()
+        var opens = 0
+        history.install(in: menu, composer: composer) { opens += 1 }
+        let content = try XCTUnwrap(history.content)
+        XCTAssertEqual(content.actionTitle, "Compose Feedback…")
+        content.openDraft()
+        XCTAssertEqual(opens, 1)
         composer.draft.message = "Unsent"
-        history.install(in: menu, composer: composer)
+        let draftID = composer.draft.id
         let open = try XCTUnwrap(menu.item(withTitle: "Open…"))
         XCTAssertEqual(open.keyEquivalent, "o")
         XCTAssertTrue(open.target === history)
@@ -28,6 +34,12 @@ final class RecentFeedbackTests: XCTestCase {
         composer.didSend?(report)
         composer.didSend?(report)
         XCTAssertEqual(recent.items.first?.title, "sample.png")
+        XCTAssertEqual(content.actionTitle, "Resume Draft")
+        content.openDraft()
+        XCTAssertEqual(opens, 2)
+        XCTAssertTrue(content.composer === composer)
+        XCTAssertEqual(composer.draft.id, draftID)
+        XCTAssertEqual(composer.draft.message, "Unsent")
         let loaded = RecentFeedback(directory: directory)
         XCTAssertEqual(loaded.entries.count, 10)
         XCTAssertEqual(loaded.entries.first?.id, report.id)

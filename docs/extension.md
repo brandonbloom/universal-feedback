@@ -14,7 +14,7 @@ Open the page you want to comment on. Choose **UFB · Save feedback** from your 
 
 ## Open recent feedback
 
-If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. Choose **Back to draft** to continue editing.
+If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and screenshot stay in the popup.
 
 On a shared device, leave history off. The browser can store the text, date and whether you included a screenshot. The screenshot itself stays in the bundle. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
 

@@ -267,7 +267,7 @@ $("#open").onclick = () => {
 $("#back").onclick = () => {
   recent.hidden = true;
   $("main").hidden = $("footer").hidden = false;
-  $("#open").focus();
+  message.focus();
 };
 
 clear.onclick = () => {

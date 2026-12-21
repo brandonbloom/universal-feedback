@@ -58,6 +58,8 @@ with sync_playwright() as p:
             expect(frame.locator("#content")).to_contain_text("Changing the sort order")
             frame.locator("#back").click()
             expect(frame.locator("#heading")).to_have_text("Recent feedback")
+            frame.get_by_role("button", name="Back to draft").click()
+            expect(frame.locator("#message")).to_be_focused()
         elif "composer" in story:
             if "suggestion" in story:
                 expect(frame.locator("#generated")).to_be_visible()
@@ -71,6 +73,10 @@ with sync_playwright() as p:
             expect(frame.locator("canvas")).to_be_visible()
             expected = "rgb(25, 24, 33)" if story.endswith("-dark") else "rgb(253, 253, 252)"
             expect(frame.locator("body")).to_have_css("background-color", expected)
+            frame.locator("#open").click()
+            frame.get_by_role("button", name="Back to draft").click()
+            expect(frame.locator("textarea")).to_be_focused()
+            expect(frame.locator("canvas")).to_be_visible()
         assert not errors, errors
         print(story, "OK")
     browser.close()

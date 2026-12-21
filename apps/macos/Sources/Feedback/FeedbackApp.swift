@@ -67,7 +67,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         let capture = menu.addItem(withTitle: "Compose Feedback…", action: #selector(show), keyEquivalent: "")
         capture.target = self
-        recent.install(in: menu, composer: model)
+        recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Universal Feedback", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu

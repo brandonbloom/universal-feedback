@@ -485,8 +485,13 @@ $("restore-recent").onclick = () => {
 $("modal").oncancel = (event) => {
   if (busy) event.preventDefault();
 };
-$("close").onclick = () => $("modal").close();
+$("close").onclick = () => {
+  $("modal").close();
+  $("message").focus();
+};
 $("modal").onclose = () => {
+  if (location.hash === "#recent")
+    history.replaceState(null, "", location.pathname + location.search);
   $("content").replaceChildren();
   $("history").replaceChildren();
   $("note").value = "";
