@@ -505,6 +505,7 @@ async function finish(sending) {
       await submitReport(prepared, destination, target.tab);
       delivered = destination.url;
       status.textContent = "Feedback sent to " + destination.url;
+      rememberFeedback(new URL(destination.url).origin);
       return;
     }
     const bundle = await prepared.export();
@@ -514,20 +515,7 @@ async function finish(sending) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     status.textContent = "Download requested. Check your downloads before closing.";
-    if (canRemember && remember.checked) {
-      try {
-        const entry = {
-          title: title.value.trim(),
-          message: message.value.trim(),
-          screenshot: included(),
-          video: !!clip,
-          date: Date.now(),
-        };
-        localStorage.setItem(historyKey, JSON.stringify([entry, ...readExports()].slice(0, 10)));
-      } catch {
-        status.textContent += " Could not update local history.";
-      }
-    }
+    rememberFeedback();
   } catch (err) {
     status.textContent = err.message + (sending ? " Draft kept. Retry without editing or save a bundle." : "");
   } finally {
@@ -537,7 +525,8 @@ async function finish(sending) {
 }
 
 const historyKey = "ufb.exports";
-const preferenceKey = "ufb.remember";
+// An export-only opt-in does not grant permission to retain recipients.
+const preferenceKey = "ufb.rememberFeedback";
 const remember = $("#remember");
 const recent = $("#recent");
 const clear = $("#clear");
@@ -561,12 +550,30 @@ remember.onchange = () => {
   }
 };
 
-function readExports() {
+function rememberFeedback(recipient) {
+  if (!canRemember || !remember.checked) return;
+  try {
+    const entry = {
+      title: title.value.trim(),
+      message: message.value.trim(),
+      screenshot: included(),
+      selection: textIncluded(),
+      video: !!clip,
+      recipient,
+      date: Date.now(),
+    };
+    localStorage.setItem(historyKey, JSON.stringify([entry, ...readHistory()].slice(0, 10)));
+  } catch {
+    status.textContent += " Could not update local history.";
+  }
+}
+
+function readHistory() {
   const entries = JSON.parse(localStorage.getItem(historyKey) ?? "[]");
   return entries.slice(0, 10);
 }
 
-function renderExports() {
+function renderHistory() {
   list.replaceChildren();
   clear.hidden = true;
   if (!canRemember) {
@@ -574,9 +581,9 @@ function renderExports() {
     return;
   }
   try {
-    const entries = readExports();
+    const entries = readHistory();
     if (!entries.length) {
-      list.textContent = "No exports recorded. Enable history in the draft to remember future exports.";
+      list.textContent = "No exports or sent feedback recorded. Enable history in the draft to remember future entries.";
       return;
     }
     for (const entry of entries) {
@@ -584,31 +591,28 @@ function renderExports() {
       const summary = document.createElement("summary");
       summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || (entry.screenshot ? "Screenshot" : entry.video ? "Video" : "Feedback");
       const time = document.createElement("time");
-      time.textContent = new Date(entry.date).toLocaleString();
+      time.textContent = (entry.recipient ? "Sent to " + entry.recipient : "Download requested") +
+        " · " + new Date(entry.date).toLocaleString();
       summary.append(time);
       const body = document.createElement("article");
       body.textContent = entry.message;
       row.append(summary, body);
-      if (entry.screenshot) {
+      const files = [entry.screenshot && "screenshot.png", entry.selection && "selection.txt", entry.video && "Video"].filter(Boolean);
+      if (files.length) {
         const attachment = document.createElement("p");
-        attachment.textContent = "screenshot.png · Available in the bundle";
-        row.append(attachment);
-      }
-      if (entry.video) {
-        const attachment = document.createElement("p");
-        attachment.textContent = "Video · Available in the bundle";
+        attachment.textContent = files.join(" · ") + (entry.recipient ? " · Sent" : " · Available in the bundle");
         row.append(attachment);
       }
       list.append(row);
     }
   } catch {
-    list.textContent = "Could not read export history.";
+    list.textContent = "Could not read feedback history.";
   }
   clear.hidden = false;
 }
 
 $("#open").onclick = () => {
-  renderExports();
+  renderHistory();
   $("main").hidden = $("footer").hidden = true;
   video.pause();
   recent.hidden = false;
@@ -624,10 +628,10 @@ $("#back").onclick = () => {
 clear.onclick = () => {
   try {
     localStorage.removeItem(historyKey);
-    renderExports();
+    renderHistory();
     $("#back").focus();
   } catch {
-    list.textContent = "Could not clear export history.";
+    list.textContent = "Could not clear feedback history.";
   }
 };
 
@@ -639,7 +643,7 @@ $("#studio").onclick = async () => {
   }
 };
 
-// Keep the editable copy separate from export history. A fresh popup never
+// Keep the editable copy separate from feedback history. A fresh popup never
 // mixes a saved report with a new tab's suggestions or sharing request.
 const more = $("#more");
 const actions = $("#draft-actions");
@@ -709,7 +713,8 @@ function changed() {
   else if (editingSaved) storage.textContent = "Unsaved changes. Save Draft again to keep them.";
 }
 
-function persist(remove = false) {
+function persist(remove = false, dismiss = false) {
+  if (dismiss) busy = true;
   // Cache only included evidence. Reuse immutable blobs across text edits.
   const ticket = ++revision;
   const snapshot = {
@@ -724,6 +729,7 @@ function persist(remove = false) {
   const failed = () => {
     if (ticket !== revision) return;
     writing = false;
+    if (dismiss) busy = false;
     image = videoCopy = undefined;
     if (remove) $("#restore-error").textContent = "Could not delete the draft.";
     storage.textContent = "Could not update the draft. An older copy may remain. Save a bundle.";
@@ -754,9 +760,11 @@ function persist(remove = false) {
         editingSaved = !!draft;
         draftLabel();
         writing = false;
+        if (dismiss) busy = false;
         storage.textContent = !draft ? "Draft deleted. Edits are temporary." :
           draft.automatic ? "Draft autosaved on this device." : "Draft saved once. Further edits are temporary.";
         update();
+        if (dismiss) window.close();
       };
     }).catch(failed);
   } catch {
@@ -771,7 +779,7 @@ function canReplace() {
 $("#save-draft").onclick = () => {
   if (!canReplace()) return;
   showActions(false);
-  persist();
+  persist(false, true);
 };
 
 autosave.onchange = () => {

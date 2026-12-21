@@ -14,10 +14,10 @@ For a local copy, or if Safari blocks delivery, choose **Save bundle**. The popu
 
 ## Keep a draft
 
-On a trusted device, use the arrow beside **Send** to **Save Draft** once or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the title, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
+On a trusted device, use the arrow beside **Send** to **Save Draft** and close the popup or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the title, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
 
 ## Find recent feedback
 
-If you opted to keep exported notes and titles, choose **Open…** to read a recent entry. Choose **Back to draft** to keep editing. **Clear export history** removes those entries from this browser. Downloaded files remain on your device.
+If you opted to keep sent and exported notes, choose **Open…** to read a recent entry. Sent notes show the recipient site. Download requests are labeled separately. Choose **Back to draft** to keep editing. **Clear feedback history** removes those entries from this browser. Downloaded files remain on your device.
 
 Safari keeps this history separate from the native app. The popup cannot read drafts or credentials saved there. Closing the popup discards your unsaved draft. The downloaded file is unencrypted. See the [browser extension guide](extension.html) for screenshot privacy and local history options.

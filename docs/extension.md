@@ -15,19 +15,19 @@ Open the page you want to comment on. Select a passage first if you want to quot
 
 ## Keep a draft on this device
 
-On a trusted device, choose the arrow beside **Send**. **Save Draft** keeps one editable copy in this browser. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
+On a trusted device, choose the arrow beside **Send**. **Save Draft** keeps one editable copy in this browser and closes the popup after the save succeeds. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
 
 The copy includes the title, note, included text, included screenshot with its masks and any chosen video. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
 
 Choose **Open…** and **Resume saved draft**. This restores the saved choices and autosave setting without mixing in suggestions from the new page. Find the destination again if needed. Turning autosave off saves the draft once and stops further updates.
 
-The draft stays until replaced, deleted or cleared by the browser. Choose **Open…** and **Delete draft** to remove that copy. This leaves the open draft, downloads and export history alone. Draft storage is unavailable in private windows.
+The draft stays until replaced, deleted or cleared by the browser. Choose **Open…** and **Delete draft** to remove that copy. This leaves the open draft, downloads and feedback history alone. Draft storage is unavailable in private windows.
 
 ## Open recent feedback
 
-If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and evidence stay in the popup.
+If you want a local record, select **Keep the last 10 sent and exported notes, titles and recipient sites on this device** before sending or saving. Choose **Open…** and expand an entry to read it. If you enabled export history alone, opt in again to include sent reports. Sent entries identify the recipient by origin. A download request only records an attempted export. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and evidence stay in the popup.
 
-On a shared device, leave history off. The browser can store the title, note, date and whether you included a screenshot or video. It never adds the selected passage to export history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
+On a shared device, leave history off. The browser can store the title, note, date, recipient origin and whether you included a screenshot, selection or video. It never adds the selected passage to feedback history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear feedback history** removes existing entries and leaves downloaded files alone.
 
 ## Check the recipient
 
@@ -41,7 +41,7 @@ If the page changes or you resume a saved draft, choose **Find destination** aga
 
 On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/), the popup checks the project’s published destination. On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. This destination skips the unfamiliar recipient reminder. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
 
-To see sent reports, choose **Open…** and **Open local Studio history**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s export history and Studio’s sent reports are separate.
+To see reports in the local receiver, choose **Open…** and **Open local Studio history**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
 ## What stays private
 
@@ -55,7 +55,7 @@ There is no automatic redaction. If you cannot check or mask the image confident
 
 When the composer requests a screenshot, open **UFB · Save feedback** in the browser toolbar within one minute. Choose **Include** beside the screenshot, mask private details, then choose **Share screenshot with page**. Check the site address and choose **Confirm sharing** or **Cancel**. Check the attachment in the composer before sending. Closing the popup without sharing lets the request expire.
 
-All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, title, video or export history. Each image needs a new request and confirmation. The page cannot trigger capture.
+All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, title, video or feedback history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
 In addition to active tab access, the extension requests permission to run a content script on www.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the hosted /universal-feedback/ path over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
 
