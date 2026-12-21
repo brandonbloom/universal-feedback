@@ -1,0 +1,19 @@
+# Changelog
+
+## Unreleased
+
+These changes are in the alpha source builds. An installed app may have a different set of features. See the [roadmap](roadmap.html) for work still under consideration.
+
+<!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
+
+- Start a draft with **Compose Feedback** in Siri or Shortcuts on [Mac](macos.html) and [iOS](ios.html). Review any dictated text before you send.
+- After sending, look for a reference ID. If a destination returns no receipt, the web apps and browser extension show the local report ID instead. Keep it with your copy of the report.
+- [Bundle Studio](web-app.html) shares its writing and attachment controls with the web composer. Click outside the embedded composer to close it. If your draft has unsent changes, you can keep editing.
+- Sites can use a [signed-in session](web.html#sender) to associate a report with your account. A developer can opt into local sender recognition on a private test machine.
+- In the [Mac app](macos.html), use the arrow beside **Send** or **Retry** to save a draft or export a bundle. You can save even when the destination is unavailable.
+- In the [web composer](web.html), choose **Annotate page** to comment on an element or drag over an area. On sites that enable design suggestions, preview changes to text, color and spacing. You can edit or remove each suggestion before sending.
+- The [browser extension](extension.html) gives the message more room. When the site supplies an organization and destination name, you can check them alongside the delivery address.
+- Use Command-Tab to return to an open feedback window on the Mac. Choose **New Feedback with Screenshot…** in the menu bar to start a separate draft with the display under the pointer.
+- On Mac and in the browser extension, review a suggested screenshot in the draft. Choose **Exclude** to leave it out. If you leave the default selection unchanged, the app asks before sharing it.
+- The [iOS app](ios.html) saves a recovery copy while you edit. If you cancel with unsaved changes, you can keep editing, save the draft or discard the changes.
+- The [iOS app](ios.html) shows a count of unanswered questions for supported reports. Open the report and follow the link to answer in the tracker.
