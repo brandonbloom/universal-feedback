@@ -148,6 +148,7 @@ function decide(items, choice) {
   if (busy || start || suggesting) return;
   for (const key of items) decisions[key] = choice;
   saved = confirming = false;
+  changed();
   status.textContent = "";
   update();
 }
@@ -188,7 +189,12 @@ function update() {
   $("#video").textContent = clip ? "Remove video" : "Add video";
   $("#video").disabled = busy || !!start;
   $("#capture span").textContent = review.hidden ? "Capture visible tab" : "Remove screenshot";
-  $("#open").disabled = busy || !!start;
+  $("#open").disabled = busy || !!start || suggesting || writing;
+  $("#more").disabled = busy || !!start || suggesting;
+  $("#restore-draft").disabled = $("#delete-draft").disabled = writing || busy;
+  $("#back").disabled = busy || writing;
+  $("#save-draft").disabled = !database || writing || (!items.length && !title.value.trim());
+  $("#autosave").disabled = !database || writing;
   save.disabled = busy || suggesting || !!start || !items.length;
   sender.disabled = busy || !!start || !saved;
   remember.disabled = !canRemember || busy;
@@ -197,21 +203,35 @@ function update() {
 
 title.oninput = message.oninput = () => {
   saved = false;
+  changed();
   status.textContent = "";
   update();
 };
 
 $("#video").onclick = () => {
   if (!clip) return picker.click();
+  setClip();
+  saved = false;
+  changed();
+  status.textContent = "";
+  update();
+};
+
+function setClip(file) {
   URL.revokeObjectURL(video.src);
   video.removeAttribute("src");
   video.load();
   $("#clip").hidden = true;
-  clip = undefined;
-  saved = false;
-  status.textContent = "";
-  update();
-};
+  videoCopy = undefined;
+  clip = file;
+  if (!file) return;
+  $("#filename").textContent = file.name + " · " + file.size.toLocaleString() + " bytes";
+  video.onerror = () => {
+    if (clip) status.textContent = "Preview unavailable. Check the video before saving.";
+  };
+  video.src = URL.createObjectURL(file);
+  $("#clip").hidden = false;
+}
 picker.onchange = () => {
   const file = picker.files[0];
   picker.value = "";
@@ -220,15 +240,10 @@ picker.onchange = () => {
     status.textContent = "Choose a nonempty MP4, WebM or MOV up to 128 MiB.";
     return;
   }
-  clip = file;
+  setClip(file);
   saved = false;
+  changed();
   status.textContent = "";
-  $("#filename").textContent = file.name + " · " + file.size.toLocaleString() + " bytes";
-  video.onerror = () => {
-    if (clip) status.textContent = "Preview unavailable. Check the video before saving.";
-  };
-  video.src = URL.createObjectURL(file);
-  $("#clip").hidden = false;
   update();
 };
 
@@ -239,6 +254,10 @@ async function suggestEvidence() {
   update();
   try {
     const tab = await activeTab();
+    if (tab?.incognito) {
+      canRemember = false;
+      remember.checked = false;
+    }
     if (!tab?.id || tab.incognito || extension?.inIncognitoContext || !/^https?:\/\//i.test(tab.url)) return;
     const [image, text] = await Promise.allSettled([
       captureVisibleTab(tabs, canvas),
@@ -271,8 +290,10 @@ capture.onclick = async () => {
   if (!review.hidden) {
     saved = false;
     canvas.width = canvas.height = 0;
+    image = undefined;
     decisions.image = null;
     review.hidden = true;
+    changed();
     update();
     return;
   }
@@ -286,8 +307,10 @@ capture.onclick = async () => {
     if (!tab?.id || current?.id !== tab.id || current.url !== tab.url) throw Error();
     await findRequest(tab);
     saved = false;
+    image = undefined;
     decisions.image = true;
     review.hidden = false;
+    changed();
   } catch {
     status.textContent = "Capture failed. Try again or save just your note.";
   } finally {
@@ -328,7 +351,9 @@ canvas.onpointermove = canvas.onpointerup = (event) => {
   }
   if (right > left && bottom > top) {
     maskScreenshot(canvas, { left, top, right, bottom });
+    image = undefined;
     saved = false;
+    changed();
     status.textContent = "Area masked.";
   }
   finishDrag(event);
@@ -367,7 +392,7 @@ save.onclick = async () => {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     saved = true;
     status.textContent = "Download requested. Check your downloads before closing.";
-    if (remember.checked) {
+    if (canRemember && remember.checked) {
       try {
         const entry = {
           title: title.value.trim(),
@@ -492,4 +517,201 @@ $("#studio").onclick = async () => {
   }
 };
 
-suggestEvidence();
+// Keep the editable copy separate from export history. A fresh popup never
+// mixes a saved report with a new tab's suggestions or sharing request.
+const more = $("#more");
+const actions = $("#draft-actions");
+const autosave = $("#autosave");
+const storage = $("#draft-status");
+let database;
+let savedDraft;
+let editingSaved = false;
+let writing = false;
+let revision = 0;
+let image;
+let videoCopy;
+
+function showActions(open) {
+  actions.hidden = !open;
+  more.setAttribute("aria-expanded", String(open));
+  if (!open) more.focus();
+}
+
+more.onclick = () => showActions(actions.hidden);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !actions.hidden) showActions(false);
+});
+document.addEventListener("click", (event) => {
+  if (!actions.hidden && !event.target.closest(".split")) {
+    actions.hidden = true;
+    more.setAttribute("aria-expanded", "false");
+  }
+});
+
+function draftLabel() {
+  $("#saved-draft").hidden = !savedDraft;
+  $("#draft-label").textContent = savedDraft
+    ? (savedDraft.title.trim() || savedDraft.message.trim() || "Attachments").slice(0, 100) : "";
+}
+
+function openDraftStore() {
+  const unavailable = () => {
+    database = undefined;
+    $("#retention").textContent = "Draft storage unavailable. Save a bundle before closing.";
+    update();
+  };
+  if (!canRemember) return unavailable();
+  try {
+    const request = indexedDB.open("ufb-popup", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+    request.onerror = unavailable;
+    request.onsuccess = () => {
+      const read = request.result.transaction("drafts").objectStore("drafts").get("current");
+      read.onerror = unavailable;
+      read.onsuccess = () => {
+        database = request.result;
+        savedDraft = read.result;
+        draftLabel();
+        if (savedDraft) storage.textContent = "Saved draft available in Open… New edits are temporary.";
+        update();
+      };
+    };
+  } catch {
+    unavailable();
+  }
+}
+
+function changed() {
+  if (autosave.checked) persist();
+  else if (editingSaved) storage.textContent = "Unsaved changes. Save Draft again to keep them.";
+}
+
+function persist(remove = false) {
+  // Cache only included evidence. Reuse immutable blobs across text edits.
+  const ticket = ++revision;
+  const snapshot = {
+    message: message.value, title: title.value, automatic: autosave.checked,
+    text: textIncluded() ? selectedText : undefined,
+  };
+  const withImage = included();
+  writing = true;
+  storage.textContent = remove ? "Deleting draft…" : "Saving draft…";
+  $("#restore-error").textContent = "";
+  update();
+  const failed = () => {
+    if (ticket !== revision) return;
+    writing = false;
+    image = videoCopy = undefined;
+    if (remove) $("#restore-error").textContent = "Could not delete the draft.";
+    storage.textContent = "Could not update the draft. An older copy may remain. Save a bundle.";
+    update();
+  };
+  try {
+    if (!withImage || remove) image = undefined;
+    if (!clip || remove) videoCopy = undefined;
+    if (!remove && withImage && !image) {
+      image = new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    }
+    if (!remove && clip && !videoCopy) {
+      const file = clip;
+      videoCopy = file.arrayBuffer().then(bytes => new File([bytes], file.name, { type: file.type }));
+    }
+    Promise.all(remove ? [] : [image, videoCopy]).then(([png, file]) => {
+      if (ticket !== revision) return;
+      if (!remove && withImage && !png) throw Error();
+      const draft = remove ? undefined : { ...snapshot, png, file };
+      const tx = database.transaction("drafts", "readwrite");
+      const drafts = tx.objectStore("drafts");
+      if (draft) drafts.put(draft, "current");
+      else drafts.delete("current");
+      tx.onabort = failed;
+      tx.oncomplete = () => {
+        if (ticket !== revision) return;
+        savedDraft = draft;
+        editingSaved = !!draft;
+        draftLabel();
+        writing = false;
+        storage.textContent = !draft ? "Draft deleted. Edits are temporary." :
+          draft.automatic ? "Draft autosaved on this device." : "Draft saved once. Further edits are temporary.";
+        update();
+      };
+    }).catch(failed);
+  } catch {
+    failed();
+  }
+}
+
+function canReplace() {
+  return !savedDraft || editingSaved || confirm("Replace the saved draft on this device?");
+}
+
+$("#save-draft").onclick = () => {
+  if (!canReplace()) return;
+  showActions(false);
+  persist();
+};
+
+autosave.onchange = () => {
+  if (!autosave.checked) {
+    if (editingSaved) persist();
+    return;
+  }
+  if (!canReplace()) {
+    autosave.checked = false;
+    return;
+  }
+  persist();
+};
+
+$("#delete-draft").onclick = () => {
+  if (busy || writing || !confirm("Delete the saved draft and its local attachments?")) return;
+  autosave.checked = false;
+  persist(true);
+};
+
+$("#restore-draft").onclick = async () => {
+  if (!savedDraft || busy || writing) return;
+  if ((message.value || title.value || included() || textIncluded() || clip) &&
+      !confirm("Replace this open draft with the saved copy?")) return;
+  busy = true;
+  update();
+  try {
+    const draft = savedDraft;
+    const bitmap = draft.png && await createImageBitmap(draft.png);
+    request = discovered = undefined;
+    $("#site").textContent = "";
+    handoff.hidden = true;
+    saved = confirming = false;
+    title.value = draft.title;
+    message.value = draft.message;
+    selectedText = draft.text;
+    snippet.hidden = !selectedText;
+    $("#snippet").textContent = selectedText || "";
+    decisions.text = selectedText ? true : null;
+    canvas.width = bitmap?.width ?? 0;
+    canvas.height = bitmap?.height ?? 0;
+    if (bitmap) {
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      bitmap.close();
+    }
+    decisions.image = bitmap ? true : null;
+    review.hidden = !bitmap;
+    image = draft.png;
+    setClip(draft.file);
+    videoCopy = draft.file;
+    editingSaved = true;
+    autosave.checked = draft.automatic;
+    status.textContent = "";
+    storage.textContent = draft.automatic ? "Draft restored with autosave." : "Draft restored. Further edits are temporary.";
+    recent.hidden = true;
+    $("main").hidden = $("footer").hidden = false;
+  } catch {
+    $("#restore-error").textContent = "Could not restore the saved draft.";
+  } finally {
+    busy = false;
+    update();
+    message.focus();
+  }
+};
+
+suggestEvidence().then(openDraftStore);

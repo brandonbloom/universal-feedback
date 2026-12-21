@@ -433,6 +433,69 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
       el.remove();
       return true;
     }""")
+    # Draft persistence is independent from export history. Skip unresolved
+    # suggestions on save, and do not mix in a freshly captured tab on restore.
+    page.reload()
+    page.locator("#snippet").wait_for()
+    message.fill("Private draft")
+    title.fill("Still working")
+    more = page.get_by_role("button", name="More actions")
+    more.click()
+    page.get_by_role("button", name="Save Draft").click()
+    page.get_by_text("Draft saved once", exact=False).wait_for()
+    message.fill("Unsaved edit")
+    page.reload()
+    page.locator("#snippet").wait_for()
+    page.locator("#open").click()
+    resume = page.locator("#restore-draft")
+    resume.click()
+    assert message.input_value() == "Private draft" and title.input_value() == "Still working"
+    assert page.locator("#snippet").is_hidden() and canvas.is_hidden()
+    assert message.evaluate("el => el === document.activeElement")
+    assert not download(page, tmp)[1]
+    page.reload()
+    page.locator("#snippet").wait_for()
+    page.locator("#include-all").click()
+    page.locator("#pick-video").set_input_files(
+        dict(name="clip.webm", mimeType="video/webm", buffer=b"saved movie")
+    )
+    more.click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#autosave").check()
+    page.keyboard.press("Escape")
+    page.get_by_text("Draft autosaved", exact=False).wait_for()
+    box = canvas.bounding_box()
+    mouse.move(box["x"] + 10, box["y"] + 10)
+    mouse.down()
+    mouse.move(box["x"] + 100, box["y"] + 60)
+    mouse.up()
+    masked = canvas.evaluate("el => el.toDataURL()")
+    message.fill("Restore this")
+    page.get_by_text("Draft autosaved", exact=False).wait_for()
+    page.reload()
+    page.locator("#open").click()
+    resume.click()
+    page.get_by_text("Draft restored with autosave", exact=False).wait_for()
+    assert message.input_value() == "Restore this"
+    assert canvas.evaluate("el => el.toDataURL()") == masked
+    note, parts = download(page, tmp)
+    assert len(parts) == 3 and b"saved movie" in parts.values()
+    assert b"<i>Selected words</i>" in parts.values()
+    page.locator("#exclude-all").click()
+    page.get_by_role("button", name="Remove video").click()
+    page.get_by_text("Draft autosaved", exact=False).wait_for()
+    page.reload()
+    page.locator("#open").click()
+    resume.click()
+    assert not download(page, tmp)[1]
+    page.locator("#open").click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#delete-draft").click()
+    resume.wait_for(state="hidden")
+    page.reload()
+    page.locator("#open").click()
+    assert resume.is_hidden()
+
     page.add_init_script("""
       window.activePage = "http://localhost:8787/";
       window.shared = [];
@@ -465,6 +528,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.add_init_script("window.activePage = 'https://example.test'; window.chrome.extension = {inIncognitoContext:true}")
     page.reload()
     assert page.locator("#remember").is_disabled()
+    assert page.locator("#save-draft").is_disabled() and page.locator("#autosave").is_disabled()
     assert page.evaluate("selectionCalls") == 0 and page.evaluate("calls") == 0
     assert not errors, errors
     browser.close()
