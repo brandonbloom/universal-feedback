@@ -18,26 +18,36 @@ function page(title, content, allowReply = false) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · UFB</title>
 <style>
-:root { color-scheme: light dark; --accent: light-dark(#4933cc, #c0b7ff); }
+:root {
+  color-scheme: light dark;
+  --ink: #162335;
+  --paper: #f3f1eb;
+  color: var(--ink);
+  background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #f3f1eb; --paper: #162335; }
+}
+nav svg { vertical-align: middle; margin-right: .4rem; }
 body { font: 1rem/1.55 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 0 5% 3rem; overflow-wrap: anywhere; }
 nav, .meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; }
 nav, li { border-bottom: 1px solid #8886; }
 nav a { padding: 1rem 0; }
-a { color: var(--accent); text-underline-offset: .18em; }
+a { color: var(--ink); text-underline-offset: .18em; }
 :focus-visible { outline: 3px solid; outline-offset: 3px; }
 article { border-top: 1px solid #8886; padding: 1rem 0; }
 textarea, button { font: inherit; padding: .65rem; border-radius: .45rem; }
 textarea { display: block; width: 100%; box-sizing: border-box; margin: .5rem 0; }
-button { background: var(--accent); color: Canvas; border: 0; cursor: pointer; }
+button { background: var(--ink); color: var(--paper); border: 0; cursor: pointer; }
 h1 { font-size: 1.8rem; line-height: 1.25; margin-top: 2rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
 ul { list-style: none; padding: 0; }
 li a { display: block; padding: 1rem 0; font-weight: 600; text-decoration: none; }
 li a:hover { text-decoration: underline; }
-.meta { font-size: .93rem; font-weight: normal; margin-top: .35rem; color: CanvasText; }
+.meta { font-size: .93rem; font-weight: normal; margin-top: .35rem; color: var(--ink); }
 .message { white-space: pre-wrap; unicode-bidi: plaintext; }
 </style></head><body>
-<nav><a href="/tracker">My feedback</a><a href="/security">Security &amp; privacy</a></nav>
+<nav><a href="/tracker"><svg aria-hidden="true" width="24" height="32" viewBox="0 0 240 240" fill="currentColor"><path fill-rule="evenodd" d="M85 17H155Q159 17 159 21V62Q159 66 155 66H85Q81 66 81 62V21Q81 17 85 17ZM95.84 34.5h14v14h-14ZM130.16 34.5h14v14h-14ZM61 74H179Q181 74 181 76V174Q181 196 159 196H126L88 229V196H81Q59 196 59 174V76Q59 74 61 74ZM86.5 115.5h67v12h-67ZM86.5 142.5h43v12h-43Z"/></svg>My feedback</a><a href="/security">Security &amp; privacy</a></nav>
 <main>${content}</main></body></html>`, { headers: {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action '${allowReply ? "self" : "none"}'; frame-ancestors 'none'`,
