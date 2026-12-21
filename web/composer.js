@@ -1,3 +1,4 @@
+import { recipientNotices } from "./send-checks.js";
 import { Client, ReportBuilder, validateTitle, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
 import { screenshot, screenRecording } from "./collect.js";
@@ -410,9 +411,20 @@ export function openComposer({
       reportingAppVersion: includeReporter ? reportingAppVersion : undefined,
       files: attachments(),
     }).prepare());
-  const checkEvidence = () =>
-    confirmEvidence($("textarea").value, attachments().map(({ file }) => file.type),
-      root, selection && included === undefined ? ["Selected text"] : [], sendChecks);
+  const checkEvidence = (sending = false) => {
+    let notices = [];
+    if (sending) {
+      const url = new URL(delivery?.url || client.base, location.origin);
+      const docsCollector = url.href === "http://127.0.0.1:57704/ufb/form";
+      if (url.origin !== location.origin && !docsCollector)
+        notices = recipientNotices({
+          recipient: url.origin, ...textFields(), files: attachments().length,
+          metadata: includeApp || includeReporter,
+        });
+    }
+    return confirmEvidence($("textarea").value, attachments().map(({ file }) => file.type),
+      root, selection && included === undefined ? ["Selected text"] : [], sendChecks, [], notices);
+  };
   $("#export").onclick = async () => {
     if (!ready()) return;
     busy = true;
@@ -441,7 +453,7 @@ export function openComposer({
     retry.disabled = true;
     let receipt;
     try {
-      if (!frozen && !(await checkEvidence())) return;
+      if (!frozen && !(await checkEvidence(true))) return;
       frozen ??= await draft();
       status.textContent = "Sending feedback…";
       receipt = delivery ? await delivery.send(frozen) : await frozen.send(client, {

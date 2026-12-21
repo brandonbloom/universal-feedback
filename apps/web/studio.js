@@ -1,3 +1,4 @@
+import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
 import { Client, compose, confirmEvidence } from "../web/client.js";
 import { archive, bundleFilename } from "../web/archive.js";
@@ -18,7 +19,12 @@ const local = {
   method: "resumable",
   accepts: ["text", "files"],
 };
-let selected = local;
+let selected = local, draftRecipient;
+// Only a built-in demo can be restored without a fresh discovery.
+function recipient() {
+  return selected === local ? "local" : selected ? new URL(selected.url).origin : null;
+}
+
 function selectDestination(destination) {
   selected = destination;
   if (!destination || destination === local) $("methods").hidden = true;
@@ -33,15 +39,22 @@ if (hosted) {
   $("local").hidden = true;
   $("delivery-info").textContent = "Download a bundle locally or find a destination. This site has no receiver.";
 }
+function routeDraft(destination) {
+  selectDestination(destination);
+  if (draft || files.length || Object.values(values()).some(Boolean)) {
+    draftRecipient ??= recipient();
+    persist();
+  }
+}
 selectDestination(hosted ? null : local);
 $("domain").oninput = () => {
   $("lookup").textContent = "";
-  selectDestination(null);
+  routeDraft(null);
 };
 $("local").onclick = () => {
   $("domain").value = "";
   $("lookup").textContent = "";
-  selectDestination(local);
+  routeDraft(local);
 };
 $("discover").onclick = () =>
   run(async () => {
@@ -61,7 +74,7 @@ $("discover").onclick = () =>
       $("methods").hidden = options.length < 2;
       $("method").onchange = () => {
         const destination = options[$("method").selectedIndex];
-        selectDestination({ ...destination, sendChecks });
+        routeDraft({ ...destination, sendChecks });
         $("lookup").textContent =
           "Accepts " +
           destination.accepts.join(" and ") +
@@ -172,6 +185,8 @@ function write(state) {
 function snapshot(manual) {
   return {
     values: values(),
+    recipient: recipient(),
+    originalRecipient: draftRecipient,
     files: [...files],
     draft,
     imported,
@@ -230,6 +245,11 @@ function restore() {
   if (!saved || !replaceable()) return false;
   ({ draft, imported } = saved);
   files = [...saved.files];
+  draftRecipient = saved.originalRecipient ?? saved.recipient ?? null;
+  const demo = saved.recipient === "local" && !hosted;
+  selectDestination(demo ? local : null);
+  $("domain").value = saved.recipient && saved.recipient !== "local" ? saved.recipient : "";
+  $("lookup").textContent = demo ? "" : "Choose a destination for the restored draft.";
   fill(saved.values);
   if (saved.manual) {
     revealed = true;
@@ -354,6 +374,8 @@ function render() {
 }
 
 function changed() {
+  if (files.length || Object.values(values()).some(Boolean)) draftRecipient ??= recipient();
+  else draftRecipient = undefined;
   draft = undefined;
   $("metadata").hidden = true;
   $("json").textContent = $("status").textContent = "";
@@ -412,6 +434,7 @@ async function load(file) {
   const result = await inspect(file);
   if (!replaceable()) return;
   draft = result;
+  draftRecipient = recipient();
   imported = true;
   fill(draft.manifest);
   files = draft.manifest.artifacts.map(({ id, source, profile }) => ({
@@ -496,9 +519,25 @@ async function prepare() {
   render();
 }
 
-function checkEvidence() {
+function checkEvidence(sending = false) {
+  const notices = [];
+  if (sending && selected) {
+    const origin = new URL(selected.url).origin;
+    if (draftRecipient && draftRecipient !== recipient()) {
+      const previous = draftRecipient === "local" ? "the local demo" : draftRecipient;
+      notices.push("This draft was started for " + previous + ". Send it to " + origin + " instead?");
+    }
+    if (selected !== local) {
+      const details = values();
+      notices.push(...recipientNotices({
+        recipient: origin, message: details.message, title: details.title,
+        files: files.length,
+        metadata: !!(details.app || details.component || details.traceId || draft?.manifest.reportingApp),
+      }));
+    }
+  }
   return confirmEvidence(
-    $("message").value, files.map(({ file }) => file.type), document.body, [], [], selected?.sendChecks,
+    $("message").value, files.map(({ file }) => file.type), document.body, [], [], selected?.sendChecks, notices,
   );
 }
 
@@ -604,7 +643,7 @@ $("modal").onclose = () => {
 $("send").onclick = () =>
   run(async () => {
     toggleActions(false);
-    if (!(await checkEvidence())) return;
+    if (!(await checkEvidence(true))) return;
     await prepare();
     checkSelection();
     if (selected.method === "form") {
