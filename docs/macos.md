@@ -15,6 +15,16 @@ Check the draft before sending. You can see image thumbnails, expand text previe
 
 The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.
 
+## Capture the screen
+
+If this Mac has already granted screen recording access, opening a new composer can suggest a screenshot of the display under the pointer. **Add Screenshot** puts it in the draft. **Dismiss** discards it. The suggestion stays in memory for up to 90 seconds and disappears when you close the window. It stays out of saved bundles and sends unless you add it.
+
+Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
+
+On macOS 15 or later, **Stop** adds the recording to the draft. **Cancel** or closing the draft discards it. You can also stop or cancel from the menu bar. Recording stops after 30 seconds and includes no microphone or system audio. Use **Preview Recording** to check a clip. On macOS 14, use **Choose Files…** to add an existing video.
+
+Each capture can add up to 64 MiB within the draft’s file limits. If a capture exceeds those limits, the app discards the entire capture. Try a shorter clip or a single window.
+
 ## Save or send
 
 **Save Bundle…** writes an unencrypted [bundle](bundle.html) without contacting a receiver. Closing the window keeps your draft until the app quits. Save a bundle before quitting if you want a copy for [inspection or delivery](cli.html). **New…** discards the draft after confirmation.
