@@ -32,7 +32,7 @@ ufb history
 ufb read ID
 ufb note ID MESSAGE
 ufb mcp -receiver ORIGIN [-queue PRIVATE_DIRECTORY]
-ufb serve [-port 8787] [-db inbox.db] [-site dist]
+ufb serve [-port 8787] [-db inbox.db] [-site dist] [-docs-feedback]
 Review offline with inspect and screen before sending. Core memory is unchecked.
 Go dumps require -reviewed-dumps for both pack and send. Use pack -h for details.
 Set UFB_URL for delivery (default http://127.0.0.1:8787).`
@@ -286,11 +286,15 @@ func serve(args []string) error {
 	port := flags.Int("port", 8787, "loopback port")
 	db := flags.String("db", "inbox.db", "Go inbox database")
 	site := flags.String("site", "dist", "static site directory")
+	docs := flags.Bool("docs-feedback", false, "allow docs dogfood form delivery on port 57704")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return errors.New(usage)
+	}
+	if *docs && *port != 57704 {
+		return errors.New("-docs-feedback requires -port 57704")
 	}
 	var handler http.Handler
 	if *site != "" {
@@ -306,6 +310,9 @@ func serve(args []string) error {
 		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
+	}
+	if *docs {
+		srv.Handler = http.HandlerFunc(r.ServeDocsFeedback)
 	}
 	return srv.ListenAndServe()
 }

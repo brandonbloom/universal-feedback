@@ -95,6 +95,10 @@ func (r *Receiver) Close() error {
 
 // ServeHTTP restricts cross-origin reads to the public discovery document.
 func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	r.serveHTTP(w, req, false)
+}
+
+func (r *Receiver) serveHTTP(w http.ResponseWriter, req *http.Request, docs bool) {
 	host, _, err := net.SplitHostPort(req.Host)
 	if err != nil {
 		host = req.Host
@@ -113,6 +117,10 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	foreignOrigin := len(origins) != 0 && origins[0] != "http://"+req.Host
 	foreignSite := len(sites) != 0 && sites[0] != "same-origin" && sites[0] != "none"
 	discovery := req.Method == "GET" && req.URL.Path == "/.well-known/ufb.json"
+	if docs && foreignOrigin && req.URL.Path == "/ufb/form" {
+		r.docsForm(w, req)
+		return
+	}
 	if !localHost || (!discovery && (foreignOrigin || foreignSite)) {
 		w.WriteHeader(403)
 		return

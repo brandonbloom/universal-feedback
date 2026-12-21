@@ -16,6 +16,24 @@ Use synthetic data. Read capabilities at `http://127.0.0.1:18787/ufb`. Stop the 
 
 The server checks the connecting peer, Host, Origin and browser fetch metadata. Serve any trusted browser UI from the same origin. Keep databases, backups and bundles outside the static site. Do not proxy this service or bind it to a shared network. Local processes can read, change and delete every report. There are no accounts or per-reporter views.
 
+## Opt in to docs dogfooding
+
+For a private test, use the disposable directory above and start a separate receiver on the required address, `127.0.0.1:57704`.
+
+```sh
+go run ./cmd/ufb serve -site '' -db "$inbox/docs.db" -port 57704 -docs-feedback
+```
+
+This trusts **every page and script** on each of these origins to submit reports and files, including unrelated pages and any process serving the local preview port.
+
+- `https://www.brandonbloom.name`
+- `http://127.0.0.1:8787`
+- `http://localhost:8787`
+
+Use `credentials: "omit"` and send multipart form data to `http://127.0.0.1:57704/ufb/form` with a canonical UUID in `Idempotency-Key`. Reuse the key and content for retries. The browser may request local network permission. The receiver accepts OPTIONS preflight and returns an empty 204 for successful delivery. Errors omit receipt details. This grants no inbox reads or trusted queue status. Public discovery is unchanged.
+
+Stop the receiver or restart without `-docs-feedback` to disable access. Leave it off for releases.
+
 ## Recover delivery
 
 - Retry a form POST only if the first request included an Idempotency-Key.
