@@ -2,6 +2,8 @@
 
 A **destination** is an address for feedback. A **tracker** is an optional way to check a submission later. A site can accept feedback without exposing a tracker, history, or any details of what happens after delivery.
 
+Discovery does not establish trust or promise a private audience. See the [proposal for audience and forwarding disclosures](vision.html#trust-and-audience).
+
 If you already know the exact submission URL and method, use them directly. To find a destination from a domain or the page open in a browser, fetch the site's public description.
 
 ## Publish a send-only destination

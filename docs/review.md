@@ -38,6 +38,8 @@ The local prototype returns the original receipt for an identical keyed retry. T
 
 <h2 id="batch-access">2. Access and privacy</h2>
 
+For decisions 5 and 7, test the [trust and audience proposal](vision.html#trust-and-audience) with a trusted project that publishes GitHub issues. Can a reporter tell what will be public and keep a diagnostic log private?
+
 | Decision | Recommended default | Why |
 |---|---|---|
 | 5. Who can see a report? | Guests may submit. Limit history to the reporter and authorized operators. Check read, upload, reply and deletion permissions separately. Review OAuth registration and scopes before supporting sign-in. | A shared device should not expose another person's reports. |
