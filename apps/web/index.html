@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>Bundle studio · Universal Feedback Bus</title>
+  <link rel="stylesheet" href="studio.css" />
+  <script type="module" src="studio.js"></script>
+  <body>
+    <main>
+      <header>
+        <strong><span class="mark">≋</span> Universal Feedback Bus</strong
+        ><small>WEB / ALPHA</small>
+      </header>
+      <div class="row intro">
+        <h1>Bundle studio</h1>
+        <button id="open">↗ Open .ufb</button>
+        <input hidden id="bundle" type="file" accept=".ufb" />
+      </div>
+      <section id="recover" hidden>
+        A draft or receipts are saved in this browser.
+        <button id="restore">Restore</button>
+        <button id="forget">Forget saved data</button>
+      </section>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2 id="title">New feedback</h2>
+            <button id="clear">Start over</button>
+          </div>
+          <label for="message">What happened?</label>
+          <textarea
+            id="message"
+            autocomplete="off"
+            maxlength="16384"
+            placeholder="Share a thought, or just attach a file…"
+          ></textarea>
+          <details id="context">
+            <summary>App details · optional</summary>
+            <label
+              >App<input id="app" maxlength="128" autocomplete="off"
+            /></label>
+            <label
+              >Component<input
+                id="component"
+                maxlength="128"
+                autocomplete="off"
+            /></label>
+            <label
+              >Trace ID<input id="traceId" maxlength="32" autocomplete="off"
+            /></label>
+          </details>
+          <hr />
+          <div class="row">
+            <h2>Evidence</h2>
+            <small id="total"></small>
+          </div>
+          <div id="list"></div>
+          <div id="drop">
+            <button id="attach">＋ Add files</button>
+            <button id="capture">Capture screen</button>
+            <input hidden id="files" type="file" multiple />
+            <p>Drop files here or open one .ufb to inspect it.</p>
+          </div>
+          <button hidden id="edit">Edit as new draft</button>
+          <details id="metadata" hidden>
+            <summary>Manifest</summary>
+            <pre id="json"></pre>
+          </details>
+        </section>
+        <aside>
+          <section>
+            <h2>On this device</h2>
+            <label class="choice"
+              ><input type="checkbox" id="remember" /> Remember draft &amp;
+              receipts</label
+            >
+            <p>
+              Only on a trusted device. Anyone with this browser profile can
+              read saved data.
+            </p>
+            <small id="storage" role="status">Temporary · lost on reload</small>
+            <hr />
+            <button id="save">Download .ufb</button>
+          </section>
+          <section>
+            <h2>Delivery</h2>
+            <p>
+              Nothing is sent automatically. This demo receiver has a shared
+              inbox. Use sample data only.
+            </p>
+            <code id="target"></code>
+            <button class="primary" id="review">Review &amp; send →</button>
+          </section>
+          <section id="receipts" hidden>
+            <h2>My receipts</h2>
+            <p>Open a receipt to fetch notes from this receiver.</p>
+            <div id="history"></div>
+          </section>
+        </aside>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <dialog id="modal" aria-labelledby="heading">
+      <div class="row">
+        <h2 id="heading"></h2>
+        <button id="close">Close</button>
+      </div>
+      <p id="destination"></p>
+      <div id="content"></div>
+      <div id="follow" hidden>
+        <label
+          >Follow-up<textarea
+            id="note"
+            maxlength="16384"
+            autocomplete="off"
+          ></textarea>
+        </label>
+        <button class="primary" id="post">Send note</button>
+      </div>
+      <button class="primary" id="send">Send bundle</button>
+      <p role="status" id="progress"></p>
+    </dialog>
+  </body>
+</html>
