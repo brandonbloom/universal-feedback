@@ -65,7 +65,7 @@ export function tracker(items, next) {
 function discussion(id, revision, request) {
   const field = "reply-" + encodeURIComponent(request.id);
   return `<article>
-    <strong>Agent question</strong> · ${new Date(request.asked).toUTCString()}
+    <strong>Request for information (RFI)</strong> · ${new Date(request.asked).toUTCString()}
     <p class="message">${escape(request.question)}</p>
     ${request.reply ? `<strong>Your reply</strong> · ${new Date(request.answered).toUTCString()}
       <p class="message">${escape(request.reply)}</p>` :
