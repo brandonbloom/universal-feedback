@@ -29,6 +29,8 @@ Choose **Edit as new draft** to change the title, note or attachments. A title m
 
 Enter a site or domain and choose **Find destination**. This contacts the site without sending your draft. Check the address, delivery method and accepted content beside **Send feedback**. If the site requires sign-in, save a bundle instead. Use sample data with **Use local demo** because anyone with access to that receiver can read its reports.
 
+If you change sites after starting a draft, **Send checks** names both recipients. For a destination found through discovery, it also asks before sharing whole files, app or trace details, or text that looks like an email address, credential or long number. These checks run on the device and can miss private information. **Cancel** keeps your work. **Continue** sends it to the displayed recipient. Downloading a bundle skips recipient warnings.
+
 **Send feedback** sends the draft as shown. If delivery stops partway through, send again without edits to resume where supported. Editing creates a separate report. The receiver may already have part of the original.
 
 ## Find a recent report
@@ -42,5 +44,7 @@ From either the list or a report, choose **Back to draft** to write feedback. St
 ## Keep work on a trusted device
 
 By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget saved data**. Later edits stay temporary. **Remember draft & receipts** saves one draft with its files, plus the titles, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
+
+Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you choose **Find destination** again. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
 
 For automatic saving, wait for **Saved in this browser**. After reloading, choose **Restore with autosave**, or choose **Open** and then **Restore draft and receipts with autosave**. Uncheck **Remember draft & receipts** or choose **Forget saved data** to remove the stored copy. Downloads and reports already sent remain separate.

@@ -157,6 +157,25 @@ with sync_playwright() as playwright:
     page.set_viewport_size({"width": 390, "height": 800})
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
+        await present({
+          message: "Contact me", title: "private@example.invalid", selectedText: "",
+          delivery: {
+            url: "https://example.invalid/form",
+            async send() { sent.push("custom"); },
+          },
+        });
+    }""")
+    page.get_by_role("button", name="Send", exact=True).click()
+    checks = page.get_by_role("dialog", name="Send checks")
+    expect(checks).to_contain_text("https://example.invalid")
+    expect(checks).to_contain_text("potentially sensitive text")
+    expect(checks).not_to_contain_text("private@example.invalid")
+    checks.get_by_text("Cancel", exact=True).click()
+    assert page.evaluate("sent.length") == 1
+    expect(page.locator("#title")).to_have_value("private@example.invalid")
+    page.locator("#close").click()
+    page.evaluate("""async () => {
+        const { present } = await import("./embed.js");
         getSelection().selectAllChildren(document.querySelector("p"));
         await present({
           message: "See attached screenshot",

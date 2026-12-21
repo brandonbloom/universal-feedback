@@ -1,5 +1,6 @@
 import { version, chunkBytes } from "./web/routes.js";
 import { Client, confirmEvidence } from "./web/client.js";
+import { recipientNotices } from "./web/send-checks.js";
 import { bundleFilename } from "./web/archive.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
 import { captureVisibleTab, maskScreenshot, selectedPageText, prepareTabReport } from "./web/extension.js";
@@ -484,6 +485,7 @@ async function finish(sending) {
         notices.push("This draft came from a different page or a saved copy. Check the recipient before sending to " + recipient + ".");
       else if (draftRoute && !sameRoute(destination, draftRoute))
         notices.push("The destination changed. Check the new address before sending to " + destination.url + ".");
+      notices.push(...recipientNotices({ recipient, message: message.value, title: title.value }));
       if (types.length) {
         const evidence = [textIncluded() && "selected text", included() && "screenshot", clip && "video"].filter(Boolean);
         notices.push("Check these items for private details before sharing with " + recipient + " · " + evidence.join(", ") + ".");

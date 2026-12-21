@@ -224,10 +224,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#discover").click()
     page.get_by_text("original destination is unavailable", exact=False).wait_for()
     assert send.is_disabled()
-    message.fill("New draft")
+    message.fill("Contact reporter@example.test")
     page.get_by_text("https://site.test/ufb", exact=False).wait_for()
     send.click()
+    warnings = checks.inner_text()
+    assert warnings.count("destination changed") == 1
+    assert warnings.count("potentially sensitive text") == 1
+    assert "reporter@example.test" not in warnings and "https://site.test/ufb" in warnings
+    checks.get_by_text("Cancel").click()
+    assert submitted == [str(note.id)]
+    message.fill("New draft")
+    send.click()
     assert "destination changed" in checks.inner_text()
+    assert "potentially sensitive text" not in checks.inner_text()
     checks.get_by_text("Continue").click()
     page.get_by_text("Feedback sent to", exact=False).wait_for()
     assert submitted == [str(note.id), "New draft"]
