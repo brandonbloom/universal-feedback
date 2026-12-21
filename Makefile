@@ -18,8 +18,3 @@ test: site
 live: build test
 	python3 tests/live.py
 	python3 tests/extension.py
-
-.PHONY: ci
-ci: test
-	go vet ./...
-	node --test web/tests/*.test.js

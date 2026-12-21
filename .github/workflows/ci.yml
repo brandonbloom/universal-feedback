@@ -3,19 +3,46 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  test:
+  changes:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      active: ${{ steps.plan.outputs.active }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: python3 ci/projects.py >> "$GITHUB_OUTPUT"
+  check:
+    needs: changes
+    if: needs.changes.outputs.active == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    name: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
+        if: contains(fromJSON('["go","cli","receiver","live"]'), matrix.project)
         with:
           go-version-file: go.mod
       - uses: actions/setup-python@v5
+        if: contains(fromJSON('["docs","python","studio","extension","web","live"]'), matrix.project)
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
+        if: matrix.project == 'web'
         with:
           node-version: '24'
-      - run: sudo apt-get update && sudo apt-get install -y graphviz
-      - run: python -m pip install -r requirements-dev.txt
-      - run: make ci
+      - uses: actions/setup-java@v4
+        if: matrix.project == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.project == 'android'
+        with:
+          gradle-version: 8.14.9
+      - run: bash ci/check.sh "${{ matrix.project }}"
