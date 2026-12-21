@@ -6,6 +6,12 @@ final class Composer: ObservableObject {
     @Published var draft = Draft()
     @Published var suggestion: String?
     @Published var report: Report?
+    var approval: Approval?
+    var approvesMessage: Bool {
+        guard let approval else { return false }
+        return LocalTransport.endpoint(port: port) == approval.endpoint
+    }
+
     @Published var port = ""
     @Published var busy = false
     @Published var status = ""
@@ -74,24 +80,28 @@ final class Composer: ObservableObject {
         }
     }
 
-    func send(_ report: Report, to url: URL) {
+    func send(_ report: Report, to url: URL, transport: any Transport = LocalTransport()) async {
+        guard !busy, !sent else { return }
         busy = true
         destination = url
         status = "Checking receiver…"
-        Task {
-            defer { busy = false }
-            do {
-                try await report.send(using: Client(base: url, transport: LocalTransport())) { result in
-                    self.receipt = result
-                    self.status = "Transferring files…"
-                }
-                sent = true
+        defer { busy = false }
+        do {
+            try await report.send(using: Client(base: url, transport: transport)) { result in
+                self.receipt = result
+                self.status = "Transferring files…"
+            }
+            if let approval, approval.endpoint == url {
+                try approval.record(report.manifest)
+                status = "Delivery complete. Local approval recorded."
+            } else {
                 status = "Delivery complete."
-            } catch FeedbackError.response(let code) {
-                status = "Receiver returned HTTP \(code). Delivery unconfirmed."
-            } catch let error as Problem { status = error.localizedDescription }
-            catch { status = "Delivery unconfirmed. Check the receiver and retry." }
-        }
+            }
+            sent = true
+        } catch FeedbackError.response(let code) {
+            status = "Receiver returned HTTP \(code). Delivery unconfirmed."
+        } catch let error as Problem { status = error.localizedDescription }
+        catch { status = "Delivery unconfirmed. Check the receiver and retry." }
     }
 }
 
@@ -119,13 +129,19 @@ struct Editor: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }
                 Divider()
+                if model.approvesMessage {
+                    Text("Sending approves this message for automated UFB changes. Attachments are evidence only.")
+                        .font(.callout.bold()).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
                     Text("http://127.0.0.1:")
                     TextField("Port", text: $model.port).frame(width: 72)
                         .accessibilityLabel("Local receiver port").disabled(model.destination != nil)
                     Spacer()
-                    Button(model.destination == nil ? "Send" : "Retry") {
-                        if let url = LocalTransport.endpoint(port: model.port) { model.send(report, to: url) }
+                    Button(model.approvesMessage ? "Send & Approve" : (model.destination == nil ? "Send" : "Retry")) {
+                        if let url = LocalTransport.endpoint(port: model.port) {
+                            Task { await model.send(report, to: url) }
+                        }
                     }.disabled(model.sent || LocalTransport.endpoint(port: model.port) == nil)
                 }
                 if let receipt = model.receipt {

@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 import UFB
 @testable import Feedback
@@ -66,6 +67,25 @@ final class FeedbackTests: XCTestCase {
         for port in ["", "65536", "0", "8@host", "80/path"] { XCTAssertNil(LocalTransport.endpoint(port: port)) }
     }
 
+    func testApprovalRequiresExplicitLaunchOptions() throws {
+        XCTAssertNil(Approval(arguments: ["UFBPort": "50001"]))
+        XCTAssertNil(Approval(arguments: ["UFBApprovalDirectory": "/tmp"]))
+        XCTAssertNil(Approval(arguments: ["UFBPort": "50001", "UFBApprovalDirectory": "relative"]))
+        let file = try sample(Data([1]))
+        let folder = file.deletingLastPathComponent().appendingPathComponent("approved")
+        let approval = try XCTUnwrap(Approval(arguments: ["UFBPort": "50001", "UFBApprovalDirectory": folder.path]))
+        var draft = Draft()
+        try draft.add([file])
+        let report = try draft.review()
+        try approval.record(report.manifest)
+        let url = folder.appendingPathComponent(report.manifest.id.uuidString.lowercased() + ".sha256")
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8),
+                       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        XCTAssertThrowsError(try approval.record(report.manifest))
+    }
+
+    @MainActor
     func testGoInterop() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let port = env["FEEDBACK_TEST_PORT"], let url = LocalTransport.endpoint(port: port),
@@ -73,10 +93,25 @@ final class FeedbackTests: XCTestCase {
             throw XCTSkip("Requires disposable Go receiver and verifier")
         }
         let client = Client(base: url, transport: LocalTransport())
-        var draft = Draft()
-        draft.message = "Sample note"
-        try await draft.review().send(using: client) { _ in }
         let file = try sample(Data(repeating: 65, count: (1 << 20) + 5))
+        let folder = file.deletingLastPathComponent().appendingPathComponent("approved")
+        let model = Composer()
+        model.port = port
+        var draft = Draft()
+        draft.message = "  Sample e\u{301} 🧪\nsecond line  "
+        let note = try draft.review()
+        await model.send(note, to: url)
+        XCTAssertTrue(model.sent)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        model.edit()
+        model.approval = Approval(arguments: ["UFBPort": "12345", "UFBApprovalDirectory": folder.path])
+        XCTAssertFalse(model.approvesMessage)
+        await model.send(note, to: url)
+        XCTAssertTrue(model.sent)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        model.edit()
+        model.approval = Approval(arguments: ["UFBPort": port, "UFBApprovalDirectory": folder.path])
+        XCTAssertTrue(model.approvesMessage)
         try draft.add([file])
         let report = try draft.review()
         let bundle = file.appendingPathExtension("ufb")
@@ -87,18 +122,27 @@ final class FeedbackTests: XCTestCase {
         try verify.run()
         verify.waitUntilExit()
         XCTAssertEqual(verify.terminationStatus, 0)
-        let interrupted = Client(base: url, transport: LostUploadResponse())
-        do {
-            try await report.send(using: interrupted) { XCTAssertEqual($0.id, report.manifest.id) }
-            XCTFail("Expected a lost acknowledgement")
-        } catch URLError.networkConnectionLost {
-            let partial = try await client.read(report.manifest.id)
-            XCTAssertEqual(partial.transfers.first?.offset, 1 << 20)
-            XCTAssertEqual(partial.transfers.first?.complete, false)
-        }
+        await model.send(report, to: url, transport: LostUploadResponse())
+        XCTAssertEqual(model.receipt?.id, report.manifest.id)
+        XCTAssertFalse(model.sent)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        let partial = try await client.read(report.manifest.id)
+        XCTAssertEqual(partial.transfers.first?.offset, 1 << 20)
+        XCTAssertEqual(partial.transfers.first?.complete, false)
         for _ in 0..<2 {
-            try await report.send(using: client) { XCTAssertEqual($0.id, report.manifest.id) }
+            await model.send(report, to: url)
+            XCTAssertTrue(model.sent, model.status)
+            model.edit()
         }
+        let fm = FileManager.default
+        let name = report.manifest.id.uuidString.lowercased() + ".sha256"
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), [name])
+        let proof = folder.appendingPathComponent(name)
+        let expected = SHA256.hash(data: Data("Sample e\u{301} 🧪\nsecond line".utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(try Data(contentsOf: proof), Data(expected.utf8))
+        XCTAssertEqual(try fm.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int, 0o700)
+        XCTAssertEqual(try fm.attributesOfItem(atPath: proof.path)[.posixPermissions] as? Int, 0o600)
         let history = try await client.history()
         XCTAssertEqual(history.count, 2)
         XCTAssertEqual(history.first?.transfers.first?.offset, report.files[0].bytes.count)

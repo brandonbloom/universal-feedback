@@ -50,6 +50,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
         // A local demo can open a blank draft without sampling the foreground app.
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         if let port = arguments["UFBPort"] as? String, LocalTransport.endpoint(port: port) != nil {
+            model.approval = Approval(arguments: arguments)
             model.port = port
             presentComposer()
         }

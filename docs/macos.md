@@ -21,6 +21,12 @@ Use synthetic samples only. Filenames, file contents and embedded metadata can d
 
 Closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
 
+## Local owner approval
+
+For an opt-in dogfood session, launch with both `-UFBPort 57704` and `-UFBApprovalDirectory "$HOME/Desktop/Feedback/approved"`. Use a trusted receiver and a private parent directory that already exists. Only the configured loopback port offers **Send & Approve**. This makes the reviewed message eligible for automated UFB changes. Attachments are evidence only. Neither report text nor an HTTP submission grants approval.
+
+After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file containing the lowercase SHA-256 digest of the exact UTF-8 manifest message, or of empty bytes for a file-only report. The owner directory uses mode 0700 and files use 0600. Anyone with access as the local user can create proofs. Treat digests as private. If approval fails after delivery, fix directory access and retry the unchanged report. Offline export and other destinations skip approval.
+
 ## Verification
 
 ```sh
