@@ -128,7 +128,7 @@ def docs_feedback(browser):
         } == {"notes.txt": b"Dropped notes", "selection.txt": snippet.encode()}
     assert len(posts) == 1
     page.get_by_role("button", name="Retry delivery").click()
-    page.get_by_text("Reference ID: docs-123", exact=True).wait_for()
+    assert page.locator("#reference code").inner_text() == "docs-123"
     page.get_by_role("button", name="Done").click()
     assert len(posts) == 2
     for request in posts:
@@ -196,6 +196,8 @@ def docs_feedback(browser):
     # Clearing the grouped control must also invalidate an already exported draft.
     details.uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
+    assert page.locator("#reference code").inner_text() == posts[-1].headers["idempotency-key"][:8]
+    assert "follow up" in page.locator("#follow-up").inner_text()
     page.get_by_role("button", name="Done").click()
     assert len(posts) == 3 and b'filename="annotations.json"' in posts[-1].post_data_buffer
     for field in (b"app", b"component", b"reportingApp", b"reportingAppVersion"):

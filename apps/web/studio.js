@@ -1,7 +1,7 @@
 import { bindFileDrop, mountDraftFields } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
-import { Client, compose, confirmEvidence } from "../web/client.js";
+import { Client, compose, confirmEvidence, feedbackReference } from "../web/client.js";
 import { archive, bundleFilename } from "../web/archive.js";
 import { screenshot, screenRecording } from "../web/collect.js";
 import { inspect, validate, verifiedFile } from "./bundle.js";
@@ -607,11 +607,11 @@ $("save").onclick = () =>
 
 // Remote destinations need not offer a tracker. Retain only a session copy
 // of the sent declaration, without file bytes or a background lookup.
-function rememberRemote(id) {
+function rememberRemote(id, localReference = false) {
   const { manifest } = draft;
   receipts.unshift({
     id, title: manifest.title, received: new Date().toISOString(),
-    url: selected.url, manifest,
+    url: selected.url, manifest, localReference,
   });
 }
 
@@ -635,7 +635,8 @@ function recent() {
   if (!receipts.length)
     $("history").append(element("p", "No feedback sent in this session."));
   for (const receipt of receipts) {
-    const button = element("button", receipt.title || "Feedback · " + receipt.id.slice(0, 8));
+    const reference = feedbackReference(receipt.id);
+    const button = element("button", (receipt.title || "Feedback") + " · " + reference);
     button.append(element("small", new Date(receipt.received).toLocaleString() +
       " · " + (receipt.url || local.url)));
     button.onclick = () => receiptView(receipt);
@@ -676,10 +677,10 @@ $("send").onclick = () =>
       $("status").textContent = "Sending form…";
       const receiptId = await sendForm();
       const reference = receiptId || draft.manifest.id;
-      rememberRemote(reference);
+      rememberRemote(reference, !receiptId);
       reset();
-      $("status").textContent = "Sent to " + selected.url +
-        (receiptId ? " · Reference ID " : " · Local report ID ") + reference;
+      $("status").textContent = "Sent to " + selected.url + " · Reference " +
+        feedbackReference(reference) + (receiptId ? "" : " (from your draft)");
       return;
     }
     const sender =
@@ -711,7 +712,7 @@ $("send").onclick = () =>
       });
       if (selected !== local) rememberRemote(receipt.id);
       reset();
-      $("status").textContent = "Delivered · " + receipt.id;
+      $("status").textContent = "Delivered · Reference " + feedbackReference(receipt.id);
     } catch (error) {
       throw Error(
         error.message +
@@ -782,10 +783,16 @@ async function receiptView(receipt) {
   $("follow").hidden = true;
   $("heading").textContent = receipt.title || "Feedback details";
   $("destination").textContent = url || local.url;
-  $("content").replaceChildren(
-    element("code", id),
-    element("p", new Date(received).toLocaleString()),
-  );
+  const short = feedbackReference(id);
+  const reference = element("div", "Reference ");
+  reference.append(element("code", short));
+  if (receipt.localReference) reference.append(" (from your draft)");
+  if (id !== short) {
+    const details = document.createElement("details");
+    details.append(element("summary", "Full reference"), element("code", id));
+    reference.append(details);
+  }
+  $("content").replaceChildren(reference, element("p", new Date(received).toLocaleString()));
   $("heading").focus();
   $("modal").scrollTop = 0;
   let result = receipt;

@@ -31,7 +31,7 @@ Enter a site or domain and choose **Find destination**. This contacts the site w
 
 If you change sites after starting a draft, **Send checks** names both recipients. For a destination found through discovery, it also asks before sharing whole files, app or trace details, or text that looks like an email address, credential or long number. These checks run on the device and can miss private information. **Cancel** keeps your work. **Continue** sends it to the displayed recipient. Downloading a bundle skips recipient warnings.
 
-**Send feedback** sends the draft as shown. Copy the ID from the confirmation or find it again in **Open**. If a form provides no usable reference, Studio shows the local report ID. The recipient may assign a different reference. If delivery stops partway through, send again without edits to resume where supported. Editing creates a separate report. The receiver may already have part of the original.
+**Send feedback** sends the draft as shown. Copy the **Reference** from the confirmation or find it again in **Open**. If the reference is shortened, choose **Full reference** in the report details to see the complete value. If a form returns no usable reference, Studio labels the reference **from your draft**. The recipient may assign a different reference. If delivery stops partway through, send again without edits to resume where supported. Editing creates a separate report. The receiver may already have part of the original.
 
 ## Find a recent report
 

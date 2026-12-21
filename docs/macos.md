@@ -60,13 +60,13 @@ The window closes and the local draft is removed once delivery and any local han
 
 ## Drafts and sent feedback
 
-Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by title, message or filename. You can also search for a sent report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
+Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by title, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
 Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
 
 **Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, title, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
-Under **Sent feedback**, select a report to read its title, message, date and attachment names. Select the **Report ID** to copy it, even when the receiver is offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
+Under **Sent feedback**, select a report to read its title, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the title, message and attachment filename">
 

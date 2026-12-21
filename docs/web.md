@@ -122,7 +122,7 @@ Choose **Attach** or drop one or more files onto the open draft. Check the previ
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. If the destination returns a receipt with an ID, the composer shows it after delivery. Otherwise it shows the local report ID, which a send-only destination may not retain.
+Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. After sending, use the reference to identify your feedback. Select a shortened reference to see the full reference. The composer uses the destination’s reference when available. Otherwise it shows a code from your copy, which the destination may not retain.
 
 Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer leaves browser storage untouched.
 

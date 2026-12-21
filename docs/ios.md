@@ -32,7 +32,7 @@ For a custom destination, enter a trusted test receiver’s HTTPS address, such 
 
 ## Find and retry reports
 
-Search **Feedback** by visible title or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, select the report ID to copy it. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+Search **Feedback** by title, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, tap the eight-character **Reference** to reveal the full report ID for copying. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
 ## Answer a question
 

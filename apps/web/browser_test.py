@@ -180,14 +180,14 @@ def exercise(browser, base, folder):
     ui("#restore").click()
     expect(ui("#message")).to_have_value(manifest.message)
     ui("#send").click()
-    expect(ui("#status")).to_contain_text(str(manifest.id))
+    expect(ui("#status")).to_have_text("Delivered · Reference " + str(manifest.id)[:8])
     assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
     ui("#message").fill("Next report")
     ui("#report-title").fill("Next title")
     ui("#files").set_input_files(dict(name="next.txt", mimeType="text/plain", buffer=b"next"))
     expect(ui("#list")).to_contain_text("next.txt")
     ui("#open").click()
-    expect(ui("#history")).to_contain_text("Example")
+    expect(ui("#history")).to_contain_text("Example · " + str(manifest.id)[:8])
     expect(ui("#resume")).to_contain_text("Next title")
     # Keep the draft accessible while the local receiver is slow.
     page.evaluate("""() => {
@@ -217,7 +217,10 @@ def exercise(browser, base, folder):
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Example")
     expect(ui("#progress")).to_contain_text("Could not load or verify")
-    expect(ui("#content")).to_contain_text(str(manifest.id))
+    expect(ui("#content code").first).to_have_text(str(manifest.id)[:8])
+    expect(ui("#content details code")).not_to_be_visible()
+    ui("#content summary").click()
+    expect(ui("#content details code")).to_have_text(str(manifest.id))
     expect(ui("#content")).not_to_contain_text("Other report")
     expect(ui("#follow")).to_be_hidden()
     page.get_by_role("button", name="Retry", exact=True).click()
@@ -374,7 +377,7 @@ def exercise(browser, base, folder):
     warning.get_by_text("Continue", exact=True).click()
     expect(ui("#status")).to_contain_text("Sent to")
     assert posts == ["https://sample.test/submit"]
-    expect(ui("#status")).to_contain_text("Reference ID example-71")
+    expect(ui("#status")).to_contain_text("Reference example-71")
     ui("#open").click()
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Form title")
@@ -389,11 +392,12 @@ def exercise(browser, base, folder):
     expect(warning).to_contain_text("app or trace details")
     warning.get_by_text("Continue", exact=True).click()
     expect(ui("#status")).to_contain_text("Sent to")
-    expect(ui("#status")).to_contain_text("Local report ID " + NOTE_ID)
+    expect(ui("#status")).to_contain_text("Reference " + NOTE_ID[:8] + " (from your draft)")
     assert len(posts) == 2
     page.context.set_offline(True)
     ui("#open").click()
     ui("#history button").first.click()
+    expect(ui("#content")).to_contain_text("Reference " + NOTE_ID[:8] + " (from your draft)")
     expect(ui("#content")).to_contain_text("Example reporter 2.3.4")
     ui("#close").click()
     page.evaluate("""async bytes => {

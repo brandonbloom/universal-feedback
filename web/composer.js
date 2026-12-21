@@ -1,6 +1,6 @@
 import { bindFileDrop, mountDraftFields } from "./draft-fields.js";
 import { recipientNotices } from "./send-checks.js";
-import { Client, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
+import { Client, feedbackReference, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
 import { screenshot, screenRecording } from "./collect.js";
 
@@ -86,7 +86,14 @@ export function openComposer({
   output:not(:empty){margin-top:12px}
   .sent{width:min(344px,94vw);text-align:center;padding:30px 26px 26px}
   .sent header{display:block;margin:0}
-  .sent h2{margin:12px 0 22px}
+  .sent h2{margin:12px 0 14px}
+  .sent #reference{overflow-wrap:anywhere}
+  .sent #reference code{font:600 15px ui-monospace,monospace;user-select:all}
+  .sent #reference summary{padding:7px 10px;background:var(--tint);border-radius:8px;display:inline-block}
+  .sent #reference summary::after{content:"⌄";margin-left:7px;display:inline-block}
+  .sent #reference[open] summary::after{transform:rotate(180deg)}
+  .sent #reference span{display:block;margin-top:8px;font:13px ui-monospace,monospace;user-select:all}
+  .sent #follow-up{margin:10px 0 20px;text-wrap:balance}
   .sent #close{min-height:44px;min-width:130px;padding:10px 24px}
   .sent output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #success-icon{display:none}
@@ -687,12 +694,28 @@ export function openComposer({
     dialog.setAttribute("aria-label", "Feedback sent");
     status.textContent = "Your feedback was received.";
     const done = $("#close");
-    const reference = document.createElement("p");
-    reference.style.overflowWrap = "anywhere";
-    reference.textContent = typeof receipt?.id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(receipt.id)
-      ? "Reference ID: " + receipt.id
-      : "Local report ID: " + localID;
-    done.before(reference);
+    const received = typeof receipt?.id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(receipt.id);
+    const id = received ? receipt.id : localID;
+    const short = feedbackReference(id);
+    const reference = document.createElement(short === id ? "div" : "details");
+    reference.id = "reference";
+    const label = document.createElement(short === id ? "div" : "summary");
+    const code = document.createElement("code");
+    code.textContent = short;
+    label.append("Reference ", code);
+    reference.append(label);
+    if (short !== id) {
+      label.title = "Show or hide the full reference";
+      const full = document.createElement("span");
+      full.textContent = id;
+      reference.append(full);
+    }
+    const hint = document.createElement("small");
+    hint.id = "follow-up";
+    hint.textContent = received || delivery?.url === "http://127.0.0.1:57704/ufb/form"
+      ? "Mention this code if you follow up."
+      : "Keep this code for your records.";
+    done.before(reference, hint);
     done.textContent = "Done";
     done.className = "send";
     done.focus();

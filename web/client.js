@@ -2,6 +2,17 @@
 import { version, routes, chunkBytes } from "./routes.js";
 import { evaluateSendChecks } from "./send-checks.js";
 
+/**
+ * Format a reference for people. Keep the full ID for storage and requests.
+ * @param {string} id Report UUID or a destination's own reference.
+ * @returns {string} A short UUID prefix or the original reference.
+ */
+export function feedbackReference(id) {
+  return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
+    ? id.slice(0, 8).toLowerCase()
+    : id;
+}
+
 function singleLine(value) {
   return typeof value === "string" && value.trim() &&
     !/[\r\n\p{Surrogate}]/u.test(value) && [...value].length <= 120;

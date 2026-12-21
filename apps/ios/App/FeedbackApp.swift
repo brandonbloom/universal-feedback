@@ -35,7 +35,8 @@ import UFB
     private var matches: [Entry] {
         library.entries.filter {
             search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) ||
-                $0.status.localizedCaseInsensitiveContains(search)
+                $0.status.localizedCaseInsensitiveContains(search) ||
+                $0.reference?.uuidString.localizedCaseInsensitiveContains(search) == true
         }
     }
     var body: some Scene {
@@ -63,7 +64,7 @@ import UFB
                         Button("Delete", role: .destructive) { presentation.deleting = entry }
                     }
                 }
-                .searchable(text: $search, prompt: "Title or status")
+                .searchable(text: $search, prompt: "Title, status or reference")
                 .overlay {
                     if !search.isEmpty && matches.isEmpty {
                         ContentUnavailableView.search(text: search)
@@ -215,7 +216,7 @@ struct Editor: View {
                 destination
                 if let receipt = report.receipt {
                     Section("Receipt") {
-                        Text(receipt.id.uuidString).textSelection(.enabled)
+                        ReportReference(id: receipt.id)
                         Text(receipt.received)
                         Text(report.delivered ? "Sent" : "Accepted · files pending")
                     }
