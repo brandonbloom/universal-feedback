@@ -1,17 +1,10 @@
 /** @module privacy */
 
-import { validateSubject } from "./client.js";
+import { isText, validateSubject } from "./client.js";
+
+export { isText };
 
 const limit = 4 * 1024 ** 2;
-
-/**
- * Determine whether a media type is eligible for local text review.
- * @param {string} type File media type.
- * @returns {boolean} True for text and JSON, pending UTF-8 and size checks.
- */
-export function isText(type) {
-  return /^(text\/[^;]+|application\/(?:json|[^;]+\+json))(;|$)/i.test(type);
-}
 
 /**
  * Prepare a separate editable copy for review. No network, hashing or mutation.

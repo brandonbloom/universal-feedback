@@ -7,7 +7,7 @@ from pathlib import Path
 
 APPLE = {"ios", "macos"}
 GO = {"go", "receiver", "cli"}
-WEB = {"web", "studio", "extension", "storybook", *APPLE}
+WEB = {"docs", "web", "studio", "extension", "storybook", *APPLE}
 ALL = GO | WEB | {"relay", "android", "docs", "dogfood", "live", "planner", "python", "swift"}
 
 
@@ -66,14 +66,16 @@ def affected(path):
     if path.startswith("web/"):
         if p.name in {"annotations.js", "client.js", "archive.js", "discovery.js", "mail.js", "routes.js", "send-checks.js"}:
             return WEB
-        if path in {"web/extension.js", "web/selection.js", "web/package.json"}:
+        if path == "web/selection.js":
+            return {"docs", "web", "extension", "storybook", *APPLE}
+        if path in {"web/extension.js", "web/package.json"}:
             return {"web", "extension", "storybook", *APPLE}
         if p.name == "draft-fields.js":
             return WEB
         if p.name == "collect.js":
-            return {"web", "studio", "storybook"}
+            return {"docs", "web", "studio", "storybook"}
         if p.parent == Path("web") and p.suffix == ".js":
-            return {"web", "storybook"}
+            return {"docs", "web", "storybook"}
         return {"web"}
     if path == "tests/extension.py":
         return {"extension"}
