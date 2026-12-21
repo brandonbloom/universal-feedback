@@ -28,7 +28,7 @@ From the repository root, the bundled MCP client can make the same calls. Set `U
 .venv/bin/python .agents/skills/dogfood-loop/scripts/dogfood.py poll
 ```
 
-If the destination is unavailable, preserve state and report the blocker once. Never switch to another receiver automatically. An empty queue ends the pass. The ordinary history covers the newest 50 submissions. When `historyLimited` is true the server additionally checks every older local approval by ID. Older unverified reports may be outside the window.
+If the destination is unavailable, preserve state and report the blocker once. Never switch to another receiver automatically. End a routine pass when both queues are empty. An explicit retrospective also covers past feedback. The ordinary history covers the newest 50 submissions. When `historyLimited` is true the server additionally checks every older local approval by ID. Older unverified reports may be outside the window.
 
 ## Log feedback from chat
 
@@ -58,7 +58,16 @@ The Mac image helper is installed at `~/Library/Application Support/UFB/Dogfood/
 
 Check open PRs, active workers and the target branch before assigning work. Group duplicates and dependent edits. Farm independent groups out in parallel, with a separate branch and PR for each. Give each worker a sanitized task, acceptance criteria, owned paths and the shared base revision. Keep one writer per path. Coordinate shared contract changes first, then update dependent workers.
 
-For each UI report, apply the client parity check in AGENTS.md before dispatch. Include equivalent interactions in the worker acceptance criteria. Track applicable sibling fixes through landing and explain platform-specific limits.
+## Review UI feedback across clients
+
+Apply the client parity check in AGENTS.md to every UI request, including chat feedback. The reporting app tells you where someone noticed a problem. Start with the outcome they wanted. For example, a request to return to a draft from extension history also applies to navigation out of Sent on a phone.
+
+1. Check macOS, iOS, Bundle Studio, the embedded Web SDK composer, Chromium and Safari on both Apple platforms. Inspect shared code and each host that exposes it. Include the tracker when the request involves history, follow-up or delivery.
+2. Keep a private checklist for each outcome. Mark each surface as verified, needs work, intentionally different or blocked. Cite a check, reason or follow-up for each. A merged fix on one client gives no evidence about the others.
+3. Give workers equivalent acceptance criteria. Preserve native interactions, accessibility, permissions, privacy defaults and failure recovery. For example, a browser can suggest selected text while a phone can offer an explicit picker. Never add capture permissions or enable persistent storage just to match another client.
+4. Verify the affected flows and record the tested clients, deliberate differences and remaining work in the PR without private report data. Notify downstream owners of shared changes. Keep the request open until applicable fixes land and pass checks.
+
+For a retrospective, review the authorized chat record, screened feedback and related PRs, including items already handled or skipped as chat duplicates. Group by outcome, compare against the present behavior and dispatch only remaining gaps. Leave historical receipts intact. Never replay submissions, bypass screening or reopen unrelated work.
 
 ## Decide and act
 
