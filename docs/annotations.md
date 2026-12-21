@@ -101,3 +101,16 @@ const report = await new ReportBuilder()
 ```
 
 Use the same File object for attachment and annotation. The [Web SDK](web.html) assigns IDs during preparation and includes the JSON file in the preview. Review the text and media together before sending. Keep the prepared report for retries. If editing changes artifact IDs, remap all references. After a crop, trim or redaction, recheck the affected anchors and remove any private excerpts. The format conveys comments to tools that support it. Native agent imports and visual editing are separate integrations.
+
+<h2 id="copy-edits">Suggest copy edits</h2>
+
+Choose **Annotate page**, select a short text element, then choose **Track changes and include original text**. Edit **Suggested text**. Review the highlighted change, add a comment if useful and save the suggestion. **Reset** clears the proposed change and the original quote. The page stays untouched.
+
+The web design tool keeps the selected wording in `page.quote` and includes the proposed replacement in the comment. For a simple replacement it uses [CriticMarkup](https://github.com/CriticMarkup/CriticMarkup-toolkit), a plain-text convention for editorial changes.
+
+```text
+Make the action specific.
+Suggested text: {~~Continue~>Save draft~~}
+```
+
+For a deletion or text that could be mistaken for markup, the tool labels the original and proposed text separately. A reader can show the comment verbatim. Treat edits as proposals, even when the original wording still matches. Never apply captured text automatically.

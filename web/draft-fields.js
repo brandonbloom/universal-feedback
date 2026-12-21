@@ -1,5 +1,19 @@
 import { feedbackReference, nextFeedbackNumber } from "./client.js";
 
+// Only handle image files deliberately pasted into the active message field.
+// Ordinary text and HTML pastes stay with the browser.
+export function bindImagePaste(message, enabled, onFiles) {
+  message.addEventListener("paste", event => {
+    if (!enabled() || message.matches(":disabled, [readonly]") || event.defaultPrevented) return;
+    const images = [...(event.clipboardData?.files ?? [])].filter(file =>
+      /^image\/(png|jpeg|gif|webp)$/i.test(file.type));
+    if (!images.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onFiles(images);
+  });
+}
+
 // Prevent a file from navigating away even when the draft is locked. Leave
 // ordinary text drags to the browser, and never traverse dropped directories.
 export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
@@ -41,7 +55,7 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
     <div id="message-box">
       <textarea id="message" ${embed ? "autofocus" : ""} rows="4" autocomplete="off"
         maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
-      <div id="tools">
+      <div id="tools" role="group" aria-label="Feedback tools">
         <button type="button" id="pick">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -59,6 +73,11 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
     <label for="${subject}">Subject (optional) <span id="generated" hidden>· Generated</span></label>
     <input id="${subject}" autocomplete="off" placeholder="Summarize the issue">`;
 
+  // Detect availability without requesting access. The picker runs only
+  // when a person chooses capture, and Attach remains available on denial.
+  const canCapture = typeof navigator.mediaDevices?.getDisplayMedia === "function";
+  container.querySelector("#capture").hidden = !canCapture;
+  container.querySelector("#record").hidden = !canCapture || typeof globalThis.MediaRecorder !== "function";
   const files = container.querySelector("#files");
   container.querySelector("#pick").onclick = () => files.click();
   files.onchange = () => {
@@ -76,6 +95,7 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
     #message-box textarea{width:100%;display:block;resize:vertical;border:0;outline:none!important;padding:14px;min-height:90px;margin:0}
     #tools{display:flex;align-items:center;flex-wrap:wrap;border-top:1px solid var(--edge);padding:5px;gap:2px}
     #tools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--brand);border:0;background:transparent;padding:7px 9px;font-size:13px}
+    #tools button[hidden]{display:none}
     #tools button:hover{background:var(--tint)}
     #extra{display:contents}
     #draft-fields label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin:16px 0 6px}

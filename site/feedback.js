@@ -87,13 +87,7 @@ trigger.onclick = async (event) => {
       reportingAppVersion: trigger.dataset.version,
       extensionBridge: trigger.hasAttribute("data-bridge") ? extensionBridge : undefined,
       exportOnly: !trusted,
-      delivery: trusted ? {
-        url: local,
-        organization: "Universal Feedback Bus",
-        name: "Local collector",
-        notice: "On this device. Files are sent as ordinary attachments.",
-        send,
-      } : undefined,
+      delivery: trusted ? { url: local, send } : undefined,
     });
     dialog.addEventListener("close", () => {
       trigger.disabled = false;

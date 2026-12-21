@@ -56,6 +56,15 @@ def exercise(browser, base, folder):
     with page.expect_file_chooser() as chooser:
         page.get_by_role("button", name="Attach", exact=True).click()
     chooser.value.set_files([])
+    assert ui("#message").evaluate("""el => {
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File(["example"], "paste.png", {type:"image/png"}));
+        return !el.dispatchEvent(new ClipboardEvent("paste", {
+            clipboardData, bubbles:true, cancelable:true,
+        }));
+    }""")
+    expect(ui("#list bdi")).to_have_text("paste.png")
+    ui("#list button").first.click()
     def drop():
         assert ui("#message").evaluate("""el => {
             const transfer = new DataTransfer();
