@@ -193,15 +193,17 @@ final class DirectTransport: NSObject, Transport, URLSessionTaskDelegate {
 }
 
 // Compare only editable fields. Attachment bytes are immutable for a given ID.
-struct DraftSnapshot {
+struct DraftSnapshot: Equatable {
     private let message: String
-    private let subject: FeedbackTitle?
+    private let subject: String?
+    private let generated: Bool
     private let destination: String
     private let files: [UUID]
 
     init(_ report: Report) {
         message = report.message
-        subject = report.subject
+        subject = report.subject?.text
+        generated = report.subject?.generated == true
         destination = report.destination
         files = report.files.map(\.id)
     }
@@ -213,7 +215,6 @@ struct DraftSnapshot {
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.
         if subject == nil && report.subject?.generated == true { return false }
-        return (subject?.text ?? "") != (report.subject?.text ?? "") ||
-            (subject?.generated ?? false) != (report.subject?.generated ?? false)
+        return (subject ?? "") != (report.subject?.text ?? "") || generated != (report.subject?.generated ?? false)
     }
 }

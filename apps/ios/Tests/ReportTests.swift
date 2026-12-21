@@ -252,3 +252,45 @@ final class DestinationTests: XCTestCase {
         XCTAssertThrowsError(try pending.origin())
     }
 }
+
+final class DraftRecoveryTests: XCTestCase {
+    @MainActor func testRecoveredDraftSurvivesReloadAndDiscardRestoresPriorCopy() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = Library(folder: folder)
+        try library.reload()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var recovery = DraftRecovery()
+        var draft = Report(message: "original", destination: Household.origin.absoluteString)
+        try library.save(draft)
+        draft.message = "updated"
+        try draft.attach(Data([1]), name: "photo.png", type: "image/png")
+        try recovery.update(draft, dirty: true, in: library)
+        draft.message = "edited again"
+        try recovery.update(draft, dirty: true, in: library)
+        let restored = Library(folder: folder)
+        try restored.reload()
+        XCTAssertEqual(restored.entries.count, 1)
+        XCTAssertEqual(try restored.load(draft.id).message, draft.message)
+        XCTAssertEqual(try restored.load(draft.id).files.first?.bytes, Data([1]))
+        try recovery.discard(draft.id, in: library)
+        XCTAssertEqual(try library.load(draft.id).message, "original")
+        XCTAssertTrue(try library.load(draft.id).files.isEmpty)
+    }
+
+    @MainActor func testNewDraftUndoAndLockedReportDoNotLeaveRecoveryCopies() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = Library(folder: folder)
+        try library.reload()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var recovery = DraftRecovery()
+        var draft = Report(message: "hello", destination: "https://user@example.invalid")
+        try recovery.update(draft, dirty: true, in: library)
+        XCTAssertEqual(try library.load(draft.id).destination, "")
+        try recovery.update(draft, dirty: false, in: library)
+        XCTAssertFalse(recovery.active)
+        XCTAssertTrue(library.entries.isEmpty)
+        draft.frozen = try draft.declaration()
+        try recovery.update(draft, dirty: true, in: library)
+        XCTAssertTrue(library.entries.isEmpty)
+    }
+}
