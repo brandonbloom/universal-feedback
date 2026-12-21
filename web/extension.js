@@ -57,15 +57,16 @@ export function maskScreenshot(canvas, { left, top, right, bottom }) {
  * @param {HTMLCanvasElement} [options.canvas] Reviewed pixels, including masks.
  * @param {string} [options.selectedText] Explicitly included plain text.
  * @param {File} [options.video] Video explicitly selected for export.
+ * @param {File[]} [options.attachments] Ordinary files chosen by the reporter.
  * @param {object[]} [options.annotations] Comments with explicit page targets.
  * @returns {Promise<Blob>} A local .ufb archive ready to save.
  */
-export async function tabBundle({ message, title, titleSource, canvas, selectedText, video, annotations }) {
-  return (await prepareTabReport({ message, title, titleSource, canvas, selectedText, video, annotations })).export();
+export async function tabBundle({ message, title, titleSource, canvas, selectedText, video, attachments, annotations }) {
+  return (await prepareTabReport({ message, title, titleSource, canvas, selectedText, video, attachments, annotations })).export();
 }
 
 /** Prepare the reviewed inputs for retryable delivery or local export. */
-export async function prepareTabReport({ message, title, titleSource, canvas, selectedText, video, annotations = [] }) {
+export async function prepareTabReport({ message, title, titleSource, canvas, selectedText, video, attachments = [], annotations = [] }) {
   const files = [];
   if (canvas) {
     const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -83,6 +84,7 @@ export async function prepareTabReport({ message, title, titleSource, canvas, se
       throw Error("Select an MP4, WebM or MOV video.");
     files.push({ file: video });
   }
+  for (const file of attachments) files.push({ file });
   const builder = new ReportBuilder({ message, title, titleSource, files });
   for (const entry of annotations) builder.annotate(entry);
   return builder.prepare();

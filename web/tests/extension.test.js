@@ -51,3 +51,10 @@ test("local export includes only reviewed input and refuses failed PNG encoding"
   canvas.toBlob = (done) => done(null);
   await assert.rejects(tabBundle({ message: "Example", canvas }), /encode screenshot/);
 });
+
+test("tab reports include ordinary attachments within the shared file limits", async () => {
+  const note = new File(["chosen evidence"], "note.txt", { type: "text/plain" });
+  const bundle = await tabBundle({ attachments: [note] });
+  assert.match(await bundle.text(), /chosen evidence/);
+  await assert.rejects(tabBundle({ attachments: Array(16).fill(note), selectedText: "quote" }), /16 files/);
+});

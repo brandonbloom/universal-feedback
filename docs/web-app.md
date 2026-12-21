@@ -6,7 +6,7 @@
 
 ## Write a draft
 
-Write a note, attach files or do both. Add a short title if it helps you find the report later. Titles travel with your feedback. App details are optional.
+Write a note, attach files or do both. Choose **Attach** or drop files onto the page. Dropping a single `.ufb` opens it for inspection. Use **Attach** to include it as a file instead. Add a short title if it helps you find the report later. Titles travel with your feedback. App details are optional.
 
 **Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose **Attach** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 

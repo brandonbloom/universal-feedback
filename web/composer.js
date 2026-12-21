@@ -1,4 +1,4 @@
-import { mountDraftFields } from "./draft-fields.js";
+import { bindFileDrop, mountDraftFields } from "./draft-fields.js";
 import { recipientNotices } from "./send-checks.js";
 import { Client, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
@@ -35,6 +35,7 @@ export function openComposer({
     border-radius:20px;padding:24px;box-shadow:0 18px 80px #15132c40;overflow-wrap:anywhere;overscroll-behavior:contain
   }
   dialog::backdrop{background:#17143152;backdrop-filter:blur(4px)}
+  dialog[data-file-drag]{outline:3px dashed var(--brand);outline-offset:-6px}
   @media(prefers-color-scheme:dark){
     dialog{color-scheme:dark;--ink:#f3f2ff;--muted:#bcbbcc;--paper:#1e1d29;--soft:#292837;--edge:#444354;--brand:#beb2ff;--tint:#373053}
   }
@@ -136,9 +137,27 @@ export function openComposer({
   const $ = (s) => root.querySelector(s),
     dialog = $("dialog"),
     status = $("output");
-  mountDraftFields($("#draft-fields"), {
-    embed: true,
-    onFiles: chosen => chosen.forEach(file => add({ file })),
+  function attach(chosen) {
+    const next = [...attachments().map(item => item.file), ...chosen];
+    if (next.length > 16 || next.reduce((sum, file) => sum + file.size, 0) > 128 * 1024 ** 2) {
+      status.textContent = "Choose up to 16 files totaling 128 MiB or less.";
+      return;
+    }
+    if (chosen.some(file => !file.size || !file.name.trim() || [...file.name].length > 128)) {
+      status.textContent = "Choose nonempty files with names up to 128 characters.";
+      return;
+    }
+    files.push(...chosen.map(file => ({ file })));
+    render();
+    status.textContent = chosen.length === 1 ? "File attached." : chosen.length + " files attached.";
+  }
+  mountDraftFields($("#draft-fields"), { embed: true, onFiles: attach });
+  bindFileDrop(root, {
+    highlight: dialog,
+    enabled: event => dialog.open && dialog.contains(event.target) && !outside(event) &&
+      !$("form").hidden && !$("fieldset").disabled && root.querySelectorAll("dialog[open]").length === 1,
+    onFiles: attach,
+    onError: error => { status.textContent = error; },
   });
   const files = [],
     previews = new Set();

@@ -1,3 +1,4 @@
+import { bindFileDrop } from "./web/draft-fields.js";
 import { version, chunkBytes } from "./web/routes.js";
 import { Client, confirmEvidence } from "./web/client.js";
 import { recipientNotices } from "./web/send-checks.js";
@@ -68,7 +69,7 @@ $("#discover").onclick = () => lookup();
 function compatible() {
   const options = discovered?.delivery.filter(({ accepts }) =>
     (accepts.includes("text") || !(message.value.trim() || title.value.trim())) &&
-    (accepts.includes("files") || !(included() || textIncluded() || clip)));
+    (accepts.includes("files") || !(included() || textIncluded() || clip || attachments.length)));
   if (!options) return;
   if (attemptedRoute) return options.find(item => sameRoute(item, attemptedRoute));
   return options.find(item => sameRoute(item, draftRoute)) ?? options[0];
@@ -224,7 +225,10 @@ function update() {
   if (textIncluded()) items.push("Selected text");
   if (included()) items.push("Screenshot");
   if (clip) items.push("Video");
-  $("#contents").textContent = items.join(" + ") || "Add a note, screenshot or video";
+  if (attachments.length) items.push(attachments.length === 1 ? "1 file" : attachments.length + " files");
+  $("#attach").disabled = !canAttach();
+  for (const button of fileList.querySelectorAll("button")) button.disabled = !canAttach();
+  $("#contents").textContent = items.join(" + ") || "Add a note or attachment";
   capture.setAttribute("aria-expanded", String(!review.hidden));
   capture.disabled = busy || !!start || suggesting;
   $("#suggestions").hidden = review.hidden || snippet.hidden;
@@ -248,8 +252,8 @@ function update() {
   $("#more").disabled = busy || !!start || suggesting;
   $("#restore-draft").disabled = $("#delete-draft").disabled = writing || busy;
   $("#back").disabled = busy || writing;
-  $("#save-draft").disabled = !database || writing || (!message.value.trim() && !title.value.trim() && !confirmedImage() && !textIncluded() && !clip);
-  $("#autosave").disabled = !database || writing;
+  $("#save-draft").disabled = busy || !database || writing || (!message.value.trim() && !title.value.trim() && !confirmedImage() && !textIncluded() && !clip && !attachments.length);
+  $("#autosave").disabled = busy || !database || writing;
   save.disabled = busy || suggesting || !!start || !items.length;
   const destination = compatible();
   if (items.length && destination) draftRoute ??= destination;
@@ -274,6 +278,98 @@ $("#video").onclick = () => {
   status.textContent = "";
   update();
 };
+
+let attachments = [];
+const fileList = $("#file-list");
+const canAttach = () => !busy && !start && !suggesting && !confirming && recent.hidden;
+const filePicker = $("#files");
+$("#attach").onclick = () => filePicker.click();
+filePicker.onchange = () => {
+  const chosen = [...filePicker.files];
+  filePicker.value = "";
+  addFiles(chosen);
+};
+bindFileDrop(document, {
+  enabled: canAttach,
+  highlight: $(".editor"),
+  onFiles: addFiles,
+  onError: message => { status.textContent = message; },
+});
+
+async function addFiles(chosen) {
+  if (!chosen.length || !canAttach()) return;
+  const all = [...attachments, ...chosen];
+  if (all.length + Number(included()) + Number(textIncluded()) + Number(!!clip) > 16 ||
+      all.reduce((sum, file) => sum + file.size, clip?.size || 0) > 128 * 1024 ** 2) {
+    status.textContent = "Choose up to 16 files totaling 128 MiB or less.";
+    return;
+  }
+  if (chosen.some(file => !file.size || !file.name.trim() || [...file.name].length > 128 ||
+      /[\\/\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(file.name))) {
+    status.textContent = "Choose nonempty files with plain names up to 128 characters.";
+    return;
+  }
+  busy = true;
+  update();
+  try {
+    // Snapshot before preview or persistence. Never reread a modified disk file.
+    const copies = [];
+    for (const file of chosen)
+      copies.push(new File([await file.arrayBuffer()], file.name, { type: file.type }));
+    attachments.push(...copies);
+    filesChanged();
+  } catch {
+    status.textContent = "Could not read the selected files. Choose them again.";
+  } finally {
+    busy = false;
+    update();
+  }
+}
+
+function filesChanged() {
+  renderFiles();
+  changed();
+  status.textContent = "";
+  update();
+}
+
+function renderFiles() {
+  for (const img of fileList.querySelectorAll("img")) URL.revokeObjectURL(img.src);
+  fileList.replaceChildren();
+  $("#attachments").hidden = !attachments.length;
+  attachments.forEach((file, index) => {
+    const row = document.createElement("article");
+    const heading = document.createElement("header");
+    const name = document.createElement("bdi");
+    name.textContent = file.name;
+    const remove = document.createElement("button");
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", "Remove " + file.name);
+    remove.onclick = () => {
+      attachments.splice(index, 1);
+      filesChanged();
+      (fileList.querySelectorAll("button")[index] ?? $("#attach")).focus();
+    };
+    heading.append(name, file.size.toLocaleString() + " bytes", remove);
+    row.append(heading);
+    if (/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+      const image = document.createElement("img");
+      image.alt = "Preview of " + file.name;
+      image.src = URL.createObjectURL(file);
+      row.append(image);
+    } else if (["text/plain", "application/json"].includes(file.type)) {
+      const preview = document.createElement("pre");
+      preview.tabIndex = 0;
+      file.slice(0, 2048).text().then(text => {
+        preview.textContent = text + (file.size > 2048 ? "…" : "");
+      }).catch(() => { preview.textContent = "Preview unavailable"; });
+      row.append(preview);
+    } else {
+      row.append("Check the original file before sending. No preview available.");
+    }
+    fileList.append(row);
+  });
+}
 
 function setClip(file) {
   URL.revokeObjectURL(video.src);
@@ -529,7 +625,7 @@ async function finish(sending) {
   busy = true;
   update();
   try {
-    const types = [];
+    const types = attachments.map(file => file.type);
     if (included()) types.push("image/png");
     if (textIncluded()) types.push("text/plain");
     if (clip) types.push(clip.type);
@@ -541,6 +637,11 @@ async function finish(sending) {
     const action = suggested() ? (sending ? "Send with screenshot" : "Save with screenshot") : undefined;
     if (suggested())
       notices.push("Screenshot selected by default. It may show private details. Return to the draft to mask or exclude it.");
+    if (sending && attachments.length) {
+      notices.push(...recipientNotices({
+        recipient: new URL(destination.url).origin, files: attachments.length,
+      }));
+    }
     if (sending && !destination.docs) {
       const recipient = new URL(destination.url).origin;
       if (!openingTab || target.tab.id !== openingTab.id || target.tab.url !== openingTab.url)
@@ -548,7 +649,7 @@ async function finish(sending) {
       else if (draftRoute && !sameRoute(destination, draftRoute))
         notices.push("The destination changed. Check the new address before sending to " + destination.url + ".");
       notices.push(...recipientNotices({ recipient, message: message.value, title: title.value }));
-      if (types.length) {
+      if (textIncluded() || included() || clip) {
         const evidence = [textIncluded() && "selected text", included() && "screenshot", clip && "video"].filter(Boolean);
         notices.push("Check these items for private details before sharing with " + recipient + " · " + evidence.join(", ") + ".");
       }
@@ -561,6 +662,7 @@ async function finish(sending) {
       canvas: included() ? canvas : undefined,
       selectedText: textIncluded() ? selectedText : undefined,
       video: clip,
+      attachments,
     });
     if (sending) {
       attemptedRoute = draftRoute = destination;
@@ -689,6 +791,7 @@ $("#open").onclick = () => {
 $("#back").onclick = () => {
   recent.hidden = true;
   $("main").hidden = $("footer").hidden = false;
+  update();
   message.focus();
 };
 
@@ -787,6 +890,7 @@ function persist(remove = false, dismiss = false) {
   const snapshot = {
     message: message.value, title: title.value, automatic: autosave.checked,
     text: textIncluded() ? selectedText : undefined,
+    attachments: [...attachments],
   };
   const withImage = confirmedImage();
   writing = true;
@@ -869,7 +973,7 @@ $("#delete-draft").onclick = () => {
 
 $("#restore-draft").onclick = async () => {
   if (!savedDraft || busy || writing) return;
-  if ((message.value || title.value || confirmedImage() || textIncluded() || clip) &&
+  if ((message.value || title.value || confirmedImage() || textIncluded() || clip || attachments.length) &&
       !confirm("Replace this open draft with the saved copy?")) return;
   busy = true;
   update();
@@ -896,6 +1000,8 @@ $("#restore-draft").onclick = async () => {
     decisions.image = bitmap ? true : null;
     review.hidden = !bitmap;
     image = draft.png;
+    attachments = draft.attachments ?? [];
+    renderFiles();
     setClip(draft.file);
     videoCopy = draft.file;
     editingSaved = true;

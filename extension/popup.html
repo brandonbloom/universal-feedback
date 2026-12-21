@@ -66,6 +66,7 @@ p, #contents { margin: 0; color: var(--muted); font-size: 12px }
   margin: 14px 0;
   padding: 12px;
 }
+.editor[data-file-drag] { outline: 2px dashed var(--accent); background: var(--wash) }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
 #report-title { width: 100%; margin-top: 8px; padding: 8px 0; background: transparent; font: inherit; color: inherit; border: none; border-top: 1px solid var(--rule) }
 textarea {
@@ -98,6 +99,11 @@ button:hover:enabled { text-decoration: underline; text-underline-offset: 3px }
 .editor:has(textarea:focus) textarea { outline: none }
 button:disabled { cursor: default; opacity: .66 }
 #tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px }
+#attachments article { margin-top: 8px; overflow-wrap: anywhere; border-top: 1px solid var(--rule); padding-top: 8px }
+#attachments button { margin-left: auto; flex: none }
+#attachments header { gap: 8px; margin: 0; font-size: 13px }
+#attachments pre { white-space: pre-wrap; max-height: 7em; overflow-y: auto }
+#attachments img { max-width: 100%; max-height: 140px; display: block; margin-top: 4px }
 #clip { margin-top: 8px; overflow-wrap: anywhere }
 video { display: block; max-height: 160px; max-width: 100% }
 #review.suggestion canvas { cursor: default; max-height: 88px; touch-action: auto }
@@ -183,6 +189,8 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
   <div class="editor">
     <textarea rows="6" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
     <div id="tools">
+      <button id="attach" title="Choose files or drop them here">Attach files</button>
+      <input id="files" type="file" multiple hidden>
       <button id="capture" aria-expanded="false" aria-controls="review">
       <svg class="camera" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
       <svg class="remove" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -193,6 +201,10 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
     </div>
     <input id="report-title" autocomplete="off" aria-label="Title (optional)" placeholder="Title (optional)">
   </div>
+  <section id="attachments" aria-label="Attached files" hidden>
+    <p>Whole files and filenames are included. Screenshot masks do not affect them.</p>
+    <div id="file-list"></div>
+  </section>
   <div id="evidence">
     <div id="suggestions" hidden>
       <div class="choices">

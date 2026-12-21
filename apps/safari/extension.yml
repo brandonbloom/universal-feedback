@@ -31,6 +31,7 @@ targetTemplates:
           - $(SRCROOT)/../../web/extension.js
           - $(SRCROOT)/../../web/send-checks.js
           - $(SRCROOT)/../../web/selection.js
+          - $(SRCROOT)/../../web/draft-fields.js
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/archive.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/client.js
@@ -40,6 +41,7 @@ targetTemplates:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/extension.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/send-checks.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/selection.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/draft-fields.js
         script: |
           set -eu
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
@@ -51,3 +53,4 @@ targetTemplates:
           cp "$SCRIPT_INPUT_FILE_5" "$SCRIPT_OUTPUT_FILE_5"
           cp "$SCRIPT_INPUT_FILE_6" "$SCRIPT_OUTPUT_FILE_6"
           cp "$SCRIPT_INPUT_FILE_7" "$SCRIPT_OUTPUT_FILE_7"
+          cp "$SCRIPT_INPUT_FILE_8" "$SCRIPT_OUTPUT_FILE_8"

@@ -116,6 +116,8 @@ Supply your own controls and download handler. Request capture only on user acti
 
 ## Edit and save locally
 
+Choose **Attach** or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
+
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
 In the draft, clear **Include app details** to omit the app and component names, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. If the destination returns a receipt with an ID, the composer shows it after delivery. Otherwise it shows the local report ID, which a send-only destination may not retain.
