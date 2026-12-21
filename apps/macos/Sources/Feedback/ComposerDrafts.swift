@@ -141,6 +141,7 @@ extension Composer {
         do {
             try await library?.deselect()
             reset()
+            didStartDraft?()
             return true
         } catch {
             draftError = "Could not start a new draft."

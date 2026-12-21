@@ -29,6 +29,7 @@ final class Composer: ObservableObject {
 
     @Published var report: Report?
     var approval: Approval?
+    var didStartDraft: (() -> Void)?
     var didSend: ((Manifest) -> Void)?
     var approvesMessage: Bool {
         guard let approval else { return false }
@@ -63,7 +64,7 @@ final class Composer: ObservableObject {
         needsSave = false
         draftError = nil
         localID = UUID()
-        capture.cancel()
+        capture.reset()
         titles.clear()
         draft = Draft()
         suggestion = nil

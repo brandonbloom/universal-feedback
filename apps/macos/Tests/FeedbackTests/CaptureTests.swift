@@ -45,6 +45,51 @@ final class CaptureTests: XCTestCase {
     }
 
     @MainActor
+    func testExplicitNewDraftRefreshesSuggestionButResetDoesNot() async throws {
+        let model = Composer()
+        let original = try screenshot()
+        let fresh = try screenshot()
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in original }
+        try await waitFor { model.capture.suggestion?.id == original.id }
+        var requests = 0
+        model.didStartDraft = { [weak model] in
+            requests += 1
+            model?.capture.suggest(target: .current(1), permitted: { true }) { _ in fresh }
+        }
+        await model.newDraft()
+        try await waitFor { model.capture.suggestion?.id == fresh.id }
+        XCTAssertTrue(model.draft.files.isEmpty)
+        model.reset()
+        XCTAssertNil(model.capture.suggestion)
+        XCTAssertEqual(requests, 1)
+    }
+
+    @MainActor
+    func testSeparateCapturePreservesPendingScreenshotUntilExplicitChoice() async throws {
+        let model = Composer()
+        model.port = "57704"
+        let suggested = try screenshot()
+        let selected = try screenshot()
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in suggested }
+        try await waitFor { model.capture.suggestion != nil }
+
+        model.capture.perform(model: model) { [selected] }
+        model.capture.cancel()
+        try await waitFor { !model.capture.active }
+        XCTAssertTrue(model.draft.files.isEmpty)
+        XCTAssertEqual(model.capture.suggestion?.id, suggested.id)
+
+        model.capture.perform(model: model) { [selected] }
+        try await waitFor { !model.capture.active }
+        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+        XCTAssertEqual(model.sendChecks?.pendingScreenshot, true)
+        XCTAssertEqual(model.draft.files.map(\.id), [selected.id])
+        model.sendChecks = nil
+        model.capture.addSuggestion(to: model)
+        XCTAssertEqual(model.draft.files.map(\.id), [selected.id, suggested.id])
+    }
+
+    @MainActor
     func testPendingScreenshotCombinesChecksAndSendAnywayOmitsIt() async throws {
         let model = Composer()
         model.port = "57704"

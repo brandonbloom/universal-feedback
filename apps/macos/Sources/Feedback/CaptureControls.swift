@@ -59,7 +59,7 @@ final class CaptureSession {
 
     func perform(model: Composer, operation: @escaping @MainActor () async throws -> [Evidence]) {
         guard !active, !model.busy, model.report == nil else { return }
-        dismissSuggestion()
+        // A separate capture does not resolve the pending screenshot choice.
         model.status = ""
         active = true
         work = Task {
@@ -86,9 +86,11 @@ final class CaptureSession {
 
     func stop() { stopRequested = true }
 
-    func cancel() {
+    func cancel() { work?.cancel() }
+
+    func reset() {
         dismissSuggestion()
-        work?.cancel()
+        cancel()
     }
 }
 

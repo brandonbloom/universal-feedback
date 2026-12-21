@@ -75,6 +75,11 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         }
         let capture = menu.addItem(withTitle: "Compose Feedback…", action: #selector(show), keyEquivalent: "")
         capture.target = self
+        model.didStartDraft = { [weak self] in
+            // A hidden composer gets its suggestion when presented instead.
+            guard let self, self.window.isVisible else { return }
+            self.model.capture.suggest(target: .currentDisplay())
+        }
         recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Universal Feedback", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -150,7 +155,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc private func cancelCapture() { model.capture.cancel() }
 
     func windowWillClose(_ notification: Notification) {
-        model.capture.cancel()
+        model.capture.reset()
         if !model.busy { Task { await model.flushDraft() } }
     }
 
@@ -168,7 +173,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) { model.capture.cancel() }
+    func applicationWillTerminate(_ notification: Notification) { model.capture.reset() }
 
     private func presentComposer() {
         if !window.isVisible, !model.hasDraft, !model.busy {
