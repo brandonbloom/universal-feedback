@@ -40,6 +40,16 @@ The first command runs local model tests and skips live delivery. The second req
 
 For a manual check, invoke from a sample app, leave its context unchecked and review a note alone. Reopen the composer, include the label, attach a synthetic text file and compare the preview with the saved bundle. Verify that New clears consent.
 
+## Markdown editor evaluation
+
+The composer edits plain text. For inline formatting, try [MarkdownKit](https://github.com/emdzej/MarkdownKit/tree/f9ba08545d57101846aaebaa473553198b4cb751) first. Its native editor displays Markdown as formatted text and reveals the markers on the active line. The draft can keep its Markdown source throughout editing, review, approval and delivery. Start with bold, italics, inline code and lists. Keep file attachments separate from the message.
+
+All 320 upstream tests passed on macOS at revision `f9ba085`. One integration risk remains. The [drop handler](https://github.com/emdzej/MarkdownKit/blob/f9ba08545d57101846aaebaa473553198b4cb751/Sources/MarkdownEngineCore/TextView/NativeTextView/NativeTextView%2BFileDrop.swift) passes file URLs to an asynchronous task. A screenshot can disappear before that task opens it. Preserve the composer's synchronous file opening and test with a file removed immediately after the drop. Returning no Markdown from the handler prevents a second copy of the filename in the message.
+
+We also tested [ProseMirror's Markdown package](https://github.com/ProseMirror/prosemirror-markdown) 1.14.3 in Node and a disposable browser. Bold and undo worked in the browser. Its default round trip converted a single newline to a space and changed list markers. Rendering an image link attempted a network request, which the test blocked. A web editor would need offline resource controls and an exact source review after conversion.
+
+Before adopting an editor, verify keyboard navigation, VoiceOver, input methods, paste and undo. Test a multiline log and a remote image URL with networking blocked. Confirm that opening and closing review preserves the message byte for byte and that the approval digest covers exactly the text sent. No editor dependency has been added.
+
 ## Remaining design checks
 
 - Offer a user-selected window capture and bounded diagnostics with source and time range.
