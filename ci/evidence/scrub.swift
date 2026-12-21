@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 import Vision
+import CoreML
 
 private func withhold() -> Never { exit(1) }
 
@@ -84,6 +85,16 @@ private func inspect(_ image: CGImage, masking context: CGContext) throws {
     text.minimumTextHeight = 0.001
     let codes = VNDetectBarcodesRequest()
     let faces = VNDetectFaceRectanglesRequest()
+    // Hosted macOS runners lack a hardware GPU and Neural Engine.
+    if #available(macOS 14, *), ProcessInfo.processInfo.environment["UFB_TEST_CPU"] == "1" {
+        for request in [text, codes, faces] as [VNRequest] {
+            for (stage, devices) in try request.supportedComputeStageDevices {
+                for case .cpu(let cpu) in devices {
+                    request.setComputeDevice(.cpu(cpu), for: stage)
+                }
+            }
+        }
+    }
     try VNImageRequestHandler(cgImage: image).perform([text, codes, faces])
     guard let lines = text.results, !lines.isEmpty, let symbols = codes.results, let portraits = faces.results
     else { withhold() }

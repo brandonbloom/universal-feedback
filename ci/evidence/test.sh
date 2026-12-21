@@ -6,7 +6,7 @@ trap 'rm -rf "$work"' EXIT
 swiftc -O ci/evidence/scrub.swift -o "$work/scrub"
 swiftc ci/evidence/fixture.swift -o "$work/fixture"
 
-scrub() { env -i PATH=/usr/bin:/bin "$work/scrub"; }
+scrub() { env -i PATH=/usr/bin:/bin UFB_TEST_CPU="${UFB_TEST_CPU:-0}" "$work/scrub"; }
 reject() {
     if scrub >"$work/result"; then
         echo "Unexpected success for $1" >&2
@@ -16,7 +16,10 @@ reject() {
 }
 
 for format in png jpeg; do
-    "$work/fixture" "$format" | scrub | "$work/fixture" check
+    echo "Checking $format masking"
+    "$work/fixture" "$format" >"$work/input"
+    scrub <"$work/input" >"$work/result"
+    "$work/fixture" check <"$work/result"
 done
 for mode in blank key; do
     "$work/fixture" "$mode" | reject "$mode"
