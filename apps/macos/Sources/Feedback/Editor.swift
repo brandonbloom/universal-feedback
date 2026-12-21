@@ -90,6 +90,15 @@ final class Composer: ObservableObject {
         }
     }
 
+    func sendReviewed(_ report: Report, to url: URL, transport: any Transport = LocalTransport(),
+                      dismiss: () -> Void) async {
+        guard !busy, !sent, self.report?.manifest.id == report.manifest.id else { return }
+        await send(report, to: url, transport: transport)
+        guard sent else { return }
+        dismiss()
+        reset()
+    }
+
     func send(_ report: Report, to url: URL, transport: any Transport = LocalTransport()) async {
         guard !busy, !sent else { return }
         busy = true
@@ -117,6 +126,7 @@ final class Composer: ObservableObject {
 
 struct Editor: View {
     @ObservedObject var model: Composer
+    let dismiss: () -> Void
     @State private var discard = false
 
     var body: some View {
@@ -150,7 +160,7 @@ struct Editor: View {
                     Spacer()
                     Button(model.approvesMessage ? "Send & Approve" : (model.destination == nil ? "Send" : "Retry")) {
                         if let url = LocalTransport.endpoint(port: model.port) {
-                            Task { await model.send(report, to: url) }
+                            Task { await model.sendReviewed(report, to: url, dismiss: dismiss) }
                         }
                     }.disabled(model.sent || LocalTransport.endpoint(port: model.port) == nil)
                 }
