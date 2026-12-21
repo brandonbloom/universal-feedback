@@ -3,6 +3,8 @@
 groups = {
     "Overview": {
         "start": "Introduction",
+        "changelog": "Changelog",
+        "roadmap": "Roadmap",
         "vision": "Design goals",
         "model": "Terms & model",
         "prior": "Prior art",
