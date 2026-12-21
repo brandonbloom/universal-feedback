@@ -96,6 +96,22 @@ test("Swift UUID case, declaration retries, isolation and service-only status", 
   assert.equal((await call(report)).status, 200);
 });
 
+test("report subjects survive legacy retries without changing the owner", async t => {
+  const { submit, db, call } = setup(t);
+  const draft = { ...message, subject: "Example subject", subjectSource: "generated" };
+  const receipt = await (await submit(draft)).json();
+  const row = db.prepare("SELECT manifest,subject FROM reports").get();
+  assert.equal(row.subject, sender.subject);
+  assert.equal(JSON.parse(row.manifest).subject, draft.subject);
+  const legacy = { ...message, title: draft.subject, titleSource: "generated" };
+  assert.deepEqual(await (await submit(legacy)).json(), receipt);
+  db.prepare("UPDATE reports SET manifest=?").run(JSON.stringify({ ...legacy, artifacts: [] }));
+  assert.deepEqual(await (await submit(draft)).json(), receipt);
+  assert.equal((await submit({ ...draft, subject: "changed" })).status, 409);
+  assert.match(await (await call("/tracker")).text(), /Example subject/);
+  assert.match(await (await call("/tracker/" + id)).text(), /Example subject/);
+});
+
 test("owner tracker and service lists enforce scope and paginate tied timestamps", async t => {
   const { submit, call, db } = setup(t);
   await submit({ ...message, title: "Unique example" });
@@ -127,6 +143,7 @@ test("invalid declarations never enter the relay", async t => {
   const { submit, call, pending } = setup(t);
   const m = declaration(Buffer.from("x"));
   for (const patch of [{ id: "bad" }, { artifacts: null }, { unknown: 2 }, { titleSource: "generated" },
+    { subjectSource: "generated" }, { subject: "one", title: "two" }, { subject: "two\nlines" },
     { reportingApp: "app" }, { title: "two\nlines" }, { message: " " }, { ufb: "old" },
     { artifacts: [...m.artifacts, ...m.artifacts] }, { artifacts: [{ ...m.artifacts[0], size: 33554433 }] }]) {
     assert.equal((await submit({ ...message, ...patch })).status, 422);

@@ -55,7 +55,7 @@ function metadata({ received, status, outstanding }) {
 
 export function tracker(items, next) {
   const rows = items.map(item => `<li><a href="/tracker/${encodeURIComponent(item.id)}">
-    <bdi>${escape(item.title || "Report " + item.id.slice(0, 8))}</bdi>${metadata(item)}</a></li>`);
+    <bdi>${escape(item.report_subject || "Report " + item.id.slice(0, 8))}</bdi>${metadata(item)}</a></li>`);
   return page("My feedback", `<h1>My feedback</h1>
     <p>Reports appear here when all files have arrived. Authorized agents can read your reports and download attachments.</p>
     ${rows.length ? `<ul>${rows.join("")}</ul>` : "<p>No completed reports here.</p>"}
@@ -84,7 +84,7 @@ export function detail({ id, received, status, manifest, revision, requests = []
     <a href="/ufb/submissions/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(file.id)}" download>
     Download <bdi>${escape(file.name)}</bdi>
     <span class="meta">${escape(file.mediaType)} · ${escape(file.size)} bytes</span></a></li>`);
-  return page("Report", `<h1><bdi>${escape(manifest.title || "Feedback report")}</bdi></h1>
+  return page("Report", `<h1><bdi>${escape(manifest.subject || manifest.title || "Feedback report")}</bdi></h1>
     ${metadata({ received, status, outstanding })}
     ${requests.length ? `<h2>Questions and replies</h2>
     <p>Authorized agents can read your replies. Leave out passwords and private details.</p>

@@ -59,21 +59,31 @@ function parse(bytes) {
     requireValue(typeof value === "string" && value.trim() && !/[\ud800-\udfff]/u.test(value) &&
       [...value].length <= limit);
   }
-  m = record(m, ["ufb", "id", "message", "title", "titleSource", "reportingApp", "reportingAppVersion",
-    "app", "component", "traceId", "artifacts"]);
+  const fields = ["ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion",
+    "app", "component", "traceId", "artifacts"];
+  m = record(m, fields);
+  // The manifest subject is report text. The database subject is the authenticated owner.
+  if (m.title !== undefined || m.titleSource !== undefined) {
+    requireValue(m.subject === undefined && m.subjectSource === undefined);
+    m.subject = m.title;
+    m.subjectSource = m.titleSource;
+    delete m.title;
+    delete m.titleSource;
+    m = Object.fromEntries(fields.filter(k => m[k] !== undefined).map(k => [k, m[k]]));
+  }
   requireValue(m.ufb === version);
   m.id = identifier(m.id);
   if (m.artifacts === undefined) m.artifacts = [];
   requireValue(Array.isArray(m.artifacts) && m.artifacts.length <= 16);
   if (!m.artifacts.length || m.message !== undefined) text(m.message, 16384);
-  for (const field of ["title", "reportingApp", "reportingAppVersion"]) {
+  for (const field of ["subject", "reportingApp", "reportingAppVersion"]) {
     if (m[field] !== undefined) {
       text(m[field], 120);
       requireValue(!/[\r\n]/.test(m[field]));
     }
   }
   requireValue(!!m.reportingApp === !!m.reportingAppVersion);
-  if (m.titleSource !== undefined) requireValue(m.title && m.titleSource === "generated");
+  if (m.subjectSource !== undefined) requireValue(m.subject && m.subjectSource === "generated");
   if (m.traceId !== undefined) requireValue(typeof m.traceId === "string" && /^[a-f0-9]{32}$/.test(m.traceId));
   for (const field of ["app", "component"]) if (m[field] !== undefined) text(m[field], 128);
 
@@ -112,7 +122,8 @@ async function submit(request, db, subject) {
   if (result.meta.changes) return json({ id: m.id, received });
   const existing = await db.prepare("SELECT received,manifest FROM reports WHERE id=? AND subject=?")
     .bind(m.id, subject).first();
-  requireValue(existing?.manifest === manifest, 409);
+  requireValue(existing && (existing.manifest === manifest ||
+    JSON.stringify(parse(new TextEncoder().encode(existing.manifest))) === manifest), 409);
   return json({ id: m.id, received: existing.received });
 }
 
@@ -225,7 +236,7 @@ async function history(db, subject, before) {
       .bind(subject, identifier(before)).first();
     requireValue(cursor, 404);
   }
-  const { results } = await db.prepare(`SELECT id,received,status,outstanding,json_extract(manifest,'$.title') AS title
+  const { results } = await db.prepare(`SELECT id,received,status,outstanding,coalesce(json_extract(manifest,'$.subject'),json_extract(manifest,'$.title')) AS report_subject
     FROM reports WHERE subject=? AND ready=1 AND (received,storage_id) < (?,?)
     ORDER BY received DESC,storage_id DESC LIMIT 51`).bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "").all();
   const { items, next } = page(results, "id");
