@@ -26,6 +26,14 @@ bin/ufb send example.ufb
 bin/ufb history
 ```
 
+## Search the documentation
+
+Choose **Search** in the header or press Command-K or Ctrl-K. Use the arrow keys to browse matches, Enter to follow a link and Escape to close search. Queries stay in the browser.
+
+`make site` runs the pinned Pagefind CLI from the Python environment. It indexes the article on each page listed in `site_sections.py`, including the registry. Navigation, the duplicate handbook, app screens and report data stay out of the index. The Pages build loads Pagefind from the project directory when you type. The local Go and Python servers restrict WebAssembly, so their development builds search a plain text copy of the same articles.
+
+Run `python site/test_search.py` after `make site` to test local search. To check the published layout without deploying, run `UFB_STATIC_SITE=1 make site` followed by the same test. It intercepts browser requests and serves local files under `/universal-feedback/`. Rebuild with `make site` before resuming local development.
+
 ## Test Studio and the web composer
 
 In an activated shell, run the relevant checks. Use `CHROMIUM` to select a local browser executable if needed.

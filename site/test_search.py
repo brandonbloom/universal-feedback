@@ -1,0 +1,68 @@
+"""Exercise the built site at both its GitHub Pages path and local root."""
+
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+dist = Path("dist").resolve()
+origin = "https://example.invalid"
+static = "<body data-static>" in (dist / "start.html").read_text()
+base = "/universal-feedback/" if static else "/"
+requests = []
+
+
+def serve(route):
+    url = urlparse(route.request.url)
+    requests.append(route.request.url)
+    if not url.path.startswith(base) or url.netloc != "example.invalid":
+        route.abort()
+        return
+    file = (dist / url.path.removeprefix(base)).resolve()
+    if not file.is_relative_to(dist) or not file.is_file():
+        route.abort()
+        return
+    headers = {} if static else {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'"}
+    route.fulfill(path=file, headers=headers)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    page = browser.new_page(has_touch=True)
+    page.set_default_timeout(4200)
+    page.route("**/*", serve)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(origin + base + "start.html")
+    trigger = page.get_by_role("button", name="Search docs")
+    trigger.wait_for()
+    for width in (1280, 941, 831, 721, 621, 481, 431, 416, 390, 371, 320):
+        page.set_viewport_size({"width": width, "height": 760})
+        assert page.locator("header").bounding_box()["height"] < 80, width
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    assert not any("/pagefind/" in url for url in requests)
+    trigger.tap()
+    field = page.get_by_role("searchbox", name="Search documentation")
+    expect(field).to_be_focused()
+    field.fill("zxycantbefound")
+    expect(page.locator("#search-status")).to_contain_text("No matches")
+    field.fill("annotations")
+    matches = page.locator("#search-results a")
+    expect(matches.first).to_be_visible()
+    assert all(link.startswith(origin + base) for link in matches.evaluate_all("els => els.map(e => e.href)"))
+    matches.filter(has_text="Annotations").first.tap()
+    page.wait_for_url(origin + base + "annotations.html")
+    page.set_viewport_size({"width": 1200, "height": 800})
+    page.keyboard.press("Control+k")
+    expect(field).to_have_value("")
+    field.fill("privacy")
+    expect(matches.first).to_be_visible()
+    page.keyboard.press("ArrowDown")
+    expect(matches.first).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(field).to_be_hidden()
+    assert all(url.startswith(origin + base) and "zxycantbefound" not in url for url in requests)
+    assert any("/pagefind/" in url for url in requests) == static
+    assert not errors, errors
+    browser.close()
