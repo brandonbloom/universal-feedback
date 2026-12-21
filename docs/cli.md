@@ -19,6 +19,27 @@ Use `-app "Task Board"` for the product under discussion. To identify the softwa
 
 Put flags before the output path. Use `-subject` for an optional [single-line label](bundle.html#subjects) of up to 120 Unicode scalar values. The CLI treats this as a typed subject. Keep private text out of shell history. Use `-message -` to read standard input. For a report without diagnostics, run `bin/ufb pack -message "Playback paused" note.ufb`. A file alone also works. Ordinary files after the output path retain their base names. Choose a new output name each time.
 
+<h2 id="markdown">Pack a Markdown report</h2>
+
+Start with [a single Markdown file](bundle.html#markdown). Inspect or verify it directly. Pack it before sending to a client that expects a ZIP.
+
+```sh
+bin/ufb inspect examples/feedback.md
+bin/ufb verify examples/feedback.md
+bin/ufb pack --markdown examples/feedback.md task-order.ufb
+```
+
+To attach a screenshot, add `![Task order](order.png)` to the body of your own `feedback.md`. Map the link to a file you’ve reviewed. The link and file names can differ.
+
+```sh
+bin/ufb pack --markdown feedback.md --resource order.png=redacted.png with-image.ufb
+bin/ufb inspect with-image.ufb
+```
+
+Repeat `--resource` for each selected destination. Use simple inline links or images with relative paths containing letters A–Z or a–z, digits, dots, underscores, hyphens and forward slashes. Avoid parent paths, nested labels, escapes and link titles. To replace a remote reference with a reviewed local copy, use `--resource https://example.org/order.png=redacted.png`. Use a simple HTTPS URL without credentials, query or fragment. An unmatched mapping fails. Unselected links stay in the message. The packer never downloads content.
+
+Start with a standalone note without an inventory. Put report fields in the front matter and supply files only through mappings. Packing unchanged text preserves the ID. Adding resources creates a new ID, so retry with the saved archive.
+
 ## Preview optional diagnostics
 
 `collect` prints JSON locally. With no flags it previews `-system`. With flags it shows only the requested fields. For example, compare `bin/ufb collect -cpu` with `bin/ufb collect -system -cpu -runtime`.

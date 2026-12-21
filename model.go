@@ -21,6 +21,9 @@ const (
 	ChunkSize   = 1 << 20
 	MaxBytes    = 128 * ChunkSize
 	MaxManifest = 128 << 10
+	MaxMessage  = 16_384
+	// MaxMarkdown budgets two CRLF fences, front matter and a UTF-8 message.
+	MaxMarkdown = 10 + MaxManifest + utf8.UTFMax*MaxMessage
 	MaxFiles    = 16
 )
 
@@ -99,7 +102,7 @@ func (m Manifest) Validate() error {
 	if m.Version != Version || m.ID == uuid.Nil || len(m.Artifacts) > MaxFiles {
 		return errors.New("invalid draft, ID or file count")
 	}
-	if (m.Message != "" || len(m.Artifacts) == 0) && !valid(m.Message, 16384) {
+	if (m.Message != "" || len(m.Artifacts) == 0) && !valid(m.Message, MaxMessage) {
 		return errors.New("expected a message or evidence")
 	}
 	if m.Subject != "" && !validLine(m.Subject) {

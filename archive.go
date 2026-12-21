@@ -103,6 +103,10 @@ func EncodeManifest(m Manifest) ([]byte, error) {
 }
 
 func parseYAML(data []byte) (Manifest, error) {
+	return parseYAMLWithBody(data, nil)
+}
+
+func parseYAMLWithBody(data []byte, body *string) (Manifest, error) {
 	if len(data) > MaxManifest || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 		return Manifest{}, errors.New("invalid YAML encoding or size")
 	}
@@ -167,6 +171,17 @@ func parseYAML(data []byte) (Manifest, error) {
 	var obj map[string]any
 	if err := doc.Decode(&obj); err != nil {
 		return Manifest{}, err
+	}
+	if body != nil {
+		if obj == nil {
+			return Manifest{}, errors.New("expected YAML front matter mapping")
+		}
+		if _, exists := obj["message"]; exists {
+			return Manifest{}, errors.New("message belongs in the Markdown body")
+		}
+		if *body != "" {
+			obj["message"] = *body
+		}
 	}
 	raw, err := json.Marshal(obj)
 	if err != nil {

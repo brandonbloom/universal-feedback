@@ -27,7 +27,7 @@ make serve
 
 Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save bundle or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
 
-The default Go receiver stores reports in inbox.db. To run the Python prototype instead, use `python -m ufb serve` with its own feedback.db. Never point both receivers at the same database. All SDKs export ZIP bundles with a shallow `feedback.yaml`. The Go CLI also reads unpacked directories. HTTP uses JSON. Legacy JSON archives require conversion.
+The default Go receiver stores reports in inbox.db. To run the Python prototype instead, use `python -m ufb serve` with its own feedback.db. Never point both receivers at the same database. It also accepts [standalone Markdown](examples/feedback.md) and packs selected links with `--resource`. All SDKs export ZIP bundles with a shallow `feedback.yaml`. The Go CLI also reads unpacked directories. HTTP uses JSON. Legacy JSON archives require conversion.
 
 ## SDK documentation
 
