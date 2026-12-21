@@ -11,13 +11,33 @@ import { present } from "./web/embed.js";
 
 feedbackButton.onclick = () => present({
   app: "Reader",
+  component: "Player",
+  reportingApp: "Reader",
+  reportingAppVersion: "1.2.0",
   message: "Playback paused",
   title: "Playback paused after enabling captions",
   titleSource: "generated"
 });
 ```
 
+Set the app and component to identify what the report concerns. Set the reporting app and version together to identify the software preparing the report. Reporters can omit either group independently.
+
 The composer shows the destination, title, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `titleSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the title. The SDK does not generate titles. Titles are optional, single-line and limited to 120 Unicode scalar values. Include a note, attachment or annotation as well.
+
+<h2 id="visual-feedback">Visual feedback</h2>
+
+Enable page comments on an individual composer. Use `visualFeedback: true` for element and area comments. To add the optional design tools, use the following configuration.
+
+```javascript
+await present({
+  visualFeedback: { design: true },
+  exportOnly: true
+});
+```
+
+The editor opens when the reporter chooses **Annotate page**. The design tools preview wording, color and spacing locally. Reporters can review the proposed values and remove a suggestion before sending. Opening the editor does not grant screen capture access.
+
+Comments travel in [annotations.json](annotations.html#page-annotations). Saving a bundle preserves the annotations profile. Simple HTTP forms carry the JSON as an ordinary file. Use a resumable destination to preserve the profile on upload.
 
 ## Suggest selected text
 
@@ -100,7 +120,7 @@ Choose **Record screen** and pick a tab, window or display offered by the browse
 
 In the draft, clear **Include app details** to omit the app and component names, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.
 
-To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed title, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
+After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed title, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
 For a custom UI, scrub the editable input before hashing. Render previews as text and keep them local.
 

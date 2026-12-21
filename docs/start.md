@@ -10,6 +10,8 @@ You can also ask your agent to draft a note from your conversation. With the [MC
 
 Choose **Feedback** in the header. On narrow screens, look for the speech bubble. Write a note and check the page name and reporting app shown in the draft. You can uncheck either. **Save bundle** downloads a copy without contacting a collector.
 
+Choose **Annotate page** to comment on an element or drag a box around an area. Try a different heading, color or spacing and preview the result. Choose **Done** to return to your draft. You can edit or remove comments before you send. [Page annotations](annotations.html#page-annotations) work without a screenshot.
+
 To point out a passage, select it before opening **Feedback**. Check the suggested text and choose **Include** to attach it as `selection.txt` or **Exclude** to leave it out. You can change your mind while editing. If you leave it undecided or mention an attachment you forgot to add, **Send checks** opens before sending or saving a bundle. Choose **Cancel** to edit or **Continue** to proceed without the missing items.
 
 You can attach a file or choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.

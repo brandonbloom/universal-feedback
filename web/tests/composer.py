@@ -64,7 +64,10 @@ with sync_playwright() as playwright:
     page.locator("input[type=file]").set_input_files(
         {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
     )
+    privacy = page.locator("#privacy summary")
     identifier = page.get_by_label("Identifier to remove")
+    expect(identifier).to_be_hidden()
+    privacy.click()
     identifier.fill("canary")
     page.get_by_text("Preview scrub").click()
     page.get_by_text("Remove binary files", exact=False).wait_for()
@@ -139,6 +142,7 @@ with sync_playwright() as playwright:
           selectedText: "", message: "Check the docs",
           delivery: {
             url: "https://example.invalid/ufb/form",
+            organization: "Company <b>display only</b>", name: "Support",
             notice: "Draft-only notice",
             async send() { if (++attempts === 1) throw Error("Delivery failed"); },
           },
@@ -146,6 +150,9 @@ with sync_playwright() as playwright:
     }""")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator("output")).to_have_text("Delivery failed")
+    expect(page.locator("#where")).to_contain_text("Company <b>display only</b> · Support")
+    expect(page.locator("#where b")).to_have_count(0)
+    expect(page.locator("#where")).to_contain_text("https://example.invalid/ufb/form")
     expect(page.locator("#where")).to_contain_text("Draft-only notice")
     page.get_by_role("button", name="Retry delivery").click()
     expect(success.get_by_role("heading", name="Feedback sent")).to_be_visible()
@@ -251,10 +258,70 @@ with sync_playwright() as playwright:
     page.locator("#exclude-all").click()
     assert not save()[0]["artifacts"]
     page.locator("#include").click()
+    privacy.click()
     identifier.fill("secret")
     page.locator("#scrub").click()
     page.locator("#apply").click()
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.locator("#items pre")).to_have_text("<[removed]> 🪐")
+    page.locator("#close").click()
+
+    # Entering the editor temporarily releases modal focus. A host that
+    # observes dismissal must see only the final close, even after retries.
+    page.evaluate("""async () => {
+        const { present } = await import("./embed.js");
+        window.closes = 0;
+        window.deliveries = [];
+        const dialog = await present({
+            selectedText: "", visualFeedback: {design: true},
+            app: "List", component: "Search", reportingApp: "List", reportingAppVersion: "1.2.0",
+            delivery: {url: location.origin, async send(report) {
+                deliveries.push([report.id, await report.files[0].file.text()]);
+                if (deliveries.length === 1) throw Error("Receipt lost");
+            }},
+        });
+        dialog.addEventListener("close", () => closes++, {once: true});
+    }""")
+    expect(privacy).to_be_hidden()
+    expect(page.locator("#reporting-app")).to_have_text("List 1.2.0")
+    expect(page.locator("#app-details")).to_have_text("List / Search")
+    context.uncheck()
+    editor = page.locator("ufb-visual-feedback")
+    annotate = page.locator("#annotate")
+    annotate.click()
+    editor.locator("#surface").click(position={"x": 20, "y": 20})
+    editor.locator("#note").fill("Make this <b>bigger</b>")
+    editor.locator("#save").click()
+    editor.locator("#done").click()
+    expect(annotate).to_be_focused()
+    expect(page.locator("#annotations li")).to_contain_text("Make this <b>bigger</b>")
+    expect(page.locator("#annotations b")).to_have_count(0)
+    original, _ = save()
+    assert "app" not in original and original["reportingApp"] == "List"
+    assert original["reportingAppVersion"] == "1.2.0"
+    assert original["artifacts"][0]["profile"] == "annotations"
+    annotate.click()
+    editor.locator("#cancel").click()
+    assert save()[0] == original
+    annotate.click()
+    editor.locator("#list button").click()
+    editor.locator("#note").fill("Make this larger")
+    editor.locator("#save").click()
+    editor.locator("#done").click()
+    expect(page.locator("#annotations li")).to_contain_text("Make this larger")
+    updated, _ = save()
+    assert updated["id"] != original["id"]
+    assert page.evaluate("closes") == 0
+    page.locator("#send").click()
+    page.locator("#retry").click()
+    expect(success).to_be_visible()
+    first, second = page.evaluate("deliveries")
+    assert first == second and first[0] == updated["id"]
+    comment, = json.loads(first[1])["comments"]
+    assert comment["comment"] == "Make this larger"
+    assert set(comment) == {"id", "comment", "page"}
+    assert set(comment["page"]) == {"viewport", "selector"}
+    page.locator("#close").click()
+    page.wait_for_function("closes === 1")
     assert not errors, errors
     browser.close()

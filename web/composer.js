@@ -1,5 +1,5 @@
 import { recipientNotices } from "./send-checks.js";
-import { Client, ReportBuilder, validateTitle, confirmEvidence } from "./client.js";
+import { Client, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
 import { screenshot, screenRecording } from "./collect.js";
 
@@ -10,6 +10,7 @@ export function openComposer({
   reportingAppVersion,
   delivery,
   extensionBridge,
+  visualFeedback = false,
   client = new Client(),
   exportOnly = false,
   collectors = [],
@@ -20,44 +21,110 @@ export function openComposer({
   titleSource,
   onSent,
 } = {}) {
-  validateTitle({ title, titleSource });
+  validateReportMetadata({ title, titleSource, reportingApp, reportingAppVersion });
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
-  *{box-sizing:border-box}dialog{font:15px/1.45 system-ui;color:#20203b;width:min(490px,96vw);border:1px solid #dad8eb;border-radius:22px;padding:26px;box-shadow:0 20px 90px #18183035}
-  dialog::backdrop{background:#1b18385c;backdrop-filter:blur(3px)}
-  h2{margin:0 0 18px;font-size:23px;letter-spacing:-.7px}textarea,#title{font:inherit;width:100%;padding:14px;border:1px solid #cbc9db;border-radius:12px;resize:vertical}
-  button,.file{font:600 14px system-ui;cursor:pointer;padding:10px 14px;color:#42397d;background:#f0effa;border:0;border-radius:9px;display:inline-block}
-  button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.65} .send{background:#5742d1;color:white}
-  [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}small{display:block;margin-top:8px;color:#595673}#title{padding:9px 14px;margin-top:5px}
-  #app-details,#reporting-app{margin:2px 0 0 24px}
-  #suggestions{margin-top:14px;border:1px solid #dad8eb;border-radius:12px;padding:12px}
-  #suggestions .line{margin-top:0}#suggestions .plain{font-size:13px;padding:6px 0}
-  #suggestions pre{background:#f7f6fc;padding:8px;margin:6px 0 10px}
-  [aria-pressed=true]{color:white;background:#5742d1}
-  img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
-  .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
-  fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
+  :host{all:initial}
+  *{box-sizing:border-box}
+  dialog{
+    --ink:#202033;--muted:#65647a;--paper:white;--soft:#f5f5fa;--edge:#dfdfe9;--brand:#5437d6;--tint:#efecff;
+    font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--paper);
+    width:min(560px,96vw);max-width:96vw;max-height:94dvh;border:1px solid var(--edge);
+    border-radius:20px;padding:24px;box-shadow:0 18px 80px #15132c40;overflow-wrap:anywhere;overscroll-behavior:contain
+  }
+  dialog::backdrop{background:#17143152;backdrop-filter:blur(4px)}
+  @media(prefers-color-scheme:dark){
+    dialog{color-scheme:dark;--ink:#f3f2ff;--muted:#bcbbcc;--paper:#1e1d29;--soft:#292837;--edge:#444354;--brand:#beb2ff;--tint:#373053}
+  }
+  [hidden]{display:none!important}
+  :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+  h2{margin:0;font-size:23px;line-height:1.2;letter-spacing:-.6px}
+  button,summary{font:600 14px system-ui;cursor:pointer;color:var(--brand)}
+  button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px;background:var(--tint);border:0;border-radius:9px;min-height:38px}
+  button:hover:not(:disabled),summary:hover{filter:brightness(.9)}
+  button:disabled{opacity:.6;cursor:default}
+  .plain{background:none;color:var(--muted);padding-inline:6px}
+  .send,[aria-pressed=true]{background:#593ddb;color:white}
+  .send{min-width:100px;padding-inline:20px;min-height:42px}
+  .line,header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  header,footer,.end{justify-content:space-between}
+  .line{margin-top:12px}
+  header{margin-bottom:14px}
+  #where{margin:0 0 18px;padding:12px 14px;background:var(--soft);border-radius:12px;font-size:14px}
+  #where strong,#where bdi{display:block}
+  #where bdi{color:var(--muted);font-size:13px;unicode-bidi:isolate}
+  #where strong bdi{display:inline;color:inherit;font-size:inherit}
+  small{display:block;margin-top:6px;color:var(--muted);font-size:13px}
+  fieldset{margin:0;border:none;padding:0;min-width:0}
+  input,textarea{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;accent-color:#593ddb}
+  input::placeholder,textarea::placeholder{color:var(--muted)}
+  input[type=checkbox]{width:17px;height:17px;margin:0;flex:none}
+  #message-box{border:1px solid var(--edge);border-radius:12px}
+  #message-box:focus-within{border-color:var(--brand);box-shadow:0 0 0 2px var(--tint)}
+  textarea{width:100%;display:block;resize:vertical;border:0;outline:none!important;padding:14px;min-height:90px}
+  #tools{border-top:1px solid var(--edge);margin:0;padding:5px;gap:2px}
+  #tools button,#extra button{background:transparent;padding:7px 9px;font-size:13px}
+  #tools button:hover,#extra button:hover{background:var(--tint)}
+  #extra{display:contents}
+  label[for=title]{font-weight:600;font-size:14px;margin:16px 0 6px}
+  #generated{font-size:12px;color:var(--brand)}
+  #title{width:100%}
+  #annotations ol{padding-left:24px}#annotations li{margin:.8em 0}
+  #annotations p{white-space:pre-wrap;margin:0}#annotations small{margin:4px 0}
+  #suggestions{margin-top:16px;border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:14px}
+  #suggestions .line{margin-top:0}#suggestions .plain{font-size:13px;padding:6px 0;min-height:28px;color:var(--brand)}
+  #suggestions pre{font:inherit;background:var(--soft);padding:10px;border-radius:6px;margin:6px 0 10px}
+  #suggestions span{margin-left:auto;color:var(--muted);font-size:13px}
+  #items{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:14px;font-size:14px}
+  #items:empty{display:none}
+  #items label{cursor:pointer;display:flex;align-items:center;gap:9px}
+  #items small{margin:0 0 0 auto;text-align:right;min-width:0}
+  #items .line{margin-top:0;justify-content:space-between}
+  #privacy{margin-top:14px}
+  #privacy summary{font-size:14px;padding:7px 0;color:var(--muted)}
+  #privacy .line{margin-top:4px}
+  #identifier{flex:1 1 155px}
+  img,video{display:block;max-width:100%;max-height:190px;border-radius:10px}
+  pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px}
+  footer{margin-top:16px;border-top:1px solid var(--edge);padding-top:14px}
+  #export{margin-right:auto}
+  output{display:block;color:var(--ink);font-size:14px}
+  output:not(:empty){margin-top:12px}
   .sent{width:min(344px,94vw);text-align:center;padding:30px 26px 26px}
+  .sent header{display:block;margin:0}
   .sent h2{margin:12px 0 22px}
-  .sent .line{justify-content:center;margin:0}
   .sent #close{min-height:44px;min-width:130px;padding:10px 24px}
-  .sent #close:focus-visible{outline:2px solid #5742d1;outline-offset:3px}
   .sent output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #success-icon{display:none}
-  .sent #success-icon{display:block;margin:auto;background:#f0edff;color:#5742d1;border-radius:50%;padding:11px}
+  .sent #success-icon{display:block;margin:auto;background:var(--tint);color:var(--brand);border-radius:50%;padding:11px}
+  @media(max-width:520px){
+    dialog{padding:16px;border-radius:16px}
+    textarea,#title,#identifier{font-size:16px}
+    #items label{flex-wrap:wrap}
+    #items small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left}
+    button,#suggestions .plain{min-height:42px}
+  }
   </style><dialog aria-label="Send feedback">
   <svg id="success-icon" aria-hidden="true" width="50" height="50" viewBox="0 0 24 24" fill="none">
     <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
-  <h2>Send feedback</h2>
-  <p id="where"></p><form><fieldset><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
-  <label class="line" for="title">Title (optional) <span id="generated">· Generated</span></label>
-  <input id="title" autocomplete="off" placeholder="Summarize the issue">
-  <div class="line"><button type="button" id="pick">+ Attach</button><input type="file" multiple hidden>
+  <header><h2>Send feedback</h2><button class="plain" id="close">Cancel</button></header>
+  <div id="where"></div><form><fieldset>
+  <div id="message-box"><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
+  <div class="line" id="tools"><button type="button" id="pick">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m20 11-8.5 8.5a6 6 0 0 1-8.5-8.5L12 2a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8L14 6"/></svg>Attach</button><input type="file" multiple hidden>
   <button type="button" id="capture">Screenshot</button>
   <button type="button" id="record">Record screen</button>
-  <button type="button" id="tab" hidden>Add tab screenshot</button></div>
+  <button type="button" id="tab" hidden>Add tab screenshot</button>
+  <button type="button" id="annotate" hidden>Annotate page</button>
+  <div id="extra"></div></div></div>
+  <label class="line" for="title">Title (optional) <span id="generated">· Generated</span></label>
+  <input id="title" autocomplete="off" placeholder="Summarize the issue">
+  <section id="annotations" aria-label="Page annotations" hidden>
+    <small>annotations.json · Check comments and page locations for private details. No automatic redaction.</small>
+    <ol></ol>
+  </section>
   <section id="suggestions" hidden aria-label="Suggestions">
     <div class="line end"><strong>Suggestions</strong><div class="line">
       <button type="button" class="plain" id="include-all">Include all</button>
@@ -69,17 +136,20 @@ export function openComposer({
     <button type="button" id="exclude" aria-pressed="false">Exclude</button>
     <span aria-live="polite">Undecided</span></div>
   </section>
-  <div id="items" class="line"></div><div id="extra" class="line"></div>
+  <div id="items"></div>
+  <details id="privacy" hidden><summary>Privacy controls</summary>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
   <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears app details and file sources. Text and JSON only, up to 4 MiB each.</small>
-  </fieldset><div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
-  <button class="send" id="send">Send</button></div></form>
+  </details></fieldset>
+  <footer><button type="button" id="export" class="plain">Save bundle</button>
+  <button class="send" id="send">Send</button>
+  <button type="button" id="retry" class="send" hidden>Retry delivery</button></footer></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
   <p>Applying drops app details and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
   <div class="line"><button id="discard">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
-  <output role="status"></output><div class="line end"><button class="plain" id="close">Cancel</button><button id="retry" hidden>Retry delivery</button></div>
+  <output role="status"></output>
   </dialog>`;
   const $ = (s) => root.querySelector(s),
     dialog = $("dialog"),
@@ -94,6 +164,7 @@ export function openComposer({
     $("#suggestions pre").textContent = selectedText;
     function choose(value) {
       included = value;
+      syncPrivacy();
       prepared = undefined;
       $("#include").setAttribute("aria-pressed", String(value));
       $("#exclude").setAttribute("aria-pressed", String(!value));
@@ -118,31 +189,129 @@ export function openComposer({
   heading.onkeydown = (event) => {
     if (event.key === "Enter" && !event.isComposing) event.preventDefault();
   };
+  function syncPrivacy() {
+    $("#privacy").hidden = !(heading.value || $("textarea").value || attachments().length || $("#identifier").value);
+  }
+  $("#identifier").oninput = syncPrivacy;
   heading.oninput = () => {
+    syncPrivacy();
     titleSource = undefined;
     $("#generated").hidden = true;
     prepared = undefined;
   };
   $("textarea").oninput = () => {
+    syncPrivacy();
     prepared = undefined;
   };
   const retry = $("#retry");
-  retry.style.display = "none";
   $("textarea").value = message;
-  $("#where").textContent =
-    "Destination: " + (delivery?.url || client.base) + " · Saving a bundle does not send it.";
-  if (delivery?.notice) $("#where").append(" " + delivery.notice);
+  const where = $("#where");
   if (exportOnly) {
     $("h2").textContent = "Create feedback";
     dialog.setAttribute("aria-label", "Create feedback");
-    $(".send").hidden = true;
-    $("#where").textContent = "Save a bundle to your device. Nothing is sent.";
+    $("#send").hidden = true;
+    $("#export").className = "send";
+    where.textContent = "Save a bundle to your device. Nothing is sent.";
+  } else {
+    const endpoint = new URL(delivery?.url || client.base, location.origin);
+    const recipient = document.createElement("strong");
+    recipient.append("Send to ");
+    const labels = [delivery?.organization, delivery?.name].filter(Boolean);
+    for (const [i, label] of labels.entries()) {
+      if (i) recipient.append(" · ");
+      const name = document.createElement("bdi");
+      name.textContent = label;
+      recipient.append(name);
+    }
+    const address = document.createElement("bdi");
+    address.dir = "ltr";
+    address.textContent = endpoint.origin + (endpoint.pathname === "/" ? "" : endpoint.pathname);
+    where.append(recipient);
+    (labels.length ? where : recipient).append(address);
+    if (delivery?.notice) {
+      const notice = document.createElement("small");
+      notice.textContent = delivery.notice;
+      where.append(notice);
+    }
   }
   function clear() {
     for (const url of previews) URL.revokeObjectURL(url);
     previews.clear();
   }
+  let annotations = [];
+  const annotate = $("#annotate");
+  annotate.hidden = !visualFeedback;
+  function renderAnnotations() {
+    annotate.textContent = annotations.length ? "Edit annotations" : "Annotate page";
+    $("#annotations").hidden = !annotations.length;
+    const list = $("#annotations ol");
+    list.replaceChildren();
+    annotations.forEach(({ comment, page }, index) => {
+      const item = document.createElement("li");
+      const note = document.createElement("p");
+      note.dir = "auto";
+      note.textContent = comment;
+      const target = document.createElement("small");
+      const point = page.viewport;
+      target.textContent = [
+        page.selector, page.frame, page.url, page.quote,
+        point && `Point (${point.x}, ${point.y}) in ${point.width} × ${point.height}`,
+      ].filter(Boolean).join(" · ");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", "Remove annotation " + (index + 1));
+      remove.onclick = () => {
+        annotations.splice(index, 1);
+        prepared = undefined;
+        renderAnnotations();
+        annotate.focus();
+      };
+      item.append(note, target, remove);
+      list.append(item);
+    });
+  }
+
+  annotate.onclick = async () => {
+    if (!visualFeedback || !dialog.open || busy || frozen || proposal) return;
+    generation++;
+    busy = true;
+    lockDraft();
+    status.textContent = "";
+    let suspended = false;
+    try {
+      const { editAnnotations } = await import("./visual-feedback.js");
+      if (!dialog.open) return;
+      // A modal makes the page inert. Consume this temporary close before
+      // the host can interpret it as dismissal of the draft.
+      await new Promise(resolve => {
+        dialog.addEventListener("close", event => {
+          event.stopImmediatePropagation();
+          resolve();
+        }, { capture: true, once: true });
+        dialog.close();
+      });
+      suspended = true;
+      const edited = await editAnnotations(annotations, { design: visualFeedback.design === true });
+      if (edited) {
+        annotations = edited;
+        prepared = undefined;
+        renderAnnotations();
+      }
+    } catch {
+      status.textContent = "Couldn’t open the page editor. Your draft is still here.";
+    } finally {
+      busy = false;
+      lockDraft();
+      if (host.isConnected && (dialog.open || suspended)) {
+        if (!dialog.open) dialog.showModal();
+        annotate.focus();
+      }
+    }
+  };
+
   function render() {
+    syncPrivacy();
     prepared = undefined;
     clear();
     const items = $("#items");
@@ -162,8 +331,9 @@ export function openComposer({
       details.id = id;
       details.textContent = value;
       check.setAttribute("aria-describedby", id);
-      label.append(check, " " + caption);
-      group.append(label, details);
+      check.setAttribute("aria-label", caption);
+      label.append(check, caption, details);
+      group.append(label);
       items.append(group);
     }
     if (app || component)
@@ -297,6 +467,10 @@ export function openComposer({
   };
   $("#scrub").onclick = async () => {
     if (busy || frozen || proposal) return;
+    if (annotations.length) {
+      status.textContent = "Remove page annotations before scrubbing. Their comments and locations aren’t scrubbed.";
+      return;
+    }
     generation++;
     busy = true;
     lockDraft();
@@ -355,6 +529,7 @@ export function openComposer({
   function ready() {
     if (busy || proposal) return false;
     if (identifier.value) {
+      $("#privacy").open = true;
       identifier.focus();
       status.textContent = "Preview the scrub or clear the identifier first.";
       return false;
@@ -368,9 +543,11 @@ export function openComposer({
     e.target.value = "";
   };
   $("#capture").onclick = async () => {
+    const pending = generation;
     dialog.style.visibility = "hidden";
     try {
-      add(await screenshot());
+      const item = await screenshot();
+      if (pending === generation) add(item);
     } catch {
       status.textContent = "Capture unavailable. Attach a screenshot instead.";
     } finally {
@@ -402,27 +579,37 @@ export function openComposer({
       titleSource,
     };
   }
-  const draft = async () =>
-    (prepared ??= await new ReportBuilder({
+  async function draft() {
+    if (prepared) return prepared;
+    const builder = new ReportBuilder({
       ...textFields(),
       app: includeApp ? app : undefined,
       component: includeApp ? component : undefined,
       reportingApp: includeReporter ? reportingApp : undefined,
       reportingAppVersion: includeReporter ? reportingAppVersion : undefined,
       files: attachments(),
-    }).prepare());
+    });
+    // Only the reviewed protocol fields leave the editor. Never include
+    // local marker state or references to page nodes.
+    for (const { comment, page } of annotations) builder.annotate({ comment, page });
+    prepared = await builder.prepare();
+    return prepared;
+  }
   const checkEvidence = (sending = false) => {
     let notices = [];
+    const types = attachments().map(({ file }) => file.type);
+    if (annotations.length) types.push("application/json");
+    const message = [$("textarea").value, ...annotations.map(entry => entry.comment)].join("\n");
     if (sending) {
       const url = new URL(delivery?.url || client.base, location.origin);
       const docsCollector = url.href === "http://127.0.0.1:57704/ufb/form";
       if (url.origin !== location.origin && !docsCollector)
         notices = recipientNotices({
-          recipient: url.origin, ...textFields(), files: attachments().length,
+          recipient: url.origin, ...textFields(), message, files: types.length,
           metadata: includeApp || includeReporter,
         });
     }
-    return confirmEvidence($("textarea").value, attachments().map(({ file }) => file.type),
+    return confirmEvidence(message, types,
       root, selection && included === undefined ? ["Selected text"] : [], sendChecks, [], notices);
   };
   $("#export").onclick = async () => {
@@ -468,8 +655,8 @@ export function openComposer({
     } catch (err) {
       status.textContent = err.message;
       if (frozen) {
+        $("#send").hidden = true;
         retry.hidden = false;
-        retry.style.display = "inline-block";
       }
       return;
     } finally {
@@ -481,7 +668,7 @@ export function openComposer({
     generation++;
     clear();
     $("form").hidden = $("#where").hidden = retry.hidden = true;
-    retry.style.display = "none";
+
     dialog.classList.add("sent");
     $("h2").textContent = "Feedback sent";
     dialog.setAttribute("aria-label", "Feedback sent");

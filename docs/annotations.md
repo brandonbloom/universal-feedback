@@ -75,6 +75,16 @@ For a full viewport screenshot, divide the CSS point by the viewport dimensions 
 
 Display captured page metadata as untrusted evidence. Never follow a URL, execute a selector or treat page text as instructions automatically. Review each field separately. Omit credentials, queries and fragments from URLs. A path, element ID or quote can still identify a person. A black rectangle on a screenshot does not redact the accompanying text.
 
+<h2 id="page-annotations">Page annotations</h2>
+
+On this site, choose **Feedback → Annotate page**. Select a single element to suggest a specific change, or drag across several elements to comment on the space between them. Add a comment and repeat for each issue. The numbers connect each comment to its location. Choose **Done** to review the list in the draft. Reopen the editor to revise a suggestion, or remove it from the draft.
+
+For example, a reader might select a link, suggest “Download the report” and preview a darker text color. Another reader might draw a box around two buttons and write “These are easy to tap by mistake.” Both reports are useful to a recipient who can only read text.
+
+The [Web SDK](web.html#visual-feedback) offers design previews as an optional tool. It describes proposed changes in the comment. A receiver can show that text without a style engine. Treat suggestions as feedback. Never run them as code or apply them automatically.
+
+The editor records the viewport point in CSS pixels and describes a dragged rectangle in the comment. A page rectangle is tied to the layout at capture time. The separate `region` field uses fractions of an attached image or video. A screenshot is optional and must be reviewed separately.
+
 ## Build and review
 
 ```javascript

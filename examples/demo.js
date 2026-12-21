@@ -47,6 +47,9 @@ $("#give").onclick = () =>
     exportOnly: hosted,
     app: "Little List",
     component: "Tasks",
+    reportingApp: "Little List",
+    reportingAppVersion: "0.1.0",
+    visualFeedback: true,
     collectors: [
       { label: "Activity log", collect: log.collect },
       { label: "Page outline", collect: () => outline($("#tasks")) },
