@@ -1,4 +1,4 @@
-import { mountDraftFields } from "../web/draft-fields.js";
+import { bindFileDrop, mountDraftFields } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
 import { Client, compose, confirmEvidence } from "../web/client.js";
@@ -7,9 +7,8 @@ import { screenshot, screenRecording } from "../web/collect.js";
 import { inspect, validate, verifiedFile } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
-mountDraftFields($("draft-fields"), {
-  onFiles: chosen => run(() => add(chosen.map(file => ({ file })))),
-});
+const attach = chosen => run(() => add(chosen.map(file => ({ file }))));
+mountDraftFields($("draft-fields"), { onFiles: attach });
 const client = new Client();
 const fields = ["message", "title", "app", "component", "traceId"];
 const field = (key) => $(key === "title" ? "report-title" : key);
@@ -521,17 +520,14 @@ $("bundle").onchange = (event) => {
   event.target.value = "";
   if (bundle) run(() => load(bundle));
 };
-document.ondragover = (event) => event.preventDefault();
-document.ondrop = (event) => {
-  event.preventDefault();
-  const selected = [...event.dataTransfer.files];
-  if (!selected.length || $("modal").open) return;
-  run(() =>
-    selected.length === 1 && /\.ufb$/i.test(selected[0].name)
-      ? load(selected[0])
-      : add(selected.map((file) => ({ file }))),
-  );
-};
+bindFileDrop(document, {
+  highlight: $("message-box"),
+  enabled: () => !busy && !$("modal").open,
+  onFiles: chosen => chosen.length === 1 && /\.ufb$/i.test(chosen[0].name)
+    ? run(() => load(chosen[0]))
+    : attach(chosen),
+  onError: error => { $("status").textContent = error; },
+});
 
 async function prepare() {
   if (draft) return;

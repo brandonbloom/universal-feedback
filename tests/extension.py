@@ -159,7 +159,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             route.fulfill(json={"id": report["id"]}, headers=cors)
         else:
             assert req.url == "https://site.test/feedback"
-            assert b"Standalone note" in req.post_data_buffer or (
+            assert b"Standalone note" in req.post_data_buffer or b"drop payload" in req.post_data_buffer or (
                 b'selection.txt' in req.post_data_buffer and b"<i>Selected words</i>" in req.post_data_buffer)
             assert b"secret" not in req.post_data_buffer
             submitted.append(req.headers["idempotency-key"])
@@ -187,6 +187,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#capture:enabled").wait_for()
     assert save.is_disabled() and page.evaluate("calls") == 1
     assert message.evaluate("el => el === document.activeElement")
+    page.keyboard.press("Tab")
+    assert page.locator("#attach").evaluate("el => el.matches(':focus-visible')")
     page.keyboard.press("Tab")
     assert capture.evaluate("el => el.matches(':focus-visible')")
     assert capture.get_attribute("aria-expanded") == "false"
@@ -573,6 +575,38 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
       el.remove();
       return true;
     }""")
+    # Drop and picker share file review, routing and the same prepared report.
+    page.locator("#exclude-all").click()
+    page.evaluate("""() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(["drop payload"], "sample.txt", {type:"text/plain"}));
+      transfer.items.add(new File(["<b>raw</b>"], "sample.html", {type:"text/html"}));
+      document.querySelector("textarea").dispatchEvent(new DragEvent("dragover", { dataTransfer: transfer }));
+      if (!document.querySelector(".editor[data-file-drag]")) throw Error("No hover feedback");
+      const event = new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true });
+      document.querySelector("textarea").dispatchEvent(event);
+      if (document.querySelector(".editor[data-file-drag]")) throw Error("Hover remained");
+      if (!event.defaultPrevented) throw Error("Drop not accepted");
+    }""")
+    page.locator("#file-list pre").wait_for()
+    assert page.locator("#file-list pre").inner_text() == "drop payload"
+    assert not page.locator("#file-list b").count()
+    page.get_by_role("button", name="Remove sample.html").click()
+    page.locator("#files").set_input_files(dict(name="empty", mimeType="", buffer=b""))
+    page.get_by_text("Choose nonempty files", exact=False).wait_for()
+    assert page.locator("#file-list article").count() == 1
+    note, parts = download(page, tmp)
+    assert len(parts) == 1 and note.artifacts[0].name == "sample.txt"
+    assert b"drop payload" in parts.values()
+    send.click()
+    assert "one whole file" in checks.inner_text()
+    checks.get_by_text("Continue").click()
+    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    assert submitted[-1] == str(note.id)
+    assert "sample.txt" not in page.evaluate("JSON.stringify(localStorage)")
+    page.get_by_role("button", name="Remove sample.txt").click()
+    assert save.is_disabled()
+
     # Draft persistence is independent from export history. Skip unresolved
     # suggestions on save, and do not mix in a freshly captured tab on restore.
     page.reload()
@@ -606,6 +640,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#pick-video").set_input_files(
         dict(name="clip.webm", mimeType="video/webm", buffer=b"saved movie")
     )
+    with page.expect_file_chooser() as chooser:
+        page.get_by_role("button", name="Attach files").click()
+    chooser.value.set_files(dict(name="details.txt", mimeType="text/plain", buffer=b"saved details"))
+    page.locator("#file-list pre").wait_for()
     more.click()
     page.once("dialog", lambda dialog: dialog.accept())
     page.locator("#autosave").check()
@@ -627,7 +665,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert message.input_value() == "Restore this"
     assert canvas.evaluate("el => el.toDataURL()") == masked
     note, parts = download(page, tmp)
-    assert len(parts) == 3 and b"saved movie" in parts.values()
+    assert len(parts) == 4 and b"saved movie" in parts.values() and b"saved details" in parts.values()
+    page.get_by_role("button", name="Remove details.txt").click()
     assert b"<i>Selected words</i>" in parts.values()
     page.locator("#exclude-all").click()
     page.get_by_role("button", name="Remove video").click()

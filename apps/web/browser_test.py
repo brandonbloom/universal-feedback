@@ -50,6 +50,21 @@ def exercise(browser, base, folder):
     with page.expect_file_chooser() as chooser:
         page.get_by_role("button", name="Attach", exact=True).click()
     chooser.value.set_files([])
+    def drop():
+        assert ui("#message").evaluate("""el => {
+            const transfer = new DataTransfer();
+            for (const name of ["one.txt", "two.txt"])
+                transfer.items.add(new File([name], name, {type: "text/plain"}));
+            return !el.dispatchEvent(new DragEvent("drop", {
+                dataTransfer: transfer, bubbles: true, cancelable: true,
+            }));
+        }""")
+
+    drop()
+    expect(ui("#list bdi")).to_have_text(["one.txt", "two.txt"])
+    for _ in range(2):
+        ui("#list button").first.click()
+    expect(ui("#total")).to_have_text("0 / 16 files")
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
@@ -152,6 +167,9 @@ def exercise(browser, base, folder):
     expect(ui("#tools")).to_be_hidden()
     expect(ui("#report-title")).to_have_value("Example")
     expect(ui("#report-title")).not_to_be_editable()
+    drop()
+    expect(ui("#status")).to_contain_text("Edit as new draft")
+    expect(ui("#list bdi")).to_have_text(["sample.txt"])
     assert not requests
     page.route("**/artifacts/*?offset=1048576", lambda route: route.abort(), times=1)
     ui("#send").click()

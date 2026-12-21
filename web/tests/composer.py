@@ -50,14 +50,49 @@ with sync_playwright() as playwright:
         const {present} = await import("./embed.js");
         await present({exportOnly: true});
     }""")
-    page.locator("input[type=file]").set_input_files(
-        {"name": "note.txt", "mimeType": "text/plain", "buffer": b"Keep this"}
-    )
+    def drop(target, names):
+        assert target.evaluate("""(el, names) => {
+            const transfer = new DataTransfer();
+            for (const name of names)
+                transfer.items.add(new File([name], name, {type: "text/plain"}));
+            return ["dragover", "drop"].every(type => !el.dispatchEvent(new DragEvent(type, {
+                dataTransfer: transfer, bubbles: true, cancelable: true, composed: true,
+            })));
+        }""", names)
+
+    drop(composer, ["outside.txt"])  # coordinates (0, 0) hit the backdrop
+    expect(page.locator("#items pre")).to_have_count(0)
+    drop(page.locator("#message"), ["too-many.txt"] * 17)
+    expect(page.locator("output")).to_contain_text("up to 16 files")
+    expect(page.locator("#items pre")).to_have_count(0)
+    message = page.locator("#message")
+    message.focus()
+    message.evaluate("""el => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(["one"], "one.txt"));
+        el.dispatchEvent(new DragEvent("dragover", {dataTransfer, bubbles: true, cancelable: true}));
+        el.dispatchEvent(new DragEvent("dragleave", {relatedTarget: el.parentElement, bubbles: true}));
+    }""")
+    expect(composer).to_have_attribute("data-file-drag", "")
+    message.dispatch_event("dragleave")
+    assert not composer.evaluate("el => el.hasAttribute('data-file-drag')")
+    drop(message, ["one.txt", "two.txt"])
+    expect(message).to_be_focused()
+    assert not composer.evaluate("el => el.hasAttribute('data-file-drag')")
+    expect(page.locator("#items pre")).to_have_text(["one.txt", "two.txt"])
+    expect(page.locator("#message")).to_have_value("")
+    with page.expect_download() as exported:
+        page.locator("#export").click()
+    with ZipFile(exported.value.path()) as archive:
+        artifacts = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
+        assert [archive.read("artifacts/" + f["id"]) for f in artifacts] == [b"one.txt", b"two.txt"]
+    page.get_by_role("button", name="Remove two.txt").click()
     page.mouse.click(1, 1)
     expect(discard.get_by_text("Keep draft open")).to_be_focused()
+    drop(discard.get_by_text("Keep draft open"), ["locked.txt"])
     page.keyboard.press("Escape")
     expect(discard).to_have_count(0)
-    expect(page.locator("#items pre")).to_have_text("Keep this")
+    expect(page.locator("#items pre")).to_have_text("one.txt")
     page.keyboard.press("Escape")
     discard.get_by_text("Discard", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
@@ -179,6 +214,8 @@ with sync_playwright() as playwright:
     }""")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator("output")).to_have_text("Delivery failed")
+    drop(page.locator("#where"), ["locked.txt"])
+    expect(page.locator("#items pre")).to_have_count(0)
     page.mouse.click(1, 1)
     discard.get_by_text("Keep draft open").click()
     expect(page.locator("#where")).to_contain_text("Company <b>display only</b> · Support")

@@ -99,7 +99,14 @@ def docs_feedback(browser):
     button.click()
     assert page.locator("#suggestions pre").inner_text() == snippet
     page.locator("#include").click()
-    page.get_by_label("Message", exact=True).fill("Synthetic docs feedback")
+    message = page.get_by_label("Message", exact=True)
+    message.fill("Synthetic docs feedback")
+    message.drop({"files": [
+        {"name": "notes.txt", "mimeType": "text/plain", "buffer": b"Dropped notes"},
+        {"name": "remove.txt", "mimeType": "text/plain", "buffer": b"Leave this out"},
+    ]})
+    page.get_by_role("button", name="Remove remove.txt", exact=True).click()
+    assert message.input_value() == "Synthetic docs feedback"
     page.get_by_label("Title (optional)").fill("Clarify the example")
     assert page.locator("#reporting-app").inner_text() == "UFB Docs 0.1.0"
     assert collector in page.locator("#where").inner_text()
@@ -110,9 +117,11 @@ def docs_feedback(browser):
         page.get_by_role("button", name="Save bundle").click()
     with ZipFile(export.value.path()) as archive:
         saved = yaml.safe_load(archive.read("feedback.yaml"))
-        text, = saved["artifacts"]
-        assert text["name"] == "selection.txt"
-        assert archive.read("artifacts/" + text["id"]).decode() == snippet
+        assert len(saved["artifacts"]) == 2
+        assert {
+            part["name"]: archive.read("artifacts/" + part["id"])
+            for part in saved["artifacts"]
+        } == {"notes.txt": b"Dropped notes", "selection.txt": snippet.encode()}
     assert len(posts) == 1
     page.get_by_role("button", name="Retry delivery").click()
     page.get_by_text("Reference ID: docs-123", exact=True).wait_for()
@@ -124,6 +133,8 @@ def docs_feedback(browser):
         assert "referer" not in request.headers and "cookie" not in request.headers
         body = request.post_data_buffer
         assert b'filename="selection.txt"' in body and snippet.encode() in body
+        assert body.count(b'filename="notes.txt"') == 1 and b"Dropped notes" in body
+        assert b"remove.txt" not in body and b"Leave this out" not in body
         for value in [b"Synthetic docs feedback", b"Clarify the example", b"Report builder", b"UFB Docs"]:
             assert value in body
         assert b"private=yes" not in body and b"fragment" not in body

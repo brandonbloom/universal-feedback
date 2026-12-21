@@ -1,3 +1,36 @@
+// Prevent a file from navigating away even when the draft is locked. Leave
+// ordinary text drags to the browser, and never traverse dropped directories.
+export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
+  const clear = () => highlight?.removeAttribute("data-file-drag");
+  function handle(event) {
+    const transfer = event.dataTransfer;
+    if (!transfer?.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const allowed = enabled(event);
+    highlight?.toggleAttribute("data-file-drag", allowed && event.type !== "drop");
+    if (!allowed) {
+      transfer.dropEffect = "none";
+      return;
+    }
+    transfer.dropEffect = "copy";
+    if (event.type !== "drop") return;
+    const files = [...transfer.files];
+    if (!files.length || [...transfer.items].some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
+      onError?.("Drop individual files instead of folders.");
+      return;
+    }
+    onFiles(files);
+  }
+  target.addEventListener("dragenter", handle, true);
+  target.addEventListener("dragover", handle, true);
+  target.addEventListener("drop", handle, true);
+  target.addEventListener("dragend", clear, true);
+  target.addEventListener("dragleave", event => {
+    if (!target.contains(event.relatedTarget)) clear();
+  }, true);
+}
+
 // Keep text entry, file picking and the capture toolbar identical in the SDK
 // dialog and Bundle Studio. The host owns capture lifetimes and draft storage.
 export function mountDraftFields(container, { onFiles, embed = false }) {
@@ -37,6 +70,7 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
   sheet.replaceSync(`
     #message-box{border:1px solid var(--edge);border-radius:12px}
     #message-box:focus-within{border-color:var(--brand);box-shadow:0 0 0 2px var(--tint)}
+    #message-box[data-file-drag]{outline:3px dashed var(--brand);outline-offset:3px}
     #message-box textarea{width:100%;display:block;resize:vertical;border:0;outline:none!important;padding:14px;min-height:90px;margin:0}
     #tools{display:flex;align-items:center;flex-wrap:wrap;border-top:1px solid var(--edge);padding:5px;gap:2px}
     #tools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--brand);border:0;background:transparent;padding:7px 9px;font-size:13px}
