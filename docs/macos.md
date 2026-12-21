@@ -31,6 +31,10 @@ Choose **Open…** from the menu bar to browse up to ten recent sends on this Ma
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the title, message and attachment filename">
 
-The local history stores titles, messages, report IDs, dates and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
+Selecting a report requests details and follow-up notes from its saved loopback port. For older entries without a saved port, **Load Report** checks the local receiver configured for Codex approval. Check the displayed address first. Changing the draft’s port does not redirect history. If the receiver is unavailable or the details don’t match, the local summary remains readable. Choose **Retry** to check again.
+
+Choose **Inspect…** to download one completed attachment and verify its length and SHA-256 against the receiver’s declaration. Use **Full Size** to scroll through an image. Text previews show the first 64 KB of UTF-8 text. **Save As…** writes the complete verified file, including files without previews. **Done** closes the preview.
+
+The local history stores titles, messages, report IDs, dates, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
 
 Choose **Recent Feedback → Clear Local History…** to clear the list and prevent another import. Reports at the receiver and local automation records remain intact.

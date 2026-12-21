@@ -8,8 +8,10 @@ struct SentFeedback: Codable, Identifiable {
     let subject: String?
     let message: String
     let files: [String]
+    let port: String?
 
-    init(_ manifest: Manifest, at date: Date = Date()) {
+    init(_ manifest: Manifest, at date: Date = Date(), destination: URL? = nil) {
+        port = destination?.port.map(String.init)
         id = manifest.id
         self.date = date
         subject = manifest.title
@@ -24,7 +26,7 @@ struct SentFeedback: Codable, Identifiable {
     }
 
     // Only import a local send whose exact message matches the Mac's delivery record.
-    init?(verified manifest: Manifest, directory: URL) {
+    init?(verified manifest: Manifest, directory: URL, destination: URL? = nil) {
         let marker = directory.appendingPathComponent(manifest.id.uuidString.lowercased() + ".sha256")
         let expected = SHA256.hash(data: Data((manifest.message ?? "").utf8))
             .map { String(format: "%02x", $0) }.joined()
@@ -33,7 +35,7 @@ struct SentFeedback: Codable, Identifiable {
               info.isRegularFile == true, info.isSymbolicLink != true, info.fileSize == 64,
               let date = info.contentModificationDate, (try? Data(contentsOf: marker)) == Data(expected.utf8)
         else { return nil }
-        self.init(manifest, at: date)
+        self.init(manifest, at: date, destination: destination)
     }
 }
 
@@ -50,7 +52,7 @@ final class HistorySelection {
 }
 
 @MainActor
-final class RecentFeedback {
+final class RecentFeedback: NSObject, NSWindowDelegate {
     private let file: URL
     private let menu = NSMenu(title: "Recent Feedback")
     private var detail: NSWindow?
@@ -64,6 +66,7 @@ final class RecentFeedback {
 
     init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("com.fulbloom.ufb.mac")) {
         file = directory.appendingPathComponent("recent.json")
+        super.init()
         if FileManager.default.fileExists(atPath: file.path) {
             do {
                 entries = Array(try JSONDecoder().decode([SentFeedback].self, from: Data(contentsOf: file)).prefix(10))
@@ -76,7 +79,9 @@ final class RecentFeedback {
         content = HistoryView(history: history, composer: composer, openDraft: openDraft)
         parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
-        composer.didSend = { [weak self] manifest in self?.record(SentFeedback(manifest)) }
+        composer.didSend = { [weak self, weak composer] manifest in
+            self?.record(SentFeedback(manifest, destination: composer?.destination))
+        }
     }
 
     func restore(from approval: Approval?) {
@@ -88,7 +93,7 @@ final class RecentFeedback {
                   !FileManager.default.fileExists(atPath: file.path) else { return }
             entries = Array(history.compactMap { report -> SentFeedback? in
                 guard report.id == report.manifest.id, report.transfers.allSatisfy(\.complete) else { return nil }
-                return SentFeedback(verified: report.manifest, directory: approval.directory)
+                return SentFeedback(verified: report.manifest, directory: approval.directory, destination: approval.endpoint)
             }.sorted { $0.date > $1.date }.prefix(10))
             persist()
         }
@@ -157,11 +162,16 @@ final class RecentFeedback {
         openHistory()
     }
 
+    func windowWillClose(_ notification: Notification) {
+        detail = nil
+    }
+
     @objc private func openHistory() {
         if detail == nil {
             guard let content else { return }
             let window = NSWindow(contentViewController: NSHostingController(rootView: content))
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.title = "Universal Feedback"
             window.setContentSize(NSSize(width: 760, height: 460))
             window.center()
@@ -211,7 +221,7 @@ struct HistoryView: View {
                 .accessibilityLabel("Recent feedback")
                 .frame(minWidth: 200, idealWidth: 255, maxWidth: 360)
                 if let entry = history.selected {
-                    SentFeedbackView(entry: entry).id(entry.id)
+                    SentFeedbackView(entry: entry, approval: composer.approval).id(entry.id)
                 } else {
                     Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
@@ -222,6 +232,7 @@ struct HistoryView: View {
 
 struct SentFeedbackView: View {
     let entry: SentFeedback
+    let approval: Approval?
 
     var body: some View {
         ScrollView {
@@ -229,7 +240,9 @@ struct SentFeedbackView: View {
                 if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
                 Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
-                if !entry.files.isEmpty {
+                if let endpoint = entry.endpoint(approval: approval) {
+                    ReportInspection(entry: entry, endpoint: endpoint)
+                } else if !entry.files.isEmpty {
                     Divider()
                     Text("Attachments").bold()
                     Text(verbatim: entry.files.joined(separator: "\n"))
