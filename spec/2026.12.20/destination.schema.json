@@ -1,10 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/destination.schema.json",
   "title": "UFB site discovery",
   "type": "object",
-  "required": ["ufb", "delivery"],
+  "required": ["$schema", "delivery"],
   "properties": {
-    "ufb": {"type": "string", "pattern": "^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}$"},
+    "$schema": {"const": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/destination.schema.json"},
     "delivery": {
       "type": "array", "minItems": 1, "maxItems": 8,
       "items": {

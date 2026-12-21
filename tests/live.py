@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ufb.archive import unpack
 from ufb.client import Client
+from ufb.model import VERSION
 
 
 async def agent(base):
@@ -221,7 +222,7 @@ def run(tmp, use_go=False):
                 raise RuntimeError("Receiver startup failed")
             site = http.get(base + "/.well-known/ufb.json", headers={"Origin": "https://example.test"})
             assert site.headers["access-control-allow-origin"] == "*"
-            jsonschema.validate(site.json(), json.loads(Path("spec/destination.schema.json").read_text()))
+            jsonschema.validate(site.json(), json.loads(Path("spec", VERSION, "destination.schema.json").read_text()))
             methods = {entry["method"] for entry in site.json()["delivery"]}
             assert methods == ({"form", "resumable"} if use_go else {"resumable"})
             assert http.get(base + "/ufb/submissions", headers={"Origin": "https://example.test"}).status_code == 403

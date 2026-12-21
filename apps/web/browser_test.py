@@ -87,7 +87,7 @@ def exercise(browser, base, folder):
     expect(ui("#recover")).to_be_hidden()
     page.set_viewport_size(dict(width=360, height=740))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    from ufb.model import VERSION
+    from ufb.model import DESTINATION_SCHEMA
     posts = []
     def destination(route):
         request = route.request
@@ -98,7 +98,7 @@ def exercise(browser, base, folder):
             assert request.url == "https://sample.test/.well-known/ufb.json"
             assert "referer" not in request.headers
             auth = "oauth2" if ui_auth[0] else "none"
-            route.fulfill(json={"ufb": VERSION, "delivery": [
+            route.fulfill(json={"$schema": DESTINATION_SCHEMA, "delivery": [
                 {"method": "form", "accepts": ["text"], "url": "/submit",
                  "auth": auth, "resourceMetadata": "/resource"}
             ]}, headers=headers)

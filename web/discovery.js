@@ -1,5 +1,5 @@
 /** @module discovery */
-import { version } from "./routes.js";
+import { destinationSchema } from "./routes.js";
 
 function siteOrigin(input) {
   const value = input.trim();
@@ -47,7 +47,7 @@ export async function discover(input, transport = fetch) {
   }
   const doc = JSON.parse(text + decoder.decode());
   if (
-    doc.ufb !== version ||
+    doc.$schema !== destinationSchema ||
     !Array.isArray(doc.delivery) ||
     !doc.delivery.length ||
     doc.delivery.length > 8

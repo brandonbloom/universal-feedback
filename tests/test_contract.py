@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest import TestCase
 
-from ufb.model import SDK, VERSION, Manifest
+from ufb.model import DESTINATION_SCHEMA, SDK, VERSION, Manifest
 from ufb.routes import ROUTES
 
 
@@ -62,6 +62,16 @@ class Contract(TestCase):
                 Manifest.model_validate_json(path.read_bytes()).ufb, VERSION
             )
         self.assertIn("submit", ROUTES)
+
+    def test_discovery_schema(self):
+        path = Path("dist/spec", VERSION, "destination.schema.json")
+        schema = json.loads(path.read_text())
+        self.assertEqual(schema["$id"], DESTINATION_SCHEMA)
+        self.assertTrue(DESTINATION_SCHEMA.endswith("/" + str(path.relative_to("dist"))))
+        example = json.loads(Path("docs/discovery.md").read_text().split("```json")[1].split("```")[0])
+        jsonschema.validate(example, schema)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(dict(example, **{"$schema": "https://other.example/schema.json"}), schema)
 
     def test_profiles(self):
         catalog = json.loads(Path("spec/profiles.json").read_text())

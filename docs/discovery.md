@@ -10,7 +10,7 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 
 ```json
 {
-  "ufb": "2026.12.20",
+  "$schema": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/destination.schema.json",
   "delivery": [
     {
       "method": "form",
@@ -23,12 +23,14 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 }
 ```
 
-The [discovery schema](spec/destination.schema.json) covers document structure. This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
+The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). The GitHub Pages address is provisional. Until publication, use the local schema for editor validation. Clients compare the full URL locally without fetching it.
+
+This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
 
 ## Resolve a site
 
 1. Treat a bare domain as HTTPS. For a page URL keep its exact origin, including a non-default port. Discard the path, query and fragment. Never try a parent domain. Allow HTTP only for loopback testing.
-2. Fetch `/.well-known/ufb.json` only after an explicit lookup. Omit credentials, referrer and report data. The request itself reveals a visit to the site. Reject redirects, responses over 32 KiB and mismatched draft dates.
+2. Fetch `/.well-known/ufb.json` only after an explicit lookup. Omit credentials, referrer and report data. The request itself reveals a visit to the site. Reject redirects, responses over 32 KiB and unknown schema URLs.
 3. Read `delivery` in preference order. Skip unknown methods. Each URL must be a root-relative path or an absolute URL on the same origin. Reject credentials, queries and fragments. Cross-origin delegation needs a separate trust design.
 4. Show the resolved destination and method. Verify that the method accepts all selected content before sending. An unavailable site, missing method or unsupported sign-in must leave the draft intact. Never silently drop a file or send to a fallback address.
 

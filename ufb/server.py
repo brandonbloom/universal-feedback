@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .model import (
     CHUNK,
+    DESTINATION_SCHEMA,
     VERSION,
     Capabilities,
     Manifest,
@@ -84,7 +85,7 @@ def create(store: Store):
     def discover():
         """Describe the site's delivery methods and optional tracker."""
         return {
-            "ufb": VERSION,
+            "$schema": DESTINATION_SCHEMA,
             "delivery": [
                 {"method": "resumable", "url": "/ufb", "auth": "none", "accepts": ["text", "files"]}
             ],

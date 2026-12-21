@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 VERSION = "2026.12.20"
+DESTINATION_SCHEMA = f"https://brandonbloom.github.io/universal-feedback/spec/{VERSION}/destination.schema.json"
 SDK = "0.1.0"
 CHUNK = 1024 * 1024
 LIMIT = 128 * CHUNK

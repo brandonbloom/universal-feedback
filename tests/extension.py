@@ -124,12 +124,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     capture = page.locator("#capture")
     save = page.locator("#save")
     assert save.is_disabled() and page.evaluate("calls") == 0
-    from ufb.model import VERSION
+    from ufb.model import DESTINATION_SCHEMA
     lookups = []
     def lookup(route):
         lookups.append(route.request.url)
         route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
-            "ufb": VERSION,
+            "$schema": DESTINATION_SCHEMA,
             "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
         })
     page.route("https://site.test/**", lookup)

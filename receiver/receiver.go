@@ -52,7 +52,7 @@ func Open(path string, site http.Handler) (*Receiver, error) {
 	}
 	r.mux.HandleFunc("GET /.well-known/ufb.json", func(w http.ResponseWriter, req *http.Request) {
 		respond(w, map[string]any{
-			"ufb": ufb.Version,
+			"$schema": "https://brandonbloom.github.io/universal-feedback/spec/" + ufb.Version + "/destination.schema.json",
 			"delivery": []map[string]any{
 				{"method": "resumable", "url": "/ufb", "auth": "none", "accepts": []string{"text", "files"}},
 				{"method": "form", "url": "/ufb/form", "auth": "none", "accepts": []string{"text", "files"}, "maxBodyBytes": formLimit},

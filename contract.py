@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ufb.model import CHUNK, VERSION, Manifest
+from ufb.model import CHUNK, DESTINATION_SCHEMA, VERSION, Manifest
 from ufb.server import create
 
 
@@ -85,6 +85,8 @@ Path("web/routes.js").write_text(
     header
     + "export const version = "
     + json.dumps(api["info"]["version"])
+    + ", destinationSchema = "
+    + json.dumps(DESTINATION_SCHEMA)
     + ", chunkBytes = "
     + str(CHUNK)
     + ", routes = "

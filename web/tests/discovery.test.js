@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { discover } from "../discovery.js";
-import { version } from "../routes.js";
+import { destinationSchema } from "../routes.js";
 import { Client } from "../client.js";
 
 const form = {
@@ -10,7 +10,7 @@ const form = {
   auth: "none",
   accepts: ["text"],
 };
-const response = (entry) => Response.json({ ufb: version, delivery: [entry] });
+const response = (entry) => Response.json({ $schema: destinationSchema, delivery: [entry] });
 
 test("discover a send-only site without copying identifiers", async () => {
   for (const input of [
@@ -53,4 +53,12 @@ test("keep discovered API prefixes and fail closed for unsupported authorization
       response({ ...form, extra: "a".repeat(32768) }),
     ),
   );
+});
+
+test("reject an unknown schema even if the legacy version matches", async () => {
+  for (const schema of [undefined, "https://other.example/2026.12.20/destination.schema.json"]) {
+    await assert.rejects(discover("example.org", () =>
+      Response.json({ $schema: schema, ufb: "2026.12.20", delivery: [form] })),
+      /Unsupported UFB site description/);
+  }
 });
