@@ -4,6 +4,8 @@ A collector supplies one or more artifacts. Each artifact identifies its format 
 
 For example, the web SDK can attach a page outline and a Go service can supply a goroutine dump. Store each under its own `artifacts/<uuid>` path. The files can share a bundle without either collector owning the root manifest.
 
+The [annotations profile](annotations.html) links comments to images, video frames, audio ranges and browser elements.
+
 ## How to extend the format
 
 1. Use a registered profile or choose a publisher-controlled name with a major version, such as `example.org/react/tree/v1`. Keep that name stable across compatible changes.

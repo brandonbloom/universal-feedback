@@ -12,6 +12,7 @@ import { version, routes, chunkBytes } from "./routes.js";
  * @param {File} options.files[].file Reviewed bytes and display name.
  * @param {string} [options.files[].profile] Collector profile.
  * @param {string} [options.files[].source] Origin label.
+ * @param {object[]} [options.annotations] Comments targeting selected files or pages.
  * @returns {Promise<object>} Manifest and a map of artifact IDs to files.
  */
 export async function compose({
@@ -20,8 +21,9 @@ export async function compose({
   component,
   traceId,
   files = [],
+  annotations = [],
 }) {
-  if (!message?.trim() && !files.length)
+  if (!message?.trim() && !files.length && !annotations.length)
     throw Error("Add a note or attachment.");
   if (
     files.length > 16 ||
@@ -30,7 +32,7 @@ export async function compose({
     throw Error("Choose up to 16 files totaling 128 MiB or less.");
   const parts = new Map(),
     artifacts = [];
-  for (const { file, profile = "file", source } of files) {
+  async function add({ file, profile = "file", source }) {
     if (!file.size) throw Error("Remove empty files.");
     const digest = await crypto.subtle.digest(
       "SHA-256",
@@ -50,6 +52,17 @@ export async function compose({
       source,
     });
     parts.set(id, file);
+  }
+  for (const item of files) await add(item);
+  if (annotations.length) {
+    const { annotationFile } = await import("./annotations.js");
+    const file = annotationFile(annotations, files, artifacts);
+    if (
+      files.length >= 16 ||
+      artifacts.reduce((n, a) => n + a.size, file.size) > 128 * 1024 ** 2
+    )
+      throw Error("Annotations exceed the report limit.");
+    await add({ file, profile: "annotations" });
   }
   const manifest = {
     ufb: version,
@@ -75,6 +88,7 @@ export class ReportBuilder {
     this.component = component;
     this.traceId = traceId;
     this.files = [...files];
+    this.annotations = [];
   }
 
   /**
@@ -89,6 +103,16 @@ export class ReportBuilder {
   }
 
   /**
+   * Add a comment on an attached File or a reviewed browser target.
+   * @param {object} entry Comment text, optional file, region, time and page.
+   * @returns {ReportBuilder} This editable builder.
+   */
+  annotate(entry) {
+    this.annotations.push(entry);
+    return this;
+  }
+
+  /**
    * Snapshot the selection and hash the files locally. Preparing again creates
    * a new report. Show the returned fields and files before authorizing send.
    * @returns {Promise<object>} Read-only preview, send and export operations.
@@ -96,6 +120,10 @@ export class ReportBuilder {
   async prepare() {
     const draft = await compose({
       ...this,
+      annotations: this.annotations.map(({ file, ...rest }) => ({
+        file,
+        ...structuredClone(rest),
+      })),
       files: this.files.map(({ file, profile, source }) => ({
         file,
         profile,

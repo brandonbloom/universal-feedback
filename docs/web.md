@@ -22,6 +22,8 @@ Supply your own preview and progress handlers. Retry with the same report and cl
 
 The web SDK needs a secure context such as HTTPS or localhost. Inject the optional collectors from web/collect.js only when needed. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
 
+Use [ReportBuilder.annotate](annotations.html) to attach comments to selected files or browser elements before preparing the report.
+
 ## Review and save locally
 
 Open **Review** to inspect the destination, uncheck app context, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.

@@ -149,5 +149,5 @@ ext.mkdir(exist_ok=True)
 for name in ["popup.html", "popup.js", "manifest.json"]:
     shutil.copy(Path("extension") / name, ext)
 (ext / "web").mkdir(exist_ok=True)
-for name in ["client.js", "archive.js", "routes.js", "discovery.js"]:
+for name in ["client.js", "archive.js", "routes.js", "discovery.js", "annotations.js"]:
     shutil.copy(Path("web") / name, ext / "web")

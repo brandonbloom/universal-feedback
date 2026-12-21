@@ -13,6 +13,8 @@ Permission to send to a household receiver does not grant permission to forward 
 - The [Go CLI](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
 - Raw content remains in the local store. Scanning cannot detect every secret. No external AI service is contacted. The [MCP read tool](mcp.html) limits results to reports sent in its session. Draft previews and exports still expose the full report to the host.
 
+[Annotations](annotations.html) can expose a page URL, selector or quotation independently of a masked image. Review both before sharing.
+
 ## Excision
 
 The reference DELETE operation removes an entire submission, including comments, transfer fragments and its projection. Both receivers retain the ID, original receipt time and deletion time so a retry cannot restore the content. The Python receiver enables SQLite secure_delete. The Go receiver deletes the report bucket and writes a tombstone. Freed bbolt pages may still contain old bytes. This is logical deletion in the active database. It provides no assurance for storage snapshots, previously exported files, caches or copies held by others.

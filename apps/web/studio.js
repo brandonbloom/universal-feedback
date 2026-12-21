@@ -319,6 +319,10 @@ $("clear").onclick = () => {
   if (replaceable()) reset();
 };
 $("edit").onclick = () => {
+  if (files.some(item => item.profile === "annotations")) {
+    $("status").textContent = "This report has anchored comments. Keep the original file IDs by sending or saving it unchanged.";
+    return;
+  }
   imported = false;
   changed();
   render();

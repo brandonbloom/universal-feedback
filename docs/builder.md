@@ -34,6 +34,8 @@ The host supplies the preview and progress UI. The [Web SDK](web.html) uses resu
 
 An offline Save action can call `await report.export()` on that same selection. Editing the builder leaves the prepared report unchanged. Prepare and review a new snapshot to include edits.
 
+When an observation refers to one part of a file, [add an annotation](annotations.html) before preparing the report.
+
 ## Building a report at the destination
 
 The [form endpoint](delivery.html#form) builds the report in one request. A possible extension for live capture would let a sender open a private draft, append evidence as it becomes available, then finalize or discard it. That would move hashing and inventory construction to the receiver even for large recordings. It would also require consent before the first byte leaves the device, limits on unfinished drafts and expiry rules. This staged API is a proposal. The resumable HTTP method requires finished files.

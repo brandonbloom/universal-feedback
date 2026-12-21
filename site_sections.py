@@ -13,6 +13,7 @@ groups = {
         "discovery": "Destinations",
         "bundle": "Bundle format",
         "profiles": "Collector profiles",
+        "annotations": "Annotations",
         "privacy": "Privacy",
     },
     "SDKs & tools": {

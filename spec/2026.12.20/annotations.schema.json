@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/annotations.schema.json",
+  "title": "UFB annotations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "comments"],
+  "properties": {
+    "$schema": {"const": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/annotations.schema.json"},
+    "comments": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/comment"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "text": {"type": "string", "pattern": "\\S", "maxLength": 4096},
+    "position": {"type": "number", "minimum": 0, "exclusiveMaximum": 1},
+    "extent": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "region": {
+      "type": "object", "additionalProperties": false,
+      "required": ["x", "y"],
+      "dependentRequired": {"width": ["height"], "height": ["width"]},
+      "properties": {
+        "x": {"$ref": "#/$defs/position"}, "y": {"$ref": "#/$defs/position"},
+        "width": {"$ref": "#/$defs/extent"}, "height": {"$ref": "#/$defs/extent"}
+      }
+    },
+    "milliseconds": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "time": {
+      "type": "object", "additionalProperties": false,
+      "required": ["startMs"],
+      "properties": {
+        "startMs": {"$ref": "#/$defs/milliseconds"},
+        "endMs": {"$ref": "#/$defs/milliseconds"}
+      }
+    },
+    "dimension": {"type": "integer", "minimum": 1, "maximum": 1000000},
+    "coordinate": {"type": "number", "minimum": 0, "exclusiveMaximum": 1000000},
+    "viewport": {
+      "type": "object", "additionalProperties": false,
+      "required": ["width", "height", "x", "y"],
+      "properties": {
+        "width": {"$ref": "#/$defs/dimension"}, "height": {"$ref": "#/$defs/dimension"},
+        "x": {"$ref": "#/$defs/coordinate"}, "y": {"$ref": "#/$defs/coordinate"}
+      }
+    },
+    "page": {
+      "type": "object", "additionalProperties": false,
+      "anyOf": [{"required": ["selector"]}, {"required": ["quote"]}, {"required": ["viewport"]}],
+      "properties": {
+        "url": {"type": "string", "format": "uri", "maxLength": 4096, "pattern": "^https?://[^/?#@\\s]+(/[^?#\\s]*)?$"},
+        "frame": {"$ref": "#/$defs/text"},
+        "selector": {"$ref": "#/$defs/text"},
+        "quote": {"$ref": "#/$defs/text"},
+        "viewport": {"$ref": "#/$defs/viewport"}
+      }
+    },
+    "comment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "comment"],
+      "anyOf": [{"required": ["artifactId"]}, {"required": ["page"]}],
+      "dependentRequired": {"region": ["artifactId"], "time": ["artifactId"]},
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "comment": {"$ref": "#/$defs/text"},
+        "artifactId": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/region"},
+        "time": {"$ref": "#/$defs/time"},
+        "page": {"$ref": "#/$defs/page"}
+      }
+    }
+  }
+}

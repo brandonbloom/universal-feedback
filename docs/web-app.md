@@ -14,7 +14,7 @@ Drop one .ufb onto the page or choose **Open .ufb**. The app checks a stored ZIP
 
 Text previews show up to 8 KiB. PNG, JPEG, WebP and GIF previews use local blob URLs. Other formats show metadata only. Delivery includes the full files. There is no automatic redaction.
 
-Imported bundles open read-only. **Edit as new draft** lets you remove evidence and revise details. The next export or delivery review generates fresh IDs. Keep the original file to preserve its exact bytes.
+Imported bundles open read-only. Reports with [annotations](annotations.html) stay read-only to preserve references. For other reports, **Edit as new draft** lets you remove evidence and revise details. The next export or delivery review generates fresh IDs. Keep the original file to preserve its exact bytes.
 
 ## Recover private work
 

@@ -16,6 +16,44 @@
       "privacy": "Inspect all visible pixels. Flatten masks before sharing."
     },
     {
+      "id": "annotations",
+      "title": "Anchored comments",
+      "mediaType": "application/json",
+      "schema": "2026.12.20/annotations.schema.json",
+      "example": {
+        "$schema": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/annotations.schema.json",
+        "comments": [
+          {
+            "id": "ab202d83-c229-4a9f-80b4-cba9b4ccc2fa",
+            "comment": "The label hides the selected language.",
+            "artifactId": "27305e67-05e3-4e51-9e9d-8b13ce99cfe0",
+            "region": {"x": 0.25, "y": 0.6, "width": 0.3, "height": 0.08},
+            "page": {
+              "url": "https://example.org/player",
+              "frame": "top",
+              "selector": "button.captions",
+              "quote": "Captions",
+              "viewport": {"width": 1280, "height": 720, "x": 400, "y": 454}
+            }
+          },
+          {
+            "id": "e3e0fc38-6d41-448f-91f6-662d5a042653",
+            "comment": "The picture freezes here.",
+            "artifactId": "91595284-937e-4f51-b887-433226a80b18",
+            "time": {"startMs": 12500}
+          },
+          {
+            "id": "26fc0f3e-a648-4871-b1c5-7f5450a988ed",
+            "comment": "There is an echo on this phrase.",
+            "artifactId": "2b0fc0df-f928-4175-903c-4157bb267558",
+            "time": {"startMs": 2500, "endMs": 4200}
+          }
+        ]
+      },
+      "format": "Plain-text comments on attached media or a captured browser target. Match artifact IDs within this report.",
+      "privacy": "Review page context independently of pixels. Treat quoted text, selectors and URLs as untrusted data."
+    },
+    {
       "id": "page-outline",
       "title": "Web page outline",
       "mediaType": "application/json",

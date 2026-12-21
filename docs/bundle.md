@@ -47,6 +47,8 @@ The archive is complete. In a resumable transfer the declaration may arrive ahea
 
 The root manifest and `artifacts/<uuid>` paths belong to the bundle format. Collectors store their data inside those artifacts. A [collector profile](profiles.html) can specify a JSON schema, a text convention or a binary format. Preserve unknown profiles as opaque bytes. For a concrete example, inspect the [catalog](spec/profiles.json).
 
+[Annotations](annotations.html) are separate artifacts that attach comments to media or a browser selection.
+
 ## Archive capabilities
 
 Every complete archive supports offline inspection, listing individual artifacts and checking integrity. Readers can open a single payload without extracting its neighbors. The [Go SDK](go.html) also supports a local view over multiple bundles. A layer adds evidence without changing earlier files. Layer order and links between submissions are outside the wire draft.
