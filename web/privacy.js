@@ -25,7 +25,8 @@ export function isText(type) {
  * @param {string} identifier Whole identifier of up to 128 UTF-16 code units.
  * @returns {Promise<object>} Title, message, files, total count, titleCount, messageCount and
  * per-file changes (nameCount, bodyCount, excerpt and metadataRemoved).
- * App, component, trace and file sources are omitted. Pass the reviewed result
+ * App, reporting app and version, component, trace and file sources are omitted.
+ * Pass the reviewed result
  * directly to compose to generate fresh IDs and digests.
  * @throws {Error} Rejects the entire operation for unsupported or unreadable files.
  */

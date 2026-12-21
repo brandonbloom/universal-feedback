@@ -30,6 +30,19 @@ def exercise(browser, base, folder):
         throw Error("Permission denied");
     }""")
     page.goto(base + "/app/")
+    page.evaluate("""async () => {
+        const { ReportBuilder } = await import("/web/client.js");
+        const { archive } = await import("/web/archive.js");
+        const { inspect } = await import("/app/bundle.js");
+        const report = await new ReportBuilder({
+            message: "Example", app: "Target", reportingApp: "Reporter", reportingAppVersion: " 1.0 "
+        }).prepare();
+        const imported = await inspect(await report.export());
+        const { manifest } = await inspect(await archive(imported));
+        if (manifest.id !== report.id || manifest.app !== "Target" ||
+            manifest.reportingApp !== "Reporter" || manifest.reportingAppVersion !== " 1.0 ")
+            throw Error("Reporting metadata changed during import");
+    }""")
     ui = page.locator
     expect(ui("#delivery-info")).to_contain_text("read or delete")
     expect(ui("#delivery-info")).to_be_visible()

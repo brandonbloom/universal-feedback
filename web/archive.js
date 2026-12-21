@@ -1,5 +1,5 @@
 /** @module archive */
-import { validateTitle } from "./client.js";
+import { validateReportMetadata } from "./client.js";
 
 // Stored ZIP32 writer for the bounded UFB profile. All member paths are derived from UUIDs.
 function record(size, values) {
@@ -68,6 +68,7 @@ export function parseManifest(text) {
     if (key === "size" ? !/^[1-9][0-9]*$/.test(raw) : !raw.startsWith('"')) fail();
     target[key] = JSON.parse(raw);
   }
+  validateReportMetadata(report);
   return report;
 }
 
@@ -75,7 +76,7 @@ export function parseManifest(text) {
  * Build a portable ZIP Blob from a reviewed draft without making a request.
  */
 export async function archive({ manifest, parts }) {
-  validateTitle(manifest);
+  validateReportMetadata(manifest);
   const utf8 = new TextEncoder(),
     bodies = [],
     index = [];

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { compose, missingEvidence } from "../client.js";
-import { archive } from "../archive.js";
+import { Client, compose, missingEvidence } from "../client.js";
+import { archive, parseManifest } from "../archive.js";
 import { scrub } from "../privacy.js";
 import { breadcrumbs, jsonEvidence } from "../collect.js";
 
@@ -20,6 +20,8 @@ test("whole literal identifiers, Unicode boundaries and case", async () => {
 test("review copy strips context, replaces late matches and rehashes only reviewed bytes", async () => {
   const original = {
     app: "canary",
+    reportingApp: "canary",
+    reportingAppVersion: "canary",
     component: "canary",
     traceId: "canary",
     files: [
@@ -108,15 +110,23 @@ test("expansion past draft limits rejects the proposed copy", async () => {
 test("interactive report retries the same selection without an archive", async () => {
   const { ReportBuilder } = await import("../client.js");
   const file = new File(["sample"], "sample.txt");
-  const builder = new ReportBuilder({ message: "Playback paused" }).attach(file);
+  const builder = new ReportBuilder({
+    message: "Playback paused", reportingApp: "Example", reportingAppVersion: "1.0",
+  }).attach(file);
   const report = await builder.prepare();
+  builder.reportingApp = "Edited";
+  builder.reportingAppVersion = "2";
+  assert.equal(report.reportingApp, "Example");
+  assert.equal(report.reportingAppVersion, "1.0");
   builder.files.length = 0;
   builder.message = "Another issue";
   assert.equal(report.files[0].file, file);
   assert.equal(report.message, "Playback paused");
   const ids = [];
   const client = {
-    async submit({ id, message }) {
+    async submit({ id, message, reportingApp, reportingAppVersion }) {
+      assert.equal(reportingApp, report.reportingApp);
+      assert.equal(reportingAppVersion, report.reportingAppVersion);
       assert.equal(message, report.message);
       ids.push(id);
       return { id };
@@ -128,7 +138,8 @@ test("interactive report retries the same selection without an archive", async (
   };
   await assert.rejects(report.send(client), /interrupted/);
   const receipt = await report.send(client);
-  assert.deepEqual(ids, [receipt.id, receipt.id]);
+  assert.equal(report.id, receipt.id);
+  assert.deepEqual(ids, [report.id, report.id]);
   assert.match(await (await report.export()).text(), new RegExp(receipt.id));
 });
 
@@ -158,4 +169,19 @@ test("only attached evidence satisfies a note's specific references", () => {
   assert.deepEqual(missingEvidence("Screen recording", ["video/mp4"]), []);
   for (const note of ["See this video", "Video attached", "Included videos", "screen recording"])
     assert.deepEqual(missingEvidence(note, ["image/png"]), ["a video"]);
+});
+
+test("reporting app and version require two valid single lines", async () => {
+  const value = "📷".repeat(120);
+  const draft = await compose({ message: "Example", reportingApp: value, reportingAppVersion: value });
+  const client = new Client("https://example.invalid", () => assert.fail("unexpected request"));
+  for (const key of ["reportingApp", "reportingAppVersion"]) {
+    for (const invalid of [undefined, null, 1, "", " ", "a\nb", "a\rb", "\ud800", value + "x"]) {
+      const manifest = { ...draft.manifest, [key]: invalid };
+      await assert.rejects(compose(manifest), /reporting app/);
+      await assert.rejects(client.submit(manifest), /reporting app/);
+      await assert.rejects(archive({ ...draft, manifest }), /reporting app/);
+    }
+    assert.throws(() => parseManifest(key + ': "Example"'), /reporting app/);
+  }
 });

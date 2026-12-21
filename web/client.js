@@ -1,14 +1,26 @@
 /** @module client */
 import { version, routes, chunkBytes } from "./routes.js";
 
+function singleLine(value) {
+  return typeof value === "string" && value.trim() &&
+    !/[\r\n\p{Surrogate}]/u.test(value) && [...value].length <= 120;
+}
+
 /** Check the optional title and its origin on creation or import. */
 export function validateTitle({ title, titleSource }) {
-  if (title !== undefined && (
-    typeof title !== "string" || !title.trim() ||
-    /[\r\n\p{Surrogate}]/u.test(title) || [...title].length > 120
-  )) throw Error("Use a single line of 1–120 characters for the title.");
+  if (title !== undefined && !singleLine(title))
+    throw Error("Use a single line of 1–120 characters for the title.");
   if (titleSource !== undefined && (titleSource !== "generated" || !title))
     throw Error("Only a generated title can have a title source.");
+}
+
+/** Check title provenance and the optional reporting app pair. */
+export function validateReportMetadata(report) {
+  validateTitle(report);
+  const { reportingApp, reportingAppVersion } = report;
+  if (reportingApp === undefined && reportingAppVersion === undefined) return;
+  if (!singleLine(reportingApp) || !singleLine(reportingAppVersion))
+    throw Error("Provide both reporting app and version, each on one line of 1–120 characters.");
 }
 
 /**
@@ -18,6 +30,8 @@ export function validateTitle({ title, titleSource }) {
  * @param {"generated"} [options.titleSource] Only for unedited generated titles.
  * @param {string} [options.message] Note, required without attachments.
  * @param {string} [options.app] Application name.
+ * @param {string} [options.reportingApp] Reporting client name, paired with its version.
+ * @param {string} [options.reportingAppVersion] Reporting client version.
  * @param {string} [options.component] Component name.
  * @param {string} [options.traceId] Correlation hint.
  * @param {object[]} [options.files] Up to 16 attachments totaling 128 MiB.
@@ -32,12 +46,14 @@ export async function compose({
   title,
   titleSource,
   app,
+  reportingApp,
+  reportingAppVersion,
   component,
   traceId,
   files = [],
   annotations = [],
 }) {
-  validateTitle({ title, titleSource });
+  validateReportMetadata({ title, titleSource, reportingApp, reportingAppVersion });
   if (!message?.trim() && !files.length && !annotations.length)
     throw Error("Add a note or attachment.");
   if (
@@ -83,6 +99,8 @@ export async function compose({
     ufb: version,
     id: crypto.randomUUID(),
     app,
+    reportingApp,
+    reportingAppVersion,
     component,
     traceId,
     message: message?.trim() || undefined,
@@ -110,11 +128,16 @@ export class ReportBuilder {
   }
 
   /** @param {object} [fields] Message, optional context and initial files. */
-  constructor({ message, title, titleSource, app, component, traceId, files = [] } = {}) {
+  constructor({
+    message, title, titleSource, app, reportingApp, reportingAppVersion,
+    component, traceId, files = [],
+  } = {}) {
     this.message = message;
     this.title = title;
     this.titleSource = titleSource;
     this.app = app;
+    this.reportingApp = reportingApp;
+    this.reportingAppVersion = reportingAppVersion;
     this.component = component;
     this.traceId = traceId;
     this.files = [...files];
@@ -145,6 +168,7 @@ export class ReportBuilder {
   /**
    * Snapshot the selection and hash the files locally. Preparing again creates
    * a new report. Show the returned fields and files before authorizing send.
+   * Use the prepared id as the Idempotency-Key for form retries.
    * @returns {Promise<object>} Read-only preview, send and export operations.
    */
   async prepare() {
@@ -161,15 +185,21 @@ export class ReportBuilder {
         source,
       })),
     });
-    const { message, title, titleSource, app, component, traceId, artifacts } = draft.manifest;
+    const {
+      id, message, title, titleSource, app, reportingApp, reportingAppVersion,
+      component, traceId, artifacts,
+    } = draft.manifest;
     const files = artifacts.map(({ id, profile, source }) =>
       Object.freeze({ file: draft.parts.get(id), profile, source }),
     );
     return Object.freeze({
+      id,
       message,
       title,
       titleSource,
       app,
+      reportingApp,
+      reportingAppVersion,
       component,
       traceId,
       files: Object.freeze(files),
@@ -287,7 +317,7 @@ export class Client {
    * @param {object} manifest Declaration returned by compose.
    */
   async submit(manifest) {
-    validateTitle(manifest);
+    validateReportMetadata(manifest);
     const receipt = await this.request(this.url("submit"), "POST", manifest);
     if (receipt.id !== manifest.id) throw Error("Unexpected receipt.");
     return receipt;
