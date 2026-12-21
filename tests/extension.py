@@ -16,7 +16,7 @@ from ufb.archive import unpack
 
 root = Path("extension-build").resolve()
 manifest = json.loads((root / "manifest.json").read_text())
-assert manifest["permissions"] == ["activeTab"] and "host_permissions" not in manifest
+assert manifest["permissions"] == ["activeTab", "scripting"] and "host_permissions" not in manifest
 origin = "https://popup.test"
 assets = {"/" + str(f.relative_to(root)): f for f in root.rglob("*") if f.is_file()}
 
@@ -69,7 +69,7 @@ def installed(p, tmp, executable):
       for (let i = 0; i < 80 && document.querySelector('#capture').disabled; ++i)
         await new Promise(resolve => setTimeout(resolve, 25));
       if (!document.querySelector('#review.suggestion')) throw Error("Missing suggestion");
-      await document.querySelector('#capture').onclick();
+      document.querySelector('#include-image').click();
       const canvas = document.querySelector('canvas');
       return Array.from(canvas.getContext('2d').getImageData(100,100,1,1).data);
     })()"""
@@ -105,7 +105,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page = browser.new_page()
     page.set_default_timeout(10000)
     page.route("**/*", asset)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     page.add_init_script("""
+    window.chrome ??= {};
+    Object.defineProperty(window, "browser", {value: window.chrome});
     window.calls = 0;
     window.denied = true;
     window.opened = [];
@@ -299,17 +303,100 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert page.evaluate("opened.at(-1).url") == local + "/app/#recent"
     page.add_init_script("window.denied = false")
     page.reload()
-    page.get_by_role("button", name="Add screenshot").wait_for()
+    include_image = page.locator("#include-image")
+    include_image.wait_for()
     assert save.is_disabled() and canvas.is_visible()
     message.fill("Sample")
-    note, parts = download(page, tmp)
+    save.click()
+    checks = page.get_by_role("dialog", name="Send checks")
+    assert "Screenshot" in checks.inner_text()
+    checks.get_by_text("Cancel").click()
+    assert message.input_value() == "Sample"
+    save.click()
+    with page.expect_download() as event:
+        checks.get_by_text("Continue").click()
+    note, parts = unpack(event.value.path())
     assert not parts and page.evaluate("calls") == 1
-    capture.click()
+    include_image.click()
     note, parts = download(page, tmp)
     assert len(parts) == 1 and page.evaluate("calls") == 1
     page.reload()
-    page.get_by_role("button", name="Dismiss").click()
+    include_image.wait_for()
+    capture.click()
     assert canvas.is_hidden() and canvas.evaluate("el => el.width") == 0
+
+    page.add_init_script("""
+      window.selectionCalls = 0;
+      chrome.scripting = {executeScript: async ({target, func}) => {
+        if (target.tabId !== 1 || target.frameIds.join() !== '0') throw Error();
+        selectionCalls++;
+        const sample = document.createElement("div");
+        sample.textContent = "<i>Selected words</i>";
+        document.body.append(sample);
+        const active = document.activeElement;
+        sample.tabIndex = -1;
+        sample.focus();
+        const selection = getSelection();
+        selection.selectAllChildren(sample);
+        const result = func();
+        selection.removeAllRanges();
+        sample.remove();
+        active.focus();
+        return [{result}];
+      }};
+    """)
+    page.reload()
+    page.locator("#snippet").wait_for()
+    assert page.locator("#snippet").inner_text() == "<i>Selected words</i>"
+    assert page.locator("#snippet i").count() == 0
+    assert page.evaluate("selectionCalls") == 1 and save.is_disabled()
+    message.fill("Sample")
+    save.click()
+    assert "Selected text" in checks.inner_text() and "Screenshot" in checks.inner_text()
+    page.keyboard.press("Escape")
+    page.locator("#exclude-all").click()
+    assert not download(page, tmp)[1]
+    page.locator("#include-all").click()
+    page.locator("#exclude-image").click()
+    message.fill("")
+    note, parts = download(page, tmp)
+    part, = note.artifacts
+    assert part.name == "selection.txt" and part.mediaType == "text/plain"
+    assert parts[part.id] == b"<i>Selected words</i>"
+    assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
+    include_image.click()
+    box = canvas.bounding_box()
+    mouse.move(box["x"] + 10, box["y"] + 10)
+    mouse.down()
+    mouse.move(box["x"] + 100, box["y"] + 60)
+    mouse.up()
+    masked = canvas.evaluate("el => el.toDataURL()")
+    page.locator("#exclude-all").click()
+    assert save.is_disabled()
+    page.locator("#include-all").click()
+    assert canvas.evaluate("el => el.toDataURL()") == masked
+    assert len(download(page, tmp)[1]) == 2
+    page.locator("#exclude-text").click()
+    note, parts = download(page, tmp)
+    assert len(parts) == 1 and note.artifacts[0].profile == "screenshot"
+    assert page.evaluate("selectionCalls") == 1 and page.evaluate("calls") == 1
+
+    assert page.evaluate("""async () => {
+      const {selectedPageText} = await import("./web/selection.js");
+      const el = document.createElement("div");
+      document.body.append(el);
+      el.tabIndex = -1;
+      el.focus();
+      for (const markup of ["<div contenteditable>Private</div>", "<div data-ufb-private>Private</div>",
+                            "<div role=textbox>Private</div>", "<b>OK</b><input><span>OK</span>",
+                            "x".repeat(16385)]) {
+        el.innerHTML = markup;
+        getSelection().selectAllChildren(el);
+        if (selectedPageText()) return false;
+      }
+      el.remove();
+      return true;
+    }""")
     page.add_init_script("""
       window.activePage = "http://localhost:8787/";
       window.shared = [];
@@ -322,26 +409,29 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     """)
     page.reload()
     assert page.locator("#sharing").is_hidden()
-    capture.click()
+    include_image.click()
     page.locator("#share").click()
     assert "localhost:8787" in page.locator("#recipient").inner_text()
     assert page.evaluate("shared.length") == 0
     page.keyboard.press("Enter")
     assert page.evaluate("shared") == [{"type": "ufb:share", "token": "request", "png": False}]
     page.reload()
-    capture.click()
+    include_image.click()
     page.locator("#share").click()
     page.locator("#confirm-share").click()
     assert page.evaluate("shared[0].png === document.querySelector('canvas').toDataURL()")
     assert page.locator("#sharing").is_hidden()
+    assert "Selected words" not in page.evaluate("JSON.stringify(shared)")
     page.add_init_script("window.activePage = 'chrome://settings/'")
     page.reload()
     page.locator("#capture:enabled").wait_for()
-    assert canvas.is_hidden() and page.evaluate("calls") == 0
-    page.add_init_script("window.chrome.extension = {inIncognitoContext:true}")
+    assert canvas.is_hidden() and page.evaluate("calls") == 0 and page.evaluate("selectionCalls") == 0
+    page.add_init_script("window.activePage = 'https://example.test'; window.chrome.extension = {inIncognitoContext:true}")
     page.reload()
     assert page.locator("#remember").is_disabled()
+    assert page.evaluate("selectionCalls") == 0 and page.evaluate("calls") == 0
+    assert not errors, errors
     browser.close()
-    print("Popup fallback, flattened masks, removal and offline exports OK")
+    print("Popup checks, private selections, masks and offline exports OK")
     if "--installed" in sys.argv:
         installed(p, tmp, executable)

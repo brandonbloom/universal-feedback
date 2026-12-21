@@ -1,5 +1,9 @@
 /** @module embed */
-// The only eager module. No listeners, collection, or network until invoked.
+// Importing the embed registers no listeners and collects no page content.
+import { selectedPageText } from "./selection.js";
+
+export { selectedPageText };
+
 /**
  * Load the feedback dialog on demand. No collection runs at import time.
  * @param {object} [options] Initial draft and optional integrations.
@@ -16,6 +20,7 @@
  * @param {string} [options.title] Editable title, up to 120 characters.
  * @param {"generated"} [options.titleSource] Only for unedited generated titles.
  * @param {string} [options.message] Editable note.
+ * @param {string} [options.selectedText] Optional local suggestion captured before focus changed. Pass an empty string to disable selection suggestions.
  * @param {object} [options.client] Receiver with base, submit and resume.
  * @param {object[]} [options.collectors] Explicit opt-in actions.
  * @param {string} options.collectors[].label Button label.
@@ -24,6 +29,7 @@
  * @returns {Promise<HTMLDialogElement>} Open dialog.
  */
 export async function present(options = {}) {
+  const selectedText = options.selectedText ?? selectedPageText();
   const { openComposer } = await import("./composer.js");
-  return openComposer(options);
+  return openComposer({ ...options, selectedText });
 }

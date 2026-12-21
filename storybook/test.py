@@ -11,7 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--record", action="store_true")
-record = parser.parse_args().record
+parser.add_argument("--only", choices=["popup", "composer", "studio"])
+options = parser.parse_args()
+record = options.record
 snapshots = Path(__file__).with_name("Snapshots")
 if record:
     snapshots.mkdir(exist_ok=True)
@@ -38,14 +40,17 @@ with sync_playwright() as p:
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("**/*", serve)
     for story in entries:
+        group = "composer" if "composer" in story else "studio" if "studio" in story else "popup"
+        if options.only and options.only != group:
+            continue
         page.goto(f"{origin}/iframe.html?viewMode=story&id={story}")
         frame = page.frame_locator("iframe[title]")
         expect(frame.locator("textarea").first).to_have_value("Changing the sort order clears my search.")
         if record and story in {"feedback--composer", "feedback--studio", "feedback--popup", "feedback--popup-dark", "feedback--capture"}:
             if "capture" in story:
-                expect(frame.locator("#capture")).to_have_text("Remove screenshot")
+                expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
             elif "popup" in story:
-                expect(frame.locator("#capture")).to_have_text("Add screenshot")
+                expect(frame.locator("#snippet")).to_have_text("Sort by title")
             selector = "dialog" if "composer" in story else "body"
             frame.locator(selector).screenshot(
                 path=snapshots / (story.removeprefix("feedback--") + ".png"),
@@ -71,11 +76,15 @@ with sync_playwright() as p:
                 expect(frame.locator("#generated")).to_be_visible()
                 frame.locator("#title").fill("Sorting clears the search field")
                 expect(frame.locator("#generated")).to_be_hidden()
+            frame.locator("#exclude").click()
             frame.locator("button.send").first.click()
             expect(frame.locator("output")).to_contain_text("received")
         else:
             if "capture" not in story:
-                frame.locator("#capture").click()
+                frame.locator("#include-all").click()
+                expect(frame.locator("#include-text")).to_have_attribute("aria-pressed", "true")
+                frame.locator("#exclude-text").click()
+                expect(frame.locator("#exclude-text")).to_have_attribute("aria-pressed", "true")
             expect(frame.locator("canvas")).to_be_visible()
             expected = "rgb(25, 24, 33)" if story.endswith("-dark") else "rgb(253, 253, 252)"
             expect(frame.locator("body")).to_have_css("background-color", expected)

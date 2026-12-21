@@ -49,7 +49,7 @@ def exercise(browser, base, folder):
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
-    warning = page.get_by_role("dialog", name="Missing attachment")
+    warning = page.get_by_role("dialog", name="Send checks")
     ui("#send").click()
     warning.get_by_text("Cancel", exact=True).click()
     assert not requests

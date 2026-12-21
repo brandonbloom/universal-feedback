@@ -89,7 +89,13 @@ def docs_feedback(browser):
         page.set_viewport_size({"width": width, "height": 800})
         assert page.locator("header").bounding_box()["height"] < 80, width
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    snippet = page.locator(".copy h1").evaluate("""node => {
+        getSelection().selectAllChildren(node);
+        return getSelection().toString();
+    }""")
     button.click()
+    assert page.locator("#suggestions pre").inner_text() == snippet
+    page.locator("#include").click()
     page.get_by_label("Message", exact=True).fill("Synthetic docs feedback")
     page.get_by_label("Title (optional)").fill("Clarify the example")
     assert page.locator("#reporting-app").inner_text() == "UFB Docs 0.1.0"
@@ -101,6 +107,9 @@ def docs_feedback(browser):
         page.get_by_role("button", name="Save bundle").click()
     with ZipFile(export.value.path()) as archive:
         saved = yaml.safe_load(archive.read("feedback.yaml"))
+        text, = saved["artifacts"]
+        assert text["name"] == "selection.txt"
+        assert archive.read("artifacts/" + text["id"]).decode() == snippet
     assert len(posts) == 1
     page.get_by_role("button", name="Retry delivery").click()
     page.get_by_role("button", name="Done").click()
@@ -110,10 +119,12 @@ def docs_feedback(browser):
         assert request.headers["idempotency-key"] == saved["id"]
         assert "referer" not in request.headers and "cookie" not in request.headers
         body = request.post_data_buffer
+        assert b'filename="selection.txt"' in body and snippet.encode() in body
         for value in [b"Synthetic docs feedback", b"Clarify the example", b"Report builder", b"UFB Docs"]:
             assert value in body
         assert b"private=yes" not in body and b"fragment" not in body
 
+    page.evaluate("getSelection().removeAllRanges()")
     if page.locator("#site-feedback[data-bridge]").count():
         # An opt-in toolbar share is the only path from the bridge to a file.
         page.evaluate("""() => {

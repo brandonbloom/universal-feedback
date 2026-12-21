@@ -1,4 +1,4 @@
-import { present } from "./web/embed.js";
+import { present, selectedPageText } from "./web/embed.js";
 
 const trigger = document.querySelector("#site-feedback");
 const local = "http://127.0.0.1:57704/ufb/form";
@@ -44,11 +44,22 @@ async function extensionBridge() {
   return await bridge.extensionAvailable() ? bridge : null;
 }
 
+// Pointer focus may clear the selection before click. Keyboard activation
+// always uses the selection at click time.
+let selection;
+trigger.onpointerdown = (event) => {
+  if (event.isPrimary && event.button === 0)
+    selection = selectedPageText() ?? "";
+};
+trigger.onpointercancel = trigger.onpointerleave = () => { selection = undefined; };
 trigger.hidden = false;
-trigger.onclick = async () => {
+trigger.onclick = async (event) => {
+  const selectedText = event.detail ? selection : undefined;
+  selection = undefined;
   trigger.disabled = true;
   try {
     const dialog = await present({
+      selectedText,
       app: "Universal Feedback Bus",
       component: trigger.dataset.page,
       reportingApp: "UFB Docs",

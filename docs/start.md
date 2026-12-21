@@ -10,6 +10,8 @@ You can also ask your agent to draft a note from your conversation. With the [MC
 
 Choose **Feedback** in the header. On narrow screens, look for the speech bubble. Write a note and check the page name and reporting app shown in the draft. You can uncheck either. **Save bundle** downloads a copy without contacting a collector.
 
+To point out a passage, select it before opening **Feedback**. Check the suggested text and choose **Include** to attach it as `selection.txt` or **Exclude** to leave it out. You can change your mind while editing. If you leave it undecided or mention an attachment you forgot to add, **Send checks** opens before sending or saving a bundle. Choose **Cancel** to edit or **Continue** to proceed without the missing items.
+
 You can attach a file or choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.
 
 **Send** on the hosted docs and local docs on port 8787 targets the optional UFB collector on this device at `127.0.0.1:57704`. The browser may ask for local network access. Only allow it if you trust the site and run that collector. The form accepts up to 8 MiB in total and sends files as ordinary attachments. If the collector is unavailable, access is denied or you want to keep the original attachment details, choose **Save bundle**. The site cannot read your collector’s history.
@@ -22,7 +24,7 @@ The demo is for a trusted local user. Anyone with access to this receiver can re
 
 ## Before sending
 
-Check the destination, note, title and attachments together in the draft. An app can suggest a title based on your feedback. You can edit or remove it before sending. The title travels with the report. Choosing **Send** delivers the draft without another confirmation screen.
+Check the destination, note, title and attachments together in the draft. An app can suggest a title based on your feedback. You can edit or remove it before sending. The title travels with the report. When there are no warnings, **Send** delivers the draft immediately.
 
 A video player can offer to include playback position, caption language and a short log. Choose which details to keep. If you change your mind about sharing a screenshot, remove it from the draft.
 

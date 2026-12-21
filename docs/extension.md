@@ -1,23 +1,23 @@
 # Browser extension
 
-Open the page you want to comment on. Choose **UFB · Save feedback** from your browser’s extensions menu. The popup works in Chromium browsers and [Safari](safari.html).
+Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. The popup works in Chromium browsers and [Safari](safari.html).
 
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
 
 ## Save a report
 
-1. Write a note and add an optional title. On supported webpages the popup offers a local screenshot of the visible tab. Choose **Add screenshot** to include it or **Dismiss** to discard it. You can also use **Capture visible tab** for a fresh image.
-2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. To start over, choose **Remove screenshot** and capture again.
+1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. You can change your choices until you save.
+2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. Excluding and re-including the screenshot preserves masks. To start over, choose **Remove screenshot** and then **Capture visible tab**. Masking the image leaves the selected text unchanged.
 3. For a recording, choose **Add video** and select an MP4, WebM or MOV file. Check the entire clip, including sound. Screenshot masks do not affect videos. To record a screen, use the [web app](web-app.html).
-4. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards your draft. If the note mentions missing evidence, choose **Cancel** to fix the draft or **Continue** to save it anyway. Unselected suggestions stay out of the file.
+4. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards your draft. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
 
 <img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
 
 ## Open recent feedback
 
-If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and screenshot stay in the popup.
+If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and evidence stay in the popup.
 
-On a shared device, leave history off. The browser can store the text, date and whether you included a screenshot or video. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
+On a shared device, leave history off. The browser can store the title, note, date and whether you included a screenshot or video. It never adds the selected passage to export history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
 
 ## Send a saved report
 
@@ -33,15 +33,17 @@ To see sent reports, choose **Open…** and **Open local Studio history**. Choos
 
 ## What stays private
 
+Opening the popup grants temporary access to the active tab on supported pages. The extension uses the scripting permission to check the top page’s selection once. It skips private windows, form fields, editable regions, elements marked `data-ufb-private` and selections over 16,384 UTF-16 code units. It never reads the clipboard. Included text is saved as a plain UTF-8 file named `selection.txt`. Check the preview for private details, including anything you masked in the screenshot.
+
 The extension requests access to the active tab. It does not automatically include the page address, page title or browsing history. Those details can still appear in your text or screenshot. Each mask replaces pixels in the saved image. The bundle contains no unmasked original. Earlier downloads and the original webpage stay unchanged.
 
 There is no automatic redaction. If you cannot check or mask the image confidently, leave it out. Save the unencrypted file somewhere you trust.
 
 ## Share a screenshot with the docs composer
 
-When the composer requests a screenshot, open **UFB · Save feedback** in the browser toolbar within one minute. Choose **Add screenshot**, mask private details, then choose **Share screenshot with page**. Check the site address and choose **Confirm sharing** or **Cancel**. Check the attachment in the composer before sending. Closing the popup without sharing lets the request expire.
+When the composer requests a screenshot, open **UFB · Save feedback** in the browser toolbar within one minute. Choose **Include** beside the screenshot, mask private details, then choose **Share screenshot with page**. Check the site address and choose **Confirm sharing** or **Cancel**. Check the attachment in the composer before sending. Closing the popup without sharing lets the request expire.
 
-All scripts on the receiving page can read and save the reviewed PNG. The extension shares no note, title, video or export history. Each image needs a new request and confirmation. The page cannot trigger capture.
+All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, title, video or export history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
 In addition to active tab access, the extension requests permission to run a content script on www.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the hosted /universal-feedback/ path over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
 

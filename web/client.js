@@ -378,22 +378,34 @@ export function missingEvidence(message, types) {
 }
 
 /**
- * Ask before sending or exporting a browser draft with missing evidence.
+ * Ask before sending or exporting a browser draft with unresolved checks.
  * Dismissing the dialog keeps the user in the draft.
  * @param {string} message Reporter text.
  * @param {string[]} types Selected attachment media types.
  * @param {HTMLElement|ShadowRoot} [root] Parent for the temporary dialog.
+ * @param {string[]} [pending] Labels of suggestions awaiting a decision.
  * @returns {Promise<boolean>} Whether the requested action should proceed.
  */
-export async function confirmEvidence(message, types, root = document.body) {
+export async function confirmEvidence(message, types, root = document.body, pending = []) {
+  const warnings = [];
   const missing = missingEvidence(message, types);
-  if (!missing.length) return true;
+  if (missing.length)
+    warnings.push("Your message mentions " + missing.join(" and ") + " missing from this draft.");
+  if (pending.length)
+    warnings.push("Undecided suggestions will be left out: " + pending.join(", ") + ".");
+  if (!warnings.length) return true;
   const dialog = document.createElement("dialog");
   dialog.className = "evidence-warning";
-  dialog.setAttribute("aria-label", "Missing attachment");
-  const note = document.createElement("p");
-  note.textContent = "Your message mentions " + missing.join(" and ") +
-    ". Cancel to add the missing evidence or continue without it.";
+  dialog.setAttribute("aria-label", "Send checks");
+  const title = document.createElement("strong");
+  title.textContent = "Send checks";
+  dialog.append(title);
+  for (const warning of warnings) {
+    const note = document.createElement("p");
+    note.textContent = warning;
+    dialog.append(note);
+  }
+  dialog.append("Cancel to edit or continue with the draft as shown.", document.createElement("br"));
   const cancel = document.createElement("button");
   const proceed = document.createElement("button");
   cancel.textContent = "Cancel";
@@ -401,7 +413,7 @@ export async function confirmEvidence(message, types, root = document.body) {
   cancel.type = proceed.type = "button";
   cancel.onclick = () => dialog.close();
   proceed.onclick = () => dialog.close("continue");
-  dialog.append(note, cancel, " ", proceed);
+  dialog.append(cancel, " ", proceed);
   root.append(dialog);
   try {
     const closed = new Promise((resolve) => { dialog.onclose = resolve; });

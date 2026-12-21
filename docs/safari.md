@@ -6,9 +6,9 @@ The [iOS](ios.html) and [macOS](macos.html) apps can include **UFB · Save feedb
 
 ## Save feedback from a page
 
-Write a note and add an optional title. If a screenshot suggestion appears, choose **Add screenshot** to include it. You can also choose **Capture visible tab** when available. Drag over private details to cover them. Use **Add video** to select a recording. If capture is unavailable or you cannot mask the image, save the note alone.
+Select a passage before opening the popup to suggest it as plain text where Safari permits access. Write a note and add an optional title. Choose **Include** or **Exclude** beside each suggested passage or screenshot. If both appear, use **Include all** or **Exclude all** and adjust either choice individually. You can also choose **Capture visible tab** when available. Drag on an included screenshot to cover private details. This leaves the separate text in `selection.txt` unchanged. Use **Add video** to select a recording. If capture is unavailable or you cannot mask the image, save the note alone.
 
-Choose **Save bundle** and check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html). **Find destination** can check where the site accepts feedback without sending your draft.
+Choose **Save bundle**. If **Send checks** appears, **Cancel** returns to the draft and **Continue** leaves undecided suggestions out. Check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html). **Find destination** can check where the site accepts feedback without sending your draft.
 
 ## Find recent feedback
 

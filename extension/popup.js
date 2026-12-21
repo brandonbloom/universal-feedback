@@ -1,9 +1,9 @@
 import { confirmEvidence } from "./web/client.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
-import { captureVisibleTab, maskScreenshot, tabBundle } from "./web/extension.js";
+import { captureVisibleTab, maskScreenshot, selectedPageText, tabBundle } from "./web/extension.js";
 
 const $ = (selector) => document.querySelector(selector);
-const tabs = (globalThis.browser ?? globalThis.chrome).tabs;
+const { tabs, scripting, extension } = globalThis.browser ?? globalThis.chrome;
 const handoff = $("#handoff");
 const sender = $("#sender");
 let saved = false;
@@ -64,9 +64,18 @@ const video = $("video");
 const picker = $("#pick-video");
 let clip;
 let suggesting = false;
-let suggested = false;
+const snippet = $("#snippet-row");
+const decisions = { image: null, text: null };
+let selectedText;
 let busy = false;
-const included = () => !review.hidden && !suggested;
+const included = () => !review.hidden && decisions.image === true;
+const textIncluded = () => !snippet.hidden && decisions.text === true;
+function pendingSuggestions() {
+  const pending = [];
+  if (!snippet.hidden && decisions.text === null) pending.push("Selected text");
+  if (!review.hidden && decisions.image === null) pending.push("Screenshot");
+  return pending;
+}
 let start;
 let request;
 const confirmShare = $("#confirm-share");
@@ -120,6 +129,21 @@ share.onclick = () => {
 confirmShare.onclick = () => confirming && deliver(true);
 cancelShare.onclick = () => deliver(false);
 
+function decide(items, choice) {
+  if (busy || start || suggesting) return;
+  for (const key of items) decisions[key] = choice;
+  saved = confirming = false;
+  status.textContent = "";
+  update();
+}
+
+for (const action of ["include", "exclude"]) {
+  for (const item of ["text", "image", "all"]) {
+    $(`#${action}-${item}`).onclick = () =>
+      decide(item === "all" ? ["text", "image"] : [item], action === "include");
+  }
+}
+
 function update() {
   $("#sharing").hidden = !request || !included();
   if (!included() || start) confirming = false;
@@ -128,23 +152,29 @@ function update() {
   share.disabled = confirmShare.disabled = cancelShare.disabled = busy || !!start;
   const items = [];
   if (message.value.trim()) items.push("Note");
+  if (textIncluded()) items.push("Selected text");
   if (included()) items.push("Screenshot");
   if (clip) items.push("Video");
   $("#contents").textContent = items.join(" + ") || "Add a note, screenshot or video";
   capture.setAttribute("aria-expanded", String(!review.hidden));
   capture.disabled = busy || !!start || suggesting;
-  review.classList.toggle("suggestion", suggested);
-  $("#dismiss").hidden = !suggested;
-  $("#dismiss").disabled = busy;
-  $("#instructions").textContent = suggested
-    ? "Suggested screenshot · Not attached"
-    : "Drag to black out private details. Remove and recapture to undo.";
+  $("#suggestions").hidden = review.hidden || snippet.hidden;
+  for (const button of document.querySelectorAll(".choices button")) {
+    button.disabled = busy || !!start || suggesting;
+  }
+  for (const [item, choice] of Object.entries(decisions)) {
+    $("#include-" + item).setAttribute("aria-pressed", String(choice === true));
+    $("#exclude-" + item).setAttribute("aria-pressed", String(choice === false));
+  }
+  review.classList.toggle("suggestion", !included());
+  $("#instructions").textContent = included()
+    ? "Drag to black out private details. Remove and recapture to undo."
+    : "Not attached. Include to mask private details.";
   $("#video").textContent = clip ? "Remove video" : "Add video";
   $("#video").disabled = busy || !!start;
-  $("#capture span").textContent = suggested ? "Add screenshot" :
-    review.hidden ? "Capture visible tab" : "Remove screenshot";
+  $("#capture span").textContent = review.hidden ? "Capture visible tab" : "Remove screenshot";
   $("#open").disabled = busy || !!start;
-  save.disabled = busy || !!start || !items.length;
+  save.disabled = busy || suggesting || !!start || !items.length;
   sender.disabled = busy || !!start || !saved;
   remember.disabled = !canRemember || busy;
   title.readOnly = message.readOnly = busy;
@@ -189,48 +219,44 @@ picker.onchange = () => {
 
 // The toolbar gesture grants activeTab on supported pages. Never suggest
 // browser UI, file URLs, private windows, or a different tab after navigation.
-async function suggestScreenshot() {
+async function suggestEvidence() {
   suggesting = true;
   update();
   try {
     const tab = await activeTab();
     if (!tab?.id || tab.incognito || extension?.inIncognitoContext || !/^https?:\/\//i.test(tab.url)) return;
-    await captureVisibleTab(tabs, canvas);
+    const [image, text] = await Promise.allSettled([
+      captureVisibleTab(tabs, canvas),
+      scripting?.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: selectedPageText }),
+    ]);
     const current = await activeTab();
     if (current?.id !== tab.id || current.url !== tab.url) return;
-    await findRequest(tab);
-    suggested = true;
-    review.hidden = false;
+    const result = text.status === "fulfilled" && text.value?.[0]?.result;
+    if (typeof result === "string" && result.length <= 16384 && result.trim()) {
+      selectedText = result;
+      $("#snippet").textContent = result;
+      snippet.hidden = false;
+    }
+    if (image.status === "fulfilled") {
+      review.hidden = false;
+      await findRequest(tab);
+    }
   } catch {
     // Missing access never blocks a text-only report or an explicit retry.
   } finally {
-    if (!suggested) canvas.width = canvas.height = 0;
+    if (review.hidden) canvas.width = canvas.height = 0;
     suggesting = false;
     update();
   }
 }
 
-$("#dismiss").onclick = () => {
-  suggested = false;
-  canvas.width = canvas.height = 0;
-  review.hidden = true;
-  update();
-  capture.focus();
-};
-
 capture.onclick = async () => {
   if (suggesting || busy || start) return;
-  if (suggested) {
-    suggested = false;
-    saved = false;
-    status.textContent = "";
-    update();
-    return;
-  }
   status.textContent = "";
   if (!review.hidden) {
     saved = false;
     canvas.width = canvas.height = 0;
+    decisions.image = null;
     review.hidden = true;
     update();
     return;
@@ -245,6 +271,7 @@ capture.onclick = async () => {
     if (!tab?.id || current?.id !== tab.id || current.url !== tab.url) throw Error();
     await findRequest(tab);
     saved = false;
+    decisions.image = true;
     review.hidden = false;
   } catch {
     status.textContent = "Capture failed. Try again or save just your note.";
@@ -306,13 +333,15 @@ save.onclick = async () => {
   try {
     const types = [];
     if (included()) types.push("image/png");
+    if (textIncluded()) types.push("text/plain");
     if (clip) types.push(clip.type);
-    if (!(await confirmEvidence(message.value, types))) return;
+    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions()))) return;
     status.textContent = "Preparing download…";
     const bundle = await tabBundle({
       message: message.value,
       title: title.value.trim() || undefined,
       canvas: included() ? canvas : undefined,
+      selectedText: textIncluded() ? selectedText : undefined,
       video: clip,
     });
     const link = document.createElement("a");
@@ -350,7 +379,7 @@ const remember = $("#remember");
 const recent = $("#recent");
 const clear = $("#clear");
 const list = $("#exports");
-const extension = (globalThis.browser ?? globalThis.chrome).extension;
+
 let canRemember = false;
 try {
   if (!extension?.inIncognitoContext) {
@@ -390,7 +419,7 @@ function renderExports() {
     for (const entry of entries) {
       const row = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || (entry.screenshot ? "Screenshot" : "Video");
+      summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || (entry.screenshot ? "Screenshot" : entry.video ? "Video" : "Feedback");
       const time = document.createElement("time");
       time.textContent = new Date(entry.date).toLocaleString();
       summary.append(time);
@@ -447,4 +476,4 @@ $("#studio").onclick = async () => {
   }
 };
 
-suggestScreenshot();
+suggestEvidence();

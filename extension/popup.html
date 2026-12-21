@@ -100,7 +100,14 @@ button:disabled { cursor: default; opacity: .66 }
 #clip { margin-top: 8px; overflow-wrap: anywhere }
 video { display: block; max-height: 160px; max-width: 100% }
 #review.suggestion canvas { cursor: default; max-height: 88px; touch-action: auto }
-#dismiss { margin-left: 6px; padding: 4px }
+#suggestions { margin-top: 10px; border-top: 1px solid var(--rule) }
+.choices { display: flex; align-items: center; gap: 4px; margin-top: 8px }
+.choices strong { margin-right: auto; font-size: 12px }
+.choices button { padding: 7px 8px; font-size: 12px }
+.choices button[aria-pressed=true] { color: var(--on-accent); background: var(--accent) }
+#snippet { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow-y: auto;
+  font-size: 13px; border-inline-start: 2px solid var(--rule); padding-inline-start: 8px; margin: 6px 0 }
+#snippet-row, #review { border-top: 1px solid var(--rule); margin-top: 8px }
 .evidence-warning { max-width: 90%; background: var(--field); border: 1px solid var(--rule); border-radius: 12px }
 .evidence-warning p { margin-bottom: 12px; font-size: 14px }
 .evidence-warning button { display: inline-flex }
@@ -151,8 +158,28 @@ output:not(:empty) { margin-top: 10px }
       <input id="pick-video" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
     </div>
     <input id="report-title" autocomplete="off" aria-label="Title (optional)" placeholder="Title (optional)">
+    <div id="suggestions" hidden>
+      <div class="choices">
+        <strong>Suggestions</strong>
+        <button id="include-all">Include all</button>
+        <button id="exclude-all">Exclude all</button>
+      </div>
+    </div>
+    <section id="snippet-row" hidden>
+      <div class="choices" role="group" aria-label="Selected text">
+        <strong>Selected text</strong>
+        <button id="include-text" aria-label="Include selected text">Include</button>
+        <button id="exclude-text" aria-label="Exclude selected text">Exclude</button>
+      </div>
+      <div id="snippet" dir="auto" tabindex="0" aria-label="Selected text preview" role="region"></div>
+    </section>
     <section id="review" hidden>
-      <p><span id="instructions"></span><button id="dismiss" hidden>Dismiss</button></p>
+      <div class="choices" role="group" aria-label="Screenshot">
+        <strong>Screenshot</strong>
+        <button id="include-image" aria-label="Include screenshot">Include</button>
+        <button id="exclude-image" aria-label="Exclude screenshot">Exclude</button>
+      </div>
+      <p id="instructions"></p>
       <div id="preview">
         <canvas aria-label="Visible tab screenshot" aria-describedby="instructions"></canvas>
         <div id="selection" hidden></div>
