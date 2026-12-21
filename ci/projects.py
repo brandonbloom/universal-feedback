@@ -47,9 +47,9 @@ def affected(path):
     if path.startswith("extension/"):
         return {"extension", "storybook", *APPLE}
     if path.startswith("web/"):
-        if p.name in {"annotations.js", "client.js", "archive.js", "discovery.js", "routes.js"}:
+        if p.name in {"annotations.js", "client.js", "archive.js", "discovery.js", "routes.js", "send-checks.js"}:
             return WEB
-        if path in {"web/extension.js", "web/package.json"}:
+        if path in {"web/extension.js", "web/selection.js", "web/package.json"}:
             return {"web", "extension", "storybook", *APPLE}
         if p.name == "collect.js":
             return {"web", "studio", "storybook"}

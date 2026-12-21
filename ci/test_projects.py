@@ -19,6 +19,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
+        self.assertEqual(affected("web/send-checks.js"), affected("web/client.js"))
         self.assertEqual(affected("web/client.js"), {"web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
@@ -30,7 +31,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})
         self.assertEqual(affected("apps/web/index.html"), {"studio", "storybook"})
         self.assertEqual(affected("web/composer.js"), {"web", "storybook"})
-        for path in ("web/extension.js", "web/package.json"):
+        for path in ("web/extension.js", "web/selection.js", "web/package.json"):
             self.assertEqual(affected(path), {"web", "extension", "storybook", "ios", "macos"})
 
     def test_pr_checks_are_scoped_and_deduplicated(self):
