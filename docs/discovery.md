@@ -54,10 +54,21 @@ Use a single nonblank line for each text field. Exclude ASCII controls, DEL, nex
 
 Evaluate locally against the outgoing message and selected media types. Keep local checks first and destination checks separate, even if their IDs match. Discard destination rules when switching sites. A rule cannot run code, inspect file contents, collect evidence, contact the destination or grant consent. Never render its text as markup. The reporter can cancel to edit or continue without changes. See [draft suggestions](builder.html#suggestions).
 
+<h2 id="routing">Choose a destination locally</h2>
+
+A reporter who opens feedback on a site should see where that site accepts reports. A saved draft about another site must never inherit the open tab’s destination. Use this order when choosing where to send.
+
+1. **Retry.** Keep the exact destination, signed-in account and report ID together. If that route is unavailable, preserve the draft and offer a retry or export.
+2. **Existing draft.** Honor the reporter’s choice for that draft. If the app did not retain a recipient, ask for one before sending.
+3. **New draft.** Use a local preference scoped to this context. In a browser, look up the active site when the reporter opens the extension. In a native app, offer the configured collector or a destination the reporter chose for this context.
+4. **No compatible destination.** Keep the report local. Offer a manual choice or **Save bundle**.
+
+Show the actual recipient beside **Send**. Treat changes of scheme, host, port, path or account as a new route. A site can suggest a route but cannot give itself permission to receive a screenshot. Use [Send checks](discovery.html#send-checks) to call out unfamiliar recipients, sensitive attachments or a changed destination. Let the reporter return to the draft without losing work. Never transfer credentials or site-specific rules to a different recipient.
+
 ## Resolve a site
 
 1. Treat a bare domain as HTTPS. For a page URL keep its exact origin, including a non-default port. Discard the path, query and fragment. Never try a parent domain. Allow HTTP only for loopback testing.
-2. Fetch `/.well-known/ufb.json` only after an explicit lookup. Omit credentials, referrer and report data. The request itself reveals a visit to the site. Reject redirects, responses over 32 KiB and unknown schema URLs.
+2. Fetch `/.well-known/ufb.json` when the reporter asks to find a destination or opens feedback for that site. Omit credentials, referrer and report data. The request itself reveals a visit to the site. Reject redirects, responses over 32 KiB and unknown schema URLs.
 3. Read `delivery` in preference order. Skip unknown methods. Each URL must be a root-relative path or an absolute URL on the same origin. Reject credentials, queries and fragments. Cross-origin delegation needs a separate trust design.
 4. Show the resolved destination and method. Verify that the method accepts all selected content before sending. An unavailable site, missing method or unsupported sign-in must leave the draft intact. Never silently drop a file or send to a fallback address.
 
@@ -67,7 +78,7 @@ For `form`, the URL is the exact POST target and `maxBodyBytes` bounds the entir
 
 The [UFB documentation site](https://www.brandonbloom.name/universal-feedback/) shares its host with other projects. It advertises a [project description](https://www.brandonbloom.name/universal-feedback/.well-known/ufb.json) using a relative `<link rel="ufb" type="application/json">` in the page head. The advertised resumable delivery address is `http://127.0.0.1:57704/ufb`. That points to the **reader's own machine**. A visitor without the local collector can still save a bundle. Sending to a local collector does not send anything to the site owner.
 
-For a direct send, the [docs composer](start.html) uses a separate write-only form at `http://127.0.0.1:57704/ufb/form`. The [local collector](receiver.html) must opt in with `-docs-feedback`. Only **Send** contacts the collector. The form allows up to 8 MiB including encoding. Save a bundle for larger files or to preserve collector profiles.
+For a direct send, the [docs composer](start.html) and browser extension use a separate write-only form at `http://127.0.0.1:57704/ufb/form`. The [local collector](receiver.html) must opt in with `-docs-feedback`. Only **Send** contacts the collector. The form allows up to 8 MiB including encoding. Save a bundle for larger files or to preserve collector profiles.
 
 This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. A client testing the exception must restrict it to the exact documentation site, project path and local endpoint. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
 
@@ -91,7 +102,7 @@ The Web SDK recognizes OAuth requirements. The app stops before sending to a pro
 
 ## Test the integration
 
-The [web app](web-app.html) accepts a domain. The [extension](extension.html) looks up the active page on request. In a web page, the destination must permit browser access to public metadata and separately allow the intended delivery origin, methods and headers. The local receivers allow other sites to read only the public description. Submissions require the same origin by default. The documentation trial above permits a write-only exception.
+The [web app](web-app.html) accepts a domain. The [extension](extension.html) looks up the active site when opened. In a web page, the destination must permit browser access to public metadata and separately allow the intended delivery origin, methods and headers. The local receivers allow other sites to read only the public description. Submissions require the same origin by default. The documentation trial above permits a write-only exception.
 
 ```javascript
 import { discover } from './web/discovery.js';

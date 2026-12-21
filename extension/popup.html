@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Save feedback</title>
+<title>Send feedback</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -112,9 +112,9 @@ video { display: block; max-height: 160px; max-width: 100% }
 .evidence-warning p { margin-bottom: 12px; font-size: 14px }
 .evidence-warning button { display: inline-flex }
 #capture[aria-expanded=true] .camera, #capture[aria-expanded=false] .remove { display: none }
-#save { flex: none; justify-content: center; padding: 11px 14px; color: var(--on-accent); background: var(--accent); font-size: 14px }
+#send { flex: none; justify-content: center; padding: 11px 14px; color: var(--on-accent); background: var(--accent); font-size: 14px }
 .split { display: flex; position: relative; gap: 1px; flex: none }
-#save { border-radius: 8px 0 0 8px }
+#send { border-radius: 8px 0 0 8px }
 #more { border-radius: 0 8px 8px 0; color: var(--on-accent); background: var(--accent) }
 #draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: 240px; z-index: 2;
   background: var(--field); border: 1px solid var(--rule); border-radius: 10px; padding: 10px }
@@ -123,7 +123,7 @@ video { display: block; max-height: 160px; max-width: 100% }
 #draft-status, #saved-draft { overflow-wrap: anywhere }
 #saved-draft { border-bottom: 1px solid var(--rule); margin-bottom: 12px; padding-bottom: 6px }
 #saved-draft button { display: inline-flex }
-#save:disabled { color: var(--muted); background: var(--rule); opacity: 1 }
+#send:disabled { color: var(--muted); background: var(--rule); opacity: 1 }
 #contents { font-weight: 600; font-size: 13px }
 #review p { margin: 10px 0; display: flex; gap: 4px; align-items: center; justify-content: space-between }
 #preview { position: relative; width: fit-content; max-width: 100%; margin: auto }
@@ -137,12 +137,13 @@ output, #site { display: block; font-size: 13px; overflow-wrap: anywhere; color:
 output:not(:empty) { margin-top: 10px }
 #site { flex-basis: 100% }
 #site:empty { display: none }
-#handoff { flex-basis: 100%; margin-top: 6px }
-#sender { margin-top: 8px }
+#site { margin-top: 8px }
+.actions { flex-wrap: wrap; gap: 6px }
+#contents { flex: 1 1 90px }
 @media (max-width: 350px) {
   main, footer { padding: 12px }
   .actions { flex-wrap: wrap; gap: 8px }
-  #save { flex: 1 0 auto }
+  #send { flex: 1 0 auto }
 }
 @media (forced-colors: active) {
   button { border: 1px solid ButtonText }
@@ -207,13 +208,12 @@ output:not(:empty) { margin-top: 10px }
       <p>Check the whole video, including audio, before sharing.</p>
     </section>
   </div>
+  <p id="site" role="status"></p>
   <div class="actions">
     <span id="contents"></span>
+    <button id="save" disabled>Save bundle</button>
     <div class="split">
-      <button id="save" disabled aria-describedby="contents">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-        Save bundle
-      </button>
+      <button id="send" disabled aria-describedby="site contents">Send</button>
       <button id="more" aria-label="More actions" aria-expanded="false" aria-controls="draft-actions">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
@@ -234,11 +234,6 @@ output:not(:empty) { margin-top: 10px }
     Find destination
   </button>
   <p id="lookup">Checks this site without sending your draft.</p>
-  <p id="site" role="status"></p>
-  <div id="handoff" hidden>
-    <p id="steps">Save your bundle first. Opening the local sender closes this draft. In the sender, choose Open .ufb, review your file and select Send feedback.</p>
-    <button id="sender" disabled aria-describedby="site steps">Open local sender</button>
-  </div>
 </footer>
 <section id="recent" hidden aria-labelledby="recent-heading">
   <header>

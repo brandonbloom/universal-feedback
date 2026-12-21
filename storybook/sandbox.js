@@ -29,7 +29,15 @@
   };
   const submissions = new Map();
   window.fetch = async (url, options = {}) => {
-    const path = new URL(url, location.href).pathname;
+    const path = new URL(url instanceof Request ? url.url : url, location.href).pathname;
+    if (path === "/.well-known/ufb.json") {
+      const { destinationSchema } = await import("./web/routes.js");
+      return Response.json({
+        $schema: destinationSchema,
+        delivery: [{ url: "/feedback", method: "form", accepts: ["text", "files"], auth: "none" }],
+      });
+    }
+    if (path === "/feedback" && url.method === "POST") return new Response(null, { status: 204 });
     if (path === "/ufb/submissions" && options.method === "POST") {
       const manifest = JSON.parse(options.body);
       const receipt = { id: manifest.id, received: "2026-01-01T12:00:00Z" };

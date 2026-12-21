@@ -1,62 +1,90 @@
-import { confirmEvidence } from "./web/client.js";
+import { version, chunkBytes } from "./web/routes.js";
+import { Client, confirmEvidence } from "./web/client.js";
 import { bundleFilename } from "./web/archive.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
-import { captureVisibleTab, maskScreenshot, selectedPageText, tabBundle } from "./web/extension.js";
+import { captureVisibleTab, maskScreenshot, selectedPageText, prepareTabReport } from "./web/extension.js";
 
 const $ = (selector) => document.querySelector(selector);
 const { tabs, scripting, extension } = globalThis.browser ?? globalThis.chrome;
-const handoff = $("#handoff");
-const sender = $("#sender");
-let saved = false;
-let discovered;
-
-sender.onclick = async () => {
-  if (handoff.hidden || !saved || busy || start) return;
-  try {
-    await tabs.create({ url: "http://127.0.0.1:57704/app/" });
-  } catch {
-    status.textContent = "Could not open the local sender. Your bundle can still be imported manually.";
-  }
+const send = $("#send");
+const site = $("#site");
+let discovered, prepared, delivered, openingTab;
+let draftRoute, attemptedRoute;
+let lookupId = 0, lookingUp = false;
+const docsForm = {
+  url: "http://127.0.0.1:57704/ufb/form", method: "form", auth: "none",
+  accepts: ["text", "files"], maxBodyBytes: 8 * 1024 ** 2, docs: true,
 };
 
-$("#discover").onclick = async () => {
-  const site = $("#site");
+async function currentTab(tab) {
+  const current = await activeTab().catch(() => null);
+  return current?.id === tab.id && current.url === tab.url && !current.incognito;
+}
+
+async function lookup(initialTab) {
+  const id = ++lookupId;
   discovered = undefined;
-  handoff.hidden = true;
-  $("#discover").disabled = true;
+  lookingUp = true;
   site.textContent = "Checking this site…";
+  update();
   try {
-    const [tab] = await tabs.query({ active: true, currentWindow: true });
+    const tab = initialTab ?? await activeTab();
+    if (!tab?.id || tab.incognito || extension?.inIncognitoContext) throw Error();
     const page = new URL(tab.url);
-    if (!["http:", "https:"].includes(page.protocol)) throw Error();
+    if (page.username || page.password) throw Error();
+    let description;
     if (page.origin === "https://www.brandonbloom.name" &&
         page.pathname.startsWith("/universal-feedback/")) {
-      const { delivery, sendChecks } = await discoverDogfood(page.href);
-      if (delivery[0].url !== "http://127.0.0.1:57704/ufb") throw Error();
-      discovered = { tab, sendChecks };
-      site.textContent = "UFB test receiver on this device · " + delivery[0].url;
-      handoff.hidden = false;
+      const { sendChecks } = await discoverDogfood(page.href);
+      description = { delivery: [docsForm], sendChecks };
+    } else if (["http://localhost:8787", "http://127.0.0.1:8787"].includes(page.origin) &&
+               page.pathname !== "/demo.html") {
+      description = { delivery: [docsForm], sendChecks: [] };
+    } else {
+      if (page.protocol !== "https:" || !page.hostname.includes(".") ||
+          /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa)\.?$|^[\d.]+$/i.test(page.hostname))
+        throw Error();
+      description = await discover(page.origin);
+    }
+    if (!(await currentTab(tab))) throw Error();
+    if (id !== lookupId) return;
+    const delivery = description.delivery.filter(item => item.auth === "none");
+    if (!delivery.length) {
+      site.textContent = "Sign-in required. Save a bundle instead.";
       return;
     }
-    const { delivery, tracker, sendChecks } = await discover(page.origin);
-    discovered = { tab, sendChecks };
-    site.textContent =
-      delivery
-        .map(
-          ({ url, accepts, auth }) =>
-            url +
-            " · " +
-            accepts.join(", ") +
-            (auth === "oauth2" ? " · Sign-in required" : ""),
-        )
-        .join(" · ") + (tracker ? " · Tracking available" : "");
+    discovered = { tab, delivery, sendChecks: description.sendChecks };
   } catch {
-    site.textContent =
-      "No supported destination found. You can still save a bundle.";
+    if (id === lookupId) site.textContent = "No supported destination found. You can still save a bundle.";
   } finally {
-    $("#discover").disabled = false;
+    if (id === lookupId) {
+      lookingUp = false;
+      update();
+    }
   }
-};
+}
+$("#discover").onclick = () => lookup();
+
+function compatible() {
+  const options = discovered?.delivery.filter(({ accepts }) =>
+    (accepts.includes("text") || !(message.value.trim() || title.value.trim())) &&
+    (accepts.includes("files") || !(included() || textIncluded() || clip)));
+  if (!options) return;
+  if (attemptedRoute) return options.find(item => sameRoute(item, attemptedRoute));
+  return options.find(item => sameRoute(item, draftRoute)) ?? options[0];
+}
+
+function sameRoute(a, b) {
+  return b?.url === a.url && b.method === a.method;
+}
+
+function invalidateDestination() {
+  ++lookupId;
+  lookingUp = false;
+  discovered = undefined;
+  site.textContent = "The page changed. Find the destination again.";
+}
+
 const title = $("#report-title");
 const message = $("textarea");
 const capture = $("#capture");
@@ -88,17 +116,6 @@ let confirming = false;
 const share = $("#share");
 const cancelShare = $("#cancel-share");
 const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
-
-async function destinationChecks() {
-  if (!discovered?.sendChecks.length) return [];
-  const { tab, sendChecks } = discovered;
-  const current = await activeTab().catch(() => null);
-  if (current?.id === tab.id && current?.url === tab.url) return sendChecks;
-  discovered = undefined;
-  handoff.hidden = true;
-  $("#site").textContent = "The page changed. Find the destination again to use its checks.";
-  return [];
-}
 
 async function findRequest(tab) {
   try {
@@ -148,7 +165,7 @@ cancelShare.onclick = () => deliver(false);
 function decide(items, choice) {
   if (busy || start || suggesting) return;
   for (const key of items) decisions[key] = choice;
-  saved = confirming = false;
+  confirming = false;
   changed();
   status.textContent = "";
   update();
@@ -197,13 +214,21 @@ function update() {
   $("#save-draft").disabled = !database || writing || (!items.length && !title.value.trim());
   $("#autosave").disabled = !database || writing;
   save.disabled = busy || suggesting || !!start || !items.length;
-  sender.disabled = busy || !!start || !saved;
+  const destination = compatible();
+  if (items.length && destination) draftRoute ??= destination;
+  if (discovered) site.textContent = destination
+    ? (destination.docs ? "Local collector · " : "Send to ") + destination.url +
+      (destination.method === "form" && included() ? " · Screenshot sent as a file" : "")
+    : attemptedRoute ? "The original destination is unavailable. Save a bundle or retry discovery."
+    : "This site cannot accept everything in the draft.";
+  send.disabled = save.disabled || !destination || delivered === destination.url;
+  $("#discover").disabled = busy || lookingUp;
+
   remember.disabled = !canRemember || busy;
   title.readOnly = message.readOnly = busy;
 }
 
 title.oninput = message.oninput = () => {
-  saved = false;
   changed();
   status.textContent = "";
   update();
@@ -212,7 +237,6 @@ title.oninput = message.oninput = () => {
 $("#video").onclick = () => {
   if (!clip) return picker.click();
   setClip();
-  saved = false;
   changed();
   status.textContent = "";
   update();
@@ -242,7 +266,6 @@ picker.onchange = () => {
     return;
   }
   setClip(file);
-  saved = false;
   changed();
   status.textContent = "";
   update();
@@ -260,9 +283,11 @@ async function suggestEvidence() {
       remember.checked = false;
     }
     if (!tab?.id || tab.incognito || extension?.inIncognitoContext || !/^https?:\/\//i.test(tab.url)) return;
+    openingTab = tab;
+    lookup(tab);
     const [image, text] = await Promise.allSettled([
       captureVisibleTab(tabs, canvas),
-      scripting?.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: selectedPageText }),
+      scripting?.executeScript?.({ target: { tabId: tab.id, frameIds: [0] }, func: selectedPageText }),
     ]);
     const current = await activeTab();
     if (current?.id !== tab.id || current.url !== tab.url) return;
@@ -289,7 +314,6 @@ capture.onclick = async () => {
   if (suggesting || busy || start) return;
   status.textContent = "";
   if (!review.hidden) {
-    saved = false;
     canvas.width = canvas.height = 0;
     image = undefined;
     decisions.image = null;
@@ -307,7 +331,6 @@ capture.onclick = async () => {
     const current = await activeTab();
     if (!tab?.id || current?.id !== tab.id || current.url !== tab.url) throw Error();
     await findRequest(tab);
-    saved = false;
     image = undefined;
     decisions.image = true;
     review.hidden = false;
@@ -353,7 +376,6 @@ canvas.onpointermove = canvas.onpointerup = (event) => {
   if (right > left && bottom > top) {
     maskScreenshot(canvas, { left, top, right, bottom });
     image = undefined;
-    saved = false;
     changed();
     status.textContent = "Area masked.";
   }
@@ -368,7 +390,82 @@ function finishDrag(event) {
 }
 canvas.onpointercancel = canvas.onlostpointercapture = finishDrag;
 
-save.onclick = async () => {
+// Serialized by scripting.executeScript into the top frame's isolated world.
+// Only this fixed endpoint accepts the docs Origin. Never expose a response body.
+async function postDocs(expected, key, contentType, encoded) {
+  if (location.href !== expected) return false;
+  const host = location.origin;
+  if (!(host === "https://www.brandonbloom.name" && location.pathname.startsWith("/universal-feedback/")) &&
+      !(["http://localhost:8787", "http://127.0.0.1:8787"].includes(host) && location.pathname !== "/demo.html"))
+    return false;
+  const body = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+  const response = await fetch("http://127.0.0.1:57704/ufb/form", {
+    method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    headers: { "Idempotency-Key": key, "Content-Type": contentType },
+    body, signal: AbortSignal.timeout(30000),
+  });
+  return response.ok;
+}
+
+async function checkTab(tab) {
+  if (!(await currentTab(tab))) {
+    invalidateDestination();
+    throw Error(site.textContent);
+  }
+}
+
+async function submitReport(report, destination, tab) {
+  const { files, id } = report;
+  const size = files.reduce((total, { file }) => total + file.size, 0);
+  const tooLarge = Error("This destination cannot accept the full report. Save a bundle instead.");
+  await checkTab(tab);
+  if (destination.method === "resumable") {
+    const client = Client.forDestination(destination);
+    const limits = await client.capabilities();
+    if (limits.ufb !== version || (size && (!limits.features?.includes("offset-upload") ||
+        !Number.isSafeInteger(limits.maxBytes) || size > limits.maxBytes ||
+        (limits.chunkBytes && limits.chunkBytes < Math.min(size, chunkBytes))))) throw tooLarge;
+    await checkTab(tab);
+    return report.send(client);
+  }
+  const body = new FormData();
+  for (const key of ["message", "title"]) if (report[key]) body.append(key, report[key]);
+  for (const { file } of files) body.append("file", file);
+  const request = new Request(destination.url, {
+    method: "POST", body, headers: { "Idempotency-Key": id },
+    credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(30000),
+  });
+  const max = destination.maxBodyBytes;
+  if (size > max) throw tooLarge;
+  const payload = max && await request.clone().blob();
+  if (payload?.size > max) throw tooLarge;
+  if (destination.docs) {
+    const encoded = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(payload);
+    });
+    await checkTab(tab);
+    const [result] = await scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [0] }, func: postDocs,
+      args: [tab.url, id, request.headers.get("Content-Type"), encoded],
+    });
+    if (result?.result !== true) throw Error("Local delivery not confirmed. Check the collector and browser permissions.");
+  } else {
+    await checkTab(tab);
+    const response = await fetch(request);
+    if (!response.ok) throw Error("Delivery returned " + response.status + ".");
+  }
+}
+
+send.onclick = () => finish(true);
+save.onclick = () => finish(false);
+async function finish(sending) {
+  const destination = compatible();
+  if (busy || (sending && !destination)) return;
+  const target = discovered;
   busy = true;
   update();
   try {
@@ -376,22 +473,44 @@ save.onclick = async () => {
     if (included()) types.push("image/png");
     if (textIncluded()) types.push("text/plain");
     if (clip) types.push(clip.type);
-    const checks = await destinationChecks();
-    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], checks))) return;
-    status.textContent = "Preparing download…";
-    const bundle = await tabBundle({
+    if (target && !(await currentTab(target.tab))) {
+      invalidateDestination();
+      if (sending) throw Error(site.textContent);
+    }
+    const notices = [];
+    if (sending && !destination.docs) {
+      const recipient = new URL(destination.url).origin;
+      if (!openingTab || target.tab.id !== openingTab.id || target.tab.url !== openingTab.url)
+        notices.push("This draft came from a different page or a saved copy. Check the recipient before sending to " + recipient + ".");
+      else if (draftRoute && !sameRoute(destination, draftRoute))
+        notices.push("The destination changed. Check the new address before sending to " + destination.url + ".");
+      if (types.length) {
+        const evidence = [textIncluded() && "selected text", included() && "screenshot", clip && "video"].filter(Boolean);
+        notices.push("Check these items for private details before sharing with " + recipient + " · " + evidence.join(", ") + ".");
+      }
+    }
+    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], discovered?.sendChecks, notices))) return;
+    status.textContent = sending ? "Sending feedback…" : "Preparing download…";
+    prepared ??= await prepareTabReport({
       message: message.value,
       title: title.value.trim() || undefined,
       canvas: included() ? canvas : undefined,
       selectedText: textIncluded() ? selectedText : undefined,
       video: clip,
     });
+    if (sending) {
+      attemptedRoute = draftRoute = destination;
+      await submitReport(prepared, destination, target.tab);
+      delivered = destination.url;
+      status.textContent = "Feedback sent to " + destination.url;
+      return;
+    }
+    const bundle = await prepared.export();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(bundle);
     link.download = bundleFilename(title.value);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    saved = true;
     status.textContent = "Download requested. Check your downloads before closing.";
     if (canRemember && remember.checked) {
       try {
@@ -408,12 +527,12 @@ save.onclick = async () => {
       }
     }
   } catch (err) {
-    status.textContent = err.message;
+    status.textContent = err.message + (sending ? " Draft kept. Retry without editing or save a bundle." : "");
   } finally {
     busy = false;
     update();
   }
-};
+}
 
 const historyKey = "ufb.exports";
 const preferenceKey = "ufb.remember";
@@ -583,6 +702,7 @@ function openDraftStore() {
 }
 
 function changed() {
+  attemptedRoute = prepared = delivered = undefined;
   if (autosave.checked) persist();
   else if (editingSaved) storage.textContent = "Unsaved changes. Save Draft again to keep them.";
 }
@@ -679,10 +799,11 @@ $("#restore-draft").onclick = async () => {
   try {
     const draft = savedDraft;
     const bitmap = draft.png && await createImageBitmap(draft.png);
-    request = discovered = undefined;
-    $("#site").textContent = "";
-    handoff.hidden = true;
-    saved = confirming = false;
+    invalidateDestination();
+    draftRoute = attemptedRoute = openingTab = undefined;
+    request = prepared = delivered = undefined;
+    $("#site").textContent = "Choose Find destination for this restored draft.";
+    confirming = false;
     title.value = draft.title;
     message.value = draft.message;
     selectedText = draft.text;

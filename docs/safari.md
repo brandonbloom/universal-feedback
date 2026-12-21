@@ -4,17 +4,17 @@ The [iOS](ios.html) and [macOS](macos.html) apps can include **UFB · Save feedb
 
 <img class="screen" src="screens/popup-dark.png" alt="Shared Safari and Chromium feedback popup in dark mode">
 
-## Save feedback from a page
+## Send or save feedback from a page
 
 Select a passage before opening the popup to suggest it as plain text where Safari permits access. Write a note and add an optional title. Choose **Include** or **Exclude** beside each suggested passage or screenshot. If both appear, use **Include all** or **Exclude all** and adjust either choice individually. You can also choose **Capture visible tab** when available. Drag on an included screenshot to cover private details. This leaves the separate text in `selection.txt` unchanged. Use **Add video** to select a recording. If capture is unavailable or you cannot mask the image, save the note alone.
 
-Optionally choose **Find destination** to see where the site accepts feedback and load its [Send checks](discovery.html#send-checks). The lookup leaves your draft on the device. You can skip it to work offline.
+Opening the popup checks supported HTTPS sites for a destination without sending your draft. Check the displayed recipient and choose **Send**. Review any warnings about sharing evidence. If the page changes or you resume a saved draft, choose **Find destination** again. Retry a failed send without editing to reuse its report ID.
 
-Choose **Save bundle**. The popup runs its own checks and any site checks locally. If **Send checks** appears, **Cancel** returns to the draft and **Continue** leaves undecided suggestions out. Check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html).
+For a local copy, or if Safari blocks delivery, choose **Save bundle**. The popup runs its own checks and any site checks locally. If **Send checks** appears, **Cancel** returns to the draft and **Continue** leaves undecided suggestions out. Check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html).
 
 ## Keep a draft
 
-On a trusted device, use the arrow beside **Save bundle** to **Save Draft** once or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the title, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
+On a trusted device, use the arrow beside **Send** to **Save Draft** once or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the title, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
 
 ## Find recent feedback
 

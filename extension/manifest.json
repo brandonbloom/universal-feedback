@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UFB · Save feedback",
-  "description": "Save a local feedback bundle for the current tab. No automatic submission.",
+  "description": "Find where the current site accepts feedback. Send a reviewed report or save a local bundle.",
   "version": "0.1.0",
   "icons": {
     "16": "icons/ufb-16.png",

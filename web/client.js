@@ -387,12 +387,13 @@ export function missingEvidence(message, types) {
  * @param {string[]} [pending] Labels of suggestions awaiting a decision.
  * @param {object[]} [localChecks] Rules provided by the app.
  * @param {object[]} [discoveredChecks] Rules from the selected destination.
+ * @param {string[]} [notices] App-provided plain text warnings about this action.
  * @returns {Promise<boolean>} Whether the requested action should proceed.
  */
 export async function confirmEvidence(
-  message, types, root = document.body, pending = [], localChecks = [], discoveredChecks = [],
+  message, types, root = document.body, pending = [], localChecks = [], discoveredChecks = [], notices = [],
 ) {
-  const warnings = [];
+  const warnings = [...notices];
   const missing = missingEvidence(message, types);
   if (missing.length)
     warnings.push("Your message mentions " + missing.join(" and ") + " missing from this draft.");

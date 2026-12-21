@@ -1,8 +1,7 @@
 export { selectedPageText } from "./selection.js";
 
 /** @module extension */
-import { archive } from "./archive.js";
-import { compose } from "./client.js";
+import { ReportBuilder } from "./client.js";
 
 /**
  * Capture the visible tab into a review canvas after a user gesture.
@@ -62,6 +61,11 @@ export function maskScreenshot(canvas, { left, top, right, bottom }) {
  * @returns {Promise<Blob>} A local .ufb archive ready to save.
  */
 export async function tabBundle({ message, title, titleSource, canvas, selectedText, video, annotations }) {
+  return (await prepareTabReport({ message, title, titleSource, canvas, selectedText, video, annotations })).export();
+}
+
+/** Prepare the reviewed inputs for retryable delivery or local export. */
+export async function prepareTabReport({ message, title, titleSource, canvas, selectedText, video, annotations = [] }) {
   const files = [];
   if (canvas) {
     const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -79,5 +83,7 @@ export async function tabBundle({ message, title, titleSource, canvas, selectedT
       throw Error("Select an MP4, WebM or MOV video.");
     files.push({ file: video });
   }
-  return archive(await compose({ message, title, titleSource, files, annotations }));
+  const builder = new ReportBuilder({ message, title, titleSource, files });
+  for (const entry of annotations) builder.annotate(entry);
+  return builder.prepare();
 }
