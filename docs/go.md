@@ -71,6 +71,25 @@ The manifest check covers the title, message, context and attachment labels. Att
 
 Show the editable title, message, destination, selected evidence and warnings in the draft. Call Submit when the reporter chooses **Send**. After acceptance, `client.Privacy(ctx, receipt.ID)` fetches the receiver's optional `privacy-review` results, including pending uploads and notes. Its rules may differ from the local checks.
 
+## Suggest evidence before Send
+
+After an explicit destination lookup, call `client.DiscoverSendChecks(ctx)`. This public GET uses the configured origin and ignores `client.HTTP` to omit delivery credentials. If you already have the [descriptor](discovery.html), use `ufb.ParseSendChecks(data)` instead. Both require `ufb.DestinationSchema` and at most 32 KiB. Keep the results with that origin and discard them when the destination changes. Discovery errors leave local checks available.
+
+```go
+checks := ufb.SendChecks{
+    Local: []ufb.SendCheck{{
+        ID: "screen", IfMissing: "image",
+        WhenContains: "layout", Message: "Include a screenshot?",
+    }},
+    Discovered: discovered,
+}
+findings := checks.Evaluate(draft.Manifest)
+```
+
+Evaluation runs offline. Each source allows up to 16 rules. Larger lists are ignored. The first valid rule per ID wins within each source. Local findings come first. An omitted literal matches any message. Otherwise matching uses an ASCII case-insensitive substring. A rule can suggest a nonblank `message`, any `file`, or an `image` or `video` by media type.
+
+Show each `finding.Check.Message` as plain text. Label findings with `finding.Discovered` using the destination origin. Offer Cancel to return to editing or Continue to proceed with ordinary validation and privacy safeguards. Submit never performs discovery or runs these advisories.
+
 ## Progress and retry
 
 Replace the final Resume call in the send example to display receiver-confirmed bytes across all artifacts.
