@@ -10,6 +10,10 @@ Write a note, attach files or do both. Add a short title if it helps you find th
 
 **Capture screen** asks for permission, takes one frame and stops sharing. If capture fails, choose **Add files** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 
+Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
+
+If the message mentions a missing attachment, **Cancel** returns you to the draft and **Continue** proceeds without it.
+
 **Download .ufb** saves an unencrypted copy on your device. You can share it later. Saving a file leaves the draft open and sends nothing.
 
 ## Open a saved bundle

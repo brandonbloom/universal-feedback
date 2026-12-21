@@ -207,7 +207,7 @@ pre {
   background: #f6f5ef;
   font-size: 13px;
 }
-img {
+img, video {
   max-width: 100%;
   max-height: 280px;
 }

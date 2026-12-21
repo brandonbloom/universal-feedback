@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { compose } from "../client.js";
+import { compose, missingEvidence } from "../client.js";
 import { archive } from "../archive.js";
 import { scrub } from "../privacy.js";
 import { breadcrumbs, jsonEvidence } from "../collect.js";
@@ -146,4 +146,16 @@ test("title provenance survives only unchanged titles", async () => {
     await assert.rejects(compose({ ...fields, title }));
   await assert.rejects(compose({ ...fields, titleSource: "other" }));
   await assert.rejects(compose({ title: "Title only" }));
+});
+
+test("only attached evidence satisfies a note's specific references", () => {
+  assert.deepEqual(missingEvidence("The video freezes", []), []);
+  assert.deepEqual(missingEvidence("unattached photos", []), []);
+  assert.deepEqual(missingEvidence("See attached", []), ["an attachment"]);
+  assert.deepEqual(missingEvidence("See attachments", ["text/plain"]), []);
+  assert.deepEqual(missingEvidence("SCREEN SHOTS attached", ["text/plain"]), ["a screenshot"]);
+  assert.deepEqual(missingEvidence("Screenshot and screen recording", []), ["a screenshot", "a video"]);
+  assert.deepEqual(missingEvidence("Screen recording", ["video/mp4"]), []);
+  for (const note of ["See this video", "Video attached", "Included videos", "screen recording"])
+    assert.deepEqual(missingEvidence(note, ["image/png"]), ["a video"]);
 });

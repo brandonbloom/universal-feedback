@@ -5,7 +5,7 @@ Permission to send to a household receiver does not grant permission to forward 
 ## Implemented safeguards
 
 - The demo has no background recording. Choose optional context and remove unwanted files in the draft. Sending includes the visible title, even when an app suggested it. Edit or remove the title before sending. The outline collector reads explicitly marked leaf text. Never mark sensitive elements.
-- Screen capture uses a browser permission prompt. Review captured pixels, including any other windows. The composer stops the stream after taking a single frame.
+- The web app and embedded composer use the browser picker for a screenshot or up to 30 seconds of silent video. Opening the extension on a supported webpage can produce a local screenshot suggestion using active-tab access. Only an explicitly added image goes into the bundle. Review the visible area and check selected video files for audio.
 - Binary downloads use attachment disposition and a generic media type. Display labels as text. Do not execute content.
 - The web composer can replace a whole identifier in the title, message, filenames and UTF-8 text attachments before export or submission. Enter an identifier in the draft and choose **Preview scrub**, then **Apply changes**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
 - Both receivers support [privacy review](delivery.html). They check the manifest, follow-up notes and complete text or JSON files for a few credential patterns and email addresses. Binary files require manual inspection. In **Sent**, choose **Check privacy** to see categories by location. A finding does not prove disclosure. The original stays in the inbox until removed.
@@ -19,7 +19,7 @@ Permission to send to a household receiver does not grant permission to forward 
 
 [Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember draft & receipts** lets the browser store one draft with files and local receipt titles, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
 
-The [browser extension](extension.html) can separately remember the last ten export requests with titles, notes, dates and whether each included a screenshot. This is opt-in. Disabling history stops future entries. Choose **Clear export history** to remove earlier entries. Clearing either history leaves unencrypted downloads and any reports you sent intact.
+The [browser extension](extension.html) can separately remember the last ten export requests with titles, notes, dates and whether each included a screenshot or video. This is opt-in. Disabling history stops future entries. Choose **Clear export history** to remove earlier entries. Clearing either history leaves unencrypted downloads and any reports you sent intact.
 
 ## Excision
 

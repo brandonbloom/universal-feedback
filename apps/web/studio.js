@@ -1,7 +1,7 @@
 import { discover } from "../web/discovery.js";
-import { Client, compose } from "../web/client.js";
+import { Client, compose, confirmEvidence } from "../web/client.js";
 import { archive } from "../web/archive.js";
-import { screenshot } from "../web/collect.js";
+import { screenshot, screenRecording } from "../web/collect.js";
 import { inspect, validate } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
@@ -260,6 +260,14 @@ function evidence(container, items, editable) {
       image.src = URL.createObjectURL(file);
       previews.push(image.src);
       preview.append(image);
+    } else if (/^video\/(mp4|webm|quicktime)$/.test(file.type)) {
+      const clip = element("video", "");
+      clip.controls = true;
+      clip.playsInline = true;
+      clip.preload = "metadata";
+      clip.src = URL.createObjectURL(file);
+      previews.push(clip.src);
+      preview.append(clip);
     } else if (/^(text\/|application\/json$)/.test(file.type)) {
       const body = element("pre", "");
       file
@@ -394,6 +402,10 @@ async function add(items) {
   changed();
   render();
 }
+$("record").onclick = () => run(async () => {
+  const item = await screenRecording();
+  if (item) await add([item]);
+});
 $("capture").onclick = () => run(async () => add([await screenshot()]));
 $("open-file").onclick = () => $("bundle").click();
 $("attach").onclick = () => $("files").click();
@@ -437,8 +449,13 @@ async function prepare() {
   render();
 }
 
+function checkEvidence() {
+  return confirmEvidence($("message").value, files.map(({ file }) => file.type));
+}
+
 $("save").onclick = () =>
   run(async () => {
+    if (!(await checkEvidence())) return;
     await prepare();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await archive(draft));
@@ -499,6 +516,7 @@ $("modal").onclose = () => {
 };
 $("send").onclick = () =>
   run(async () => {
+    if (!(await checkEvidence())) return;
     await prepare();
     checkSelection();
     if (selected.method === "form") {

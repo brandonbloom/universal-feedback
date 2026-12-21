@@ -54,10 +54,11 @@ export function maskScreenshot(canvas, { left, top, right, bottom }) {
  * @param {"generated"} [options.titleSource] Only for unedited generated titles.
  * @param {string} [options.message] Reporter's note.
  * @param {HTMLCanvasElement} [options.canvas] Reviewed pixels, including masks.
+ * @param {File} [options.video] Video explicitly selected for export.
  * @param {object[]} [options.annotations] Comments with explicit page targets.
  * @returns {Promise<Blob>} A local .ufb archive ready to save.
  */
-export async function tabBundle({ message, title, titleSource, canvas, annotations }) {
+export async function tabBundle({ message, title, titleSource, canvas, video, annotations }) {
   const files = [];
   if (canvas) {
     const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -66,6 +67,11 @@ export async function tabBundle({ message, title, titleSource, canvas, annotatio
       profile: "screenshot",
       file: new File([png], "screenshot.png", { type: "image/png" }),
     });
+  }
+  if (video) {
+    if (!/^video\/(mp4|webm|quicktime)$/.test(video.type))
+      throw Error("Select an MP4, WebM or MOV video.");
+    files.push({ file: video });
   }
   return archive(await compose({ message, title, titleSource, files, annotations }));
 }

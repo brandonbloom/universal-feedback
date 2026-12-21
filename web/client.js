@@ -328,3 +328,57 @@ export class Client {
     }
   }
 }
+
+/**
+ * Identify attachments mentioned in the message but absent from the draft.
+ * @param {string} message Reporter text, excluding any suggested title.
+ * @param {string[]} types Selected attachment media types.
+ * @returns {string[]} Missing kinds in display order.
+ */
+export function missingEvidence(message, types) {
+  const missing = [];
+  if (/\bscreen\s?shots?\b/i.test(message) && !types.some((t) => /^image\//i.test(t)))
+    missing.push("a screenshot");
+  const video = /\b(?:(?:see|attached|included)\s+(?:(?:the|a|this|my|attached|included)\s+)?videos?|videos?\s+(?:attached|included)|screen\s?recordings?)\b/i;
+  if (video.test(message) && !types.some((t) => /^video\//i.test(t)))
+    missing.push("a video");
+  if (!missing.length && !types.length && /\b(?:attached|attachments?)\b/i.test(message))
+    missing.push("an attachment");
+  return missing;
+}
+
+/**
+ * Ask before sending or exporting a browser draft with missing evidence.
+ * Dismissing the dialog keeps the user in the draft.
+ * @param {string} message Reporter text.
+ * @param {string[]} types Selected attachment media types.
+ * @param {HTMLElement|ShadowRoot} [root] Parent for the temporary dialog.
+ * @returns {Promise<boolean>} Whether the requested action should proceed.
+ */
+export async function confirmEvidence(message, types, root = document.body) {
+  const missing = missingEvidence(message, types);
+  if (!missing.length) return true;
+  const dialog = document.createElement("dialog");
+  dialog.className = "evidence-warning";
+  dialog.setAttribute("aria-label", "Missing attachment");
+  const note = document.createElement("p");
+  note.textContent = "Your message mentions " + missing.join(" and ") +
+    ". Cancel to add the missing evidence or continue without it.";
+  const cancel = document.createElement("button");
+  const proceed = document.createElement("button");
+  cancel.textContent = "Cancel";
+  proceed.textContent = "Continue";
+  cancel.type = proceed.type = "button";
+  cancel.onclick = () => dialog.close();
+  proceed.onclick = () => dialog.close("continue");
+  dialog.append(note, cancel, " ", proceed);
+  root.append(dialog);
+  try {
+    const closed = new Promise((resolve) => { dialog.onclose = resolve; });
+    dialog.showModal();
+    await closed;
+    return dialog.returnValue === "continue";
+  } finally {
+    dialog.remove();
+  }
+}

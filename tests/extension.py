@@ -66,6 +66,9 @@ def installed(p, tmp, executable):
     expression = """(async () => {
       if (document.readyState !== 'complete')
         await new Promise(resolve => window.addEventListener('load', resolve));
+      for (let i = 0; i < 80 && document.querySelector('#capture').disabled; ++i)
+        await new Promise(resolve => setTimeout(resolve, 25));
+      if (!document.querySelector('#review.suggestion')) throw Error("Missing suggestion");
       await document.querySelector('#capture').onclick();
       const canvas = document.querySelector('canvas');
       return Array.from(canvas.getContext('2d').getImageData(100,100,1,1).data);
@@ -104,13 +107,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.route("**/*", asset)
     page.add_init_script("""
     window.calls = 0;
+    window.denied = true;
     window.opened = [];
     window.activePage = "https://site.test/private?q=secret";
     window.chrome.tabs = {
-      query: async () => [{url: activePage}],
+      query: async () => [{id: 1, url: activePage}],
       create: async options => opened.push(options),
       captureVisibleTab: async () => {
-      if (++calls === 1) throw Error("Denied");
+      calls++;
+      if (denied) throw Error("Denied");
       const c = document.createElement("canvas");
       c.width = 1200;
       c.height = 600;
@@ -126,7 +131,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     message = page.get_by_label("Message")
     capture = page.locator("#capture")
     save = page.locator("#save")
-    assert save.is_disabled() and page.evaluate("calls") == 0
+    page.locator("#capture:enabled").wait_for()
+    assert save.is_disabled() and page.evaluate("calls") == 1
     assert message.evaluate("el => el === document.activeElement")
     page.keyboard.press("Tab")
     assert capture.evaluate("el => el.matches(':focus-visible')")
@@ -154,6 +160,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert note.message == "Standalone note" and not parts
     assert note.title == "Example" and note.titleSource is None
     title.fill("")
+    page.evaluate("denied = false")
 
     capture.click()
     canvas = page.locator("canvas")
@@ -198,9 +205,23 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert note.message is None and list(parts.values()) == [png]
     capture.click()
     assert save.is_disabled() and canvas.is_hidden()
-    message.fill("Removed screenshot")
+    message.fill("See attached screenshot")
+    save.click()
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    assert message.input_value() == "See attached screenshot"
+    save.click()
+    with page.expect_download() as missing:
+        page.get_by_role("button", name="Continue").click()
+    note, parts = unpack(missing.value.path())
+    assert note.message == "See attached screenshot" and not parts
+    message.fill("See attached video")
+    page.locator("#pick-video").set_input_files(
+        dict(name="clip.webm", mimeType="video/webm", buffer=b"sample video")
+    )
     note, parts = download(page, tmp)
-    assert note.message == "Removed screenshot" and not parts
+    assert note.artifacts[0].mediaType == "video/webm" and list(parts.values()) == [b"sample video"]
+    page.get_by_role("button", name="Remove video").click()
+    assert page.locator("video").is_hidden()
     docs = "https://www.brandonbloom.name/universal-feedback/"
     local = "http://127.0.0.1:57704"
     destination = {"method": "resumable", "url": local + "/ufb", "auth": "none", "accepts": ["text", "files"]}
@@ -276,6 +297,23 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert "No exports" in page.locator("#exports").inner_text()
     page.locator("#studio").click()
     assert page.evaluate("opened.at(-1).url") == local + "/app/#recent"
+    page.add_init_script("window.denied = false")
+    page.reload()
+    page.get_by_role("button", name="Add screenshot").wait_for()
+    assert save.is_disabled() and canvas.is_visible()
+    message.fill("Sample")
+    note, parts = download(page, tmp)
+    assert not parts and page.evaluate("calls") == 1
+    capture.click()
+    note, parts = download(page, tmp)
+    assert len(parts) == 1 and page.evaluate("calls") == 1
+    page.reload()
+    page.get_by_role("button", name="Dismiss").click()
+    assert canvas.is_hidden() and canvas.evaluate("el => el.width") == 0
+    page.add_init_script("window.activePage = 'chrome://settings/'")
+    page.reload()
+    page.locator("#capture:enabled").wait_for()
+    assert canvas.is_hidden() and page.evaluate("calls") == 0
     page.add_init_script("window.chrome.extension = {inIncognitoContext:true}")
     page.reload()
     assert page.locator("#remember").is_disabled()

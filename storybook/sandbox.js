@@ -64,7 +64,11 @@
     const field = document.querySelector("textarea");
     field.value = note;
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    if (location.search === "?capture") document.querySelector("#capture").click();
+    if (location.search === "?capture") {
+      const button = document.querySelector("#capture");
+      while (button.disabled) await new Promise(requestAnimationFrame);
+      button.click();
+    }
     if (location.search === "?details") {
       document.querySelector("#report-title").value = "Sorting clears search";
       document.querySelector("#app").value = "Reading list";
