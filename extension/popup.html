@@ -99,6 +99,8 @@ output, #site { display: block; font-size: 13px; overflow-wrap: anywhere; color:
 output:not(:empty) { margin-top: 10px }
 #site { flex-basis: 100% }
 #site:empty { display: none }
+#handoff { flex-basis: 100%; margin-top: 6px }
+#sender { margin-top: 8px }
 @media (max-width: 350px) {
   main, footer { padding: 12px }
   .actions { flex-wrap: wrap; gap: 8px }
@@ -148,6 +150,10 @@ output:not(:empty) { margin-top: 10px }
   </button>
   <p id="lookup">Checks this site without sending your draft.</p>
   <p id="site" role="status"></p>
+  <div id="handoff" hidden>
+    <p id="steps">Save your bundle first. Opening the local sender closes this draft. In the sender, choose Open .ufb, review your file and select Send feedback.</p>
+    <button id="sender" disabled aria-describedby="site steps">Open local sender</button>
+  </div>
 </footer>
 <script type="module" src="popup.js"></script>
 </body>

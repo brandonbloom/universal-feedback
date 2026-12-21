@@ -1,17 +1,39 @@
-import { discover } from "./web/discovery.js";
+import { discover, discoverDogfood } from "./web/discovery.js";
 import { compose } from "./web/client.js";
 import { archive } from "./web/archive.js";
 
 const $ = (selector) => document.querySelector(selector);
 const tabs = (globalThis.browser ?? globalThis.chrome).tabs;
+const handoff = $("#handoff");
+const sender = $("#sender");
+let saved = false;
+
+sender.onclick = async () => {
+  if (handoff.hidden || !saved || busy || start) return;
+  try {
+    await tabs.create({ url: "http://127.0.0.1:57704/app/" });
+  } catch {
+    status.textContent = "Could not open the local sender. Your bundle can still be imported manually.";
+  }
+};
+
 $("#discover").onclick = async () => {
   const site = $("#site");
+  handoff.hidden = true;
   $("#discover").disabled = true;
   site.textContent = "Checking this site…";
   try {
     const [tab] = await tabs.query({ active: true, currentWindow: true });
     const page = new URL(tab.url);
     if (!["http:", "https:"].includes(page.protocol)) throw Error();
+    if (page.origin === "https://www.brandonbloom.name" &&
+        page.pathname.startsWith("/universal-feedback/")) {
+      const { delivery } = await discoverDogfood(page.href);
+      if (delivery[0].url !== "http://127.0.0.1:57704/ufb") throw Error();
+      site.textContent = "UFB test receiver on this device · " + delivery[0].url;
+      handoff.hidden = false;
+      return;
+    }
     const { delivery, tracker } = await discover(page.origin);
     site.textContent =
       delivery
@@ -51,10 +73,12 @@ function update() {
     : "Remove screenshot";
   capture.disabled = busy || !!start;
   save.disabled = busy || !!start || !items.length;
+  sender.disabled = busy || !!start || !saved;
   message.readOnly = busy;
 }
 
 message.oninput = () => {
+  saved = false;
   status.textContent = "";
   update();
 };
@@ -62,6 +86,7 @@ message.oninput = () => {
 capture.onclick = async () => {
   status.textContent = "";
   if (!review.hidden) {
+    saved = false;
     canvas.width = canvas.height = 0;
     review.hidden = true;
     update();
@@ -78,6 +103,7 @@ capture.onclick = async () => {
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     canvas.getContext("2d").drawImage(image, 0, 0);
+    saved = false;
     review.hidden = false;
   } catch {
     status.textContent = "Capture failed. Try again or save just your note.";
@@ -129,6 +155,7 @@ canvas.onpointermove = canvas.onpointerup = (event) => {
       Math.ceil(right * canvas.width) - x,
       Math.ceil(bottom * canvas.height) - y,
     );
+    saved = false;
     status.textContent = "Area masked.";
   }
   finishDrag(event);
@@ -165,7 +192,8 @@ save.onclick = async () => {
     link.download = "feedback.ufb";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    status.textContent = "Download requested.";
+    saved = true;
+    status.textContent = "Download requested. Check your downloads before closing.";
   } catch (err) {
     status.textContent = err.message;
   } finally {

@@ -14,6 +14,14 @@ Run `make extension` and load `extension-build` as an unpacked extension in a di
 
 Choose **Find destination** to check the active site's [public description](discovery.html). The popup shows delivery addresses, accepted content, sign-in requirements and whether a tracker exists. This lookup contacts the site without the page path, query, cookies or draft. It never submits feedback. To deliver, open the saved file in the [web app](web-app.html) and review the destination there.
 
+### Sending from the UFB docs
+
+On the [hosted UFB documentation](https://www.brandonbloom.name/universal-feedback/), **Find destination** checks the project's published description. The local test receiver must run on the same device as the browser. A phone's loopback address points to that phone.
+
+1. Choose **Save bundle** and confirm the download finished. If you edit or mask the draft again, save a new copy.
+2. Choose **Open local sender**. This opens the local Studio at `http://127.0.0.1:57704/app/` in a new tab. Opening a tab closes the popup. Nothing from your draft is passed to that tab.
+3. Choose **Open .ufb**, select your downloaded file, review the contents and choose **Send feedback**. The extension never submits directly or connects to the local collector during discovery.
+
 ## Privacy limits
 
 The sole permission is `activeTab`. The extension adds no tab URL, title or history to the manifest. Those details can still appear in the pixels or your note. There is no automatic detection. The preview scales to fit the popup and masking requires a pointer. Omit the screenshot if you cannot review it confidently.

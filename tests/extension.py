@@ -104,8 +104,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.route("**/*", asset)
     page.add_init_script("""
     window.calls = 0;
+    window.opened = [];
+    window.activePage = "https://site.test/private?q=secret";
     window.chrome.tabs = {
-      query: async () => [{url: "https://site.test/private?q=secret"}],
+      query: async () => [{url: activePage}],
+      create: async options => opened.push(options),
       captureVisibleTab: async () => {
       if (++calls === 1) throw Error("Denied");
       const c = document.createElement("canvas");
@@ -193,6 +196,50 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     message.fill("Removed screenshot")
     note, parts = download(page, tmp)
     assert note.message == "Removed screenshot" and not parts
+    docs = "https://www.brandonbloom.name/universal-feedback/"
+    local = "http://127.0.0.1:57704"
+    destination = {"method": "resumable", "url": local + "/ufb", "auth": "none", "accepts": ["text", "files"]}
+    def dogfood(route):
+        lookups.append(route.request.url)
+        route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
+            "$schema": DESTINATION_SCHEMA, "delivery": [destination]
+        })
+    page.route("https://www.brandonbloom.name/**", dogfood)
+    page.route(local + "/**", lambda route: (lookups.append(route.request.url), route.abort()))
+    page.evaluate("url => activePage = url", docs + "index.html?q=secret#private")
+    message.fill("Check the local handoff")
+    sender = page.locator("#sender")
+    assert sender.is_hidden()
+    page.locator("#discover").click()
+    sender.wait_for()
+    assert sender.is_disabled()
+    assert local + "/ufb" in page.locator("#site").inner_text()
+    assert lookups == ["https://site.test/.well-known/ufb.json", docs + ".well-known/ufb.json"]
+    assert page.evaluate("opened") == []
+    download(page, tmp)
+    assert sender.is_enabled()
+    capture.click()
+    canvas.wait_for()
+    assert sender.is_disabled()
+    download(page, tmp)
+    assert sender.is_enabled()
+    message.fill("Changed draft")
+    assert sender.is_disabled()
+    note, parts = download(page, tmp)
+    assert note.message == "Changed draft" and len(parts) == 1
+    assert len(lookups) == 2 and page.evaluate("opened") == []
+    sender.click()
+    assert page.evaluate("opened") == [{"url": local + "/app/"}]
+    destination["url"] = "http://127.0.0.1:57705/ufb"
+    page.locator("#discover").click()
+    page.get_by_text("No supported destination", exact=False).wait_for()
+    assert sender.is_hidden()
+    assert message.input_value() == "Changed draft" and save.is_enabled()
+    page.evaluate("url => activePage = url", docs.rstrip("/") + "-other/index.html")
+    page.locator("#discover").click()
+    page.locator("#discover:enabled").wait_for()
+    assert lookups[-1] == "https://www.brandonbloom.name/.well-known/ufb.json"
+    assert sender.is_hidden()
     browser.close()
     print("Popup fallback, flattened masks, removal and offline exports OK")
     if "--installed" in sys.argv:

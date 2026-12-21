@@ -12,6 +12,10 @@ root = Path("dist")
 
 def local_url(match):
     path = match[1]
+    if "://" in path:
+        return match[0]
+    if ".html#" in path:
+        return f'href="#{path.split("#", 1)[1]}"'
     if path.startswith("api/") or path == "app/":
         base = ("https://brandonbloom.github.io/universal-feedback/"
                 if os.getenv("UFB_STATIC_SITE") == "1" else "http://127.0.0.1:8787/")
@@ -48,10 +52,11 @@ def chapter(slug):
 content = "".join(chapter(page) for page in sections)
 links = " ".join(f'<a href="#{page}">{sections[page]}</a>' for page in sections)
 css = (root / "style.css").read_text()
+discovery = '<link rel="ufb" type="application/json" href=".well-known/ufb.json">' if os.getenv("UFB_STATIC_SITE") == "1" else ""
 (
     root / "handbook.html"
 ).write_text(f"""<!doctype html><html lang="en"><head><title>UFB · Review handbook</title>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>{css}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{discovery}<style>{css}
 .wrap{{max-width:880px}}section{{padding:40px 0;border-top:1px solid var(--rule)}}
 @media print{{section{{break-before:page}}tr,pre{{break-inside:avoid}}pre{{white-space:pre-wrap}}}}
 </style></head><body><main id="top" class="wrap"><nav>{links}</nav>

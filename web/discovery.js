@@ -19,7 +19,28 @@ function siteOrigin(input) {
 /** Resolve a domain or page URL without sending page details or credentials. */
 export async function discover(input, transport = fetch) {
   const origin = siteOrigin(input);
-  const response = await transport(origin + "/.well-known/ufb.json", {
+  return resolve(origin, await description(origin + "/.well-known/ufb.json", transport));
+}
+
+/** Temporary project-scoped lookup for the UFB documentation popup only. */
+export async function discoverDogfood(input, transport = fetch) {
+  const page = new URL(input);
+  const project = "https://www.brandonbloom.name/universal-feedback/";
+  if (page.username || page.password || !page.href.startsWith(project))
+    throw Error("Outside the UFB documentation.");
+  const doc = await description(project + ".well-known/ufb.json", transport);
+  const item = doc.delivery[0];
+  if (doc.delivery.length !== 1 || doc.tracker !== undefined ||
+      item?.url !== "http://127.0.0.1:57704/ufb" ||
+      item.method !== "resumable" || item.auth !== "none" ||
+      !Array.isArray(item.accepts) || !item.accepts.includes("text") ||
+      !item.accepts.includes("files"))
+    throw Error("Unsupported local UFB destination.");
+  return resolve("http://127.0.0.1:57704", doc);
+}
+
+async function description(url, transport) {
+  const response = await transport(url, {
     credentials: "omit",
     redirect: "error",
     referrerPolicy: "no-referrer",
@@ -53,6 +74,10 @@ export async function discover(input, transport = fetch) {
     doc.delivery.length > 8
   )
     throw Error("Unsupported UFB site description.");
+  return doc;
+}
+
+function resolve(origin, doc) {
   function address(path) {
     if (
       typeof path !== "string" ||

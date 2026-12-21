@@ -11,18 +11,35 @@ import markdown
 
 from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections
-from ufb.model import SDK, VERSION
+from ufb.model import DESTINATION_SCHEMA, SDK, VERSION
 
 static = os.getenv("UFB_STATIC_SITE") == "1"
 body_tag = "<body data-static>" if static else "<body>"
 out = Path("dist")
 out.mkdir(exist_ok=True)
+description = out / ".well-known/ufb.json"
+discovery_link = '<link rel="ufb" type="application/json" href="{}.well-known/ufb.json">' if static else ""
+if static:
+    # GitHub Pages serves this project under /universal-feedback/. Keep this
+    # temporary destination independent of the origin-wide Go receiver route.
+    description.parent.mkdir(exist_ok=True)
+    description.write_text(json.dumps({
+        "$schema": DESTINATION_SCHEMA,
+        "delivery": [{
+            "method": "resumable",
+            "url": "http://127.0.0.1:57704/ufb",
+            "auth": "none",
+            "accepts": ["text", "files"],
+        }],
+    }, indent=2) + "\n")
+else:
+    description.unlink(missing_ok=True)
 (out / "app").mkdir(exist_ok=True)
 for asset in ("index.html", "studio.css", "studio.js", "bundle.js"):
     shutil.copy(Path("apps/web") / asset, out / "app" / asset)
 if static:
     app = out / "app/index.html"
-    app.write_text(app.read_text().replace("<body>", body_tag))
+    app.write_text(app.read_text().replace("<body>", discovery_link.format("../") + body_tag))
 for folder, pattern in [("spec", "**/*.json"), ("web", "*.js")]:
     for asset in Path(folder).glob(pattern):
         if asset.is_symlink():
@@ -137,7 +154,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         content = Path(f"site/{slug}.html").read_text()
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css"></head>
+<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">{discovery_link.format("")}</head>
 {body_tag}<header><nav class="wrap"><a class="brand" href="index.html">
 <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><path fill="#614bd5" d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>UFB</a>
 <div class="links">
