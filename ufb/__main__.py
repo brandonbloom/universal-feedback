@@ -25,6 +25,8 @@ for op in [
         c.add_argument("--message")
         c.add_argument("--title")
         c.add_argument("--app")
+        c.add_argument("--reporting-app", default=argparse.SUPPRESS)
+        c.add_argument("--reporting-app-version", default=argparse.SUPPRESS)
         c.add_argument("--file", action="append", default=[])
     if op in ["read", "note"]:
         c.add_argument("id")
@@ -38,7 +40,8 @@ if a.action == "serve":
         "ufb.server:local", factory=True, host="127.0.0.1", port=8787, access_log=False
     )
 elif a.action == "pack":
-    pack(a.path, *compose(a.message, a.file, a.app, title=a.title))
+    reporting = {k: v for k, v in vars(a).items() if k.startswith("reporting_")}
+    pack(a.path, *compose(a.message, a.file, a.app, title=a.title, **reporting))
 elif a.action == "screen":
     from .privacy import machine_view
 

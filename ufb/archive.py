@@ -8,6 +8,7 @@ from uuid import uuid4
 from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
 import yaml
+from pydantic.experimental.missing_sentinel import MISSING
 
 from .model import LIMIT, VERSION, Artifact, Manifest
 from .privacy import machine_view
@@ -15,7 +16,8 @@ from .privacy import machine_view
 _MAX_MANIFEST = 128 * 1024
 
 
-def compose(message=None, files=(), app=None, *, title=None, title_source=None):
+def compose(message=None, files=(), app=None, *, title=None, title_source=None,
+            reporting_app=MISSING, reporting_app_version=MISSING):
     """Snapshot explicitly selected files and return a fresh manifest and UUID-keyed bytes."""
     artifacts, parts = [], {}
     remaining = LIMIT
@@ -40,6 +42,7 @@ def compose(message=None, files=(), app=None, *, title=None, title_source=None):
         parts[a.id] = data
     manifest = Manifest(
         ufb=VERSION, id=uuid4(), app=app, message=message, title=title,
+        reportingApp=reporting_app, reportingAppVersion=reporting_app_version,
         titleSource=title_source, artifacts=artifacts
     )
     _encode(manifest)

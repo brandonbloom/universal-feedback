@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ufb.model import CHUNK, DESTINATION_SCHEMA, VERSION, Manifest
+from ufb.model import CHUNK, DESTINATION_SCHEMA, VERSION, Manifest, REPORTING_PAIR
 from ufb.server import create
 
 
@@ -37,13 +37,14 @@ api["paths"]["/ufb/form"] = {
             "content": {"multipart/form-data": {"schema": {
                 "type": "object",
                 "additionalProperties": False,
-                "dependentRequired": {"titleSource": ["title"]},
+                "dependentRequired": {"titleSource": ["title"], **REPORTING_PAIR},
                 "anyOf": [{"required": ["message"]}, {"required": ["file"]}],
                 "properties": {
                     "message": {"type": "string", "maxLength": 16384},
                     "title": {"type": "string", "minLength": 1, "maxLength": 120,
                               "pattern": r"^[^\r\n]*\S[^\r\n]*$"},
                     "titleSource": {"const": "generated"},
+                    **{key: Manifest.model_json_schema()["properties"][key] for key in REPORTING_PAIR},
                     "app": {"type": "string", "maxLength": 128},
                     "component": {"type": "string", "maxLength": 128},
                     "traceId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},

@@ -34,7 +34,16 @@ func (r *Receiver) form(w http.ResponseWriter, req *http.Request) {
 		}
 		draft.Manifest.ID = id
 	}
-	fields := map[string]*string{"message": &draft.Manifest.Message, "title": &draft.Manifest.Title, "titleSource": &draft.Manifest.TitleSource, "app": &draft.Manifest.App, "component": &draft.Manifest.Component, "traceId": &draft.Manifest.TraceID}
+	fields := map[string]*string{
+		"message":             &draft.Manifest.Message,
+		"title":               &draft.Manifest.Title,
+		"titleSource":         &draft.Manifest.TitleSource,
+		"app":                 &draft.Manifest.App,
+		"reportingApp":        &draft.Manifest.ReportingApp,
+		"reportingAppVersion": &draft.Manifest.ReportingAppVersion,
+		"component":           &draft.Manifest.Component,
+		"traceId":             &draft.Manifest.TraceID,
+	}
 	for {
 		part, err := reader.NextRawPart()
 		if err == io.EOF {
@@ -52,7 +61,7 @@ func (r *Receiver) form(w http.ResponseWriter, req *http.Request) {
 		}
 		if name != "file" {
 			dst := fields[name]
-			if dst == nil || part.FileName() != "" {
+			if (len(data) == 0 && (name == "reportingApp" || name == "reportingAppVersion")) || dst == nil || part.FileName() != "" {
 				w.WriteHeader(422)
 				return
 			}

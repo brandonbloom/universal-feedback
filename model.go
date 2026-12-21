@@ -26,15 +26,17 @@ const (
 
 // Manifest describes a report independently of transfer state.
 type Manifest struct {
-	Version     string     `json:"ufb"`
-	ID          uuid.UUID  `json:"id"`
-	Message     string     `json:"message,omitempty"`
-	Title       string     `json:"title,omitempty"`
-	TitleSource string     `json:"titleSource,omitempty"`
-	App         string     `json:"app,omitempty"`
-	Component   string     `json:"component,omitempty"`
-	TraceID     string     `json:"traceId,omitempty"`
-	Artifacts   []Artifact `json:"artifacts"`
+	Version             string     `json:"ufb"`
+	ID                  uuid.UUID  `json:"id"`
+	Message             string     `json:"message,omitempty"`
+	Title               string     `json:"title,omitempty"`
+	TitleSource         string     `json:"titleSource,omitempty"`
+	ReportingApp        string     `json:"reportingApp,omitempty"`
+	ReportingAppVersion string     `json:"reportingAppVersion,omitempty"`
+	App                 string     `json:"app,omitempty"`
+	Component           string     `json:"component,omitempty"`
+	TraceID             string     `json:"traceId,omitempty"`
+	Artifacts           []Artifact `json:"artifacts"`
 }
 
 // Artifact describes one immutable payload. Name is only a display label.
@@ -88,6 +90,10 @@ func valid(s string, limit int) bool {
 	return utf8.ValidString(s) && strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= limit
 }
 
+func validLine(s string) bool {
+	return valid(s, 120) && !strings.ContainsAny(s, "\r\n")
+}
+
 // Validate checks the draft limits and inventory without reading the evidence.
 func (m Manifest) Validate() error {
 	if m.Version != Version || m.ID == uuid.Nil || len(m.Artifacts) > MaxFiles {
@@ -96,11 +102,14 @@ func (m Manifest) Validate() error {
 	if (m.Message != "" || len(m.Artifacts) == 0) && !valid(m.Message, 16384) {
 		return errors.New("expected a message or evidence")
 	}
-	if m.Title != "" && (!valid(m.Title, 120) || strings.ContainsAny(m.Title, "\r\n")) {
+	if m.Title != "" && !validLine(m.Title) {
 		return errors.New("invalid report title")
 	}
 	if m.TitleSource != "" && (m.TitleSource != "generated" || m.Title == "") {
 		return errors.New("invalid title source")
+	}
+	if (m.ReportingApp != "" || m.ReportingAppVersion != "") && (!validLine(m.ReportingApp) || !validLine(m.ReportingAppVersion)) {
+		return errors.New("expected reporting app and version as single lines of 1–120 characters each")
 	}
 	if (m.App != "" && !valid(m.App, 128)) || (m.Component != "" && !valid(m.Component, 128)) || (m.TraceID != "" && !trace.MatchString(m.TraceID)) {
 		return errors.New("invalid context")
@@ -168,12 +177,15 @@ func ParseManifest(data []byte) (Manifest, error) {
 	if len(data) > MaxManifest || !utf8.Valid(data) {
 		return m, errors.New("invalid manifest encoding or size")
 	}
-	obj, err := fields(data, "ufb", "id", "message", "title", "titleSource", "app", "component", "traceId", "artifacts")
+	obj, err := fields(data, "ufb", "id", "message", "title", "titleSource", "reportingApp", "reportingAppVersion", "app", "component", "traceId", "artifacts")
 	if err != nil {
 		return m, err
 	}
 	if err = json.Unmarshal(data, &m); err != nil {
 		return m, err
+	}
+	if string(obj["reportingApp"]) == "null" || string(obj["reportingAppVersion"]) == "null" {
+		return m, errors.New("null reporting app or version")
 	}
 	var records []json.RawMessage
 	if raw := obj["artifacts"]; raw != nil {

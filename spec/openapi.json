@@ -508,6 +508,12 @@
                 "dependentRequired": {
                   "titleSource": [
                     "title"
+                  ],
+                  "reportingApp": [
+                    "reportingAppVersion"
+                  ],
+                  "reportingAppVersion": [
+                    "reportingApp"
                   ]
                 },
                 "anyOf": [
@@ -535,6 +541,26 @@
                   },
                   "titleSource": {
                     "const": "generated"
+                  },
+                  "reportingApp": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    },
+                    "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+                    "title": "Reportingapp",
+                    "type": "string"
+                  },
+                  "reportingAppVersion": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    },
+                    "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+                    "title": "Reportingappversion",
+                    "type": "string"
                   },
                   "app": {
                     "type": "string",
@@ -792,6 +818,26 @@
             ],
             "title": "Titlesource"
           },
+          "reportingApp": {
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "title": "Reportingapp"
+          },
+          "reportingAppVersion": {
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "title": "Reportingappversion"
+          },
           "app": {
             "anyOf": [
               {
@@ -847,6 +893,14 @@
           "ufb",
           "id"
         ],
+        "dependentRequired": {
+          "reportingApp": [
+            "reportingAppVersion"
+          ],
+          "reportingAppVersion": [
+            "reportingApp"
+          ]
+        },
         "title": "Manifest"
       },
       "Note": {
