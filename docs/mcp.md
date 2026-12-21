@@ -49,7 +49,7 @@ bin/ufb mcp -receiver http://127.0.0.1:49152 -queue "$HOME/Desktop/Feedback"
 
 This mode exposes only `poll_feedback` and `resolve_feedback`. The producer's six tools remain separate. The queue returns approved text, receipt IDs and counts. It withholds unverified messages, text with possible secrets, notes, filenames and attachment bytes. Wait for incomplete transfers. The receiver's latest 50 reports are checked on every pass, along with older locally approved IDs when that window is full.
 
-The [Mac composer](macos.html) can record local intent after a successful **Send & Approve**. Its approval directory must be the `approved` subdirectory of the queue directory. Only the reviewed message is eligible for action. This mechanism trusts the local OS account and other software with its file access. It cannot verify a reporter on a shared machine.
+The [Mac composer](macos.html) records a local fingerprint after **Send** in a configured dogfood session. Its approval directory must be the `approved` subdirectory of the queue directory. Only the sent message is eligible for action. This mechanism trusts the local OS account and other software with its file access. It cannot verify a reporter on a shared machine.
 
 The operator records a decision outside the receiver under `processed/`. Each record contains a report ID, revision, outcome and optional commit SHA. A delayed approval changes the revision. Adding an unverified note does not reopen a completed task. These private records and approval digests persist independently of report deletion. Include them in local retention and cleanup decisions.
 

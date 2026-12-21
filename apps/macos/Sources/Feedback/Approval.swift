@@ -17,7 +17,7 @@ struct Approval {
     }
 
     func record(_ manifest: Manifest) throws {
-        let failure = Problem("Delivery complete, but local approval failed. Check directory permissions and retry.")
+        let failure = Problem("Sent, but Codex could not pick up the message. Check directory permissions and retry.")
         guard mkdir(directory.path, 0o700) == 0 || errno == EEXIST else { throw failure }
         let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard folder >= 0 else { throw failure }

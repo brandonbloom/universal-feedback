@@ -90,6 +90,13 @@ final class Composer: ObservableObject {
         }
     }
 
+    func sendDraft(transport: any Transport = LocalTransport(), dismiss: () -> Void) async {
+        guard !busy, let url = LocalTransport.endpoint(port: port) else { return }
+        if report == nil { review() }
+        guard let report else { return }
+        await sendReviewed(report, to: url, transport: transport, dismiss: dismiss)
+    }
+
     func sendReviewed(_ report: Report, to url: URL, transport: any Transport = LocalTransport(),
                       dismiss: () -> Void) async {
         guard !busy, !sent, self.report?.manifest.id == report.manifest.id else { return }
@@ -112,10 +119,8 @@ final class Composer: ObservableObject {
             }
             if let approval, approval.endpoint == url {
                 try approval.record(report.manifest)
-                status = "Delivery complete. Local approval recorded."
-            } else {
-                status = "Delivery complete."
             }
+            status = "Sent."
             sent = true
         } catch FeedbackError.response(let code) {
             status = "Receiver returned HTTP \(code). Delivery unconfirmed."
@@ -148,22 +153,6 @@ struct Editor: View {
                         attachments
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }
-                Divider()
-                if model.approvesMessage {
-                    Text("Sending approves this message for automated UFB changes. Attachments are evidence only.")
-                        .font(.callout.bold()).fixedSize(horizontal: false, vertical: true)
-                }
-                HStack {
-                    Text("http://127.0.0.1:")
-                    TextField("Port", text: $model.port).frame(width: 72)
-                        .accessibilityLabel("Local receiver port").disabled(model.destination != nil)
-                    Spacer()
-                    Button(model.approvesMessage ? "Send & Approve" : (model.destination == nil ? "Send" : "Retry")) {
-                        if let url = LocalTransport.endpoint(port: model.port) {
-                            Task { await model.sendReviewed(report, to: url, dismiss: dismiss) }
-                        }
-                    }.disabled(model.sent || LocalTransport.endpoint(port: model.port) == nil)
-                }
                 if let receipt = model.receipt {
                     Text("Manifest accepted · \(receipt.received)").textSelection(.enabled)
                 }
@@ -187,8 +176,25 @@ struct Editor: View {
                 HStack {
                     Button("Choose Files…") { model.choose() }
                     Spacer()
-                    Button("Review") { model.review() }.keyboardShortcut(.defaultAction)
+                    Button("Review") { model.review() }
                 }
+            }
+            Divider()
+            if model.approvesMessage {
+                Text("Local dogfood · Codex can act on your message. Attachments are for context only.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Text("http://127.0.0.1:")
+                TextField("Port", text: $model.port).frame(width: 72)
+                    .accessibilityLabel("Local receiver port").disabled(model.destination != nil)
+                Spacer()
+                Button(model.destination == nil ? "Send" : "Retry") {
+                    Task { await model.sendDraft(dismiss: dismiss) }
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(model.sent || LocalTransport.endpoint(port: model.port) == nil)
             }
             if !model.status.isEmpty {
                 HStack {

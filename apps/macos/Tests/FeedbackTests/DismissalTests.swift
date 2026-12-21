@@ -4,6 +4,20 @@ import UFB
 
 final class DismissalTests: XCTestCase {
     @MainActor
+    func testSendFromDraft() async {
+        let model = Composer()
+        model.port = "50123"
+        var closed = false
+        await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
+        XCTAssertFalse(closed)
+        XCTAssertNil(model.report)
+        model.draft.message = "A direct send"
+        await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
+        XCTAssertTrue(closed)
+        XCTAssertEqual(model.draft.message, "")
+    }
+
+    @MainActor
     func testOnlyConfirmedAndApprovedDeliveryClosesAndResets() async throws {
         let model = Composer()
         model.port = "50123"
