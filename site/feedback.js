@@ -58,6 +58,21 @@ trigger.onpointerdown = (event) => {
 };
 trigger.onpointercancel = trigger.onpointerleave = () => { selection = undefined; };
 trigger.hidden = false;
+
+// Keep the same button and its keyboard position as the page scrolls.
+const slot = trigger.closest(".feedback-slot");
+if (slot && "IntersectionObserver" in window) {
+  new IntersectionObserver(([entry]) => {
+    const floating = !entry.isIntersecting && entry.boundingClientRect.bottom <= 0;
+    if (floating) {
+      slot.style.width = `min(${entry.boundingClientRect.width}px, 12vw)`;
+      slot.style.height = entry.boundingClientRect.height + "px";
+    } else {
+      slot.style.width = slot.style.height = "";
+    }
+    trigger.classList.toggle("floating", floating);
+  }).observe(slot);
+}
 trigger.onclick = async (event) => {
   const selectedText = event.detail ? selection : undefined;
   selection = undefined;
