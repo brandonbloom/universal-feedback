@@ -7,6 +7,7 @@ final class Composer: ObservableObject {
     @Published var suggestion: String?
     @Published var report: Report?
     var approval: Approval?
+    var didSend: ((Manifest) -> Void)?
     var approvesMessage: Bool {
         guard let approval else { return false }
         return LocalTransport.endpoint(port: port) == approval.endpoint
@@ -120,6 +121,7 @@ final class Composer: ObservableObject {
             if let approval, approval.endpoint == url {
                 try approval.record(report.manifest)
             }
+            didSend?(report.manifest)
             status = "Sent."
             sent = true
         } catch FeedbackError.response(let code) {

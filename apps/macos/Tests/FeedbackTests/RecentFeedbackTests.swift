@@ -1,0 +1,55 @@
+import AppKit
+import XCTest
+import UFB
+@testable import Feedback
+
+final class RecentFeedbackTests: XCTestCase {
+    @MainActor
+    func testMenuAndLocalRetention() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = RecentFeedback(directory: directory)
+        let menu = NSMenu()
+        let composer = Composer()
+        composer.draft.message = "Unsent"
+        history.install(in: menu, composer: composer)
+        let recent = try XCTUnwrap(menu.items.first?.submenu)
+        XCTAssertEqual(recent.items.first?.title, "No sent feedback")
+        for index in 0...10 {
+            composer.didSend?(try Manifest(message: "Test \(index)\nnext"))
+        }
+        XCTAssertEqual(recent.items.first?.title, "Test 10 next")
+        let file = Artifact(name: "sample.png", mediaType: "image/png", data: Data("image bytes".utf8))
+        let report = try Manifest(artifacts: [file])
+        composer.didSend?(report)
+        composer.didSend?(report)
+        XCTAssertEqual(recent.items.first?.title, "sample.png")
+        let loaded = RecentFeedback(directory: directory)
+        XCTAssertEqual(loaded.entries.count, 10)
+        XCTAssertEqual(loaded.entries.first?.id, report.id)
+        XCTAssertEqual(loaded.entries.last?.message, "Test 2\nnext")
+        let url = directory.appendingPathComponent("recent.json")
+        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+        XCTAssertEqual(attrs[.posixPermissions] as? Int, 0o600)
+        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains(file.sha256))
+        history.clear()
+        XCTAssertTrue(RecentFeedback(directory: directory).entries.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(composer.draft.message, "Unsent")
+    }
+
+    func testImportRequiresMatchingLocalMessage() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let approval = try XCTUnwrap(Approval(arguments: [
+            "UFBPort": "57704", "UFBApprovalDirectory": directory.path
+        ]))
+        let original = try Manifest(message: "Original")
+        XCTAssertNil(SentFeedback(verified: original, directory: directory))
+        try approval.record(original)
+        XCTAssertEqual(SentFeedback(verified: original, directory: directory)?.message, "Original")
+        let changed = try Manifest(id: original.id, message: "Changed")
+        XCTAssertNil(SentFeedback(verified: changed, directory: directory))
+    }
+}
