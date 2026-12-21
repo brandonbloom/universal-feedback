@@ -18,7 +18,7 @@ func TestScrub(t *testing.T) {
 	if err := os.WriteFile(log, []byte("sam sample"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := pack([]string{"-message", "sam", "-app", "sam", input, log}); err != nil {
+	if err := pack([]string{"-message", "sam", "-app", "sam", "-reporting-app", "Desk", "-reporting-app-version", "2", input, log}); err != nil {
 		t.Fatal(err)
 	}
 	if err := scrub([]string{"-pattern", `\bsam\b`, input, output}); err != nil {
@@ -35,6 +35,9 @@ func TestScrub(t *testing.T) {
 	}
 	defer result.Close()
 	m := result.Manifest()
+	if original.Manifest().ReportingApp != "Desk" || original.Manifest().ReportingAppVersion != "2" || m.ReportingApp != "" || m.ReportingAppVersion != "" {
+		t.Fatal("expected reporting context only in original")
+	}
 	if original.Manifest().ID == m.ID || original.Manifest().Message != "sam" || m.Message != "[removed]" || m.App != "" || m.Artifacts[0].Name != "[removed].log" {
 		t.Fatal(m)
 	}

@@ -4,6 +4,15 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic.experimental.missing_sentinel import MISSING
+
+ReportingLabel = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=120, pattern=r"^[^\r\n]*\S[^\r\n]*$"),
+    # Some JSON Schema engines let $ match before a final newline.
+    Field(json_schema_extra={"not": {"pattern": r"[\r\n]"}}),
+]
+REPORTING_PAIR = {"reportingApp": ["reportingAppVersion"], "reportingAppVersion": ["reportingApp"]}
 
 VERSION = "2026.12.20"
 DESTINATION_SCHEMA = f"https://brandonbloom.github.io/universal-feedback/spec/{VERSION}/destination.schema.json"
@@ -38,6 +47,8 @@ class Manifest(Record):
     message: Message | None = None
     title: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[^\r\n]*\S[^\r\n]*$")
     titleSource: Literal["generated"] | None = None
+    reportingApp: ReportingLabel | MISSING = MISSING
+    reportingAppVersion: ReportingLabel | MISSING = MISSING
     app: Label | None = None
     component: Label | None = None
     traceId: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
@@ -45,6 +56,8 @@ class Manifest(Record):
 
     @model_validator(mode="after")
     def consistent(self):
+        if (self.reportingApp is MISSING) != (self.reportingAppVersion is MISSING):
+            raise ValueError("Include both reporting app and version or neither")
         if self.titleSource and not self.title:
             raise ValueError("A generated title needs text")
         if not self.message and not self.artifacts:
@@ -57,6 +70,7 @@ class Manifest(Record):
 
     model_config = ConfigDict(
         json_schema_extra={
+            "dependentRequired": REPORTING_PAIR,
             "if": {"required": ["titleSource"], "properties": {"titleSource": {"const": "generated"}}},
             "then": {"required": ["title"], "properties": {"title": {"type": "string"}}},
             "anyOf": [

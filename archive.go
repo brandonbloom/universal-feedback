@@ -77,6 +77,8 @@ func EncodeManifest(m Manifest) ([]byte, error) {
 	field("message", m.Message)
 	field("title", m.Title)
 	field("titleSource", m.TitleSource)
+	field("reportingApp", m.ReportingApp)
+	field("reportingAppVersion", m.ReportingAppVersion)
 	field("app", m.App)
 	field("component", m.Component)
 	field("traceId", m.TraceID)
@@ -120,7 +122,11 @@ func parseYAML(data []byte) (Manifest, error) {
 		switch n.Kind {
 		case yaml.MappingNode:
 			// Bound mapping width before yaml.Decode checks duplicates pairwise.
-			if len(n.Content) > 2*7 {
+			limit := 7 // artifact
+			if depth == 1 {
+				limit = 11 // manifest
+			}
+			if len(n.Content) > 2*limit {
 				return errors.New("too many manifest fields")
 			}
 			seen := map[string]bool{}

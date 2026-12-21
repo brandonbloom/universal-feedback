@@ -90,6 +90,14 @@
       ]
     }
   ],
+  "dependentRequired": {
+    "reportingApp": [
+      "reportingAppVersion"
+    ],
+    "reportingAppVersion": [
+      "reportingApp"
+    ]
+  },
   "if": {
     "properties": {
       "titleSource": {
@@ -153,6 +161,26 @@
       ],
       "default": null,
       "title": "Titlesource"
+    },
+    "reportingApp": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\r\\n]"
+      },
+      "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+      "title": "Reportingapp",
+      "type": "string"
+    },
+    "reportingAppVersion": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\r\\n]"
+      },
+      "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+      "title": "Reportingappversion",
+      "type": "string"
     },
     "app": {
       "anyOf": [

@@ -54,6 +54,36 @@ class Protocol(TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn("media-src 'self' blob:;", response.headers["content-security-policy"])
 
+    def test_reporting_app(self):
+        schema = json.loads(Path("spec/manifest.schema.json").read_text())
+        form = json.loads(Path("spec/openapi.json").read_text())["paths"]["/ufb/form"]
+        form_schema = form["post"]["requestBody"]["content"]["multipart/form-data"]["schema"]
+        report, parts = compose("note", app="Player", reporting_app="🌲" * 120,
+                                reporting_app_version="sample@example.org")
+        path = self.root / "report.ufb"
+        pack(path, report, parts)
+        self.assertEqual(unpack(path), (report, parts))
+        self.assertIn("email", machine_view(report)["reviewFlags"])
+        pair = dict(reportingApp=report.reportingApp, reportingAppVersion=report.reportingAppVersion)
+        self.payload.update(pair)
+        jsonschema.validate(self.payload, schema)
+        jsonschema.validate(dict(message="note", **pair), form_schema)
+        self.assertEqual(self.send().status_code, 200)
+        stored = self.server.get(self.read).json()["manifest"]
+        for key, value in pair.items():
+            self.assertEqual(stored[key], value)
+            for bad in [None, "", " ", "two\rlines", "x\n", "🌲" * 121, 1, ...]:
+                invalid = dict(pair, **{key: bad})
+                if bad is ...:
+                    del invalid[key]
+                payload = self.manifest.model_dump(mode="json") | invalid
+                with self.assertRaises(jsonschema.ValidationError):
+                    jsonschema.validate(payload, schema)
+                with self.assertRaises(jsonschema.ValidationError):
+                    jsonschema.validate(dict(message="note", **invalid), form_schema)
+                with self.assertRaises(ValueError):
+                    type(report).model_validate(payload)
+
     def test_title(self):
         schema = json.loads(Path("spec/manifest.schema.json").read_text())
         self.payload.update(title="Playback stopped", titleSource="generated")

@@ -15,6 +15,8 @@ bin/ufb list sample.ufb
 bin/ufb screen sample.ufb
 ```
 
+Use `-app "Task Board"` for the product under discussion. To identify the software creating the report, supply `-reporting-app "Help Desk" -reporting-app-version "2.4"` together. Both labels follow the [report context rules](bundle.html#report-context).
+
 Put flags before the output path. Use `-title` for an optional [single-line label](bundle.html#titles) of up to 120 Unicode scalar values. The CLI treats this as a typed title. Keep private text out of shell history. Use `-message -` to read standard input. For a report without diagnostics, run `bin/ufb pack -message "Playback paused" note.ufb`. A file alone also works. Ordinary files after the output path retain their base names. Choose a new output name each time.
 
 ## Preview optional diagnostics
@@ -64,7 +66,7 @@ Use `cat FILE.ufb PATH` to stream one member listed by `list`. Treat the bytes a
 bin/ufb scrub -pattern '\bExampleUser\b' sample.ufb reviewed.ufb
 ```
 
-This local experiment replaces matches in text, display names, the title and the message. It clears `titleSource` if the title changes. It assigns new IDs, drops app and trace context and converts attachments to plain text. Binary files and unsupported encodings stop the export. Inspect the result before sending. The source stays intact. Use synthetic examples because shell history and process listings may retain arguments.
+This local experiment replaces matches in text, display names, the title and the message. It clears `titleSource` if the title changes. It assigns new IDs, drops both reporting fields, app, component and trace context and converts attachments to plain text. Binary files and unsupported encodings stop the export. Inspect the result before sending. The source stays intact. Use synthetic examples because shell history and process listings may retain arguments.
 
 ## Deliver and retry
 

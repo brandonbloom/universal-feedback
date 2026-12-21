@@ -25,10 +25,15 @@ func TestFormUpload(t *testing.T) {
 	defer server.Close()
 	client := ufb.Client{Origin: server.URL}
 	ctx := context.Background()
-	send := func(key, message, file string, want int) ufb.Receipt {
+	send := func(key, message, file string, want int, fields ...string) ufb.Receipt {
 		t.Helper()
 		var buf bytes.Buffer
 		w := multipart.NewWriter(&buf)
+		for i := 0; i < len(fields); i += 2 {
+			if err := w.WriteField(fields[i], fields[i+1]); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if message != "" {
 			if err := w.WriteField("message", message); err != nil {
 				t.Fatal(err)
@@ -86,7 +91,13 @@ func TestFormUpload(t *testing.T) {
 	if err != nil || len(checks) != 2 || len(checks[1].Flags) == 0 {
 		t.Fatal(checks, err)
 	}
-	send("", "text only", "", 200)
+	send("", "text only", "", 422, "reportingApp", "Desk")
+	send("", "text only", "", 422, "reportingApp", "", "reportingAppVersion", "")
+	text := send("", "text only", "", 200, "app", "Player", "reportingApp", "Desk", "reportingAppVersion", "1.2")
+	report, err := client.Read(ctx, text.ID)
+	if err != nil || report.Manifest.App != "Player" || report.Manifest.ReportingApp != "Desk" || report.Manifest.ReportingAppVersion != "1.2" {
+		t.Fatal("form reporting context lost", err)
+	}
 	history, err := client.History(ctx)
 	if err != nil || len(history) != 2 {
 		t.Fatal(history, err)

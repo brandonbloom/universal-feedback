@@ -29,7 +29,7 @@ The Go receiver advertises `form-upload`. Send a complete report to `POST /ufb/f
 curl -F 'message=The picture froze' -F 'title=Playback freeze' http://127.0.0.1:8787/ufb/form
 ```
 
-A file alone works too. Optional text fields are `title`, `titleSource`, `app`, `component` and `traceId`. Both delivery methods follow the [same title rules](bundle.html#titles). A title alone is insufficient. Repeat only the `file` field. Supply a filename for each file. The receiver computes lengths and digests, screens the report and commits it atomically. HTTP 200 returns a receipt for the complete report. The Go endpoint requires Content-Length and accepts up to 16 files within an 8 MiB request body including framing. The Python receiver does not advertise this method.
+A file alone works too. Optional text fields are `title`, `titleSource`, [`reportingApp` and `reportingAppVersion`](bundle.html#report-context) together, `app`, `component` and `traceId`. Both delivery methods follow the [same title rules](bundle.html#titles). A title alone is insufficient. Repeat only the `file` field. Supply a filename for each file. The receiver computes lengths and digests, screens the report and commits it atomically. HTTP 200 returns a receipt for the complete report. The Go endpoint requires Content-Length and accepts up to 16 files within an 8 MiB request body including framing. The Python receiver does not advertise this method.
 
 To retry safely, generate a fresh lowercase UUID per report and send it as `Idempotency-Key` from the first request. Keep the fields, file order, names, types and bytes unchanged. A conflicting retry returns 409. Without that header each POST creates a new report, so avoid automatic retries after an uncertain response.
 

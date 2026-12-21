@@ -12,6 +12,33 @@ message: "Can I reorder tasks?"
 
 A producer MUST assign a fresh UUID for new content. A single attachment is enough without a message. No title, category, contact details or reproduction steps are required.
 
+- `ufb` identifies the format draft. Quote the date so it stays a string.
+- `id` identifies this report. Keep it for retries of unchanged content. Give a scrubbed copy a fresh ID.
+- `message` holds the reporter’s words. It can span lines and must include non-whitespace text when supplied. For example, `"I dragged a task to the top. It moved back after refresh."`
+
+<h2 id="report-context">Report context</h2>
+
+Suppose someone uses Help Desk to report a problem in Task Board. This complete report names both apps. A standalone reporter can also send feedback about an unnamed product.
+
+```yaml
+ufb: "2026.12.20"
+id: "e878639d-4329-4612-8b40-7555fb453649"
+message: "Dragging a task to the top works until I refresh."
+app: "Task Board"
+component: "Today list"
+traceId: "0123456789abcdef0123456789abcdef"
+reportingApp: "Help Desk"
+reportingAppVersion: "2.4 (108)"
+```
+
+- `app` names the product under discussion. `component` narrows the problem to a screen, feature or service. Both are optional.
+- `traceId` can help the operator find the corresponding request in a trace. Omit it when there is no relevant trace or sharing it would reveal private context.
+- `reportingApp` names the software that created the report. `reportingAppVersion` identifies its release or build so maintainers can investigate problems such as missing screenshots. An embedded reporter can name the same product in `app` and `reportingApp`.
+
+Include both reporting fields or omit both. Each must contain 1–120 Unicode scalar values, including a non-whitespace character, with no carriage return or line feed. Use strings even for numeric versions. Screen both values for sensitive text and avoid device or account identifiers. Treat these labels as unverified claims.
+
+The pair travels together in YAML, JSON and multipart forms. Reports without it remain valid. Upgrade strict readers and receivers before sending these fields because older implementations may reject unknown keys.
+
 <h2 id="titles">Titles</h2>
 
 A title is an optional label for a report. A title alone cannot satisfy the requirement for a message or an attachment. For example, a client can add these top-level fields to the minimal manifest before assigning its ID.
@@ -38,9 +65,21 @@ artifacts:
   - id: "ad5c44ec-39ed-422d-811d-cdd884676870"
     name: "sample.log"
     mediaType: "text/plain"
+    profile: "file"
+    source: "Task Board export"
     size: 3
     sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 ```
+
+The `artifacts` list is the inventory. Each entry describes one file.
+
+- `id` identifies the attachment within the report. The example stores the three bytes at `artifacts/ad5c44ec-39ed-422d-811d-cdd884676870`.
+- `name` is a display label such as `sample.log`. Never use it as an extraction path.
+- `mediaType` describes the bytes using a lowercase MIME type without parameters, such as `text/plain` or `image/png`.
+- `profile` optionally identifies a collector format. It defaults to `file` for ordinary attachments. `source` optionally labels where the file came from, such as a particular export tool.
+- `size` counts bytes. `sha256` lets a reader verify the payload. Adding even one trailing newline to `abc` changes both values.
+
+### Encoding and directory layout
 
 For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/manifest.schema.json) to the decoded data. The [resumable HTTP method](delivery.html#resumable) uses the same declaration encoded as JSON.
 
@@ -53,7 +92,7 @@ The archive is complete. In a resumable transfer the declaration may arrive ahea
 - Manifest up to 128 KiB, with a message of at most 16,384 characters.
 - Up to 16 artifacts with distinct UUIDs and nonzero sizes. Total evidence up to 128 MiB.
 - Each artifact declares name, mediaType, size in bytes and lowercase SHA-256 hex over the exact bytes. Digests detect corruption and do not authenticate a reporter.
-- Optional app, component and source labels are at most 128 characters. A traceId is a 32-character lowercase hex correlation hint. Never use one to grant access.
+- Names, media types, profiles and optional app, component and source labels are at most 128 characters each. A traceId is a 32-character lowercase hex correlation hint. Never use one to grant access.
 - Receivers reject undeclared fields under this draft. Independent implementations should compare decoded UUID values, ignore JSON member ordering and treat missing defaults like their schema values.
 
 ## Collector data

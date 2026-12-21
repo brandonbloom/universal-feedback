@@ -335,3 +335,31 @@ func TestReportTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestReportingApp(t *testing.T) {
+	d := NewDraft("note")
+	m := &d.Manifest
+	m.Title, m.TitleSource = "Playback", "generated"
+	m.App, m.Component, m.TraceID = "Player", "Queue", strings.Repeat("a", 32)
+	m.ReportingApp, m.ReportingAppVersion = strings.Repeat("🌲", 120), "sample@example.org"
+	raw, err := EncodeManifest(*m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := parseYAML(raw)
+	if err != nil || got.ReportingApp != m.ReportingApp || got.ReportingAppVersion != m.ReportingAppVersion || got.App != m.App {
+		t.Fatal("reporting context changed", err)
+	}
+	checks, err := d.Review()
+	if err != nil || len(checks[0].Flags) == 0 {
+		t.Fatal("missing privacy flag", err)
+	}
+	for _, value := range []string{"", " ", "x\n", "\rx", strings.Repeat("🌲", 121)} {
+		for _, pair := range [][2]string{{value, "1"}, {"Reporter", value}} {
+			m.ReportingApp, m.ReportingAppVersion = pair[0], pair[1]
+			if m.Validate() == nil {
+				t.Error("accepted invalid reporting context")
+			}
+		}
+	}
+}
