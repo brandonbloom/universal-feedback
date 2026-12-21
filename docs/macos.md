@@ -21,7 +21,7 @@ The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedb
 
 Use synthetic samples only. Filenames, file contents and embedded metadata can disclose private information. There is no automatic scrubbing. Files must be nonempty, up to 16 files and 128 MiB total. The prototype holds selected data and archive output in memory.
 
-Closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
+Successful delivery closes the composer and clears the draft after any requested local approval succeeds. A failed send or approval keeps the review open for retry. Manually closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
 
 ## Local owner approval
 

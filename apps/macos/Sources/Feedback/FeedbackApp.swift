@@ -32,7 +32,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
     private var item: NSStatusItem!
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model)))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) { [weak self] in
+            self?.window.close()
+        }))
         window.title = "Universal Feedback"
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 560, height: 590))
