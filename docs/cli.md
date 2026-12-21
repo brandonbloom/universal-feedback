@@ -89,3 +89,17 @@ bin/ufb layers sample.ufb follow-up.ufb
 ```
 
 The local view lists all files under `artifacts/<id>` and gives each manifest its own `layers/<order>-<bundle-id>/` directory. Pass `-cat PATH` before the input files to stream one member. The caller chooses the order and must have access to every layer. Repeated bundle or artifact IDs fail. No bytes are copied into a new archive or sent to a receiver.
+
+## Import from the household relay
+
+An operator can run a single collector on a trusted Mac. The collector makes outbound requests to the private household relay. It only writes to a receiver on IPv4 loopback.
+
+```sh
+bin/ufb sync -receiver http://127.0.0.1:57704 \
+  -credentials "$HOME/.config/ufb/sync.env" \
+  -state "$HOME/Library/Application Support/UFB/Dogfood/reporters" -once
+```
+
+Use a private file (mode 0600) with one assignment each for `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Omit `-credentials` to read them from the environment. Keep the state directory (mode 0700) outside the checkout and separate from local approvals. Omit `-once` for continuous long polling with retry backoff.
+
+The importer verifies each complete report, derives a local ID scoped to its sender, reads back the local copy and records the source before acknowledging delivery. A retry reuses that ID. Imported reports enter the local feedback queue as **unverified**. Household sign-in alone never authorizes automation.
