@@ -127,13 +127,17 @@ with sync_playwright() as playwright:
     assert json.loads(page.evaluate("JSON.stringify(sent)")) == [manifest]
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
+        getSelection().selectAllChildren(document.querySelector("p"));
         await present({
           message: "See attached screenshot",
           client: {base: location.origin, async submit(m) { sent.push(m) }, async resume() {}},
         });
     }""")
-    warn = page.get_by_role("dialog", name="Missing attachment")
+    expect(page.locator("#suggestions pre")).to_have_text("Visible")
+    warn = page.get_by_role("dialog", name="Send checks")
     page.get_by_role("button", name="Send", exact=True).click()
+    expect(warn).to_contain_text("a screenshot")
+    expect(warn).to_contain_text("Selected text")
     warn.get_by_text("Cancel", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.get_by_label("Message", exact=True)).to_be_enabled()
@@ -143,5 +147,60 @@ with sync_playwright() as playwright:
     warn.get_by_text("Continue", exact=True).click()
     page.get_by_text("Done").click()
     assert page.evaluate("sent.length") == 2
+    assert page.evaluate("sent[1].artifacts") == []
+    page.evaluate("""async () => {
+        const {present, selectedPageText} = await import("./embed.js");
+        const el = document.createElement("p");
+        document.body.append(el);
+        function check(node, expected) {
+          getSelection().selectAllChildren(node);
+          if (selectedPageText() !== expected) throw Error("Unexpected selection");
+        }
+        check(document.querySelector("[data-ufb-private] p"));
+        el.innerHTML = "public <span data-ufb-private>private</span> public";
+        check(el);
+        el.textContent = "secret";
+        el.contentEditable = "true";
+        check(el);
+        el.removeAttribute("contenteditable");
+        el.textContent = "x".repeat(16385);
+        check(el);
+        el.textContent = "x".repeat(16384);
+        check(el, el.textContent);
+        el.textContent = "<secret> 🪐";
+        check(el, el.textContent);
+        const opening = present({message: "Note", title: "Typed title", exportOnly: true});
+        getSelection().removeAllRanges();
+        await opening;
+    }""")
+    expect(page.locator("#suggestions pre")).to_have_text("<secret> 🪐")
+    with page.expect_download() as download:
+        page.locator("#export").click()
+        expect(warn).to_contain_text("Selected text")
+        warn.get_by_text("Continue", exact=True).click()
+    with ZipFile(download.value.path()) as archive:
+        assert archive.namelist() == ["feedback.yaml"]
+        assert b"secret" not in archive.read("feedback.yaml")
+    page.locator("#include-all").click()
+    expect(page.locator("#include")).to_have_attribute("aria-pressed", "true")
+    page.locator("#exclude").click()
+    assert not save()[0]["artifacts"]
+    page.locator("#include").click()
+    with page.expect_download() as download:
+        page.locator("#export").click()
+    with ZipFile(download.value.path()) as archive:
+        sent = yaml.safe_load(archive.read("feedback.yaml"))
+        assert sent["title"] == "Typed title" and "titleSource" not in sent
+        artifact, = sent["artifacts"]
+        assert artifact["name"] == "selection.txt" and artifact["mediaType"] == "text/plain"
+        assert archive.read("artifacts/" + artifact["id"]).decode() == "<secret> 🪐"
+    page.locator("#exclude-all").click()
+    assert not save()[0]["artifacts"]
+    page.locator("#include").click()
+    identifier.fill("secret")
+    page.locator("#scrub").click()
+    page.locator("#apply").click()
+    expect(page.locator("#suggestions")).to_be_hidden()
+    expect(page.locator("#items pre")).to_have_text("<[removed]> 🪐")
     assert not errors, errors
     browser.close()

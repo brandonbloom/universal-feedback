@@ -4,7 +4,7 @@
 
 Use `present` for a drop-in dialog that loads on demand. For a custom UI, use the [report builder](builder.html). Preparing the report is local.
 
-<img class="screen" src="screens/composer.png" alt="Web feedback dialog with a title field, attachments and app context">
+<img class="screen" src="screens/composer.png" alt="Web feedback draft with a title field and a selected passage ready to include or exclude">
 
 ```javascript
 import { present } from "./web/embed.js";
@@ -18,6 +18,12 @@ feedbackButton.onclick = () => present({
 ```
 
 The composer shows the destination, title, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `titleSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the title. The SDK does not generate titles. Titles are optional, single-line and limited to 120 Unicode scalar values. Include a note, attachment or annotation as well.
+
+## Suggest selected text
+
+`present()` checks the page selection before loading the dialog. To capture a selection that the button would clear on focus, call `selectedPageText()` from the embed module on pointer down and pass the result as `selectedText` when opening the draft. Use an empty string to disable the suggestion. The helper skips form fields, editable regions, hidden or private containers marked with `hidden`, `aria-hidden="true"` or `data-ufb-private`, and selections longer than 16,384 UTF-16 code units. It never reads the clipboard.
+
+The reporter can **Include** the passage as a plain text file named `selection.txt` or **Exclude** it. **Include all** and **Exclude all** affect suggestions only. Before sending or exporting, **Send checks** groups undecided suggestions and missing attachments in one prompt. **Cancel** returns to editing. **Continue** omits undecided suggestions. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
 
 ## Build a custom draft
 

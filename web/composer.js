@@ -13,6 +13,7 @@ export function openComposer({
   exportOnly = false,
   collectors = [],
   message = "",
+  selectedText = "",
   title,
   titleSource,
   onSent,
@@ -28,6 +29,10 @@ export function openComposer({
   button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.65} .send{background:#5742d1;color:white}
   [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}small{display:block;margin-top:8px;color:#595673}#title{padding:9px 14px;margin-top:5px}
   #app-details,#reporting-app{margin:2px 0 0 24px}
+  #suggestions{margin-top:14px;border:1px solid #dad8eb;border-radius:12px;padding:12px}
+  #suggestions .line{margin-top:0}#suggestions .plain{font-size:13px;padding:6px 0}
+  #suggestions pre{background:#f7f6fc;padding:8px;margin:6px 0 10px}
+  [aria-pressed=true]{color:white;background:#5742d1}
   img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
   .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
   fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
@@ -39,6 +44,17 @@ export function openComposer({
   <button type="button" id="capture">Screenshot</button>
   <button type="button" id="record">Record screen</button>
   <button type="button" id="tab" hidden>Add tab screenshot</button></div>
+  <section id="suggestions" hidden aria-label="Suggestions">
+    <div class="line end"><strong>Suggestions</strong><div class="line">
+      <button type="button" class="plain" id="include-all">Include all</button>
+      <button type="button" class="plain" id="exclude-all">Exclude all</button>
+    </div></div>
+    <small>Selected text · selection.txt</small>
+    <pre dir="auto" tabindex="0"></pre>
+    <div class="line"><button type="button" id="include" aria-pressed="false">Include</button>
+    <button type="button" id="exclude" aria-pressed="false">Exclude</button>
+    <span aria-live="polite">Undecided</span></div>
+  </section>
   <div id="items" class="line"></div><div id="extra" class="line"></div>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
@@ -56,6 +72,23 @@ export function openComposer({
     status = $("output");
   const files = [],
     previews = new Set();
+  const suggestions = $("#suggestions");
+  let selection, included;
+  if (selectedText.length <= 16384 && selectedText.trim()) {
+    selection = { file: new File([selectedText], "selection.txt", { type: "text/plain" }) };
+    suggestions.hidden = false;
+    $("#suggestions pre").textContent = selectedText;
+    function choose(value) {
+      included = value;
+      prepared = undefined;
+      $("#include").setAttribute("aria-pressed", String(value));
+      $("#exclude").setAttribute("aria-pressed", String(!value));
+      $("#suggestions span").textContent = value ? "Included" : "Excluded";
+    }
+    $("#include").onclick = $("#include-all").onclick = () => choose(true);
+    $("#exclude").onclick = $("#exclude-all").onclick = () => choose(false);
+  }
+  const attachments = () => selection && included ? [...files, selection] : files;
   let includeApp = Boolean(app || component),
     includeReporter = Boolean(reportingApp),
     frozen,
@@ -228,6 +261,10 @@ export function openComposer({
       $("textarea").value = result.message;
       fillTitle(result.title, result.titleSource);
       files.splice(0, files.length, ...result.files);
+      // Keep only reviewed files. Never offer the original again after a scrub.
+      selection = undefined;
+      suggestions.hidden = true;
+      suggestions.replaceChildren();
       includeApp = includeReporter = false;
       render();
       status.textContent =
@@ -252,7 +289,7 @@ export function openComposer({
     try {
       const { scrub } = await import("./privacy.js");
       const result = await scrub(
-        { ...textFields(), files },
+        { ...textFields(), files: attachments() },
         identifier.value,
       );
       if (!dialog.open) return;
@@ -358,10 +395,11 @@ export function openComposer({
       component: includeApp ? component : undefined,
       reportingApp: includeReporter ? reportingApp : undefined,
       reportingAppVersion: includeReporter ? reportingAppVersion : undefined,
-      files,
+      files: attachments(),
     }).prepare());
   const checkEvidence = () =>
-    confirmEvidence($("textarea").value, files.map(({ file }) => file.type), root);
+    confirmEvidence($("textarea").value, attachments().map(({ file }) => file.type),
+      root, selection && included === undefined ? ["Selected text"] : []);
   $("#export").onclick = async () => {
     if (!ready()) return;
     busy = true;

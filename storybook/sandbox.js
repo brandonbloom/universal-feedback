@@ -20,6 +20,7 @@
     value: { getDisplayMedia: async () => canvas.captureStream(2) },
   });
   window.browser = {
+    scripting: { executeScript: async () => [{ result: "Sort by title" }] },
     tabs: {
       query: async () => [{ id: 1, url: "https://example.invalid/catalog" }],
       captureVisibleTab: async () => canvas.toDataURL(),
@@ -46,7 +47,7 @@
     if (location.pathname.endsWith("/composer.html")) {
       const { openComposer } = await import("./web/composer.js");
       const open = () => openComposer({
-        app: "Reading list", message: note,
+        app: "Reading list", message: note, selectedText: "Sort by title",
         ...(location.search === "?suggestion" && { title: "Sorting clears search", titleSource: "generated" }),
       });
       document.querySelector("button").onclick = open;
@@ -67,7 +68,7 @@
     if (location.search === "?capture") {
       const button = document.querySelector("#capture");
       while (button.disabled) await new Promise(requestAnimationFrame);
-      button.click();
+      document.querySelector("#include-all").click();
     }
     if (location.search === "?details") {
       document.querySelector("#report-title").value = "Sorting clears search";
