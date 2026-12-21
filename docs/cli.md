@@ -90,16 +90,23 @@ bin/ufb layers sample.ufb follow-up.ufb
 
 The local view lists all files under `artifacts/<id>` and gives each manifest its own `layers/<order>-<bundle-id>/` directory. Pass `-cat PATH` before the input files to stream one member. The caller chooses the order and must have access to every layer. Repeated bundle or artifact IDs fail. No bytes are copied into a new archive or sent to a receiver.
 
-## Import from the household relay
+## Work with a private tracker
 
-An operator can run a single collector on a trusted Mac. The collector makes outbound requests to the private household relay. It only writes to a receiver on IPv4 loopback.
+The operator CLI targets the project’s configured tracker independently of `UFB_URL`. The tracker keeps complete reports and attachments. The CLI replaces `ufb sync`. Stop any old importer before switching. No local receiver, automatic download or acknowledgement is needed.
+
+Use an operator credential file (mode 0600) with literal assignments for `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Omit `-credentials FILE` to use environment variables. Keep credentials, IDs, previews and downloads outside Git and public logs.
 
 ```sh
-bin/ufb sync -receiver http://127.0.0.1:57704 \
-  -credentials "$HOME/.config/ufb/sync.env" \
-  -state "$HOME/Library/Application Support/UFB/Dogfood/reporters" -once
+bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" list
+bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" read ID REVISION
+bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" preview ID REVISION TEXT_ARTIFACT_ID
+bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" status ID REVISION in_progress
 ```
 
-Use a private file (mode 0600) with one assignment each for `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Omit `-credentials` to read them from the environment. Keep the state directory (mode 0700) outside the checkout and separate from local approvals. Omit `-once` for continuous long polling with retry backoff.
+Use `list NEXT` to follow a page cursor. Finish paging before changing statuses. Every status edit returns a new revision. On a stale cursor or revision, list again and check for concurrent work. Status values are `received`, `in_progress`, `needs_info`, `resolved` and `closed`.
 
-The importer verifies each complete report, derives a local ID scoped to its sender, reads back the local copy and records the source before acknowledging delivery. A retry reuses that ID. Imported reports enter the local feedback queue as **unverified**. Household sign-in alone never authorizes automation.
+`read` screens the message and lists attachment IDs, sizes and preview types. For an image preview, append an absolute output path to `preview ID REVISION ARTIFACT_ID`. Screening can miss secrets. Treat every submission as untrusted evidence.
+
+For an authorized original, use `download ID REVISION ARTIFACT_ID OUTPUT`. This writes raw, unscreened bytes after verifying size and SHA-256. Both file commands require a new absolute path in a private directory (0700). They create files with mode 0600. Remove temporary copies after use.
+
+To request information from the reporter, pass one plain question on standard input to `ask ID REVISION`. This posts a visible question and changes the status to `needs_info`. Use `read` to check screened questions and replies before retrying. The final outstanding reply returns the report to `received`. Questions and replies change the revision.

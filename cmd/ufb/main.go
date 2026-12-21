@@ -31,7 +31,12 @@ ufb send [-reviewed-dumps] FILE.ufb
 ufb history
 ufb read ID
 ufb note ID MESSAGE
-ufb sync -receiver LOOPBACK_ORIGIN -state PRIVATE_DIRECTORY [-credentials FILE] [-once]
+ufb tracker [-credentials FILE] list [AFTER_REVISION]
+ufb tracker [-credentials FILE] read ID REVISION
+ufb tracker [-credentials FILE] preview ID REVISION ARTIFACT [PNG_OUTPUT]
+ufb tracker [-credentials FILE] download ID REVISION ARTIFACT OUTPUT
+ufb tracker [-credentials FILE] ask ID REVISION < QUESTION_FILE
+ufb tracker [-credentials FILE] status ID REVISION STATUS
 ufb mcp -receiver ORIGIN [-queue PRIVATE_DIRECTORY]
 ufb serve [-port 8787] [-db inbox.db] [-site dist] [-docs-feedback]
 Review offline with inspect and screen before sending. Core memory is unchecked.
@@ -81,8 +86,8 @@ func run(args []string) error {
 		}
 		reviewed = *consent
 		args = flags.Args()
-	case "sync":
-		return runSync(ctx, args)
+	case "tracker":
+		return runTracker(ctx, args)
 	case "mcp":
 		return serveMCP(ctx, args)
 	case "serve":
