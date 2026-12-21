@@ -128,6 +128,7 @@ for name in ("icon", "ufb", "gus"):
 for src in [
     "site/style.css",
     "site/search.js",
+    "site/screens.js",
     "site/feedback.js",
     "examples/note.json",
     "examples/video.json",
@@ -259,6 +260,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         content = (little_list / "demo.html").read_text()
     else:
         content = Path(f"site/{slug}.html").read_text()
+    viewer = '<script type="module" src="screens.js"></script>' if '<img class="screen"' in content else ""
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">{discovery_link.format("")}
@@ -279,7 +281,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 <a class="button secondary" href="demo.html">Demo<span class="demo-arrow"> →</span></a>
 {feedback(title)}</div></nav></header>
 <main class="wrap">{content}</main>
-{search_dialog}
+{search_dialog}{viewer}
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
 <a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/{VERSION}/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
 
