@@ -247,6 +247,23 @@ func TestAdmissionAndHistory(t *testing.T) {
 	check(t, r, "POST", notes, encode(t, n), 413)
 }
 
+func TestDocsFormPolicy(t *testing.T) {
+	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
+	for _, host := range []string{"localhost:8787", "127.0.0.1:8787", "127.0.0.1:57704"} {
+		for _, path := range []string{"/", "/builder.html", "/demo.html", "/app/", "/ufb", "/api/go.html"} {
+			req := httptest.NewRequest("GET", "http://"+host+path, nil)
+			req.RemoteAddr = "127.0.0.1:1234"
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			policy := w.Header().Get("Content-Security-Policy")
+			want := host != "127.0.0.1:57704" && (path == "/" || path == "/builder.html")
+			if strings.Contains(policy, "http://127.0.0.1:57704/ufb/form;") != want {
+				t.Errorf("%s%s unexpected policy: %s", host, path, policy)
+			}
+		}
+	}
+}
+
 func TestMediaPreviewPolicy(t *testing.T) {
 	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
 	for _, path := range []string{"/app/", "/demo.html"} {

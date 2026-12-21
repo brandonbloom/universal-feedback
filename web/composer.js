@@ -5,6 +5,10 @@ import { screenshot, screenRecording } from "./collect.js";
 export function openComposer({
   app,
   component,
+  reportingApp,
+  reportingAppVersion,
+  delivery,
+  extensionBridge,
   client = new Client(),
   exportOnly = false,
   collectors = [],
@@ -23,7 +27,7 @@ export function openComposer({
   button,.file{font:600 14px system-ui;cursor:pointer;padding:10px 14px;color:#42397d;background:#f0effa;border:0;border-radius:9px;display:inline-block}
   button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.65} .send{background:#5742d1;color:white}
   [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}small{display:block;margin-top:8px;color:#595673}#title{padding:9px 14px;margin-top:5px}
-  #app-details{margin:2px 0 0 24px}
+  #app-details,#reporting-app{margin:2px 0 0 24px}
   img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
   .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
   fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
@@ -33,13 +37,14 @@ export function openComposer({
   <input id="title" autocomplete="off" placeholder="Summarize the issue">
   <div class="line"><button type="button" id="pick">+ Attach</button><input type="file" multiple hidden>
   <button type="button" id="capture">Screenshot</button>
-  <button type="button" id="record">Record screen</button></div>
+  <button type="button" id="record">Record screen</button>
+  <button type="button" id="tab" hidden>Add tab screenshot</button></div>
   <div id="items" class="line"></div><div id="extra" class="line"></div>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
   <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears app details and file sources. Text and JSON only, up to 4 MiB each.</small>
-  <div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
-  <button class="send">Send</button></div></fieldset></form>
+  </fieldset><div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
+  <button class="send" id="send">Send</button></div></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
   <p>Applying drops app details and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
@@ -52,6 +57,7 @@ export function openComposer({
   const files = [],
     previews = new Set();
   let includeApp = Boolean(app || component),
+    includeReporter = Boolean(reportingApp),
     frozen,
     prepared,
     busy = false;
@@ -77,7 +83,8 @@ export function openComposer({
   retry.style.display = "none";
   $("textarea").value = message;
   $("#where").textContent =
-    "Destination: " + client.base + " · Saving a bundle does not send it.";
+    "Destination: " + (delivery?.url || client.base) + " · Saving a bundle does not send it.";
+  if (delivery?.notice) $("#where").append(" " + delivery.notice);
   if (exportOnly) {
     $("h2").textContent = "Create feedback";
     dialog.setAttribute("aria-label", "Create feedback");
@@ -94,24 +101,30 @@ export function openComposer({
     const items = $("#items");
     items.replaceChildren();
     if (files.length) items.append("Check files and media metadata for private details. No automatic redaction.");
-    if (app || component) {
+    function context(id, caption, value, enabled, change) {
       const label = document.createElement("label"),
-        check = document.createElement("input");
+        check = document.createElement("input"),
+        details = document.createElement("small"),
+        group = document.createElement("div");
       check.type = "checkbox";
-      check.checked = includeApp;
+      check.checked = enabled;
       check.onchange = () => {
-        includeApp = check.checked;
+        change(check.checked);
         prepared = undefined;
       };
-      const details = document.createElement("small"),
-        group = document.createElement("div");
-      details.id = "app-details";
-      details.textContent = [app, component].filter(Boolean).join(" / ");
-      check.setAttribute("aria-describedby", details.id);
-      label.append(check, " Include app details");
+      details.id = id;
+      details.textContent = value;
+      check.setAttribute("aria-describedby", id);
+      label.append(check, " " + caption);
       group.append(label, details);
       items.append(group);
     }
+    if (app || component)
+      context("app-details", "Include app details", [app, component].filter(Boolean).join(" / "),
+        includeApp, (checked) => { includeApp = checked; });
+    if (reportingApp)
+      context("reporting-app", "Include reporting app", [reportingApp, reportingAppVersion].filter(Boolean).join(" "),
+        includeReporter, (checked) => { includeReporter = checked; });
     files.forEach(({ file, profile = "file", source }, index) => {
       const row = document.createElement("div"),
         remove = document.createElement("button");
@@ -209,13 +222,13 @@ export function openComposer({
     $("#proposal").hidden = true;
     $("#results").replaceChildren();
     $("form").hidden = false;
-    $("fieldset").disabled = false;
+    lockDraft();
     identifier.value = "";
     if (apply) {
       $("textarea").value = result.message;
       fillTitle(result.title, result.titleSource);
       files.splice(0, files.length, ...result.files);
-      includeApp = false;
+      includeApp = includeReporter = false;
       render();
       status.textContent =
         result.count +
@@ -235,7 +248,7 @@ export function openComposer({
     if (busy || frozen || proposal) return;
     generation++;
     busy = true;
-    $("fieldset").disabled = true;
+    lockDraft();
     try {
       const { scrub } = await import("./privacy.js");
       const result = await scrub(
@@ -280,9 +293,14 @@ export function openComposer({
       status.textContent = err.message;
     } finally {
       busy = false;
-      $("fieldset").disabled = Boolean(proposal);
+      lockDraft();
     }
   };
+  function lockDraft() {
+    $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
+    $("#send").disabled = $("fieldset").disabled;
+    $("#export").disabled = busy || Boolean(proposal);
+  }
   function ready() {
     if (busy || proposal) return false;
     if (identifier.value) {
@@ -311,7 +329,7 @@ export function openComposer({
   $("#record").onclick = async () => {
     busy = true;
     generation++;
-    $("fieldset").disabled = true;
+    lockDraft();
     $("#close").disabled = true;
     status.textContent = "";
     let item;
@@ -321,7 +339,7 @@ export function openComposer({
       status.textContent = error.message;
     } finally {
       busy = false;
-      $("fieldset").disabled = false;
+      lockDraft();
       $("#close").disabled = false;
     }
     if (item) add(item);
@@ -338,6 +356,8 @@ export function openComposer({
       ...textFields(),
       app: includeApp ? app : undefined,
       component: includeApp ? component : undefined,
+      reportingApp: includeReporter ? reportingApp : undefined,
+      reportingAppVersion: includeReporter ? reportingAppVersion : undefined,
       files,
     }).prepare());
   const checkEvidence = () =>
@@ -345,7 +365,7 @@ export function openComposer({
   $("#export").onclick = async () => {
     if (!ready()) return;
     busy = true;
-    $("fieldset").disabled = true;
+    lockDraft();
     try {
       if (!(await checkEvidence())) return;
       const link = document.createElement("a");
@@ -359,19 +379,20 @@ export function openComposer({
       status.textContent = err.message;
     } finally {
       busy = false;
-      $("fieldset").disabled = Boolean(frozen);
+      lockDraft();
     }
   };
   async function send() {
     if (exportOnly || !ready()) return;
     busy = true;
-    $("fieldset").disabled = true;
+    lockDraft();
     $("#close").disabled = true;
     retry.disabled = true;
     try {
       if (!frozen && !(await checkEvidence())) return;
       frozen ??= await draft();
-      const receipt = await frozen.send(client, {
+      status.textContent = "Sending feedback…";
+      const receipt = delivery ? await delivery.send(frozen) : await frozen.send(client, {
         accepted() {
           status.textContent = "Received. Uploading evidence…";
         },
@@ -383,8 +404,9 @@ export function openComposer({
       $("h2").textContent = "Feedback sent";
       $("form").hidden = true;
       retry.style.display = "none";
-      status.textContent =
-        "Your submission was received. You can add a note in Sent.";
+      status.textContent = delivery
+        ? "Feedback received by " + delivery.url
+        : "Your submission was received. You can add a note in Sent.";
       $("#close").textContent = "Done";
       onSent?.(receipt);
     } catch (err) {
@@ -392,10 +414,10 @@ export function openComposer({
       if (frozen) {
         retry.hidden = false;
         retry.style.display = "inline-block";
-      } else $("fieldset").disabled = false;
+      }
     } finally {
       busy = false;
-      if (!frozen) $("fieldset").disabled = false;
+      lockDraft();
       retry.disabled = false;
       $("#close").disabled = false;
     }
@@ -418,5 +440,30 @@ export function openComposer({
   render();
   document.body.append(host);
   dialog.showModal();
+  if (extensionBridge) {
+    const button = $("#tab");
+    extensionBridge().then((bridge) => {
+      if (!bridge || !dialog.open) return;
+      button.hidden = false;
+      button.onclick = async () => {
+        const pending = generation;
+        button.disabled = true;
+        status.textContent = "Open the UFB extension and share a screenshot with this draft.";
+        try {
+          const file = await bridge.requestScreenshot();
+          if (!dialog.open || pending !== generation) return;
+          if (!(file instanceof File) || file.type !== "image/png" || !file.size)
+            throw Error();
+          add({ file, profile: "screenshot" });
+          status.textContent = "Screenshot added.";
+        } catch {
+          if (dialog.open && pending === generation)
+            status.textContent = "No screenshot shared. Try again or attach a file.";
+        } finally {
+          button.disabled = false;
+        }
+      };
+    }).catch(() => { /* The standard composer works without the extension. */ });
+  }
   return dialog;
 }

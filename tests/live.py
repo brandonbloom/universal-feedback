@@ -9,10 +9,13 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urlparse
+from zipfile import ZipFile
 
 import httpx
 import json
 import jsonschema
+import yaml
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright
@@ -46,11 +49,120 @@ async def agent(base):
         print("MCP draft, send, read OK")
 
 
+def docs_feedback(browser):
+    """Use local fixtures for both the hosted docs and the collector."""
+    page = browser.new_page()
+    page.set_default_timeout(5000)
+    pages = "https://www.brandonbloom.name/universal-feedback/"
+    collector = "http://127.0.0.1:57704/ufb/form"
+    dist = Path("dist").resolve()
+    posts = []
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+
+    def fixture(route):
+        request = route.request
+        if urlparse(request.url).netloc == "127.0.0.1:57704":
+            assert request.url == collector
+            headers = {
+                "Access-Control-Allow-Origin": "https://www.brandonbloom.name",
+                "Access-Control-Allow-Headers": "Idempotency-Key",
+                "Access-Control-Allow-Methods": "POST",
+            }
+            if request.method == "OPTIONS":
+                route.fulfill(status=204, headers=headers)
+                return
+            posts.append(request)
+            route.fulfill(status=503 if len(posts) == 1 else 204, headers=headers)
+            return
+        path = urlparse(request.url).path.removeprefix("/universal-feedback/")
+        file = (dist / path.removeprefix("/universal-feedback-other/")).resolve()
+        if file.is_relative_to(dist) and file.is_file():
+            route.fulfill(path=file)
+        else:
+            route.abort()
+
+    page.route("**/*", fixture)
+    page.goto(pages + "builder.html?private=yes#fragment")
+    button = page.get_by_role("button", name="Feedback", exact=True)
+    for width in (1280, 621, 480, 416, 390, 371, 320):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.locator("header").bounding_box()["height"] < 80, width
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    button.click()
+    page.get_by_label("Message", exact=True).fill("Synthetic docs feedback")
+    page.get_by_label("Title (optional)").fill("Clarify the example")
+    assert page.locator("#reporting-app").inner_text() == "UFB Docs 0.1.0"
+    assert collector in page.locator("#where").inner_text()
+    assert not posts
+    page.get_by_role("button", name="Send", exact=True).click()
+    page.get_by_text("Delivery was not confirmed", exact=False).wait_for()
+    with page.expect_download() as export:
+        page.get_by_role("button", name="Save bundle").click()
+    with ZipFile(export.value.path()) as archive:
+        saved = yaml.safe_load(archive.read("feedback.yaml"))
+    assert len(posts) == 1
+    page.get_by_role("button", name="Retry delivery").click()
+    page.get_by_role("button", name="Done").click()
+    assert len(posts) == 2
+    for request in posts:
+        assert request.method == "POST"
+        assert request.headers["idempotency-key"] == saved["id"]
+        assert "referer" not in request.headers and "cookie" not in request.headers
+        body = request.post_data_buffer
+        for value in [b"Synthetic docs feedback", b"Clarify the example", b"Report builder", b"UFB Docs"]:
+            assert value in body
+        assert b"private=yes" not in body and b"fragment" not in body
+
+    if page.locator("#site-feedback[data-bridge]").count():
+        # An opt-in toolbar share is the only path from the bridge to a file.
+        page.evaluate("""() => {
+            window.shares = 0;
+            addEventListener("message", ({data}) => {
+              const {id, ufb} = data;
+              if (ufb === "ufb:probe") postMessage({id, ufb: ufb + ":reply", value: true}, location.origin);
+              if (ufb === "ufb:screenshot") {
+                window.shares++;
+                const value = document.createElement("canvas").toDataURL();
+                postMessage({id, ufb: ufb + ":reply", value}, location.origin);
+              }
+            });
+        }""")
+        button.click()
+        assert page.evaluate("shares") == 0
+        page.get_by_role("button", name="Add tab screenshot").click()
+        page.get_by_role("button", name="Remove screenshot.png").wait_for()
+        assert page.evaluate("shares") == 1
+        with page.expect_download() as export:
+            page.get_by_role("button", name="Save bundle").click()
+        with ZipFile(export.value.path()) as archive:
+            screenshot, = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
+            assert screenshot["profile"] == "screenshot"
+        assert len(posts) == 2
+
+    page.goto("https://www.brandonbloom.name/universal-feedback-other/start.html")
+    button.click()
+    assert page.get_by_role("button", name="Send", exact=True).count() == 0
+
+    page.goto("https://other.test/universal-feedback/start.html")
+    button.click()
+    assert page.get_by_role("button", name="Send", exact=True).count() == 0
+    page.get_by_label("Message", exact=True).fill("Local only")
+    page.get_by_role("checkbox", name="Include reporting app").uncheck()
+    with page.expect_download() as export:
+        page.get_by_role("button", name="Save bundle").click()
+    with ZipFile(export.value.path()) as archive:
+        assert b"reportingApp" not in archive.read("feedback.yaml")
+    assert len(posts) == 2 and not errors, errors
+    page.close()
+
+
 def web(base, tmp):
     with sync_playwright() as p:
         browser = p.chromium.launch(
             executable_path=os.getenv("CHROMIUM") or shutil.which("chromium")
         )
+        docs_feedback(browser)
         page = browser.new_page(viewport={"width": 1320, "height": 940})
         page.set_default_timeout(12000)
         errors = []

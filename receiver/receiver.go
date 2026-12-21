@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	ufb "github.com/brandonbloom/universal-feedback"
@@ -133,6 +134,11 @@ func (r *Receiver) serveHTTP(w http.ResponseWriter, req *http.Request, docs bool
 	connect := ""
 	if req.URL.Path == "/app/" {
 		connect = "connect-src 'self' https:; "
+	} else if req.Host == "localhost:8787" || req.Host == "127.0.0.1:8787" {
+		path := req.URL.Path
+		if path == "/" || (strings.Count(path, "/") == 1 && strings.HasSuffix(path, ".html") && path != "/demo.html") {
+			connect = "connect-src 'self' http://127.0.0.1:57704/ufb/form; "
+		}
 	}
 	w.Header().Set("Content-Security-Policy", connect+"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
 	if req.Method == "DELETE" && req.ContentLength != 0 {

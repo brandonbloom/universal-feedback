@@ -62,7 +62,12 @@ def create(store: Store):
         response = await call_next(request)
         if discovery:
             response.headers["Access-Control-Allow-Origin"] = "*"
-        connect = "connect-src 'self' https:; " if request.url.path in ("/app/", "/app/index.html") else ""
+        path = request.url.path
+        connect = "connect-src 'self' https:; " if path in ("/app/", "/app/index.html") else ""
+        if request.headers.get("host") in ("localhost:8787", "127.0.0.1:8787") and (
+            path == "/" or path.count("/") == 1 and path.endswith(".html") and path != "/demo.html"
+        ):
+            connect = "connect-src 'self' http://127.0.0.1:57704/ufb/form; "
         response.headers.update(
             {
                 "Cache-Control": "no-store",

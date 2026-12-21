@@ -6,6 +6,14 @@ Say a video freezes every time you turn on captions. Even if the site has no fee
 
 You can also ask your agent to draft a note from your conversation. With the [MCP server](mcp.html), it can show you the wording and destination before you ask it to send. If the destination offers a tracker, you can check back for replies.
 
+## Give feedback on these docs
+
+Choose **Feedback** in the header. On narrow screens, look for the speech bubble. Write a note and check the page name and reporting app shown in the draft. You can uncheck either. **Save bundle** downloads a copy without contacting a collector.
+
+You can attach a file or choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.
+
+**Send** on the hosted docs and local docs on port 8787 targets the optional UFB collector on this device at `127.0.0.1:57704`. The browser may ask for local network access. Only allow it if you trust the site and run that collector. The form accepts up to 8 MiB in total and sends files as ordinary attachments. If the collector is unavailable, access is denied or you want to keep the original attachment details, choose **Save bundle**. The site cannot read your collector’s history.
+
 ## Try it in two minutes
 
 Open [Little List](demo.html), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Write a note and add an optional title. Attach a sample file or choose **+ Activity log**. Check everything in the draft and choose **Save bundle** to inspect it offline. If you run the local receiver, you can also send it and open **Sent** to append a note.
