@@ -1,13 +1,35 @@
 # macOS app
 
-**Design only** · A standalone menu bar app with a keyboard shortcut and [Swift SDK](swift.html) transport.
+**Alpha** · A native SwiftUI menu bar composer for macOS 14 or later. Build from the repository root with Xcode and the local [Swift SDK](swift.html). No installation or screen access is needed.
 
-## Capture native context
+```sh
+swift run --package-path apps/macos Feedback
+```
 
-At invocation, offer the frontmost app as a suggestion before the composer takes focus. Show its name, bundle identifier and version for review. Offer a selected window image, a user-chosen crash report or a bounded diagnostic export supplied by the app. A browser page cannot generally supply this native context.
+## Capture and review
 
-## Acceptance checks
+1. Choose **Compose Feedback** from the speech bubbles menu or press Option-Shift-Command-F if the menu shows that shortcut. The shortcut is registered for the life of the process.
+2. Write a message, choose files, or do both. To include the frontmost app, check the suggested label. The app looks up its name, bundle identifier and version when available before activating the composer. The label travels as a single optional app string. Window titles and source paths are omitted.
+3. Select **Review**. Check the message, app label and filenames. Expand a UTF-8 preview for up to 4 KiB. **Edit** lets you remove a file or exclude context. The app snapshots bytes when you choose files. To incorporate later changes, remove and select the file again.
+4. **Save Bundle** writes an unencrypted [JSON bundle](bundle.html) offline. For **Send**, enter a trusted test receiver's port on 127.0.0.1. Only Send or Retry starts network activity. The app checks capabilities, submits the declaration, displays acceptance and confirms file completion separately.
 
-- Without screen access, send a note alone or attach a file from Finder.
-- Preview diagnostics by source and time range. Exclude unrelated apps, window titles and personal paths by default.
-- Open a saved bundle offline, inspect individual files and export a scrubbed copy.
+Use synthetic samples only. Filenames, file contents and embedded metadata can disclose private information. There is no automatic scrubbing. Files must be nonempty, up to 16 files and 128 MiB total. The prototype holds selected data and archive output in memory.
+
+Closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
+
+## Verification
+
+```sh
+swift test --package-path apps/macos
+bash apps/macos/interop.sh
+```
+
+The first command runs local model tests and skips live delivery. The second requires Go and Python 3. It starts a disposable loopback receiver with a temporary database, verifies an archive with the Go CLI and tests delivery with a lost chunk response and replay.
+
+For a manual check, invoke from a sample app, leave its context unchecked and review a note alone. Reopen the composer, include the label, attach a synthetic text file and compare the preview with the saved bundle. Verify that New clears consent.
+
+## Remaining design checks
+
+- Offer a user-selected window capture and bounded diagnostics with source and time range.
+- Open a saved bundle offline, inspect individual files and export a scrubbed copy in the app.
+- Add persistent drafts, Sent and follow-up notes. The prototype has no background queue.

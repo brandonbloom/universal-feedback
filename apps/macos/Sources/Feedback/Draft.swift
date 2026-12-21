@@ -1,0 +1,119 @@
+import Foundation
+import UniformTypeIdentifiers
+import UFB
+
+struct Problem: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
+struct Evidence: Identifiable, Sendable {
+    let artifact: Artifact
+    let bytes: Data
+    var id: UUID { artifact.id }
+
+    init(url: URL, remaining: Int) throws {
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true,
+              let size = info.fileSize, size > 0, size <= remaining else {
+            throw Problem("Choose nonempty regular files totaling at most 128 MiB.")
+        }
+        let name = url.lastPathComponent
+        guard name.unicodeScalars.count <= 128, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              name.rangeOfCharacter(from: .controlCharacters) == nil else {
+            throw Problem("Use a filename of 1–128 characters without control characters.")
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        guard let data = try handle.read(upToCount: size + 1), data.count == size else {
+            throw Problem("File changed while reading. Select it again.")
+        }
+        bytes = data
+        let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType?.lowercased()
+        artifact = Artifact(name: name, mediaType: mime ?? "application/octet-stream", data: data)
+    }
+}
+
+struct Draft: Sendable {
+    private(set) var id = UUID()
+    var message = "" { didSet { id = UUID() } }
+    var app: String? { didSet { id = UUID() } }
+    private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
+
+    mutating func add(_ urls: [URL]) throws {
+        guard files.count + urls.count <= 16 else { throw Problem("Choose up to 16 files.") }
+        var remaining = (128 << 20) - files.reduce(0) { $0 + $1.bytes.count }
+        let additions = try urls.map { url in
+            let file = try Evidence(url: url, remaining: remaining)
+            remaining -= file.bytes.count
+            return file
+        }
+        files += additions
+    }
+
+    mutating func remove(_ id: UUID) { files.removeAll { $0.id == id } }
+
+    func review() throws -> Report {
+        guard message.unicodeScalars.count <= 16384, (app?.unicodeScalars.count ?? 0) <= 128 else {
+            throw Problem("Limit feedback to 16,384 characters and app context to 128.")
+        }
+        let manifest = try Manifest(id: id, message: message, app: app, artifacts: files.map(\.artifact))
+        guard try JSONEncoder().encode(manifest).count <= 128 << 10 else {
+            throw Problem("Shorten the message or filenames.")
+        }
+        return Report(manifest: manifest, files: files)
+    }
+}
+
+struct Report: Sendable {
+    let manifest: Manifest
+    let files: [Evidence]
+
+    func send(using client: Client, accepted: (Receipt) async -> Void) async throws {
+        let limits = try await client.capabilities()
+        guard limits.ufb == manifest.ufb else { throw Problem("Receiver uses another UFB version.") }
+        if !files.isEmpty {
+            guard limits.features.contains("offset-upload"),
+                  limits.maxBytes >= files.reduce(0, { $0 + $1.bytes.count }),
+                  limits.chunkBytes >= min(1 << 20, files.map({ $0.bytes.count }).max() ?? 0)
+            else { throw Problem("Receiver cannot accept these files. Save a bundle instead.") }
+        }
+        let receipt = try await client.submit(manifest)
+        await accepted(receipt)
+        guard !files.isEmpty else { return }
+        for file in files {
+            try await client.upload(file.bytes, artifact: file.artifact, to: receipt.id)
+        }
+        let state = try await client.read(receipt.id)
+        guard state.id == receipt.id, files.allSatisfy({ file in
+            state.transfers.contains { $0.id == file.id && $0.complete && $0.offset == file.bytes.count }
+        }) else { throw Problem("Receiver has not confirmed all attachments.") }
+    }
+}
+
+// Keep a typed loopback destination even when the server responds with a redirect.
+final class LocalTransport: NSObject, Transport, URLSessionTaskDelegate {
+    static func endpoint(port: String) -> URL? {
+        guard let number = UInt16(port), number > 0, String(number) == port else { return nil }
+        return URL(string: "http://127.0.0.1:\(number)")
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+
+    func perform(_ request: URLRequest) async throws -> Data {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request, delegate: self)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw FeedbackError.response(status) }
+        return data
+    }
+}

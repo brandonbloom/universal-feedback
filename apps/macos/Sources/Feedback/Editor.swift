@@ -1,0 +1,190 @@
+import SwiftUI
+import UFB
+
+@MainActor
+final class Composer: ObservableObject {
+    @Published var draft = Draft()
+    @Published var suggestion: String?
+    @Published var report: Report?
+    @Published var port = ""
+    @Published var busy = false
+    @Published var status = ""
+    @Published var receipt: Receipt?
+    @Published var sent = false
+    @Published var destination: URL?
+
+    func reset() {
+        draft = Draft()
+        suggestion = nil
+        edit()
+    }
+
+    func edit() {
+        report = nil
+        receipt = nil
+        destination = nil
+        sent = false
+        status = ""
+    }
+
+    func review() {
+        do {
+            report = try draft.review()
+            status = ""
+        } catch FeedbackError.invalid {
+            status = "Write a message or choose a file."
+        } catch { status = error.localizedDescription }
+    }
+
+    func choose() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.resolvesAliases = false
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        busy = true
+        status = "Reading files…"
+        Task { [draft] in
+            defer { busy = false }
+            do {
+                self.draft = try await Task.detached {
+                    var copy = draft
+                    try copy.add(urls)
+                    return copy
+                }.value
+                status = ""
+            } catch let error as Problem { status = error.localizedDescription }
+            catch { status = "Could not read the selection. No files added." }
+        }
+    }
+
+    func save(_ report: Report) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Feedback-\(report.manifest.id).ufb"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        busy = true
+        status = "Saving…"
+        Task {
+            defer { busy = false }
+            do {
+                try await Task.detached { try report.archive().write(to: url, options: .atomic) }.value
+                status = "Saved \(url.lastPathComponent)"
+            } catch { status = "Could not save bundle. Choose another location." }
+        }
+    }
+
+    func send(_ report: Report, to url: URL) {
+        busy = true
+        destination = url
+        status = "Checking receiver…"
+        Task {
+            defer { busy = false }
+            do {
+                try await report.send(using: Client(base: url, transport: LocalTransport())) { result in
+                    self.receipt = result
+                    self.status = "Transferring files…"
+                }
+                sent = true
+                status = "Delivery complete."
+            } catch FeedbackError.response(let code) {
+                status = "Receiver returned HTTP \(code). Delivery unconfirmed."
+            } catch let error as Problem { status = error.localizedDescription }
+            catch { status = "Delivery unconfirmed. Check the receiver and retry." }
+        }
+    }
+}
+
+struct Editor: View {
+    @ObservedObject var model: Composer
+    @State private var discard = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(model.report == nil ? "Compose feedback" : "Review feedback").font(.title2.bold())
+                Spacer()
+                Button("New…") { discard = true }
+                    .confirmationDialog("Discard this local draft?", isPresented: $discard) {
+                        Button("Start Over", role: .destructive) { model.reset() }
+                    } message: { Text("Saved bundles and submitted reports will remain.") }
+            }
+            if let report = model.report {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(report.manifest.message ?? "No message")
+                        LabeledContent("App", value: report.manifest.app ?? "Excluded")
+                        LabeledContent("Report ID", value: report.manifest.id.uuidString).font(.caption)
+                        attachments
+                    }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                }
+                Divider()
+                HStack {
+                    Text("http://127.0.0.1:")
+                    TextField("Port", text: $model.port).frame(width: 72)
+                        .accessibilityLabel("Local receiver port").disabled(model.destination != nil)
+                    Spacer()
+                    Button(model.destination == nil ? "Send" : "Retry") {
+                        if let url = LocalTransport.endpoint(port: model.port) { model.send(report, to: url) }
+                    }.disabled(model.sent || LocalTransport.endpoint(port: model.port) == nil)
+                }
+                if let receipt = model.receipt {
+                    Text("Manifest accepted · \(receipt.received)").textSelection(.enabled)
+                }
+                HStack {
+                    Button("Edit") { model.edit() }
+                    Spacer()
+                    Button("Save Bundle…") { model.save(report) }
+                }
+            } else {
+                TextEditor(text: $model.draft.message)
+                    .accessibilityLabel("Feedback message")
+                    .font(.body).frame(minHeight: 100)
+                    .border(.separator)
+                if let context = model.draft.app ?? model.suggestion, !context.isEmpty {
+                    Toggle("Include \(context)", isOn: Binding(
+                        get: { model.draft.app != nil },
+                        set: { model.draft.app = $0 ? context : nil }
+                    ))
+                }
+                ScrollView { attachments }.frame(minHeight: 95)
+                HStack {
+                    Button("Choose Files…") { model.choose() }
+                    Spacer()
+                    Button("Review") { model.review() }.keyboardShortcut(.defaultAction)
+                }
+            }
+            if !model.status.isEmpty {
+                HStack {
+                    if model.busy { ProgressView().controlSize(.small) }
+                    Text(model.status)
+                }
+            }
+        }
+        .padding(20).frame(minWidth: 480, minHeight: 480)
+        .disabled(model.busy)
+    }
+
+    private var attachments: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(model.draft.files.count) files · Filenames and full contents are included unchanged. Use sample data only.")
+                .foregroundStyle(.secondary)
+            ForEach(model.draft.files) { file in
+                HStack {
+                    Text(file.artifact.name).bold()
+                    Spacer()
+                    if model.report == nil {
+                        Button("Remove") { model.draft.remove(file.id) }
+                    }
+                }
+                Text("\(file.artifact.mediaType) · \(file.bytes.count) bytes").font(.caption)
+                if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
+                    DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
+                        Text(verbatim: text).font(.system(.caption, design: .monospaced))
+                    }
+                } else { Text("No text preview available").foregroundStyle(.secondary) }
+                Divider()
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
