@@ -30,7 +30,7 @@
 }
 * { box-sizing: border-box }
 body {
-  width: 408px;
+  width: 520px;
   min-width: 320px;
   max-width: 100vw;
   margin: 0;
@@ -39,7 +39,8 @@ body {
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 [hidden] { display: none !important }
-main, #recent { padding: 18px }
+main, #recent { padding: 18px 20px }
+main { padding-bottom: 0 }
 #recent { overflow-wrap: anywhere }
 #recent header, #exports, #recent p { margin-bottom: 12px }
 #recent header { position: sticky; top: 0; background: var(--paper); padding-block: 4px }
@@ -52,7 +53,7 @@ main, #recent { padding: 18px }
 #clear { margin-bottom: 16px }
 label { font-size: 12px; color: var(--muted); display: block }
 label input { vertical-align: middle; margin-left: 0 }
-header, .actions, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+header, .actions, .delivery { display: flex; align-items: center; justify-content: space-between; gap: 12px }
 h1, button { display: flex; align-items: center; gap: 7px }
 h1 { margin: 0; font-size: 21px; letter-spacing: -.04em }
 .logo { width: 24px; height: 24px; fill: var(--accent); stroke: none }
@@ -62,7 +63,7 @@ p, #contents { margin: 0; color: var(--muted); font-size: 12px }
   background: var(--field);
   border: 1px solid var(--rule);
   border-radius: 12px;
-  margin: 16px 0;
+  margin: 14px 0;
   padding: 12px;
 }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
@@ -71,9 +72,9 @@ textarea {
   display: block;
   width: 100%;
   resize: vertical;
-  min-height: 60px;
+  min-height: 120px;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -96,14 +97,14 @@ button:hover:enabled { text-decoration: underline; text-underline-offset: 3px }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .editor:has(textarea:focus) textarea { outline: none }
 button:disabled { cursor: default; opacity: .66 }
-#tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px }
+#tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px }
 #clip { margin-top: 8px; overflow-wrap: anywhere }
 video { display: block; max-height: 160px; max-width: 100% }
 #review.suggestion canvas { cursor: default; max-height: 88px; touch-action: auto }
-#suggestions { margin-top: 10px; border-top: 1px solid var(--rule) }
-.choices { display: flex; align-items: center; gap: 4px; margin-top: 8px }
+#suggestions { margin-top: 8px }
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px }
 .choices strong { margin-right: auto; font-size: 12px }
-.choices button { padding: 7px 8px; font-size: 12px }
+.choices button { padding: 8px 10px; font-size: 12px }
 .choices button[aria-pressed=true] { color: var(--on-accent); background: var(--accent) }
 #snippet { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow-y: auto;
   font-size: 13px; border-inline-start: 2px solid var(--rule); padding-inline-start: 8px; margin: 6px 0 }
@@ -116,7 +117,7 @@ video { display: block; max-height: 160px; max-width: 100% }
 .split { display: flex; position: relative; gap: 1px; flex: none }
 #send { border-radius: 8px 0 0 8px }
 #more { border-radius: 0 8px 8px 0; color: var(--on-accent); background: var(--accent) }
-#draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: 240px; z-index: 2;
+#draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: min(300px, calc(100vw - 32px)); z-index: 2; max-height: min(300px, 55vh); overflow-y: auto; box-shadow: 0 4px 20px #211c401a;
   background: var(--field); border: 1px solid var(--rule); border-radius: 10px; padding: 10px }
 #draft-actions label { margin-block: 8px }
 #draft-actions button { width: 100%; justify-content: center }
@@ -124,27 +125,48 @@ video { display: block; max-height: 160px; max-width: 100% }
 #saved-draft { border-bottom: 1px solid var(--rule); margin-bottom: 12px; padding-bottom: 6px }
 #saved-draft button { display: inline-flex }
 #send:disabled { color: var(--muted); background: var(--rule); opacity: 1 }
-#contents { font-weight: 600; font-size: 13px }
+#contents { flex: 1; font-size: 13px; overflow-wrap: anywhere }
 #review p { margin: 10px 0; display: flex; gap: 4px; align-items: center; justify-content: space-between }
 #preview { position: relative; width: fit-content; max-width: 100%; margin: auto }
 canvas { display: block; max-width: 100%; max-height: 160px; cursor: crosshair; touch-action: none }
 #selection { position: absolute; background: black; pointer-events: none }
-.warning { margin-top: 10px }
-footer { border-top: 1px solid var(--rule); padding: 12px 18px; background: var(--field); flex-wrap: wrap; gap: 4px 14px }
-footer p { flex: 1 1 150px }
-#discover { background: transparent; padding: 8px 0 }
-output, #site { display: block; font-size: 13px; overflow-wrap: anywhere; color: var(--accent) }
-output:not(:empty) { margin-top: 10px }
-#site { flex-basis: 100% }
-#site:empty { display: none }
-#site { margin-top: 8px }
-.actions { flex-wrap: wrap; gap: 6px }
-#contents { flex: 1 1 90px }
-@media (max-width: 350px) {
+#evidence { margin-bottom: 12px }
+#review.suggestion:not([hidden]) { display: grid; grid-template-columns: 1fr auto; column-gap: 14px }
+#review.suggestion .choices { grid-column: 1 / -1 }
+#review.suggestion #preview { margin-top: 8px }
+#review.suggestion canvas { max-width: 144px }
+html { scroll-padding-bottom: 180px }
+footer { position: sticky; bottom: 0; border-top: 1px solid var(--rule); padding: 12px 20px;
+  background: var(--field); box-shadow: 0 -4px 16px #211c4007 }
+.delivery { gap: 8px; margin-bottom: 12px }
+.delivery > div { flex: 1; min-width: 0 }
+#discover { justify-content: center; background: transparent; min-width: 36px; padding: 8px; flex-shrink: 0 }
+#discover svg { width: 18px; height: 18px }
+output, #site, #endpoint { display: block; font-size: 13px; overflow-wrap: anywhere }
+#site, #endpoint { color: var(--muted) }
+#site:empty, #names:empty { display: none }
+#address summary { font-size: 14px; cursor: pointer; color: var(--muted); overflow-wrap: anywhere }
+#origin { font-weight: 650; color: var(--ink) }
+#names { max-height: 3.5em; overflow-y: auto; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; margin-top: 2px }
+#endpoint { max-height: 4em; overflow-y: auto; margin-top: 6px; user-select: all }
+output:not(:empty) { margin-top: 8px; color: var(--accent) }
+#draft-status { margin-top: 6px }
+.actions { gap: 8px; flex-wrap: wrap }
+.actions button { min-height: 38px }
+#save { background: transparent; border: 1px solid var(--rule) }
+#send { padding-inline: 22px }
+#more { min-width: 36px; justify-content: center }
+@media (max-width: 440px) {
   main, footer { padding: 12px }
-  .actions { flex-wrap: wrap; gap: 8px }
-  #send { flex: 1 0 auto }
+  main { padding-bottom: 0 }
+  #contents { flex-basis: 100% }
+  #save, .split, #send { flex: 1; justify-content: center }
+  #send { padding-inline: 10px }
+  #review.suggestion:not([hidden]) { display: block }
+  #review.suggestion canvas { max-width: 100% }
+  .choices button { padding-inline: 7px }
 }
+@media (max-height: 440px) { footer { position: static } }
 @media (forced-colors: active) {
   button { border: 1px solid ButtonText }
   .editor:has(textarea:focus) textarea { outline: 2px solid Highlight }
@@ -158,7 +180,7 @@ output:not(:empty) { margin-top: 10px }
     <button id="open" aria-controls="recent">Open…</button>
   </header>
   <div class="editor">
-    <textarea rows="3" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
+    <textarea rows="6" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
     <div id="tools">
       <button id="capture" aria-expanded="false" aria-controls="review">
       <svg class="camera" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
@@ -169,6 +191,8 @@ output:not(:empty) { margin-top: 10px }
       <input id="pick-video" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
     </div>
     <input id="report-title" autocomplete="off" aria-label="Title (optional)" placeholder="Title (optional)">
+  </div>
+  <div id="evidence">
     <div id="suggestions" hidden>
       <div class="choices">
         <strong>Suggestions</strong>
@@ -208,32 +232,41 @@ output:not(:empty) { margin-top: 10px }
       <p>Check the whole video, including audio, before sharing.</p>
     </section>
   </div>
-  <p id="site" role="status"></p>
+</main>
+<footer>
+  <div class="delivery">
+    <div>
+      <p id="site" role="status"></p>
+      <details id="address" hidden>
+        <summary><span id="route-label">To</span> <bdi id="origin" dir="ltr"></bdi></summary>
+        <p id="endpoint" dir="ltr"></p>
+        <p id="method"></p>
+        <p id="lookup">Find destination checks this site without sending your draft.</p>
+      </details>
+      <p id="names"></p>
+    </div>
+    <button id="discover" aria-label="Find destination" title="Find destination" aria-describedby="lookup">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6"/></svg>
+    </button>
+  </div>
   <div class="actions">
     <span id="contents"></span>
     <button id="save" disabled>Save bundle</button>
     <div class="split">
-      <button id="send" disabled aria-describedby="site contents">Send</button>
+      <button id="send" disabled aria-describedby="site origin contents">Send</button>
       <button id="more" aria-label="More actions" aria-expanded="false" aria-controls="draft-actions">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div id="draft-actions" hidden>
         <p id="retention">Stores the note, title and included files on this device until you replace or delete the draft in Open…</p>
         <label><input id="autosave" type="checkbox" aria-describedby="retention" disabled> Autosave this draft</label>
+        <label><input id="remember" type="checkbox">Keep the last 10 sent and exported notes, titles and recipient sites on this device</label>
         <button id="save-draft" aria-describedby="retention" disabled>Save Draft</button>
       </div>
     </div>
   </div>
   <output role="status"></output>
   <p class="warning" id="draft-status" role="status">Closing discards unsaved changes.</p>
-  <label><input id="remember" type="checkbox">Keep the last 10 sent and exported notes, titles and recipient sites on this device</label>
-</main>
-<footer>
-  <button id="discover" aria-describedby="lookup">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-    Find destination
-  </button>
-  <p id="lookup">Checks this site without sending your draft.</p>
 </footer>
 <section id="recent" hidden aria-labelledby="recent-heading">
   <header>

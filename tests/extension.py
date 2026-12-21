@@ -170,6 +170,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
             "$schema": DESTINATION_SCHEMA,
             "delivery": delivery,
+            "organization": "Example Library",
+            "name": "<b>Reader</b>",
             "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image",
                             "message": "<b>Add the layout</b>"}],
         })
@@ -189,7 +191,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     title.fill("Example")
     assert save.is_disabled()
     message.fill("Standalone note")
-    page.get_by_text("https://site.test/feedback", exact=False).wait_for()
+    page.locator("#origin").wait_for()
+    assert page.locator("#origin").inner_text() == "https://site.test"
+    assert page.locator("#names bdi").all_text_contents() == ["Example Library", "<b>Reader</b>"]
+    assert page.locator("#names b").count() == 0
+    assert page.locator("#endpoint").is_hidden()
+    page.locator("#address summary").click()
+    assert page.locator("#endpoint").inner_text() == "https://site.test/feedback"
+    page.locator("#address summary").click()
+    assert message.bounding_box()["height"] >= 120
+    assert page.locator("body").bounding_box()["width"] == 520
+    page.set_viewport_size({"width": 320, "height": 580})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 720})
     checks = page.get_by_role("dialog", name="Send checks")
     message.fill("The layout changed")
     save.click()
@@ -225,7 +239,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_text("original destination is unavailable", exact=False).wait_for()
     assert send.is_disabled()
     message.fill("Contact reporter@example.test")
-    page.get_by_text("https://site.test/ufb", exact=False).wait_for()
+    assert page.locator("#endpoint").text_content() == "https://site.test/ufb"
     send.click()
     warnings = checks.inner_text()
     assert warnings.count("destination changed") == 1
@@ -256,6 +270,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert save.bounding_box()["y"] < 600
     page.set_viewport_size({"width": 408, "height": 600})
+    canvas.evaluate("el => el.scrollIntoView({block:'center'})")
     box = canvas.bounding_box()
     mouse = page.mouse
     mouse.move(box["x"] + box["width"] * .75, box["y"] + box["height"] * .75)
@@ -321,7 +336,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.evaluate("url => activePage = url", docs + "index.html?q=secret#private")
     message.fill("Check the local collector")
     page.locator("#discover").click()
-    page.get_by_text(local + "/ufb/form", exact=False).wait_for()
+    page.locator("#origin").wait_for()
+    assert page.locator("#origin").inner_text() == local
+    assert page.locator("#names").is_hidden()
+    assert page.locator("#endpoint").text_content() == local + "/ufb/form"
     assert lookups == [docs + ".well-known/ufb.json"]
     assert page.evaluate("opened") == []
     message.fill("The layout changed in the demo")
@@ -367,7 +385,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_text("The page changed", exact=False).first.wait_for()
     assert len(page.evaluate("posts")) == 2 and send.is_disabled()
     page.locator("#discover").click()
-    page.get_by_text(local + "/ufb/form", exact=False).wait_for()
+    page.locator("#origin").wait_for()
+    assert page.locator("#origin").inner_text() == local
+    assert page.locator("#names").is_hidden()
+    assert page.locator("#endpoint").text_content() == local + "/ufb/form"
     send.click()
     page.get_by_text("Feedback sent to", exact=False).wait_for()
     assert len(page.evaluate("posts")) == 3 and len(lookups) == 1
@@ -386,7 +407,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert lookups[-1] == "https://www.brandonbloom.name/.well-known/ufb.json"
     assert send.is_disabled()
     assert page.evaluate("localStorage.length") == 0
+    page.locator("#more").click()
     page.locator("#remember").check()
+    page.keyboard.press("Escape")
     title.fill("Search failed")
     message.fill("Pressing enter does nothing.")
     download(page, tmp)
@@ -504,6 +527,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
     page.locator("#back").click()
     include_image.click()
+    canvas.evaluate("el => el.scrollIntoView({block:'center'})")
     box = canvas.bounding_box()
     mouse.move(box["x"] + 10, box["y"] + 10)
     mouse.down()
@@ -574,6 +598,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#autosave").check()
     page.keyboard.press("Escape")
     page.get_by_text("Draft autosaved", exact=False).wait_for()
+    canvas.evaluate("el => el.scrollIntoView({block:'center'})")
     box = canvas.bounding_box()
     mouse.move(box["x"] + 10, box["y"] + 10)
     mouse.down()

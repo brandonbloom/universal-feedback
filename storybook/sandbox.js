@@ -34,6 +34,7 @@
       const { destinationSchema } = await import("./web/routes.js");
       return Response.json({
         $schema: destinationSchema,
+        organization: "Example Books", name: "Reading list",
         delivery: [{ url: "/feedback", method: "form", accepts: ["text", "files"], auth: "none" }],
       });
     }
