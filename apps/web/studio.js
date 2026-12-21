@@ -573,7 +573,7 @@ function recent() {
     const button = element("button", receipt.title || "Feedback · " + receipt.id.slice(0, 8));
     button.append(element("small", new Date(receipt.received).toLocaleString() +
       " · " + (receipt.url || local.url)));
-    button.onclick = () => run(() => receiptView(receipt));
+    button.onclick = () => receiptView(receipt);
     $("history").append(button);
   }
   if (!$("modal").open) $("modal").showModal();
@@ -708,19 +708,58 @@ function previewControl(id, artifact) {
 
 async function receiptView(receipt) {
   const { id, url, received } = receipt;
-  const result = receipt.manifest ? receipt : await client.read(id);
-  const { manifest } = result;
-  activeId = id;
+  clearReceipt();
+  activeId = undefined;
   $("history").hidden = $("restore-recent").hidden = $("resume").hidden = true;
   $("back").hidden = false;
-  $("follow").hidden = !!receipt.manifest;
-  $("heading").textContent = manifest.title || "Feedback details";
+  $("follow").hidden = true;
+  $("heading").textContent = receipt.title || "Feedback details";
   $("destination").textContent = url || local.url;
   $("content").replaceChildren(
     element("code", id),
     element("p", new Date(received).toLocaleString()),
-    element("pre", manifest.message || "Files only"),
   );
+  $("heading").focus();
+  $("modal").scrollTop = 0;
+  let result = receipt;
+  if (!receipt.manifest) {
+    // Leaving the detail view cancels the read, even if the same receipt
+    // is immediately opened again.
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    receiptPreviews.add(cancel);
+    $("progress").textContent = "Loading feedback…";
+    try {
+      const reader = new Client(location.origin, (path, options) =>
+        fetch(path, { ...options, signal: controller.signal, cache: "no-store" }));
+      result = await reader.read(id);
+      if (controller.signal.aborted) return;
+      if (result.id !== id || result.manifest.id !== id ||
+          !Array.isArray(result.notes) || !Array.isArray(result.transfers) ||
+          result.notes.some(note => typeof note?.message !== "string") ||
+          result.transfers.some(item => typeof item?.id !== "string"))
+        throw Error();
+      // The local prototype serializes absent title fields as null.
+      for (const key of ["title", "titleSource"])
+        if (result.manifest[key] === null) delete result.manifest[key];
+      validate(result.manifest);
+    } catch {
+      if (controller.signal.aborted) return;
+      $("progress").textContent = "Could not load or verify this report. Showing the saved receipt.";
+      const retry = element("button", "Retry");
+      retry.onclick = () => receiptView(receipt);
+      $("content").append(retry);
+      return;
+    } finally {
+      receiptPreviews.delete(cancel);
+    }
+    $("progress").textContent = "";
+    activeId = id;
+    $("follow").hidden = false;
+  }
+  const { manifest } = result;
+  $("heading").textContent = manifest.title || "Feedback details";
+  $("content").append(element("pre", manifest.message || "Files only"));
   if (manifest.titleSource) $("content").prepend(element("small", "Generated title"));
   for (const [label, value] of [
     ["App", manifest.app], ["Reporting app", reporter(manifest)],
