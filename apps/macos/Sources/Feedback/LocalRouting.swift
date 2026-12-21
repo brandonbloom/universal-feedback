@@ -4,9 +4,10 @@ import UFB
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }
     var receiver: URL? { destination ?? LocalTransport.endpoint(port: port) }
+    var presetName: String { approval == nil ? "Local feedback" : "Codex on this Mac" }
     var receiverName: String {
-        if approvesMessage { return "Codex dogfood" }
-        if let presetPort, receiver == LocalTransport.endpoint(port: presetPort) { return "Local preset" }
+        if approvesMessage { return "Codex on this Mac" }
+        if let presetPort, receiver == LocalTransport.endpoint(port: presetPort) { return "Local feedback" }
         return "Custom local receiver"
     }
 
@@ -15,6 +16,11 @@ extension Composer {
         launchPort = port
         self.approval = approval
         if !hasDraft { self.port = port }
+    }
+
+    func useCustomPort(_ value: String) {
+        guard destination == nil, !busy, LocalTransport.endpoint(port: value) != nil else { return }
+        port = value
     }
 
     func usePreset() {

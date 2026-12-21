@@ -4,6 +4,8 @@
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with an editable generated title, an optional app label and a local receiver">
 
+The app appears in the Dock and Command-Tab switcher while the composer or feedback library is open. Close both windows to return to menu bar mode. Switching back to the app never starts a capture.
+
 ## Compose feedback
 
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
@@ -25,7 +27,7 @@ When screen recording access is available, a new draft starts with a screenshot 
 
 - **Exclude** leaves the screenshot out. **Include** attaches it to the draft and enables autosave for that file. You can switch between them while the draft is open.
 - Leave the default selection unchanged to keep the screenshot in memory only. Confirm **Send with Screenshot** to send it and keep it for retries, or **Save with Screenshot…** to include it in an exported bundle. Closing or switching drafts discards the temporary preview.
-- If you see **No screenshot**, choose **Allow Screen Access…** to ask macOS for permission. Check **System Settings → Privacy & Security → Screen & System Audio Recording** if needed. After an update, you may need to grant permission again. Use **Capture** to add a screenshot to the open draft.
+- If screen access is unavailable, choose **Allow Screen Access…** to ask macOS for permission. **Retry** captures the current display and attaches the image. Check **System Settings → Privacy & Security → Screen & System Audio Recording** if needed. After an update, you may need to grant permission again. Use **Capture** to add a screenshot to the open draft.
 
 Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
 
@@ -44,9 +46,9 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check the receiver name and address above **Send**. The Mac app sends only to `127.0.0.1`. New drafts use the preset supplied at launch, if configured. To use another receiver on this Mac, enter its port. **Use preset** restores the launch port. Each saved draft keeps its own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. The Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send elsewhere on this Mac, select **Custom local receiver…**, enter a port and choose **Use Receiver**. The address stays visible for custom destinations. Select the named destination again to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
-**Codex dogfood** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
+**Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
 **Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also asks you to confirm a screenshot selected automatically. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
 
