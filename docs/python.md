@@ -45,6 +45,31 @@ The attachment check flags a credential. Local screening reports categories and 
 
 `verify(manifest, parts)` checks the declaration and exact inventory, byte lengths and SHA-256 digests. Both archive operations verify automatically. The reader reads `feedback.yaml`, rejects duplicate keys and unexpected entries, and never extracts display names as paths. Budget memory for the whole bundle, up to 16 files totaling 128 MiB plus processing overhead. A matching digest establishes consistency with the declaration. Anyone can create a matching pair.
 
+## Optional Send checks
+
+Only on explicit lookup, call `discover_send_checks(origin)` for the selected destination. This contacts the site without report data, cookies, credentials or a referrer. It accepts HTTPS and loopback HTTP, strips page details and rejects redirects. If you already have the [descriptor](discovery.html), use `parse_send_checks(descriptor_bytes)` instead. Both return a list of rule dictionaries. An unknown schema, invalid JSON or response over 32 KiB yields an empty list. On a lookup error (`httpx.HTTPError`, `httpx.InvalidURL` or `ValueError`), keep the draft and offer retry. Discard discovered rules when changing destinations.
+
+```python
+from ufb.send_checks import check_send, discover_send_checks
+
+local = [{"id": "steps", "ifMissing": "message", "message": "Describe the steps?"}]
+
+def reminders(draft, discovered):
+    return check_send(
+        draft.message, [a.mediaType for a in draft.artifacts],
+        local=local, discovered=discovered,
+    )
+```
+
+Call `check_send` offline on edits and before Send. Each source accepts up to 16 rules. An oversized list is ignored. The first valid rule per ID wins within each source. Use only these fields.
+
+- `id` matches `[a-z][a-z0-9-]{0,47}`.
+- `ifMissing` requires a nonblank `message`, any attachment (`file`), or a MIME type starting with `image/` (`image`) or `video/` (`video`).
+- `message` is the reminder, up to 200 Unicode scalars.
+- Optional `whenContains` limits the check to a literal substring of the draft message, ignoring ASCII case, up to 64 scalars.
+
+Both text fields must be nonblank single lines without ASCII controls or DEL. Findings expose `source` (local first, then destination), `id`, `if_missing` and `message`. Render messages as plain text and identify the site for destination findings. Let the reporter cancel to edit or continue. Keep privacy review, verification and consent in place. Delivery methods do not run these optional checks automatically.
+
 ## Send
 
 Choose a trusted receiver in the host application. Show the destination, editable title, message, files and warnings together. Call the delivery function when the reporter chooses **Send**. The SDK has no consent UI. A user can keep the file offline indefinitely. Use synthetic data with the single-user demo.
