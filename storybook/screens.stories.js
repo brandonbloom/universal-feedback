@@ -1,0 +1,25 @@
+export default {
+  title: "Feedback",
+  parameters: { layout: "fullscreen" },
+};
+
+function screen(page, scheme, title) {
+  return () => {
+    const frame = document.createElement("iframe");
+    frame.title = title;
+    frame.style.cssText = `display:block;border:0;margin:auto;height:100vh;color-scheme:${scheme};width:100%`;
+    if (page.startsWith("popup")) frame.style.maxWidth = "408px";
+    frame.allow = "display-capture 'none'; camera 'none'; microphone 'none'";
+    frame.src = "./samples/" + page + "#" + scheme;
+    return frame;
+  };
+}
+
+export const Composer = screen("composer.html", "light", "Web composer");
+export const ComposerReview = screen("composer.html?review", "light", "Review attachments");
+export const Studio = screen("app/index.html", "light", "Bundle Studio");
+export const StudioReview = screen("app/index.html?review", "light", "Review a bundle");
+export const Popup = screen("popup.html", "light", "Extension popup");
+export const PopupDark = screen("popup.html", "dark", "Dark extension popup");
+export const Capture = screen("popup.html?capture", "light", "Mask a screenshot");
+export const CaptureDark = screen("popup.html?capture", "dark", "Mask a screenshot in dark mode");

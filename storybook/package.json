@@ -1,0 +1,14 @@
+{
+  "name": "ufb-stories",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "storybook dev --host 127.0.0.1 --port 6006 --disable-telemetry",
+    "build": "storybook build --disable-telemetry"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "11.0.7",
+    "storybook": "11.0.7",
+    "vite": "8.4.4"
+  }
+}

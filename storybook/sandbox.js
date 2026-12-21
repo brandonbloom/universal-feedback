@@ -1,0 +1,68 @@
+// Installed before any production module in the disposable preview frame.
+(() => {
+  const note = "Changing the sort order clears my search.";
+  const canvas = document.createElement("canvas");
+  canvas.width = 840;
+  canvas.height = 336;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#f1efff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#302661";
+  context.font = "bold 38px system-ui";
+  context.fillText("Reading list", 44, 78);
+  context.font = "30px system-ui";
+  context.fillText("Search  ·  field notes", 44, 156);
+  context.fillText("Sort by title ↓", 530, 156);
+  context.fillText("No matching books", 44, 258);
+
+  Object.defineProperty(window, "indexedDB", { value: undefined });
+  Object.defineProperty(navigator, "mediaDevices", {
+    value: { getDisplayMedia: async () => canvas.captureStream(2) },
+  });
+  window.browser = {
+    tabs: {
+      query: async () => [{ id: 1, url: "https://example.invalid/catalog" }],
+      captureVisibleTab: async () => canvas.toDataURL(),
+      create: async () => { throw Error("Tab creation disabled"); },
+    },
+  };
+  const submissions = new Map();
+  window.fetch = async (url, options = {}) => {
+    const path = new URL(url, location.href).pathname;
+    if (path === "/ufb/submissions" && options.method === "POST") {
+      const manifest = JSON.parse(options.body);
+      const receipt = { id: manifest.id, received: "2026-01-01T12:00:00Z" };
+      submissions.set(manifest.id, {
+        ...receipt, manifest, notes: [],
+        transfers: manifest.artifacts.map(({ id, size }) => ({ id, offset: size, complete: true })),
+      });
+      return Response.json(receipt);
+    }
+    const report = submissions.get(path.split("/").pop());
+    return report ? Response.json(report) : new Response(null, { status: 404 });
+  };
+
+  window.addEventListener("load", async () => {
+    if (location.pathname.endsWith("/composer.html")) {
+      const { openComposer } = await import("./web/composer.js");
+      const open = () => openComposer({ app: "Reading list", message: note });
+      document.querySelector("button").onclick = open;
+      const dialog = open();
+      if (location.search === "?review") dialog.querySelector("details").open = true;
+      return;
+    }
+    if (location.pathname.endsWith("/popup.html")) {
+      // Force the popup's own media query independently of the reviewer's desktop.
+      for (const rule of document.styleSheets[0].cssRules) {
+        if (rule.media?.mediaText === "(prefers-color-scheme: dark)") {
+          rule.media.mediaText = location.hash === "#dark" ? "all" : "not all";
+        }
+      }
+    }
+    const field = document.querySelector("textarea");
+    field.value = note;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    if (location.search === "?capture") document.querySelector("#capture").click();
+    if (location.search === "?review") document.querySelector("#review").click();
+  });
+})();
