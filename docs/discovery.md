@@ -13,6 +13,14 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 ```json
 {
   "$schema": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/destination.schema.json",
+  "sendChecks": [
+    {
+      "id": "layout-screenshot",
+      "whenContains": "layout",
+      "ifMissing": "image",
+      "message": "A screenshot can help us reproduce layout problems."
+    }
+  ],
   "delivery": [
     {
       "method": "form",
@@ -28,6 +36,23 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). The GitHub Pages address is provisional. The versioned schema is also included in the offline handbook. Clients compare the full URL locally without fetching it.
 
 This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
+
+<h2 id="send-checks">Send checks</h2>
+
+The example above warns when the message mentions “layout” and the reporter has included no image. Adding a screenshot clears the warning. A suggested screenshot counts only after the reporter includes it.
+
+A destination can publish up to 16 optional rules in `sendChecks`. They apply to every delivery method in this description. SDK callers can also supply local rules without publishing a description.
+
+| Field | Meaning |
+|---|---|
+| `id` | A stable name within this list. Start with a lowercase ASCII letter. Use up to 48 lowercase letters, digits or hyphens in total. |
+| `whenContains` | Optional literal substring of the message, up to 64 Unicode scalar values. Match ASCII letters case-insensitively. Omit to check every draft. |
+| `ifMissing` | Warn if the message is blank (`message`), no file is included (`file`), or no included file has the requested media type prefix (`image` for `image/`, `video` for `video/`). |
+| `message` | Plain text to display, up to 200 Unicode scalar values. Identify the destination as the source. |
+
+Text must be nonblank and contain no ASCII control characters or DEL. Ignore a malformed rule, including one with unknown fields. Use the first valid occurrence of each ID within a list. Ignore an oversized list. A bad advisory rule must not prevent delivery.
+
+Evaluate locally against the outgoing message and selected media types. Keep local checks first and destination checks separate, even if their IDs match. Discard destination rules when switching sites. A rule cannot run code, inspect file contents, collect evidence, contact the destination or grant consent. Never render its text as markup. The reporter can cancel to edit or continue without changes. See [draft suggestions](builder.html#suggestions).
 
 ## Resolve a site
 

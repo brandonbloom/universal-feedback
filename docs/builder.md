@@ -10,6 +10,12 @@ A title helps people find feedback in history. A client can suggest one on devic
 
 Set `titleSource` to `generated` only for an unchanged AI suggestion. Omit the source after edits and omit both fields when cleared. See the [title rules](bundle.html#titles). Include the title in local [privacy screening](privacy.html) because a summary can repeat private details from the message.
 
+<h2 id="suggestions">Suggestions and Send checks</h2>
+
+Show optional evidence such as selected text or a screenshot in the draft. Give each suggestion three states. An undecided item stays local. **Include** adds it to the outgoing report. **Exclude** leaves it out and dismisses the reminder. When several suggestions are available, offer **Include all** and **Exclude all**.
+
+On Send, combine undecided suggestions, missing attachments and [destination checks](discovery.html#send-checks) in one **Send checks** dialog. **Cancel** returns to the draft. Continuing sends only what the reporter included. Avoid a second prompt when retrying the same prepared report. Saving a draft should never require resolving suggestions.
+
 ## Common operations
 
 | Operation | What the app supplies | What the SDK does |
