@@ -8,6 +8,7 @@ from pathlib import Path
 APPLE = {"ios", "macos"}
 GO = {"go", "receiver", "cli"}
 WEB = {"web", "studio", "extension", *APPLE}
+ALL = GO | WEB | {"android", "docs", "dogfood", "live", "planner", "python", "swift"}
 
 
 def affected(path):
@@ -16,6 +17,10 @@ def affected(path):
         return {"go"} if path.endswith("_test.go") else GO
     if path.startswith("receiver/"):
         return {"receiver"} if path.endswith("_test.go") else {"receiver", "cli"}
+    if path.startswith(".agents/skills/dogfood-loop/") or path in {
+        "cmd/ufb/queue.go", "cmd/ufb/mcp.go", "tests/dogfood.py"
+    }:
+        return {"cli", "dogfood"} if path.startswith("cmd/") else {"dogfood"}
     if path.startswith("cmd/ufb/"):
         return {"cli"}
     if path.startswith("swift/"):
@@ -54,7 +59,7 @@ def affected(path):
     if path in {"build.py", "contract.py"}:
         return {"docs"}
     if path.startswith("requirements"):
-        return {"docs", "python", "studio", "web", "extension"}
+        return {"docs", "python", "studio", "web", "extension", "dogfood", "live"}
     if path.startswith(("ci/", ".github/workflows/")) or path == "Makefile":
         return {"planner"}
     return set()
@@ -66,20 +71,30 @@ def git(*args):
 
 def changes():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    if "pull_request" in event:
-        base = event["pull_request"]["base"]["sha"]
-        head = event["pull_request"]["head"]["sha"]
-        base = git("merge-base", base, head)
-    else:
-        base, head = event["before"], event["after"]
-        if base == "0" * 40:
-            base = git("merge-base", "origin/main", head)
+    pr = event["pull_request"]
+    head = pr["head"]["sha"]
+    base = git("merge-base", pr["base"]["sha"], head)
     return git("diff", "--no-renames", "--name-only", "-z", base, head).split("\0")
 
 
+def plan(event, paths=()):
+    if event == "pull_request":
+        projects = set().union(*(affected(path) for path in paths if path))
+        suite = "basic"
+    elif event in {"schedule", "workflow_dispatch"}:
+        projects = ALL
+        suite = "full"
+    else:
+        raise ValueError(f"Unexpected CI event {event}")
+    return [
+        {"project": name, "suite": suite,
+         "runner": "macos-latest" if name in APPLE | {"swift", "live"} else "ubuntu-latest"}
+        for name in sorted(projects)
+    ]
+
+
 if __name__ == "__main__":
-    projects = set().union(*(affected(path) for path in changes() if path))
-    rows = [{"project": name, "runner": "macos-latest" if name in APPLE | {"swift", "live"}
-             else "ubuntu-latest"} for name in sorted(projects)]
+    event = os.environ["GITHUB_EVENT_NAME"]
+    rows = plan(event, changes() if event == "pull_request" else ())
     print("matrix=" + json.dumps({"include": rows}))
     print("active=" + str(bool(rows)).lower())
