@@ -131,13 +131,22 @@ final class Composer: ObservableObject {
         return true
     }
 
-    func exportBundle() async {
-        guard !busy, !capture.active else { return }
+    func exportDraft(confirming screenshotID: UUID?) throws -> Draft {
+        guard screenshotID == capture.automatic?.id else {
+            throw Problem("Screenshot changed. Check the draft and try again.")
+        }
+        var copy = draft
+        if let image = capture.automatic { try copy.addCaptured([image]) }
+        return copy
+    }
+
+    func exportBundle(confirming screenshotID: UUID? = nil) async {
+        guard !busy, !capture.active, !capture.preparing else { return }
         if let report { save(report); return }
         busy = true
         await suggestTitle(whileBusy: true)
         busy = false
-        do { save(try draft.review()) } catch { status = error.localizedDescription }
+        do { save(try exportDraft(confirming: screenshotID).review()) } catch { status = error.localizedDescription }
     }
 
     func save(_ report: Report) {
@@ -157,22 +166,27 @@ final class Composer: ObservableObject {
 
     func sendDraft(transport: any Transport = LocalTransport(), confirmed: LocalSendChecks? = nil,
                    dismiss: () -> Void) async {
-        guard !busy, !capture.active, let url = receiver else { return }
+        guard !busy, !capture.active, !capture.preparing, let url = receiver else { return }
         if report == nil {
             busy = true
             await suggestTitle(whileBusy: true)
             do {
-                let snapshot = try draft.review()
-                let pending = capture.suggestion != nil
+                let draftID = draft.id
+                let screenshotID = capture.automatic?.id
+                let candidate = try exportDraft(confirming: screenshotID)
+                let snapshot = try candidate.review()
                 let custom = url.port.map(String.init) != presetPort
                 let changed = draft.originalPort.map { $0 != port } ?? false
                 let name = receiverName
                 let checks = try await Task.detached {
                     try LocalSendChecks(report: snapshot, endpoint: url, name: name,
-                                        pendingScreenshot: pending, checkEvidence: custom || changed)
+                                        draftID: draftID, screenshotID: screenshotID, checkEvidence: custom || changed)
                 }.value
                 busy = false
-                guard receiver == url, snapshot.manifest.id == draft.id else { return }
+                guard receiver == url, draftID == draft.id, capture.automatic?.id == screenshotID else {
+                    status = "Draft or screenshot changed. Check it and send again."
+                    return
+                }
                 if let checks, checks != confirmed {
                     sendChecks = checks
                     return
@@ -182,6 +196,7 @@ final class Composer: ObservableObject {
                     status = "The report or destination changed. Check it and send again."
                     return
                 }
+                if screenshotID != nil { draft = candidate }
                 capture.dismissSuggestion()
                 report = snapshot
                 status = ""
@@ -241,6 +256,7 @@ struct Editor: View {
     @ObservedObject var model: Composer
     let dismiss: () -> Void
     @State private var inspection: Evidence?
+    @State private var exportScreenshot: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -280,7 +296,7 @@ struct Editor: View {
                             .padding(.leading, 20)
                     }
                 }
-                CaptureControls(model: model)
+                CaptureControls(model: model) { inspection = $0 }
                 if !model.draft.files.isEmpty {
                     ScrollView { attachments }.frame(minHeight: 95)
                 }
@@ -322,13 +338,17 @@ struct Editor: View {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.sent || model.draft.title?.valid == false ||
-                              model.receiver == nil)
+                              model.receiver == nil || model.capture.preparing)
                     Menu {
                         Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
                             .keyboardShortcut("s")
                             .disabled(!model.hasDraft || model.sent)
-                        Button("Save Bundle…") { Task { await model.exportBundle() } }
-                            .disabled(model.draft.title?.valid == false || !model.hasDraft)
+                        Button("Save Bundle…") {
+                            if let image = model.capture.automatic { exportScreenshot = image.id }
+                            else { Task { await model.exportBundle() } }
+                        }
+                        .disabled(model.capture.preparing || model.draft.title?.valid == false ||
+                                  (!model.hasDraft && model.capture.automatic == nil))
                     } label: {
                         Label("Save options", systemImage: "chevron.down").labelStyle(.iconOnly)
                     }
@@ -341,7 +361,7 @@ struct Editor: View {
                     set: { if !$0 { model.sendChecks = nil } }
                 ), presenting: model.sendChecks) { checks in
                     Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
-                    Button("Send Anyway") { Task { await model.sendDraft(confirmed: checks, dismiss: dismiss) } }
+                    Button(checks.pendingScreenshot ? "Send with Screenshot" : "Send Anyway") { Task { await model.sendDraft(confirmed: checks, dismiss: dismiss) } }
                 } message: { checks in Text(checks.message) }
             }
             if let error = model.draftError {
@@ -359,6 +379,14 @@ struct Editor: View {
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             await model.suggestTitle()
+        }
+        .alert("Save bundle with screenshot?", isPresented: Binding(
+            get: { exportScreenshot != nil }, set: { if !$0 { exportScreenshot = nil } }
+        ), presenting: exportScreenshot) { id in
+            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+            Button("Save with Screenshot…") { Task { await model.exportBundle(confirming: id) } }
+        } message: { _ in
+            Text("The bundle will include the suggested screenshot of your display. To leave it out, cancel and choose Exclude.")
         }
         .sheet(item: $inspection) { file in
             AttachmentInspection(artifact: file.artifact) { file.bytes }
@@ -379,7 +407,11 @@ struct Editor: View {
                         .accessibilityLabel("Inspect \(file.artifact.name)")
                         .disabled(model.capture.active)
                     if model.report == nil {
-                        Button("Remove") { model.draft.remove(file.id) }
+                        Button("Remove") {
+                            if file.id == model.capture.suggestion?.id {
+                                model.capture.excludeSuggestion(from: model)
+                            } else { model.draft.remove(file.id) }
+                        }
                     }
                 }
                 Text("\(file.artifact.mediaType) · \(file.bytes.count) bytes").font(.caption)

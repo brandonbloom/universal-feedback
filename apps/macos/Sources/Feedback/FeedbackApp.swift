@@ -78,7 +78,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         model.didStartDraft = { [weak self] in
             // A hidden composer gets its suggestion when presented instead.
             guard let self, self.window.isVisible else { return }
-            self.model.capture.suggest(target: .currentDisplay())
+            self.model.suggestForFreshDraft()
         }
         recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
         menu.addItem(.separator())
@@ -175,9 +175,16 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     func applicationWillTerminate(_ notification: Notification) { model.capture.reset() }
 
     private func presentComposer() {
-        if !window.isVisible, !model.hasDraft, !model.busy {
-            model.capture.suggest(target: .currentDisplay())
+        if !window.isVisible {
+            model.suggestForFreshDraft()
         }
         window.presentFeedbackWindow()
+    }
+}
+
+extension Composer {
+    func suggestForFreshDraft(permitted: () -> Bool = CGPreflightScreenCaptureAccess) {
+        guard !hasDraft, !busy else { return }
+        capture.suggest(target: .currentDisplay(), permitted: permitted)
     }
 }

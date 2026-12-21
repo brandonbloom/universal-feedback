@@ -20,6 +20,24 @@ final class CaptureTests: XCTestCase {
     }
 
     @MainActor
+    func testFreshDraftPreflightsButResumeSkipsAndDeniedDoesNotPrompt() async throws {
+        let model = Composer()
+        model.suggestForFreshDraft { false }
+        XCTAssertTrue(model.capture.needsPermission)
+        XCTAssertFalse(model.capture.preparing)
+        model.capture.requestAccess { false }
+        XCTAssertTrue(model.capture.needsPermission)
+        model.capture.requestAccess { true }
+        XCTAssertFalse(model.capture.needsPermission)
+        XCTAssertNil(model.capture.suggestion)
+        model.draft.message = "Saved"
+        model.suggestForFreshDraft { XCTFail("Never check permission on resume"); return false }
+        model.reset()
+        model.busy = true
+        model.suggestForFreshDraft { XCTFail("Draft restoration in progress"); return false }
+    }
+
+    @MainActor
     func testSuggestionRequiresPermissionAndExplicitAttachment() async throws {
         let model = Composer()
         model.draft.message = "Test"
@@ -30,6 +48,7 @@ final class CaptureTests: XCTestCase {
         }
         await Task.yield()
         XCTAssertNil(model.capture.suggestion)
+        XCTAssertNotNil(model.capture.notice)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
         XCTAssertTrue(try model.draft.review().manifest.artifacts.isEmpty)
@@ -37,8 +56,18 @@ final class CaptureTests: XCTestCase {
         XCTAssertNil(model.capture.suggestion)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
+        XCTAssertThrowsError(try model.exportDraft(confirming: nil))
+        XCTAssertEqual(try model.exportDraft(confirming: file.id).files.map(\.id), [file.id])
+        XCTAssertTrue(model.draft.files.isEmpty)
+        model.capture.excludeSuggestion(from: model)
+        XCTAssertTrue(try model.exportDraft(confirming: nil).files.isEmpty)
         model.capture.addSuggestion(to: model)
-        XCTAssertNil(model.capture.suggestion)
+        model.capture.addSuggestion(to: model)
+        XCTAssertEqual(model.draft.files.count, 1)
+        model.capture.excludeSuggestion(from: model)
+        XCTAssertTrue(model.draft.files.isEmpty)
+        model.capture.addSuggestion(to: model)
+        XCTAssertNil(model.capture.automatic)
         XCTAssertEqual(model.draft.files.map(\.bytes), [file.bytes])
         model.reset()
         XCTAssertTrue(model.draft.files.isEmpty)
@@ -90,7 +119,7 @@ final class CaptureTests: XCTestCase {
     }
 
     @MainActor
-    func testPendingScreenshotCombinesChecksAndSendAnywayOmitsIt() async throws {
+    func testPendingScreenshotCombinesChecksAndConfirmedSendIncludesIt() async throws {
         let model = Composer()
         model.configureReceiver(port: "57704", approval: nil)
         model.draft.message = "Search results repeat."
@@ -120,12 +149,35 @@ final class CaptureTests: XCTestCase {
         XCTAssertNil(model.sendChecks)
         XCTAssertNil(model.capture.suggestion)
         let manifest = try XCTUnwrap(model.report?.manifest)
-        XCTAssertTrue(manifest.artifacts.isEmpty)
+        XCTAssertEqual(manifest.artifacts.map(\.id), [file.id])
         XCTAssertNil(manifest.app)
         XCTAssertEqual(manifest.titleSource, "generated")
         await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
         XCTAssertNil(model.sendChecks)
         XCTAssertEqual(model.report?.manifest.id, manifest.id)
+    }
+
+    @MainActor
+    func testOldConsentCannotSendAnotherScreenshot() async throws {
+        let model = Composer()
+        model.configureReceiver(port: "57704", approval: nil)
+        model.draft.message = "See screenshot"
+        let first = try screenshot()
+        let second = try screenshot()
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in first }
+        try await waitFor { model.capture.automatic != nil }
+        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+        let old = try XCTUnwrap(model.sendChecks)
+        XCTAssertNil(old.missing)
+        XCTAssertTrue(model.draft.files.isEmpty)
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in second }
+        try await waitFor { model.capture.automatic != nil }
+        await model.sendDraft(transport: NoCaptureTransport(), confirmed: old) { XCTFail() }
+        XCTAssertNil(model.report)
+        XCTAssertEqual(model.sendChecks?.screenshotID, second.id)
+        XCTAssertThrowsError(try model.exportDraft(confirming: first.id))
+        model.capture.reset()
+        XCTAssertNil(model.capture.suggestion)
     }
 
     @MainActor
@@ -140,7 +192,7 @@ final class CaptureTests: XCTestCase {
             model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
             try await waitFor { model.capture.suggestion != nil }
             if include { model.capture.addSuggestion(to: model) }
-            else { model.capture.dismissSuggestion() }
+            else { model.capture.excludeSuggestion(from: model) }
             await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
             XCTAssertNil(model.sendChecks)
             let manifest = try XCTUnwrap(model.report?.manifest)

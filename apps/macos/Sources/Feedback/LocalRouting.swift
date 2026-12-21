@@ -29,17 +29,20 @@ struct LocalSendChecks: Equatable {
     let id: UUID
     let endpoint: URL
     let missing: MissingAttachment?
-    let pendingScreenshot: Bool
+    let screenshotID: UUID?
+    var pendingScreenshot: Bool { screenshotID != nil }
     let message: String
 
-    init?(report: Report, endpoint: URL, name: String, pendingScreenshot: Bool,
+    init?(report: Report, endpoint: URL, name: String, draftID: UUID, screenshotID: UUID?,
           checkEvidence: Bool) throws {
         let manifest = report.manifest
         let attachments = SendChecks(message: manifest.message ?? "",
-                                     mediaTypes: manifest.artifacts.map(\.mediaType),
-                                     pendingScreenshot: pendingScreenshot)
+                                     mediaTypes: manifest.artifacts.map(\.mediaType))
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
+        if screenshotID != nil {
+            warnings.append("The suggested screenshot of your display will be attached and saved for retries. Check for private details. To leave it out, cancel and choose Exclude.")
+        }
         if checkEvidence {
             let parts = Dictionary(uniqueKeysWithValues: report.files.map { ($0.id, $0.bytes) })
             let checks = try manifest.review(parts: parts)
@@ -55,10 +58,10 @@ struct LocalSendChecks: Equatable {
             }
         }
         guard !warnings.isEmpty else { return nil }
-        id = manifest.id
+        id = draftID
         self.endpoint = endpoint
         missing = attachments?.missing
-        self.pendingScreenshot = pendingScreenshot
+        self.screenshotID = screenshotID
         message = (["Send to \(name) at \(endpoint.absoluteString)?"] + warnings).joined(separator: "\n\n")
     }
 }

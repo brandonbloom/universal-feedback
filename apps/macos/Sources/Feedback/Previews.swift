@@ -11,6 +11,18 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.draft.message = "Search loses my filters when I go back to the results."
     model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
     model.suggestion = "Sample Catalog · com.example.catalog · 2.1.0"
+    if !failed {
+        let image = NSImage(size: NSSize(width: 160, height: 90), flipped: false) { rect in
+            NSColor.systemIndigo.setFill()
+            rect.fill()
+            NSColor.white.setFill()
+            for width: CGFloat in [110, 75, 96] {
+                NSRect(x: 12, y: width - 55, width: width, height: 6).fill()
+            }
+            return true
+        }
+        model.capture.showPreview(try! Evidence(image: image.tiffRepresentation!, name: "Sample"))
+    }
     if failed {
         model.includesAppDetails = true
         let manifest = try! Manifest(

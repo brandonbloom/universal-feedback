@@ -3,6 +3,12 @@ import SwiftUI
 @MainActor @Observable
 final class CaptureSession {
     private(set) var suggestion: Evidence?
+    enum Choice { case automatic, included, excluded }
+    private(set) var choice = Choice.automatic
+    private(set) var notice: String?
+    private(set) var preparing = false
+    private(set) var needsPermission = false
+    var automatic: Evidence? { choice == .automatic ? suggestion : nil }
     private(set) var active = false
     private(set) var seconds: Int?
     private(set) var finishing = false
@@ -10,38 +16,73 @@ final class CaptureSession {
     private var preview: Task<Void, Never>?
     private var work: Task<Void, Never>?
 
-    // A suggestion only lives in memory. Never ask for screen access on launch
-    // or while opening a draft, and never write the suggestion into the draft.
+    // Automatic capture stays in memory until explicitly attached or confirmed.
+    // Only preflight permission while opening a fresh draft.
     func suggest(target: CaptureTarget, permitted: () -> Bool = CGPreflightScreenCaptureAccess,
                  screenshot: @escaping (CaptureTarget) async throws -> Evidence? = { target in
                      try await ScreenCapture.screenshots(target.filters(), limit: ScreenCapture.maxBytes).first
                  }) {
         dismissSuggestion()
-        guard !active, permitted() else { return }
+        guard !active else { return }
+        guard permitted() else {
+            needsPermission = true
+            notice = "No screenshot. Screen recording access is off."
+            return
+        }
+        preparing = true
         preview = Task {
-            guard !Task.isCancelled, let image = try? await screenshot(target), !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return }
+            let image = try? await screenshot(target)
+            guard !Task.isCancelled else { return }
+            preparing = false
+            guard let image else {
+                notice = "Screenshot unavailable. Choose Capture to try again."
+                return
+            }
             suggestion = image
-            do { try await Task.sleep(for: .seconds(90)) } catch { return }
-            dismissSuggestion()
         }
     }
+
+    func requestAccess(request: () -> Bool = CGRequestScreenCaptureAccess) {
+        guard needsPermission else { return }
+        needsPermission = !request()
+        notice = needsPermission
+            ? "Check Screen Recording under System Settings → Privacy & Security. You may need to reopen Feedback."
+            : "Use Capture to take a screenshot. Future drafts will suggest one automatically."
+    }
+
+    #if DEBUG
+    func showPreview(_ image: Evidence) { suggestion = image }
+    #endif
 
     func dismissSuggestion() {
         preview?.cancel()
         preview = nil
         suggestion = nil
+        preparing = false
+        notice = nil
+        needsPermission = false
+        choice = .automatic
     }
 
     func addSuggestion(to model: Composer) {
         guard let suggestion, !model.busy, !active, model.report == nil else { return }
+        guard choice != .included else { return }
         do {
             try model.draft.addCaptured([suggestion])
             model.status = ""
-            dismissSuggestion()
+            choice = .included
         } catch { model.status = error.localizedDescription }
     }
 
+    func excludeSuggestion(from model: Composer) {
+        guard let suggestion, !model.busy, !active, model.report == nil else { return }
+        if choice == .included { model.draft.remove(suggestion.id) }
+        choice = .excluded
+    }
+
     func begin(_ target: CaptureTarget, video: Bool, model: Composer) {
+        notice = nil
         perform(model: model) {
             let filters = try await target.filters()
             try Task.checkCancellation()
@@ -116,6 +157,7 @@ struct CaptureMenu: View {
 
 struct CaptureControls: View {
     @ObservedObject var model: Composer
+    let inspect: (Evidence) -> Void
 
     var body: some View {
         let capture = model.capture
@@ -134,18 +176,36 @@ struct CaptureControls: View {
                 Spacer().frame(maxWidth: 8)
                 Button("Cancel") { capture.cancel() }
             }
+        } else if capture.preparing {
+            ProgressView("Preparing screenshot…").controlSize(.small)
+        } else if let notice = capture.notice {
+            HStack {
+                Text(notice).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if capture.needsPermission {
+                    Button("Allow Screen Access…") { capture.requestAccess() }
+                }
+            }
         } else if let file = capture.suggestion, let image = NSImage(data: file.bytes) {
             HStack {
-                Image(nsImage: image).resizable().scaledToFit().frame(width: 90, height: 52)
-                    .accessibilityLabel("Screenshot preview")
+                Button { inspect(file) } label: {
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: 90, height: 52)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Enlarge screenshot preview")
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Suggested screenshot").fontWeight(.medium)
-                    Text("From when you opened this draft").font(.caption).foregroundStyle(.secondary)
+                    Text(capture.choice == .excluded ? "Screenshot excluded" : "Screenshot included")
+                        .fontWeight(.medium)
+                    Text(capture.choice == .automatic ? "Confirm when sending or exporting. Include to keep in drafts." :
+                         "From when you opened this draft").font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Button("Include") { capture.addSuggestion(to: model) }
+                    .disabled(capture.choice == .included)
                     .accessibilityLabel("Include suggested screenshot")
-                Button("Exclude") { capture.dismissSuggestion() }
+                Button("Exclude") { capture.excludeSuggestion(from: model) }
+                    .disabled(capture.choice == .excluded)
                     .accessibilityLabel("Exclude suggested screenshot")
             }
         }
