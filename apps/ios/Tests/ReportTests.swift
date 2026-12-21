@@ -335,3 +335,19 @@ final class ShortcutTests: XCTestCase {
         XCTAssertEqual(library.entries.count, 1)
     }
 }
+
+final class MediaAttachmentTests: XCTestCase {
+    func testAnnotationRoundTripAndRemoval() throws {
+        var report = Report()
+        try report.attach(Data([1]), name: "clip.mp4", type: "video/mp4")
+        let clip = report.files[0]
+        let note = MediaComment(artifactID: clip.id, comment: "Pause", startMS: 25, endMS: 500)
+        report.files = try report.files.replacingComments([note], limit: 16 << 20)
+        let copy = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
+        XCTAssertEqual(try copy.files.comments().first?.artifactID, clip.id)
+        XCTAssertEqual(try copy.files.comments().first?.endMS, 500)
+        XCTAssertTrue(try copy.files.removing(clip, limit: 16 << 20).isEmpty)
+        XCTAssertThrowsError(try copy.files.replacingComments([note], limit: 10))
+        XCTAssertFalse(try report.archive().isEmpty)
+    }
+}

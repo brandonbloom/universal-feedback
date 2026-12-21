@@ -10,7 +10,7 @@ enum Issue: String, LocalizedError {
     var errorDescription: String? { rawValue }
 }
 
-struct Attachment: Codable, Identifiable {
+struct Attachment: Codable, CommentFile {
     let info: Artifact
     let bytes: Data
     var id: UUID { info.id }
