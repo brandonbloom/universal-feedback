@@ -22,4 +22,10 @@ If the message mentions a screenshot, recording or attachment that appears to be
 
 Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry delivery** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
+## Inspect a sent report
+
+Open a **Sent** row to see the receipt, destination, message and attachments. Tap an image to open it full screen. Pinch to zoom or use the zoom buttons, drag to pan and tap **Fit** to reset. Tap **Done** to return to the report.
+
+Tap **Save file…** under any attachment to save its original bytes to Files. Image viewing and file export also work in drafts and interrupted reports. Both use the local copy and work offline. A saved file includes its original metadata and may sync through your chosen Files provider.
+
 The app keeps local copies, including attachments, in protected storage excluded from backup. Swipe a report and tap **Delete** to remove the local copy and its retry information. Copies at the receiver and bundles you exported to Files remain intact.
