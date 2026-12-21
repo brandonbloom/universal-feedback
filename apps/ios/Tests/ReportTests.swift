@@ -165,3 +165,90 @@ final class ReportTests: XCTestCase {
         XCTAssertThrowsError(try reopened.load(report.id))
     }
 }
+
+final class DraftSnapshotTests: XCTestCase {
+    func testCleanNewDraftAndRevertedChanges() throws {
+        var report = Report(destination: Household.origin.absoluteString)
+        let saved = DraftSnapshot(report)
+        XCTAssertFalse(saved.risksLosingEdits(in: report))
+        report.message = "changed"
+        XCTAssertTrue(saved.risksLosingEdits(in: report))
+        report.message = ""
+        report.subject = FeedbackTitle(text: "title")
+        XCTAssertTrue(saved.risksLosingEdits(in: report))
+        report.subject = FeedbackTitle(text: "")
+        XCTAssertFalse(saved.risksLosingEdits(in: report))
+        report.destination = ""
+        XCTAssertTrue(saved.risksLosingEdits(in: report))
+        report.destination = Household.origin.absoluteString
+        try report.attach(Data([1]), name: "sample", type: "application/octet-stream")
+        XCTAssertTrue(saved.risksLosingEdits(in: report))
+        report.files.removeAll()
+        XCTAssertFalse(saved.risksLosingEdits(in: report))
+    }
+
+    func testReopenedDraftAndSuggestion() throws {
+        var report = Report(message: "Saved text")
+        let saved = DraftSnapshot(report)
+        report.subject = FeedbackTitle(text: "Suggestion", generated: true)
+        XCTAssertFalse(saved.risksLosingEdits(in: report))
+        report.subject?.generated = false
+        XCTAssertTrue(saved.risksLosingEdits(in: report))
+        let checkpoint = DraftSnapshot(report)
+        XCTAssertFalse(checkpoint.risksLosingEdits(in: report))
+        report.message = ""
+        XCTAssertTrue(checkpoint.risksLosingEdits(in: report))
+    }
+
+    func testRetryStaysLockedAndDismissible() throws {
+        let original = DraftSnapshot(Report())
+        var report = Report(message: "ready")
+        report.frozen = try report.declaration()
+        XCTAssertFalse(original.risksLosingEdits(in: report))
+    }
+}
+
+final class DestinationTests: XCTestCase {
+    func testPresetOnlyAppliesToNewDrafts() throws {
+        let draft = Report(message: "note", destination: "https://example.invalid:8443")
+        let bytes = try JSONEncoder().encode(draft)
+        XCTAssertEqual(Report.newDraft(useHousehold: true).destination, Household.origin.absoluteString)
+        XCTAssertEqual(Report.newDraft(useHousehold: false).destination, "")
+        let restored = try JSONDecoder().decode(Report.self, from: bytes)
+        XCTAssertEqual(try restored.origin().absoluteString, draft.destination)
+        XCTAssertNil(try restored.sendWarning())
+    }
+
+    func testLocalWarningsNameTheDestinationWithoutEchoingEvidence() throws {
+        var draft = Report(message: "note", destination: "https://example.invalid:8443")
+        try draft.attach(Data("person@example.org".utf8), name: "file.txt", type: "text/plain")
+        let warning = try XCTUnwrap(draft.sendWarning())
+        XCTAssertTrue(warning.contains(draft.destination))
+        XCTAssertTrue(warning.contains("attached file"))
+        XCTAssertTrue(warning.contains("private address"))
+        XCTAssertFalse(warning.contains("person@example.org"))
+        draft.destination = Household.origin.absoluteString
+        XCTAssertNil(try draft.sendWarning())
+        draft.destination = "https://other.invalid"
+        draft.files = []
+        draft.message = "See screenshot, account person@example.org"
+        let combined = try XCTUnwrap(draft.sendWarning())
+        XCTAssertTrue(combined.contains("screenshot"))
+        XCTAssertTrue(combined.contains("private address"))
+        draft.destination = "http://other.invalid"
+        XCTAssertThrowsError(try draft.sendWarning())
+    }
+
+    @MainActor func testRetryCannotChangeOrigin() async throws {
+        let draft = Report(message: "note", destination: "https://example.invalid")
+        var pending = draft
+        do {
+            try await draft.send(transport: SyntheticReceiver(loseReceipt: true), checkpoint: { pending = $0 },
+                                 progress: { _, _ in })
+            XCTFail("Expected interrupted delivery")
+        } catch URLError.timedOut {}
+        XCTAssertEqual(try pending.origin(), try draft.origin())
+        pending.destination = "https://other.invalid"
+        XCTAssertThrowsError(try pending.origin())
+    }
+}

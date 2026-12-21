@@ -48,10 +48,15 @@ struct Report: Codable, Identifiable {
     var files: [Attachment] = [] { didSet { edited() } }
     // A local retry binding only. Never add it to the manifest or exported bundle.
     private(set) var householdReporter: String?
+    private(set) var frozenOrigin: URL?
     var frozen: Manifest?
     var receipt: Receipt?
     var delivered = false
     var modified = Date()
+
+    static func newDraft(useHousehold: Bool) -> Report {
+        Report(destination: useHousehold ? Household.origin.absoluteString : "")
+    }
 
     var title: String {
         if let value = frozen?.title ?? subject?.value { return value }
@@ -62,6 +67,28 @@ struct Report: Codable, Identifiable {
     var sendChecks: SendChecks? {
         guard frozen == nil else { return nil }
         return SendChecks(message: message, mediaTypes: files.map { $0.info.mediaType })
+    }
+
+    func sendWarning() throws -> String? {
+        let url = try origin()
+        guard frozen == nil else { return nil }
+        var warnings = [String]()
+        if let missing = sendChecks { warnings.append(missing.message) }
+        if !Household.matches(url) {
+            let manifest = try declaration()
+            let checks = try manifest.review(parts: Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0.bytes) }))
+            if !files.isEmpty {
+                warnings.append("This destination will receive \(files.count == 1 ? "the attached file" : "all \(files.count) attached files"), including filenames and metadata.")
+            }
+            if checks.contains(where: { !$0.flags.isEmpty }) {
+                warnings.append("Your report may contain a private address or credential. Check it before sharing.")
+            }
+            if checks.contains(where: { $0.status != "screened" }) {
+                warnings.append("Some file contents couldn’t be checked on this device.")
+            }
+        }
+        guard !warnings.isEmpty else { return nil }
+        return (["Send to \(url.absoluteString)?"] + warnings).joined(separator: "\n\n")
     }
 
     var remaining: Int { (16 << 20) - files.reduce(0) { $0 + $1.bytes.count } }
@@ -78,7 +105,7 @@ struct Report: Codable, Identifiable {
               parts.scheme == "https" || (parts.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)),
               parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
               ["", "/"].contains(parts.path), (1...65535).contains(parts.port ?? 443),
-              let url = parts.url else { throw Issue.endpoint }
+              let url = parts.url, frozenOrigin == nil || frozenOrigin == url else { throw Issue.endpoint }
         return url
     }
 
@@ -120,6 +147,7 @@ struct Report: Codable, Identifiable {
             throw Issue.endpoint
         }
         let manifest = try declaration()
+        copy.frozenOrigin = url
         copy.frozen = manifest
         try checkpoint(copy)
         if copy.receipt == nil {
@@ -161,5 +189,31 @@ final class DirectTransport: NSObject, Transport, URLSessionTaskDelegate {
         guard let http = response as? HTTPURLResponse else { throw FeedbackError.invalid }
         guard (200..<300).contains(http.statusCode) else { throw FeedbackError.response(http.statusCode) }
         return (data, http)
+    }
+}
+
+// Compare only editable fields. Attachment bytes are immutable for a given ID.
+struct DraftSnapshot {
+    private let message: String
+    private let subject: FeedbackTitle?
+    private let destination: String
+    private let files: [UUID]
+
+    init(_ report: Report) {
+        message = report.message
+        subject = report.subject
+        destination = report.destination
+        files = report.files.map(\.id)
+    }
+
+    func risksLosingEdits(in report: Report) -> Bool {
+        guard report.frozen == nil else { return false }
+        if message != report.message || destination != report.destination || files != report.files.map(\.id) {
+            return true
+        }
+        // An automatic suggestion on reopening a saved draft is not a user edit.
+        if subject == nil && report.subject?.generated == true { return false }
+        return (subject?.text ?? "") != (report.subject?.text ?? "") ||
+            (subject?.generated ?? false) != (report.subject?.generated ?? false)
     }
 }

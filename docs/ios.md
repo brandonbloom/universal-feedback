@@ -12,19 +12,21 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 ## Save or send
 
-**Save draft** keeps an editable copy on this device. **Cancel** discards changes since your last save. **Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Neither action needs a receiver.
+Tap **Cancel** to close the draft. If you have unsaved edits, choose **Save Draft** to keep them on this device, **Discard Changes** to return to the last saved copy, or **Keep Editing**. You can swipe down to close an unchanged draft.
 
-For the private household test, tap **Use Fulbloom household**, then **Sign in to Fulbloom**. Use your own household email and the one-time code. The app remembers the destination for new drafts. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
+**Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Saving a draft or exporting a bundle works offline.
+
+For the private household test, tap **Use Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
 
 The household relay stores the message and files in the cloud until the Mac retrieves them. **Sent** confirms cloud delivery even when the Mac is offline. The collector records a stable account identifier. The relay schedules its copy for deletion 24 hours after the Mac verifies delivery. Local copies remain.
 
-For a custom destination, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Tap **Send** and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
+For a custom destination, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Check the displayed address. A custom address stays with this report. The app never switches destinations or follows redirects during delivery. Tap **Send** at the top right and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
-**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. Tap **Cancel** to return to the draft or **Send Anyway** to send it as written.
+**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. For custom destinations, the app also warns about attachments and possible private addresses or credentials. It checks metadata and small text or JSON files locally. Checks can miss sensitive data. Verify the destination in the warning. Tap **Cancel** to edit or **Continue** to send as shown.
 
 ## Find and retry reports
 
-Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry delivery** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
 ## Inspect a sent report
 
