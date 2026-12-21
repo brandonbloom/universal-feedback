@@ -34,17 +34,9 @@
             <h2 id="title">New feedback</h2>
             <button id="clear">Start over</button>
           </div>
-          <label for="message">What happened?</label>
-          <textarea
-            id="message"
-            autocomplete="off"
-            maxlength="16384"
-            placeholder="Share a thought, or just attach a file…"
-          ></textarea>
-          <label for="report-title">Title (optional) <small hidden id="generated">Generated</small></label>
-          <input id="report-title" autocomplete="off" placeholder="Summarize the issue" />
-          <div>
-            <h3>App details · optional</h3>
+          <div id="draft-fields"></div>
+          <details id="context">
+            <summary>App details (optional)</summary>
             <p id="reporting" hidden></p>
             <label
               >App<input id="app" maxlength="128" autocomplete="off"
@@ -58,7 +50,7 @@
             <label
               >Trace ID<input id="traceId" maxlength="32" autocomplete="off"
             /></label>
-          </div>
+          </details>
           <hr />
           <div class="row">
             <h2>Evidence</h2>
@@ -66,10 +58,6 @@
           </div>
           <div id="list"></div>
           <div id="drop">
-            <button id="attach">＋ Add files</button>
-            <button id="capture">Capture screen</button>
-            <button id="record">Record screen</button>
-            <input hidden id="files" type="file" multiple />
             <p>Drop files here or open one .ufb to inspect it.</p>
           </div>
           <button hidden id="edit">Edit as new draft</button>

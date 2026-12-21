@@ -34,6 +34,7 @@ class Projects(unittest.TestCase):
     def test_storybook_dependencies(self):
         self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})
         self.assertEqual(affected("apps/web/index.html"), {"studio", "storybook"})
+        self.assertEqual(affected("web/draft-fields.js"), {"web", "studio", "storybook"})
         self.assertEqual(affected("web/composer.js"), {"web", "storybook"})
         for path in ("web/extension.js", "web/selection.js", "web/package.json"):
             self.assertEqual(affected(path), {"web", "extension", "storybook", "ios", "macos"})

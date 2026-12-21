@@ -32,7 +32,12 @@ async function send(report) {
     throw Error("The local form accepts up to 8 MiB. Save a bundle for larger reports.");
   try {
     const response = await fetch(request);
-    if (response.ok) return;
+    if (response.ok) {
+      // A send-only endpoint can acknowledge delivery without a receipt.
+      if (response.headers.get("content-type")?.startsWith("application/json"))
+        return response.json().catch(() => undefined);
+      return;
+    }
   } catch {
     // The user can keep the report even if local network access is denied.
   }

@@ -447,6 +447,32 @@ async function checkTab(tab) {
   }
 }
 
+// A successful form write is final even when its optional receipt is unusable.
+// Bound untrusted replies and never follow receipt URLs or render their markup.
+async function formReference(response) {
+  if (!response.body || !response.headers.get("content-type")?.startsWith("application/json")) return;
+  const reader = response.body.getReader();
+  const timeout = setTimeout(() => reader.cancel().catch(() => {}), 3000);
+  try {
+    const bytes = new Uint8Array(8192);
+    let size = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (size + value.length > bytes.length) return;
+      bytes.set(value, size);
+      size += value.length;
+    }
+    const id = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)))?.id;
+    if (typeof id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(id)) return id;
+  } catch {
+    return;
+  } finally {
+    clearTimeout(timeout);
+    reader.cancel().catch(() => {});
+  }
+}
+
 async function submitReport(report, destination, tab) {
   const { files, id } = report;
   const size = files.reduce((total, { file }) => total + file.size, 0);
@@ -459,7 +485,7 @@ async function submitReport(report, destination, tab) {
         !Number.isSafeInteger(limits.maxBytes) || size > limits.maxBytes ||
         (limits.chunkBytes && limits.chunkBytes < Math.min(size, chunkBytes))))) throw tooLarge;
     await checkTab(tab);
-    return report.send(client);
+    return (await report.send(client)).id;
   }
   const body = new FormData();
   for (const key of ["message", "title"]) if (report[key]) body.append(key, report[key]);
@@ -490,6 +516,7 @@ async function submitReport(report, destination, tab) {
     await checkTab(tab);
     const response = await fetch(request);
     if (!response.ok) throw Error("Delivery returned " + response.status + ".");
+    return formReference(response);
   }
 }
 
@@ -537,9 +564,14 @@ async function finish(sending) {
     });
     if (sending) {
       attemptedRoute = draftRoute = destination;
-      await submitReport(prepared, destination, target.tab);
+      const reference = await submitReport(prepared, destination, target.tab);
       delivered = destination.url;
       status.textContent = "Feedback sent to " + destination.url;
+      const label = document.createElement("strong");
+      label.textContent = reference ? "Reference ID " : "Local report ID ";
+      const code = document.createElement("code");
+      code.textContent = reference || prepared.id;
+      status.append(document.createElement("br"), label, code);
       rememberFeedback(new URL(destination.url).origin);
       return;
     }

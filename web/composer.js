@@ -1,3 +1,4 @@
+import { mountDraftFields } from "./draft-fields.js";
 import { recipientNotices } from "./send-checks.js";
 import { Client, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
@@ -60,16 +61,6 @@ export function openComposer({
   input,textarea{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;accent-color:#593ddb}
   input::placeholder,textarea::placeholder{color:var(--muted)}
   input[type=checkbox]{width:17px;height:17px;margin:0;flex:none}
-  #message-box{border:1px solid var(--edge);border-radius:12px}
-  #message-box:focus-within{border-color:var(--brand);box-shadow:0 0 0 2px var(--tint)}
-  textarea{width:100%;display:block;resize:vertical;border:0;outline:none!important;padding:14px;min-height:90px}
-  #tools{border-top:1px solid var(--edge);margin:0;padding:5px;gap:2px}
-  #tools button,#extra button{background:transparent;padding:7px 9px;font-size:13px}
-  #tools button:hover,#extra button:hover{background:var(--tint)}
-  #extra{display:contents}
-  label[for=title]{font-weight:600;font-size:14px;margin:16px 0 6px}
-  #generated{font-size:12px;color:var(--brand)}
-  #title{width:100%}
   #annotations ol{padding-left:24px}#annotations li{margin:.8em 0}
   #annotations p{white-space:pre-wrap;margin:0}#annotations small{margin:4px 0}
   #suggestions{margin-top:16px;border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:14px}
@@ -111,16 +102,7 @@ export function openComposer({
   </svg>
   <header><h2>Send feedback</h2><button class="plain" id="close">Cancel</button></header>
   <div id="where"></div><form><fieldset>
-  <div id="message-box"><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
-  <div class="line" id="tools"><button type="button" id="pick">
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m20 11-8.5 8.5a6 6 0 0 1-8.5-8.5L12 2a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8L14 6"/></svg>Attach</button><input type="file" multiple hidden>
-  <button type="button" id="capture">Screenshot</button>
-  <button type="button" id="record">Record screen</button>
-  <button type="button" id="tab" hidden>Add tab screenshot</button>
-  <button type="button" id="annotate" hidden>Annotate page</button>
-  <div id="extra"></div></div></div>
-  <label class="line" for="title">Title (optional) <span id="generated">· Generated</span></label>
-  <input id="title" autocomplete="off" placeholder="Summarize the issue">
+  <div id="draft-fields"></div>
   <section id="annotations" aria-label="Page annotations" hidden>
     <small>annotations.json · Check comments and page locations for private details. No automatic redaction.</small>
     <ol></ol>
@@ -154,6 +136,10 @@ export function openComposer({
   const $ = (s) => root.querySelector(s),
     dialog = $("dialog"),
     status = $("output");
+  mountDraftFields($("#draft-fields"), {
+    embed: true,
+    onFiles: chosen => chosen.forEach(file => add({ file })),
+  });
   const files = [],
     previews = new Set();
   const suggestions = $("#suggestions");
@@ -537,11 +523,6 @@ export function openComposer({
     generation++;
     return true;
   }
-  $("#pick").onclick = () => $("input[type=file]").click();
-  $("input[type=file]").onchange = (e) => {
-    for (const file of e.target.files) add({ file });
-    e.target.value = "";
-  };
   $("#capture").onclick = async () => {
     const pending = generation;
     dialog.style.visibility = "hidden";
@@ -665,6 +646,7 @@ export function openComposer({
       retry.disabled = false;
       $("#close").disabled = false;
     }
+    const localID = frozen.id;
     generation++;
     clear();
     $("form").hidden = $("#where").hidden = retry.hidden = true;
@@ -674,6 +656,12 @@ export function openComposer({
     dialog.setAttribute("aria-label", "Feedback sent");
     status.textContent = "Your feedback was received.";
     const done = $("#close");
+    const reference = document.createElement("p");
+    reference.style.overflowWrap = "anywhere";
+    reference.textContent = typeof receipt?.id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(receipt.id)
+      ? "Reference ID: " + receipt.id
+      : "Local report ID: " + localID;
+    done.before(reference);
     done.textContent = "Done";
     done.className = "send";
     done.focus();
@@ -684,11 +672,51 @@ export function openComposer({
     e.preventDefault();
     send();
   };
-  dialog.oncancel = (e) => {
-    if (busy || proposal) e.preventDefault();
-    if (proposal) finishPreview(false);
+  function dismiss() {
+    if (busy || !dialog.open) return;
+    if (proposal) return finishPreview(false);
+    const hasDraft = heading.value || $("textarea").value || attachments().length ||
+      annotations.length || frozen;
+    if (!hasDraft || dialog.classList.contains("sent")) return dialog.close();
+
+    const warning = document.createElement("dialog");
+    warning.setAttribute("aria-labelledby", "discard-title");
+    warning.setAttribute("aria-describedby", "discard-details");
+    warning.innerHTML = `
+      <h2 id="discard-title">Discard feedback?</h2>
+      <p id="discard-details">Closing will discard this draft. To keep a copy, return to the draft and choose Save bundle.</p>
+      <form method="dialog" class="line end">
+        <button autofocus value="keep">Keep draft open</button>
+        <button class="plain" value="discard">Discard</button>
+      </form>`;
+    warning.onclose = () => {
+      warning.remove();
+      if (warning.returnValue === "discard") dialog.close();
+    };
+    root.append(warning);
+    warning.showModal();
+  }
+  dialog.oncancel = (event) => {
+    event.preventDefault();
+    dismiss();
   };
-  $("#close").onclick = () => dialog.close();
+  $("#close").onclick = dismiss;
+  // Backdrop events target the dialog itself, as do clicks on its padding.
+  // Require both ends outside so dragging from a field cannot dismiss it.
+  function outside(event) {
+    if (event.target !== dialog) return false;
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX >= rect.right ||
+      event.clientY < rect.top || event.clientY >= rect.bottom;
+  }
+  let startedOutside = false;
+  dialog.onpointerdown = event => {
+    startedOutside = event.isPrimary && event.button === 0 && outside(event);
+  };
+  dialog.onclick = event => {
+    if (startedOutside && outside(event)) dismiss();
+    startedOutside = false;
+  };
   dialog.onclose = () => {
     generation++;
     clear();

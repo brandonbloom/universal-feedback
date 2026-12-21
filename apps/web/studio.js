@@ -1,3 +1,4 @@
+import { mountDraftFields } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
 import { Client, compose, confirmEvidence } from "../web/client.js";
@@ -6,6 +7,9 @@ import { screenshot, screenRecording } from "../web/collect.js";
 import { inspect, validate, verifiedFile } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
+mountDraftFields($("draft-fields"), {
+  onFiles: chosen => run(() => add(chosen.map(file => ({ file })))),
+});
 const client = new Client();
 const fields = ["message", "title", "app", "component", "traceId"];
 const field = (key) => $(key === "title" ? "report-title" : key);
@@ -135,9 +139,33 @@ async function sendForm() {
     (await request.clone().blob()).size > selected.maxBodyBytes
   )
     throw Error("The complete form exceeds this destination’s size limit.");
-  const response = await fetch(request);
+  const controller = new AbortController();
+  const response = await fetch(request, { signal: controller.signal });
   if (!response.ok)
     throw Error("Form delivery returned " + response.status + ".");
+  // A receipt is optional. Never turn an accepted write into a retry if the
+  // destination sends an empty, slow, oversized or malformed response.
+  if (!response.headers.get("content-type")?.startsWith("application/json")) return;
+  const timeout = setTimeout(() => controller.abort(), 3000);
+  try {
+    const reader = response.body.getReader();
+    const bytes = new Uint8Array(8192);
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.length > bytes.length) return;
+      bytes.set(value, size);
+      size += value.length;
+    }
+    const id = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)))?.id;
+    if (typeof id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(id)) return id;
+  } catch {
+    return;
+  } finally {
+    clearTimeout(timeout);
+    controller.abort();
+  }
 }
 
 let files = [],
@@ -358,6 +386,7 @@ function evidence(container, items, editable) {
 
 function fill(data) {
   for (const key of fields) field(key).value = data[key] ?? "";
+  $("context").open = Boolean(data.app || data.component || data.traceId);
   setTitleSource(data.titleSource);
 }
 
@@ -370,9 +399,10 @@ function render() {
   while (previews.length) URL.revokeObjectURL(previews.pop());
   $("title").textContent = imported ? "Imported bundle" : "New feedback";
   for (const key of fields) field(key).readOnly = imported;
-  $("drop").hidden = imported;
+  $("drop").hidden = $("tools").hidden = imported;
   $("edit").hidden = !imported;
   const source = reporter(draft?.manifest);
+  if (source) $("context").open = true;
   $("reporting").hidden = !source;
   $("reporting").textContent = source ? "Reporting app · " + source : "";
   $("metadata").hidden = !draft;
@@ -486,19 +516,11 @@ $("record").onclick = () => run(async () => {
 });
 $("capture").onclick = () => run(async () => add([await screenshot()]));
 $("open-file").onclick = () => $("bundle").click();
-$("attach").onclick = () => $("files").click();
-for (const key of ["bundle", "files"]) {
-  $(key).onchange = (event) => {
-    const selected = [...event.target.files];
-    event.target.value = "";
-    if (selected.length)
-      run(() =>
-        key === "bundle"
-          ? load(selected[0])
-          : add(selected.map((file) => ({ file }))),
-      );
-  };
-}
+$("bundle").onchange = (event) => {
+  const [bundle] = event.target.files;
+  event.target.value = "";
+  if (bundle) run(() => load(bundle));
+};
 document.ondragover = (event) => event.preventDefault();
 document.ondrop = (event) => {
   event.preventDefault();
@@ -589,10 +611,10 @@ $("save").onclick = () =>
 
 // Remote destinations need not offer a tracker. Retain only a session copy
 // of the sent declaration, without file bytes or a background lookup.
-function rememberRemote() {
+function rememberRemote(id) {
   const { manifest } = draft;
   receipts.unshift({
-    id: manifest.id, title: manifest.title, received: new Date().toISOString(),
+    id, title: manifest.title, received: new Date().toISOString(),
     url: selected.url, manifest,
   });
 }
@@ -656,10 +678,12 @@ $("send").onclick = () =>
     checkSelection();
     if (selected.method === "form") {
       $("status").textContent = "Sending form…";
-      await sendForm();
-      rememberRemote();
+      const receiptId = await sendForm();
+      const reference = receiptId || draft.manifest.id;
+      rememberRemote(reference);
       reset();
-      $("status").textContent = "Sent to " + selected.url;
+      $("status").textContent = "Sent to " + selected.url +
+        (receiptId ? " · Reference ID " : " · Local report ID ") + reference;
       return;
     }
     const sender =
@@ -689,7 +713,7 @@ $("send").onclick = () =>
           Math.floor((offset * 100) / artifact.size) +
           "%";
       });
-      if (selected !== local) rememberRemote();
+      if (selected !== local) rememberRemote(receipt.id);
       reset();
       $("status").textContent = "Delivered · " + receipt.id;
     } catch (error) {

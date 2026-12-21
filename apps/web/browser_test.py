@@ -46,6 +46,10 @@ def exercise(browser, base, folder):
     ui = page.locator
     expect(ui("#delivery-info")).to_contain_text("read or delete")
     expect(ui("#delivery-info")).to_be_visible()
+    expect(ui("#tools")).to_be_visible()
+    with page.expect_file_chooser() as chooser:
+        page.get_by_role("button", name="Attach", exact=True).click()
+    chooser.value.set_files([])
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
@@ -145,6 +149,7 @@ def exercise(browser, base, folder):
     page.once("dialog", lambda dialog: dialog.accept())
     ui("#bundle").set_input_files(path)
     expect(ui("#title")).to_have_text("Imported bundle")
+    expect(ui("#tools")).to_be_hidden()
     expect(ui("#report-title")).to_have_value("Example")
     expect(ui("#report-title")).not_to_be_editable()
     assert not requests
@@ -296,7 +301,10 @@ def exercise(browser, base, folder):
                 assert b'name="reportingApp"' in body and b"Example reporter" in body
                 assert b'name="reportingAppVersion"' in body and b"2.3.4" in body
                 assert request.headers["idempotency-key"] == NOTE_ID
-            route.fulfill(status=204, headers=headers)
+            if len(posts) == 1:
+                route.fulfill(json={"id": "example-71"}, headers=headers)
+            else:
+                route.fulfill(status=204, headers=headers)
     ui_auth = [True]
     page.route("https://sample.test/**", destination)
     ui("#domain").fill("sample.test")
@@ -348,9 +356,11 @@ def exercise(browser, base, folder):
     warning.get_by_text("Continue", exact=True).click()
     expect(ui("#status")).to_contain_text("Sent to")
     assert posts == ["https://sample.test/submit"]
+    expect(ui("#status")).to_contain_text("Reference ID example-71")
     ui("#open").click()
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Form title")
+    expect(ui("#content code").first).to_have_text("example-71")
     expect(ui("#content")).to_contain_text("Test destination")
     expect(ui("#follow")).to_be_hidden()
     ui("#close").click()
@@ -361,6 +371,7 @@ def exercise(browser, base, folder):
     expect(warning).to_contain_text("app or trace details")
     warning.get_by_text("Continue", exact=True).click()
     expect(ui("#status")).to_contain_text("Sent to")
+    expect(ui("#status")).to_contain_text("Local report ID " + NOTE_ID)
     assert len(posts) == 2
     page.context.set_offline(True)
     ui("#open").click()
