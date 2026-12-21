@@ -4,7 +4,7 @@ import { tracker, detail, security } from "../tracker.mjs";
 
 const item = {
   id: "f0479857-4f7c-42f1-8fa5-4614efa2be5c",
-  title: "<img src=x>",
+  report_subject: "<img src=x>",
   received: "2026-12-20T12:00:00Z",
   status: "needs_info",
   manifest: {
