@@ -29,8 +29,8 @@ type Manifest struct {
 	Version             string     `json:"ufb"`
 	ID                  uuid.UUID  `json:"id"`
 	Message             string     `json:"message,omitempty"`
-	Title               string     `json:"title,omitempty"`
-	TitleSource         string     `json:"titleSource,omitempty"`
+	Subject             string     `json:"subject,omitempty"`
+	SubjectSource       string     `json:"subjectSource,omitempty"`
 	ReportingApp        string     `json:"reportingApp,omitempty"`
 	ReportingAppVersion string     `json:"reportingAppVersion,omitempty"`
 	App                 string     `json:"app,omitempty"`
@@ -102,11 +102,11 @@ func (m Manifest) Validate() error {
 	if (m.Message != "" || len(m.Artifacts) == 0) && !valid(m.Message, 16384) {
 		return errors.New("expected a message or evidence")
 	}
-	if m.Title != "" && !validLine(m.Title) {
-		return errors.New("invalid report title")
+	if m.Subject != "" && !validLine(m.Subject) {
+		return errors.New("invalid report subject")
 	}
-	if m.TitleSource != "" && (m.TitleSource != "generated" || m.Title == "") {
-		return errors.New("invalid title source")
+	if m.SubjectSource != "" && (m.SubjectSource != "generated" || m.Subject == "") {
+		return errors.New("invalid subject source")
 	}
 	if (m.ReportingApp != "" || m.ReportingAppVersion != "") && (!validLine(m.ReportingApp) || !validLine(m.ReportingAppVersion)) {
 		return errors.New("expected reporting app and version as single lines of 1–120 characters each")
@@ -171,13 +171,40 @@ func fields(data []byte, allowed ...string) (map[string]json.RawMessage, error) 
 	return result, nil
 }
 
+// UnmarshalJSON also accepts older stored submissions. A receiver tombstone
+// can contain a zero manifest, so full validation belongs in ParseManifest.
+func (m *Manifest) UnmarshalJSON(data []byte) error {
+	type wire Manifest
+	var input map[string]json.RawMessage
+	if err := json.Unmarshal(data, &input); err != nil {
+		return err
+	}
+	if input["title"] != nil || input["titleSource"] != nil {
+		if input["subject"] != nil || input["subjectSource"] != nil {
+			return errors.New("mixed title and subject fields")
+		}
+		for old, key := range map[string]string{"title": "subject", "titleSource": "subjectSource"} {
+			if raw := input[old]; raw != nil {
+				input[key] = raw
+				delete(input, old)
+			}
+		}
+		var err error
+		data, err = json.Marshal(input)
+		if err != nil {
+			return err
+		}
+	}
+	return json.Unmarshal(data, (*wire)(m))
+}
+
 // ParseManifest validates and normalizes a JSON declaration.
 func ParseManifest(data []byte) (Manifest, error) {
 	var m Manifest
 	if len(data) > MaxManifest || !utf8.Valid(data) {
 		return m, errors.New("invalid manifest encoding or size")
 	}
-	obj, err := fields(data, "ufb", "id", "message", "title", "titleSource", "reportingApp", "reportingAppVersion", "app", "component", "traceId", "artifacts")
+	obj, err := fields(data, "ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion", "app", "component", "traceId", "artifacts")
 	if err != nil {
 		return m, err
 	}

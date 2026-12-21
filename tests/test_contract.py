@@ -73,6 +73,21 @@ class Contract(TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(dict(example, **{"$schema": "https://other.example/schema.json"}), schema)
 
+    def test_email_destination(self):
+        schema = json.loads(Path("spec", VERSION, "destination.schema.json").read_text())
+        validate = jsonschema.Draft202012Validator(schema).validate
+        examples = Path("docs/discovery.md").read_text().split("```json")
+        server, email = (json.loads(example.split("```")[0]) for example in examples[1:3])
+        validate(email)
+        validate({**server, "email": "team+bugs@example.org"})
+        for change in ({"delivery": []}, {"delivery": None}, {"email": "a@b.co\n"},
+                       {"email": "a@b.co,b@b.co"}, {"email": "a@b.co?cc=b@b.co"},
+                       {"email": "a..b@example.org"}, {"email": "a" * 65 + "@example.org"}):
+            with self.subTest(change=change), self.assertRaises(jsonschema.ValidationError):
+                validate({**email, **change})
+        with self.assertRaises(jsonschema.ValidationError):
+            validate({"$schema": DESTINATION_SCHEMA})
+
     def test_destination_labels(self):
         schema = json.loads(Path("spec", VERSION, "destination.schema.json").read_text())
         validate = jsonschema.Draft202012Validator(schema).validate

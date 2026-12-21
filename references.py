@@ -39,6 +39,7 @@ run(
         str(out / "web"),
         "web/client.js",
         "web/discovery.js",
+        "web/mail.js",
         "web/send-checks.js",
         "web/collect.js",
         "web/extension.js",

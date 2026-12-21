@@ -51,10 +51,10 @@ extension Manifest {
         guard ufb == Wire.version, id != zeroID, artifacts.count <= 16,
               message.map({ validText($0, limit: 16384) }) ?? !artifacts.isEmpty,
               (reportingApp == nil) == (reportingAppVersion == nil),
-              [title, reportingApp, reportingAppVersion].compactMap({ $0 }).allSatisfy({
+              [subject, reportingApp, reportingAppVersion].compactMap({ $0 }).allSatisfy({
                   validText($0, limit: 120) && !$0.utf8.contains(10) && !$0.utf8.contains(13)
               }),
-              titleSource == nil || (titleSource == "generated" && title != nil),
+              subjectSource == nil || (subjectSource == "generated" && subject != nil),
               [app, component].compactMap({ $0 }).allSatisfy({ validText($0) }),
               traceId.map({ hex($0, length: 32) }) ?? true
         else { throw FeedbackError.invalid }

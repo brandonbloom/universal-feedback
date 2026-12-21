@@ -39,6 +39,21 @@ The `$schema` URL identifies the exact draft and points editors to its [JSON Sch
 
 This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
 
+<h2 id="email">Email destinations</h2>
+
+A site without a submission server can publish a single mailbox in `/.well-known/ufb.json`.
+
+```json
+{
+  "$schema": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/destination.schema.json",
+  "email": "feedback@example.org"
+}
+```
+
+Use a plain address, without a display name, `mailto:` prefix, extra recipients or header parameters. The schema accepts a conservative ASCII subset, including plus tags. Show the address in **To** even when the site also supplies a friendly name.
+
+Use `email` only when the `delivery` key is absent. If both are present, use the server routes. An empty list, unsupported method, failed upload or sign-in problem must never switch a report to email. Clients without [email delivery](delivery.html#email-delivery) can offer **Save bundle**.
+
 ## Name the destination
 
 Use the optional top-level `organization` for the team or company and `name` for the destination. Each label applies to every method in the description. Publish 1–80 Unicode scalar values with no surrounding whitespace. Exclude control characters (U+0000–001F and U+007F–009F), line and paragraph separators, and bidirectional controls (U+061C, U+200E–200F, U+202A–202E and U+2066–2069).
@@ -77,7 +92,7 @@ Show the actual recipient beside **Send**. Treat changes of scheme, host, port, 
 
 1. Treat a bare domain as HTTPS. For a page URL keep its exact origin, including a non-default port. Discard the path, query and fragment. Never try a parent domain. Allow HTTP only for loopback testing.
 2. Fetch `/.well-known/ufb.json` when the reporter asks to find a destination or opens feedback for that site. Omit credentials, referrer and report data. The request itself reveals a visit to the site. Reject redirects, responses over 32 KiB and unknown schema URLs.
-3. Read `delivery` in preference order. Skip unknown methods. Each URL must be a root-relative path or an absolute URL on the same origin. Reject credentials, queries and fragments. Cross-origin delegation needs a separate trust design.
+3. If `delivery` is absent, check for an [email destination](#email). Otherwise read `delivery` in preference order. Skip unknown methods. Each URL must be a root-relative path or an absolute URL on the same origin. Reject credentials, queries and fragments. Cross-origin delegation needs a separate trust design.
 4. Show the resolved destination and method. Verify that the method accepts all selected content before sending. An unavailable site, missing method or unsupported sign-in must leave the draft intact. Never silently drop a file or send to a fallback address.
 
 For `form`, the URL is the exact POST target and `maxBodyBytes` bounds the entire encoded request. For `resumable`, the URL is the API base. Read its [capabilities](delivery.html#resumable) and append `/submissions` to create a submission. Neither method requires a bundle upload.

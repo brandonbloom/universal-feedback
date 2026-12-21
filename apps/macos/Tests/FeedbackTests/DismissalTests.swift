@@ -17,8 +17,8 @@ final class DismissalTests: XCTestCase {
         model.draft.message = "A direct send"
         await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
         XCTAssertTrue(closed)
-        XCTAssertEqual(submission?.title, "Direct send")
-        XCTAssertEqual(submission?.titleSource, "generated")
+        XCTAssertEqual(submission?.subject, "Direct send")
+        XCTAssertEqual(submission?.subjectSource, "generated")
         XCTAssertEqual(model.draft.message, "")
     }
 

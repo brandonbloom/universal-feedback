@@ -98,8 +98,17 @@ func TestFormUpload(t *testing.T) {
 	if err != nil || report.Manifest.App != "Player" || report.Manifest.ReportingApp != "Desk" || report.Manifest.ReportingAppVersion != "1.2" {
 		t.Fatal("form reporting context lost", err)
 	}
+	legacyKey := uuid.NewString()
+	legacy := send(legacyKey, "retry", "", 200, "title", "Hello", "titleSource", "generated")
+	if send(legacyKey, "retry", "", 200, "subject", "Hello", "subjectSource", "generated") != legacy {
+		t.Fatal("subject migration changed receipt")
+	}
+	send(legacyKey, "retry", "", 409, "subject", "Different")
+	send("", "mixed", "", 422, "title", "Hello", "subject", "Hello")
+	send("", "mixed", "", 422, "subject", "Hello", "titleSource", "generated")
+	send("", "mixed", "", 422, "subjectSource", "generated", "title", "Hello")
 	history, err := client.History(ctx)
-	if err != nil || len(history) != 2 {
+	if err != nil || len(history) != 3 {
 		t.Fatal(history, err)
 	}
 }

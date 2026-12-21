@@ -59,9 +59,9 @@ struct Report: Codable, Identifiable {
     }
 
     var title: String {
-        if let value = frozen?.title ?? subject?.value { return value }
+        if let value = frozen?.subject ?? subject?.value { return value }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? files.first?.info.name ?? "Untitled" : text
+        return text.isEmpty ? files.first?.info.name ?? "No subject" : text
     }
 
     var sendChecks: SendChecks? {
@@ -126,8 +126,8 @@ struct Report: Codable, Identifiable {
     func declaration() throws -> Manifest {
         if let frozen { return frozen }
         guard message.unicodeScalars.count <= 16384,
-              let value = try? Manifest(id: submissionID ?? id, message: message, title: subject?.value,
-                                        titleSource: subject?.source, reportingApp: producer?.name,
+              let value = try? Manifest(id: submissionID ?? id, message: message, subject: subject?.value,
+                                        subjectSource: subject?.source, reportingApp: producer?.name,
                                         reportingAppVersion: producer?.version, artifacts: files.map(\.info))
         else { throw Issue.content }
         return value

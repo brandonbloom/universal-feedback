@@ -6,11 +6,11 @@ import { archive, bundleFilename, parseManifest } from "../archive.js";
 import { scrub } from "../privacy.js";
 import { breadcrumbs, jsonEvidence } from "../collect.js";
 
-test("bundle names use short portable titles and preserve untitled defaults", () => {
+test("bundle names use short portable subjects and preserve untitled defaults", () => {
   const id = crypto.randomUUID();
-  for (const title of [undefined, "", "📷", "cOm1", "LPT9", "NUL"]) {
-    assert.equal(bundleFilename(title), "feedback.ufb");
-    assert.equal(bundleFilename(title, id), id + ".ufb");
+  for (const subject of [undefined, "", "📷", "cOm1", "LPT9", "NUL"]) {
+    assert.equal(bundleFilename(subject), "feedback.ufb");
+    assert.equal(bundleFilename(subject, id), id + ".ufb");
   }
   assert.equal(bundleFilename("../../Sort / Reset: 42!", id), "sort-reset-42.ufb");
   assert.equal(bundleFilename(undefined, "../../private"), "feedback.ufb");
@@ -155,20 +155,27 @@ test("interactive report retries the same selection without an archive", async (
   assert.match(await (await report.export()).text(), new RegExp(receipt.id));
 });
 
-test("title provenance survives only unchanged titles", async () => {
+test("read old subjects without accepting mixed metadata", () => {
+  const old = 'title: "Example"\ntitleSource: "generated"';
+  assert.deepEqual({ ...parseManifest(old) }, { subject: "Example", subjectSource: "generated" });
+  assert.throws(() => parseManifest(old + '\nsubject: "Other"'));
+  assert.throws(() => parseManifest('subjectSource: "generated"\ntitle: "Example"'));
+});
+
+test("subject provenance survives only unchanged subjects", async () => {
   const { ReportBuilder } = await import("../client.js");
-  const fields = { message: "Example", title: "📷".repeat(120), titleSource: "generated" };
+  const fields = { message: "Example", subject: "📷".repeat(120), subjectSource: "generated" };
   const builder = new ReportBuilder(fields);
   const prepared = await builder.prepare();
-  assert.equal(prepared.titleSource, "generated");
-  builder.title = "Edited";
-  assert.equal((await builder.prepare()).titleSource, undefined);
-  assert.equal(prepared.title, fields.title);
-  assert.equal((await scrub(fields, "Example")).titleSource, "generated");
-  for (const title of ["", " ", "a\nb", "a\rb", "\ud800", fields.title + "x", undefined])
-    await assert.rejects(compose({ ...fields, title }));
-  await assert.rejects(compose({ ...fields, titleSource: "other" }));
-  await assert.rejects(compose({ title: "Title only" }));
+  assert.equal(prepared.subjectSource, "generated");
+  builder.subject = "Edited";
+  assert.equal((await builder.prepare()).subjectSource, undefined);
+  assert.equal(prepared.subject, fields.subject);
+  assert.equal((await scrub(fields, "Example")).subjectSource, "generated");
+  for (const subject of ["", " ", "a\nb", "a\rb", "\ud800", fields.subject + "x", undefined])
+    await assert.rejects(compose({ ...fields, subject }));
+  await assert.rejects(compose({ ...fields, subjectSource: "other" }));
+  await assert.rejects(compose({ subject: "Subject only" }));
 });
 
 test("only attached evidence satisfies a note's specific references", () => {

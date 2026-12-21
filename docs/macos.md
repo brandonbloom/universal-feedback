@@ -2,7 +2,7 @@
 
 **Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](safari.html) or save your feedback offline.
 
-<img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with an editable generated title, an optional app label and a local receiver">
+<img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with an editable generated subject, an optional app label and a local receiver">
 
 The app appears in the Dock and Command-Tab switcher while the composer or feedback library is open. Close both windows to return to menu bar mode. Switching back to the app never starts a capture.
 
@@ -14,7 +14,7 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message field or choose **Choose Files…**.
-3. Give the report a title if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the title out or send it as shown. An unchanged suggestion is marked as generated in the report.
+3. Give the report a subject if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the subject out or send it as shown. An unchanged suggestion is marked as generated in the report.
 4. To identify the app you were using, select **Include app details**. The app name, bundle identifier and version appear below the checkbox when available. Leave it unchecked to omit those details. Window titles and source paths stay out of the report.
 
 **Reporting app** shows the name and version of the feedback composer. New reports include both values, even when **Include app details** is off. That checkbox controls only the app you were using. A retry preserves the original reporting app details across upgrades. Older reports that omitted them still omit them on retry.
@@ -60,20 +60,20 @@ The window closes and the local draft is removed once delivery and any local han
 
 ## Drafts and sent feedback
 
-Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by title, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
+Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
 Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
 
-**Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, title, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
+**Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, subject, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
-Under **Sent feedback**, select a report to read its title, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
+Under **Sent feedback**, select a report to read its subject, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
-<img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the title, message and attachment filename">
+<img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and attachment filename">
 
 Selecting a report automatically loads details and follow-up notes from its saved local receiver. Older entries without a saved port use the local receiver configured for dogfooding, if available. Changing the draft’s port does not redirect history. If the receiver is unavailable or the details don’t match, the local summary remains readable. Choose **Retry** to check again.
 
 Completed images download automatically for thumbnail previews. Click a thumbnail to enlarge it or choose **Inspect…** beside any completed file. The app verifies each download’s length and SHA-256 against the receiver’s declaration. **Full Size** lets you scroll through an image. Text previews show the first 64 KB of UTF-8 text. **Save As…** writes the complete verified file, including files without previews. **Done** closes the preview.
 
-The local history stores titles, messages, report IDs, dates, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
+The local history stores subjects, messages, report IDs, dates, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
 
 Choose **Recent Feedback → Clear Local History…** to clear the list and prevent another import. Reports at the receiver and local automation records remain intact.

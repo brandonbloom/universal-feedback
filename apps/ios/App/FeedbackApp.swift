@@ -65,7 +65,7 @@ import UFB
                         Button("Delete", role: .destructive) { presentation.deleting = entry }
                     }
                 }
-                .searchable(text: $search, prompt: "Title, status or reference")
+                .searchable(text: $search, prompt: "Subject, status or reference")
                 .overlay {
                     if !search.isEmpty && matches.isEmpty {
                         ContentUnavailableView.search(text: search)
@@ -221,7 +221,7 @@ struct Editor: View {
                 }
                 Section("Message") {
                     if locked {
-                        if let title = report.frozen?.title { Text(verbatim: title).font(.headline) }
+                        if let title = report.frozen?.subject { Text(verbatim: title).font(.headline) }
                     } else {
                         FeedbackTitleField(title: $report.subject)
                     }
@@ -289,7 +289,7 @@ struct Editor: View {
                 } footer: {
                     if !locked {
                         Text("Draft edits are saved on this device. Save Draft closes the editor.")
-                        Text("Sending includes the title, message, selected files and their declarations, reporting app and version when shown, report ID and protocol version. It locks this copy for retries.")
+                        Text("Sending includes the subject, message, selected files and their declarations, reporting app and version when shown, report ID and protocol version. It locks this copy for retries.")
                     }
                 }
                 if locked && !busy {
@@ -524,7 +524,7 @@ struct Editor: View {
         defer { busy = false }
         await suggestTitle()
         perform {
-            let title = try report.declaration().title
+            let title = try report.declaration().subject
             document = ExportDocument(bundle: try report.archive(), title: title)
             exporting = true
         }

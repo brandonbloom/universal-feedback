@@ -23,7 +23,7 @@ import Foundation
 import UFB
 
 func saveNote(to destination: URL) throws {
-    let draft = try Manifest(message: "Playback paused", title: "Playback issue")
+    let draft = try Manifest(message: "Playback paused", subject: "Playback issue")
     try draft.archive().write(to: destination, options: .atomic)
 }
 ```
@@ -32,7 +32,7 @@ Use a user-selected .ufb destination. The [stored ZIP](bundle.html) is unencrypt
 
 ## Edit the draft
 
-Collect optional evidence only with permission. Show the destination, editable title, note, context and removable files together. Create a new manifest when content changes. For an unchanged AI suggestion pass `titleSource: "generated"` after `title:`. Leave the source nil for typed or edited titles. Set both values to nil to clear the [title](bundle.html#titles).
+Collect optional evidence only with permission. Show the destination, editable subject, note, context and removable files together. Create a new manifest when content changes. For an unchanged AI suggestion pass `subjectSource: "generated"` after `subject:`. Leave the source nil for typed or edited subjects. Set both values to nil to clear the [subject](bundle.html#subjects).
 
 ```swift
 let bytes = Data("Paused at 00:12".utf8)
@@ -42,7 +42,7 @@ let parts = [log.id: bytes]
 let checks = try draft.review(parts: parts)
 ```
 
-Local review returns categories without matched values. It screens metadata including the title and up to 1 MiB per UTF-8 text or JSON attachment. Missing bytes are pending. Larger files, unsupported formats, invalid UTF-8 and NUL-containing data are unchecked. Review can miss secrets and does no redaction. Call `try draft.archive(parts: parts)` to save locally. Export requires exactly the declared bytes, keyed by UUID, with matching lengths and SHA-256 digests.
+Local review returns categories without matched values. It screens metadata including the subject and up to 1 MiB per UTF-8 text or JSON attachment. Missing bytes are pending. Larger files, unsupported formats, invalid UTF-8 and NUL-containing data are unchecked. Review can miss secrets and does no redaction. Call `try draft.archive(parts: parts)` to save locally. Export requires exactly the declared bytes, keyed by UUID, with matching lengths and SHA-256 digests.
 
 ## Send checks
 

@@ -44,14 +44,14 @@ public struct Manifest: Codable, Sendable {
     /// Name and version of the reporting client. Supply both or omit both.
     public let reportingApp, reportingAppVersion: String?
     /// An optional single-line summary of the feedback.
-    public let title: String?
+    public let subject: String?
     /// Use "generated" for an unedited machine suggestion. Omit after editing.
-    public let titleSource: String?
+    public let subjectSource: String?
     public let artifacts: [Artifact]
 
     /// Create a draft with text, evidence or both. Keep the ID stable while retrying.
     public init(id: UUID = UUID(), message: String? = nil,
-                title: String? = nil, titleSource: String? = nil, app: String? = nil,
+                subject: String? = nil, subjectSource: String? = nil, app: String? = nil,
                 reportingApp: String? = nil, reportingAppVersion: String? = nil,
                 component: String? = nil, traceId: String? = nil, artifacts: [Artifact] = []) throws {
         let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -59,8 +59,8 @@ public struct Manifest: Codable, Sendable {
         self.ufb = Wire.version
         self.id = id
         self.message = text == "" ? nil : text
-        self.title = title
-        self.titleSource = titleSource
+        self.subject = subject
+        self.subjectSource = subjectSource
         self.app = app
         self.reportingApp = reportingApp
         self.reportingAppVersion = reportingAppVersion
@@ -88,14 +88,23 @@ extension Artifact {
 }
 
 extension Manifest {
+    private enum LegacyKeys: String, CodingKey { case title, titleSource }
+
     /// Decode a declaration, preserving message whitespace and defaulting missing evidence to an empty list.
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         id = try fields.decode(UUID.self, forKey: .id)
         ufb = try fields.decode(String.self, forKey: .ufb)
         message = try fields.decodeIfPresent(String.self, forKey: .message)
-        title = try fields.decodeIfPresent(String.self, forKey: .title)
-        titleSource = try fields.decodeIfPresent(String.self, forKey: .titleSource)
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        if legacy.contains(.title) || legacy.contains(.titleSource) {
+            guard !fields.contains(.subject), !fields.contains(.subjectSource) else { throw FeedbackError.invalid }
+            subject = try legacy.decodeIfPresent(String.self, forKey: .title)
+            subjectSource = try legacy.decodeIfPresent(String.self, forKey: .titleSource)
+        } else {
+            subject = try fields.decodeIfPresent(String.self, forKey: .subject)
+            subjectSource = try fields.decodeIfPresent(String.self, forKey: .subjectSource)
+        }
         app = try fields.decodeIfPresent(String.self, forKey: .app)
         reportingApp = try fields.decodeIfPresent(String.self, forKey: .reportingApp)
         reportingAppVersion = try fields.decodeIfPresent(String.self, forKey: .reportingAppVersion)

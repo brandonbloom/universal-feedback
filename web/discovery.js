@@ -1,4 +1,5 @@
 /** @module discovery */
+import { validateMailbox } from "./mail.js";
 import { destinationSchema } from "./routes.js";
 import { validateSendChecks } from "./send-checks.js";
 export { evaluateSendChecks } from "./send-checks.js";
@@ -33,8 +34,8 @@ export async function discoverDogfood(input, transport = fetch) {
   if (page.username || page.password || !page.href.startsWith(project))
     throw Error("Outside the UFB documentation.");
   const doc = await description(project + ".well-known/ufb.json", transport);
-  const item = doc.delivery[0];
-  if (doc.delivery.length !== 1 || doc.tracker !== undefined ||
+  const item = doc.delivery?.[0];
+  if (doc.delivery?.length !== 1 || doc.tracker !== undefined ||
       item?.url !== "http://127.0.0.1:57704/ufb" ||
       item.method !== "resumable" || item.auth !== "none" ||
       !Array.isArray(item.accepts) || !item.accepts.includes("text") ||
@@ -87,9 +88,9 @@ function parseDescription(text) {
   const doc = JSON.parse(text);
   if (
     doc?.$schema !== destinationSchema ||
-    !Array.isArray(doc.delivery) ||
-    !doc.delivery.length ||
-    doc.delivery.length > 8
+    (Object.hasOwn(doc, "delivery") && (
+      !Array.isArray(doc.delivery) || !doc.delivery.length || doc.delivery.length > 8
+    ))
   )
     throw Error("Unsupported UFB site description.");
   return doc;
@@ -129,7 +130,12 @@ function resolve(origin, doc) {
     throw Error("Unsupported authorization method.");
   }
   const delivery = [];
-  for (const item of doc.delivery) {
+  // Email is a local draft option only when no delivery key was advertised.
+  if (!Object.hasOwn(doc, "delivery")) {
+    const email = validateMailbox(doc.email);
+    delivery.push({ method: "email", auth: "none", email, url: "mailto:" + email, accepts: ["text", "files"] });
+  }
+  for (const item of doc.delivery ?? []) {
     const { method, accepts, maxBodyBytes } = item;
     if (!["form", "resumable"].includes(method)) continue;
     if (

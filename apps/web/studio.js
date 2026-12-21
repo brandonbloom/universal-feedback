@@ -1,3 +1,4 @@
+import { emailDraft } from "../web/mail.js";
 import { bindFileDrop, mountDraftFields, showSuccessfulSend } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
@@ -10,11 +11,11 @@ const $ = (id) => document.getElementById(id);
 const attach = chosen => run(() => add(chosen.map(file => ({ file }))));
 mountDraftFields($("draft-fields"), { onFiles: attach });
 const client = new Client();
-const fields = ["message", "title", "app", "component", "traceId"];
-const field = (key) => $(key === "title" ? "report-title" : key);
-let titleSource;
-function setTitleSource(source) {
-  titleSource = source;
+const fields = ["message", "subject", "app", "component", "traceId"];
+const field = (key) => $(key === "subject" ? "report-subject" : key);
+let subjectSource;
+function setSubjectSource(source) {
+  subjectSource = source;
   $("generated").hidden = !source;
 }
 const local = {
@@ -25,7 +26,7 @@ const local = {
 let selected = local, draftRecipient;
 // Only a built-in demo can be restored without a fresh discovery.
 function recipient() {
-  return selected === local ? "local" : selected ? new URL(selected.url).origin : null;
+  return selected === local ? "local" : selected ? selected.email ?? new URL(selected.url).origin : null;
 }
 
 function selectDestination(destination) {
@@ -34,7 +35,7 @@ function selectDestination(destination) {
   const target = $("target");
   target.replaceChildren();
   if (destination) {
-    target.append(destination.url + " · " + destination.method);
+    target.append(destination.email ?? destination.url + " · " + destination.method);
     for (const label of [destination.organization, destination.name]) {
       if (!label) continue;
       const isolated = document.createElement("bdi");
@@ -43,6 +44,7 @@ function selectDestination(destination) {
     }
   }
   $("delivery-info").hidden = hosted ? !!destination : destination?.url !== local.url;
+  $("send").textContent = destination?.email ? "Save email draft" : "Send feedback";
   $("send").disabled = !destination;
 }
 const hosted = document.body.hasAttribute("data-static");
@@ -86,7 +88,7 @@ $("discover").onclick = () =>
       $("method").onchange = () => {
         const destination = options[$("method").selectedIndex];
         routeDraft({ ...destination, sendChecks, name, organization });
-        $("lookup").textContent =
+        $("lookup").textContent = destination.email ? "Open the .eml file in your mail app to send." :
           "Accepts " +
           destination.accepts.join(" and ") +
           (tracker
@@ -104,7 +106,7 @@ function checkSelection() {
   if (!selected) throw Error("Choose a destination.");
   const { accepts, method } = selected;
   if (
-    ((draft.manifest.message || draft.manifest.title) && !accepts.includes("text")) ||
+    ((draft.manifest.message || draft.manifest.subject) && !accepts.includes("text")) ||
     (files.length && !accepts.includes("files"))
   )
     throw Error("This destination does not accept the full selection.");
@@ -121,7 +123,7 @@ function checkSelection() {
 
 async function sendForm() {
   const body = new FormData();
-  for (const key of [...fields, "titleSource", "reportingApp", "reportingAppVersion"]) {
+  for (const key of [...fields, "subjectSource", "reportingApp", "reportingAppVersion"]) {
     if (draft.manifest[key]) body.append(key, draft.manifest[key]);
   }
   for (const { file } of files) body.append("file", file);
@@ -181,7 +183,7 @@ let database,
 const previews = [];
 
 function values() {
-  return { ...Object.fromEntries(fields.map((key) => [key, field(key).value])), titleSource };
+  return { ...Object.fromEntries(fields.map((key) => [key, field(key).value])), subjectSource };
 }
 
 function write(state) {
@@ -252,6 +254,16 @@ try {
     read.onerror = unavailable;
     read.onsuccess = () => {
       saved = read.result;
+      // Upgrade only the local copy, without rewriting storage until the user saves.
+      if (saved) {
+        for (const item of [saved.values, saved.draft?.manifest, ...saved.receipts]) {
+          if (!item) continue;
+          if (item.title != null) item.subject ??= item.title;
+          if (item.titleSource != null) item.subjectSource ??= item.titleSource;
+          delete item.title;
+          delete item.titleSource;
+        }
+      }
       $("restore").textContent = saved && !saved.manual ? "Restore with autosave" : "Restore";
       $("recover").hidden = !saved;
       $("remember").disabled = !!saved;
@@ -386,7 +398,7 @@ function evidence(container, items, editable) {
 function fill(data) {
   for (const key of fields) field(key).value = data[key] ?? "";
   $("context").open = Boolean(data.app || data.component || data.traceId);
-  setTitleSource(data.titleSource);
+  setSubjectSource(data.subjectSource);
 }
 
 function reporter(manifest) {
@@ -419,7 +431,7 @@ function changed() {
   persist();
 }
 for (const key of fields) field(key).oninput = () => {
-  if (key === "title") setTitleSource(undefined);
+  if (key === "subject") setSubjectSource(undefined);
   changed();
 };
 
@@ -533,7 +545,7 @@ async function prepare() {
   if (draft) return;
   const options = values();
   for (const key of fields) {
-    if (key === "title" && options.titleSource) continue;
+    if (key === "subject" && options.subjectSource) continue;
     options[key] = options[key].trim() || undefined;
   }
   if (options.traceId && !/^[a-f0-9]{32}$/.test(options.traceId))
@@ -548,7 +560,7 @@ async function prepare() {
 function checkEvidence(sending = false) {
   const notices = [];
   if (sending && selected) {
-    const origin = new URL(selected.url).origin;
+    const origin = selected.email ?? new URL(selected.url).origin;
     if (draftRecipient && draftRecipient !== recipient()) {
       const previous = draftRecipient === "local" ? "the local demo" : draftRecipient;
       notices.push("This draft was started for " + previous + ". Send it to " + origin + " instead?");
@@ -556,7 +568,7 @@ function checkEvidence(sending = false) {
     if (selected !== local) {
       const details = values();
       notices.push(...recipientNotices({
-        recipient: origin, message: details.message, title: details.title,
+        recipient: origin, message: details.message, subject: details.subject,
         files: files.length,
         metadata: !!(details.app || details.component || details.traceId || draft?.manifest.reportingApp),
       }));
@@ -564,6 +576,7 @@ function checkEvidence(sending = false) {
   }
   return confirmEvidence(
     $("message").value, files.map(({ file }) => file.type), document.body, [], [], selected?.sendChecks, notices,
+    sending && selected?.email ? "Save email draft" : undefined,
   );
 }
 
@@ -586,7 +599,7 @@ $("save-draft").onclick = () => {
   toggleActions(false);
   $("more").focus();
   if (!files.length && !Object.values(values()).some(Boolean)) {
-    $("status").textContent = "Add a note, title or file to save a draft.";
+    $("status").textContent = "Add a note, subject or file to save a draft.";
     return;
   }
   if (saved && !confirm("Replace the saved draft on this device?")) return;
@@ -600,7 +613,7 @@ $("save").onclick = () =>
     await prepare();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await archive(draft));
-    link.download = bundleFilename(draft.manifest.title, draft.manifest.id);
+    link.download = bundleFilename(draft.manifest.subject, draft.manifest.id);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   });
@@ -610,7 +623,7 @@ $("save").onclick = () =>
 function rememberRemote(id, localReference = false) {
   const { manifest } = draft;
   receipts.unshift({
-    id, title: manifest.title, received: new Date().toISOString(),
+    id, subject: manifest.subject, received: new Date().toISOString(),
     url: selected.url, manifest, localReference,
   });
 }
@@ -620,8 +633,8 @@ function showDraftEntry() {
   const active = $("remember").checked && (files.length || Object.values(values()).some(Boolean));
   $("restore-recent").hidden = !saved || manual;
   $("resume").hidden = !manual && !active;
-  const title = manual ? (revealed && saved.values.title) : field("title").value;
-  $("resume").textContent = title ? "Resume draft · " + title : "Resume saved draft";
+  const subject = manual ? (revealed && saved.values.subject) : field("subject").value;
+  $("resume").textContent = subject ? "Resume draft · " + subject : "Resume saved draft";
 }
 
 function recent() {
@@ -636,7 +649,7 @@ function recent() {
     $("history").append(element("p", "No feedback sent in this session."));
   for (const receipt of receipts) {
     const reference = feedbackReference(receipt.id);
-    const button = element("button", (receipt.title || "Feedback") + " · " + reference);
+    const button = element("button", (receipt.subject || "Feedback") + " · " + reference);
     button.append(element("small", new Date(receipt.received).toLocaleString() +
       " · " + (receipt.url || local.url)));
     button.onclick = () => receiptView(receipt);
@@ -673,6 +686,18 @@ $("send").onclick = () =>
     if (!(await checkEvidence(true))) return;
     await prepare();
     checkSelection();
+    if (selected.method === "email") {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await emailDraft({
+        email: selected.email, subject: draft.manifest.subject, message: draft.manifest.message,
+        bundle: await archive(draft),
+      }));
+      link.download = "feedback.eml";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      $("status").textContent = "Email draft requested. Nothing sent.";
+      return;
+    }
     if (selected.method === "form") {
       $("status").textContent = "Sending form…";
       const receiptId = await sendForm();
@@ -699,7 +724,7 @@ $("send").onclick = () =>
     try {
       const receipt = await sender.submit(draft.manifest);
       if (selected === local && !receipts.some((r) => !r.manifest && r.id === receipt.id)) {
-        receipts.unshift({ id: receipt.id, received: receipt.received, title: draft.manifest.title });
+        receipts.unshift({ id: receipt.id, received: receipt.received, subject: draft.manifest.subject });
         persist();
       }
       await sender.resume(draft, ({ artifact, offset }) => {
@@ -780,7 +805,7 @@ async function receiptView(receipt) {
   $("history").hidden = $("restore-recent").hidden = $("resume").hidden = true;
   $("back").hidden = false;
   $("follow").hidden = true;
-  $("heading").textContent = receipt.title || "Feedback details";
+  $("heading").textContent = receipt.subject || "Feedback details";
   $("destination").textContent = url || local.url;
   const short = feedbackReference(id);
   const reference = element("div", "Reference ");
@@ -812,8 +837,8 @@ async function receiptView(receipt) {
           result.notes.some(note => typeof note?.message !== "string") ||
           result.transfers.some(item => typeof item?.id !== "string"))
         throw Error();
-      // The local prototype serializes absent title fields as null.
-      for (const key of ["title", "titleSource"])
+      // The local prototype serializes absent subject fields as null.
+      for (const key of ["subject", "subjectSource"])
         if (result.manifest[key] === null) delete result.manifest[key];
       validate(result.manifest);
     } catch {
@@ -831,9 +856,9 @@ async function receiptView(receipt) {
     $("follow").hidden = false;
   }
   const { manifest } = result;
-  $("heading").textContent = manifest.title || "Feedback details";
+  $("heading").textContent = manifest.subject || "Feedback details";
   $("content").append(element("pre", manifest.message || "Files only"));
-  if (manifest.titleSource) $("content").prepend(element("small", "Generated title"));
+  if (manifest.subjectSource) $("content").prepend(element("small", "Generated subject"));
   for (const [label, value] of [
     ["App", manifest.app], ["Reporting app", reporter(manifest)],
     ["Component", manifest.component], ["Trace ID", manifest.traceId],

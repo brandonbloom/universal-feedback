@@ -90,7 +90,7 @@ final class ComposerDraftTests: XCTestCase {
         await restarted.restoreDrafts(from: store)
         XCTAssertEqual(restarted.destination, LocalTransport.endpoint(port: "57704"))
         XCTAssertEqual(restarted.report?.manifest.id, submission)
-        XCTAssertEqual(restarted.report?.manifest.titleSource, "generated")
+        XCTAssertEqual(restarted.report?.manifest.subjectSource, "generated")
         var closed = false
         await restarted.sendDraft(transport: DraftReceiver(offline: false)) { closed = true }
         XCTAssertTrue(closed)

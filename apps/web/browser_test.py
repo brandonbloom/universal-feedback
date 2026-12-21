@@ -1,5 +1,7 @@
 """Run from the repository root with the development dependencies installed."""
 
+from email import policy
+from email.parser import BytesParser
 import os
 import socket
 import sys
@@ -118,7 +120,7 @@ def exercise(browser, base, folder):
     recorded, clips = unpack(recording.value.path())
     assert len(clips) == 1 and recorded.artifacts[0].mediaType.startswith("video/")
     # One-time saves are independent from continuous autosave and delivery.
-    ui("#report-title").fill("Video draft")
+    page.get_by_label("Subject (optional)").fill("Video draft")
     ui("#more").click()
     page.keyboard.press("Escape")
     expect(ui("#more")).to_be_focused()
@@ -128,6 +130,24 @@ def exercise(browser, base, folder):
     expect(ui("#storage")).to_contain_text("saved once")
     expect(ui("#remember")).not_to_be_checked()
     ui("#message").fill("temporary")
+    # Restore a draft written by a pre-subject client.
+    page.evaluate("""() => new Promise((resolve, reject) => {
+      const open = indexedDB.open("ufb-studio");
+      open.onerror = reject;
+      open.onsuccess = () => {
+        const transaction = open.result.transaction("local", "readwrite");
+        transaction.oncomplete = () => { open.result.close(); resolve(); };
+        transaction.onabort = reject;
+        const store = transaction.objectStore("local");
+        const read = store.get("session");
+        read.onsuccess = () => {
+          const draft = read.result.values;
+          draft.title = draft.subject;
+          delete draft.subject;
+          store.put(read.result, "session");
+        };
+      };
+    })""")
     page.get_by_role("button", name="Remove", exact=True).click()
     page.reload()
     expect(ui("#message")).to_have_value("")
@@ -135,7 +155,7 @@ def exercise(browser, base, folder):
     expect(ui("#resume")).to_have_text("Resume saved draft")
     ui("#resume").click()
     expect(ui("#message")).to_have_value("See attached screen recording")
-    expect(ui("#report-title")).to_have_value("Video draft")
+    expect(ui("#report-subject")).to_have_value("Video draft")
     expect(ui("#list video")).to_have_js_property("videoWidth", 80)
     expect(ui("#remember")).not_to_be_checked()
     assert not requests
@@ -145,7 +165,7 @@ def exercise(browser, base, folder):
     ui("#message").fill("temporary")
     page.reload()
     expect(ui("#message")).to_have_value("")
-    ui("#report-title").fill("Example")
+    ui("#report-subject").fill("Example")
     ui("#message").fill("Synthetic <script>alert(1)</script>")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"x" * 1048580))
     ui("#remember").check()
@@ -169,8 +189,8 @@ def exercise(browser, base, folder):
     ui("#bundle").set_input_files(path)
     expect(ui("#title")).to_have_text("Imported bundle")
     expect(ui("#tools")).to_be_hidden()
-    expect(ui("#report-title")).to_have_value("Example")
-    expect(ui("#report-title")).not_to_be_editable()
+    expect(ui("#report-subject")).to_have_value("Example")
+    expect(ui("#report-subject")).not_to_be_editable()
     drop()
     expect(ui("#status")).to_contain_text("Edit as new draft")
     expect(ui("#list bdi")).to_have_text(["sample.txt"])
@@ -189,12 +209,12 @@ def exercise(browser, base, folder):
     expect(ui("#status code")).to_have_text(str(manifest.id)[:8])
     assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
     ui("#message").fill("Next report")
-    ui("#report-title").fill("Next title")
+    ui("#report-subject").fill("Next subject")
     ui("#files").set_input_files(dict(name="next.txt", mimeType="text/plain", buffer=b"next"))
     expect(ui("#list")).to_contain_text("next.txt")
     ui("#open").click()
     expect(ui("#history")).to_contain_text("Example · " + str(manifest.id)[:8])
-    expect(ui("#resume")).to_contain_text("Next title")
+    expect(ui("#resume")).to_contain_text("Next subject")
     # Keep the draft accessible while the local receiver is slow.
     page.evaluate("""() => {
         const original = window.fetch;
@@ -242,7 +262,7 @@ def exercise(browser, base, folder):
     back_to_draft.click()
     expect(ui("#message")).to_be_focused()
     expect(ui("#message")).to_have_value("Next report")
-    expect(ui("#report-title")).to_have_value("Next title")
+    expect(ui("#report-subject")).to_have_value("Next subject")
     expect(ui("#list")).to_contain_text("next.txt")
     expect(ui("#storage")).to_have_text("Saved in this browser")
     page.goto(base + "/app/#recent")
@@ -253,7 +273,7 @@ def exercise(browser, base, folder):
     back_to_draft.click()
     expect(ui("#message")).to_be_focused()
     expect(ui("#message")).to_have_value("Next report")
-    expect(ui("#report-title")).to_have_value("Next title")
+    expect(ui("#report-subject")).to_have_value("Next subject")
     expect(ui("#list")).to_contain_text("next.txt")
     page.wait_for_url(base + "/app/")
     ui("#remember").uncheck()
@@ -300,6 +320,34 @@ def exercise(browser, base, folder):
     back_to_draft.click()
     page.reload()
     from ufb.model import DESTINATION_SCHEMA
+    page.route("https://mail.test/**", lambda route: route.fulfill(
+        headers={"Access-Control-Allow-Origin": "*"},
+        json={"$schema": DESTINATION_SCHEMA, "email": "feedback@example.org"},
+    ))
+    ui("#domain").fill("mail.test")
+    ui("#discover").click()
+    expect(ui("#target")).to_have_text("feedback@example.org")
+    subject = "Playback 🌐 " * 7 + "issue"
+    ui("#report-subject").fill(subject)
+    ui("#message").fill("Test email")
+    expect(ui("#send")).to_have_text("Save email draft")
+    with page.expect_download() as event:
+        ui("#send").click()
+    assert event.value.suggested_filename == "feedback.eml"
+    mail = BytesParser(policy=policy.default).parsebytes(event.value.path().read_bytes())
+    assert mail["To"] == "feedback@example.org" and mail["Subject"] == subject
+    assert mail.get_body().get_content() == "Test email"
+    attachment, = mail.iter_attachments()
+    bundle = folder / attachment.get_filename()
+    assert bundle == folder / "feedback.ufb"
+    bundle.write_bytes(attachment.get_payload(decode=True))
+    report, _ = unpack(bundle)
+    assert report.message == "Test email" and report.subject == subject
+    expect(ui("#message")).to_have_value("Test email")
+    expect(ui("#status")).to_contain_text("Nothing sent")
+    ui("#report-subject").fill("")
+    ui("#message").fill("")
+    page.reload()
     posts = []
     def destination(route):
         request = route.request
@@ -322,7 +370,7 @@ def exercise(browser, base, folder):
             posts.append(request.url)
             body = request.post_data_buffer
             if len(posts) == 1:
-                assert b'name="title"' in body and b"Form title" in body
+                assert b'name="subject"' in body and b"Form subject" in body
                 assert b"Test destination" in body and b"reportingApp" not in body
             else:
                 assert b'name="reportingApp"' in body and b"Example reporter" in body
@@ -359,7 +407,7 @@ def exercise(browser, base, folder):
     expect(ui("#message")).to_have_value("token: sample-value")
     page.get_by_role("button", name="Remove", exact=True).click()
     ui("#message").fill("Test destination")
-    ui("#report-title").fill("Form title")
+    ui("#report-subject").fill("Form subject")
     ui("#send").click()
     expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
     expect(warning.locator("b")).to_have_count(0)
@@ -387,7 +435,7 @@ def exercise(browser, base, folder):
     expect(ui("#status")).to_contain_text("Reference example-71")
     ui("#open").click()
     ui("#history button").click()
-    expect(ui("#heading")).to_have_text("Form title")
+    expect(ui("#heading")).to_have_text("Form subject")
     expect(ui("#content code").first).to_have_text("example-71")
     expect(ui("#content")).to_contain_text("Test destination")
     expect(ui("#follow")).to_be_hidden()
@@ -414,7 +462,7 @@ def exercise(browser, base, folder):
         document.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
     }""", list(bundle))
     expect(ui("#message")).to_have_value("Local note")
-    expect(ui("#report-title")).to_have_value("Local title")
+    expect(ui("#report-subject")).to_have_value("Local subject")
     expect(ui("#generated")).to_be_visible()
     ui("#more").click()
     ui("#save-draft").click()
@@ -431,10 +479,10 @@ def exercise(browser, base, folder):
     expect(warning).to_contain_text("started for https://sample.test")
     expect(warning).to_contain_text(base)
     warning.get_by_text("Cancel", exact=True).click()
-    expect(ui("#report-title")).not_to_be_editable()
+    expect(ui("#report-subject")).not_to_be_editable()
     expect(ui("#generated")).to_be_visible()
     ui("#edit").click()
-    ui("#report-title").fill("Edited title")
+    ui("#report-subject").fill("Edited subject")
     expect(ui("#generated")).to_be_hidden()
     ui("#message").fill("Changed offline")
     with page.expect_download() as download:
@@ -443,7 +491,7 @@ def exercise(browser, base, folder):
     copy = folder / "copy.ufb"
     download.value.save_as(copy)
     edited, _ = unpack(copy)
-    assert edited.title == "Edited title" and edited.titleSource is None
+    assert edited.subject == "Edited subject" and edited.subjectSource is None
     assert not {"reportingApp", "reportingAppVersion"}.intersection(edited.model_dump())
     assert edited.message == "Changed offline"
     assert str(edited.id) != NOTE_ID
@@ -494,8 +542,8 @@ def note_archive(folder):
 
     path = folder / "note.ufb"
     pack(path, Manifest(
-        ufb=VERSION, id=NOTE_ID, message="Local note", title="Local title",
-        titleSource="generated", reportingApp="Example reporter", reportingAppVersion="2.3.4",
+        ufb=VERSION, id=NOTE_ID, message="Local note", subject="Local subject",
+        subjectSource="generated", reportingApp="Example reporter", reportingAppVersion="2.3.4",
     ), {})
     return path.read_bytes()
 

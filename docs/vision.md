@@ -31,7 +31,7 @@ Expose one coherent developer experience per ecosystem. Keep collectors, compose
 ## Send now, enrich later
 
 1. **Preserve the moment.** Capture the pre-dialog view when the platform and permissions permit. Offer file import everywhere possible. Keep unsent work through failures. Never promise background capture a platform cannot provide.
-2. **Ask for very little.** Text or evidence suffices. Suggest recent apps, components and relevant metadata using permitted context. Let the reporter correct or ignore the guesses. No mandatory title, category, routing, template or reproduction steps.
+2. **Ask for very little.** Text or evidence suffices. Suggest recent apps, components and relevant metadata using permitted context. Let the reporter correct or ignore the guesses. No mandatory subject, category, routing, template or reproduction steps.
 3. **Show the sharing decision.** Give a concise inventory and destination, highlight sensitive items, and let the reporter expand, preview, annotate, mask or remove evidence. Review the actual outgoing bytes. If a collector fails, offer to send the rest.
 4. **Acknowledge quickly.** A large video can keep uploading after acceptance. Show bytes, percentage, estimated time when meaningful, stalled state and retry. The reporter should be able to leave. Keep a local outbox where the platform supports reliable resumption.
 5. **Offer help after acceptance.** “Thanks. Was the player casting?” is a useful optional question. An app can suggest a short template while composing or after Send. A failed lookup or dismissed prompt must never lose a report. Avoid repeated crash prompts.

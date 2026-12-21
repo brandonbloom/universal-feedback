@@ -6,7 +6,7 @@
 
 ## Write a draft
 
-Write a note, attach files or do both. Choose **Attach** or drop files onto the page. Dropping a single `.ufb` opens it for inspection. Use **Attach** to include it as a file instead. Add a short title if it helps you find the report later. Titles travel with your feedback. App details are optional.
+Write a note, attach files or do both. Choose **Attach** or drop files onto the page. Dropping a single `.ufb` opens it for inspection. Use **Attach** to include it as a file instead. Add a short subject if it helps you find the report later. Subjects travel with your feedback. App details are optional.
 
 **Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose **Attach** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 
@@ -23,9 +23,11 @@ Open the arrow beside **Send feedback** for two ways to keep your work. Both wor
 
 Choose **Open .ufb** or drop a single bundle onto the page. Studio checks the files locally and opens the report read-only. Only open files from sources you trust. An imported report can include the name and version of the app that created it. Sending the original keeps those details. Editing as a new draft removes them.
 
-Choose **Edit as new draft** to change the title, note or attachments. A title marked **Generated** keeps that label until you edit it. You can also clear it. Reports with [anchored comments](annotations.html) stay read-only so the comments keep pointing to the right files.
+Choose **Edit as new draft** to change the subject, note or attachments. A subject marked **Generated** keeps that label until you edit it. You can also clear it. Reports with [anchored comments](annotations.html) stay read-only so the comments keep pointing to the right files.
 
 ## Send feedback
+
+If the site lists an [email destination](discovery.html#email), check **To** and choose **Save email draft**. Open `feedback.eml` in your mail app. Check the sending account and the attached bundle before sending. If your mail app only displays the file, choose **Save bundle** and attach it to a new message instead.
 
 Enter a site or domain and choose **Find destination**. This contacts the site without sending your draft. Check the address, delivery method and accepted content beside **Send feedback**. If the site requires sign-in, save a bundle instead. Use sample data with **Use local demo** because anyone with access to that receiver can read its reports.
 
@@ -39,11 +41,11 @@ Choose **Open** and select **Resume saved draft** to continue writing, or select
 
 For a completed local upload, choose **View image** or **View video** beside a supported attachment. Studio fetches and checks that file only when you ask. Hiding it or leaving the report releases the preview. Studio does not save the file in your receipt history. For a downloaded bundle, choose **Open .ufb** to inspect the saved copy.
 
-From either the list or a report, choose **Back to draft** to write feedback. Studio keeps any unfinished title, message and attachments in place. The cursor returns to the message field. If you opened an imported bundle, it stays read-only until you choose **Edit as new draft**.
+From either the list or a report, choose **Back to draft** to write feedback. Studio keeps any unfinished subject, message and attachments in place. The cursor returns to the message field. If you opened an imported bundle, it stays read-only until you choose **Edit as new draft**.
 
 ## Keep work on a trusted device
 
-By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget saved data**. Later edits stay temporary. **Remember draft & receipts** saves one draft with its files, plus the titles, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
+By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget saved data**. Later edits stay temporary. **Remember draft & receipts** saves one draft with its files, plus the subjects, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
 
 Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you choose **Find destination** again. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
 

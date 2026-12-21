@@ -50,16 +50,16 @@ async def call(tool, arguments):
 
 def summary(raw):
     data = json.loads(raw)
-    if not isinstance(data, dict) or set(data) != {"title", "message"}:
-        raise ValueError("Expected only title and message")
-    for field, limit in (("title", 120), ("message", 16384)):
+    if not isinstance(data, dict) or set(data) != {"subject", "message"}:
+        raise ValueError("Expected only subject and message")
+    for field, limit in (("subject", 120), ("message", 16384)):
         value = data[field]
         if not isinstance(value, str) or not value.strip() or len(value) > limit:
             raise ValueError("Invalid summary")
         if any(not c.isprintable() and not (field == "message" and c == "\n") for c in value):
             raise ValueError("Invalid summary")
         data[field] = value.strip()
-    return dict(data, titleSource="generated", app="UFB chat")
+    return dict(data, subjectSource="generated", app="UFB chat")
 
 
 async def send_log(data, origin, pending):
@@ -119,7 +119,7 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("poll")
-    commands.add_parser("log", help="Read a sanitized title and message as JSON on stdin")
+    commands.add_parser("log", help="Read a sanitized subject and message as JSON on stdin")
     evidence = commands.add_parser("evidence", help="Request a screened preview of a trusted revision")
     evidence.add_argument("id")
     evidence.add_argument("revision")

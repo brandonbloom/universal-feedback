@@ -65,7 +65,9 @@ Each manifest appears under `layers/0001-<report-id>/feedback.yaml`, numbered in
 
 ## Draft and screen locally
 
-Start with `ufb.NewDraft(message)`. Set `draft.Manifest.Title` for an optional [title](bundle.html#titles). Set `draft.Manifest.TitleSource` to `"generated"` only for an unchanged AI suggestion. Clear the source with `""` when the reporter edits or removes the title. Call `draft.Attach` for evidence the reporter chooses to include. A file alone is enough. Both `draft.Review()` and `bundle.Review()` return local checks without network access. To save locally, call `draft.WriteToZIP(w)` and close the destination yourself.
+The Go SDK reads legacy `title` and `titleSource` fields as `subject` and `subjectSource`. A manifest must use one spelling throughout. New bundles use the subject fields.
+
+Start with `ufb.NewDraft(message)`. Set `draft.Manifest.Subject` for an optional [subject](bundle.html#subjects). Set `draft.Manifest.SubjectSource` to `"generated"` only for an unchanged AI suggestion. Clear the source with `""` when the reporter edits or removes the subject. Call `draft.Attach` for evidence the reporter chooses to include. A file alone is enough. Both `draft.Review()` and `bundle.Review()` return local checks without network access. To save locally, call `draft.WriteToZIP(w)` and close the destination yourself.
 
 ```go
 checks, err := draft.Review()
@@ -77,9 +79,9 @@ for _, check := range checks {
 }
 ```
 
-The manifest check covers the title, message, context and attachment labels. Attachment indexes start at one in manifest order. The rules flag categories such as email and credentials without returning matches. An unchecked file needs manual inspection. A screened file can still contain secrets, especially in encoded text. Review reads one attachment at a time into memory.
+The manifest check covers the subject, message, context and attachment labels. Attachment indexes start at one in manifest order. The rules flag categories such as email and credentials without returning matches. An unchecked file needs manual inspection. A screened file can still contain secrets, especially in encoded text. Review reads one attachment at a time into memory.
 
-Show the editable title, message, destination, selected evidence and warnings in the draft. Call Submit when the reporter chooses **Send**. After acceptance, `client.Privacy(ctx, receipt.ID)` fetches the receiver's optional `privacy-review` results, including pending uploads and notes. Its rules may differ from the local checks.
+Show the editable subject, message, destination, selected evidence and warnings in the draft. Call Submit when the reporter chooses **Send**. After acceptance, `client.Privacy(ctx, receipt.ID)` fetches the receiver's optional `privacy-review` results, including pending uploads and notes. Its rules may differ from the local checks.
 
 ## Suggest evidence before Send
 

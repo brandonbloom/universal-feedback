@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./client.js",
+    "./mail": "./mail.js",
     "./discovery": "./discovery.js",
     "./extension": "./extension.js",
     "./embed": "./embed.js",

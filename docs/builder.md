@@ -4,11 +4,11 @@ A reporter types a sentence, adds a screenshot, then removes a log. The app shou
 
 ## One editable draft
 
-Keep the destination, title, message, attachments and privacy warnings together. Let the reporter change the selection in place and choose **Send** directly from the draft.
+Keep the destination, subject, message, attachments and privacy warnings together. Let the reporter change the selection in place and choose **Send** directly from the draft.
 
-A title helps people find feedback in history. A client can suggest one on device from the message and show it in an editable field. Let the reporter keep, change or clear it. Send the visible title with the report. Never wait for a suggestion to enable Send or let a late suggestion overwrite an edit.
+A subject helps people find feedback in history. A client can suggest one on device from the message and show it in an editable field. Let the reporter keep, change or clear it. Send the visible subject with the report. Never wait for a suggestion to enable Send or let a late suggestion overwrite an edit.
 
-Set `titleSource` to `generated` only for an unchanged AI suggestion. Omit the source after edits and omit both fields when cleared. See the [title rules](bundle.html#titles). Include the title in local [privacy screening](privacy.html) because a summary can repeat private details from the message.
+Set `subjectSource` to `generated` only for an unchanged AI suggestion. Omit the source after edits and omit both fields when cleared. See the [subject rules](bundle.html#subjects). Include the subject in local [privacy screening](privacy.html) because a summary can repeat private details from the message.
 
 <h2 id="suggestions">Suggestions and Send checks</h2>
 
@@ -20,7 +20,7 @@ On Send, combine undecided suggestions, missing attachments and [destination che
 
 | Operation | What the app supplies | What the SDK does |
 |---|---|---|
-| Start | Optional message, title and app context | Keep an editable local draft. |
+| Start | Optional message, subject and app context | Keep an editable local draft. |
 | Attach or remove | A file or collector result | Keep the selection local. Preserve display names, media types and optional profiles. |
 | Prepare | The finished selection | Snapshot the fields and files locally. Require a message or at least one file. |
 | Send | The reporter’s Send action for this draft and destination | Use the selected [delivery method](delivery.html). Report acceptance and remaining work separately when supported. |
@@ -39,9 +39,9 @@ const builder = new ReportBuilder({ message: 'The picture froze' });
 if (screenshot) builder.attach(screenshot);
 
 let report;
-titleInput.oninput = () => {
+subjectInput.oninput = () => {
   report = undefined;
-  builder.title = titleInput.value.trim() || undefined;
+  builder.subject = subjectInput.value.trim() || undefined;
 };
 
 async function send() {
@@ -50,7 +50,7 @@ async function send() {
 }
 ```
 
-The host supplies the controls, updates the builder as the reporter types and calls `send()` on **Send**. Assigning `builder.title` clears the source automatically. Lock edits and repeated clicks during delivery. The [Web SDK](web.html) hashes files during preparation, sends the declaration and uploads any remaining bytes. After an interruption, retry with the same prepared report to preserve its ID.
+The host supplies the controls, updates the builder as the reporter types and calls `send()` on **Send**. Assigning `builder.subject` clears the source automatically. Lock edits and repeated clicks during delivery. The [Web SDK](web.html) hashes files during preparation, sends the declaration and uploads any remaining bytes. After an interruption, retry with the same prepared report to preserve its ID.
 
 For offline Save, prepare the snapshot locally with `report ??= await builder.prepare()`, then call `await report.export()`. Editing the builder leaves the prepared report unchanged. For a changed report, discard the cached snapshot and prepare a new one with a fresh ID.
 

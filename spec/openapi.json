@@ -506,8 +506,8 @@
                 "type": "object",
                 "additionalProperties": false,
                 "dependentRequired": {
-                  "titleSource": [
-                    "title"
+                  "subjectSource": [
+                    "subject"
                   ],
                   "reportingApp": [
                     "reportingAppVersion"
@@ -533,13 +533,13 @@
                     "type": "string",
                     "maxLength": 16384
                   },
-                  "title": {
+                  "subject": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120,
                     "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
                   },
-                  "titleSource": {
+                  "subjectSource": {
                     "const": "generated"
                   },
                   "reportingApp": {
@@ -749,22 +749,22 @@
         ],
         "if": {
           "properties": {
-            "titleSource": {
+            "subjectSource": {
               "const": "generated"
             }
           },
           "required": [
-            "titleSource"
+            "subjectSource"
           ]
         },
         "then": {
           "properties": {
-            "title": {
+            "subject": {
               "type": "string"
             }
           },
           "required": [
-            "title"
+            "subject"
           ]
         },
         "properties": {
@@ -792,7 +792,7 @@
             ],
             "title": "Message"
           },
-          "title": {
+          "subject": {
             "anyOf": [
               {
                 "type": "string",
@@ -804,9 +804,9 @@
                 "type": "null"
               }
             ],
-            "title": "Title"
+            "title": "Subject"
           },
-          "titleSource": {
+          "subjectSource": {
             "anyOf": [
               {
                 "type": "string",
@@ -816,7 +816,7 @@
                 "type": "null"
               }
             ],
-            "title": "Titlesource"
+            "title": "Subjectsource"
           },
           "reportingApp": {
             "not": {

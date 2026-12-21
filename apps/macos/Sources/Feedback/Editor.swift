@@ -151,7 +151,7 @@ final class Composer: ObservableObject {
 
     func save(_ report: Report) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = FeedbackTitle.bundleFilename(report.manifest.title, id: report.manifest.id)
+        panel.nameFieldStringValue = FeedbackTitle.bundleFilename(report.manifest.subject, id: report.manifest.id)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         busy = true
         status = "Saving…"
@@ -272,7 +272,7 @@ struct Editor: View {
             }
             DestinationControl(model: model)
             if let report = model.report {
-                if let title = report.manifest.title { Text(verbatim: title).font(.title3.bold()) }
+                if let title = report.manifest.subject { Text(verbatim: title).font(.title3.bold()) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(verbatim: report.manifest.message ?? "No message")

@@ -62,7 +62,7 @@ final class ReportTests: XCTestCase {
 
     func testEditableTitleAndExport() throws {
         var report = Report(subject: FeedbackTitle(text: "Filters", generated: true), message: "Search loses filters")
-        XCTAssertEqual(try report.declaration().titleSource, "generated")
+        XCTAssertEqual(try report.declaration().subjectSource, "generated")
         XCTAssertEqual(Entry(report).title, "Filters")
         let first = report.id
         XCTAssertFalse(try report.archive().isEmpty)
@@ -71,10 +71,10 @@ final class ReportTests: XCTestCase {
         XCTAssertNil(report.subject)
         XCTAssertNotEqual(try report.declaration().id, first)
         report.subject = FeedbackTitle(text: "Search filters")
-        XCTAssertNil(try report.declaration().titleSource)
+        XCTAssertNil(try report.declaration().subjectSource)
         report.frozen = try report.declaration()
         report.subject = FeedbackTitle(text: "")
-        XCTAssertEqual(try report.declaration().title, "Search filters")
+        XCTAssertEqual(try report.declaration().subject, "Search filters")
     }
 
     func testMissingAttachmentBeforeFirstSendOnly() throws {

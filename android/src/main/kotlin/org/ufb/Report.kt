@@ -46,13 +46,13 @@ data class Artifact(
 /** Local composition. Each review creates a new submission identity. */
 class Draft @JvmOverloads constructor(var message: String? = null) {
     /** Optional single-line summary. Editing it clears generated provenance. */
-    var title: String? = null
+    var subject: String? = null
         set(value) {
-            if (value != field) titleSource = null
+            if (value != field) subjectSource = null
             field = value
         }
     /** Set to "generated" after assigning an unedited machine suggestion. */
-    var titleSource: String? = null
+    var subjectSource: String? = null
     var app: String? = null
     /** Name of the reporting client. Supply together with reportingAppVersion. */
     var reportingApp: String? = null
@@ -86,8 +86,8 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
             addProperty("ufb", REVISION)
             addProperty("id", UUID.randomUUID().toString())
             message?.let { addProperty("message", it) }
-            title?.let { addProperty("title", it) }
-            titleSource?.let { addProperty("titleSource", it) }
+            subject?.let { addProperty("subject", it) }
+            subjectSource?.let { addProperty("subjectSource", it) }
             app?.let { addProperty("app", it) }
             reportingApp?.let { addProperty("reportingApp", it) }
             reportingAppVersion?.let { addProperty("reportingAppVersion", it) }
@@ -109,20 +109,28 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
     }
 }
 
+// Normalize archived reports and responses from older receivers before validation.
+internal fun JsonObject.normalizeSubject() {
+    if (!has("title") && !has("titleSource")) return
+    require(!has("subject") && !has("subjectSource"))
+    remove("title")?.let { add("subject", it) }
+    remove("titleSource")?.let { add("subjectSource", it) }
+}
+
 internal fun JsonObject.inventory(): List<Artifact> {
-    require(keySet().all { it in setOf("ufb", "id", "message", "title", "titleSource", "app",
+    require(keySet().all { it in setOf("ufb", "id", "message", "subject", "subjectSource", "app",
         "reportingApp", "reportingAppVersion", "component", "traceId", "artifacts") })
     require(string("ufb") == REVISION)
     uuid()
-    val title = optional("title")
+    val subject = optional("subject")
     val reportingApp = optional("reportingApp")
     val version = optional("reportingAppVersion")
     require((reportingApp == null) == (version == null))
-    for (label in listOfNotNull(title, reportingApp, version)) {
+    for (label in listOfNotNull(subject, reportingApp, version)) {
         label.checked(120)
         require('\n' !in label && '\r' !in label)
     }
-    optional("titleSource")?.let { require(it == "generated" && title != null) }
+    optional("subjectSource")?.let { require(it == "generated" && subject != null) }
     optional("app")?.checked()
     optional("component")?.checked()
     optional("traceId")?.let { require(it.matches(Regex("[0-9a-f]{32}"))) }
@@ -144,8 +152,8 @@ internal fun JsonObject.inventory(): List<Artifact> {
 class Report private constructor(val manifest: String, private val data: Map<UUID, ByteArray>, json: JsonObject) {
     val id = json.uuid()
     val message = json.optional("message")
-    val title = json.optional("title")
-    val titleSource = json.optional("titleSource")
+    val subject = json.optional("subject")
+    val subjectSource = json.optional("subjectSource")
     val app = json.optional("app")
     val reportingApp = json.optional("reportingApp")
     val reportingAppVersion = json.optional("reportingAppVersion")
@@ -155,7 +163,7 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
 
     internal fun matches(remote: JsonObject): Boolean =
         remote.uuid() == id && remote.inventory() == artifacts &&
-            remote.optional("title") == title && remote.optional("titleSource") == titleSource &&
+            remote.optional("subject") == subject && remote.optional("subjectSource") == subjectSource &&
             remote.optional("message") == message && remote.optional("app") == app &&
             remote.optional("reportingApp") == reportingApp &&
             remote.optional("reportingAppVersion") == reportingAppVersion &&
@@ -221,7 +229,7 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
                 return data
             }
             val text = bytes("feedback.yaml", MANIFEST_LIMIT).decodeToString(throwOnInvalidSequence = true)
-            val json = decodeArchiveManifest(text)
+            val json = decodeArchiveManifest(text).apply { normalizeSubject() }
             val manifest = json.toString()
             val parts = json.inventory()
             require(parts.size + 1 == entries.size)

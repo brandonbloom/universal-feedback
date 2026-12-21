@@ -45,8 +45,8 @@ class Manifest(Record):
     ufb: Literal[VERSION]
     id: UUID
     message: Message | None = None
-    title: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[^\r\n]*\S[^\r\n]*$")
-    titleSource: Literal["generated"] | None = None
+    subject: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[^\r\n]*\S[^\r\n]*$")
+    subjectSource: Literal["generated"] | None = None
     reportingApp: ReportingLabel | MISSING = MISSING
     reportingAppVersion: ReportingLabel | MISSING = MISSING
     app: Label | None = None
@@ -54,12 +54,24 @@ class Manifest(Record):
     traceId: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     artifacts: list[Artifact] = Field(default_factory=list, max_length=16)
 
+    @model_validator(mode="before")
+    @classmethod
+    def read_legacy_subject(cls, data):
+        if isinstance(data, dict) and ("title" in data or "titleSource" in data):
+            if "subject" in data or "subjectSource" in data:
+                raise ValueError("Mixed subject fields")
+            data = data.copy()
+            for old, new in (("title", "subject"), ("titleSource", "subjectSource")):
+                if old in data:
+                    data[new] = data.pop(old)
+        return data
+
     @model_validator(mode="after")
     def consistent(self):
         if (self.reportingApp is MISSING) != (self.reportingAppVersion is MISSING):
             raise ValueError("Include both reporting app and version or neither")
-        if self.titleSource and not self.title:
-            raise ValueError("A generated title needs text")
+        if self.subjectSource and not self.subject:
+            raise ValueError("A generated subject needs text")
         if not self.message and not self.artifacts:
             raise ValueError("Include a message or evidence")
         if len({a.id for a in self.artifacts}) != len(self.artifacts):
@@ -71,8 +83,8 @@ class Manifest(Record):
     model_config = ConfigDict(
         json_schema_extra={
             "dependentRequired": REPORTING_PAIR,
-            "if": {"required": ["titleSource"], "properties": {"titleSource": {"const": "generated"}}},
-            "then": {"required": ["title"], "properties": {"title": {"type": "string"}}},
+            "if": {"required": ["subjectSource"], "properties": {"subjectSource": {"const": "generated"}}},
+            "then": {"required": ["subject"], "properties": {"subject": {"type": "string"}}},
             "anyOf": [
                 {
                     "required": ["message"],

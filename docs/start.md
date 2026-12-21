@@ -25,13 +25,13 @@ Drop one or more files onto the draft or choose **Attach**. Check the file list 
 
 ## Try it in two minutes
 
-Open [Little List](demo.html), the [Web SDK example](web.html#embedding), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Write a note and add an optional title. Attach a sample file or choose **+ Activity log**. Check everything in the draft and choose **Save bundle** to inspect it offline. If you run the local receiver, you can also send it and open **Sent** to append a note.
+Open [Little List](demo.html), the [Web SDK example](web.html#embedding), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Write a note and add an optional subject. Attach a sample file or choose **+ Activity log**. Check everything in the draft and choose **Save bundle** to inspect it offline. If you run the local receiver, you can also send it and open **Sent** to append a note.
 
 The demo is for a trusted local user. Anyone with access to this receiver can read and delete all submissions. Use synthetic data. The static site alone supports offline export.
 
 ## Before sending
 
-Check the destination, note, title and attachments together in the draft. An app can suggest a title based on your feedback. You can edit or remove it before sending. The title travels with the report. When there are no warnings, **Send** delivers the draft immediately.
+Check the destination, note, subject and attachments together in the draft. An app can suggest a subject based on your feedback. You can edit or remove it before sending. The subject travels with the report. When there are no warnings, **Send** delivers the draft immediately.
 
 A video player can offer to include playback position, caption language and a short log. Choose which details to keep. If you change your mind about sharing a screenshot, remove it from the draft.
 

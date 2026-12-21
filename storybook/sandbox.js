@@ -70,7 +70,7 @@
       const open = () => previewScheme(openComposer({
         app: "Reading list", component: "Search", message: note, selectedText: "Sort by title",
         reportingApp: "Reading list", reportingAppVersion: "1.2.0", visualFeedback: true,
-        ...(location.search === "?suggestion" && { title: "Sorting clears search", titleSource: "generated" }),
+        ...(location.search === "?suggestion" && { subject: "Sorting clears search", subjectSource: "generated" }),
       }).getRootNode());
       document.querySelector("button").onclick = open;
       open();
@@ -86,7 +86,7 @@
       document.querySelector("#include-all").click();
     }
     if (location.search === "?details") {
-      document.querySelector("#report-title").value = "Sorting clears search";
+      document.querySelector("#report-subject").value = "Sorting clears search";
       document.querySelector("#context").open = true;
       document.querySelector("#app").value = "Reading list";
     }

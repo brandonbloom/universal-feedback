@@ -23,15 +23,15 @@ Little List creates a draft about reordering tasks and attaches a synthetic acti
 ```python
 from ufb.archive import compose, pack, review, unpack
 
-manifest, parts = compose("Can I reorder tasks?", title="Task reordering")
+manifest, parts = compose("Can I reorder tasks?", subject="Task reordering")
 pack("question.ufb", manifest, parts)
 manifest, parts = unpack("question.ufb")
 print(review(manifest, parts))
 ```
 
-The optional [title](bundle.html#titles) is screened locally by `review`. Pass `title_source="generated"` only for an unchanged AI suggestion. Omit that argument after a title edit. Omit both arguments to remove the title.
+The optional [subject](bundle.html#subjects) is screened locally by `review`. Pass `subject_source="generated"` only for an unchanged AI suggestion. Omit that argument after a subject edit. Omit both arguments to remove the subject.
 
-No receiver is involved. Keep the file private. A [bundle](bundle.html) contains the title, message and evidence in an unencrypted stored ZIP. Pick a new path for each export. Calls to `pack` refuse to overwrite existing files.
+No receiver is involved. Keep the file private. A [bundle](bundle.html) contains the subject, message and evidence in an unencrypted stored ZIP. Pick a new path for each export. Calls to `pack` refuse to overwrite existing files.
 
 ## Select and review evidence
 
@@ -82,7 +82,7 @@ Both text fields must be nonblank single lines without ASCII controls or DEL. Fi
 
 ## Send
 
-Choose a trusted receiver in the host application. Show the destination, editable title, message, files and warnings together. Call the delivery function when the reporter chooses **Send**. The SDK has no consent UI. A user can keep the file offline indefinitely. Use synthetic data with the single-user demo.
+Choose a trusted receiver in the host application. Show the destination, editable subject, message, files and warnings together. Call the delivery function when the reporter chooses **Send**. The SDK has no consent UI. A user can keep the file offline indefinitely. Use synthetic data with the single-user demo.
 
 ```python
 from ufb.archive import unpack
@@ -101,7 +101,7 @@ Text takes one POST, even with a write-only receiver. Discovery contacts the rec
 
 ## Recover after interruption
 
-To show a receipt immediately, split delivery into two steps. Save the complete reviewed bundle first. The declaration itself includes the title, message, context, filenames and digests.
+To show a receipt immediately, split delivery into two steps. Save the complete reviewed bundle first. The declaration itself includes the subject, message, context, filenames and digests.
 
 ```python
 def start_delivery(receiver, path):

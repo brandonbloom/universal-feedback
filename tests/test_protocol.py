@@ -94,16 +94,22 @@ class Protocol(TestCase):
                 with self.assertRaises(ValueError):
                     type(report).model_validate(payload)
 
-    def test_title(self):
+    def test_subject(self):
         schema = json.loads(Path("spec/manifest.schema.json").read_text())
-        self.payload.update(title="Playback stopped", titleSource="generated")
+        self.payload.update(subject="Playback stopped", subjectSource="generated")
         jsonschema.validate(self.payload, schema)
         report = type(self.manifest).model_validate(self.payload)
-        path = self.root / "title.ufb"
+        legacy = dict(self.payload)
+        legacy["title"] = legacy.pop("subject")
+        legacy["titleSource"] = legacy.pop("subjectSource")
+        self.assertEqual(type(report).model_validate(legacy), report)
+        with self.assertRaises(ValueError):
+            type(report).model_validate(dict(legacy, subject="Other"))
+        path = self.root / "subject.ufb"
         pack(path, report, self.data)
         self.assertEqual(unpack(path), (report, self.data))
-        for title in [None, "", " ", "two\nlines", "x" * 121]:
-            invalid = dict(self.payload, title=title)
+        for subject in [None, "", " ", "two\nlines", "x" * 121]:
+            invalid = dict(self.payload, subject=subject)
             with self.assertRaises(jsonschema.ValidationError):
                 jsonschema.validate(invalid, schema)
             with self.assertRaises(ValueError):

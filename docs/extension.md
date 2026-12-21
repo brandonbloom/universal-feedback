@@ -6,11 +6,13 @@ The extension provides a [standalone composer](model.html#feedback-entry), even 
 
 ## Send or save a report
 
+If the site lists an [email destination](discovery.html#email), check **To** and choose **Save email draft**. Open `feedback.eml` in your mail app. Check the sending account and the attached bundle before sending. If your mail app only displays the file, choose **Save bundle** and attach it to a new message instead.
+
 1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. The screenshot starts selected in memory. Choose **Exclude** to leave it out or **Include** to mask it and allow saving it with the draft. If you leave the default unchanged, **Send checks** requires **Send with screenshot** or **Save with screenshot**. Selected text stays out until you include it.
 2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. Excluding and re-including the screenshot preserves masks. To start over, choose **Remove screenshot** and then **Capture visible tab**. Masking the image leaves the selected text unchanged.
 3. Drop files onto the open popup or choose **Attach files**. Check the names and previews. Choose **Remove** beside a file to leave it out. Each attachment includes the original filename and all its bytes, even if only part of the text is shown. Masks apply only to the tab capture. The bundle holds up to 16 files totaling 128 MiB, including the screenshot, selected text and video. The destination may accept less.
 4. For a recording, choose **Add video** and select an MP4, WebM or MOV file. Check the entire clip, including sound. Screenshot masks do not affect videos. To record a screen, use the [web app](web-app.html).
-5. Check the recipient above **Send**. Choose **Send** to deliver the report, or **Save bundle** to download a copy without submitting it. The suggested filename uses your title when possible, such as `search-failed.ufb`, and falls back to `feedback.ufb`. Check the download before closing the popup. Closing discards unsaved changes. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
+5. Check the recipient above **Send**. Choose **Send** to deliver the report, or **Save bundle** to download a copy without submitting it. The suggested filename uses your subject when possible, such as `search-failed.ufb`, and falls back to `feedback.ufb`. Check the download before closing the popup. Closing discards unsaved changes. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
 
 <img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
 
@@ -18,7 +20,7 @@ The extension provides a [standalone composer](model.html#feedback-entry), even 
 
 On a trusted device, choose the arrow beside **Send**. **Save Draft** keeps one editable copy in this browser and closes the popup after the save succeeds. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
 
-The copy includes the title, note, included text, included screenshot with its masks, attached files and any chosen video. A screenshot selected only by default stays out of saved drafts, including autosaves. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
+The copy includes the subject, note, included text, included screenshot with its masks, attached files and any chosen video. A screenshot selected only by default stays out of saved drafts, including autosaves. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
 
 Choose **Open…** and **Resume saved draft**. This restores the saved choices and autosave setting without mixing in suggestions from the new page. Find the destination again if needed. Turning autosave off saves the draft once and stops further updates.
 
@@ -26,9 +28,9 @@ The draft stays until replaced, deleted or cleared by the browser. Choose **Open
 
 ## Open recent feedback
 
-If you want a local record, choose the arrow beside **Send** and select **Keep the last 10 sent and exported notes, titles and recipient sites on this device** before sending or saving. Choose **Open…** and expand an entry to read it. If you enabled export history alone, opt in again to include sent reports. Sent entries identify the recipient by origin. A download request only records an attempted export. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and evidence stay in the popup.
+If you want a local record, choose the arrow beside **Send** and select **Keep the last 10 sent and exported notes, subjects and recipient sites on this device** before sending or saving. Choose **Open…** and expand an entry to read it. If you enabled export history alone, opt in again to include sent reports. Sent entries identify the recipient by origin. A download request only records an attempted export. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished subject, note and evidence stay in the popup.
 
-On a shared device, leave history off. The browser can store the title, note, date, recipient origin and whether you included a screenshot, selection or video. It never adds the selected passage to feedback history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear feedback history** removes existing entries and leaves downloaded files alone.
+On a shared device, leave history off. The browser can store the subject, note, date, recipient origin and whether you included a screenshot, selection or video. It never adds the selected passage to feedback history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear feedback history** removes existing entries and leaves downloaded files alone.
 
 ## Check the recipient
 
@@ -58,7 +60,7 @@ There is no automatic redaction. If you cannot check or mask the image confident
 
 When the composer requests a screenshot, open **UFB · Save feedback** in the browser toolbar within one minute. Choose **Include** beside the screenshot, mask private details, then choose **Share screenshot with page**. Check the site address and choose **Confirm sharing** or **Cancel**. Check the attachment in the composer before sending. Closing the popup without sharing lets the request expire.
 
-All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, title, video or feedback history. Each image needs a new request and confirmation. The page cannot trigger capture.
+All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, subject, video or feedback history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
 In addition to active tab access, the extension requests permission to run a content script on www.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the hosted /universal-feedback/ path over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
 

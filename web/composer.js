@@ -19,11 +19,11 @@ export function openComposer({
   message = "",
   selectedText = "",
   sendChecks = [],
-  title,
-  titleSource,
+  subject,
+  subjectSource,
   onSent,
 } = {}) {
-  validateReportMetadata({ title, titleSource, reportingApp, reportingAppVersion });
+  validateReportMetadata({ subject, subjectSource, reportingApp, reportingAppVersion });
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
@@ -99,7 +99,7 @@ export function openComposer({
   .sent #success-icon{display:block;margin:auto;background:var(--tint);color:var(--brand);border-radius:50%;padding:11px}
   @media(max-width:520px){
     dialog{padding:16px;border-radius:16px}
-    textarea,#title,#identifier{font-size:16px}
+    textarea,#subject,#identifier{font-size:16px}
     #items label{flex-wrap:wrap}
     #items small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left;text-wrap:balance}
     button,#suggestions .plain{min-height:42px}
@@ -130,7 +130,7 @@ export function openComposer({
   <details id="privacy" hidden><summary>Privacy controls</summary>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
-  <small>Preview whole, case-sensitive matches in the title, note, filenames and text files. Applying clears page and reporting details and file sources. Text and JSON only, up to 4 MiB each.</small>
+  <small>Preview whole, case-sensitive matches in the subject, note, filenames and text files. Applying clears page and reporting details and file sources. Text and JSON only, up to 4 MiB each.</small>
   </details></fieldset>
   <footer><button type="button" id="export" class="plain">Save bundle</button>
   <button class="send" id="send">Send</button>
@@ -191,13 +191,13 @@ export function openComposer({
     frozen,
     prepared,
     busy = false;
-  const heading = $("#title");
-  function fillTitle(text, source) {
+  const heading = $("#subject");
+  function fillSubject(text, source) {
     heading.value = text ?? "";
-    titleSource = source;
+    subjectSource = source;
     $("#generated").hidden = !source;
   }
-  fillTitle(title, titleSource);
+  fillSubject(subject, subjectSource);
   heading.onkeydown = (event) => {
     if (event.key === "Enter" && !event.isComposing) event.preventDefault();
   };
@@ -207,7 +207,7 @@ export function openComposer({
   $("#identifier").oninput = syncPrivacy;
   heading.oninput = () => {
     syncPrivacy();
-    titleSource = undefined;
+    subjectSource = undefined;
     $("#generated").hidden = true;
     prepared = undefined;
   };
@@ -466,7 +466,7 @@ export function openComposer({
     identifier.value = "";
     if (apply) {
       $("textarea").value = result.message;
-      fillTitle(result.title, result.titleSource);
+      fillSubject(result.subject, result.subjectSource);
       files.splice(0, files.length, ...result.files);
       // Keep only reviewed files. Never offer the original again after a scrub.
       selection = undefined;
@@ -510,7 +510,7 @@ export function openComposer({
         pre.textContent = text;
         results.append(label, pre);
       }
-      if (result.title) show("Title · " + result.titleCount + " matches", result.title);
+      if (result.subject) show("Subject · " + result.subjectCount + " matches", result.subject);
       show(
         "Note · " + result.messageCount + " matches",
         result.message || "(empty)",
@@ -593,8 +593,8 @@ export function openComposer({
   function textFields() {
     return {
       message: $("textarea").value,
-      title: heading.value.trim() ? heading.value : undefined,
-      titleSource,
+      subject: heading.value.trim() ? heading.value : undefined,
+      subjectSource,
     };
   }
   async function draft() {
@@ -640,7 +640,7 @@ export function openComposer({
       const report = frozen || await draft();
       const { bundleFilename } = await import("./archive.js");
       link.href = URL.createObjectURL(await report.export());
-      link.download = bundleFilename(report.title);
+      link.download = bundleFilename(report.subject);
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch (err) {
@@ -703,7 +703,7 @@ export function openComposer({
       const submitted = document.createElement("div");
       submitted.id = "submitted";
       submitted.dir = "auto";
-      submitted.textContent = [report.title, report.message, ...report.files.map(({file}) => file.name)]
+      submitted.textContent = [report.subject, report.message, ...report.files.map(({file}) => file.name)]
         .filter(Boolean).join("\n");
       details.replaceWith(details.textContent);
       done.before(submitted, reference);

@@ -1,6 +1,6 @@
 # Contributing to the Apple apps
 
-The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [Safari extension](safari.html). They share the title field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
+The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [Safari extension](safari.html). They share the subject field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
 
 ## macOS
 
@@ -154,6 +154,6 @@ Inspect both appearances in `.build/swiftbook/review/index.html` before committi
 
 Planned work includes larger streaming transfers, background progress and flattened screenshot masks. A share extension should accept only explicitly shared items, save offline and return to the source app without waiting for upload. It cannot assume access to the originating app’s diagnostics.
 
-## Checking titles on both platforms
+## Checking subjects on both platforms
 
-On a device with Apple Intelligence available and an SDK that includes Foundation Models, type a message and pause. Check that the suggestion appears inline and that typing over it removes the generated label. Clear the field and confirm that Send leaves the title out. On systems without the model, confirm that you can type a title or send without one. Interrupt a send and verify that a retry preserves the original title, message and files.
+On a device with Apple Intelligence available and an SDK that includes Foundation Models, type a message and pause. Check that the suggestion appears inline and that typing over it removes the generated label. Clear the field and confirm that Send leaves the subject out. On systems without the model, confirm that you can type a subject or send without one. Interrupt a send and verify that a retry preserves the original subject, message and files.

@@ -23,8 +23,8 @@ export { selectedPageText };
  * @param {Function} [options.extensionBridge] Optional async lookup for an extension that shares screenshots with the embedded composer.
  * @param {boolean|object} [options.visualFeedback] Enable optional page annotations. Use {design: true} to allow design suggestions.
  * @param {boolean} [options.exportOnly] Offer local export without submission.
- * @param {string} [options.title] Editable title, up to 120 characters.
- * @param {"generated"} [options.titleSource] Only for unedited generated titles.
+ * @param {string} [options.subject] Editable subject, up to 120 characters.
+ * @param {"generated"} [options.subjectSource] Only for unedited generated subjects.
  * @param {string} [options.message] Editable note.
  * @param {string} [options.selectedText] Optional local suggestion captured before focus changed. Pass an empty string to disable selection suggestions.
  * @param {object[]} [options.sendChecks] Local advisory rules evaluated before sending or exporting.

@@ -85,7 +85,7 @@ final class RecentFeedbackTests: XCTestCase {
     func testHistorySearchUsesLocalTextAndNamesOnly() throws {
         let history = HistorySelection()
         let file = Artifact(name: "Proof.png", mediaType: "image/png", data: Data("excluded".utf8))
-        let match = SentFeedback(try Manifest(message: "Second line", title: "Résumé", artifacts: [file]))
+        let match = SentFeedback(try Manifest(message: "Second line", subject: "Résumé", artifacts: [file]))
         history.entries = [SentFeedback(try Manifest(message: "Other")), match]
         for query in [" resume ", "LINE", "proof", match.id.uuidString.lowercased()] {
             history.search = query
