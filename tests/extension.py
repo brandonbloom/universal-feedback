@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -17,6 +18,10 @@ from ufb.archive import unpack
 root = Path("extension-build").resolve()
 manifest = json.loads((root / "manifest.json").read_text())
 assert manifest["permissions"] == ["activeTab", "scripting"] and "host_permissions" not in manifest
+for size in (16, 32, 48, 64, 96, 128, 256, 512):
+    icon = (root / manifest["icons"][str(size)]).read_bytes()
+    assert icon.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack_from(">II", icon, 16) == (size, size)
 origin = "https://popup.test"
 assets = {"/" + str(f.relative_to(root)): f for f in root.rglob("*") if f.is_file()}
 
