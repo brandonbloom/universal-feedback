@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import base64
 from contextlib import asynccontextmanager
 import fcntl
 import hashlib
@@ -21,8 +22,12 @@ async def connect(*, operator=True, confirmation=""):
     args = ["mcp", "-receiver", os.environ["UFB_QUEUE_URL"]]
     if operator:
         args.extend(["-queue", os.environ["UFB_QUEUE_DIR"]])
+    env = {"UFB_CONFIRMED_REVISION": confirmation}
+    if operator:
+        helper = Path.home() / "Library/Application Support/UFB/Dogfood/scrub-image"
+        env["UFB_EVIDENCE_HELPER"] = os.getenv("UFB_EVIDENCE_HELPER", str(helper))
     server = StdioServerParameters(
-        env={"UFB_CONFIRMED_REVISION": confirmation},
+        env=env,
         command=str(root / "bin" / "ufb"),
         args=args,
     )
@@ -115,6 +120,11 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("poll")
     commands.add_parser("log", help="Read a sanitized title and message as JSON on stdin")
+    evidence = commands.add_parser("evidence", help="Request a screened preview of a trusted revision")
+    evidence.add_argument("id")
+    evidence.add_argument("revision")
+    evidence.add_argument("index", type=int, help="-1 types, 0 message, 1 and up attachments")
+    evidence.add_argument("--image", type=Path, help="Create a private PNG outside the repository")
     resolve = commands.add_parser("resolve")
     resolve.add_argument("id")
     resolve.add_argument("revision")
@@ -127,6 +137,23 @@ def main():
             print(json.dumps(asyncio.run(log(summary(sys.stdin.read())))))
         except Exception:
             sys.exit("Chat log incomplete. Check input, screening, queue and pending IDs. Retry only the same summary.")
+        return
+    if action == "evidence":
+        destination = options.pop("image")
+        preview = asyncio.run(call("read_evidence", options))
+        encoded = preview.pop("pngBase64", None)
+        if preview.get("kind") == "image":
+            if destination is None:
+                sys.exit("Choose --image with a new private PNG path.")
+            target = destination.resolve()
+            if target.is_relative_to(Path(__file__).resolve().parents[4]) or target.suffix != ".png":
+                sys.exit("Choose a .png outside the checkout.")
+            png = base64.b64decode(encoded, validate=True)
+            if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                sys.exit("Invalid preview.")
+            with os.fdopen(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as f:
+                f.write(png)
+        print(json.dumps(preview, ensure_ascii=False))
         return
     args = {k: v for k, v in options.items() if v is not None}
     print(json.dumps(asyncio.run(call(action + "_feedback", args)), ensure_ascii=False))

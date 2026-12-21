@@ -43,6 +43,11 @@ def exercise(directory, url):
         run("resolve", key, item["revision"], "waiting")
         assert not run("poll")["items"]
 
+        assert run("evidence", key, item["revision"], "0")["kind"] == "withheld"
+        env["UFB_CONFIRMED_REVISION"] = item["revision"]
+        assert run("evidence", key, item["revision"], "0")["text"] == message
+        del env["UFB_CONFIRMED_REVISION"]
+
         data = {"title": "Synthetic title", "message": "Show feedback in history"}
         logged = run("log", data=data)
         assert logged["status"] == "logged"
@@ -81,6 +86,12 @@ def exercise(directory, url):
         (approved / (key + ".sha256")).write_text(hashlib.sha256(message.encode()).hexdigest())
         item, = run("poll")["items"]
         assert item["status"] == "approved" and item["message"] == message
+        run("resolve", key, item["revision"], "waiting")
+        assert not run("poll")["items"]
+        assert run("evidence", key, item["revision"], "-1") == {
+            "kind": "metadata", "count": 0, "items": [],
+        }
+        assert run("evidence", key, item["revision"], "0")["text"] == message
         run("resolve", key, item["revision"], "landed", "a" * 40)
         assert not run("poll")["items"]
         assert http.get("/ufb/submissions/" + key).is_success

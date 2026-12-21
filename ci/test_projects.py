@@ -5,6 +5,8 @@ from ci.projects import affected, plan
 
 class Projects(unittest.TestCase):
     def test_scope(self):
+        self.assertEqual(affected("ci/evidence/scrub.swift"), {"macos"})
+        self.assertEqual(affected("cmd/ufb/evidence.go"), {"cli", "dogfood"})
         self.assertEqual(affected("relay/worker.mjs"), {"relay"})
         self.assertEqual(affected("ci/ios/testflight"), {"ios"})
         self.assertEqual(affected("apps/macos/Snapshots/Proof/mac.light.png"), {"docs"})
