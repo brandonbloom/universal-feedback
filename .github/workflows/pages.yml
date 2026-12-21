@@ -11,7 +11,8 @@ on:
       - storybook/Snapshots/**
       - site/**
       - spec/**
-      - examples/**
+      - examples/*.json
+      - web/examples/little-list/**
       - web/*.js
       - apps/web/*.js
       - apps/web/*.html

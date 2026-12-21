@@ -1,10 +1,10 @@
-import { present } from "./web/embed.js";
-import { breadcrumbs, outline } from "./web/collect.js";
+import { present } from "../../embed.js";
+import { breadcrumbs, outline } from "../../collect.js";
 
 const $ = (s) => document.querySelector(s);
 const hosted = document.body.hasAttribute("data-static");
 if (hosted) {
-  $("#sent").hidden = true;
+  $("#sent").remove();
   $("#give").textContent = "Create feedback";
   $("#demo-info").textContent = "Try a sample report. Save a bundle to your device. This demo never submits feedback.";
 }
@@ -58,7 +58,7 @@ $("#give").onclick = () =>
 draw();
 
 async function history() {
-  const { Client } = await import("./web/client.js");
+  const { Client } = await import("../../client.js");
   const client = new Client();
   const target = $("#reports");
   target.textContent = "Loading…";
@@ -170,7 +170,7 @@ async function history() {
       "Start the local receiver to see submissions. Offline bundle export works without it.";
   }
 }
-$("#sent").onclick = () => {
+if (!hosted) $("#sent").onclick = () => {
   $("#tasks").hidden = true;
   $("#history").hidden = false;
   history();

@@ -8,6 +8,16 @@ python3.12 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
+<h2 id="python-embedding">Embedding</h2>
+
+Run the [Little List example](https://github.com/brandonbloom/universal-feedback/blob/main/examples/python/__main__.py) from the repository root.
+
+```sh
+python -m examples.python
+```
+
+Little List creates a draft about reordering tasks and attaches a synthetic activity log. It records actions without task text. The example saves a bundle in a temporary directory, reopens it and prints the privacy checks and file path. Open the file in [Bundle Studio](web-app.html) to inspect it. Nothing is sent.
+
 ## Save one sentence offline
 
 ```python

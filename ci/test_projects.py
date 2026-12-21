@@ -34,6 +34,14 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("receiver/form.go"), {"receiver", "cli"})
         self.assertEqual(affected("archive.go"), {"go", "receiver", "cli"})
 
+    def test_sdk_examples(self):
+        self.assertEqual(affected("web/examples/little-list/demo.js"), {"docs", "live"})
+        self.assertEqual(affected("examples/go/main.go"), {"go"})
+        self.assertEqual(affected("examples/python/__main__.py"), {"python"})
+        self.assertEqual(affected("swift/Examples/LittleList/Package.swift"), {"swift"})
+        self.assertEqual(affected("android/examples/little-list/build.gradle"), {"android"})
+        self.assertEqual(affected("examples/note.json"), {"docs"})
+
     def test_storybook_dependencies(self):
         self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})
         self.assertEqual(affected("apps/web/index.html"), {"studio", "storybook"})

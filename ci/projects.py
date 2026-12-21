@@ -29,6 +29,14 @@ def affected(path):
         return {"macos"}
     if path.startswith("cmd/ufb/"):
         return {"cli"}
+    if path.startswith("web/examples/little-list/"):
+        return {"docs", "live"}
+    if path.startswith("examples/go/"):
+        return {"go"}
+    if path.startswith("examples/python/"):
+        return {"python"}
+    if path.startswith("swift/Examples/"):
+        return {"swift"}
     if path.startswith("swift/"):
         return {"swift"} if path.startswith("swift/Tests/") else {"swift", *APPLE}
     if path.startswith("android/"):

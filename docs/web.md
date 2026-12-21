@@ -6,6 +6,8 @@ The Web SDK supports both [embedded and standalone feedback](model.html#feedback
 
 <h2 id="embedding">Embedding</h2>
 
+Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Choose **+ Activity log** to include the action without the task text. The hosted example saves bundles offline. Run the example locally to send a report and check **Sent**.
+
 The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or use the [report builder](builder.html) for a custom UI. Preparing the report is local.
 
 <img class="screen" src="screens/composer.png" alt="Web feedback draft with a title field and a selected passage ready to include or exclude">
