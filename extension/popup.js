@@ -102,12 +102,15 @@ const snippet = $("#snippet-row");
 const decisions = { image: null, text: null };
 let selectedText;
 let busy = false;
-const included = () => !review.hidden && decisions.image === true;
+// A fresh screenshot participates in routing and Send checks, but only an
+// explicit Include or manual capture can authorize local storage or page sharing.
+const included = () => !review.hidden && decisions.image !== false;
+const suggested = () => !review.hidden && decisions.image === null;
+const confirmedImage = () => !review.hidden && decisions.image === true;
 const textIncluded = () => !snippet.hidden && decisions.text === true;
 function pendingSuggestions() {
   const pending = [];
   if (!snippet.hidden && decisions.text === null) pending.push("Selected text");
-  if (!review.hidden && decisions.image === null) pending.push("Screenshot");
   return pending;
 }
 let start;
@@ -133,7 +136,7 @@ async function findRequest(tab) {
 }
 
 async function deliver(approved) {
-  if (!request || busy || start || !included()) return;
+  if (!request || busy || start || !confirmedImage()) return;
   busy = true;
   update();
   try {
@@ -155,7 +158,7 @@ async function deliver(approved) {
 }
 
 share.onclick = () => {
-  if (!request || !included()) return;
+  if (!request || !confirmedImage()) return;
   confirming = true;
   update();
   cancelShare.focus();
@@ -180,7 +183,7 @@ for (const action of ["include", "exclude"]) {
 }
 
 function update() {
-  $("#sharing").hidden = !request || !included();
+  $("#sharing").hidden = !request || !confirmedImage();
   if (!included() || start) confirming = false;
   share.hidden = confirming;
   confirmShare.hidden = !confirming;
@@ -198,11 +201,13 @@ function update() {
     button.disabled = busy || !!start || suggesting;
   }
   for (const [item, choice] of Object.entries(decisions)) {
-    $("#include-" + item).setAttribute("aria-pressed", String(choice === true));
+    $("#include-" + item).setAttribute("aria-pressed", String(choice === true || (item === "image" && suggested())));
     $("#exclude-" + item).setAttribute("aria-pressed", String(choice === false));
   }
-  review.classList.toggle("suggestion", !included());
-  $("#instructions").textContent = included()
+  review.classList.toggle("suggestion", !confirmedImage());
+  $("#instructions").textContent = suggested()
+    ? "Selected by default. Confirm at Send or Save bundle. Choose Include to mask or keep it in a saved draft."
+    : included()
     ? "Drag to black out private details. Remove and recapture to undo."
     : "Not attached. Include to mask private details.";
   $("#video").textContent = clip ? "Remove video" : "Add video";
@@ -212,7 +217,7 @@ function update() {
   $("#more").disabled = busy || !!start || suggesting;
   $("#restore-draft").disabled = $("#delete-draft").disabled = writing || busy;
   $("#back").disabled = busy || writing;
-  $("#save-draft").disabled = !database || writing || (!items.length && !title.value.trim());
+  $("#save-draft").disabled = !database || writing || (!message.value.trim() && !title.value.trim() && !confirmedImage() && !textIncluded() && !clip);
   $("#autosave").disabled = !database || writing;
   save.disabled = busy || suggesting || !!start || !items.length;
   const destination = compatible();
@@ -355,7 +360,7 @@ function point(event) {
 }
 
 canvas.onpointerdown = (event) => {
-  if (!included() || busy || start || event.button !== 0) return;
+  if (!confirmedImage() || busy || start || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   start = point(event);
   status.textContent = "";
@@ -479,6 +484,9 @@ async function finish(sending) {
       if (sending) throw Error(site.textContent);
     }
     const notices = [];
+    const action = suggested() ? (sending ? "Send with screenshot" : "Save with screenshot") : undefined;
+    if (suggested())
+      notices.push("Screenshot selected by default. It may show private details. Return to the draft to mask or exclude it.");
     if (sending && !destination.docs) {
       const recipient = new URL(destination.url).origin;
       if (!openingTab || target.tab.id !== openingTab.id || target.tab.url !== openingTab.url)
@@ -491,7 +499,7 @@ async function finish(sending) {
         notices.push("Check these items for private details before sharing with " + recipient + " · " + evidence.join(", ") + ".");
       }
     }
-    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], discovered?.sendChecks, notices))) return;
+    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], discovered?.sendChecks, notices, action))) return;
     status.textContent = sending ? "Sending feedback…" : "Preparing download…";
     prepared ??= await prepareTabReport({
       message: message.value,
@@ -721,7 +729,7 @@ function persist(remove = false, dismiss = false) {
     message: message.value, title: title.value, automatic: autosave.checked,
     text: textIncluded() ? selectedText : undefined,
   };
-  const withImage = included();
+  const withImage = confirmedImage();
   writing = true;
   storage.textContent = remove ? "Deleting draft…" : "Saving draft…";
   $("#restore-error").textContent = "";
@@ -802,7 +810,7 @@ $("#delete-draft").onclick = () => {
 
 $("#restore-draft").onclick = async () => {
   if (!savedDraft || busy || writing) return;
-  if ((message.value || title.value || included() || textIncluded() || clip) &&
+  if ((message.value || title.value || confirmedImage() || textIncluded() || clip) &&
       !confirm("Replace this open draft with the saved copy?")) return;
   busy = true;
   update();

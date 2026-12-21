@@ -6,7 +6,7 @@ Open the page you want to comment on. Select a passage first if you want to quot
 
 ## Send or save a report
 
-1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. You can change your choices until you send or save.
+1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. The screenshot starts selected in memory. Choose **Exclude** to leave it out or **Include** to mask it and allow saving it with the draft. If you leave the default unchanged, **Send checks** requires **Send with screenshot** or **Save with screenshot**. Selected text stays out until you include it.
 2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. Excluding and re-including the screenshot preserves masks. To start over, choose **Remove screenshot** and then **Capture visible tab**. Masking the image leaves the selected text unchanged.
 3. For a recording, choose **Add video** and select an MP4, WebM or MOV file. Check the entire clip, including sound. Screenshot masks do not affect videos. To record a screen, use the [web app](web-app.html).
 4. Check the recipient above **Send**. Choose **Send** to deliver the report, or **Save bundle** to download a copy without submitting it. The suggested filename uses your title when possible, such as `search-failed.ufb`, and falls back to `feedback.ufb`. Check the download before closing the popup. Closing discards unsaved changes. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
@@ -17,7 +17,7 @@ Open the page you want to comment on. Select a passage first if you want to quot
 
 On a trusted device, choose the arrow beside **Send**. **Save Draft** keeps one editable copy in this browser and closes the popup after the save succeeds. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
 
-The copy includes the title, note, included text, included screenshot with its masks and any chosen video. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
+The copy includes the title, note, included text, included screenshot with its masks and any chosen video. A screenshot selected only by default stays out of saved drafts, including autosaves. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
 
 Choose **Open…** and **Resume saved draft**. This restores the saved choices and autosave setting without mixing in suggestions from the new page. Find the destination again if needed. Turning autosave off saves the draft once and stops further updates.
 

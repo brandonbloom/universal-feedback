@@ -420,7 +420,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.reload()
     include_image = page.locator("#include-image")
     include_image.wait_for()
-    assert save.is_disabled() and canvas.is_visible()
+    assert save.is_enabled() and canvas.is_visible()
+    assert include_image.get_attribute("aria-pressed") == "true"
+    assert "Selected by default" in page.locator("#instructions").inner_text()
     message.fill("Sample")
     save.click()
     assert "Screenshot" in checks.inner_text()
@@ -428,9 +430,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert message.input_value() == "Sample"
     save.click()
     with page.expect_download() as event:
-        checks.get_by_text("Continue").click()
+        checks.get_by_text("Save with screenshot").click()
     note, parts = unpack(event.value.path())
-    assert not parts and page.evaluate("calls") == 1
+    assert len(parts) == 1 and page.evaluate("calls") == 1
+    page.locator("#exclude-image").click()
+    assert not download(page, tmp)[1]
     include_image.click()
     note, parts = download(page, tmp)
     assert len(parts) == 1 and page.evaluate("calls") == 1
@@ -464,7 +468,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#snippet").wait_for()
     assert page.locator("#snippet").inner_text() == "<i>Selected words</i>"
     assert page.locator("#snippet i").count() == 0
-    assert page.evaluate("selectionCalls") == 1 and save.is_disabled()
+    assert page.evaluate("selectionCalls") == 1 and save.is_enabled()
+    send.click()
+    assert checks.get_by_text("Send with screenshot").is_visible()
+    assert "Screenshot selected by default" in checks.inner_text()
+    page.keyboard.press("Escape")
+    assert len(submitted) == 2
     message.fill("Sample")
     save.click()
     assert "Selected text" in checks.inner_text() and "Screenshot" in checks.inner_text()

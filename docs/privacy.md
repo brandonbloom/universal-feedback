@@ -33,7 +33,7 @@ These permissions depend on the deployment. Anyone with access to the single-use
 
 [Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember draft & receipts** lets the browser store one draft with files and local receipt titles, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
 
-The [browser extension](extension.html) offers **Save Draft** and **Autosave this draft** on trusted devices. Both store one local draft with the title, message and included files, including any selected passage you chose to attach. Mask screenshots before enabling autosave. Use **Open…** and **Delete draft** to remove that saved copy. Feedback history is separate.
+The [browser extension](extension.html) offers **Save Draft** and **Autosave this draft** on trusted devices. Both store one local draft with the title, message and included files, including any selected passage you chose to attach. The initial screenshot stays in memory until you confirm an action. Save Draft and autosave omit it unless you choose **Include** or **Include all**. Mask screenshots before enabling autosave. Use **Open…** and **Delete draft** to remove that saved copy. Feedback history is separate.
 
 The extension can remember the last ten successful sends and download requests with titles, notes, dates, recipient origins for sends and whether each included a screenshot, selected text or video. The history omits file contents. This is opt-in. Disabling history stops future entries. Choose **Clear feedback history** to remove earlier entries. Clearing either history leaves unencrypted downloads and any reports you sent intact.
 

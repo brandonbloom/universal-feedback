@@ -81,6 +81,10 @@ with sync_playwright() as p:
             expect(frame.locator("output")).to_contain_text("received")
         else:
             if "capture" not in story:
+                expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
+                expect(frame.locator("#instructions")).to_contain_text("Selected by default")
+                frame.locator("#exclude-all").click()
+                expect(frame.locator("#exclude-image")).to_have_attribute("aria-pressed", "true")
                 frame.locator("#include-all").click()
                 expect(frame.locator("#include-text")).to_have_attribute("aria-pressed", "true")
                 frame.locator("#exclude-text").click()
