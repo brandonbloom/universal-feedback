@@ -24,7 +24,7 @@ from ufb.client import Client
 
 async def agent(base):
     args = StdioServerParameters(
-        command=sys.executable, args=["-m", "ufb", "--receiver", base, "mcp"]
+        command="bin/ufb", args=["mcp", "-receiver", base]
     )
     async with (
         stdio_client(args) as (receive, send),
@@ -34,6 +34,10 @@ async def agent(base):
         result = await session.call_tool("draft_feedback", {"message": "Agent note"})
         assert not result.isError, result
         key = result.structuredContent["manifest"]["id"]
+        preview = await session.call_tool("review_feedback", {"draft_id": key})
+        assert preview.structuredContent == result.structuredContent
+        exported = await session.call_tool("export_feedback", {"draft_id": key})
+        assert exported.structuredContent["filename"] == key + ".ufb"
         result = await session.call_tool("send_feedback", {"draft_id": key})
         assert result.structuredContent["id"] == key
         result = await session.call_tool("read_feedback", {"id": key})
@@ -215,6 +219,12 @@ def run(tmp, use_go=False):
                     time.sleep(0.1)
             else:
                 raise RuntimeError("Receiver startup failed")
+            site = http.get(base + "/.well-known/ufb.json", headers={"Origin": "https://example.test"})
+            assert site.headers["access-control-allow-origin"] == "*"
+            jsonschema.validate(site.json(), json.loads(Path("spec/destination.schema.json").read_text()))
+            methods = {entry["method"] for entry in site.json()["delivery"]}
+            assert methods == ({"form", "resumable"} if use_go else {"resumable"})
+            assert http.get(base + "/ufb/submissions", headers={"Origin": "https://example.test"}).status_code == 403
         asyncio.run(agent(base))
         subprocess.run(
             ["swift", "test", "--disable-sandbox"], cwd="swift", env=env, check=True

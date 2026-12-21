@@ -6,6 +6,8 @@
 swift run --package-path apps/macos Feedback
 ```
 
+The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedback from a browser tab.
+
 ## Capture and review
 
 1. Choose **Compose Feedback** from the speech bubbles menu or press Option-Shift-Command-F if the menu shows that shortcut. The shortcut is registered for the life of the process.

@@ -104,3 +104,30 @@ test("expansion past draft limits rejects the proposed copy", async () => {
     /size limit/,
   );
 });
+
+test("interactive report retries the same selection without an archive", async () => {
+  const { ReportBuilder } = await import("../client.js");
+  const file = new File(["sample"], "sample.txt");
+  const builder = new ReportBuilder({ message: "Playback paused" }).attach(file);
+  const report = await builder.prepare();
+  builder.files.length = 0;
+  builder.message = "Another issue";
+  assert.equal(report.files[0].file, file);
+  assert.equal(report.message, "Playback paused");
+  const ids = [];
+  const client = {
+    async submit({ id, message }) {
+      assert.equal(message, report.message);
+      ids.push(id);
+      return { id };
+    },
+    async resume({ parts }) {
+      assert.deepEqual([...parts.values()], [file]);
+      if (ids.length === 1) throw Error("interrupted");
+    },
+  };
+  await assert.rejects(report.send(client), /interrupted/);
+  const receipt = await report.send(client);
+  assert.deepEqual(ids, [receipt.id, receipt.id]);
+  assert.match(await (await report.export()).text(), new RegExp(receipt.id));
+});

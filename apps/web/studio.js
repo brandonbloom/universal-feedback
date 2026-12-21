@@ -1,3 +1,4 @@
+import { discover } from "/web/discovery.js";
 import { Client, compose } from "/web/client.js";
 import { archive } from "/web/archive.js";
 import { screenshot } from "/web/collect.js";
@@ -6,8 +7,106 @@ import { inspect, validate } from "./bundle.js";
 const $ = (id) => document.getElementById(id);
 const client = new Client();
 const fields = ["message", "app", "component", "traceId"];
-const target = location.origin + "/ufb";
-$("target").textContent = target;
+const local = {
+  url: location.origin + "/ufb",
+  method: "resumable",
+  accepts: ["text", "files"],
+};
+let selected = local;
+function selectDestination(destination) {
+  selected = destination;
+  if (!destination || destination === local) $("methods").hidden = true;
+  $("target").textContent = destination
+    ? destination.url + " · " + destination.method
+    : "";
+  $("review").disabled = !destination;
+}
+selectDestination(local);
+$("domain").oninput = () => {
+  $("lookup").textContent = "";
+  selectDestination(null);
+};
+$("local").onclick = () => {
+  $("domain").value = "";
+  $("lookup").textContent = "";
+  selectDestination(local);
+};
+$("discover").onclick = () =>
+  run(async () => {
+    selectDestination(null);
+    $("lookup").textContent = "Checking site…";
+    try {
+      const { delivery, tracker } = await discover($("domain").value);
+      const options = delivery.filter((d) => d.auth === "none");
+      if (!options.length) {
+        $("lookup").textContent =
+          "Sign-in required. OAuth is unavailable in this build.";
+        return;
+      }
+      $("method").replaceChildren(
+        ...options.map((d) => new Option(d.method + " · " + d.url)),
+      );
+      $("methods").hidden = options.length < 2;
+      $("method").onchange = () => {
+        const destination = options[$("method").selectedIndex];
+        selectDestination(destination);
+        $("lookup").textContent =
+          "Accepts " +
+          destination.accepts.join(" and ") +
+          (tracker
+            ? ". Tracking offered separately."
+            : ". No tracker advertised.");
+      };
+      $("method").onchange();
+    } catch {
+      $("lookup").textContent =
+        "No compatible destination found. Check the domain or save locally.";
+    }
+  });
+
+function checkSelection() {
+  if (!selected) throw Error("Choose a destination.");
+  const { accepts, method } = selected;
+  if (
+    (draft.manifest.message && !accepts.includes("text")) ||
+    (files.length && !accepts.includes("files"))
+  )
+    throw Error("This destination does not accept the full selection.");
+  if (
+    method === "form" &&
+    draft.manifest.artifacts.some(
+      (a) => a.source || (a.profile && a.profile !== "file"),
+    )
+  )
+    throw Error(
+      "A simple form cannot preserve collector metadata. Choose resumable delivery.",
+    );
+}
+
+async function sendForm() {
+  const body = new FormData();
+  for (const key of fields) {
+    if (draft.manifest[key]) body.append(key, draft.manifest[key]);
+  }
+  for (const { file } of files) body.append("file", file);
+  const request = new Request(selected.url, {
+    method: "POST",
+    body,
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    headers: { "Idempotency-Key": draft.manifest.id },
+  });
+  if (
+    selected.maxBodyBytes &&
+    (await request.clone().blob()).size > selected.maxBodyBytes
+  )
+    throw Error("The complete form exceeds this destination’s size limit.");
+  const response = await fetch(request);
+  if (!response.ok)
+    throw Error("Form delivery returned " + response.status + ".");
+}
+
 let files = [],
   receipts = [],
   draft,
@@ -334,7 +433,7 @@ $("save").onclick = () =>
 
 function dialog(title, review) {
   $("heading").textContent = title;
-  $("destination").textContent = target;
+  $("destination").textContent = review ? selected.url : local.url;
   $("content").replaceChildren();
   $("send").hidden = !review;
   $("follow").hidden = review;
@@ -354,11 +453,12 @@ $("modal").onclose = () => {
 $("review").onclick = () =>
   run(async () => {
     await prepare();
+    checkSelection();
     dialog(imported ? "Send imported bundle?" : "Review delivery", true);
     $("content").append(
       element(
         "p",
-        "The shared receiver will get this entire manifest and all listed files. Check for private information first.",
+        "Check the destination above. It will receive the report fields and all listed files.",
       ),
       element("pre", JSON.stringify(draft.manifest, null, 2)),
     );
@@ -369,14 +469,36 @@ $("review").onclick = () =>
 
 $("send").onclick = () =>
   run(async () => {
-    $("progress").textContent = "Sending manifest…";
+    checkSelection();
+    if (selected.method === "form") {
+      $("progress").textContent = "Sending form…";
+      await sendForm();
+      $("modal").close();
+      reset();
+      $("status").textContent = "Sent to " + selected.url;
+      return;
+    }
+    const sender =
+      selected === local ? client : Client.forDestination(selected);
+    if (selected !== local) {
+      const limits = await sender.capabilities();
+      if (
+        limits.ufb !== draft.manifest.ufb ||
+        (files.length &&
+          (!limits.features?.includes("offset-upload") ||
+            files.reduce((bytes, { file }) => bytes + file.size, 0) >
+              limits.maxBytes))
+      )
+        throw Error("This destination cannot accept the complete report.");
+    }
+    $("progress").textContent = "Sending declaration…";
     try {
-      const receipt = await client.submit(draft.manifest);
-      if (!receipts.some((r) => r.id === receipt.id)) {
+      const receipt = await sender.submit(draft.manifest);
+      if (selected === local && !receipts.some((r) => r.id === receipt.id)) {
         receipts.unshift({ id: receipt.id, received: receipt.received });
         persist();
       }
-      await client.resume(draft, ({ artifact, offset }) => {
+      await sender.resume(draft, ({ artifact, offset }) => {
         $("progress").textContent =
           artifact.name +
           " · " +

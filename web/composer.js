@@ -1,4 +1,4 @@
-import { Client, compose } from "./client.js";
+import { Client, ReportBuilder } from "./client.js";
 import { isText } from "./privacy.js";
 import { screenshot } from "./collect.js";
 
@@ -285,20 +285,21 @@ export function openComposer({
     }
   };
   const draft = async () =>
-    (prepared ??= await compose({
+    (prepared ??= await new ReportBuilder({
       message: $("textarea").value,
       app: includeApp ? app : undefined,
       component: includeApp ? component : undefined,
-      files: [...files],
-    }));
+      files,
+    }).prepare());
   $("#export").onclick = async () => {
     if (!ready()) return;
     busy = true;
     $("fieldset").disabled = true;
     try {
-      const { archive } = await import("./archive.js");
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await archive(frozen || (await draft())));
+      link.href = URL.createObjectURL(
+        await (frozen || (await draft())).export(),
+      );
       link.download = "feedback.ufb";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -317,17 +318,14 @@ export function openComposer({
     retry.disabled = true;
     try {
       frozen ??= await draft();
-      const receipt = await client.submit(frozen.manifest);
-      status.textContent = "Received. Uploading evidence…";
-      await client.resume(frozen, ({ artifact, offset, eta }) => {
-        status.textContent =
-          "Received · " +
-          artifact.name +
-          " · " +
-          Math.floor((offset * 100) / artifact.size) +
-          "% · " +
-          eta +
-          "s left";
+      const receipt = await frozen.send(client, {
+        accepted() {
+          status.textContent = "Received. Uploading evidence…";
+        },
+        progress({ artifact, offset, eta }) {
+          const percent = Math.floor((offset * 100) / artifact.size);
+          status.textContent = `Received · ${artifact.name} · ${percent}% · ${eta}s left`;
+        },
       });
       $("h2").textContent = "Feedback sent";
       $("form").hidden = true;

@@ -8,9 +8,11 @@ groups = {
         "prior": "Prior art",
     },
     "Specification": {
+        "builder": "Report builder",
+        "delivery": "Delivery",
+        "discovery": "Destinations",
         "bundle": "Bundle format",
         "profiles": "Collector profiles",
-        "delivery": "UFB Protocol",
         "privacy": "Privacy",
     },
     "SDKs & tools": {
@@ -29,6 +31,7 @@ groups = {
         "ios": "iOS app",
         "macos": "macOS app",
         "extension": "Browser extension",
+        "safari": "Safari extension",
     },
 }
 

@@ -1,0 +1,30 @@
+targetTemplates:
+  SafariWebExtension:
+    type: app-extension
+    sources:
+      - SafariWebExtensionHandler.swift
+      - path: ../../extension/manifest.json
+        buildPhase: resources
+      - path: ../../extension/popup.html
+        buildPhase: resources
+      - path: ../../extension/popup.js
+        buildPhase: resources
+    settings:
+      INFOPLIST_FILE: ../safari/Info.plist
+      APPLICATION_EXTENSION_API_ONLY: YES
+      ENABLE_APP_SANDBOX: YES
+      ENABLE_USER_SCRIPT_SANDBOXING: YES
+      ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+    postBuildScripts:
+      - name: Copy Web SDK modules
+        inputFiles:
+          - $(SRCROOT)/../../web/archive.js
+          - $(SRCROOT)/../../web/client.js
+          - $(SRCROOT)/../../web/discovery.js
+          - $(SRCROOT)/../../web/routes.js
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web
+        script: |
+          set -eu
+          mkdir -p "$SCRIPT_OUTPUT_FILE_0"
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_2" "$SCRIPT_INPUT_FILE_3" "$SCRIPT_OUTPUT_FILE_0/"

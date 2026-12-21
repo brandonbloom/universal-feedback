@@ -38,6 +38,7 @@ run(
         "-d",
         str(out / "web"),
         "web/client.js",
+        "web/discovery.js",
         "web/collect.js",
         "web/privacy.js",
         "web/embed.js",

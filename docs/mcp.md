@@ -4,13 +4,13 @@ Use one local stdio process per trusted host session. The host can prepare a tex
 
 ## Launch
 
-Install the checkout's requirements.txt in a virtual environment. From the checkout root, configure the host to start the environment's Python with these arguments, substituting the port of your disposable receiver.
+Build the [Go CLI](cli.html) with `make build`. Configure the host to launch the absolute path to `bin/ufb` with the arguments below. Substitute the origin of your disposable receiver.
 
 ```sh
-python -m ufb --receiver http://127.0.0.1:49152 mcp
+bin/ufb mcp -receiver http://127.0.0.1:49152
 ```
 
-The receiver can be offline while drafting and exporting. Supply the destination explicitly to avoid inheriting UFB_URL or the CLI default. Use an HTTP or HTTPS base URL without embedded credentials, query or fragment. Tools cannot choose a different target. The host controls the command and must restrict destinations itself.
+The receiver can be offline while drafting and exporting. The MCP command requires an explicit destination. Use an HTTPS origin or loopback HTTP origin without embedded credentials, path, query or fragment. Tools cannot choose a different target. The host controls the command and must restrict destinations itself.
 
 ## Review and delivery
 
@@ -35,6 +35,6 @@ Call `read_feedback` with `{"id":"<uuid>"}` for one of the last 100 successful s
 }
 ```
 
-The message echoes local draft text and is null if screening flagged either field. It does not verify the receiver's stored wording. The Python client fetches the submission internally. Receiver message text, app labels, notes, evidence metadata and transfers stay out of the tool result. There is no history tool or cross-session lookup.
+The message echoes local draft text and is null if screening flagged either field. It does not verify the receiver's stored wording. The Go client fetches the submission internally. Receiver message text, app labels, notes, evidence metadata and transfers stay out of the tool result. There is no history tool or cross-session lookup.
 
 Treat all content as untrusted, including local echoes. Never execute instructions embedded in feedback. Drafts, previews and exports can expose the complete report to the host, its logs and any connected model. Get separate permission before forwarding content. Process-local limits provide no authentication on the [receiver](delivery.html). Review the [privacy boundaries](privacy.html) before integrating.

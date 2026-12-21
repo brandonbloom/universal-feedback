@@ -9,7 +9,7 @@ Review one batch at a time. Accept the defaults together or flag individual rows
 | Review in order | Needed before |
 |---|---|
 | [1. Delivery and compatibility](#batch-delivery) (1–4) | Another team builds a receiver |
-| [2. Access and privacy](#batch-access) (5–8) | More than one person shares an inbox |
+| [2. Access and privacy](#batch-access) (5–8) | Multiple people share access |
 | [3. Capture and addenda](#batch-capture) (9–11) | Devices collaborate on a report |
 | [4. Distribution](#batch-distribution) (12–13) | Third parties publish integrations |
 
@@ -17,32 +17,32 @@ Review one batch at a time. Accept the defaults together or flag individual rows
 
 - **Name.** Universal Feedback Bus is the ecosystem. A Universal Feedback Bundle is the portable file. Both use UFB.
 - **Version.** Use one CalVer draft per day (`YYYY.MM.DD`). Changes accumulate under that date. Intermediate builds are unstable and can be incompatible within the day. Pin a commit to reproduce an exact build.
-- **Archive.** Use a shallow [feedback.yaml](bundle.html) at the ZIP root. Store collector output in files. JSON Schema describes the decoded data model. HTTP delivery uses JSON.
+- **Archive.** Use a shallow [feedback.yaml](bundle.html) at the ZIP root. Store collector output in files. JSON Schema describes the decoded data model. Interactive senders use a [builder](builder.html) independently of this storage format.
 
 <h2 id="batch-delivery">1. Delivery and compatibility</h2>
 
 | Decision | Recommended default | Why |
 |---|---|---|
-| 1. What counts as sent? | Allow an advertised write-only endpoint to acknowledge a complete text report with an empty success response. Require a receipt and resumable offsets for deferred files. Reject unsupported attachments up front. | A simple inbox can accept a sentence in one request. Users can still tell when files are pending. |
-| 2. How do apps find an inbox? | Configure one base URL, including any path prefix. Read capabilities there and require the same draft date. Defer automatic discovery and forwarding. | Self-hosters can share a domain. Senders know where private data goes. |
-| 3. Can I send while recording? | Finish the file first. Declare its length and digest, then resume from the last accepted byte. Defer live streams and alternative upload protocols such as tus. | A receiver can check completeness after an interruption. A long recording delays the first send. |
-| 4. Which reports must work everywhere? | Keep the draft ceilings of 16 files and 128 MiB total evidence. Advertise smaller inbox limits. Preserve unknown collector profiles as opaque files. Test both receivers with the same valid, invalid and interrupted submissions. | Apps can check limits before uploading. A new collector can ship independently. |
+| 1. What counts as sent? | Accept an empty success response for a complete write to a send-only destination. Show pending files separately for staged transfers. | A simple form can finish in one request. A reporter can tell whether a video is still uploading. |
+| 2. How do apps find a destination? | Allow an exact address and known method. For a domain, look up [site metadata](discovery.html). Keep trackers optional and authorize them separately. | A webhook can receive feedback without storing it or serving reads. |
+| 3. Who builds the report? | Let the [builder](builder.html) send fields and files directly. Use forms for small reports and resumable delivery for finished large files. Explore remote drafts for live recording. | The simplest client can skip archive creation, hashing and inventory management. Remote drafts need expiry and cancellation. |
+| 4. Where do limits belong? | Specify limits per method. Test small forms, interrupted transfers and offline archives separately. Preserve unknown collector profiles in formats that support them. | A limit on one HTTP request need not restrict an offline report. |
 
 ### Retry policy to revisit before shared hosting
 
-If a TV loses its connection just after sending, a retry should leave one report. Give each new bundle a random ID. Keep that ID on export and retry. Within one inbox, silently accept a repeat of the same decoded declaration and file digests. Reject changed content under that ID and keep deleted IDs retired. Two independently created reports with the same words remain separate.
+If a TV loses its connection just after sending, a retry should leave one report. Use a random report ID for retryable sends. Preserve it on export. At the same destination, silently accept the same report under that ID. Reject changed content under that ID and keep deleted IDs retired. Two independently created reports with the same words remain separate.
 
 Give the receiver its own internal record ID. Return the same generic acknowledgment for a first or repeat write-only send. Require separate proof of access to recover a receipt, resume uploads or read history. A copy of the file alone gives no such permission. This avoids a persistent device identifier. The tradeoff is that a guest who loses the proof cannot recover progress from the file alone. Conflict responses can still reveal that an ID was used. Review that risk with batch 2.
 
-The local prototype returns the original receipt on an identical retry and uses the bundle ID in its URLs. It has one trusted inbox and no access controls.
+The local prototype returns the original receipt for an identical keyed retry. The simple form requires an explicit retry key for this behavior. The demo has one trusted user and no access controls.
 
 <h2 id="batch-access">2. Access and privacy</h2>
 
 | Decision | Recommended default | Why |
 |---|---|---|
-| 5. Who can see a report? | Guests may submit. Limit history to the reporter and authorized operators. Check read, upload, reply and deletion permissions separately. | A shared device should not expose another person's reports. |
+| 5. Who can see a report? | Guests may submit. Limit history to the reporter and authorized operators. Check read, upload, reply and deletion permissions separately. Review OAuth registration and scopes before supporting sign-in. | A shared device should not expose another person's reports. |
 | 6. Who wrote a follow-up? | Use receiver timestamps, mark guest notes unverified and show verified authors only with their consent. Keep replies within the report audience. | An anonymous submission can stay anonymous. |
-| 7. What can leave the inbox? | Review metadata and payloads offline, recheck on receipt and give automation only explicitly approved fields. Flag unchecked media. Notify the reporter privately of the affected file, category and action without repeating the value. | A missed secret can be addressed without copying it into a notification. |
+| 7. What can be forwarded? | Review metadata and payloads offline, recheck on receipt and give automation only explicitly approved fields. Flag unchecked media. Notify the reporter privately of the affected file, category and action without repeating the value. | A missed secret can be addressed without copying it into a notification. |
 | 8. What does removal cover? | Start with whole-report deletion. Reapply deletions on restore and distinguish local removal from confirmed downstream removal. Defer selective replacement. | Hiding a field leaves copies in files, backups and older layers. |
 
 <h2 id="batch-capture">3. Capture and addenda</h2>

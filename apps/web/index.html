@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self' https:; base-uri 'none'; form-action 'none'"
   />
   <title>Bundle studio · Universal Feedback Bus</title>
   <link rel="stylesheet" href="studio.css" />
@@ -92,12 +92,23 @@
               Nothing is sent automatically. This demo receiver has a shared
               inbox. Use sample data only.
             </p>
+            <label
+              >Site or domain
+              <input id="domain" placeholder="example.org" autocomplete="off" />
+            </label>
+            <button id="discover">Find destination</button>
+            <button id="local">Use local demo</button>
+            <p id="lookup" role="status"></p>
+            <label id="methods" hidden
+              >Delivery method
+              <select id="method"></select>
+            </label>
             <code id="target"></code>
             <button class="primary" id="review">Review &amp; send →</button>
           </section>
           <section id="receipts" hidden>
             <h2>My receipts</h2>
-            <p>Open a receipt to fetch notes from this receiver.</p>
+            <p>Open a local demo receipt to fetch notes.</p>
             <div id="history"></div>
           </section>
         </aside>
@@ -121,7 +132,7 @@
         </label>
         <button class="primary" id="post">Send note</button>
       </div>
-      <button class="primary" id="send">Send bundle</button>
+      <button class="primary" id="send">Send feedback</button>
       <p role="status" id="progress"></p>
     </dialog>
   </body>

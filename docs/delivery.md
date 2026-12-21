@@ -1,14 +1,45 @@
-# UFB Protocol
+# Delivery
 
-The [OpenAPI 3.1 contract](spec/openapi.json) describes the reference receiver. The base interaction is one POST. A receiver MUST accept a valid text-only submission without requiring any subsequent action. A receiver lacking evidence support should reject unfulfillable declarations before issuing a receipt.
+A **destination** tells the sender where to send feedback. It might be a single URL that accepts a POST and offers no way back. A **tracker** lets the reporter check on a submission later. Delivery can work without one.
 
-## Submit and retry
+An app normally uses a [report builder](builder.html). The app supplies text and files, shows a preview and calls Send. The delivery method determines what crosses the wire. The [bundle format](bundle.html) describes a report at rest.
 
-POST the reviewed manifest as application/json to /ufb/submissions. Expect HTTP 200 with id and received, a UTC timestamp. Issuing a receipt means the manifest was accepted durably. No ticket, reply or resolution is implied.
+## Choose a delivery method
+
+| Starting point | How to send |
+|---|---|
+| An app with an interactive UI | Use the builder. The Web composer uses resumable HTTP and handles the individual requests. |
+| A script or an HTML form with ordinary files | Use a single [multipart POST](#form). The receiver builds the inventory. |
+| Large files or unreliable connectivity | Use [resumable HTTP](#resumable). The sender declares the files and retries missing bytes. |
+| A saved .ufb or unpacked directory | The [CLI](cli.html) verifies it locally, then sends the declaration and files over resumable HTTP. A raw .ufb upload would be a separate method. |
+
+## Destination discovery and tracking
+
+Use an exact URL and a known method, or [discover destinations](discovery.html) from a domain using `/.well-known/ufb.json`. A send-only destination need not expose a discovery document, history, or a tracker. If the destination advertises capabilities, check the supported method, draft and limits before sending. Never probe by sending real feedback.
+
+A successful write can be the end of the interaction. A receipt acknowledges acceptance. Transfer progress describes bytes in flight. A tracker provides a later lookup, for example a link to a report or a service that shows replies. A local Sent list can exist independently of all three. Show a tracking action only when the destination offers one and the reporter has access.
+
+The reference receivers expose `GET /ufb` for discovery and return receipts. Their optional history and notes implement tracking in the same service. Independent tracking links and empty acknowledgments for send-only endpoints remain [design proposals](review.html#batch-delivery).
+
+<h2 id="form">Simple HTTP form</h2>
+
+The Go receiver advertises `form-upload`. Send a complete report to `POST /ufb/form` as `multipart/form-data`. For example, send a message alone, or add one or more `-F file=@sample.txt` arguments to attach files.
+
+```sh
+curl -F 'message=The picture froze' http://127.0.0.1:8787/ufb/form
+```
+
+A file alone works too. Optional text fields are `app`, `component` and `traceId`. Repeat only the `file` field. Supply a filename for each file. The receiver computes lengths and digests, screens the report and commits it atomically. HTTP 200 returns a receipt for the complete report. The Go endpoint requires Content-Length and accepts up to 16 files within an 8 MiB request body including framing. The Python receiver does not advertise this method.
+
+To retry safely, generate a fresh lowercase UUID per report and send it as `Idempotency-Key` from the first request. Keep the fields, file order, names, types and bytes unchanged. A conflicting retry returns 409. Without that header each POST creates a new report, so avoid automatic retries after an uncertain response.
+
+<h2 id="resumable">Resumable HTTP</h2>
+
+POST the reviewed declaration as `application/json` to `/ufb/submissions`. Text alone needs one request. Check for `offset-upload` before declaring any files. Expect HTTP 200 with id and received, a UTC timestamp. Issuing a receipt means the manifest was accepted durably. No ticket, reply or resolution is implied.
 
 Retry the identical manifest with the same UUID to recover a lost response. Changed content under an accepted UUID yields 409. A previously excised UUID yields 410. A malformed manifest yields 422. The local implementation requires Content-Length on writes and returns 413 if absent or over its limits.
 
-## Optional capabilities
+### Optional capabilities
 
 GET /ufb returns the draft, byte limits and feature names. The following paths are relative to /ufb/submissions.
 
@@ -19,7 +50,7 @@ GET /ufb returns the draft, byte limits and feature names. The following paths a
 | notes | POST /{id}/notes with a new UUID id and message. Replaying an identical note is safe. |
 | excision | DELETE /{id} purges this receiver's copy and returns 204. |
 
-## Video in transit
+### Video in transit
 
 1. Declare the size and digest of the completed recording. Send the manifest. The receiver can immediately show the report and pending attachment.
 2. Send consecutive application/octet-stream chunks, up to 1 MiB each. The first offset is zero. Each successful PUT returns the next byte offset and a completion flag.
@@ -27,10 +58,6 @@ GET /ufb returns the draft, byte limits and feature names. The following paths a
 4. A final digest mismatch clears that artifact's chunks and returns 422. Recheck the source before retrying. A partial download returns 409.
 
 This profile requires materialized evidence before the first POST. Declaring a recording still being produced, tus negotiation, expiring abandoned transfers and background delivery after browser shutdown are open questions.
-
-<h2 id="api">API reference</h2>
-
-Expand an operation for request parameters, body formats and responses generated from the [OpenAPI document](spec/openapi.json).
 
 ## Optional privacy review
 
@@ -46,3 +73,7 @@ A receiver advertising `privacy-review` supports `GET /ufb/submissions/{id}/priv
 ```
 
 A pending transfer has no result. An unchecked file requires manual review. Screened means the receiver ran its rules. An empty set of flags makes no guarantee about the content. Return categories only and never include matching values, names or excerpts. Excision removes the review with the underlying report. See [privacy](privacy.html) for the difference between detection and removal.
+
+<h2 id="api">API reference</h2>
+
+Expand an operation for request parameters, body formats and responses generated from the [OpenAPI document](spec/openapi.json).

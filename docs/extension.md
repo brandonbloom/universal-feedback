@@ -1,6 +1,6 @@
 # Browser extension
 
-**Alpha · Chromium · Local export only**
+**Alpha · Chromium and [Safari](safari.html) · Local export and destination lookup**
 
 Run `make site` and load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required.
 
@@ -9,6 +9,10 @@ Run `make site` and load `extension-build` as an unpacked extension in a disposa
 1. Write a note, choose **Capture visible tab**, or do both. Capture is optional. If it fails, the note stays available.
 2. Check the visible area for names, messages and other private details. Drag across the preview to cover an area in solid black. Repeat as needed. Each completed drag overwrites pixels at the original resolution. To start over, choose **Remove screenshot** and capture again.
 3. Check the contents beside **Save bundle**. Saving requests a local download named `feedback.ufb`. Closing the popup discards the draft. Inspect the downloaded bundle before sharing it.
+
+## Find a destination
+
+Choose **Find destination** to check the active site's [public description](discovery.html). The popup shows delivery addresses, accepted content, sign-in requirements and whether a tracker exists. This lookup contacts the site without the page path, query, cookies or draft. It never submits feedback. To deliver, open the saved file in the [web app](web-app.html) and review the destination there.
 
 ## Privacy limits
 

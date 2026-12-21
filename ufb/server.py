@@ -48,20 +48,25 @@ def create(store: Store):
     @app.middleware("http")
     async def protect(request: Request, call_next):
         origin = request.headers.get("origin")
-        if (
-            origin and origin != str(request.base_url).rstrip("/")
-        ) or request.headers.get("sec-fetch-site") == "cross-site":
+        discovery = request.method == "GET" and request.url.path == "/.well-known/ufb.json"
+        if not discovery and (
+            (origin and origin != str(request.base_url).rstrip("/"))
+            or request.headers.get("sec-fetch-site") == "cross-site"
+        ):
             return Response(status_code=403)
         if request.method in ("POST", "PUT"):
             limit = CHUNK if request.method == "PUT" else 131072
             if int(request.headers.get("content-length", limit + 1)) > limit:
                 return Response(status_code=413)
         response = await call_next(request)
+        if discovery:
+            response.headers["Access-Control-Allow-Origin"] = "*"
+        connect = "connect-src 'self' https:; " if request.url.path in ("/app/", "/app/index.html") else ""
         response.headers.update(
             {
                 "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",
-                "Content-Security-Policy": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'",
+                "Content-Security-Policy": connect + "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'",
             }
         )
         return response
@@ -74,6 +79,17 @@ def create(store: Store):
 
     for exc in (Missing, Conflict, Gone, Integrity, RequestValidationError):
         app.add_exception_handler(exc, problem)
+
+    @app.get("/.well-known/ufb.json", operation_id="discover")
+    def discover():
+        """Describe the site's delivery methods and optional tracker."""
+        return {
+            "ufb": VERSION,
+            "delivery": [
+                {"method": "resumable", "url": "/ufb", "auth": "none", "accepts": ["text", "files"]}
+            ],
+            "tracker": {"url": "/ufb/submissions", "auth": "none"},
+        }
 
     @app.get("/ufb", operation_id="capabilities")
     def capabilities() -> Capabilities:

@@ -8,7 +8,7 @@ Accept a single image, a suggestion or an automated error report without requiri
 
 ## Make the bundle useful by itself
 
-A **Universal Feedback Bundle** is the unit of interchange. A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A receiver may expose a write-only inlet. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
+A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](builder.html). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A destination may only accept writes. A tracker can provide follow-up separately. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
 
 **Interoperability test.** Give two teams only the specification and fixtures. Can one build a producer for an unfamiliar platform and the other a viewer and receiver? Can a developer switch receivers by changing a destination and still convey the same note, screenshot and diagnostic evidence? Test this before calling the draft portable across vendors.
 
@@ -33,7 +33,7 @@ Expose one coherent developer experience per ecosystem. Keep collectors, compose
 3. **Show the sharing decision.** Give a concise inventory and destination, highlight sensitive items, and let the reporter expand, preview, annotate, mask or remove evidence. Review the actual outgoing bytes. If a collector fails, offer to send the rest.
 4. **Acknowledge quickly.** A large video can keep uploading after acceptance. Show bytes, percentage, estimated time when meaningful, stalled state and retry. The reporter should be able to leave. Keep a local outbox where the platform supports reliable resumption.
 5. **Offer help after acceptance.** “Thanks. Was the player casting?” is a useful optional question. An app can suggest a short template while composing or after Send. A failed lookup or dismissed prompt must never lose a report. Avoid repeated crash prompts.
-6. **Let people return.** A standalone Sent view can show saved copies, destinations, receipts and pending transfers even when the receiver has no history service. With permission, attach another note, answer a question or see that a change shipped. Keep the operator inbox separate and simple.
+6. **Let people return.** A standalone Sent view can show saved copies, destinations, receipts and pending transfers even when the receiver has no history service. With permission, attach another note, answer a question or see that a change shipped. Keep any operator tools separate.
 
 ## Evidence over time
 

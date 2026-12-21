@@ -2,6 +2,7 @@
 public enum Wire {
     public static let version = "2026.12.20"
     static let chunkBytes = 1048576
+    static let discover = "/.well-known/ufb.json"
     static let capabilities = "/ufb"
     static let submit = "/ufb/submissions"
     static let history = "/ufb/submissions"
@@ -11,4 +12,5 @@ public enum Wire {
     static let addNote = "/ufb/submissions/{id}/notes"
     static let upload = "/ufb/submissions/{id}/artifacts/{part}"
     static let download = "/ufb/submissions/{id}/artifacts/{part}"
+    static let formUpload = "/ufb/form"
 }

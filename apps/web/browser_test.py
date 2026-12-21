@@ -87,6 +87,41 @@ def exercise(browser, base, folder):
     expect(ui("#recover")).to_be_hidden()
     page.set_viewport_size(dict(width=360, height=740))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    from ufb.model import VERSION
+    posts = []
+    def destination(route):
+        request = route.request
+        headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key"}
+        if request.method == "OPTIONS":
+            route.fulfill(status=204, headers=headers)
+        elif request.method == "GET":
+            assert request.url == "https://sample.test/.well-known/ufb.json"
+            assert "referer" not in request.headers
+            auth = "oauth2" if ui_auth[0] else "none"
+            route.fulfill(json={"ufb": VERSION, "delivery": [
+                {"method": "form", "accepts": ["text"], "url": "/submit",
+                 "auth": auth, "resourceMetadata": "/resource"}
+            ]}, headers=headers)
+        else:
+            posts.append(request.url)
+            assert b"Test destination" in request.post_data_buffer
+            route.fulfill(status=204, headers=headers)
+    ui_auth = [True]
+    page.route("https://sample.test/**", destination)
+    ui("#domain").fill("sample.test")
+    ui("#discover").click()
+    expect(ui("#lookup")).to_contain_text("Sign-in required")
+    expect(ui("#review")).to_be_disabled()
+    ui_auth[0] = False
+    ui("#discover").click()
+    expect(ui("#target")).to_contain_text("https://sample.test/submit")
+    ui("#message").fill("Test destination")
+    ui("#review").click()
+    expect(ui("#destination")).to_have_text("https://sample.test/submit")
+    assert not posts
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("Sent to")
+    assert posts == ["https://sample.test/submit"]
     page.context.set_offline(True)
     page.evaluate("""async bytes => {
         const transfer = new DataTransfer();

@@ -64,6 +64,69 @@ export async function compose({
 }
 
 /**
+ * Assemble feedback locally for an interactive UI. Edit fields and attachments
+ * until review, then keep the prepared report for export and delivery retries.
+ */
+export class ReportBuilder {
+  /** @param {object} [fields] Message, optional context and initial files. */
+  constructor({ message, app, component, traceId, files = [] } = {}) {
+    this.message = message;
+    this.app = app;
+    this.component = component;
+    this.traceId = traceId;
+    this.files = [...files];
+  }
+
+  /**
+   * Add a file without reading or sending it.
+   * @param {File} file Selected evidence.
+   * @param {object} [metadata] Optional collector profile and source.
+   * @returns {ReportBuilder} This editable builder.
+   */
+  attach(file, { profile, source } = {}) {
+    this.files.push({ file, profile, source });
+    return this;
+  }
+
+  /**
+   * Snapshot the selection and hash the files locally. Preparing again creates
+   * a new report. Show the returned fields and files before authorizing send.
+   * @returns {Promise<object>} Read-only preview, send and export operations.
+   */
+  async prepare() {
+    const draft = await compose({
+      ...this,
+      files: this.files.map(({ file, profile, source }) => ({
+        file,
+        profile,
+        source,
+      })),
+    });
+    const { message, app, component, traceId, artifacts } = draft.manifest;
+    const files = artifacts.map(({ id, profile, source }) =>
+      Object.freeze({ file: draft.parts.get(id), profile, source }),
+    );
+    return Object.freeze({
+      message,
+      app,
+      component,
+      traceId,
+      files: Object.freeze(files),
+      async send(client, { accepted, progress } = {}) {
+        const receipt = await client.submit(draft.manifest);
+        accepted?.(receipt);
+        await client.resume(draft, progress);
+        return receipt;
+      },
+      async export() {
+        const { archive } = await import("./archive.js");
+        return archive(draft);
+      },
+    });
+  }
+}
+
+/**
  * A UFB client for one receiver origin.
  */
 export class Client {
@@ -75,14 +138,30 @@ export class Client {
   constructor(base = location.origin, transport = (...args) => fetch(...args)) {
     this.base = new URL(base).origin;
     this.transport = transport;
+    this.api = this.base + routes.capabilities;
+  }
+  /** Create a credential-free client for a discovered resumable endpoint. */
+  static forDestination({ method, auth, url }) {
+    if (method !== "resumable" || auth !== "none")
+      throw Error("Expected a public resumable endpoint.");
+    const client = new Client(url, (path, options) =>
+      fetch(path, {
+        ...options,
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      }),
+    );
+    client.api = url.replace(/\/$/, "");
+    return client;
   }
   /**
    * @private
    */
   url(op, id, part) {
     return (
-      this.base +
+      this.api +
       routes[op]
+        .slice(routes.capabilities.length)
         .replace("{id}", encodeURIComponent(id))
         .replace("{part}", encodeURIComponent(part))
     );

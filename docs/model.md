@@ -1,6 +1,6 @@
 # Terms and relationships
 
-Follow one observation from a device to a receiver. The same bundle can be sent to two receivers, each with its own receipt and transfer progress.
+A producer builds a report. It can send the report directly to a **destination**, save a **bundle** for later, or do both. A **tracker** is optional.
 
 ![Entity relationships with multiplicities](model.svg)
 
@@ -11,10 +11,13 @@ The numbers count targets for each source. A submission belongs to one receiver.
 | Term | Responsibility |
 |---|---|
 | Reporter | Person or software contributing feedback. Identity is optional in the format. |
-| Producer | Builds a bundle. Can be an app, extension, command or background service. |
+| Producer | Creates a report. Can be an app, extension, command or background service. |
 | Composer | Lets a reporter draft, review and send. |
 | Collector | Provides evidence on request, such as a snapshot or log. |
-| Sender | Delivers a reviewed bundle and handles retries. |
+| Sender | Delivers a reviewed report and handles retries. |
+| Builder | SDK interface for assembling and sending a report from fields and evidence. |
+| Destination | Where to send feedback. An address alone implies no storage, read access or follow-up. |
+| Tracker | Optional service for checking a submission later. It can be separate from the destination. |
 | Receiver | Accepts submissions. May offer storage, history, routing and follow-up. |
 | Operator | Runs a receiver and chooses its policies. |
 | Adapter | Connects a platform or backend to an interface. |
@@ -26,13 +29,14 @@ The numbers count targets for each source. A submission belongs to one receiver.
 | Term | Meaning |
 |---|---|
 | Draft | Editable local work before acceptance. |
-| Bundle | Portable feedback, including a manifest and any evidence. |
+| Report | The message, context and evidence, independent of encoding. |
+| Bundle | A report at rest in a directory or portable ZIP archive. |
 | Manifest | Inventory containing optional text and declared artifacts. |
 | Artifact | Named evidence with an ID, media type, byte count and digest. |
 | Content | Actual artifact bytes, possibly still in transit. |
 | Profile | Convention for interpreting a kind of evidence. |
-| Submission | A receiver's acceptance of a specific bundle ID. |
-| Receipt | ID and acceptance time. It says nothing about review or resolution. |
+| Submission | A report accepted at a particular destination. |
+| Receipt | Acknowledgment of acceptance. A receipt alone gives no tracking access. |
 | Transfer | Live progress for one declared artifact. |
 | Note | Immutable text appended to a submission. |
 | Excision | Destructive privacy removal with minimal evidence that removal occurred. |

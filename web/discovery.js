@@ -1,0 +1,97 @@
+/** @module discovery */
+import { version } from "./routes.js";
+
+function siteOrigin(input) {
+  const value = input.trim();
+  if (!value || /[\s\\]/.test(value))
+    throw Error("Enter a domain or HTTPS URL.");
+  const url = new URL(value.includes("://") ? value : "https://" + value);
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    url.username ||
+    url.password ||
+    (url.protocol !== "https:" && !(local && url.protocol === "http:"))
+  )
+    throw Error("Use HTTPS or a local test server.");
+  return url.origin;
+}
+
+/** Resolve a domain or page URL without sending page details or credentials. */
+export async function discover(input, transport = fetch) {
+  const origin = siteOrigin(input);
+  const response = await transport(origin + "/.well-known/ufb.json", {
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (
+    !response.ok ||
+    response.redirected ||
+    response.headers.get("content-type")?.split(";")[0].trim() !==
+      "application/json"
+  )
+    throw Error("No UFB site description found.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "",
+    size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if ((size += value.length) > 32768) {
+      await reader.cancel();
+      throw Error("Site description too large.");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  const doc = JSON.parse(text + decoder.decode());
+  if (
+    doc.ufb !== version ||
+    !Array.isArray(doc.delivery) ||
+    !doc.delivery.length ||
+    doc.delivery.length > 8
+  )
+    throw Error("Unsupported UFB site description.");
+  function address(path) {
+    if (
+      typeof path !== "string" ||
+      !/^(?:\/(?!\/)|https?:\/\/)/.test(path) ||
+      /[\\\s?#]/.test(path)
+    )
+      throw Error("Invalid destination address.");
+    const url = new URL(path, origin);
+    if (url.origin !== origin || url.username || url.password)
+      throw Error("Choose a destination on the same site.");
+    return url.href;
+  }
+  function endpoint(item) {
+    const url = address(item.url);
+    if (item.auth === "none") return { url, auth: "none" };
+    if (item.auth === "oauth2")
+      return {
+        url,
+        auth: "oauth2",
+        resourceMetadata: address(item.resourceMetadata),
+      };
+    throw Error("Unsupported authorization method.");
+  }
+  const delivery = [];
+  for (const item of doc.delivery) {
+    const { method, accepts, maxBodyBytes } = item;
+    if (!["form", "resumable"].includes(method)) continue;
+    if (
+      !Array.isArray(accepts) ||
+      !accepts.length ||
+      accepts.some((x) => !["text", "files"].includes(x)) ||
+      new Set(accepts).size !== accepts.length ||
+      (maxBodyBytes !== undefined &&
+        (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1))
+    )
+      throw Error("Invalid delivery capabilities.");
+    delivery.push({ ...endpoint(item), method, accepts, maxBodyBytes });
+  }
+  if (!delivery.length) throw Error("No supported delivery method.");
+  const tracker = doc.tracker === undefined ? undefined : endpoint(doc.tracker);
+  return { origin, delivery, tracker };
+}

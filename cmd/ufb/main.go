@@ -31,6 +31,7 @@ ufb send [-reviewed-dumps] FILE.ufb
 ufb history
 ufb read ID
 ufb note ID MESSAGE
+ufb mcp -receiver ORIGIN
 ufb serve [-port 8787] [-db inbox.db] [-site dist]
 Review offline with inspect and screen before sending. Core memory is unchecked.
 Go dumps require -reviewed-dumps for both pack and send. Use pack -h for details.
@@ -79,6 +80,8 @@ func run(args []string) error {
 		}
 		reviewed = *consent
 		args = flags.Args()
+	case "mcp":
+		return serveMCP(ctx, args)
 	case "serve":
 		return serve(args)
 	case "scrub":

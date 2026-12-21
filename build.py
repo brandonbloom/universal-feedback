@@ -8,7 +8,7 @@ from pathlib import Path
 
 import markdown
 
-from api_reference import api_reference
+from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections
 from ufb.model import SDK, VERSION
 
@@ -76,9 +76,9 @@ def profile_reference():
         rows.append(f"<p>{escape(entry['format'])} {escape(entry['privacy'])}</p>")
         if "schema" in entry:
             schema = escape(entry["schema"])
-            example = escape(json.dumps(entry["example"], indent=2))
+            example = json_example(entry["example"])
             rows.append(
-                f'<a href="spec/{schema}">JSON Schema →</a><pre>{example}</pre>'
+                f'<a href="spec/{schema}">JSON Schema →</a>{example}'
             )
     return "".join(rows)
 
@@ -107,7 +107,8 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
     if slug in sections:
         source = Path(f"docs/{slug}.md")
         body = markdown.markdown(
-            source.read_text(), extensions=["tables", "fenced_code"]
+            source.read_text(), extensions=["tables", "fenced_code", "codehilite"],
+            extension_configs={"codehilite": {"guess_lang": False}},
         )
         references = {
             "android": [("Dokka", "android/index.html")],
@@ -148,5 +149,5 @@ ext.mkdir(exist_ok=True)
 for name in ["popup.html", "popup.js", "manifest.json"]:
     shutil.copy(Path("extension") / name, ext)
 (ext / "web").mkdir(exist_ok=True)
-for name in ["client.js", "archive.js", "routes.js"]:
+for name in ["client.js", "archive.js", "routes.js", "discovery.js"]:
     shutil.copy(Path("web") / name, ext / "web")

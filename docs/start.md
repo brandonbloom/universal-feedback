@@ -1,11 +1,12 @@
 # Introduction
 
-Universal Feedback Bus (UFB) gives apps a common way to package and deliver feedback. A TV app, a website and a command-line tool can all send reports to the same receiver.
+Universal Feedback Bus (UFB) gives apps a common way to collect and deliver feedback. A TV app, a website and a command-line tool can all send reports to the same receiver.
 
 For example, a viewer says “it froze again” into the remote. The player can attach the playback position and a short log. The viewer can send the report without knowing which component failed.
 
+- The [report builder](builder.html) lets the player send the message and selected files directly. The player can also use a [simple HTTP form](delivery.html#form).
 - A [Universal Feedback Bundle](bundle.html) keeps the message and evidence together in a portable `.ufb` file. You can save and inspect it offline.
-- The [UFB Protocol](delivery.html) lets a receiver accept a report while large attachments are still uploading. A receipt confirms delivery. The receiving team decides whether to open a ticket.
+- A [destination](discovery.html) can accept feedback and stop there. If it offers a tracker, the viewer can return later to check for replies.
 
 ## Try it in two minutes
 

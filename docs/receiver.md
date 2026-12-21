@@ -1,6 +1,6 @@
 # Go receiver
 
-Use the Go receiver for one trusted user on loopback. It accepts a sentence without any attachments or follow-up. A receipt acknowledges the manifest. Evidence may arrive later, and delivery never requires a forwarding service.
+Use the Go receiver for one trusted user on loopback. It accepts a sentence without any attachments or follow-up. The [form endpoint](delivery.html#form) accepts a complete report in one POST. For resumable delivery a receipt acknowledges the declaration. Evidence may arrive later, and delivery never requires a forwarding service.
 
 ## Run a disposable inbox
 
@@ -18,7 +18,8 @@ The server checks the connecting peer, Host, Origin and browser fetch metadata. 
 
 ## Recover delivery
 
-- Retry a lost POST with the original manifest and UUID. An identical retry returns the original receipt even when the inbox is full. Changed content returns 409. Notes have their own retry IDs.
+- Retry a form POST only if the first request included an Idempotency-Key.
+- Retry a lost resumable POST with the original declaration and UUID. An identical retry returns the original receipt even when the inbox is full. Changed content returns 409. Notes have their own retry IDs.
 - After interruption or a 409 on PUT, fetch the submission and resume at the stored offset. Only one concurrent write can advance a given offset. A missing upload tail or failed final digest resets that artifact to zero and returns 422. Check the source before retrying.
 - A partial download returns 409. The receiver verifies complete downloads before sending bytes and buffers at most two concurrent artifact downloads. A failed verification returns 500. Preserve the source bundle until you have checked delivery.
 - DELETE takes no body. It removes the report, notes, partial and complete files, privacy results and history entry in one transaction. The receipt and deletion time remain. Retries return 410. Already started reads can finish. Freed pages, backups and exported copies may retain data. Restoring an older snapshot can undo excision.

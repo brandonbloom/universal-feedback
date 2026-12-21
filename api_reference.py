@@ -4,6 +4,12 @@ import json
 from html import escape
 from pathlib import Path
 
+from markdown.extensions.codehilite import CodeHilite
+
+
+def json_example(data):
+    return CodeHilite(json.dumps(data, indent=2, ensure_ascii=False), lang="json").hilite()
+
 
 def schema_type(schema):
     if "anyOf" in schema:
@@ -82,8 +88,8 @@ def api_reference():
                 f"<tr><td><code>{escape(key)}</code></td><td>{schema_type(field)}</td><td>{', '.join(constraints)}</td></tr>"
             )
         rows.append("</tbody></table>")
-        body = escape(json.dumps(schema, indent=2, ensure_ascii=False))
+        body = json_example(schema)
         rows.append(
-            f"<details><summary>JSON Schema</summary><pre>{body}</pre></details></section>"
+            f"<details><summary>JSON Schema</summary>{body}</details></section>"
         )
     return "".join(rows)

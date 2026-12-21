@@ -17,7 +17,6 @@ for op in [
     "read",
     "note",
     "serve",
-    "mcp",
 ]:
     c = commands.add_parser(op)
     if op in ["pack", "inspect", "screen", "send"]:
@@ -37,10 +36,6 @@ if a.action == "serve":
     uvicorn.run(
         "ufb.server:local", factory=True, host="127.0.0.1", port=8787, access_log=False
     )
-elif a.action == "mcp":
-    from .agent import run
-
-    run(a.receiver)
 elif a.action == "pack":
     pack(a.path, *compose(a.message, a.file, a.app))
 elif a.action == "screen":

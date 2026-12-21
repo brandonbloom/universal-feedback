@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./client.js",
+    "./discovery": "./discovery.js",
     "./embed": "./embed.js",
     "./collect": "./collect.js",
     "./privacy": "./privacy.js",

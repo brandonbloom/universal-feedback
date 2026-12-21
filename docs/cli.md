@@ -2,6 +2,8 @@
 
 Build the Go CLI from the checkout with `go build -o bin/ufb ./cmd/ufb`. On Windows, use `bin/ufb.exe`. These examples use the executable from the repository root.
 
+Use `bin/ufb mcp -receiver http://127.0.0.1:8787` to start the [MCP server](mcp.html) over stdio.
+
 ## Capture offline
 
 ```sh

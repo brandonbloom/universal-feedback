@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Save feedback</title>
 <style>
-body { width: 440px; margin: 16px; font: 14px/1.4 system-ui; color: #211e39 }
+body { width: min(440px, calc(100vw - 32px)); margin: 16px; font: 14px/1.4 system-ui; color: #211e39 }
 h1 { font-size: 18px; margin: 0 0 8px }
 p { color: #53516a; margin: 6px 0 }
 textarea { padding: 9px; box-sizing: border-box; width: 100%; font: inherit; border: 1px solid #aca9c3; border-radius: 8px; resize: vertical }
@@ -12,8 +13,8 @@ button { font: 600 14px system-ui; border: 0; border-radius: 8px; background: #e
 #save { background: #5841c9; color: white }
 button:disabled { opacity: .55; cursor: default }
 footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; border-top: 1px solid #dedce8; padding-top: 10px }
-#preview { position: relative; width: fit-content; margin: auto }
-canvas { display: block; max-width: 440px; max-height: 220px; cursor: crosshair; touch-action: none }
+#preview { position: relative; width: fit-content; max-width: 100%; margin: auto }
+canvas { display: block; max-width: 100%; max-height: 220px; cursor: crosshair; touch-action: none }
 #selection { position: absolute; background: black; pointer-events: none }
 output { display: block; color: #4932b0 }
 </style>
@@ -29,7 +30,9 @@ output { display: block; color: #4932b0 }
     <div id="selection" hidden></div>
   </div>
 </section>
-<p>Local download only. No page address or history added. Closing this popup discards the draft.</p>
+<p>Save locally or check where this site accepts feedback. Lookup contacts the site without sending your draft. No page address or history added. Closing this popup discards the draft.</p>
+<button id="discover">Find destination</button>
+<p id="site" role="status" style="overflow-wrap:anywhere"></p>
 <footer>
   <strong id="contents"></strong>
   <button id="save">Save bundle</button>

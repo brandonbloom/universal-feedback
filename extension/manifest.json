@@ -4,6 +4,6 @@
   "description": "Save a local feedback bundle for the current tab. No automatic submission.",
   "version": "0.1.0",
   "permissions": ["activeTab"],
-  "content_security_policy": {"extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'"},
+  "content_security_policy": {"extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src https: http://localhost:* http://127.0.0.1:*"},
   "action": {"default_popup": "popup.html", "default_title": "Save feedback"}
 }

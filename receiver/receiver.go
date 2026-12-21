@@ -50,16 +50,27 @@ func Open(path string, site http.Handler) (*Receiver, error) {
 	if err := db.Update(initializeHistory); err != nil {
 		return nil, errors.Join(err, r.Close())
 	}
+	r.mux.HandleFunc("GET /.well-known/ufb.json", func(w http.ResponseWriter, req *http.Request) {
+		respond(w, map[string]any{
+			"ufb": ufb.Version,
+			"delivery": []map[string]any{
+				{"method": "resumable", "url": "/ufb", "auth": "none", "accepts": []string{"text", "files"}},
+				{"method": "form", "url": "/ufb/form", "auth": "none", "accepts": []string{"text", "files"}, "maxBodyBytes": formLimit},
+			},
+			"tracker": map[string]string{"url": "/ufb/submissions", "auth": "none"},
+		})
+	})
 	r.mux.HandleFunc("GET /ufb", func(w http.ResponseWriter, req *http.Request) {
 		respond(w, ufb.Capabilities{
 			Version:    ufb.Version,
 			MaxBytes:   ufb.MaxBytes,
 			ChunkBytes: ufb.ChunkSize,
-			Features:   []string{"history", "offset-upload", "notes", "excision", "privacy-review"},
+			Features:   []string{"form-upload", "history", "offset-upload", "notes", "excision", "privacy-review"},
 		})
 	})
 	r.mux.HandleFunc("GET /ufb/submissions", r.history)
 	r.mux.HandleFunc("POST /ufb/submissions", r.accept)
+	r.mux.HandleFunc("POST /ufb/form", r.form)
 	r.mux.HandleFunc("GET /ufb/submissions/{id}", r.report)
 	r.mux.HandleFunc("GET /ufb/submissions/{id}/privacy", r.privacy)
 	r.mux.HandleFunc("DELETE /ufb/submissions/{id}", r.report)
@@ -82,7 +93,7 @@ func (r *Receiver) Close() error {
 	return err
 }
 
-// ServeHTTP rejects foreign hosts and cross-origin browser requests.
+// ServeHTTP restricts cross-origin reads to the public discovery document.
 func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	host, _, err := net.SplitHostPort(req.Host)
 	if err != nil {
@@ -101,13 +112,21 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	localHost := host == "localhost" || host == "127.0.0.1" || host == "::1"
 	foreignOrigin := len(origins) != 0 && origins[0] != "http://"+req.Host
 	foreignSite := len(sites) != 0 && sites[0] != "same-origin" && sites[0] != "none"
-	if !localHost || foreignOrigin || foreignSite {
+	discovery := req.Method == "GET" && req.URL.Path == "/.well-known/ufb.json"
+	if !localHost || (!discovery && (foreignOrigin || foreignSite)) {
 		w.WriteHeader(403)
 		return
 	}
+	if discovery {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
+	connect := ""
+	if req.URL.Path == "/app/" {
+		connect = "connect-src 'self' https:; "
+	}
+	w.Header().Set("Content-Security-Policy", connect+"default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
 	if req.Method == "DELETE" && req.ContentLength != 0 {
 		w.WriteHeader(413)
 		return
@@ -116,6 +135,8 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		limit := int64(ufb.MaxManifest)
 		if req.Method == "PUT" {
 			limit = ufb.ChunkSize
+		} else if req.URL.Path == "/ufb/form" {
+			limit = formLimit
 		}
 		if req.ContentLength < 0 || req.ContentLength > limit {
 			w.WriteHeader(413)
@@ -162,9 +183,14 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(422)
 		return
 	}
+	r.store(w, m, nil)
+}
+
+// Store a declaration or a complete form in one transaction.
+func (r *Receiver) store(w http.ResponseWriter, m ufb.Manifest, parts map[uuid.UUID][]byte) {
 	var receipt ufb.Receipt
 	status := 200
-	err = r.db.Update(func(tx *bolt.Tx) error {
+	err := r.db.Update(func(tx *bolt.Tx) error {
 		if b := tx.Bucket(m.ID[:]); b != nil {
 			v, err := load(b)
 			if err != nil {
@@ -176,7 +202,7 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 			} else {
 				old, _ := json.Marshal(v.Manifest)
 				next, _ := json.Marshal(m)
-				if !bytes.Equal(old, next) {
+				if !bytes.Equal(old, next) || (parts != nil && slices.ContainsFunc(v.Transfers, func(t ufb.Transfer) bool { return !t.Complete })) {
 					status = 409
 				}
 			}
@@ -207,7 +233,16 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 		}
 		v.Review.ScanText(normalized)
 		for _, a := range m.Artifacts {
-			v.Transfers = append(v.Transfers, ufb.Transfer{ID: a.ID})
+			t := ufb.Transfer{ID: a.ID}
+			if parts != nil {
+				data := parts[a.ID]
+				if err := appendChunk(b, a.ID, 0, data); err != nil {
+					return err
+				}
+				t.Offset, t.Complete = a.Size, true
+				v.screen(a, data)
+			}
+			v.Transfers = append(v.Transfers, t)
 		}
 		return save(b, v)
 	})

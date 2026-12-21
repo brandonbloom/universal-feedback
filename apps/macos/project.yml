@@ -1,0 +1,32 @@
+name: Feedback
+include: [../safari/extension.yml]
+packages:
+  UFB:
+    path: ../../swift
+settings:
+  SWIFT_VERSION: "5.0"
+  MACOSX_DEPLOYMENT_TARGET: "14.0"
+  GENERATE_INFOPLIST_FILE: YES
+  MARKETING_VERSION: "0.1.0"
+  CURRENT_PROJECT_VERSION: "1"
+targets:
+  Feedback:
+    type: application
+    platform: macOS
+    sources: [Sources/Feedback]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.mac
+      INFOPLIST_KEY_LSUIElement: YES
+    dependencies:
+      - package: UFB
+      - target: FeedbackSafari
+  FeedbackSafari:
+    templates: [SafariWebExtension]
+    platform: macOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.mac.safari
+schemes:
+  Feedback:
+    build:
+      targets:
+        Feedback: all

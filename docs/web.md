@@ -2,20 +2,23 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Use the [lazy composer](start.html) for a drop-in dialog. For a custom UI, create a draft without side effects. Review the manifest and file previews before calling submit. Supply an alternative fetch-compatible function as the second Client argument for custom transport.
+Use the [lazy composer](start.html) for a drop-in dialog. For a custom UI, use the [report builder](builder.html). Preparing the report is local.
 
 ```javascript
-import { Client, compose } from './web/client.js';
+import { Client, ReportBuilder } from './web/client.js';
 
-const draft = await compose({
-  message: 'Playback paused',
-  files: [{ file: selectedVideo }]
-});
+const report = await new ReportBuilder({ message: 'Playback paused' })
+  .attach(selectedVideo)
+  .prepare();
 const client = new Client(location.origin);
-// After review and authorization
-const receipt = await client.submit(draft.manifest);
-await client.resume(draft, ({ offset, eta }) => showProgress(offset, eta));
+if (await confirmWithPreview(client.base, report)) {
+  await report.send(client, {
+    progress: ({ offset, eta }) => showProgress(offset, eta)
+  });
+}
 ```
+
+Supply your own preview and progress handlers. Retry with the same report and client. Use `await report.export()` only for a local Save action. For lower-level access, `compose` returns the declaration and file map used by `client.submit` and `client.resume`.
 
 The web SDK needs a secure context such as HTTPS or localhost. Inject the optional collectors from web/collect.js only when needed. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
 

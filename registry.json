@@ -74,8 +74,8 @@
   {
     "name": "MCP server",
     "kind": "Producer",
-    "stack": "Python \u00b7 stdio",
-    "entry": "ufb/agent.py",
+    "stack": "Go \u00b7 stdio",
+    "entry": "cmd/ufb/mcp.go",
     "use": "Prepare a draft for review, deliver it separately and read a submission.",
     "data": "Draft text, application and report ID",
     "guide": "mcp"
@@ -110,10 +110,10 @@
   {
     "name": "Browser extension",
     "kind": "Producer",
-    "stack": "Chromium \u00b7 Manifest V3",
+    "stack": "Chromium and Safari \u00b7 Manifest V3",
     "entry": "extension",
-    "use": "Export a bundle from a tab without modifying the site.",
-    "data": "Note and optional visible-tab screenshot",
+    "use": "Export a bundle and look up a site’s feedback destination on request.",
+    "data": "Note, optional visible-tab screenshot and optional site origin lookup",
     "guide": "extension"
   },
   {

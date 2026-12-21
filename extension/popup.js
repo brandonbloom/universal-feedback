@@ -1,7 +1,35 @@
+import { discover } from "./web/discovery.js";
 import { compose } from "./web/client.js";
 import { archive } from "./web/archive.js";
 
 const $ = (selector) => document.querySelector(selector);
+const tabs = (globalThis.browser ?? globalThis.chrome).tabs;
+$("#discover").onclick = async () => {
+  const site = $("#site");
+  $("#discover").disabled = true;
+  site.textContent = "Checking this site…";
+  try {
+    const [tab] = await tabs.query({ active: true, currentWindow: true });
+    const page = new URL(tab.url);
+    if (!["http:", "https:"].includes(page.protocol)) throw Error();
+    const { delivery, tracker } = await discover(page.origin);
+    site.textContent =
+      delivery
+        .map(
+          ({ url, accepts, auth }) =>
+            url +
+            " · " +
+            accepts.join(", ") +
+            (auth === "oauth2" ? " · Sign-in required" : ""),
+        )
+        .join(" · ") + (tracker ? " · Tracking available" : "");
+  } catch {
+    site.textContent =
+      "No supported destination found. You can still save a bundle.";
+  } finally {
+    $("#discover").disabled = false;
+  }
+};
 const message = $("textarea");
 const capture = $("#capture");
 const save = $("#save");
@@ -42,7 +70,7 @@ capture.onclick = async () => {
   update();
   try {
     const image = new Image();
-    image.src = await chrome.tabs.captureVisibleTab(undefined, {
+    image.src = await tabs.captureVisibleTab(undefined, {
       format: "png",
     });
     await image.decode();

@@ -1,6 +1,6 @@
 # Universal Feedback Bundle
 
-This unstable draft defines one complete offline representation. The [manifest schema](spec/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
+This is the format at rest. A [report builder](builder.html) can [send fields and files directly](delivery.html) without ever writing a bundle. The [manifest schema](spec/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
 
 ## Minimal manifest
 
@@ -29,11 +29,11 @@ artifacts:
     sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 ```
 
-For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/manifest.schema.json) to the decoded data. The [HTTP binding](delivery.html) sends the same declaration as JSON.
+For interoperability, writers use one field per line, keys as shown, two spaces before the list marker and four before subsequent fields. Use double-quoted strings with JSON escapes and positive decimal integers for byte counts. Omit absent values. An empty inventory may be written as `artifacts: []`. Disallow duplicate keys, tags, aliases, anchors and multiple documents. Apply [JSON Schema](spec/manifest.schema.json) to the decoded data. The [resumable HTTP method](delivery.html#resumable) uses the same declaration encoded as JSON.
 
 An unpacked bundle has the same layout. Look for `feedback.yaml` at the directory root, then verify the declaration and exact set of regular files under `artifacts/`. Never infer consent to include extra files from their presence. The [Go CLI](cli.html) accepts either form.
 
-The archive is complete. Over HTTP a manifest may arrive ahead of its attachments.
+The archive is complete. In a resumable transfer the declaration may arrive ahead of its attachments.
 
 ## Limits and integrity
 

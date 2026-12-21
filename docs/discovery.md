@@ -1,0 +1,64 @@
+# Destination discovery
+
+A **destination** is an address for feedback. A **tracker** is an optional way to check a submission later. A site can accept feedback without exposing a tracker, history, or any details of what happens after delivery.
+
+If you already know the exact submission URL and method, use them directly. To find a destination from a domain or the page open in a browser, fetch the site's public description.
+
+## Publish a send-only destination
+
+Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This example advertises a simple [form](delivery.html#form) for text and files. A site that accepts only text can omit `"files"` from the list.
+
+```json
+{
+  "ufb": "2026.12.20",
+  "delivery": [
+    {
+      "method": "form",
+      "url": "/feedback",
+      "accepts": ["text", "files"],
+      "maxBodyBytes": 8388608,
+      "auth": "none"
+    }
+  ]
+}
+```
+
+The [discovery schema](spec/destination.schema.json) covers document structure. This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
+
+## Resolve a site
+
+1. Treat a bare domain as HTTPS. For a page URL keep its exact origin, including a non-default port. Discard the path, query and fragment. Never try a parent domain. Allow HTTP only for loopback testing.
+2. Fetch `/.well-known/ufb.json` only after an explicit lookup. Omit credentials, referrer and report data. The request itself reveals a visit to the site. Reject redirects, responses over 32 KiB and mismatched draft dates.
+3. Read `delivery` in preference order. Skip unknown methods. Each URL must be a root-relative path or an absolute URL on the same origin. Reject credentials, queries and fragments. Cross-origin delegation needs a separate trust design.
+4. Show the resolved destination and method. Verify that the method accepts all selected content before sending. An unavailable site, missing method or unsupported sign-in must leave the draft intact. Never silently drop a file or send to a fallback address.
+
+For `form`, the URL is the exact POST target and `maxBodyBytes` bounds the entire encoded request. For `resumable`, the URL is the API base. Read its [capabilities](delivery.html#resumable) and append `/submissions` to create a submission. Neither method requires a bundle upload.
+
+## Authorization and tracking
+
+Each endpoint declares its own authorization requirements. For example, a site can accept guest reports and require sign-in to track them. Add this optional top-level member to the example above.
+
+```json
+{
+  "tracker": {
+    "url": "/my-feedback",
+    "auth": "oauth2",
+    "resourceMetadata": "/.well-known/oauth-protected-resource/my-feedback"
+  }
+}
+```
+
+`none` permits an unauthenticated request. `oauth2` requires a separate authorization flow. The metadata URL identifies [OAuth protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728.html). The discovery document never carries tokens or client secrets. A report ID or receipt grants no access. Separate submission, tracking, reply and deletion permissions.
+
+The Web SDK recognizes OAuth requirements. The app stops before sending to a protected endpoint. Sign-in, client registration and scope names remain open. The proposed interactive flow uses authorization code with PKCE, checks the resource and trusted issuer, and limits tokens to their intended audience. See [OAuth security best practices](https://www.rfc-editor.org/rfc/rfc9700.html).
+
+## Test the integration
+
+The [web app](web-app.html) accepts a domain. The [extension](extension.html) looks up the active page on request. In a web page, the destination must permit browser access to public metadata and separately allow the intended delivery origin, methods and headers. The local receivers permit cross-origin reads of the public description only. Keep local submissions on the same origin.
+
+```javascript
+import { discover } from './web/discovery.js';
+
+const site = await discover('example.org');
+showChoices(site.delivery, site.tracker);
+```

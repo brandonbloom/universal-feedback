@@ -86,6 +86,12 @@ class Contract(TestCase):
                     target /= "index.html"
                 self.assertTrue(target.is_file(), (page, url))
 
+    def test_highlighted_examples(self):
+        for name in ("swift", "builder", "bundle", "profiles", "delivery", "handbook"):
+            page = Path("dist", name + ".html").read_text()
+            self.assertIn('class="codehilite"', page, name)
+            self.assertIn('<span class=', page, name)
+
     def test_review_materials(self):
         site = Path("dist")
         self.assertIn('href="vision.html"', (site / "start.html").read_text())

@@ -104,7 +104,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.route("**/*", asset)
     page.add_init_script("""
     window.calls = 0;
-    window.chrome.tabs = {captureVisibleTab: async () => {
+    window.chrome.tabs = {
+      query: async () => [{url: "https://site.test/private?q=secret"}],
+      captureVisibleTab: async () => {
       if (++calls === 1) throw Error("Denied");
       const c = document.createElement("canvas");
       c.width = 1200;
@@ -122,7 +124,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     capture = page.locator("#capture")
     save = page.locator("#save")
     assert save.is_disabled() and page.evaluate("calls") == 0
+    from ufb.model import VERSION
+    lookups = []
+    def lookup(route):
+        lookups.append(route.request.url)
+        route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
+            "ufb": VERSION,
+            "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
+        })
+    page.route("https://site.test/**", lookup)
     message.fill("Standalone note")
+    assert not lookups
+    page.locator("#discover").click()
+    page.get_by_text("https://site.test/feedback", exact=False).wait_for()
+    assert lookups == ["https://site.test/.well-known/ufb.json"]
     capture.click()
     page.get_by_text("Capture failed.", exact=False).wait_for()
     note, parts = download(page, tmp)

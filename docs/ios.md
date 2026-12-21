@@ -2,6 +2,8 @@
 
 SwiftUI alpha for iOS 17 and later. The app uses the local [Swift SDK](swift.html) for declarations, receipts and resumable uploads. Use synthetic data with a trusted test receiver.
 
+The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedback from a browser tab.
+
 ## Run in Simulator
 
 From the repository root, use Xcode and XcodeGen (tested with 2.49.1). Choose an installed simulator name.

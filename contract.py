@@ -15,6 +15,55 @@ api = create(None).openapi()  # export only, no storage
 api["paths"]["/ufb/submissions/{id}/artifacts/{part}"]["put"]["requestBody"]["content"][
     "application/octet-stream"
 ]["schema"] = {"type": "string", "format": "binary"}
+# The optional form binding is implemented by the Go receiver.
+api["paths"]["/ufb/form"] = {
+    "post": {
+        "operationId": "formUpload",
+        "summary": "Send a complete report as a form",
+        "description": (
+            "Requires form-upload. Send message, one or more file parts, or both. "
+            "The receiver computes digests and assigns IDs. The full request body "
+            "including multipart framing may be at most 8 MiB."
+        ),
+        "parameters": [{
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": False,
+            "description": "Lowercase report UUID for safe retries. Omit for a new report on every request.",
+            "schema": {"type": "string", "format": "uuid"},
+        }],
+        "requestBody": {
+            "required": True,
+            "content": {"multipart/form-data": {"schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "anyOf": [{"required": ["message"]}, {"required": ["file"]}],
+                "properties": {
+                    "message": {"type": "string", "maxLength": 16384},
+                    "app": {"type": "string", "maxLength": 128},
+                    "component": {"type": "string", "maxLength": 128},
+                    "traceId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+                    "file": {
+                        "type": "array", "minItems": 1, "maxItems": 16,
+                        "items": {"type": "string", "format": "binary"},
+                    },
+                },
+            }}},
+        },
+        "responses": {
+            "200": {
+                "description": "Complete report stored",
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Receipt"}}},
+            },
+            "409": {"description": "Conflicting report"},
+            "410": {"description": "Excised report"},
+            "413": {"description": "Missing length or body too large"},
+            "415": {"description": "Expected multipart/form-data"},
+            "422": {"description": "Invalid report or retry key"},
+            "507": {"description": "Insufficient inbox capacity"},
+        },
+    },
+}
 write("spec/openapi.json", api)
 schema = Manifest.model_json_schema()
 schema.update(

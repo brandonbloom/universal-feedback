@@ -516,3 +516,15 @@ aside {
     min-width: 8rem;
   }
 }
+
+/* Build-time Pygments tokens on the same background as plain code. */
+.codehilite .k, .codehilite .kd, .codehilite .kn, .codehilite .kr,
+.codehilite .kc, .codehilite .ow, .codehilite .o { color: #e1a8ff }
+.codehilite .s, .codehilite .s1, .codehilite .s2, .codehilite .sb,
+.codehilite .sd, .codehilite .se, .codehilite .sx { color: #a2eaca }
+.codehilite .nf, .codehilite .nb, .codehilite .nc, .codehilite .kt,
+.codehilite .nt, .codehilite .na, .codehilite .nv { color: #97d7ff }
+.codehilite .mi, .codehilite .mf, .codehilite .m,
+.codehilite .mh, .codehilite .il, .codehilite .no { color: #ffc78f }
+.codehilite .c, .codehilite .c1, .codehilite .cm,
+.codehilite .ch { color: #bbb9d5; font-style: italic }

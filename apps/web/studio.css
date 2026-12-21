@@ -253,3 +253,20 @@ dialog::backdrop {
     margin: 3px;
   }
 }
+#target {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#domain {
+  margin-bottom: 8px;
+}
+#method {
+  display: block;
+  font: inherit;
+  width: 100%;
+  margin: 8px 0;
+}
+
+[hidden] {
+  display: none !important;
+}
