@@ -82,6 +82,17 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
     fun sendFindings(local: List<SendCheck> = emptyList(), discovered: List<SendCheck> = emptyList()) =
         SendChecks.evaluate(message, files.keys, local, discovered)
 
+    /** Freeze media comments with their targets. The editable draft stays unchanged. */
+    fun review(comments: List<MediaComment>): Report {
+        val data = annotationBytes(comments, files.keys)
+        val id = attach("annotations.json", "application/json", data, "annotations")
+        return try {
+            review()
+        } finally {
+            remove(id)
+        }
+    }
+
     /** Freezes the exact content to preview, save or retry. */
     fun review(): Report {
         val json = JsonObject().apply {
