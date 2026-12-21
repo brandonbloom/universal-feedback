@@ -13,6 +13,8 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 ```json
 {
   "$schema": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/destination.schema.json",
+  "organization": "Example Labs",
+  "name": "Website feedback",
   "sendChecks": [
     {
       "id": "layout-screenshot",
@@ -36,6 +38,12 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). The GitHub Pages address is provisional. The versioned schema is also included in the offline handbook. Clients compare the full URL locally without fetching it.
 
 This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
+
+## Name the destination
+
+Use the optional top-level `organization` for the team or company and `name` for the destination. Each label applies to every method in the description. Publish 1–80 Unicode scalar values with no surrounding whitespace. Exclude control characters (U+0000–001F and U+007F–009F), line and paragraph separators, and bidirectional controls (U+061C, U+200E–200F, U+202A–202E and U+2066–2069).
+
+Show these labels as isolated plain text alongside the actual delivery URL. The site supplies both labels. Never use them to establish trust, choose a route or skip Send checks. Clients can trim surrounding whitespace and ignore invalid labels independently. Fall back to the URL when labels are absent.
 
 <h2 id="send-checks">Send checks</h2>
 

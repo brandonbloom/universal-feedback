@@ -41,6 +41,8 @@ if static:
     description.parent.mkdir(exist_ok=True)
     description.write_text(json.dumps({
         "$schema": DESTINATION_SCHEMA,
+        "organization": "Universal Feedback Bus",
+        "name": "Local docs feedback",
         "delivery": [{
             "method": "resumable",
             "url": "http://127.0.0.1:57704/ufb",

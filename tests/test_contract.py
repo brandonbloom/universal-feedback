@@ -73,6 +73,19 @@ class Contract(TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(dict(example, **{"$schema": "https://other.example/schema.json"}), schema)
 
+    def test_destination_labels(self):
+        schema = json.loads(Path("spec", VERSION, "destination.schema.json").read_text())
+        validate = jsonschema.Draft202012Validator(schema).validate
+        doc = {"$schema": DESTINATION_SCHEMA, "delivery": [
+            {"method": "form", "url": "/feedback", "auth": "none", "accepts": ["text"]},
+        ]}
+        validate(doc)
+        for key in ("organization", "name"):
+            validate({**doc, key: "🌳" * 80})
+            for value in (None, 1, "", " ", " a", "a ", "a\nb", "\u0000", "a\u0085", "b\u202e", "\u2069x", "🌳" * 81):
+                with self.subTest(key=key, value=value), self.assertRaises(jsonschema.ValidationError):
+                    validate({**doc, key: value})
+
     def test_send_checks(self):
         schema = json.loads(Path("spec", VERSION, "destination.schema.json").read_text())
         doc = json.loads(Path("docs/discovery.md").read_text().split("```json")[1].split("```")[0])
@@ -103,7 +116,8 @@ class Contract(TestCase):
             doc = json.loads(description.read_text())
             schema = json.loads((site / "spec" / VERSION / "destination.schema.json").read_text())
             jsonschema.validate(doc, schema)
-            self.assertEqual(doc, {"$schema": DESTINATION_SCHEMA, "delivery": [{
+            self.assertEqual(doc, {"$schema": DESTINATION_SCHEMA, "organization": "Universal Feedback Bus",
+                                   "name": "Local docs feedback", "delivery": [{
                 "url": "http://127.0.0.1:57704/ufb", "method": "resumable",
                 "auth": "none", "accepts": ["text", "files"],
             }]})

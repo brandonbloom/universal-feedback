@@ -278,7 +278,8 @@ def exercise(browser, base, folder):
             assert request.url == "https://sample.test/.well-known/ufb.json"
             assert "referer" not in request.headers
             auth = "oauth2" if ui_auth[0] else "none"
-            route.fulfill(json={"$schema": DESTINATION_SCHEMA, "delivery": [
+            route.fulfill(json={"$schema": DESTINATION_SCHEMA, "name": "<b>Reports</b>",
+                                "organization": "Example Labs", "delivery": [
                 {"method": "form", "accepts": ["text"], "url": "/submit",
                  "auth": auth, "resourceMetadata": "/resource"}
             ], "sendChecks": [
@@ -309,6 +310,8 @@ def exercise(browser, base, folder):
     ui_auth[0] = False
     ui("#discover").click()
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
+    expect(ui("#target bdi")).to_have_text(["Example Labs", "<b>Reports</b>"])
+    expect(ui("#target b")).to_have_count(0)
     expect(ui("#delivery-info")).to_be_hidden()
     ui("#message").fill("token: sample-value")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"abc"))
@@ -332,6 +335,7 @@ def exercise(browser, base, folder):
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("main")).to_have_js_property("inert", False)
     ui("#domain").fill("other.test")
+    expect(ui("#target")).to_have_text("")
     expect(ui("#send")).to_be_disabled()
     with page.expect_download():
         ui("#more").click()

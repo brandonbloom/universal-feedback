@@ -95,6 +95,15 @@ function parseDescription(text) {
   return doc;
 }
 
+// A site supplies these display labels. Only validated URLs determine routing.
+function displayLabel(value) {
+  if (typeof value !== "string" ||
+      /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(value))
+    return undefined;
+  const label = value.trim();
+  return label && [...label].length <= 80 ? label : undefined;
+}
+
 function resolve(origin, doc) {
   function address(path) {
     if (
@@ -136,5 +145,12 @@ function resolve(origin, doc) {
   }
   if (!delivery.length) throw Error("No supported delivery method.");
   const tracker = doc.tracker === undefined ? undefined : endpoint(doc.tracker);
-  return { origin, delivery, tracker, sendChecks: validateSendChecks(doc.sendChecks) };
+  return {
+    origin,
+    name: displayLabel(doc.name),
+    organization: displayLabel(doc.organization),
+    delivery,
+    tracker,
+    sendChecks: validateSendChecks(doc.sendChecks),
+  };
 }

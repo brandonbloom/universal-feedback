@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discover, evaluateSendChecks, parseDestination } from "../discovery.js";
+import { discover, discoverDogfood, evaluateSendChecks, parseDestination } from "../discovery.js";
 import { destinationSchema } from "../routes.js";
 import { Client } from "../client.js";
 
@@ -95,4 +95,25 @@ test("reject unsafe inputs before lookup and reject redirected or cross-origin r
   assert.equal(calls, 0);
   for (const [key, value] of [["redirected", true], ["url", "https://other.test/"]])
     await assert.rejects(discover("example.org", () => Object.defineProperty(response(form), key, { value })));
+});
+
+test("destination labels are optional plain text separate from routing", async () => {
+  const doc = { $schema: destinationSchema, delivery: [form], name: "  <b>Help</b> ", organization: "🌳".repeat(80) };
+  const site = parseDestination("example.org", JSON.stringify(doc));
+  assert.deepEqual(await discover("example.org", () => Response.json(doc)), site);
+  assert.equal(site.name, "<b>Help</b>");
+  assert.equal(site.organization, doc.organization);
+  assert.equal(site.delivery[0].url, "https://example.org/feedback");
+  for (const name of [null, 123, [], "  ", "\u0000A", "A\n", "A\u0085", "A\u2028B",
+    "A\u202e", "A\u2069", "\ud800", "🌳".repeat(81)]) {
+    const result = parseDestination("example.org", JSON.stringify({ ...doc, name }));
+    assert.equal(result.name, undefined);
+    assert.equal(result.organization, doc.organization);
+  }
+  const address = "https://www.brandonbloom.name/universal-feedback/start.html";
+  const delivery = [{ ...form, url: "http://127.0.0.1:57704/ufb", method: "resumable", accepts: ["text", "files"] }];
+  const local = await discoverDogfood(address, () => Response.json({ ...doc, delivery }));
+  assert.equal(local.name, site.name);
+  assert.equal(local.organization, site.organization);
+  await assert.rejects(discoverDogfood(address, () => Response.json(doc)));
 });

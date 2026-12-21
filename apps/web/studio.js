@@ -28,9 +28,17 @@ function recipient() {
 function selectDestination(destination) {
   selected = destination;
   if (!destination || destination === local) $("methods").hidden = true;
-  $("target").textContent = destination
-    ? destination.url + " · " + destination.method
-    : "";
+  const target = $("target");
+  target.replaceChildren();
+  if (destination) {
+    target.append(destination.url + " · " + destination.method);
+    for (const label of [destination.organization, destination.name]) {
+      if (!label) continue;
+      const isolated = document.createElement("bdi");
+      isolated.textContent = label;
+      target.append(" · ", isolated);
+    }
+  }
   $("delivery-info").hidden = hosted ? !!destination : destination?.url !== local.url;
   $("send").disabled = !destination;
 }
@@ -61,7 +69,7 @@ $("discover").onclick = () =>
     selectDestination(null);
     $("lookup").textContent = "Checking site…";
     try {
-      const { delivery, tracker, sendChecks } = await discover($("domain").value);
+      const { delivery, tracker, sendChecks, name, organization } = await discover($("domain").value);
       const options = delivery.filter((d) => d.auth === "none");
       if (!options.length) {
         $("lookup").textContent =
@@ -74,7 +82,7 @@ $("discover").onclick = () =>
       $("methods").hidden = options.length < 2;
       $("method").onchange = () => {
         const destination = options[$("method").selectedIndex];
-        routeDraft({ ...destination, sendChecks });
+        routeDraft({ ...destination, sendChecks, name, organization });
         $("lookup").textContent =
           "Accepts " +
           destination.accepts.join(" and ") +
