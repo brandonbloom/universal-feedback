@@ -54,3 +54,35 @@ struct Entry: Identifiable {
         entries.removeAll { $0.id == id }
     }
 }
+
+// A recovery write survives termination but does not move the Cancel/Discard checkpoint.
+@MainActor struct DraftRecovery {
+    private var original: Report?
+    private(set) var active = false
+
+    mutating func update(_ report: Report, dirty: Bool, in library: Library) throws {
+        guard report.frozen == nil else { return }
+        if !dirty {
+            try discard(report.id, in: library)
+            return
+        }
+        if !active, library.entries.contains(where: { $0.id == report.id }) {
+            original = try library.load(report.id)
+        }
+        var copy = report
+        // Don't automatically persist credentials pasted into an unfinished URL.
+        if (try? copy.origin()) == nil { copy.destination = "" }
+        try library.save(copy)
+        active = true
+    }
+
+    mutating func discard(_ id: UUID, in library: Library) throws {
+        guard active else { return }
+        if let original {
+            try library.save(original)
+        } else {
+            try library.delete(id)
+        }
+        self = DraftRecovery()
+    }
+}

@@ -7,6 +7,13 @@ import UFB
     @AppStorage("householdDestination") private var useHousehold = false
     @State private var session = HouseholdSession()
     @State private var library = Library()
+    @State private var search = ""
+    private var matches: [Entry] {
+        library.entries.filter {
+            search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) ||
+                $0.status.localizedCaseInsensitiveContains(search)
+        }
+    }
     @State private var selected: Report?
     @State private var deleting: Entry?
     @State private var error: String?
@@ -14,7 +21,7 @@ import UFB
     var body: some Scene {
         WindowGroup {
             NavigationStack {
-                List(library.entries) { entry in
+                List(matches) { entry in
                     Button {
                         do { selected = try library.load(entry.id) }
                         catch { self.error = error.localizedDescription }
@@ -35,8 +42,11 @@ import UFB
                         Button("Delete", role: .destructive) { deleting = entry }
                     }
                 }
+                .searchable(text: $search, prompt: "Title or status")
                 .overlay {
-                    if library.entries.isEmpty {
+                    if !search.isEmpty && matches.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                    } else if library.entries.isEmpty {
                         ContentUnavailableView("No feedback yet", systemImage: "tray",
                             description: Text("Write a note or pick a file. Drafts stay on this device."))
                     }
@@ -92,6 +102,9 @@ struct Editor: View {
     @State private var report: Report
     @State private var saved: DraftSnapshot
     @State private var confirmClose = false
+    @State private var recovery = DraftRecovery()
+    @State private var closing = false
+    @Environment(\.scenePhase) private var phase
     let library: Library
     let session: HouseholdSession
     @AppStorage("householdDestination") private var useHousehold = false
@@ -190,10 +203,17 @@ struct Editor: View {
                     ProgressView { Text(status) }
                 }
                 Section {
+                    if !locked {
+                        Button("Save Draft", systemImage: "tray.and.arrow.down") {
+                            perform { try save(report); closing = true; dismiss() }
+                        }
+                        .disabled(!dirty)
+                    }
                     Button("Save bundle…") { Task { await export() } }
                         .disabled(report.subject?.valid == false)
                 } footer: {
                     if !locked {
+                        Text("Draft edits are saved on this device. Save Draft closes the editor.")
                         Text("Sending includes the title, message, selected files and their declarations, reporting app and version when shown, report ID and protocol version. It locks this copy for retries.")
                     }
                 }
@@ -212,6 +232,15 @@ struct Editor: View {
                 }
             }
             .disabled(busy)
+            .task(id: DraftSnapshot(report)) {
+                if dirty {
+                    do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+                }
+                autosave()
+            }
+            .onChange(of: phase) { _, phase in
+                if phase == .inactive { autosave() }
+            }
             .task(id: report.message) {
                 do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
                 await suggestTitle()
@@ -221,13 +250,13 @@ struct Editor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(locked ? "Done" : "Cancel") {
-                        if dirty { confirmClose = true } else { dismiss() }
+                        if dirty { confirmClose = true } else { closeDiscardingEdits() }
                     }
                     .disabled(busy)
                     .confirmationDialog("Save changes to this draft?", isPresented: $confirmClose,
                                         titleVisibility: .visible) {
-                        Button("Save Draft") { perform { try save(report); dismiss() } }
-                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Save Draft") { perform { try save(report); closing = true; dismiss() } }
+                        Button("Discard Changes", role: .destructive) { closeDiscardingEdits() }
                         Button("Keep Editing", role: .cancel) {}
                     }
                 }
@@ -313,7 +342,7 @@ struct Editor: View {
                 }
             }
             .failure($error)
-        }.interactiveDismissDisabled(dirty || busy)
+        }.interactiveDismissDisabled(dirty || recovery.active || busy)
     }
 
     private func tracking(_ tracked: HouseholdReport) -> some View {
@@ -381,8 +410,23 @@ struct Editor: View {
         }
     }
 
+    private func autosave() {
+        guard !closing, !locked else { return }
+        do { try recovery.update(report, dirty: dirty, in: library) }
+        catch { self.error = "Couldn’t autosave this draft. Keep it open and try Save Draft again." }
+    }
+
+    private func closeDiscardingEdits() {
+        perform {
+            try recovery.discard(report.id, in: library)
+            closing = true
+            dismiss()
+        }
+    }
+
     private func save(_ value: Report) throws {
         try library.save(value)
+        recovery = DraftRecovery()
         saved = DraftSnapshot(value)
     }
 

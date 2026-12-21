@@ -12,7 +12,9 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 ## Save or send
 
-Tap **Cancel** to close the draft. If you have unsaved edits, choose **Save Draft** to keep them on this device, **Discard Changes** to return to the last saved copy, or **Keep Editing**. You can swipe down to close an unchanged draft.
+The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies omit invalid or incomplete addresses.
+
+Tap **Save Draft** to keep your edits and close the editor. **Cancel** offers **Save Draft**, **Discard Changes** or **Keep Editing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. Discarding a new draft removes its recovery copy. You can swipe down to close an unchanged draft.
 
 **Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Saving a draft or exporting a bundle works offline.
 
@@ -26,7 +28,7 @@ For a custom destination, enter a trusted test receiver’s HTTPS address, such 
 
 ## Find and retry reports
 
-Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+Search **Feedback** by visible title or status, such as **Draft** or **Sent**. Tap a report to open it. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
 ## Answer a question
 
