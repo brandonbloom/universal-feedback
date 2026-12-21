@@ -23,9 +23,13 @@ test("resolve media by identity and keep anchors stable on export and send", asy
       file: video,
       comment: "Wrong image",
       region: { x: 0, y: 0, width: 1, height: 1 },
-      time: { startMs: 0 },
+      time: { start: "00:00" },
     })
-    .annotate({ file: audio, comment: "Echo", time: { startMs: 1, endMs: 2 } })
+    .annotate({
+      file: audio,
+      comment: "Echo",
+      time: { start: "2.5s", end: "2501ms" },
+    })
     .prepare();
   const attachment = report.files.at(-1);
   assert.equal(attachment.profile, "annotations");
@@ -37,6 +41,8 @@ test("resolve media by identity and keep anchors stable on export and send", asy
   );
   const doc = JSON.parse(raw);
   assert.equal(doc.$schema, schema.$id);
+  assert.deepEqual(doc.comments[1].time, { start: "00:00" });
+  assert.deepEqual(doc.comments[2].time, { start: "2.5s", end: "2501ms" });
   const archive = await (await report.export()).text();
   assert.ok(archive.includes(raw));
   await report.send({
@@ -67,9 +73,9 @@ test("a page selection alone can carry a report", async () => {
 test("reject dangling, ambiguous, malformed and incompatible targets", async () => {
   for (const entry of [
     { file: video },
-    { file: image, time: { startMs: 0 } },
+    { file: image, time: { start: "00:00" } },
     { file: audio, region: { x: 0, y: 0 } },
-    { file: audio, time: { startMs: 5, endMs: 5 } },
+    { file: audio, time: { start: "5", end: "5" } },
     { file: image, region: { x: 0.4, y: 0, width: 0.7, height: 1 } },
     { file: image, region: { x: 0, y: 0, height: 1 } },
     { page: { selector: "a", url: "https://a.test/?secret" } },
@@ -93,4 +99,39 @@ test("reject dangling, ambiguous, malformed and incompatible targets", async () 
       .prepare(),
     /file reference/,
   );
+});
+
+function timedReport(time) {
+  return new ReportBuilder()
+    .attach(video)
+    .annotate({ file: video, comment: "Timing", time })
+    .prepare();
+}
+
+test("compare mixed time formats to the millisecond", async () => {
+  for (const [start, end] of [
+    ["0", "0.001"],
+    ["2.5", "2501ms"],
+    ["00:02.50", "2.501s"],
+    ["59:59.999", "01:00:00"],
+    ["100:00:00.1", "360000101ms"],
+    ["9007199254740.990s", "9007199254740991ms"],
+    ["9007199254740990ms", "9007199254740.991"],
+  ]) await timedReport({ start, end });
+});
+
+test("reject malformed, ambiguous, out-of-bounds or unordered times", async () => {
+  for (const start of [
+    0, null, "", "-1", "+2", ".5", "1.", "2.0001", "1e3", " 2", "2\n",
+    "1.5ms", "1:02", "00:60", "60:00", "1:02:03", "02:60:00", "00:00s",
+    "9007199254740992ms", "9007199254740.992", "99999999999:00:00",
+  ]) await assert.rejects(timedReport({ start }), /Invalid annotation time/);
+  for (const time of [
+    { startMs: 0 },
+    { start: "0", endMs: 1 },
+    { end: "1" },
+    { start: "0", end: 1 },
+    { start: "00:02.500", end: "2500ms" },
+    { start: "02:00:00", end: "7199.999s" },
+  ]) await assert.rejects(timedReport(time), /Invalid annotation/);
 });

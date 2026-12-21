@@ -52,6 +52,26 @@ function browserTarget(page) {
   }
 }
 
+const timestamp = /^(?:[0-9]+ms|[0-9]+(?:\.[0-9]{1,3})?s?|(?:[0-9]{2,}:)?[0-5][0-9]:[0-5][0-9](?:\.[0-9]{1,3})?)$/;
+
+// Compare integer milliseconds without rounding decimal seconds or changing
+// the reporter's original timestamp in the exported annotation.
+function milliseconds(value) {
+  check(typeof value === "string" && timestamp.test(value), "time");
+  let result;
+  if (value.endsWith("ms")) {
+    result = Number(value.slice(0, -2));
+  } else {
+    const [clock, fraction = ""] = value.replace(/s$/, "").split(".");
+    const seconds = clock
+      .split(":")
+      .reduce((total, part) => total * 60 + Number(part), 0);
+    result = seconds * 1000 + Number(fraction.padEnd(3, "0"));
+  }
+  check(Number.isSafeInteger(result), "time");
+  return result;
+}
+
 function mediaTarget(type, region, time) {
   const kind = type.split("/")[0];
   check(["audio", "video", "image"].includes(kind), "media type");
@@ -72,16 +92,10 @@ function mediaTarget(type, region, time) {
       );
   }
   if (time !== undefined) {
-    fields(time, ["startMs", "endMs"]);
-    const { startMs, endMs } = time;
-    check(
-      kind !== "image" &&
-        Number.isSafeInteger(startMs) &&
-        startMs >= 0 &&
-        (!("endMs" in time) ||
-          (Number.isSafeInteger(endMs) && endMs > startMs)),
-      "time",
-    );
+    fields(time, ["start", "end"]);
+    check(kind !== "image", "time");
+    const start = milliseconds(time.start);
+    if ("end" in time) check(milliseconds(time.end) > start, "time");
   }
 }
 
