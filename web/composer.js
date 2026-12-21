@@ -1,6 +1,6 @@
-import { Client, ReportBuilder, validateTitle } from "./client.js";
+import { Client, ReportBuilder, validateTitle, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
-import { screenshot } from "./collect.js";
+import { screenshot, screenRecording } from "./collect.js";
 
 export function openComposer({
   app,
@@ -32,7 +32,8 @@ export function openComposer({
   <label class="line" for="title">Title (optional) <span id="generated">· Generated</span></label>
   <input id="title" autocomplete="off" placeholder="Summarize the issue">
   <div class="line"><button type="button" id="pick">+ Attach</button><input type="file" multiple hidden>
-  <button type="button" id="capture">Screenshot</button></div>
+  <button type="button" id="capture">Screenshot</button>
+  <button type="button" id="record">Record screen</button></div>
   <div id="items" class="line"></div><div id="extra" class="line"></div>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
@@ -135,7 +136,7 @@ export function openComposer({
         remove,
       );
       items.append(row);
-      if (/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) {
+      if (/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime))$/.test(file.type)) {
         const el = document.createElement(
           file.type.startsWith("image") ? "img" : "video",
         );
@@ -307,6 +308,24 @@ export function openComposer({
       dialog.style.visibility = "";
     }
   };
+  $("#record").onclick = async () => {
+    busy = true;
+    generation++;
+    $("fieldset").disabled = true;
+    $("#close").disabled = true;
+    status.textContent = "";
+    let item;
+    try {
+      item = await screenRecording(root);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      busy = false;
+      $("fieldset").disabled = false;
+      $("#close").disabled = false;
+    }
+    if (item) add(item);
+  };
   function textFields() {
     return {
       message: $("textarea").value,
@@ -321,11 +340,14 @@ export function openComposer({
       component: includeApp ? component : undefined,
       files,
     }).prepare());
+  const checkEvidence = () =>
+    confirmEvidence($("textarea").value, files.map(({ file }) => file.type), root);
   $("#export").onclick = async () => {
     if (!ready()) return;
     busy = true;
     $("fieldset").disabled = true;
     try {
+      if (!(await checkEvidence())) return;
       const link = document.createElement("a");
       link.href = URL.createObjectURL(
         await (frozen || (await draft())).export(),
@@ -347,6 +369,7 @@ export function openComposer({
     $("#close").disabled = true;
     retry.disabled = true;
     try {
+      if (!frozen && !(await checkEvidence())) return;
       frozen ??= await draft();
       const receipt = await frozen.send(client, {
         accepted() {
@@ -372,6 +395,7 @@ export function openComposer({
       } else $("fieldset").disabled = false;
     } finally {
       busy = false;
+      if (!frozen) $("fieldset").disabled = false;
       retry.disabled = false;
       $("#close").disabled = false;
     }

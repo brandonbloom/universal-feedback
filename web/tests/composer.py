@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from zipfile import ZipFile
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 web = Path(__file__).resolve().parents[1]
 
@@ -125,5 +125,23 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Send", exact=True).click()
     page.get_by_text("Done").click()
     assert json.loads(page.evaluate("JSON.stringify(sent)")) == [manifest]
+    page.evaluate("""async () => {
+        const { present } = await import("./embed.js");
+        await present({
+          message: "See attached screenshot",
+          client: {base: location.origin, async submit(m) { sent.push(m) }, async resume() {}},
+        });
+    }""")
+    warn = page.get_by_role("dialog", name="Missing attachment")
+    page.get_by_role("button", name="Send", exact=True).click()
+    warn.get_by_text("Cancel", exact=True).click()
+    assert page.evaluate("sent.length") == 1
+    expect(page.get_by_label("Message", exact=True)).to_be_enabled()
+    page.locator("#export").click()
+    warn.get_by_text("Cancel", exact=True).click()
+    page.get_by_role("button", name="Send", exact=True).click()
+    warn.get_by_text("Continue", exact=True).click()
+    page.get_by_text("Done").click()
+    assert page.evaluate("sent.length") == 2
     assert not errors, errors
     browser.close()

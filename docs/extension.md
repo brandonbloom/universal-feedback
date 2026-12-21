@@ -6,9 +6,10 @@ Open the page you want to comment on. Choose **UFB · Save feedback** from your 
 
 ## Save a report
 
-1. Write a note, choose **Capture visible tab** or do both. If capture fails, you can still save your note. Add an optional title to help you find the report later.
+1. Write a note and add an optional title. On supported webpages the popup offers a local screenshot of the visible tab. Choose **Add screenshot** to include it or **Dismiss** to discard it. You can also use **Capture visible tab** for a fresh image.
 2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. To start over, choose **Remove screenshot** and capture again.
-3. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards your draft. The file includes the title, note and any screenshot you kept.
+3. For a recording, choose **Add video** and select an MP4, WebM or MOV file. Check the entire clip, including sound. Screenshot masks do not affect videos. To record a screen, use the [web app](web-app.html).
+4. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards your draft. If the note mentions missing evidence, choose **Cancel** to fix the draft or **Continue** to save it anyway. Unselected suggestions stay out of the file.
 
 <img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
 
@@ -16,7 +17,7 @@ Open the page you want to comment on. Choose **UFB · Save feedback** from your 
 
 If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and screenshot stay in the popup.
 
-On a shared device, leave history off. The browser can store the text, date and whether you included a screenshot. The screenshot itself stays in the bundle. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
+On a shared device, leave history off. The browser can store the text, date and whether you included a screenshot or video. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
 
 ## Send a saved report
 

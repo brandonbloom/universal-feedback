@@ -43,7 +43,9 @@ with sync_playwright() as p:
         expect(frame.locator("textarea").first).to_have_value("Changing the sort order clears my search.")
         if record and story in {"feedback--composer", "feedback--studio", "feedback--popup", "feedback--popup-dark", "feedback--capture"}:
             if "capture" in story:
-                expect(frame.locator("canvas")).to_be_visible()
+                expect(frame.locator("#capture")).to_have_text("Remove screenshot")
+            elif "popup" in story:
+                expect(frame.locator("#capture")).to_have_text("Add screenshot")
             selector = "dialog" if "composer" in story else "body"
             frame.locator(selector).screenshot(
                 path=snapshots / (story.removeprefix("feedback--") + ".png"),

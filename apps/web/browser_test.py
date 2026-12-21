@@ -35,6 +35,50 @@ def exercise(browser, base, folder):
     expect(ui("#delivery-info")).to_be_visible()
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
+    ui("#message").fill("See attached screenshot")
+    warning = page.get_by_role("dialog", name="Missing attachment")
+    ui("#send").click()
+    warning.get_by_text("Cancel", exact=True).click()
+    assert not requests
+    ui("#save").click()
+    warning.get_by_text("Cancel", exact=True).click()
+    expect(ui("#message")).to_have_value("See attached screenshot")
+    ui("#record").click()
+    expect(ui("#status")).to_contain_text("Permission denied")
+    page.evaluate("""() => {
+      navigator.mediaDevices.getDisplayMedia = async options => {
+        if (options.audio !== false) throw Error("Unexpected audio");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 80;
+        const ctx = canvas.getContext("2d");
+        const stream = canvas.captureStream(10);
+        const track = stream.getVideoTracks()[0];
+        window.track = track;
+        let painted = 0;
+        let framesReady;
+        window.sampleFrames = new Promise(resolve => { framesReady = resolve; });
+        const timer = setInterval(() => {
+          if (track.readyState === "ended") clearInterval(timer);
+          ctx.fillRect(0, 0, ++painted, 5);
+          if (painted === 5) framesReady();
+        }, 60);
+        return stream;
+      };
+    }""")
+    ui("#record").click()
+    page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
+    expect(ui("#list video")).to_have_count(0)
+    assert page.evaluate("track.readyState") == "ended"
+    ui("#record").click()
+    page.evaluate("window.sampleFrames")
+    page.get_by_text("Stop recording").click()
+    expect(ui("#list video")).to_be_visible()
+    assert page.evaluate("track.readyState") == "ended"
+    ui("#message").fill("See attached screen recording")
+    with page.expect_download() as recording:
+        ui("#save").click()
+    recorded, clips = unpack(recording.value.path())
+    assert len(clips) == 1 and recorded.artifacts[0].mediaType.startswith("video/")
     ui("#message").fill("temporary")
     page.reload()
     expect(ui("#message")).to_have_value("")

@@ -1,3 +1,4 @@
+import { confirmEvidence } from "./web/client.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
 import { captureVisibleTab, maskScreenshot, tabBundle } from "./web/extension.js";
 
@@ -59,19 +60,34 @@ const status = $("output");
 const review = $("#review");
 const canvas = $("canvas");
 const selection = $("#selection");
+const video = $("video");
+const picker = $("#pick-video");
+let clip;
+let suggesting = false;
+let suggested = false;
 let busy = false;
+const included = () => !review.hidden && !suggested;
 let start;
 
 function update() {
   const items = [];
   if (message.value.trim()) items.push("Note");
-  if (!review.hidden) items.push("Screenshot");
-  $("#contents").textContent = items.join(" + ") || "Add a note or screenshot";
+  if (included()) items.push("Screenshot");
+  if (clip) items.push("Video");
+  $("#contents").textContent = items.join(" + ") || "Add a note, screenshot or video";
   capture.setAttribute("aria-expanded", String(!review.hidden));
-  $("#capture span").textContent = review.hidden
-    ? "Capture visible tab"
-    : "Remove screenshot";
-  $("#open").disabled = capture.disabled = busy || !!start;
+  capture.disabled = busy || !!start || suggesting;
+  review.classList.toggle("suggestion", suggested);
+  $("#dismiss").hidden = !suggested;
+  $("#dismiss").disabled = busy;
+  $("#instructions").textContent = suggested
+    ? "Suggested screenshot · Not attached"
+    : "Drag to black out private details. Remove and recapture to undo.";
+  $("#video").textContent = clip ? "Remove video" : "Add video";
+  $("#video").disabled = busy || !!start;
+  $("#capture span").textContent = suggested ? "Add screenshot" :
+    review.hidden ? "Capture visible tab" : "Remove screenshot";
+  $("#open").disabled = busy || !!start;
   save.disabled = busy || !!start || !items.length;
   sender.disabled = busy || !!start || !saved;
   remember.disabled = !canRemember || busy;
@@ -84,7 +100,77 @@ title.oninput = message.oninput = () => {
   update();
 };
 
+$("#video").onclick = () => {
+  if (!clip) return picker.click();
+  URL.revokeObjectURL(video.src);
+  video.removeAttribute("src");
+  video.load();
+  $("#clip").hidden = true;
+  clip = undefined;
+  saved = false;
+  status.textContent = "";
+  update();
+};
+picker.onchange = () => {
+  const file = picker.files[0];
+  picker.value = "";
+  if (!file || busy || start) return;
+  if (!/^video\/(mp4|webm|quicktime)$/.test(file.type) || !file.size || file.size > 128 * 1024 ** 2) {
+    status.textContent = "Choose a nonempty MP4, WebM or MOV up to 128 MiB.";
+    return;
+  }
+  clip = file;
+  saved = false;
+  status.textContent = "";
+  $("#filename").textContent = file.name + " · " + file.size.toLocaleString() + " bytes";
+  video.onerror = () => {
+    if (clip) status.textContent = "Preview unavailable. Check the video before saving.";
+  };
+  video.src = URL.createObjectURL(file);
+  $("#clip").hidden = false;
+  update();
+};
+
+// The toolbar gesture grants activeTab on supported pages. Never suggest
+// browser UI, file URLs, private windows, or a different tab after navigation.
+async function suggestScreenshot() {
+  suggesting = true;
+  update();
+  try {
+    const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
+    const tab = await activeTab();
+    if (!tab?.id || tab.incognito || extension?.inIncognitoContext || !/^https?:\/\//i.test(tab.url)) return;
+    await captureVisibleTab(tabs, canvas);
+    const current = await activeTab();
+    if (current?.id !== tab.id || current.url !== tab.url) return;
+    suggested = true;
+    review.hidden = false;
+  } catch {
+    // Missing access never blocks a text-only report or an explicit retry.
+  } finally {
+    if (!suggested) canvas.width = canvas.height = 0;
+    suggesting = false;
+    update();
+  }
+}
+
+$("#dismiss").onclick = () => {
+  suggested = false;
+  canvas.width = canvas.height = 0;
+  review.hidden = true;
+  update();
+  capture.focus();
+};
+
 capture.onclick = async () => {
+  if (suggesting || busy || start) return;
+  if (suggested) {
+    suggested = false;
+    saved = false;
+    status.textContent = "";
+    update();
+    return;
+  }
   status.textContent = "";
   if (!review.hidden) {
     saved = false;
@@ -118,7 +204,7 @@ function point(event) {
 }
 
 canvas.onpointerdown = (event) => {
-  if (busy || start || event.button !== 0) return;
+  if (!included() || busy || start || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   start = point(event);
   status.textContent = "";
@@ -156,12 +242,17 @@ canvas.onpointercancel = canvas.onlostpointercapture = finishDrag;
 save.onclick = async () => {
   busy = true;
   update();
-  status.textContent = "Preparing download…";
   try {
+    const types = [];
+    if (included()) types.push("image/png");
+    if (clip) types.push(clip.type);
+    if (!(await confirmEvidence(message.value, types))) return;
+    status.textContent = "Preparing download…";
     const bundle = await tabBundle({
       message: message.value,
       title: title.value.trim() || undefined,
-      canvas: review.hidden ? undefined : canvas,
+      canvas: included() ? canvas : undefined,
+      video: clip,
     });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(bundle);
@@ -175,7 +266,8 @@ save.onclick = async () => {
         const entry = {
           title: title.value.trim(),
           message: message.value.trim(),
-          screenshot: !review.hidden,
+          screenshot: included(),
+          video: !!clip,
           date: Date.now(),
         };
         localStorage.setItem(historyKey, JSON.stringify([entry, ...readExports()].slice(0, 10)));
@@ -237,7 +329,7 @@ function renderExports() {
     for (const entry of entries) {
       const row = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || "Screenshot";
+      summary.textContent = entry.title || entry.message.split("\n")[0].slice(0, 80) || (entry.screenshot ? "Screenshot" : "Video");
       const time = document.createElement("time");
       time.textContent = new Date(entry.date).toLocaleString();
       summary.append(time);
@@ -247,6 +339,11 @@ function renderExports() {
       if (entry.screenshot) {
         const attachment = document.createElement("p");
         attachment.textContent = "screenshot.png · Available in the bundle";
+        row.append(attachment);
+      }
+      if (entry.video) {
+        const attachment = document.createElement("p");
+        attachment.textContent = "Video · Available in the bundle";
         row.append(attachment);
       }
       list.append(row);
@@ -260,6 +357,7 @@ function renderExports() {
 $("#open").onclick = () => {
   renderExports();
   $("main").hidden = $("footer").hidden = true;
+  video.pause();
   recent.hidden = false;
   $("#back").focus();
 };
@@ -288,4 +386,4 @@ $("#studio").onclick = async () => {
   }
 };
 
-update();
+suggestScreenshot();
