@@ -8,6 +8,7 @@ import (
 	"flag"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -194,7 +195,19 @@ func (f *feedbackSession) export(ctx context.Context, req *mcp.CallToolRequest, 
 	if err := d.WriteToZIP(&buf); err != nil {
 		return nil, exportResult{}, err
 	}
-	return nil, exportResult{Filename: key.ID + ".ufb", Data: base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
+	return nil, exportResult{Filename: bundleFilename(p.Manifest), Data: base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
+}
+
+var filenameSeparator = regexp.MustCompile("[^A-Za-z0-9]+")
+var reservedFilename = regexp.MustCompile("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$")
+
+func bundleFilename(m ufb.Manifest) string {
+	slug := strings.Trim(filenameSeparator.ReplaceAllString(m.Title, "-"), "-")
+	slug = strings.ToLower(strings.TrimSuffix(slug[:min(len(slug), 48)], "-"))
+	if slug == "" || reservedFilename.MatchString(slug) {
+		return m.ID.String() + ".ufb"
+	}
+	return slug + ".ufb"
 }
 
 func (f *feedbackSession) discard(_ context.Context, _ *mcp.CallToolRequest, key draftKey) (*mcp.CallToolResult, reportKey, error) {

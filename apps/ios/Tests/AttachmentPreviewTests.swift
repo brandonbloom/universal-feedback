@@ -4,6 +4,12 @@ import UniformTypeIdentifiers
 @testable import Feedback
 
 final class AttachmentPreviewTests: XCTestCase {
+    func testBundleExportName() {
+        XCTAssertEqual(ExportDocument(bundle: Data(), title: nil).filename, "Feedback.ufb")
+        XCTAssertEqual(ExportDocument(bundle: Data(), title: "PRN").filename, "Feedback.ufb")
+        XCTAssertEqual(ExportDocument(bundle: Data(), title: "Sort / Reset!").filename, "sort-reset.ufb")
+    }
+
     @MainActor
     func testSentImageSurvivesLocalReloadAndIndividualExport() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

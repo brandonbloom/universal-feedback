@@ -2,6 +2,8 @@
 
 This is the format at rest. A [report builder](builder.html) can [send fields and files directly](delivery.html) without ever writing a bundle. The [manifest schema](spec/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
 
+A suggested filename can come from the title. For example, “Video freezes!” becomes `video-freezes.ufb`. With no usable title, the exporter falls back to its default name. Renaming the file leaves the report ID unchanged. Check the filename before sharing a sensitive title.
+
 ## Minimal manifest
 
 ```yaml

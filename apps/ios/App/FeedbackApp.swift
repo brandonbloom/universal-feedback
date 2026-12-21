@@ -346,7 +346,8 @@ struct Editor: View {
         defer { busy = false }
         await suggestTitle()
         perform {
-            document = ExportDocument(bundle: try report.archive())
+            let title = try report.declaration().title
+            document = ExportDocument(bundle: try report.archive(), title: title)
             exporting = true
         }
     }
@@ -394,9 +395,9 @@ struct ExportDocument: FileDocument {
     let filename: String
     let type: UTType
 
-    init(bundle: Data) {
+    init(bundle: Data, title: String?) {
         data = bundle
-        filename = "Feedback.ufb"
+        filename = FeedbackTitle.bundleFilename(title)
         type = UTType(filenameExtension: "ufb", conformingTo: .data) ?? .data
     }
 

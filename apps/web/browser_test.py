@@ -131,6 +131,7 @@ def exercise(browser, base, folder):
         ui("#more").click()
         ui("#save").click()
     path = folder / "report.ufb"
+    assert download.value.suggested_filename == "example.ufb"
     download.value.save_as(path)
     manifest, parts = unpack(path)
     assert len(parts) == 1

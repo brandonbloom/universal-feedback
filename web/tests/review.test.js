@@ -2,9 +2,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { Client, compose, missingEvidence } from "../client.js";
-import { archive, parseManifest } from "../archive.js";
+import { archive, bundleFilename, parseManifest } from "../archive.js";
 import { scrub } from "../privacy.js";
 import { breadcrumbs, jsonEvidence } from "../collect.js";
+
+test("bundle names use short portable titles and preserve untitled defaults", () => {
+  const id = crypto.randomUUID();
+  for (const title of [undefined, "", "📷", "cOm1", "LPT9", "NUL"]) {
+    assert.equal(bundleFilename(title), "feedback.ufb");
+    assert.equal(bundleFilename(title, id), id + ".ufb");
+  }
+  assert.equal(bundleFilename("../../Sort / Reset: 42!", id), "sort-reset-42.ufb");
+  assert.equal(bundleFilename(undefined, "../../private"), "feedback.ufb");
+  const prefix = "x".repeat(47);
+  assert.equal(bundleFilename(prefix + " remaining"), prefix + ".ufb");
+});
 
 test("whole literal identifiers, Unicode boundaries and case", async () => {
   const { message, count } = await scrub(
