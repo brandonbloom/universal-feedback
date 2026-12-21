@@ -26,6 +26,7 @@ targetTemplates:
           - $(SRCROOT)/../../web/routes.js
           - $(SRCROOT)/../../web/annotations.js
           - $(SRCROOT)/../../web/extension.js
+          - $(SRCROOT)/../../web/send-checks.js
           - $(SRCROOT)/../../web/selection.js
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/archive.js
@@ -34,6 +35,7 @@ targetTemplates:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/routes.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/annotations.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/extension.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/send-checks.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/selection.js
         script: |
           set -eu
@@ -45,3 +47,4 @@ targetTemplates:
           cp "$SCRIPT_INPUT_FILE_4" "$SCRIPT_OUTPUT_FILE_4"
           cp "$SCRIPT_INPUT_FILE_5" "$SCRIPT_OUTPUT_FILE_5"
           cp "$SCRIPT_INPUT_FILE_6" "$SCRIPT_OUTPUT_FILE_6"
+          cp "$SCRIPT_INPUT_FILE_7" "$SCRIPT_OUTPUT_FILE_7"
