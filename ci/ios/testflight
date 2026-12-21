@@ -62,8 +62,31 @@ check_bundle() {
   [[ "$(read_value "$path" CFBundleVersion)" == "$build" ]] || fail "wrong build for $expected"
   [[ "$(read_value "$path" CFBundleShortVersionString)" == "$version" ]] || fail "wrong version for $expected"
 }
+check_safari_icons() {
+  # Apple validates the packaged web extension independently of the host app icon.
+  python3 - "$1" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+extension = Path(sys.argv[1]).resolve()
+icons = json.loads((extension / "manifest.json").read_text()).get("icons")
+if not isinstance(icons, dict) or not icons:
+    sys.exit("testflight: missing Safari manifest icons (ITMS-90849)")
+for size, name in icons.items():
+    if not re.fullmatch(r"[1-9][0-9]*", size) or not isinstance(name, str):
+        sys.exit("testflight: expected Safari icons keyed by pixel size")
+    icon = (extension / name).resolve()
+    if extension not in icon.parents or icon.suffix.lower() != ".png" or not icon.is_file():
+        sys.exit(f"testflight: missing packaged Safari icon {name}")
+    if not icon.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+        sys.exit(f"testflight: invalid Safari PNG {name}")
+PY
+}
 check_bundle "$app" "$bundle"
 check_bundle "$app/PlugIns/FeedbackSafari.appex" "$bundle.safari"
+check_safari_icons "$app/PlugIns/FeedbackSafari.appex"
 echo "Verified $version ($build) in $archive"
 if [[ "$mode" == archive ]]; then exit 0; fi
 
@@ -87,6 +110,7 @@ ditto -x -k "${ipas[0]}" "$out/check"
 app="$out/check/Payload/Feedback.app"
 check_bundle "$app" "$bundle"
 check_bundle "$app/PlugIns/FeedbackSafari.appex" "$bundle.safari"
+check_safari_icons "$app/PlugIns/FeedbackSafari.appex"
 for path in "$app/PlugIns/FeedbackSafari.appex" "$app"; do
   codesign --verify --strict "$path"
   codesign -dv "$path" 2>&1 | grep -Fx "TeamIdentifier=$DEVELOPMENT_TEAM" >/dev/null || fail "unexpected signing team"

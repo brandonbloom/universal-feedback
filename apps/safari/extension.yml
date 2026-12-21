@@ -3,6 +3,9 @@ targetTemplates:
     type: app-extension
     sources:
       - SafariWebExtensionHandler.swift
+      - path: ../../extension/icons
+        type: folder
+        buildPhase: resources
       - path: ../../extension/manifest.json
         buildPhase: resources
       - path: ../../extension/popup.html

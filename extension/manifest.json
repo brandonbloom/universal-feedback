@@ -3,6 +3,16 @@
   "name": "UFB · Save feedback",
   "description": "Save a local feedback bundle for the current tab. No automatic submission.",
   "version": "0.1.0",
+  "icons": {
+    "16": "icons/ufb-16.png",
+    "32": "icons/ufb-32.png",
+    "48": "icons/ufb-48.png",
+    "64": "icons/ufb-64.png",
+    "96": "icons/ufb-96.png",
+    "128": "icons/ufb-128.png",
+    "256": "icons/ufb-256.png",
+    "512": "icons/ufb-512.png"
+  },
   "permissions": ["activeTab", "scripting"],
   "content_security_policy": {"extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; media-src blob:; connect-src https: http://localhost:* http://127.0.0.1:*"},
   "content_scripts": [{
