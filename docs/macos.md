@@ -15,7 +15,7 @@ The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedb
 ## Capture and review
 
 1. Choose **Compose Feedback** from the speech bubbles menu or press Option-Shift-Command-F if the menu shows that shortcut. The shortcut is registered for the life of the process.
-2. Write a message, drag screenshots or other files onto the message field, or use **Choose Files**. Dropped files appear as attachments and leave your message unchanged. To include the frontmost app, check the suggested label. The app looks up its name, bundle identifier and version when available before activating the composer. The label travels as a single optional app string. Window titles and source paths are omitted.
+2. Write a message, paste a screenshot with Command-V, drag screenshots or other files onto the message field, or use **Choose Files**. Dropped files appear as attachments and leave your message unchanged. To include the frontmost app, check the suggested label. The app looks up its name, bundle identifier and version when available before activating the composer. The label travels as a single optional app string. Window titles and source paths are omitted.
 3. Select **Review**. Check the message, app label and filenames. Expand a UTF-8 preview for up to 4 KiB. **Edit** lets you remove a file or exclude context. The app snapshots bytes when you choose files. To incorporate later changes, remove and select the file again.
 4. **Save Bundle** writes an unencrypted [bundle](bundle.html) offline. For **Send**, enter a trusted test receiver's port on 127.0.0.1. Only Send or Retry starts network activity. The app checks capabilities, submits the declaration, displays acceptance and confirms file completion separately.
 

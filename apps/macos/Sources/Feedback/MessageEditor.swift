@@ -34,6 +34,26 @@ final class MessageTextView: NSTextView {
         model?.draft.message = string
     }
 
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        [.png, .tiff] + super.readablePasteboardTypes.filter { $0 != .png && $0 != .tiff }
+    }
+
+    override func readSelection(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard type == .png || type == .tiff else {
+            return super.readSelection(from: board, type: type)
+        }
+        guard let model, isEditable, !model.busy, model.report == nil else { return false }
+        do {
+            guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
+            try model.draft.addImage(data)
+            model.status = ""
+            return true
+        } catch {
+            model.status = error.localizedDescription
+            return false
+        }
+    }
+
     private func fileOperation(_ sender: NSDraggingInfo) -> NSDragOperation? {
         guard sender.draggingPasteboard.types?.contains(.fileURL) == true else { return nil }
         return isEditable && sender.draggingSourceOperationMask.contains(.copy) ? .copy : []
