@@ -41,8 +41,10 @@ func serveMCP(ctx context.Context, args []string) error {
 }
 
 type draftInput struct {
-	Message string `json:"message"`
-	App     string `json:"app,omitempty"`
+	Title       string `json:"title,omitempty"`
+	TitleSource string `json:"titleSource,omitempty"`
+	Message     string `json:"message"`
+	App         string `json:"app,omitempty"`
 }
 type draftKey struct {
 	ID string `json:"draft_id"`
@@ -154,12 +156,14 @@ func (f *feedbackSession) draft(_ context.Context, _ *mcp.CallToolRequest, in dr
 	}
 	m := ufb.NewDraft(in.Message).Manifest
 	m.App = in.App
+	m.Title, m.TitleSource = in.Title, in.TitleSource
 	if err := m.Validate(); err != nil {
 		return nil, preview{}, err
 	}
 	check := ufb.Screening{Flags: []string{}}
 	check.ScanText([]byte(in.Message))
 	check.ScanText([]byte(in.App))
+	check.ScanText([]byte(in.Title))
 	p := preview{Receiver: f.client.Origin, Manifest: m, Flags: check.Flags}
 	f.drafts[m.ID.String()] = p
 	return nil, p, nil

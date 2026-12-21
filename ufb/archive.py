@@ -15,7 +15,7 @@ from .privacy import machine_view
 _MAX_MANIFEST = 128 * 1024
 
 
-def compose(message=None, files=(), app=None):
+def compose(message=None, files=(), app=None, *, title=None, title_source=None):
     """Snapshot explicitly selected files and return a fresh manifest and UUID-keyed bytes."""
     artifacts, parts = [], {}
     remaining = LIMIT
@@ -39,7 +39,8 @@ def compose(message=None, files=(), app=None):
         artifacts.append(a)
         parts[a.id] = data
     manifest = Manifest(
-        ufb=VERSION, id=uuid4(), app=app, message=message, artifacts=artifacts
+        ufb=VERSION, id=uuid4(), app=app, message=message, title=title,
+        titleSource=title_source, artifacts=artifacts
     )
     _encode(manifest)
     return manifest, parts

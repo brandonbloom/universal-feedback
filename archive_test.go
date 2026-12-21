@@ -298,3 +298,40 @@ func TestDirectorySnapshot(t *testing.T) {
 		}
 	}
 }
+
+func TestReportTitle(t *testing.T) {
+	d := NewDraft("Playback stopped")
+	d.Manifest.Title = strings.Repeat("🌲", 120)
+	d.Manifest.TitleSource = "generated"
+	var buf bytes.Buffer
+	if err := d.WriteToZIP(&buf); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "report.ufb")
+	if err := os.WriteFile(file, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := OpenBundle(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if b.Manifest().Title != d.Manifest.Title || b.Manifest().TitleSource != "generated" {
+		t.Fatal("title changed during export")
+	}
+	for _, tc := range []struct{ title, source, message string }{
+		{"Title", "", ""}, {"", "generated", "note"}, {"Title", "unknown", "note"},
+		{"  ", "", "note"}, {"a\nb", "", "note"}, {"a\rb", "", "note"},
+		{strings.Repeat("🌲", 121), "", "note"},
+	} {
+		m := NewDraft(tc.message).Manifest
+		m.Title, m.TitleSource = tc.title, tc.source
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ParseManifest(data); err == nil {
+			t.Errorf("accepted invalid title fields %+v", tc)
+		}
+	}
+}

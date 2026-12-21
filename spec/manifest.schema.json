@@ -90,6 +90,16 @@
       ]
     }
   ],
+  "if": {
+    "properties": {
+      "titleSource": {
+        "const": "generated"
+      }
+    },
+    "required": [
+      "titleSource"
+    ]
+  },
   "properties": {
     "ufb": {
       "const": "2026.12.20",
@@ -115,6 +125,34 @@
       ],
       "default": null,
       "title": "Message"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
+    },
+    "titleSource": {
+      "anyOf": [
+        {
+          "const": "generated",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Titlesource"
     },
     "app": {
       "anyOf": [
@@ -172,6 +210,16 @@
     "ufb",
     "id"
   ],
+  "then": {
+    "properties": {
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title"
+    ]
+  },
   "title": "Universal Feedback Bundle · 2026.12.20 · unstable",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"

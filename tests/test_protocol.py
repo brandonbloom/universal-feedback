@@ -41,6 +41,21 @@ class Protocol(TestCase):
             headers={"content-type": "application/octet-stream"},
         )
 
+    def test_title(self):
+        schema = json.loads(Path("spec/manifest.schema.json").read_text())
+        self.payload.update(title="Playback stopped", titleSource="generated")
+        jsonschema.validate(self.payload, schema)
+        report = type(self.manifest).model_validate(self.payload)
+        path = self.root / "title.ufb"
+        pack(path, report, self.data)
+        self.assertEqual(unpack(path), (report, self.data))
+        for title in [None, "", " ", "two\nlines", "x" * 121]:
+            invalid = dict(self.payload, title=title)
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(invalid, schema)
+            with self.assertRaises(ValueError):
+                type(report).model_validate(invalid)
+
     def test_schema_and_invalid(self):
         schema = json.loads(Path("spec/manifest.schema.json").read_text())
         jsonschema.validate(self.payload, schema)

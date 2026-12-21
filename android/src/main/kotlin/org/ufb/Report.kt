@@ -45,6 +45,14 @@ data class Artifact(
 
 /** Local composition. Each review creates a new submission identity. */
 class Draft @JvmOverloads constructor(var message: String? = null) {
+    /** Optional single-line summary. Editing it clears generated provenance. */
+    var title: String? = null
+        set(value) {
+            if (value != field) titleSource = null
+            field = value
+        }
+    /** Set to "generated" after assigning an unedited machine suggestion. */
+    var titleSource: String? = null
     var app: String? = null
     var component: String? = null
     var traceId: String? = null
@@ -69,6 +77,8 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
             addProperty("ufb", REVISION)
             addProperty("id", UUID.randomUUID().toString())
             message?.let { addProperty("message", it) }
+            title?.let { addProperty("title", it) }
+            titleSource?.let { addProperty("titleSource", it) }
             app?.let { addProperty("app", it) }
             component?.let { addProperty("component", it) }
             traceId?.let { addProperty("traceId", it) }
@@ -89,9 +99,12 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
 }
 
 internal fun JsonObject.inventory(): List<Artifact> {
-    require(keySet().all { it in setOf("ufb", "id", "message", "app", "component", "traceId", "artifacts") })
+    require(keySet().all { it in setOf("ufb", "id", "message", "title", "titleSource", "app", "component", "traceId", "artifacts") })
     require(string("ufb") == REVISION)
     uuid()
+    val title = optional("title")?.checked(120)
+    title?.let { require('\n' !in it && '\r' !in it) }
+    optional("titleSource")?.let { require(it == "generated" && title != null) }
     optional("app")?.checked()
     optional("component")?.checked()
     optional("traceId")?.let { require(it.matches(Regex("[0-9a-f]{32}"))) }
@@ -113,6 +126,8 @@ internal fun JsonObject.inventory(): List<Artifact> {
 class Report private constructor(val manifest: String, private val data: Map<UUID, ByteArray>, json: JsonObject) {
     val id = json.uuid()
     val message = json.optional("message")
+    val title = json.optional("title")
+    val titleSource = json.optional("titleSource")
     val app = json.optional("app")
     val component = json.optional("component")
     val traceId = json.optional("traceId")
@@ -120,6 +135,7 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
 
     internal fun matches(remote: JsonObject): Boolean =
         remote.uuid() == id && remote.inventory() == artifacts &&
+            remote.optional("title") == title && remote.optional("titleSource") == titleSource &&
             remote.optional("message") == message && remote.optional("app") == app &&
             remote.optional("component") == component && remote.optional("traceId") == traceId
 

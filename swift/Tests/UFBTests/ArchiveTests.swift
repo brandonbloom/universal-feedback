@@ -4,6 +4,24 @@ import UFB
 final class ArchiveTests: XCTestCase {
     private let bytes = Data("abc".utf8)
 
+    func testTitles() throws {
+        let original = try Manifest(message: "Feedback", title: "Contact test@example.org", titleSource: "generated")
+        let encoded = try JSONEncoder().encode(original)
+        let copy = try JSONDecoder().decode(Manifest.self, from: encoded)
+        XCTAssertEqual(copy.title, original.title)
+        XCTAssertEqual(copy.titleSource, "generated")
+        XCTAssertEqual(try copy.review().first?.flags, ["email"])
+        let zip = try copy.archive()
+        XCTAssertNotNil(zip.range(of: Data("title: \"Contact test@example.org\"\ntitleSource: \"generated\"\n".utf8)))
+        XCTAssertThrowsError(try Manifest(title: "Only"))
+        XCTAssertThrowsError(try Manifest(message: "Feedback", titleSource: "generated"))
+        XCTAssertThrowsError(try Manifest(message: "Feedback", title: "Summary", titleSource: "other"))
+        XCTAssertNil(try Manifest(message: "Feedback", title: String(repeating: "🎧", count: 120)).titleSource)
+        for invalid in [" ", "x\ry", "x\ny", "x\r\ny", String(repeating: "🎧", count: 121)] {
+            XCTAssertThrowsError(try Manifest(message: "Feedback", title: invalid))
+        }
+    }
+
     func testExport() throws {
         let file = Artifact(name: "../../🎧.txt", mediaType: "text/plain", data: bytes,
                             profile: "example.org/test/v1", source: "Synthetic")

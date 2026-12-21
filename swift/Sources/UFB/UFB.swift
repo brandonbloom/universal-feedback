@@ -41,16 +41,23 @@ public struct Manifest: Codable, Sendable {
     public let id: UUID
     public let ufb: String
     public let message, app, component, traceId: String?
+    /// An optional single-line summary of the feedback.
+    public let title: String?
+    /// Use "generated" for an unedited machine suggestion. Omit after editing.
+    public let titleSource: String?
     public let artifacts: [Artifact]
 
     /// Create a draft with text, evidence or both. Keep the ID stable while retrying.
-    public init(id: UUID = UUID(), message: String? = nil, app: String? = nil,
+    public init(id: UUID = UUID(), message: String? = nil,
+                title: String? = nil, titleSource: String? = nil, app: String? = nil,
                 component: String? = nil, traceId: String? = nil, artifacts: [Artifact] = []) throws {
         let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !(text ?? "").isEmpty || !artifacts.isEmpty else { throw FeedbackError.invalid }
         self.ufb = Wire.version
         self.id = id
         self.message = text == "" ? nil : text
+        self.title = title
+        self.titleSource = titleSource
         self.app = app
         self.component = component
         self.traceId = traceId
@@ -82,6 +89,8 @@ extension Manifest {
         id = try fields.decode(UUID.self, forKey: .id)
         ufb = try fields.decode(String.self, forKey: .ufb)
         message = try fields.decodeIfPresent(String.self, forKey: .message)
+        title = try fields.decodeIfPresent(String.self, forKey: .title)
+        titleSource = try fields.decodeIfPresent(String.self, forKey: .titleSource)
         app = try fields.decodeIfPresent(String.self, forKey: .app)
         component = try fields.decodeIfPresent(String.self, forKey: .component)
         traceId = try fields.decodeIfPresent(String.self, forKey: .traceId)

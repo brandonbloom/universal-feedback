@@ -75,6 +75,8 @@ func EncodeManifest(m Manifest) ([]byte, error) {
 	field("ufb", m.Version)
 	field("id", m.ID.String())
 	field("message", m.Message)
+	field("title", m.Title)
+	field("titleSource", m.TitleSource)
 	field("app", m.App)
 	field("component", m.Component)
 	field("traceId", m.TraceID)

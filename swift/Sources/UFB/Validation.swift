@@ -50,6 +50,8 @@ extension Manifest {
     func validatedJSON() throws -> Data {
         guard ufb == Wire.version, id != zeroID, artifacts.count <= 16,
               message.map({ validText($0, limit: 16384) }) ?? !artifacts.isEmpty,
+              title.map({ validText($0, limit: 120) && !$0.utf8.contains(10) && !$0.utf8.contains(13) }) ?? true,
+              titleSource == nil || (titleSource == "generated" && title != nil),
               [app, component].compactMap({ $0 }).allSatisfy({ validText($0) }),
               traceId.map({ hex($0, length: 32) }) ?? true
         else { throw FeedbackError.invalid }

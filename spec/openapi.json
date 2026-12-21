@@ -505,6 +505,11 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "dependentRequired": {
+                  "titleSource": [
+                    "title"
+                  ]
+                },
                 "anyOf": [
                   {
                     "required": [
@@ -521,6 +526,15 @@
                   "message": {
                     "type": "string",
                     "maxLength": 16384
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                  },
+                  "titleSource": {
+                    "const": "generated"
                   },
                   "app": {
                     "type": "string",
@@ -707,6 +721,26 @@
             ]
           }
         ],
+        "if": {
+          "properties": {
+            "titleSource": {
+              "const": "generated"
+            }
+          },
+          "required": [
+            "titleSource"
+          ]
+        },
+        "then": {
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
         "properties": {
           "ufb": {
             "type": "string",
@@ -731,6 +765,32 @@
               }
             ],
             "title": "Message"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "titleSource": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "generated"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titlesource"
           },
           "app": {
             "anyOf": [

@@ -23,6 +23,7 @@ for op in [
         c.add_argument("path")
     if op == "pack":
         c.add_argument("--message")
+        c.add_argument("--title")
         c.add_argument("--app")
         c.add_argument("--file", action="append", default=[])
     if op in ["read", "note"]:
@@ -37,7 +38,7 @@ if a.action == "serve":
         "ufb.server:local", factory=True, host="127.0.0.1", port=8787, access_log=False
     )
 elif a.action == "pack":
-    pack(a.path, *compose(a.message, a.file, a.app))
+    pack(a.path, *compose(a.message, a.file, a.app, title=a.title))
 elif a.action == "screen":
     from .privacy import machine_view
 

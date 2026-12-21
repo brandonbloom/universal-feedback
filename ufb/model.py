@@ -36,6 +36,8 @@ class Manifest(Record):
     ufb: Literal[VERSION]
     id: UUID
     message: Message | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[^\r\n]*\S[^\r\n]*$")
+    titleSource: Literal["generated"] | None = None
     app: Label | None = None
     component: Label | None = None
     traceId: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
@@ -43,6 +45,8 @@ class Manifest(Record):
 
     @model_validator(mode="after")
     def consistent(self):
+        if self.titleSource and not self.title:
+            raise ValueError("A generated title needs text")
         if not self.message and not self.artifacts:
             raise ValueError("Include a message or evidence")
         if len({a.id for a in self.artifacts}) != len(self.artifacts):
@@ -53,6 +57,8 @@ class Manifest(Record):
 
     model_config = ConfigDict(
         json_schema_extra={
+            "if": {"required": ["titleSource"], "properties": {"titleSource": {"const": "generated"}}},
+            "then": {"required": ["title"], "properties": {"title": {"type": "string"}}},
             "anyOf": [
                 {
                     "required": ["message"],

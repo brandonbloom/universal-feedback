@@ -26,13 +26,15 @@ const (
 
 // Manifest describes a report independently of transfer state.
 type Manifest struct {
-	Version   string     `json:"ufb"`
-	ID        uuid.UUID  `json:"id"`
-	Message   string     `json:"message,omitempty"`
-	App       string     `json:"app,omitempty"`
-	Component string     `json:"component,omitempty"`
-	TraceID   string     `json:"traceId,omitempty"`
-	Artifacts []Artifact `json:"artifacts"`
+	Version     string     `json:"ufb"`
+	ID          uuid.UUID  `json:"id"`
+	Message     string     `json:"message,omitempty"`
+	Title       string     `json:"title,omitempty"`
+	TitleSource string     `json:"titleSource,omitempty"`
+	App         string     `json:"app,omitempty"`
+	Component   string     `json:"component,omitempty"`
+	TraceID     string     `json:"traceId,omitempty"`
+	Artifacts   []Artifact `json:"artifacts"`
 }
 
 // Artifact describes one immutable payload. Name is only a display label.
@@ -93,6 +95,12 @@ func (m Manifest) Validate() error {
 	}
 	if (m.Message != "" || len(m.Artifacts) == 0) && !valid(m.Message, 16384) {
 		return errors.New("expected a message or evidence")
+	}
+	if m.Title != "" && (!valid(m.Title, 120) || strings.ContainsAny(m.Title, "\r\n")) {
+		return errors.New("invalid report title")
+	}
+	if m.TitleSource != "" && (m.TitleSource != "generated" || m.Title == "") {
+		return errors.New("invalid title source")
 	}
 	if (m.App != "" && !valid(m.App, 128)) || (m.Component != "" && !valid(m.Component, 128)) || (m.TraceID != "" && !trace.MatchString(m.TraceID)) {
 		return errors.New("invalid context")
@@ -160,7 +168,7 @@ func ParseManifest(data []byte) (Manifest, error) {
 	if len(data) > MaxManifest || !utf8.Valid(data) {
 		return m, errors.New("invalid manifest encoding or size")
 	}
-	obj, err := fields(data, "ufb", "id", "message", "app", "component", "traceId", "artifacts")
+	obj, err := fields(data, "ufb", "id", "message", "title", "titleSource", "app", "component", "traceId", "artifacts")
 	if err != nil {
 		return m, err
 	}

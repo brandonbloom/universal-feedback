@@ -19,6 +19,8 @@ extension Manifest {
         try field("ufb", ufb)
         try field("id", id.uuidString.lowercased())
         try field("message", message)
+        try field("title", title)
+        try field("titleSource", titleSource)
         try field("app", app)
         try field("component", component)
         try field("traceId", traceId)

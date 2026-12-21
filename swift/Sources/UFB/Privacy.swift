@@ -19,7 +19,7 @@ extension Manifest {
     public func review(parts: [UUID: Data] = [:]) throws -> [PrivacyCheck] {
         try validate()
         guard Set(parts.keys).isSubset(of: artifacts.map(\.id)) else { throw FeedbackError.invalid }
-        var fields = [message, app, component, traceId].compactMap { $0 }
+        var fields = [message, title, app, component, traceId].compactMap { $0 }
         for artifact in artifacts {
             fields += [artifact.name, artifact.mediaType, artifact.profile, artifact.source].compactMap { $0 }
         }

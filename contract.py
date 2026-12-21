@@ -37,9 +37,13 @@ api["paths"]["/ufb/form"] = {
             "content": {"multipart/form-data": {"schema": {
                 "type": "object",
                 "additionalProperties": False,
+                "dependentRequired": {"titleSource": ["title"]},
                 "anyOf": [{"required": ["message"]}, {"required": ["file"]}],
                 "properties": {
                     "message": {"type": "string", "maxLength": 16384},
+                    "title": {"type": "string", "minLength": 1, "maxLength": 120,
+                              "pattern": r"^[^\r\n]*\S[^\r\n]*$"},
+                    "titleSource": {"const": "generated"},
                     "app": {"type": "string", "maxLength": 128},
                     "component": {"type": "string", "maxLength": 128},
                     "traceId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
