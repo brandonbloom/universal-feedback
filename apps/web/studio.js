@@ -1,6 +1,6 @@
 import { discover } from "../web/discovery.js";
 import { Client, compose, confirmEvidence } from "../web/client.js";
-import { archive } from "../web/archive.js";
+import { archive, bundleFilename } from "../web/archive.js";
 import { screenshot, screenRecording } from "../web/collect.js";
 import { inspect, validate, verifiedFile } from "./bundle.js";
 
@@ -535,7 +535,7 @@ $("save").onclick = () =>
     await prepare();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await archive(draft));
-    link.download = draft.manifest.id + ".ufb";
+    link.download = bundleFilename(draft.manifest.title, draft.manifest.id);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   });

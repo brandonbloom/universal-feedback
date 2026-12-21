@@ -408,10 +408,10 @@ export function openComposer({
     try {
       if (!(await checkEvidence())) return;
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(
-        await (frozen || (await draft())).export(),
-      );
-      link.download = "feedback.ufb";
+      const report = frozen || await draft();
+      const { bundleFilename } = await import("./archive.js");
+      link.href = URL.createObjectURL(await report.export());
+      link.download = bundleFilename(report.title);
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch (err) {

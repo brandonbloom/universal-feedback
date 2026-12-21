@@ -1,6 +1,14 @@
 /** @module archive */
 import { validateReportMetadata } from "./client.js";
 
+/** Suggest a portable download name using only the visible title and optional report ID. */
+export function bundleFilename(title, id) {
+  const slug = (title ?? "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()
+    .replace(/^-/, "").slice(0, 48).replace(/-$/, "");
+  if (slug && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(slug)) return slug + ".ufb";
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id + ".ufb" : "feedback.ufb";
+}
+
 // Stored ZIP32 writer for the bounded UFB profile. All member paths are derived from UUIDs.
 function record(size, values) {
   const view = new DataView(new ArrayBuffer(size));

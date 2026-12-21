@@ -99,6 +99,10 @@ def download(page, tmp):
     with page.expect_download() as event:
         page.locator("#save").click()
     path = Path(tmp) / "tab.ufb"
+    if page.locator("#report-title").input_value() == "Example":
+        assert event.value.suggested_filename == "example.ufb"
+    elif not page.locator("#report-title").input_value():
+        assert event.value.suggested_filename == "feedback.ufb"
     event.value.save_as(path)
     assert b"popup.test" not in path.read_bytes()
     return unpack(path)

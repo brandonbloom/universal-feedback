@@ -2,6 +2,16 @@ import XCTest
 @testable import Feedback
 
 final class TitleTests: XCTestCase {
+    func testBundleFilename() {
+        let id = UUID()
+        for title: String? in [nil, "", "   ", "📷", "NUL", "com1", "LPT9"] {
+            XCTAssertEqual(FeedbackTitle.bundleFilename(title, id: id), "Feedback-\(id).ufb")
+        }
+        XCTAssertEqual(FeedbackTitle.bundleFilename("../../Sort / Reset: 42!"), "sort-reset-42.ufb")
+        let prefix = String(repeating: "x", count: 47)
+        XCTAssertEqual(FeedbackTitle.bundleFilename(prefix + " remaining"), prefix + ".ufb")
+    }
+
     @MainActor
     func testSuggestionAndEdits() async throws {
         let model = Composer()

@@ -1,4 +1,5 @@
 import { confirmEvidence } from "./web/client.js";
+import { bundleFilename } from "./web/archive.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
 import { captureVisibleTab, maskScreenshot, selectedPageText, tabBundle } from "./web/extension.js";
 
@@ -387,7 +388,7 @@ save.onclick = async () => {
     });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(bundle);
-    link.download = "feedback.ufb";
+    link.download = bundleFilename(title.value);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     saved = true;

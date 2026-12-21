@@ -13,6 +13,18 @@ struct FeedbackTitle: Codable, Sendable {
         return trimmed.isEmpty ? nil : trimmed
     }
     var source: String? { generated && value != nil ? "generated" : nil }
+
+    // Suggest a portable leaf name without using the message or attachment names.
+    static func bundleFilename(_ title: String?, id: UUID? = nil) -> String {
+        let slug = (title ?? "").replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
+            .lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+            .prefix(48).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        if slug.isEmpty || slug.range(of: "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", options: .regularExpression) != nil {
+            return id.map { "Feedback-\($0).ufb" } ?? "Feedback.ufb"
+        }
+        return slug + ".ufb"
+    }
+
     var valid: Bool {
         guard let value else { return true }
         return value.unicodeScalars.count <= 120 && !value.contains(where: \.isNewline)

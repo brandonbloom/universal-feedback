@@ -192,6 +192,7 @@ with sync_playwright() as playwright:
     page.locator("#include").click()
     with page.expect_download() as download:
         page.locator("#export").click()
+    assert download.value.suggested_filename == "typed-title.ufb"
     with ZipFile(download.value.path()) as archive:
         sent = yaml.safe_load(archive.read("feedback.yaml"))
         assert sent["title"] == "Typed title" and "titleSource" not in sent

@@ -133,7 +133,7 @@ final class Composer: ObservableObject {
 
     func save(_ report: Report) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Feedback-\(report.manifest.id).ufb"
+        panel.nameFieldStringValue = FeedbackTitle.bundleFilename(report.manifest.title, id: report.manifest.id)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         busy = true
         status = "Saving…"
