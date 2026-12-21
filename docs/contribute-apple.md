@@ -77,7 +77,7 @@ The composer uses ScreenCaptureKit. Screenshots require macOS 14 or later. Nativ
 For a manual check, use a test account with synthetic windows and no private content on any display.
 
 1. With screen access disabled, open the composer and verify that no permission prompt appears. Use the system picker to select a single window.
-2. With prior screen access, start a new draft. Save a bundle before choosing **Add Screenshot** and verify that it contains no screenshot. Check that dismissing the suggestion or closing the window drops it.
+2. With prior screen access, start a new draft. Save a bundle before choosing **Include** and verify that it contains no screenshot. Check that choosing **Exclude** or closing the window drops it.
 3. Try both display options, then select an app and multiple windows. Verify that direct display captures exclude the composer, filenames omit source names and each display has its own file.
 4. Check recording playback, the 30-second limit, cancellation in both the menu bar and composer, and closing the draft mid-recording. Confirm that the resulting MP4 files have no audio tracks. Verify that a failed or oversized batch adds no files.
 

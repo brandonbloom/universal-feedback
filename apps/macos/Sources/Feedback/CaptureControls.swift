@@ -136,10 +136,15 @@ struct CaptureControls: View {
             HStack {
                 Image(nsImage: image).resizable().scaledToFit().frame(width: 90, height: 52)
                     .accessibilityLabel("Screenshot preview")
-                Text("When you opened this draft").foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Suggested screenshot").fontWeight(.medium)
+                    Text("From when you opened this draft").font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
-                Button("Add Screenshot") { capture.addSuggestion(to: model) }
-                Button("Dismiss") { capture.dismissSuggestion() }
+                Button("Include") { capture.addSuggestion(to: model) }
+                    .accessibilityLabel("Include suggested screenshot")
+                Button("Exclude") { capture.dismissSuggestion() }
+                    .accessibilityLabel("Exclude suggested screenshot")
             }
         }
     }

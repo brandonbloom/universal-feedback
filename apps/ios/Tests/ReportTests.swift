@@ -79,13 +79,13 @@ final class ReportTests: XCTestCase {
 
     func testMissingAttachmentBeforeFirstSendOnly() throws {
         var report = Report(message: "See screenshot")
-        XCTAssertEqual(report.missingAttachment, .screenshot)
+        XCTAssertEqual(report.sendChecks?.missing, .screenshot)
         try report.attach(Data([42]), name: "sample", type: "image/png")
-        XCTAssertNil(report.missingAttachment)
+        XCTAssertNil(report.sendChecks)
         report.files.removeAll()
-        XCTAssertEqual(report.missingAttachment, .screenshot)
+        XCTAssertEqual(report.sendChecks?.missing, .screenshot)
         report.frozen = try report.declaration()
-        XCTAssertNil(report.missingAttachment)
+        XCTAssertNil(report.sendChecks)
     }
 
     func testReviewRequirements() throws {

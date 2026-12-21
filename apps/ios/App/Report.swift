@@ -56,9 +56,9 @@ struct Report: Codable, Identifiable {
         return text.isEmpty ? files.first?.info.name ?? "Untitled" : text
     }
 
-    var missingAttachment: MissingAttachment? {
+    var sendChecks: SendChecks? {
         guard frozen == nil else { return nil }
-        return MissingAttachment.check(message: message, mediaTypes: files.map { $0.info.mediaType })
+        return SendChecks(message: message, mediaTypes: files.map { $0.info.mediaType })
     }
 
     var remaining: Int { (16 << 20) - files.reduce(0) { $0 + $1.bytes.count } }

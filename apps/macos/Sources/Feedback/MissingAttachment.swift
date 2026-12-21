@@ -25,15 +25,35 @@ enum MissingAttachment: String {
     }
 }
 
+struct SendChecks: Equatable {
+    let missing: MissingAttachment?
+    let pendingScreenshot: Bool
+
+    init?(message: String, mediaTypes: [String], pendingScreenshot: Bool = false) {
+        missing = MissingAttachment.check(message: message, mediaTypes: mediaTypes)
+        self.pendingScreenshot = pendingScreenshot
+        guard missing != nil || pendingScreenshot else { return nil }
+    }
+
+    var message: String {
+        var messages = [String]()
+        if let missing { messages.append(missing.rawValue) }
+        if pendingScreenshot {
+            messages.append("The suggested screenshot will be left out. To attach it, cancel and choose Include.")
+        }
+        return messages.joined(separator: "\n\n")
+    }
+}
+
 extension View {
-    func attachmentReminder(_ reminder: Binding<MissingAttachment?>, sendAnyway: @escaping () -> Void) -> some View {
-        let presented = Binding(get: { reminder.wrappedValue != nil },
-                                set: { if !$0 { reminder.wrappedValue = nil } })
-        return alert("Missing attachment?", isPresented: presented, presenting: reminder.wrappedValue) { _ in
+    func sendChecksAlert(_ checks: Binding<SendChecks?>, sendAnyway: @escaping () -> Void) -> some View {
+        let presented = Binding(get: { checks.wrappedValue != nil },
+                                set: { if !$0 { checks.wrappedValue = nil } })
+        return alert("Send checks", isPresented: presented, presenting: checks.wrappedValue) { _ in
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
             Button("Send Anyway", action: sendAnyway)
-        } message: { missing in
-            Text(missing.rawValue)
+        } message: { result in
+            Text(result.message)
         }
     }
 }
