@@ -41,6 +41,15 @@ struct SentFeedback: Codable, Identifiable {
 
 @MainActor @Observable
 final class HistorySelection {
+    var search = ""
+    var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var matches: [SentFeedback] {
+        guard !query.isEmpty else { return entries }
+        return entries.filter { entry in
+            ([entry.subject ?? "", entry.message, entry.id.uuidString] + entry.files)
+                .contains { $0.localizedStandardContains(query) }
+        }
+    }
     var entries: [SentFeedback] = [] {
         didSet {
             if selected == nil { selection = entries.first?.id }
@@ -159,6 +168,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
 
     @objc private func show(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID, entries.contains(where: { $0.id == id }) else { return }
+        history.search = ""
         history.selection = id
         openHistory()
     }
@@ -194,6 +204,7 @@ struct HistoryView: View {
     let openDraft: () -> Void
 
     @FocusState private var listFocused: Bool
+    @FocusState private var searchFocused: Bool
     @State private var pendingDeletion: DraftEntry?
     @State private var working = false
     @State private var failure: String?
@@ -201,9 +212,24 @@ struct HistoryView: View {
     var actionTitle: String { composer.hasDraft ? "Resume Draft" : "Compose Feedback…" }
 
     var body: some View {
+        let drafts = composer.draftEntries.filter { $0.matches(history.query) }
+        let sent = history.matches
         VStack(spacing: 0) {
             HStack {
                 Text("Feedback").font(.title2.bold())
+                TextField("Search feedback", text: $history.search)
+                    .focused($searchFocused)
+                    .frame(maxWidth: 220)
+                    .onKeyPress(.escape) {
+                        history.search = ""
+                        listFocused = true
+                        return .handled
+                    }
+                if !history.search.isEmpty {
+                    Button { history.search = "" } label: {
+                        Label("Clear search", systemImage: "xmark.circle.fill").labelStyle(.iconOnly)
+                    }.buttonStyle(.plain)
+                }
                 Spacer()
                 if working { ProgressView().controlSize(.small) }
                 if composer.hasDraft {
@@ -224,19 +250,19 @@ struct HistoryView: View {
             HSplitView {
                 List(selection: $history.selection) {
                     Section("Drafts") {
-                        if composer.draftEntries.isEmpty {
-                            Text("No saved drafts").foregroundStyle(.secondary).selectionDisabled()
+                        if drafts.isEmpty {
+                            Text(history.query.isEmpty ? "No saved drafts" : "No matching drafts").foregroundStyle(.secondary).selectionDisabled()
                         }
-                        ForEach(composer.draftEntries) { entry in
+                        ForEach(drafts) { entry in
                             draftRow(entry).selectionDisabled()
                         }
                     }
                     Section("Sent feedback") {
-                        if history.entries.isEmpty {
-                            Text(history.failure ? "Local history unavailable" : "No sent feedback")
+                        if sent.isEmpty {
+                            Text(history.failure ? "Local history unavailable" : history.query.isEmpty ? "No sent feedback" : "No matching reports")
                                 .foregroundStyle(.secondary).selectionDisabled()
                         }
-                        ForEach(history.entries) { entry in
+                        ForEach(sent) { entry in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: entry.title).lineLimit(2)
                                 Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
@@ -250,6 +276,11 @@ struct HistoryView: View {
                 .frame(minWidth: 220, idealWidth: 265, maxWidth: 360)
                 reports
             }.frame(minWidth: 580, minHeight: 300)
+        }
+        .onKeyPress(keys: ["f"]) { key in
+            guard key.modifiers == .command else { return .ignored }
+            searchFocused = true
+            return .handled
         }
         .alert(item: $pendingDeletion) { entry in
             Alert(title: Text("Delete this draft?"),
@@ -330,7 +361,7 @@ struct HistoryView: View {
                                    systemImage: "tray",
                                    description: Text("Up to ten recent reports appear here on this Mac."))
                 .frame(minWidth: 320)
-        } else if let entry = history.selected {
+        } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
             SentFeedbackView(entry: entry, approval: composer.approval).id(entry.id)
         } else {
             Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)

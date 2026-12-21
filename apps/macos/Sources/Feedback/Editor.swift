@@ -240,6 +240,7 @@ final class Composer: ObservableObject {
 struct Editor: View {
     @ObservedObject var model: Composer
     let dismiss: () -> Void
+    @State private var inspection: Evidence?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -359,6 +360,9 @@ struct Editor: View {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             await model.suggestTitle()
         }
+        .sheet(item: $inspection) { file in
+            AttachmentInspection(artifact: file.artifact) { file.bytes }
+        }
         .id(model.localID)
     }
 
@@ -371,6 +375,9 @@ struct Editor: View {
                 HStack {
                     Text(file.artifact.name).bold()
                     Spacer()
+                    Button("Inspect…") { inspection = file }
+                        .accessibilityLabel("Inspect \(file.artifact.name)")
+                        .disabled(model.capture.active)
                     if model.report == nil {
                         Button("Remove") { model.draft.remove(file.id) }
                     }
@@ -385,8 +392,13 @@ struct Editor: View {
                        kCGImageSourceCreateThumbnailWithTransform: true,
                        kCGImageSourceThumbnailMaxPixelSize: 640
                    ] as CFDictionary) {
-                    Image(thumbnail, scale: 2, label: Text(file.artifact.name))
-                        .resizable().scaledToFit().frame(maxHeight: 180)
+                    Button { inspection = file } label: {
+                        Image(thumbnail, scale: 2, label: Text(verbatim: file.artifact.name))
+                            .resizable().scaledToFit().frame(maxHeight: 180)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Enlarge image")
+                    .disabled(model.capture.active)
                 } else if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
                     DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
                         Text(verbatim: text).font(.system(.caption, design: .monospaced))

@@ -47,7 +47,9 @@ struct ReportInspection: View {
                 }
             }
             .sheet(item: $selection) { item in
-                AttachmentInspection(artifact: item.artifact, reportID: entry.id, client: client)
+                AttachmentInspection(artifact: item.artifact) {
+                    try await client.download(item.artifact, from: entry.id)
+                }
             }
         if let report {
             details(report)
@@ -194,10 +196,9 @@ private struct InlineImage: View {
     }
 }
 
-private struct AttachmentInspection: View {
+struct AttachmentInspection: View {
     let artifact: Artifact
-    let reportID: UUID
-    let client: Client
+    let load: () async throws -> Data
     @Environment(\.dismiss) private var dismiss
     @State private var attempt = 0
     @State private var failure: String?
@@ -218,7 +219,7 @@ private struct AttachmentInspection: View {
                         Button("Retry") { attempt += 1 }
                     }
                 } else {
-                    ProgressView("Downloading and verifying…")
+                    ProgressView("Opening attachment…")
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack {
@@ -235,7 +236,7 @@ private struct AttachmentInspection: View {
         .task(id: attempt) {
             failure = nil
             do {
-                let bytes = try await client.download(artifact, from: reportID)
+                let bytes = try await load()
                 try Task.checkCancellation()
                 let result = await AttachmentPreview.decode(bytes, mediaType: artifact.mediaType)
                 try Task.checkCancellation()
@@ -264,7 +265,7 @@ private struct AttachmentInspection: View {
                 if truncated { Text("Preview limited to 64 KB. Save for the complete file.") }
             }
         case .unavailable:
-            Text("Preview unavailable. Save the verified file to inspect it.")
+            Text("Preview unavailable. Save the file to inspect it.")
         }
     }
 

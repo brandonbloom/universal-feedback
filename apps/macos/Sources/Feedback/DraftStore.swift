@@ -7,6 +7,12 @@ struct DraftEntry: Identifiable, Sendable {
     let modified: Date
     let retry: Bool
     let fileCount: Int
+    var searchable: [String] = []
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || title.localizedStandardContains(query) ||
+            searchable.contains { $0.localizedStandardContains(query) }
+    }
 }
 
 private extension Evidence {
@@ -44,7 +50,8 @@ struct DraftStore: Sendable {
             let text = title?.value ?? message.trimmingCharacters(in: .whitespacesAndNewlines)
             let label = text.isEmpty ? files.first?.artifact.name ?? "Untitled" : text
             return DraftEntry(id: id, title: String(label.prefix(100)).split(whereSeparator: \.isWhitespace)
-                .joined(separator: " "), modified: modified, retry: retry, fileCount: files.count)
+                .joined(separator: " "), modified: modified, retry: retry, fileCount: files.count,
+                searchable: [title?.value ?? "", message] + files.map { $0.artifact.name })
         }
     }
 
