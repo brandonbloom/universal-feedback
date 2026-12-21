@@ -54,6 +54,10 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
     /** Set to "generated" after assigning an unedited machine suggestion. */
     var titleSource: String? = null
     var app: String? = null
+    /** Name of the reporting client. Supply together with reportingAppVersion. */
+    var reportingApp: String? = null
+    /** Version of the reporting client. Supply together with reportingApp. */
+    var reportingAppVersion: String? = null
     var component: String? = null
     var traceId: String? = null
     private val files = linkedMapOf<Artifact, ByteArray>()
@@ -80,6 +84,8 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
             title?.let { addProperty("title", it) }
             titleSource?.let { addProperty("titleSource", it) }
             app?.let { addProperty("app", it) }
+            reportingApp?.let { addProperty("reportingApp", it) }
+            reportingAppVersion?.let { addProperty("reportingAppVersion", it) }
             component?.let { addProperty("component", it) }
             traceId?.let { addProperty("traceId", it) }
             add("artifacts", com.google.gson.JsonArray().also { array ->
@@ -99,11 +105,18 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
 }
 
 internal fun JsonObject.inventory(): List<Artifact> {
-    require(keySet().all { it in setOf("ufb", "id", "message", "title", "titleSource", "app", "component", "traceId", "artifacts") })
+    require(keySet().all { it in setOf("ufb", "id", "message", "title", "titleSource", "app",
+        "reportingApp", "reportingAppVersion", "component", "traceId", "artifacts") })
     require(string("ufb") == REVISION)
     uuid()
-    val title = optional("title")?.checked(120)
-    title?.let { require('\n' !in it && '\r' !in it) }
+    val title = optional("title")
+    val reportingApp = optional("reportingApp")
+    val version = optional("reportingAppVersion")
+    require((reportingApp == null) == (version == null))
+    for (label in listOfNotNull(title, reportingApp, version)) {
+        label.checked(120)
+        require('\n' !in label && '\r' !in label)
+    }
     optional("titleSource")?.let { require(it == "generated" && title != null) }
     optional("app")?.checked()
     optional("component")?.checked()
@@ -129,6 +142,8 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
     val title = json.optional("title")
     val titleSource = json.optional("titleSource")
     val app = json.optional("app")
+    val reportingApp = json.optional("reportingApp")
+    val reportingAppVersion = json.optional("reportingAppVersion")
     val component = json.optional("component")
     val traceId = json.optional("traceId")
     val artifacts = json.inventory()
@@ -137,6 +152,8 @@ class Report private constructor(val manifest: String, private val data: Map<UUI
         remote.uuid() == id && remote.inventory() == artifacts &&
             remote.optional("title") == title && remote.optional("titleSource") == titleSource &&
             remote.optional("message") == message && remote.optional("app") == app &&
+            remote.optional("reportingApp") == reportingApp &&
+            remote.optional("reportingAppVersion") == reportingAppVersion &&
             remote.optional("component") == component && remote.optional("traceId") == traceId
 
     init {

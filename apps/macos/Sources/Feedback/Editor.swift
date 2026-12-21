@@ -260,6 +260,9 @@ struct Editor: View {
                 }.disabled(model.capture.active)
             }
             Divider()
+            if let producer = model.draft.producer {
+                Text("Reporting app · \(producer.name) \(producer.version)").font(.callout)
+            }
             if model.approvesMessage {
                 Text("Local dogfood · Codex can act on your message. Attachments are for context only.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

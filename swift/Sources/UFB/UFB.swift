@@ -41,6 +41,8 @@ public struct Manifest: Codable, Sendable {
     public let id: UUID
     public let ufb: String
     public let message, app, component, traceId: String?
+    /// Name and version of the reporting client. Supply both or omit both.
+    public let reportingApp, reportingAppVersion: String?
     /// An optional single-line summary of the feedback.
     public let title: String?
     /// Use "generated" for an unedited machine suggestion. Omit after editing.
@@ -50,6 +52,7 @@ public struct Manifest: Codable, Sendable {
     /// Create a draft with text, evidence or both. Keep the ID stable while retrying.
     public init(id: UUID = UUID(), message: String? = nil,
                 title: String? = nil, titleSource: String? = nil, app: String? = nil,
+                reportingApp: String? = nil, reportingAppVersion: String? = nil,
                 component: String? = nil, traceId: String? = nil, artifacts: [Artifact] = []) throws {
         let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !(text ?? "").isEmpty || !artifacts.isEmpty else { throw FeedbackError.invalid }
@@ -59,6 +62,8 @@ public struct Manifest: Codable, Sendable {
         self.title = title
         self.titleSource = titleSource
         self.app = app
+        self.reportingApp = reportingApp
+        self.reportingAppVersion = reportingAppVersion
         self.component = component
         self.traceId = traceId
         self.artifacts = artifacts
@@ -92,6 +97,8 @@ extension Manifest {
         title = try fields.decodeIfPresent(String.self, forKey: .title)
         titleSource = try fields.decodeIfPresent(String.self, forKey: .titleSource)
         app = try fields.decodeIfPresent(String.self, forKey: .app)
+        reportingApp = try fields.decodeIfPresent(String.self, forKey: .reportingApp)
+        reportingAppVersion = try fields.decodeIfPresent(String.self, forKey: .reportingAppVersion)
         component = try fields.decodeIfPresent(String.self, forKey: .component)
         traceId = try fields.decodeIfPresent(String.self, forKey: .traceId)
         artifacts = fields.contains(.artifacts) ? try fields.decode([Artifact].self, forKey: .artifacts) : []

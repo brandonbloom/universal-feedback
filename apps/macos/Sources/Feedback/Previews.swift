@@ -13,7 +13,8 @@ private func composerPreview(failed: Bool = false) -> some View {
         model.includesAppDetails = true
         let manifest = try! Manifest(
             id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-            message: model.draft.message, title: model.draft.title?.value, titleSource: "generated", app: model.draft.app)
+            message: model.draft.message, title: model.draft.title?.value, titleSource: "generated", app: model.draft.app,
+            reportingApp: model.draft.producer?.name, reportingAppVersion: model.draft.producer?.version)
         model.report = Report(manifest: manifest, files: [])
         model.destination = LocalTransport.endpoint(port: model.port)
         model.status = "Delivery unconfirmed. Check the receiver and retry."

@@ -4,6 +4,24 @@ import UFB
 final class ArchiveTests: XCTestCase {
     private let bytes = Data("abc".utf8)
 
+    func testReportingApp() throws {
+        let report = try Manifest(message: "Sample", app: "Player", reportingApp: "test@example.org",
+                                  reportingAppVersion: "1.2")
+        let copy = try JSONDecoder().decode(Manifest.self, from: JSONEncoder().encode(report))
+        XCTAssertEqual(copy.app, "Player")
+        XCTAssertEqual(copy.reportingApp, "test@example.org")
+        XCTAssertEqual(copy.reportingAppVersion, "1.2")
+        XCTAssertEqual(try copy.review().first?.flags, ["email"])
+        let yaml = "reportingApp: \"test@example.org\"\nreportingAppVersion: \"1.2\"\n"
+        XCTAssertNotNil(try copy.archive().range(of: Data(yaml.utf8)))
+        let limit = String(repeating: "🎧", count: 120)
+        XCTAssertNoThrow(try Manifest(message: "Sample", reportingApp: limit, reportingAppVersion: limit))
+        for invalid: String? in [nil, "", " ", "a\rb", "a\nb", limit + "x"] {
+            XCTAssertThrowsError(try Manifest(message: "Sample", reportingApp: invalid, reportingAppVersion: "1"))
+            XCTAssertThrowsError(try Manifest(message: "Sample", reportingApp: "Client", reportingAppVersion: invalid))
+        }
+    }
+
     func testTitles() throws {
         let original = try Manifest(message: "Feedback", title: "Contact test@example.org", titleSource: "generated")
         let encoded = try JSONEncoder().encode(original)

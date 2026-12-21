@@ -41,6 +41,25 @@ private actor SyntheticReceiver: Transport {
 }
 
 final class ReportTests: XCTestCase {
+    func testReportingAppAndLegacyRetry() throws {
+        let draft = Report(message: "An observation")
+        let manifest = try draft.declaration()
+        XCTAssertEqual(try XCTUnwrap(manifest.reportingApp), Bundle.main.infoDictionary?["CFBundleName"] as? String)
+        XCTAssertEqual(try XCTUnwrap(manifest.reportingAppVersion), Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
+        XCTAssertNil(manifest.app)
+
+        let old = ReportingApp(name: "Feedback", version: "0.0.1")
+        var report = Report(producer: old, message: draft.message)
+        let restored = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
+        XCTAssertEqual(try restored.declaration().reportingAppVersion, old.version)
+        report = Report(producer: nil, message: draft.message)
+        report.frozen = try report.declaration()
+        let retry = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
+        XCTAssertNil(retry.producer)
+        XCTAssertNil(try retry.declaration().reportingApp)
+        XCTAssertEqual(try retry.declaration().id, report.id)
+    }
+
     func testEditableTitleAndExport() throws {
         var report = Report(subject: FeedbackTitle(text: "Filters", generated: true), message: "Search loses filters")
         XCTAssertEqual(try report.declaration().titleSource, "generated")

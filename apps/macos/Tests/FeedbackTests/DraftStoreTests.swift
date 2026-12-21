@@ -82,6 +82,29 @@ final class DraftStoreTests: XCTestCase {
         XCTAssertFalse(try store.load(id).retry)
     }
 
+    func testReportingAppIsIndependentOfOptionalAppAndFrozenForRetry() throws {
+        let current = try Draft(message: "Report").review().manifest
+        XCTAssertEqual(current.reportingApp, "Feedback for macOS")
+        XCTAssertEqual(current.reportingAppVersion, ReportingApp.current.version)
+        XCTAssertNil(current.app)
+
+        let previous = ReportingApp(name: "Earlier client", version: "0.0.4")
+        for producer in [previous, nil] {
+            let id = UUID()
+            let draft = Draft(producer: producer, message: "Report", app: "Example app")
+            try store.save(draft, id: id, port: "1234", retry: true)
+            var restored = try store.load(id).draft
+            let retry = try restored.review().manifest
+            XCTAssertEqual(retry.id, draft.id)
+            XCTAssertEqual(retry.app, "Example app")
+            XCTAssertEqual(retry.reportingApp, producer?.name)
+            XCTAssertEqual(retry.reportingAppVersion, producer?.version)
+            restored.message = "Revised report"
+            XCTAssertNotEqual(restored.id, draft.id)
+            XCTAssertEqual(restored.producer, .current)
+        }
+    }
+
     func testRefusesCorruptAttachmentsAndUnsafeWrites() throws {
         let source = scratch.appendingPathComponent("demo.txt")
         try Data("Hello".utf8).write(to: source)

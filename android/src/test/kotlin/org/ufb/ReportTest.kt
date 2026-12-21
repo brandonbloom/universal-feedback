@@ -11,6 +11,37 @@ import org.junit.rules.TemporaryFolder
 class ReportTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun reportingApp() {
+        val draft = Draft("Sample")
+        draft.app = "Player"
+        draft.reportingApp = "test@example.org"
+        draft.reportingAppVersion = "1.2"
+        val report = draft.review()
+        val file = tmp.newFile()
+        report.writeTo(file.outputStream())
+        val copy = Report.read(file)
+        assertEquals("Player", copy.app)
+        assertEquals("test@example.org", copy.reportingApp)
+        assertEquals("1.2", copy.reportingAppVersion)
+        assertEquals(listOf("email"), copy.privacy().first().flags)
+        val remote = parse(copy.manifest).asJsonObject
+        assertTrue(report.matches(remote))
+        remote.addProperty("reportingAppVersion", "1.3")
+        assertFalse(report.matches(remote))
+        val limit = "🎧".repeat(120)
+        draft.reportingApp = limit
+        draft.reportingAppVersion = limit
+        assertEquals(limit, draft.review().reportingApp)
+        for (bad in listOf(null, "", " ", "x\ny", "x\ry", limit + "x")) {
+            draft.reportingApp = bad
+            draft.reportingAppVersion = "1"
+            assertThrows(IllegalArgumentException::class.java) { draft.review() }
+            draft.reportingApp = "Client"
+            draft.reportingAppVersion = bad
+            assertThrows(IllegalArgumentException::class.java) { draft.review() }
+        }
+    }
+
     @Test fun titles() {
         val draft = Draft("Feedback")
         assertNull(draft.review().title)
