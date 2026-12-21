@@ -69,6 +69,7 @@ Use the [documentation trial](discovery.html) to test local delivery from the br
 <h2 id="release-checklist">Release checklist</h2>
 
 - Replace the documentation site's loopback destination with a verified HTTPS destination or remove the advertisement. Remove the matching client exception and update discovery tests and examples.
+- Remove the direct loopback form target from the docs composer and its local content security policy exception. Disable `-docs-feedback` in any distributed launch configuration. Review extension site access before publishing.
 - Check the deployed pages and description from a clean browser without the collector. Confirm that discovery and delivery never contact localhost. Test text, attachments and offline export.
 - Run the full CI workflow on the exact release candidate and verify every job before publishing.
 

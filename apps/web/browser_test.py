@@ -53,6 +53,7 @@ def exercise(browser, base, folder):
     ui("#send").click()
     warning.get_by_text("Cancel", exact=True).click()
     assert not requests
+    ui("#more").click()
     ui("#save").click()
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#message")).to_have_value("See attached screenshot")
@@ -89,9 +90,35 @@ def exercise(browser, base, folder):
     assert page.evaluate("track.readyState") == "ended"
     ui("#message").fill("See attached screen recording")
     with page.expect_download() as recording:
+        ui("#more").click()
         ui("#save").click()
     recorded, clips = unpack(recording.value.path())
     assert len(clips) == 1 and recorded.artifacts[0].mediaType.startswith("video/")
+    # One-time saves are independent from continuous autosave and delivery.
+    ui("#report-title").fill("Video draft")
+    ui("#more").click()
+    page.keyboard.press("Escape")
+    expect(ui("#more")).to_be_focused()
+    expect(ui("#actions")).to_be_hidden()
+    ui("#more").click()
+    ui("#save-draft").click()
+    expect(ui("#storage")).to_contain_text("saved once")
+    expect(ui("#remember")).not_to_be_checked()
+    ui("#message").fill("temporary")
+    page.get_by_role("button", name="Remove", exact=True).click()
+    page.reload()
+    expect(ui("#message")).to_have_value("")
+    ui("#open").click()
+    expect(ui("#resume")).to_have_text("Resume saved draft")
+    ui("#resume").click()
+    expect(ui("#message")).to_have_value("See attached screen recording")
+    expect(ui("#report-title")).to_have_value("Video draft")
+    expect(ui("#list video")).to_have_js_property("videoWidth", 80)
+    expect(ui("#remember")).not_to_be_checked()
+    assert not requests
+    page.once("dialog", lambda dialog: dialog.accept())
+    ui("#forget").click()
+    expect(ui("#storage")).to_contain_text("Temporary")
     ui("#message").fill("temporary")
     page.reload()
     expect(ui("#message")).to_have_value("")
@@ -101,6 +128,7 @@ def exercise(browser, base, folder):
     ui("#remember").check()
     expect(ui("#storage")).to_have_text("Saved in this browser")
     with page.expect_download() as download:
+        ui("#more").click()
         ui("#save").click()
     path = folder / "report.ufb"
     download.value.save_as(path)
@@ -136,6 +164,7 @@ def exercise(browser, base, folder):
     expect(ui("#list")).to_contain_text("next.txt")
     ui("#open").click()
     expect(ui("#history")).to_contain_text("Example")
+    expect(ui("#resume")).to_contain_text("Next title")
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Example")
     expect(ui("#content")).to_contain_text("sample.txt")
@@ -224,8 +253,14 @@ def exercise(browser, base, folder):
             ]}, headers=headers)
         else:
             posts.append(request.url)
-            assert b'name="title"' in request.post_data_buffer and b"Form title" in request.post_data_buffer
-            assert b"Test destination" in request.post_data_buffer
+            body = request.post_data_buffer
+            if len(posts) == 1:
+                assert b'name="title"' in body and b"Form title" in body
+                assert b"Test destination" in body and b"reportingApp" not in body
+            else:
+                assert b'name="reportingApp"' in body and b"Example reporter" in body
+                assert b'name="reportingAppVersion"' in body and b"2.3.4" in body
+                assert request.headers["idempotency-key"] == NOTE_ID
             route.fulfill(status=204, headers=headers)
     ui_auth = [True]
     page.route("https://sample.test/**", destination)
@@ -247,31 +282,53 @@ def exercise(browser, base, folder):
     ui("#send").click()
     expect(ui("#status")).to_contain_text("Sent to")
     assert posts == ["https://sample.test/submit"]
-    page.context.set_offline(True)
     ui("#open").click()
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Form title")
     expect(ui("#content")).to_contain_text("Test destination")
     expect(ui("#follow")).to_be_hidden()
     ui("#close").click()
+    bundle = note_archive(folder)
+    ui("#bundle").set_input_files(dict(name="note.ufb", mimeType="application/zip", buffer=bundle))
+    expect(ui("#reporting")).to_contain_text("Example reporter 2.3.4")
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("Sent to")
+    assert len(posts) == 2
+    page.context.set_offline(True)
+    ui("#open").click()
+    ui("#history button").first.click()
+    expect(ui("#content")).to_contain_text("Example reporter 2.3.4")
+    ui("#close").click()
     page.evaluate("""async bytes => {
         const transfer = new DataTransfer();
         transfer.items.add(new File([new Uint8Array(bytes)], "note.ufb"));
         document.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
-    }""", list(note_archive(folder)))
+    }""", list(bundle))
     expect(ui("#message")).to_have_value("Local note")
     expect(ui("#report-title")).to_have_value("Local title")
+    expect(ui("#generated")).to_be_visible()
+    ui("#more").click()
+    ui("#save-draft").click()
+    expect(ui("#storage")).to_contain_text("saved once")
+    page.once("dialog", lambda dialog: dialog.accept())
+    ui("#clear").click()
+    ui("#open").click()
+    ui("#resume").click()
+    expect(ui("#title")).to_have_text("Imported bundle")
+    expect(ui("#report-title")).not_to_be_editable()
     expect(ui("#generated")).to_be_visible()
     ui("#edit").click()
     ui("#report-title").fill("Edited title")
     expect(ui("#generated")).to_be_hidden()
     ui("#message").fill("Changed offline")
     with page.expect_download() as download:
+        ui("#more").click()
         ui("#save").click()
     copy = folder / "copy.ufb"
     download.value.save_as(copy)
     edited, _ = unpack(copy)
     assert edited.title == "Edited title" and edited.titleSource is None
+    assert not {"reportingApp", "reportingAppVersion"}.intersection(edited.model_dump())
     assert edited.message == "Changed offline"
     assert str(edited.id) != NOTE_ID
     assert not errors, errors
@@ -285,7 +342,10 @@ def note_archive(folder):
     from ufb.archive import pack
 
     path = folder / "note.ufb"
-    pack(path, Manifest(ufb=VERSION, id=NOTE_ID, message="Local note", title="Local title", titleSource="generated"), {})
+    pack(path, Manifest(
+        ufb=VERSION, id=NOTE_ID, message="Local note", title="Local title",
+        titleSource="generated", reportingApp="Example reporter", reportingAppVersion="2.3.4",
+    ), {})
     return path.read_bytes()
 
 

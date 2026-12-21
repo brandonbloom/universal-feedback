@@ -53,6 +53,10 @@ with sync_playwright() as p:
             )
         if "studio" in story:
             expect(frame.locator("#remember")).to_be_disabled()
+            frame.get_by_role("button", name="More actions").click()
+            expect(frame.locator("#save-draft")).to_be_disabled()
+            expect(frame.get_by_role("button", name="Download bundle")).to_be_enabled()
+            page.keyboard.press("Escape")
             frame.locator("#send").click()
             expect(frame.locator("#status")).to_contain_text("Delivered")
             frame.locator("#open").click()

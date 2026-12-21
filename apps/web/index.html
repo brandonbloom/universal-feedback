@@ -45,6 +45,7 @@
           <input id="report-title" autocomplete="off" placeholder="Summarize the issue" />
           <div>
             <h3>App details · optional</h3>
+            <p id="reporting" hidden></p>
             <label
               >App<input id="app" maxlength="128" autocomplete="off"
             /></label>
@@ -89,8 +90,6 @@
               read saved data.
             </p>
             <small id="storage" role="status">Temporary · lost on reload</small>
-            <hr />
-            <button id="save">Download .ufb</button>
           </section>
           <section>
             <h2>Delivery</h2>
@@ -109,7 +108,15 @@
               <select id="method"></select>
             </label>
             <code id="target"></code>
-            <button class="primary" id="send">Send feedback</button>
+            <div class="split">
+              <button class="primary" id="send">Send feedback</button>
+              <button class="primary" id="more" aria-label="More actions"
+                aria-expanded="false" aria-controls="actions">▾</button>
+              <div id="actions" hidden>
+                <button id="save-draft" disabled>Save Draft</button>
+                <button id="save">Download bundle</button>
+              </div>
+            </div>
           </section>
         </aside>
       </div>
@@ -121,7 +128,8 @@
         <button id="close">Back to draft</button>
       </div>
       <button id="back" hidden>← Recent feedback</button>
-      <button id="restore-recent" hidden>Restore saved draft and receipts</button>
+      <button id="restore-recent" hidden>Restore draft and receipts with autosave</button>
+      <button id="resume" hidden>Resume draft</button>
       <div id="history"></div>
       <p id="destination"></p>
       <div id="content"></div>

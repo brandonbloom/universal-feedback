@@ -14,11 +14,14 @@ Choose **Record screen** and pick a tab, window or display offered by the browse
 
 If the message mentions a missing attachment, **Cancel** returns you to the draft and **Continue** proceeds without it.
 
-**Download .ufb** saves an unencrypted copy on your device. You can share it later. Saving a file leaves the draft open and sends nothing.
+Open the arrow beside **Send feedback** for two ways to keep your work. Both work without a destination and send nothing.
+
+- **Save Draft** saves the draft and attachments once in this browser. It leaves automatic saving off unless you already enabled it. Only use this on a trusted device.
+- **Download bundle** saves an unencrypted `.ufb` file on your device. You can share it later.
 
 ## Open a saved bundle
 
-Choose **Open .ufb** or drop a single bundle onto the page. Studio checks the files locally and opens the report read-only. Only open files from sources you trust.
+Choose **Open .ufb** or drop a single bundle onto the page. Studio checks the files locally and opens the report read-only. Only open files from sources you trust. An imported report can include the name and version of the app that created it. Sending the original keeps those details. Editing as a new draft removes them.
 
 Choose **Edit as new draft** to change the title, note or attachments. A title marked **Generated** keeps that label until you edit it. You can also clear it. Reports with [anchored comments](annotations.html) stay read-only so the comments keep pointing to the right files.
 
@@ -30,7 +33,7 @@ Enter a site or domain and choose **Find destination**. This contacts the site w
 
 ## Find a recent report
 
-Choose **Open** and select an entry in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio fetches that report and its replies. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
+Choose **Open** and select **Resume saved draft** to continue writing, or select a sent report in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio fetches that report and its replies. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
 
 For a completed local upload, choose **View image** or **View video** beside a supported attachment. Studio fetches and checks that file only when you ask. Hiding it or leaving the report releases the preview. Studio does not save the file in your receipt history. For a downloaded bundle, choose **Open .ufb** to inspect the saved copy.
 
@@ -38,6 +41,6 @@ From either the list or a report, choose **Back to draft** to write feedback. St
 
 ## Keep work on a trusted device
 
-By default, reloading clears the draft and history. **Remember draft & receipts** saves one draft with its files, plus the titles, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
+By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget saved data**. Later edits stay temporary. **Remember draft & receipts** saves one draft with its files, plus the titles, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
 
-Wait for **Saved in this browser**. After reloading, choose **Restore**, or choose **Open** and then **Restore saved draft and receipts**. Uncheck **Remember draft & receipts** or choose **Forget saved data** to remove the stored copy. Downloads and reports already sent remain separate.
+For automatic saving, wait for **Saved in this browser**. After reloading, choose **Restore with autosave**, or choose **Open** and then **Restore draft and receipts with autosave**. Uncheck **Remember draft & receipts** or choose **Forget saved data** to remove the stored copy. Downloads and reports already sent remain separate.
