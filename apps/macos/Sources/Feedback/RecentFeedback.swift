@@ -5,18 +5,20 @@ import UFB
 struct SentFeedback: Codable, Identifiable {
     let id: UUID
     let date: Date
+    let subject: String?
     let message: String
     let files: [String]
 
     init(_ manifest: Manifest, at date: Date = Date()) {
         id = manifest.id
         self.date = date
+        subject = manifest.title
         message = manifest.message ?? ""
         files = manifest.artifacts.map(\.name)
     }
 
     var title: String {
-        let text = (message.isEmpty ? files.first ?? "Files only" : message)
+        let text = (subject ?? (message.isEmpty ? files.first ?? "Files only" : message))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
     }
@@ -35,13 +37,28 @@ struct SentFeedback: Codable, Identifiable {
     }
 }
 
+@MainActor @Observable
+final class HistorySelection {
+    var entries: [SentFeedback] = [] {
+        didSet {
+            if selected == nil { selection = entries.first?.id }
+        }
+    }
+    var selection: UUID?
+    var failure = false
+    var selected: SentFeedback? { entries.first { $0.id == selection } }
+}
+
 @MainActor
 final class RecentFeedback {
     private let file: URL
     private let menu = NSMenu(title: "Recent Feedback")
     private var detail: NSWindow?
-    private(set) var entries: [SentFeedback] = []
-    private var failure = false
+    private let history = HistorySelection()
+    private(set) var entries: [SentFeedback] {
+        get { history.entries }
+        set { history.entries = newValue }
+    }
     var isShowingDetail: Bool { detail?.isVisible == true }
 
     init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("com.fulbloom.ufb.mac")) {
@@ -49,12 +66,13 @@ final class RecentFeedback {
         if FileManager.default.fileExists(atPath: file.path) {
             do {
                 entries = Array(try JSONDecoder().decode([SentFeedback].self, from: Data(contentsOf: file)).prefix(10))
-            } catch { failure = true }
+            } catch { history.failure = true }
         }
         rebuild()
     }
 
     func install(in parent: NSMenu, composer: Composer) {
+        parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         composer.didSend = { [weak self] manifest in self?.record(SentFeedback(manifest)) }
     }
@@ -90,17 +108,17 @@ final class RecentFeedback {
             let data = try JSONEncoder().encode(entries)
             guard FileManager.default.createFile(atPath: temp.path, contents: data, attributes: [.posixPermissions: 0o600]),
                   rename(temp.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
-            failure = false
-        } catch { failure = true }
+            history.failure = false
+        } catch { history.failure = true }
         rebuild()
     }
 
     private func rebuild() {
         menu.removeAllItems()
-        if failure {
+        if history.failure {
             menu.addItem(withTitle: "Local history unavailable", action: nil, keyEquivalent: "")
         }
-        if entries.isEmpty && !failure {
+        if entries.isEmpty && !history.failure {
             menu.addItem(withTitle: "No sent feedback", action: nil, keyEquivalent: "")
             return
         }
@@ -132,19 +150,51 @@ final class RecentFeedback {
     }
 
     @objc private func show(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? UUID, let entry = entries.first(where: { $0.id == id }) else { return }
-        let view = SentFeedbackView(entry: entry)
-        let window = detail ?? NSWindow()
-        window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: view)
-        window.title = "Sent Feedback"
+        guard let id = sender.representedObject as? UUID, entries.contains(where: { $0.id == id }) else { return }
+        history.selection = id
+        openHistory()
+    }
+
+    @objc private func openHistory() {
         if detail == nil {
-            window.setContentSize(NSSize(width: 500, height: 340))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(history: history)))
+            window.isReleasedWhenClosed = false
+            window.title = "Sent Feedback"
+            window.setContentSize(NSSize(width: 760, height: 460))
             window.center()
+            detail = window
         }
-        detail = window
         NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        detail?.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct HistoryView: View {
+    @Bindable var history: HistorySelection
+
+    var body: some View {
+        if history.entries.isEmpty {
+            ContentUnavailableView(history.failure ? "Local history unavailable" : "No sent feedback",
+                                   systemImage: "tray",
+                                   description: Text("Up to ten recent reports appear here on this Mac."))
+                .frame(minWidth: 580, minHeight: 300)
+        } else {
+            HSplitView {
+                List(history.entries, selection: $history.selection) { entry in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: entry.title).lineLimit(2)
+                        Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                    }.padding(.vertical, 4)
+                }
+                .accessibilityLabel("Recent feedback")
+                .frame(minWidth: 200, idealWidth: 255, maxWidth: 360)
+                if let entry = history.selected {
+                    SentFeedbackView(entry: entry).id(entry.id)
+                } else {
+                    Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                }
+            }.frame(minWidth: 580, minHeight: 300)
+        }
     }
 }
 
@@ -154,6 +204,7 @@ struct SentFeedbackView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
                 Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
                 if !entry.files.isEmpty {

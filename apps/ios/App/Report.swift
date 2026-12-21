@@ -17,15 +17,26 @@ struct Attachment: Codable, Identifiable {
 
 struct Report: Codable, Identifiable {
     var id = UUID()
-    var message = ""
+    // Keep the library key stable when editing a previously exported draft.
+    var submissionID: UUID?
+    var exported: Bool?
+    var subject: FeedbackTitle? { didSet { edited() } }
+    var message = "" {
+        didSet {
+            guard message != oldValue else { return }
+            if subject?.generated == true { subject = nil }
+            edited()
+        }
+    }
     var destination = ""
-    var files: [Attachment] = []
+    var files: [Attachment] = [] { didSet { edited() } }
     var frozen: Manifest?
     var receipt: Receipt?
     var delivered = false
     var modified = Date()
 
     var title: String {
+        if let value = frozen?.title ?? subject?.value { return value }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? files.first?.info.name ?? "Untitled" : text
     }
@@ -48,10 +59,24 @@ struct Report: Codable, Identifiable {
         return url
     }
 
+    private mutating func edited() {
+        if exported == true && frozen == nil {
+            submissionID = UUID()
+            exported = false
+        }
+    }
+
+    mutating func archive() throws -> Data {
+        let manifest = try declaration()
+        let bytes = try manifest.archive(parts: Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0.bytes) }))
+        exported = true
+        return bytes
+    }
+
     func declaration() throws -> Manifest {
         if let frozen { return frozen }
         guard message.unicodeScalars.count <= 16384,
-              let value = try? Manifest(id: id, message: message, artifacts: files.map(\.info))
+              let value = try? Manifest(id: submissionID ?? id, message: message, title: subject?.value, titleSource: subject?.source, artifacts: files.map(\.info))
         else { throw Issue.content }
         return value
     }
@@ -69,11 +94,11 @@ struct Report: Codable, Identifiable {
             try checkpoint(copy)
         }
         for file in files {
-            try await client.upload(file.bytes, artifact: file.info, to: id) { progress(file.info.name, $0) }
+            try await client.upload(file.bytes, artifact: file.info, to: manifest.id) { progress(file.info.name, $0) }
         }
         if !files.isEmpty {
-            let snapshot = try await client.read(id)
-            guard snapshot.id == id, files.allSatisfy({ file in
+            let snapshot = try await client.read(manifest.id)
+            guard snapshot.id == manifest.id, files.allSatisfy({ file in
                 snapshot.transfers.contains { $0.id == file.id && $0.complete && $0.offset == file.bytes.count }
             }) else { throw Issue.incomplete }
         }

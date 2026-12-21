@@ -38,13 +38,24 @@ body {
   color: var(--ink);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-main { padding: 18px }
+[hidden] { display: none !important }
+main, #recent { padding: 18px }
+#recent { overflow-wrap: anywhere }
+#recent header, #exports, #recent p { margin-bottom: 12px }
+#recent details { padding: 10px 0; border-bottom: 1px solid var(--rule) }
+#recent summary { cursor: pointer; font-weight: 600 }
+#recent time { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
+#recent article { white-space: pre-wrap; margin-top: 8px }
+#recent button { margin-bottom: 6px }
+#clear { margin-bottom: 16px }
+label { font-size: 12px; color: var(--muted); display: block }
+label input { vertical-align: middle; margin-left: 0 }
 header, .actions, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px }
-h1, button, .local { display: flex; align-items: center; gap: 7px }
+h1, button { display: flex; align-items: center; gap: 7px }
 h1 { margin: 0; font-size: 21px; letter-spacing: -.04em }
 .logo { width: 24px; height: 24px; fill: var(--accent); stroke: none }
 svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
-p, .local, #contents { margin: 0; color: var(--muted); font-size: 12px }
+p, #contents { margin: 0; color: var(--muted); font-size: 12px }
 .editor {
   background: var(--field);
   border: 1px solid var(--rule);
@@ -53,6 +64,7 @@ p, .local, #contents { margin: 0; color: var(--muted); font-size: 12px }
   padding: 12px;
 }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
+#report-title { width: 100%; margin-top: 8px; padding: 8px 0; background: transparent; font: inherit; color: inherit; border: none; border-top: 1px solid var(--rule) }
 textarea {
   display: block;
   width: 100%;
@@ -116,7 +128,7 @@ output:not(:empty) { margin-top: 10px }
 <main>
   <header>
     <h1><svg aria-hidden="true" class="logo" viewBox="0 0 36 36"><path d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>Feedback</h1>
-    <span class="local"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></svg>Local draft</span>
+    <button id="open" aria-controls="recent">Open…</button>
   </header>
   <div class="editor">
     <textarea rows="3" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
@@ -125,6 +137,7 @@ output:not(:empty) { margin-top: 10px }
       <svg class="remove" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
       <span>Capture visible tab</span>
     </button>
+    <input id="report-title" autocomplete="off" aria-label="Title (optional)" placeholder="Title (optional)">
     <section id="review" hidden>
       <p id="instructions">Drag to black out private details. Remove and recapture to undo.</p>
       <div id="preview">
@@ -141,7 +154,8 @@ output:not(:empty) { margin-top: 10px }
     </button>
   </div>
   <output role="status"></output>
-  <p class="warning">Closing discards the draft. No URL or history added.</p>
+  <p class="warning">Closing discards the draft. No URL or browsing history added.</p>
+  <label><input id="remember" type="checkbox">Keep the last 10 exported notes and titles on this device</label>
 </main>
 <footer>
   <button id="discover" aria-describedby="lookup">
@@ -155,6 +169,17 @@ output:not(:empty) { margin-top: 10px }
     <button id="sender" disabled aria-describedby="site steps">Open local sender</button>
   </div>
 </footer>
+<section id="recent" hidden aria-labelledby="recent-heading">
+  <header>
+    <h1 id="recent-heading">Recent feedback</h1>
+    <button id="back">Back to draft</button>
+  </header>
+  <p>These are download requests. Check your downloads for the files. The extension never sends them.</p>
+  <div id="exports"></div>
+  <button id="clear">Clear export history</button>
+  <button id="studio">Open local Studio history</button>
+  <p id="studio-note" role="status">View sent reports on 127.0.0.1:57704. Opening Studio closes this draft.</p>
+</section>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

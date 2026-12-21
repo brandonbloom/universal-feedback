@@ -17,7 +17,10 @@
       </header>
       <div class="row intro">
         <h1>Bundle studio</h1>
-        <button id="open">↗ Open .ufb</button>
+        <div class="row">
+          <button id="open" aria-haspopup="dialog">Open</button>
+          <button id="open-file">↗ Open .ufb</button>
+        </div>
         <input hidden id="bundle" type="file" accept=".ufb" />
       </div>
       <section id="recover" hidden>
@@ -38,8 +41,10 @@
             maxlength="16384"
             placeholder="Share a thought, or just attach a file…"
           ></textarea>
-          <details id="context">
-            <summary>App details · optional</summary>
+          <label for="report-title">Title (optional) <small hidden id="generated">Generated</small></label>
+          <input id="report-title" autocomplete="off" placeholder="Summarize the issue" />
+          <div>
+            <h3>App details · optional</h3>
             <label
               >App<input id="app" maxlength="128" autocomplete="off"
             /></label>
@@ -52,7 +57,7 @@
             <label
               >Trace ID<input id="traceId" maxlength="32" autocomplete="off"
             /></label>
-          </details>
+          </div>
           <hr />
           <div class="row">
             <h2>Evidence</h2>
@@ -104,12 +109,7 @@
               <select id="method"></select>
             </label>
             <code id="target"></code>
-            <button class="primary" id="review">Review &amp; send →</button>
-          </section>
-          <section id="receipts" hidden>
-            <h2>My receipts</h2>
-            <p>Open a local demo receipt to fetch notes.</p>
-            <div id="history"></div>
+            <button class="primary" id="send">Send feedback</button>
           </section>
         </aside>
       </div>
@@ -117,9 +117,12 @@
     </main>
     <dialog id="modal" aria-labelledby="heading">
       <div class="row">
-        <h2 id="heading"></h2>
+        <h2 id="heading" tabindex="-1">Recent feedback</h2>
         <button id="close">Close</button>
       </div>
+      <button id="back" hidden>← Recent feedback</button>
+      <button id="restore-recent" hidden>Restore saved draft and receipts</button>
+      <div id="history"></div>
       <p id="destination"></p>
       <div id="content"></div>
       <div id="follow" hidden>
@@ -132,7 +135,6 @@
         </label>
         <button class="primary" id="post">Send note</button>
       </div>
-      <button class="primary" id="send">Send feedback</button>
       <p role="status" id="progress"></p>
     </dialog>
   </body>

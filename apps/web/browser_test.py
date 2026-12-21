@@ -36,6 +36,7 @@ def exercise(browser, base, folder):
     ui("#message").fill("temporary")
     page.reload()
     expect(ui("#message")).to_have_value("")
+    ui("#report-title").fill("Example")
     ui("#message").fill("Synthetic <script>alert(1)</script>")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"x" * 1048580))
     ui("#remember").check()
@@ -56,30 +57,40 @@ def exercise(browser, base, folder):
     page.once("dialog", lambda dialog: dialog.accept())
     ui("#bundle").set_input_files(path)
     expect(ui("#title")).to_have_text("Imported bundle")
-    ui("#review").click()
-    expect(ui("#heading")).to_have_text("Send imported bundle?")
+    expect(ui("#report-title")).to_have_value("Example")
+    expect(ui("#report-title")).not_to_be_editable()
     assert not requests
     page.route("**/artifacts/*?offset=1048576", lambda route: route.abort(), times=1)
     ui("#send").click()
-    expect(ui("#progress")).to_contain_text("partial")
+    expect(ui("#status")).to_contain_text("partial")
     expect(ui("#storage")).to_have_text("Saved in this browser")
     page.reload()
     expect(ui("#message")).to_have_value("")
     ui("#restore").click()
     expect(ui("#message")).to_have_value(manifest.message)
-    ui("#review").click()
     ui("#send").click()
     expect(ui("#status")).to_contain_text(str(manifest.id))
     assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
+    ui("#open").click()
+    expect(ui("#history")).to_contain_text("Example")
     ui("#history button").click()
+    expect(ui("#heading")).to_have_text("Example")
+    expect(ui("#content")).to_contain_text("sample.txt")
     ui("#note").fill("Synthetic follow-up")
     ui("#post").click()
     expect(ui("#progress")).to_have_text("Note sent.")
-    ui("#close").click()
+    ui("#back").click()
     ui("#history button").click()
     expect(ui("#content")).to_contain_text("Synthetic follow-up")
     assert ("GET", base + "/ufb/submissions") not in requests
     ui("#close").click()
+    page.goto(base + "/app/#recent")
+    page.reload()
+    expect(ui("#history")).not_to_contain_text("Example")
+    ui("#restore-recent").click()
+    expect(ui("#history")).to_contain_text("Example")
+    ui("#close").click()
+    page.evaluate("history.replaceState(null, '', location.pathname)")
     ui("#remember").uncheck()
     expect(ui("#storage")).to_contain_text("Temporary")
     page.reload()
@@ -104,6 +115,7 @@ def exercise(browser, base, folder):
             ]}, headers=headers)
         else:
             posts.append(request.url)
+            assert b'name="title"' in request.post_data_buffer and b"Form title" in request.post_data_buffer
             assert b"Test destination" in request.post_data_buffer
             route.fulfill(status=204, headers=headers)
     ui_auth = [True]
@@ -111,31 +123,41 @@ def exercise(browser, base, folder):
     ui("#domain").fill("sample.test")
     ui("#discover").click()
     expect(ui("#lookup")).to_contain_text("Sign-in required")
-    expect(ui("#review")).to_be_disabled()
+    expect(ui("#send")).to_be_disabled()
     ui_auth[0] = False
     ui("#discover").click()
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
     ui("#message").fill("Test destination")
-    ui("#review").click()
-    expect(ui("#destination")).to_have_text("https://sample.test/submit")
+    ui("#report-title").fill("Form title")
     assert not posts
     ui("#send").click()
     expect(ui("#status")).to_contain_text("Sent to")
     assert posts == ["https://sample.test/submit"]
     page.context.set_offline(True)
+    ui("#open").click()
+    ui("#history button").click()
+    expect(ui("#heading")).to_have_text("Form title")
+    expect(ui("#content")).to_contain_text("Test destination")
+    expect(ui("#follow")).to_be_hidden()
+    ui("#close").click()
     page.evaluate("""async bytes => {
         const transfer = new DataTransfer();
         transfer.items.add(new File([new Uint8Array(bytes)], "note.ufb"));
         document.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
     }""", list(note_archive(folder)))
     expect(ui("#message")).to_have_value("Local note")
+    expect(ui("#report-title")).to_have_value("Local title")
+    expect(ui("#generated")).to_be_visible()
     ui("#edit").click()
+    ui("#report-title").fill("Edited title")
+    expect(ui("#generated")).to_be_hidden()
     ui("#message").fill("Changed offline")
     with page.expect_download() as download:
         ui("#save").click()
     copy = folder / "copy.ufb"
     download.value.save_as(copy)
     edited, _ = unpack(copy)
+    assert edited.title == "Edited title" and edited.titleSource is None
     assert edited.message == "Changed offline"
     assert str(edited.id) != NOTE_ID
     assert not errors, errors
@@ -149,7 +171,7 @@ def note_archive(folder):
     from ufb.archive import pack
 
     path = folder / "note.ufb"
-    pack(path, Manifest(ufb=VERSION, id=NOTE_ID, message="Local note"), {})
+    pack(path, Manifest(ufb=VERSION, id=NOTE_ID, message="Local note", title="Local title", titleSource="generated"), {})
     return path.read_bytes()
 
 

@@ -6,7 +6,13 @@ import { inspect, validate } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
 const client = new Client();
-const fields = ["message", "app", "component", "traceId"];
+const fields = ["message", "title", "app", "component", "traceId"];
+const field = (key) => $(key === "title" ? "report-title" : key);
+let titleSource;
+function setTitleSource(source) {
+  titleSource = source;
+  $("generated").hidden = !source;
+}
 const local = {
   url: location.origin + "/ufb",
   method: "resumable",
@@ -19,7 +25,7 @@ function selectDestination(destination) {
   $("target").textContent = destination
     ? destination.url + " · " + destination.method
     : "";
-  $("review").disabled = !destination;
+  $("send").disabled = !destination;
 }
 const hosted = document.body.hasAttribute("data-static");
 if (hosted) {
@@ -73,7 +79,7 @@ function checkSelection() {
   if (!selected) throw Error("Choose a destination.");
   const { accepts, method } = selected;
   if (
-    (draft.manifest.message && !accepts.includes("text")) ||
+    ((draft.manifest.message || draft.manifest.title) && !accepts.includes("text")) ||
     (files.length && !accepts.includes("files"))
   )
     throw Error("This destination does not accept the full selection.");
@@ -90,7 +96,7 @@ function checkSelection() {
 
 async function sendForm() {
   const body = new FormData();
-  for (const key of fields) {
+  for (const key of [...fields, "titleSource"]) {
     if (draft.manifest[key]) body.append(key, draft.manifest[key]);
   }
   for (const { file } of files) body.append("file", file);
@@ -125,7 +131,7 @@ let database,
 const previews = [];
 
 function values() {
-  return Object.fromEntries(fields.map((key) => [key, $(key).value]));
+  return { ...Object.fromEntries(fields.map((key) => [key, field(key).value])), titleSource };
 }
 
 function write(state) {
@@ -149,7 +155,7 @@ function write(state) {
         : "Temporary · lost on reload";
       if (!state) {
         saved = undefined;
-        $("recover").hidden = true;
+        $("recover").hidden = $("restore-recent").hidden = true;
         $("remember").disabled = false;
       }
     };
@@ -160,7 +166,10 @@ function write(state) {
 
 function persist() {
   if ($("remember").checked)
-    write({ values: values(), files, draft, imported, receipts });
+    write({
+      values: values(), files, draft, imported,
+      receipts: receipts.filter((r) => !r.manifest),
+    });
 }
 
 $("remember").checked = false;
@@ -183,6 +192,7 @@ try {
       saved = read.result;
       $("recover").hidden = !saved;
       $("remember").disabled = !!saved;
+      $("restore-recent").hidden = !saved;
     };
   };
 } catch {
@@ -204,7 +214,7 @@ $("restore").onclick = () => {
   saved = undefined;
   $("remember").disabled = false;
   $("remember").checked = true;
-  $("recover").hidden = true;
+  $("recover").hidden = $("restore-recent").hidden = true;
   render();
   persist();
 };
@@ -217,7 +227,7 @@ function element(tag, text) {
 
 function evidence(container, items, editable) {
   container.replaceChildren();
-  items.forEach(({ file, profile }, index) => {
+  items.forEach(({ file, profile, source }, index) => {
     const row = element("article", "");
     const head = element("div", "");
     head.className = "row";
@@ -235,12 +245,13 @@ function evidence(container, items, editable) {
       head,
       element(
         "small",
-        [file.type || "binary", file.size.toLocaleString() + " bytes", profile]
+        [file.type || "binary", file.size.toLocaleString() + " bytes", profile, source]
           .filter(Boolean)
           .join(" · "),
       ),
     );
     const preview = element("details", "");
+    preview.open = true;
     preview.append(element("summary", "Preview"));
     if (/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
       const image = element("img", "");
@@ -270,32 +281,20 @@ function evidence(container, items, editable) {
 }
 
 function fill(data) {
-  for (const key of fields) $(key).value = data[key] ?? "";
-  $("context").open = !!(data.app || data.component || data.traceId);
+  for (const key of fields) field(key).value = data[key] ?? "";
+  setTitleSource(data.titleSource);
 }
 
 function render() {
   while (previews.length) URL.revokeObjectURL(previews.pop());
   $("title").textContent = imported ? "Imported bundle" : "New feedback";
-  for (const key of fields) $(key).readOnly = imported;
+  for (const key of fields) field(key).readOnly = imported;
   $("drop").hidden = imported;
   $("edit").hidden = !imported;
   $("metadata").hidden = !draft;
   $("json").textContent = draft ? JSON.stringify(draft.manifest, null, 2) : "";
   $("total").textContent = files.length + " / 16 files";
   evidence($("list"), files, !imported);
-  $("receipts").hidden = !receipts.length;
-  $("history").replaceChildren();
-  for (const receipt of receipts) {
-    const button = element(
-      "button",
-      new Date(receipt.received).toLocaleString() +
-        " · " +
-        receipt.id.slice(0, 8),
-    );
-    button.onclick = () => run(() => receiptView(receipt.id));
-    $("history").append(button);
-  }
 }
 
 function changed() {
@@ -304,7 +303,10 @@ function changed() {
   $("json").textContent = $("status").textContent = "";
   persist();
 }
-for (const key of fields) $(key).oninput = changed;
+for (const key of fields) field(key).oninput = () => {
+  if (key === "title") setTitleSource(undefined);
+  changed();
+};
 
 function replaceable() {
   return (
@@ -346,6 +348,7 @@ async function run(action) {
   } finally {
     busy = false;
     document.querySelector("main").inert = $("modal").inert = false;
+    if ($("modal").open && !$("back").hidden && !$("progress").textContent) $("heading").focus();
   }
 }
 
@@ -391,7 +394,7 @@ async function add(items) {
   render();
 }
 $("capture").onclick = () => run(async () => add([await screenshot()]));
-$("open").onclick = () => $("bundle").click();
+$("open-file").onclick = () => $("bundle").click();
 $("attach").onclick = () => $("files").click();
 for (const key of ["bundle", "files"]) {
   $(key).onchange = (event) => {
@@ -420,7 +423,10 @@ document.ondrop = (event) => {
 async function prepare() {
   if (draft) return;
   const options = values();
-  for (const key of fields) options[key] = options[key].trim() || undefined;
+  for (const key of fields) {
+    if (key === "title" && options.titleSource) continue;
+    options[key] = options[key].trim() || undefined;
+  }
   if (options.traceId && !/^[a-f0-9]{32}$/.test(options.traceId))
     throw Error("Trace ID must be 32 lowercase hexadecimal digits.");
   const result = await compose({ ...options, files });
@@ -440,49 +446,59 @@ $("save").onclick = () =>
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   });
 
-function dialog(title, review) {
-  $("heading").textContent = title;
-  $("destination").textContent = review ? selected.url : local.url;
+// Remote destinations need not offer a tracker. Retain only a session copy
+// of the sent declaration, without file bytes or a background lookup.
+function rememberRemote() {
+  const { manifest } = draft;
+  receipts.unshift({
+    id: manifest.id, title: manifest.title, received: new Date().toISOString(),
+    url: selected.url, manifest,
+  });
+}
+
+function recent() {
+  $("heading").textContent = "Recent feedback";
+  $("back").hidden = $("follow").hidden = true;
+  $("history").hidden = false;
+  $("restore-recent").hidden = !saved;
   $("content").replaceChildren();
-  $("send").hidden = !review;
-  $("follow").hidden = review;
-  $("modal").inert = false;
-  $("modal").showModal();
+  $("destination").textContent = $("progress").textContent = $("note").value = "";
+  $("history").replaceChildren();
+  if (!receipts.length)
+    $("history").append(element("p", "No feedback sent in this session."));
+  for (const receipt of receipts) {
+    const button = element("button", receipt.title || "Feedback · " + receipt.id.slice(0, 8));
+    button.append(element("small", new Date(receipt.received).toLocaleString() +
+      " · " + (receipt.url || local.url)));
+    button.onclick = () => run(() => receiptView(receipt));
+    $("history").append(button);
+  }
+  if (!$("modal").open) $("modal").showModal();
+  $("heading").focus();
   $("modal").scrollTop = 0;
 }
+$("open").onclick = $("back").onclick = recent;
+$("restore-recent").onclick = () => {
+  $("restore").onclick();
+  recent();
+};
 $("modal").oncancel = (event) => {
   if (busy) event.preventDefault();
 };
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   $("content").replaceChildren();
+  $("history").replaceChildren();
   $("note").value = "";
-  render();
 };
-$("review").onclick = () =>
+$("send").onclick = () =>
   run(async () => {
     await prepare();
     checkSelection();
-    dialog(imported ? "Send imported bundle?" : "Review delivery", true);
-    $("content").append(
-      element(
-        "p",
-        "Check the destination above. It will receive the report fields and all listed files.",
-      ),
-      element("pre", JSON.stringify(draft.manifest, null, 2)),
-    );
-    const list = element("div", "");
-    evidence(list, files, false);
-    $("content").append(list);
-  });
-
-$("send").onclick = () =>
-  run(async () => {
-    checkSelection();
     if (selected.method === "form") {
-      $("progress").textContent = "Sending form…";
+      $("status").textContent = "Sending form…";
       await sendForm();
-      $("modal").close();
+      rememberRemote();
       reset();
       $("status").textContent = "Sent to " + selected.url;
       return;
@@ -500,21 +516,21 @@ $("send").onclick = () =>
       )
         throw Error("This destination cannot accept the complete report.");
     }
-    $("progress").textContent = "Sending declaration…";
+    $("status").textContent = "Sending declaration…";
     try {
       const receipt = await sender.submit(draft.manifest);
-      if (selected === local && !receipts.some((r) => r.id === receipt.id)) {
-        receipts.unshift({ id: receipt.id, received: receipt.received });
+      if (selected === local && !receipts.some((r) => !r.manifest && r.id === receipt.id)) {
+        receipts.unshift({ id: receipt.id, received: receipt.received, title: draft.manifest.title });
         persist();
       }
       await sender.resume(draft, ({ artifact, offset }) => {
-        $("progress").textContent =
+        $("status").textContent =
           artifact.name +
           " · " +
           Math.floor((offset * 100) / artifact.size) +
           "%";
       });
-      $("modal").close();
+      if (selected !== local) rememberRemote();
       reset();
       $("status").textContent = "Delivered · " + receipt.id;
     } catch (error) {
@@ -525,24 +541,39 @@ $("send").onclick = () =>
     }
   });
 
-async function receiptView(id) {
-  const result = await client.read(id);
+async function receiptView(receipt) {
+  const { id, url, received } = receipt;
+  const result = receipt.manifest ? receipt : await client.read(id);
+  const { manifest } = result;
   activeId = id;
-  dialog("Receipt", false);
-  $("content").append(
+  $("history").hidden = $("restore-recent").hidden = true;
+  $("back").hidden = false;
+  $("follow").hidden = !!receipt.manifest;
+  $("heading").textContent = manifest.title || "Feedback details";
+  $("destination").textContent = url || local.url;
+  $("content").replaceChildren(
     element("code", id),
-    element("p", result.received),
-    element("pre", result.manifest.message || "Files only"),
+    element("p", new Date(received).toLocaleString()),
+    element("pre", manifest.message || "Files only"),
   );
-  for (const transfer of result.transfers)
-    $("content").append(
-      element(
-        "p",
-        transfer.id + (transfer.complete ? " · complete" : " · incomplete"),
-      ),
-    );
-  for (const note of result.notes)
+  if (manifest.titleSource) $("content").prepend(element("small", "Generated title"));
+  for (const [label, value] of [
+    ["App", manifest.app], ["Component", manifest.component], ["Trace ID", manifest.traceId],
+  ]) {
+    if (value) $("content").append(element("p", label + " · " + value));
+  }
+  for (const file of manifest.artifacts ?? []) {
+    const transfer = result.transfers?.find((t) => t.id === file.id);
+    const state = transfer ? (transfer.complete ? "complete" : "incomplete") : "";
+    $("content").append(element("p",
+      [file.name, file.size.toLocaleString() + " bytes", file.profile, file.source, state]
+        .filter(Boolean).join(" · ")));
+  }
+  for (const note of result.notes ?? [])
     $("content").append(element("pre", note.message));
+  if (receipt.manifest)
+    $("content").append(element("p", "Saved for this session only. Follow-up is unavailable."));
+  $("modal").scrollTop = 0;
 }
 $("post").onclick = () =>
   run(async () => {
@@ -558,3 +589,4 @@ $("post").onclick = () =>
   });
 
 reset();
+if (location.hash === "#recent") recent();

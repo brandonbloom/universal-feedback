@@ -31,6 +31,8 @@ def affected(path):
         return {"android"}
     if path.startswith("apps/safari/"):
         return APPLE
+    if path == "apps/macos/Sources/Feedback/FeedbackTitle.swift":
+        return APPLE
     if path.startswith(("apps/ios/", "apps/macos/")):
         return {p.parts[1]}
     if path.startswith("storybook/"):

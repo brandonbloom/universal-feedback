@@ -45,10 +45,12 @@
   window.addEventListener("load", async () => {
     if (location.pathname.endsWith("/composer.html")) {
       const { openComposer } = await import("./web/composer.js");
-      const open = () => openComposer({ app: "Reading list", message: note });
+      const open = () => openComposer({
+        app: "Reading list", message: note,
+        ...(location.search === "?suggestion" && { title: "Sorting clears search", titleSource: "generated" }),
+      });
       document.querySelector("button").onclick = open;
-      const dialog = open();
-      if (location.search === "?review") dialog.querySelector("details").open = true;
+      open();
       return;
     }
     if (location.pathname.endsWith("/popup.html")) {
@@ -63,6 +65,9 @@
     field.value = note;
     field.dispatchEvent(new Event("input", { bubbles: true }));
     if (location.search === "?capture") document.querySelector("#capture").click();
-    if (location.search === "?review") document.querySelector("#review").click();
+    if (location.search === "?details") {
+      document.querySelector("#report-title").value = "Sorting clears search";
+      document.querySelector("#app").value = "Reading list";
+    }
   });
 })();

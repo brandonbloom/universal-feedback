@@ -51,11 +51,18 @@ with sync_playwright() as p:
             )
         if "studio" in story:
             expect(frame.locator("#remember")).to_be_disabled()
-            if "review" not in story:
-                frame.locator("#review").click()
             frame.locator("#send").click()
             expect(frame.locator("#status")).to_contain_text("Delivered")
+            frame.locator("#open").click()
+            frame.locator("#history button").click()
+            expect(frame.locator("#content")).to_contain_text("Changing the sort order")
+            frame.locator("#back").click()
+            expect(frame.locator("#heading")).to_have_text("Recent feedback")
         elif "composer" in story:
+            if "suggestion" in story:
+                expect(frame.locator("#generated")).to_be_visible()
+                frame.locator("#title").fill("Sorting clears the search field")
+                expect(frame.locator("#generated")).to_be_hidden()
             frame.locator("button.send").first.click()
             expect(frame.locator("output")).to_contain_text("received")
         else:

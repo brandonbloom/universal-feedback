@@ -140,6 +140,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             "delivery": [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
         })
     page.route("https://site.test/**", lookup)
+    title = page.get_by_label("Title (optional)")
+    title.fill("Example")
+    assert save.is_disabled()
     message.fill("Standalone note")
     assert not lookups
     page.locator("#discover").click()
@@ -149,6 +152,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.get_by_text("Capture failed.", exact=False).wait_for()
     note, parts = download(page, tmp)
     assert note.message == "Standalone note" and not parts
+    assert note.title == "Example" and note.titleSource is None
+    title.fill("")
 
     capture.click()
     canvas = page.locator("canvas")
@@ -240,6 +245,33 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#discover:enabled").wait_for()
     assert lookups[-1] == "https://www.brandonbloom.name/.well-known/ufb.json"
     assert sender.is_hidden()
+    assert page.evaluate("localStorage.length") == 0
+    page.locator("#remember").check()
+    title.fill("Search failed")
+    message.fill("Pressing enter does nothing.")
+    download(page, tmp)
+    message.fill("Unfinished draft")
+    page.locator("#open").click()
+    assert page.locator("#exports summary").count() == 1
+    page.locator("#exports summary").focus()
+    page.keyboard.press("Enter")
+    assert page.locator("#exports article").inner_text() == "Pressing enter does nothing."
+    assert "screenshot.png" in page.locator("#exports").inner_text()
+    assert page.evaluate("opened") == [{"url": local + "/app/"}]
+    page.locator("#back").click()
+    assert message.input_value() == "Unfinished draft" and canvas.is_visible()
+    page.reload()
+    assert page.locator("#remember").is_checked()
+    page.locator("#open").click()
+    assert "Search failed" in page.locator("#exports summary").inner_text()
+    assert "data:image" not in page.evaluate("JSON.stringify(localStorage)")
+    page.locator("#clear").click()
+    assert "No exports" in page.locator("#exports").inner_text()
+    page.locator("#studio").click()
+    assert page.evaluate("opened.at(-1).url") == local + "/app/#recent"
+    page.add_init_script("window.chrome.extension = {inIncognitoContext:true}")
+    page.reload()
+    assert page.locator("#remember").is_disabled()
     browser.close()
     print("Popup fallback, flattened masks, removal and offline exports OK")
     if "--installed" in sys.argv:

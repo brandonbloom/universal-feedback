@@ -7,6 +7,9 @@ final class DismissalTests: XCTestCase {
     func testSendFromDraft() async {
         let model = Composer()
         model.port = "50123"
+        model.titles = TitleSuggestions { _ in "Direct send" }
+        var submission: Manifest?
+        model.didSend = { submission = $0 }
         var closed = false
         await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
         XCTAssertFalse(closed)
@@ -14,6 +17,8 @@ final class DismissalTests: XCTestCase {
         model.draft.message = "A direct send"
         await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
         XCTAssertTrue(closed)
+        XCTAssertEqual(submission?.title, "Direct send")
+        XCTAssertEqual(submission?.titleSource, "generated")
         XCTAssertEqual(model.draft.message, "")
     }
 

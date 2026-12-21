@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import UFB
 
 @MainActor
@@ -20,7 +21,18 @@ final class Composer: ObservableObject {
     @Published var sent = false
     @Published var destination: URL?
 
+    var titles = TitleSuggestions()
+
+    func suggestTitle() async {
+        let message = draft.message
+        guard draft.title == nil, report == nil,
+              let title = await titles.suggestion(for: message),
+              !Task.isCancelled, draft.title == nil, report == nil, draft.message == message else { return }
+        draft.title = title
+    }
+
     func reset() {
+        titles.clear()
         draft = Draft()
         suggestion = nil
         edit()
@@ -76,6 +88,15 @@ final class Composer: ObservableObject {
         return true
     }
 
+    func saveDraft() async {
+        guard !busy else { return }
+        if let report { save(report); return }
+        busy = true
+        await suggestTitle()
+        busy = false
+        do { save(try draft.review()) } catch { status = error.localizedDescription }
+    }
+
     func save(_ report: Report) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Feedback-\(report.manifest.id).ufb"
@@ -93,7 +114,12 @@ final class Composer: ObservableObject {
 
     func sendDraft(transport: any Transport = LocalTransport(), dismiss: () -> Void) async {
         guard !busy, let url = LocalTransport.endpoint(port: port) else { return }
-        if report == nil { review() }
+        if report == nil {
+            busy = true
+            await suggestTitle()
+            busy = false
+            review()
+        }
         guard let report else { return }
         await sendReviewed(report, to: url, transport: transport, dismiss: dismiss)
     }
@@ -139,7 +165,7 @@ struct Editor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(model.report == nil ? "Compose feedback" : "Review feedback").font(.title2.bold())
+                Text(model.report == nil ? "Compose feedback" : "Delivery details").font(.title2.bold())
                 Spacer()
                 Button("New…") { discard = true }
                     .confirmationDialog("Discard this local draft?", isPresented: $discard) {
@@ -147,6 +173,7 @@ struct Editor: View {
                     } message: { Text("Saved bundles and submitted reports will remain.") }
             }
             if let report = model.report {
+                if let title = report.manifest.title { Text(verbatim: title).font(.headline) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(report.manifest.message ?? "No message")
@@ -164,6 +191,7 @@ struct Editor: View {
                     Button("Save Bundle…") { model.save(report) }
                 }
             } else {
+                FeedbackTitleField(title: $model.draft.title)
                 MessageEditor(model: model)
                     .accessibilityLabel("Feedback message")
                     .frame(minHeight: 100)
@@ -178,7 +206,8 @@ struct Editor: View {
                 HStack {
                     Button("Choose Files…") { model.choose() }
                     Spacer()
-                    Button("Review") { model.review() }
+                    Button("Save Bundle…") { Task { await model.saveDraft() } }
+                        .disabled(model.draft.title?.valid == false)
                 }
             }
             Divider()
@@ -196,7 +225,7 @@ struct Editor: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.sent || LocalTransport.endpoint(port: model.port) == nil)
+                .disabled(model.sent || model.draft.title?.valid == false || LocalTransport.endpoint(port: model.port) == nil)
             }
             if !model.status.isEmpty {
                 HStack {
@@ -207,6 +236,10 @@ struct Editor: View {
         }
         .padding(20).frame(minWidth: 480, minHeight: 480)
         .disabled(model.busy)
+        .task(id: model.draft.message) {
+            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            await model.suggestTitle()
+        }
     }
 
     private var attachments: some View {
@@ -222,7 +255,16 @@ struct Editor: View {
                     }
                 }
                 Text("\(file.artifact.mediaType) · \(file.bytes.count) bytes").font(.caption)
-                if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
+                if file.artifact.mediaType.hasPrefix("image/"),
+                   let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
+                   let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                       kCGImageSourceCreateThumbnailFromImageAlways: true,
+                       kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: 640
+                   ] as CFDictionary) {
+                    Image(thumbnail, scale: 2, label: Text(file.artifact.name))
+                        .resizable().scaledToFit().frame(maxHeight: 180)
+                } else if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
                     DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
                         Text(verbatim: text).font(.system(.caption, design: .monospaced))
                     }

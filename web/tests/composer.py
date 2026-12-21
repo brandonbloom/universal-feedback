@@ -39,6 +39,7 @@ with sync_playwright() as playwright:
         const {outline, jsonEvidence} = await import("./collect.js");
         window.sent = [];
         await present({
+          title: "canary timeout", titleSource: "generated",
           message: "canary failed", app: "Sample", client: {
             base: location.origin,
             async submit(manifest) { sent.push(manifest) },
@@ -52,7 +53,7 @@ with sync_playwright() as playwright:
           ]
         });
     }""")
-    page.locator("summary").click()
+    page.locator("#generated").wait_for()
     page.get_by_text("+ Outline").click()
     page.locator("input[type=file]").set_input_files(
         {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
@@ -76,6 +77,7 @@ with sync_playwright() as playwright:
             return yaml.safe_load(archive.read("feedback.yaml")), archive.testzip()
 
     original, bad = save()
+    assert original["title"] == "canary timeout" and original["titleSource"] == "generated"
     assert bad is None and original["app"] == "Sample"
     identifier.fill("canary")
     identifier.press("Enter")
@@ -96,6 +98,7 @@ with sync_playwright() as playwright:
     with ZipFile(event.value.path()) as archive:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
         assert manifest["id"] != original["id"] and "app" not in manifest
+        assert manifest["title"] == "[removed] timeout" and "titleSource" not in manifest
         assert manifest["message"] == "[removed] failed"
         assert len(manifest["artifacts"]) == 2
         for item in manifest["artifacts"]:

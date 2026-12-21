@@ -1,4 +1,6 @@
 /** @module archive */
+import { validateTitle } from "./client.js";
+
 // Stored ZIP32 writer for the bounded UFB profile. All member paths are derived from UUIDs.
 function record(size, values) {
   const view = new DataView(new ArrayBuffer(size));
@@ -73,6 +75,7 @@ export function parseManifest(text) {
  * Build a portable ZIP Blob from a reviewed draft without making a request.
  */
 export async function archive({ manifest, parts }) {
+  validateTitle(manifest);
   const utf8 = new TextEncoder(),
     bodies = [],
     index = [];

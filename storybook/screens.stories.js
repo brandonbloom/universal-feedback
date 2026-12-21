@@ -16,9 +16,9 @@ function screen(page, scheme, title) {
 }
 
 export const Composer = screen("composer.html", "light", "Web composer");
-export const ComposerReview = screen("composer.html?review", "light", "Review attachments");
+export const ComposerSuggestion = screen("composer.html?suggestion", "light", "Edit a generated title");
 export const Studio = screen("app/index.html", "light", "Bundle Studio");
-export const StudioReview = screen("app/index.html?review", "light", "Review a bundle");
+export const StudioDetails = screen("app/index.html?details", "light", "Draft with app details");
 export const Popup = screen("popup.html", "light", "Extension popup");
 export const PopupDark = screen("popup.html", "dark", "Dark extension popup");
 export const Capture = screen("popup.html?capture", "light", "Mask a screenshot");

@@ -131,3 +131,19 @@ test("interactive report retries the same selection without an archive", async (
   assert.deepEqual(ids, [receipt.id, receipt.id]);
   assert.match(await (await report.export()).text(), new RegExp(receipt.id));
 });
+
+test("title provenance survives only unchanged titles", async () => {
+  const { ReportBuilder } = await import("../client.js");
+  const fields = { message: "Example", title: "📷".repeat(120), titleSource: "generated" };
+  const builder = new ReportBuilder(fields);
+  const prepared = await builder.prepare();
+  assert.equal(prepared.titleSource, "generated");
+  builder.title = "Edited";
+  assert.equal((await builder.prepare()).titleSource, undefined);
+  assert.equal(prepared.title, fields.title);
+  assert.equal((await scrub(fields, "Example")).titleSource, "generated");
+  for (const title of ["", " ", "a\nb", "a\rb", "\ud800", fields.title + "x", undefined])
+    await assert.rejects(compose({ ...fields, title }));
+  await assert.rejects(compose({ ...fields, titleSource: "other" }));
+  await assert.rejects(compose({ title: "Title only" }));
+});
