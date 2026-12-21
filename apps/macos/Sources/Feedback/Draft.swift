@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 import UFB
 
@@ -36,6 +37,18 @@ struct Evidence: Identifiable, Sendable {
     let bytes: Data
     var id: UUID { artifact.id }
 
+    init(image: Data, name: String) throws {
+        guard let source = CGImageSourceCreateWithData(image as CFData, nil),
+              let identifier = CGImageSourceGetType(source),
+              let type = UTType(identifier as String), type == .png || type == .tiff,
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
+            throw Problem("Could not read the clipboard image.")
+        }
+        bytes = image
+        artifact = Artifact(name: name + (type == .png ? ".png" : ".tiff"),
+                            mediaType: type == .png ? "image/png" : "image/tiff", data: image)
+    }
+
     init(_ file: SelectedFile) throws {
         let handle = file.handle
         let size = file.size
@@ -54,9 +67,18 @@ struct Draft: Sendable {
     var app: String? { didSet { id = UUID() } }
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
 
+    private func capacity(for count: Int) throws -> Int {
+        guard files.count + count <= 16 else { throw Problem("Choose up to 16 files.") }
+        return (128 << 20) - files.reduce(0) { $0 + $1.bytes.count }
+    }
+
+    mutating func addImage(_ data: Data) throws {
+        guard try data.count <= capacity(for: 1) else { throw Problem("Choose files totaling at most 128 MiB.") }
+        try files.append(Evidence(image: data, name: "Screenshot-" + UUID().uuidString))
+    }
+
     func openFiles(_ urls: [URL]) throws -> [SelectedFile] {
-        guard files.count + urls.count <= 16 else { throw Problem("Choose up to 16 files.") }
-        var remaining = (128 << 20) - files.reduce(0) { $0 + $1.bytes.count }
+        var remaining = try capacity(for: urls.count)
         return try urls.map { url in
             let file = try SelectedFile(url: url, remaining: remaining)
             remaining -= file.size
