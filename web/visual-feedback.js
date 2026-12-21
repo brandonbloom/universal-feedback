@@ -1,3 +1,19 @@
+// Keep targets out of serializable annotation data. Read text only on request.
+const targets = new WeakMap();
+const privateTarget = "input,textarea,select,iframe,[data-ufb-private],[contenteditable],[role=textbox]";
+
+function originalReader(page) {
+  const element = targets.get(page);
+  if (!(element instanceof HTMLElement) || element.childElementCount) return;
+  return () => {
+    if (!element.isConnected || element.childElementCount ||
+        element.closest(privateTarget + ",[hidden],[aria-hidden=true]") ||
+        !element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) return;
+    const text = element.innerText.trim();
+    if (text && text.length <= 512 && !/[\r\n]/.test(text)) return text;
+  };
+}
+
 /** Edit local page comments. Only comment and page belong in an annotation file. */
 export async function editAnnotations(previous = [], { design = false } = {}) {
   const plugin = design ? await import("./design-feedback.js") : null;
@@ -32,6 +48,10 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
       textarea,#replacement { width:100%; margin:5px 0; resize:vertical }
       input[type=color],input[type=number] { display:block; width:84px; height:36px }
       fieldset { margin:6px 0; border:1px solid #cccfcf; border-radius:8px; min-width:0 }
+      #changes { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 10px }
+      del,ins { padding:0 2px }
+      del { background:#f9dfdc }
+      ins { background:#d4eedb }
       #list { max-height:22vh; overflow:auto }
       #list button { width:100%; text-align:left; margin-top:4px; overflow-wrap:anywhere; white-space:pre-wrap }
       #error { color:#9b2432 }
@@ -41,6 +61,8 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
         aside { background:#162335; color-scheme:dark }
         button,input,textarea { background:#213145; border-color:#475566 }
         small { color:#bcc5cf }
+        del { background:#692f35 }
+        ins { background:#20503e }
         #done,#save { background:#f3f1eb; color:#162335 }
         #error { color:#ffb6b6 }
         :focus-visible { outline-color:#f3f1eb }
@@ -54,7 +76,7 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
         <div id="review">
           <small id="help">Click an element or drag a region. Use arrow keys and Enter to place a pin.</small>
           <div id="list" role="group" aria-label="Review comments"></div>
-          <small>Includes the position and element path. No page text, URL or screenshot is copied.</small>
+          <small>Includes the position and element path. Page text is included only when you choose to track changes.</small>
           <div class="row"><button id="cancel">Cancel</button><button id="done">Done</button></div>
         </div>
         <form hidden>
@@ -123,7 +145,7 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
     $("#remove").onclick = () => { entries.splice(index, 1); review(); };
     layer.replaceChildren();
     if (local.rect) outline(local.rect);
-    const preview = plugin && local.rect && plugin.designPreview($("#design"), layer, local.rect, local.proposal);
+    const preview = plugin && local.rect && plugin.designPreview($("#design"), layer, local.rect, local.proposal, originalReader(entry.page));
     form.onsubmit = event => {
       event.preventDefault();
       const note = $("#note").value.trim();
@@ -133,7 +155,11 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
         $("#error").textContent = "Add a comment or suggestion. Keep the entire entry within 4,096 characters.";
         return;
       }
-      entries[index] = { page: entry.page, comment, local: { ...local, note, proposal } };
+      const page = { ...entry.page };
+      if (local.proposal?.original) delete page.quote;
+      if (proposal?.original) page.quote = proposal.original;
+      if (targets.has(entry.page)) targets.set(page, targets.get(entry.page));
+      entries[index] = { page, comment, local: { ...local, note, proposal } };
       review();
     };
     $("#note").focus();
@@ -146,7 +172,7 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
   }
   function target(point) {
     const element = document.elementsFromPoint(point.x, point.y).find(el => el !== host);
-    if (!element || element.closest("input,textarea,select,iframe,[data-ufb-private],[contenteditable],[role=textbox]")) return;
+    if (!element || element.closest(privateTarget)) return;
     return element;
   }
   function select(a, b) {
@@ -169,7 +195,8 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
         return;
       }
       local.rect = element.getBoundingClientRect().toJSON();
-      // No class names, IDs, page text or arbitrary attributes enter the report.
+      if (plugin) targets.set(page, element);
+      // The generated selector contains only numeric positions.
       const path = [];
       for (let el = element; el.parentElement && path.length < 100; el = el.parentElement)
         path.unshift(":nth-child(" + (Array.prototype.indexOf.call(el.parentElement.children, el) + 1) + ")");

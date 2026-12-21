@@ -1,4 +1,4 @@
-import { bindFileDrop, mountDraftFields } from "./draft-fields.js";
+import { bindFileDrop, bindImagePaste, mountDraftFields } from "./draft-fields.js";
 import { recipientNotices } from "./send-checks.js";
 import { Client, feedbackReference, nextFeedbackNumber, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
@@ -10,6 +10,7 @@ export function openComposer({
   reportingApp,
   reportingAppVersion,
   separateReportingApp = false,
+  standalone = separateReportingApp,
   delivery,
   extensionBridge,
   visualFeedback = false,
@@ -54,10 +55,9 @@ export function openComposer({
   header,footer,.end{justify-content:space-between}
   .line{margin-top:12px}
   header{margin-bottom:14px}
-  #where{margin:0 0 18px;padding:12px 14px;background:var(--soft);border-radius:12px;font-size:14px}
-  #where strong,#where bdi{display:block}
-  #where bdi{color:var(--muted);font-size:13px;unicode-bidi:isolate}
-  #where strong bdi{display:inline;color:inherit;font-size:inherit}
+  #where,#notice{margin:0 0 14px;font-size:14px}
+  #where bdi{unicode-bidi:isolate}
+  #notice{border-left:3px solid currentColor;padding-left:10px}
   small{display:block;margin-top:6px;color:var(--muted);font-size:13px}
   fieldset{margin:0;border:none;padding:0;min-width:0}
   input,textarea{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;accent-color:var(--brand)}
@@ -78,10 +78,22 @@ export function openComposer({
   #privacy summary{font-size:14px;padding:7px 0;color:var(--muted)}
   #privacy .line{margin-top:4px}
   #identifier{flex:1 1 155px}
-  img,video{display:block;max-width:100%;max-height:190px;border-radius:10px}
+  img,video{display:block;max-width:100%;max-height:min(42dvh,360px);border-radius:10px}
   pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px}
   footer{margin-top:16px;border-top:1px solid var(--edge);padding-top:14px}
-  #export{margin-right:auto}
+  footer{justify-content:flex-end}
+  #split{display:flex;position:relative}
+  #split>.send{border-radius:9px 0 0 9px}
+  #split>#more{min-width:44px;padding:0;border-radius:0 9px 9px 0;border-left:1px solid var(--on-brand)}
+  #actions{position:absolute;bottom:calc(100% + 5px);right:0;min-width:160px;padding:4px;
+    background:var(--paper);border:1px solid var(--edge);border-radius:12px;box-shadow:0 4px 16px #16233526}
+  #actions button{width:100%;color:var(--ink);background:transparent}
+  #actions button:hover{background:var(--tint)}
+  .thumbnail{cursor:zoom-in;padding:0;background:transparent;justify-self:start;min-width:0}
+  .lightbox{width:96vw;max-height:96dvh}
+  .lightbox div{overflow:auto;max-height:74dvh}
+  .lightbox img{max-width:none;max-height:none}
+  .lightbox video{width:100%;max-height:74dvh}
   output{display:block;color:var(--ink);font-size:14px}
   output:not(:empty){margin-top:12px}
   .sent{width:min(320px,94vw);text-align:center;padding:22px 16px 16px}
@@ -109,7 +121,7 @@ export function openComposer({
     <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
   <header><h2>Send feedback</h2><button class="plain" id="close">Cancel</button></header>
-  <div id="where"></div><form><fieldset>
+  <form><fieldset>
   <div id="draft-fields"></div>
   <section id="annotations" aria-label="Page annotations" hidden>
     <small>annotations.json · Check comments and page locations for private details. No automatic redaction.</small>
@@ -132,9 +144,14 @@ export function openComposer({
   <button type="button" id="scrub">Preview scrub</button></div>
   <small>Preview whole, case-sensitive matches in the subject, note, filenames and text files. Applying clears page and reporting details and file sources. Text and JSON only, up to 4 MiB each.</small>
   </details></fieldset>
-  <footer><button type="button" id="export" class="plain">Save bundle</button>
+  <footer><div id="split">
   <button class="send" id="send">Send</button>
-  <button type="button" id="retry" class="send" hidden>Retry delivery</button></footer></form>
+  <button type="button" id="retry" class="send" hidden>Retry delivery</button>
+  <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+  <div id="actions" hidden><button type="button" id="export">Save bundle</button></div>
+  </div></footer></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
   <p>Applying drops page and reporting details and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
@@ -159,6 +176,8 @@ export function openComposer({
     status.textContent = chosen.length === 1 ? "File attached." : chosen.length + " files attached.";
   }
   mountDraftFields($("#draft-fields"), { embed: true, onFiles: attach });
+  bindImagePaste($("#message"), () => dialog.open && !$("form").hidden &&
+    root.querySelectorAll("dialog[open]").length === 1, attach);
   bindFileDrop(root, {
     highlight: dialog,
     enabled: event => dialog.open && dialog.contains(event.target) && !outside(event) &&
@@ -217,33 +236,49 @@ export function openComposer({
   };
   const retry = $("#retry");
   $("textarea").value = message;
-  const where = $("#where");
+  const more = $("#more"), actions = $("#actions");
+  function showActions(open) {
+    actions.hidden = !open;
+    more.setAttribute("aria-expanded", String(open));
+    if (open) $("#export").focus();
+  }
+  more.onclick = () => showActions(actions.hidden);
+  dialog.addEventListener("focusin", e => {
+    if (!$("#split").contains(e.target)) showActions(false);
+  });
+  dialog.addEventListener("pointerdown", e => {
+    if (!$("#split").contains(e.target)) showActions(false);
+  });
   if (exportOnly) {
+    $("footer").append($("#export"));
+    $("#split").hidden = true;
     $("h2").textContent = "Create feedback";
     dialog.setAttribute("aria-label", "Create feedback");
     $("#send").hidden = true;
     $("#export").className = "send";
-    where.textContent = "Save a bundle to your device. Nothing is sent.";
   } else {
     const endpoint = new URL(delivery?.url || client.base, location.origin);
-    const recipient = document.createElement("strong");
-    recipient.append("Send to ");
-    const labels = [delivery?.organization, delivery?.name].filter(Boolean);
-    for (const [i, label] of labels.entries()) {
-      if (i) recipient.append(" · ");
-      const name = document.createElement("bdi");
-      name.textContent = label;
-      recipient.append(name);
+    const form = $("form");
+    if (standalone) {
+      const row = document.createElement("div");
+      row.id = "where";
+      row.append("To: ");
+      for (const label of [delivery?.organization, delivery?.name].filter(Boolean)) {
+        const name = document.createElement("bdi");
+        name.textContent = label;
+        row.append(name, " · ");
+      }
+      const address = document.createElement("bdi");
+      address.dir = "ltr";
+      address.textContent = endpoint.origin + (endpoint.pathname === "/" ? "" : endpoint.pathname);
+      row.append(address);
+      form.insertBefore(row, $("fieldset"));
     }
-    const address = document.createElement("bdi");
-    address.dir = "ltr";
-    address.textContent = endpoint.origin + (endpoint.pathname === "/" ? "" : endpoint.pathname);
-    where.append(recipient);
-    (labels.length ? where : recipient).append(address);
     if (delivery?.notice) {
-      const notice = document.createElement("small");
+      const notice = document.createElement("p");
+      notice.id = "notice";
       notice.textContent = delivery.notice;
-      where.append(notice);
+      form.insertBefore(notice, $("fieldset"));
     }
   }
   function clear() {
@@ -322,6 +357,20 @@ export function openComposer({
     }
   };
 
+  function preview(el, name) {
+    const viewer = document.createElement("dialog");
+    viewer.className = "lightbox";
+    viewer.setAttribute("aria-label", name);
+    viewer.innerHTML = '<header><strong></strong><button type="button">Close preview</button></header><div tabindex="0"></div>';
+    viewer.querySelector("strong").textContent = name;
+    viewer.querySelector("button").onclick = () => viewer.close();
+    viewer.onclose = () => viewer.remove();
+    if (el.tagName === "VIDEO") el.pause();
+    viewer.querySelector("div").append(el.cloneNode());
+    root.append(viewer);
+    viewer.showModal();
+  }
+
   function render() {
     syncPrivacy();
     prepared = undefined;
@@ -397,7 +446,18 @@ export function openComposer({
         el.alt = "Attachment preview";
         el.src = URL.createObjectURL(file);
         previews.add(el.src);
-        items.append(el);
+        const open = document.createElement("button");
+        open.type = "button";
+        open.setAttribute("aria-label", "Enlarge " + file.name);
+        open.onclick = () => preview(el, file.name);
+        if (el.tagName === "IMG") {
+          open.className = "thumbnail";
+          open.append(el);
+          items.append(open);
+        } else {
+          open.textContent = "Enlarge video";
+          items.append(el, open);
+        }
       } else if (isText(file.type)) {
         const pre = document.createElement("pre");
         file
@@ -547,7 +607,8 @@ export function openComposer({
   function lockDraft() {
     $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
     $("#send").disabled = $("fieldset").disabled;
-    $("#export").disabled = busy || Boolean(proposal);
+    more.disabled = $("#export").disabled = busy || Boolean(proposal);
+    if (busy) showActions(false);
   }
   function ready() {
     if (busy || proposal) return false;
@@ -631,6 +692,7 @@ export function openComposer({
       root, selection && included === undefined ? ["Selected text"] : [], sendChecks, [], notices);
   };
   $("#export").onclick = async () => {
+    showActions(false);
     if (!ready()) return;
     busy = true;
     lockDraft();
@@ -747,7 +809,7 @@ export function openComposer({
     }
     generation++;
     clear();
-    $("form").hidden = $("#where").hidden = retry.hidden = true;
+    $("form").hidden = retry.hidden = true;
 
     if (dialog.open) confirmDelivery(receipt, frozen);
     onSent?.(receipt);
@@ -783,6 +845,11 @@ export function openComposer({
   }
   dialog.oncancel = (event) => {
     event.preventDefault();
+    if (!actions.hidden) {
+      showActions(false);
+      more.focus();
+      return;
+    }
     dismiss();
   };
   $("#close").onclick = dismiss;

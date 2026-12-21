@@ -612,6 +612,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
       el.remove();
       return true;
     }""")
+    assert page.locator("textarea").evaluate("""el => {
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File(["example"], "paste.png", {type:"image/png"}));
+        return !el.dispatchEvent(new ClipboardEvent("paste", {
+            clipboardData, bubbles:true, cancelable:true,
+        }));
+    }""")
+    page.get_by_role("button", name="Remove paste.png").click()
     # Drop and picker share file review, routing and the same prepared report.
     page.locator("#exclude-all").click()
     page.evaluate("""() => {

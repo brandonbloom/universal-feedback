@@ -1,5 +1,5 @@
 import { emailDraft } from "../web/mail.js";
-import { bindFileDrop, mountDraftFields, showSuccessfulSend } from "../web/draft-fields.js";
+import { bindFileDrop, bindImagePaste, mountDraftFields, showSuccessfulSend } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
 import { version } from "../web/routes.js";
@@ -533,6 +533,7 @@ $("bundle").onchange = (event) => {
   event.target.value = "";
   if (bundle) run(() => load(bundle));
 };
+bindImagePaste($("message"), () => !busy && !$("modal").open, attach);
 bindFileDrop(document, {
   highlight: $("message-box"),
   enabled: () => !busy && !$("modal").open,

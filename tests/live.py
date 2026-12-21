@@ -26,6 +26,12 @@ from ufb.client import Client
 from ufb.model import MANIFEST_SCHEMA, VERSION
 
 
+def save_bundle(page):
+    if page.locator("#more").is_visible():
+        page.locator("#more").click()
+    page.locator("#export").click()
+
+
 async def agent(base):
     args = StdioServerParameters(
         command="bin/ufb", args=["mcp", "-receiver", base]
@@ -114,12 +120,12 @@ def docs_feedback(browser):
     assert page.get_by_role("checkbox", name="Include reporting app").count() == 0
     context = page.locator("#page-details").inner_text()
     assert "Report builder" in context and "UFB Docs 0.1.0" in context
-    assert collector in page.locator("#where").inner_text()
+    assert page.locator("#where, #notice").count() == 0
     assert not posts
     page.get_by_role("button", name="Send", exact=True).click()
     page.get_by_text("Delivery was not confirmed", exact=False).wait_for()
     with page.expect_download() as export:
-        page.get_by_role("button", name="Save bundle").click()
+        save_bundle(page)
     with ZipFile(export.value.path()) as archive:
         saved = yaml.safe_load(archive.read("feedback.yaml"))
         assert len(saved["artifacts"]) == 2
@@ -167,7 +173,7 @@ def docs_feedback(browser):
         page.get_by_role("button", name="Remove screenshot.png").wait_for()
         assert page.evaluate("shares") == 1
         with page.expect_download() as export:
-            page.get_by_role("button", name="Save bundle").click()
+            save_bundle(page)
         with ZipFile(export.value.path()) as archive:
             screenshot, = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
             assert screenshot["profile"] == "screenshot"
@@ -189,7 +195,7 @@ def docs_feedback(browser):
     assert "Suggested heading" in page.locator("#annotations li").inner_text()
     assert heading.inner_text() == "Introduction"
     with page.expect_download() as export:
-        page.get_by_role("button", name="Save bundle").click()
+        save_bundle(page)
     with ZipFile(export.value.path()) as archive:
         item, = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
         assert item["profile"] == "annotations"
@@ -219,7 +225,7 @@ def docs_feedback(browser):
     page.get_by_label("Message", exact=True).fill("Local only")
     details.uncheck()
     with page.expect_download() as export:
-        page.get_by_role("button", name="Save bundle").click()
+        save_bundle(page)
     with ZipFile(export.value.path()) as archive:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
         assert manifest["$schema"] == MANIFEST_SCHEMA and "ufb" not in manifest
@@ -319,7 +325,7 @@ def web(base, tmp):
         if os.getenv("UFB_SCREENSHOTS"):
             page.screenshot(path="/tmp/ufb-composer.png")
         with page.expect_download() as event:
-            page.get_by_role("button", name="Save bundle").click()
+            save_bundle(page)
         path = tmp / "web.ufb"
         event.value.save_as(path)
         m, parts = unpack(path)

@@ -28,9 +28,9 @@ feedbackButton.onclick = () => present({
 
 Set `app` and `component` to identify what the report concerns. Set `reportingApp` and `reportingAppVersion` together to identify the software preparing the report. **Include page details** shows these values together, such as “Reader 1.2.0 / Player”. The composer uses the values you supply and does not automatically add the page URL or title.
 
-A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This option only changes how the choices appear.
+A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This also shows a **To:** line with the destination. Use `standalone: true` to show that line independently of the page details controls.
 
-The composer shows the destination, subject, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
+The embedded composer shows the subject, note, context and attachments. Use `delivery.notice` for a privacy warning such as “This creates a public issue.” Send checks still flag potentially sensitive information for other origins. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
 
 ## Match your site
 
@@ -107,7 +107,7 @@ For a custom UI, import `evaluateSendChecks` from `./web/discovery.js`. After an
 
 ## Build a custom draft
 
-Display the destination and editable fields together. Prepare the report when the user chooses Send. Retain that prepared report for retry. Disable editing while sending to keep the visible draft in sync.
+Show a **To:** line in standalone tools. Keep public visibility and privacy warnings visible in either mode. Prepare the report when the user chooses Send. Retain that prepared report for retry. Disable editing while sending to keep the visible draft in sync.
 
 ```javascript
 import { Client, ReportBuilder } from "./web/client.js";
@@ -165,7 +165,9 @@ Choose **Attach** or drop one or more files onto the open draft. Check the previ
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission.
+Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
+
+Open **More actions** beside **Send** and choose **Save bundle** to download a ZIP without contacting the receiver. In export-only mode, **Save bundle** is the primary button. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission.
 
 The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#1** to review your sent message and attachment names and copy the short or full reference. Choose **Done** to close it. When the destination supplies no reference, **Your copy** shows the report ID. The destination may not retain this ID.
 

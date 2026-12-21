@@ -12,6 +12,12 @@ from playwright.sync_api import expect, sync_playwright
 web = Path(__file__).resolve().parents[1]
 
 
+def save_bundle(page):
+    if page.locator("#more").is_visible():
+        page.locator("#more").click()
+    page.locator("#export").click()
+
+
 def serve(route):
     path = route.request.url.removeprefix("https://sample.invalid/")
     if not path:
@@ -39,7 +45,53 @@ with sync_playwright() as playwright:
         const {present} = await import("./embed.js");
         await present({exportOnly: true});
     }""")
+    # The embedded form handles only images pasted into its own editable message.
+    page.evaluate("""() => {
+      window.pasteImage = (target, type = "image/png") => {
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File(["example"], "paste.png", {type}));
+        return !target.dispatchEvent(new ClipboardEvent("paste", {
+          clipboardData, bubbles:true, cancelable:true, composed:true,
+        }));
+      };
+    }""")
+    assert not page.evaluate("pasteImage(document.querySelector('textarea'))")
+    assert not page.locator("#message").evaluate('el => pasteImage(el, "text/plain")')
+    assert page.locator("#message").evaluate("el => pasteImage(el)")
+    page.get_by_role("button", name="Enlarge paste.png").click()
+    expect(page.get_by_role("dialog", name="paste.png")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Remove paste.png").click()
+    page.evaluate("""() => {
+      navigator.mediaDevices.getDisplayMedia = async options => {
+        if (options.audio !== false) throw Error("Unexpected audio");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 80;
+        const ctx = canvas.getContext("2d");
+        const stream = canvas.captureStream(10);
+        window.track = stream.getVideoTracks()[0];
+        window.framesReady = new Promise(resolve => {
+          let count = 0;
+          const timer = setInterval(() => {
+            if (track.readyState === "ended") clearInterval(timer);
+            ctx.fillRect(0, 0, ++count, 5);
+            if (count === 5) resolve();
+          }, 60);
+        });
+        return stream;
+      };
+    }""")
+    page.locator("#record").click()
+    page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
+    expect(page.locator("#items video")).to_have_count(0)
+    page.locator("#record").click()
+    page.evaluate("framesReady")
+    page.get_by_text("Stop recording").click()
+    expect(page.locator("#items video")).to_have_js_property("videoWidth", 80)
+    assert page.evaluate("track.readyState") == "ended"
+    page.locator("#items button").first.click()
     composer = page.get_by_role("dialog", name="Create feedback")
+    expect(page.locator("#where, #notice, #more:visible")).to_have_count(0)
     box = composer.bounding_box()
     page.mouse.click(box["x"] + 5, box["y"] + 24)
     expect(composer).to_be_visible()
@@ -82,7 +134,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#items pre")).to_have_text(["one.txt", "two.txt"])
     expect(page.locator("#message")).to_have_value("")
     with page.expect_download() as exported:
-        page.locator("#export").click()
+        save_bundle(page)
     with ZipFile(exported.value.path()) as archive:
         artifacts = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
         assert [archive.read("artifacts/" + f["id"]) for f in artifacts] == [b"one.txt", b"two.txt"]
@@ -145,9 +197,15 @@ with sync_playwright() as playwright:
         {"name": "canary.txt", "mimeType": "text/plain", "buffer": b"." * 5000 + b" canary"}
     )
 
+    page.locator("#more").click()
+    expect(page.locator("#export")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#more")).to_be_focused()
+    expect(page.locator("#actions")).to_be_hidden()
+
     def save():
         with page.expect_download() as download:
-            page.get_by_role("button", name="Save bundle").click()
+            save_bundle(page)
         with ZipFile(download.value.path()) as archive:
             return yaml.safe_load(archive.read("feedback.yaml")), archive.testzip()
 
@@ -173,14 +231,14 @@ with sync_playwright() as playwright:
     page.get_by_text("Keep original").click()
     assert save()[0] == original
     identifier.fill("canary")
-    page.get_by_role("button", name="Save bundle").click()
+    save_bundle(page)
     page.get_by_text("Preview the scrub or clear", exact=False).wait_for()
     page.get_by_text("+ Slow").click()
     page.get_by_text("Preview scrub").click()
     page.get_by_text("Apply changes").click()
     page.evaluate("finish()")
     with page.expect_download() as event:
-        page.get_by_role("button", name="Save bundle").click()
+        save_bundle(page)
     with ZipFile(event.value.path()) as archive:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
         assert manifest["id"] != original["id"] and details_keys.isdisjoint(manifest)
@@ -226,7 +284,7 @@ with sync_playwright() as playwright:
           delivery: {
             url: "https://example.invalid/ufb/form",
             organization: "Company <b>display only</b>", name: "Support",
-            notice: "Draft-only notice",
+            notice: "Public <b>issue</b>",
             async send(report) {
               if (report.app || report.component || report.reportingApp || report.reportingAppVersion)
                 throw Error("Page details leaked");
@@ -240,14 +298,13 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator("output")).to_have_text("Delivery failed")
     expect(context).to_be_disabled()
-    drop(page.locator("#where"), ["locked.txt"])
+    drop(page.locator("#notice"), ["locked.txt"])
     expect(page.locator("#items pre")).to_have_count(0)
     page.mouse.click(1, 1)
     discard.get_by_text("Keep draft open").click()
-    expect(page.locator("#where")).to_contain_text("Company <b>display only</b> · Support")
-    expect(page.locator("#where b")).to_have_count(0)
-    expect(page.locator("#where")).to_contain_text("https://example.invalid/ufb/form")
-    expect(page.locator("#where")).to_contain_text("Draft-only notice")
+    expect(page.locator("#where")).to_have_count(0)
+    expect(page.locator("#notice")).to_have_text("Public <b>issue</b>")
+    expect(page.locator("#notice b")).to_have_count(0)
     page.get_by_role("button", name="Retry delivery").click()
     expect(success.get_by_role("heading")).to_have_text("Feedback #2 sent")
     details.click()
@@ -301,7 +358,7 @@ with sync_playwright() as playwright:
     warn.get_by_text("Cancel", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.get_by_label("Message", exact=True)).to_be_enabled()
-    page.locator("#export").click()
+    save_bundle(page)
     expect(warn).to_contain_text("App · <b>Add evidence?</b>")
     warn.get_by_text("Cancel", exact=True).click()
     page.get_by_role("button", name="Send", exact=True).click()
@@ -338,7 +395,7 @@ with sync_playwright() as playwright:
     }""")
     expect(page.locator("#suggestions pre")).to_have_text("<secret> 🪐")
     with page.expect_download() as download:
-        page.locator("#export").click()
+        save_bundle(page)
         expect(warn).to_contain_text("Selected text")
         warn.get_by_text("Continue", exact=True).click()
     with ZipFile(download.value.path()) as archive:
@@ -350,7 +407,7 @@ with sync_playwright() as playwright:
     assert not save()[0]["artifacts"]
     page.locator("#include").click()
     with page.expect_download() as download:
-        page.locator("#export").click()
+        save_bundle(page)
     assert download.value.suggested_filename == "typed-subject.ufb"
     with ZipFile(download.value.path()) as archive:
         sent = yaml.safe_load(archive.read("feedback.yaml"))
@@ -388,6 +445,7 @@ with sync_playwright() as playwright:
         });
         dialog.addEventListener("close", () => closes++, {once: true});
     }""")
+    expect(page.locator("#where")).to_have_text("To: https://sample.invalid")
     expect(privacy).to_be_hidden()
     expect(page.locator("#reporting-app")).to_have_text("Reporter 1.2.0")
     expect(page.locator("#app-details")).to_have_text("List / Search")

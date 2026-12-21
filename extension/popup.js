@@ -1,5 +1,5 @@
 import { emailDraft } from "./web/mail.js";
-import { bindFileDrop, showSuccessfulSend } from "./web/draft-fields.js";
+import { bindFileDrop, bindImagePaste, showSuccessfulSend } from "./web/draft-fields.js";
 import { version, chunkBytes } from "./web/routes.js";
 import { Client, confirmEvidence } from "./web/client.js";
 import { recipientNotices } from "./web/send-checks.js";
@@ -291,6 +291,7 @@ filePicker.onchange = () => {
   filePicker.value = "";
   addFiles(chosen);
 };
+bindImagePaste(message, canAttach, addFiles);
 bindFileDrop(document, {
   enabled: canAttach,
   highlight: $(".editor"),

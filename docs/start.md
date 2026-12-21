@@ -13,13 +13,13 @@ You can also ask your agent to draft a note from your conversation. With the [MC
 
 ## Give feedback on these docs
 
-Choose **Feedback** in the header or the floating speech bubble as you scroll. Write a note and check the site, page name and reporting app version shown beside **Include page details**. Uncheck it to omit all of those details. **Save bundle** downloads a copy without contacting a collector.
+Choose **Feedback** in the header or the floating speech bubble as you scroll. Write a note and check the site, page name and reporting app version shown beside **Include page details**. Uncheck it to omit all of those details. Choose **More actions** beside **Send**, then **Save bundle** to download a copy without contacting a collector.
 
-Choose **Annotate page** to comment on an element or drag a box around an area. Try a different heading, color or spacing and preview the result. Choose **Done** to return to your draft. You can edit or remove comments before you send. [Page annotations](annotations.html#page-annotations) work without a screenshot.
+Choose **Annotate page** to comment on an element or drag a box around an area. Select a short heading and choose [Track changes](annotations.html#copy-edits) to suggest a rewrite. You can also preview a color or spacing change. Choose **Done** to return to your draft. You can edit or remove comments before you send. [Page annotations](annotations.html#page-annotations) work without a screenshot.
 
 To point out a passage, select it before opening **Feedback**. Check the suggested text and choose **Include** to attach it as `selection.txt` or **Exclude** to leave it out. You can change your mind while editing. If you leave it undecided or mention an attachment you forgot to add, **Send checks** opens before sending or saving a bundle. Choose **Cancel** to edit or **Continue** to proceed without the missing items.
 
-Drop one or more files onto the draft or choose **Attach**. Check the file list and remove anything you want to leave out. Choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.
+Paste an image into the message, drop files onto the draft or choose **Attach**. Check the file list and remove anything you want to leave out. Choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.
 
 **Send** on the hosted docs and local docs on port 8787 targets the optional UFB collector on this device at `127.0.0.1:57704`. The browser may ask for local network access. Only allow it if you trust the site and run that collector. The form accepts up to 8 MiB in total and sends files as ordinary attachments. If the collector is unavailable, access is denied or you want to keep the original attachment details, choose **Save bundle**. The site cannot read your collector’s history.
 

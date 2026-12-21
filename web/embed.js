@@ -13,12 +13,13 @@ export { selectedPageText };
  * @param {string} [options.component] Reviewable component name.
  * @param {string} [options.reportingApp] Name of the tool creating the report.
  * @param {string} [options.reportingAppVersion] Version of that tool.
+ * @param {boolean} [options.standalone] Show a To line in a standalone tool. Defaults to separateReportingApp.
  * @param {boolean} [options.separateReportingApp] Offer separate product and reporting tool controls for standalone feedback.
  * @param {object} [options.delivery] Custom delivery for an explicit Send action.
- * @param {string} options.delivery.url Destination displayed in the draft.
+ * @param {string} options.delivery.url Destination used for send checks.
  * @param {string} [options.delivery.organization] Display-only organization label alongside the endpoint.
  * @param {string} [options.delivery.name] Display-only destination name alongside the endpoint.
- * @param {string} [options.delivery.notice] Additional destination information.
+ * @param {string} [options.delivery.notice] Public visibility or privacy warning shown in the draft in either mode.
  * @param {Function} options.delivery.send Receives the prepared report and returns a promise.
  * @param {Function} [options.extensionBridge] Optional async lookup for an extension that shares screenshots with the embedded composer.
  * @param {boolean|object} [options.visualFeedback] Enable optional page annotations. Use {design: true} to allow design suggestions.

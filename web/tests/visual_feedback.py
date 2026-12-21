@@ -107,5 +107,46 @@ with sync_playwright() as playwright:
     expect(overlay).to_have_count(0)
     assert page.evaluate("window.result") is None
     assert page.evaluate("window.previous.length") == 1
+    page.evaluate("window.previous = []")
+    start(True)
+    page.mouse.click(80, 40)
+    track = overlay.locator("#track")
+    track.click()
+    expect(overlay.locator("#replacement")).to_have_value("Private text")
+    overlay.locator("#replacement").fill("Better text")
+    expect(overlay.locator("#changes del")).to_have_text("Private")
+    expect(overlay.locator("#changes ins")).to_have_text("Better")
+    expect(page.locator("#private-id")).to_have_text("Private text")
+    overlay.locator("#save").click()
+    entries = finish()
+    assert entries[0]["page"]["quote"] == "Private text"
+    assert entries[0]["comment"] == "Suggested text: {~~Private text~>Better text~~}"
+
+    start(True)
+    overlay.locator(".pin").first.click()
+    overlay.locator("#note").fill("Clarify")
+    overlay.locator("#replacement").fill("<b>~></b>")
+    expect(overlay.locator("#changes b")).to_have_count(0)
+    overlay.locator("#save").click()
+    entries = finish()
+    assert entries[0]["comment"] == "Clarify\nOriginal text: Private text\nSuggested text: <b>~></b>"
+
+    start(True)
+    overlay.locator(".pin").first.click()
+    overlay.locator("#reset-design").click()
+    expect(overlay.locator("#changes")).to_be_hidden()
+    overlay.locator("#save").click()
+    entries = finish()
+    assert entries[0]["comment"] == "Clarify"
+    assert "Private text" not in str(entries) and "quote" not in entries[0]["page"]
+
+    start(True)
+    page.mouse.click(80, 40)
+    page.locator("#private-id").evaluate("el => el.setAttribute('data-ufb-private', '')")
+    track.click()
+    expect(overlay.locator("#replacement")).to_have_value("")
+    expect(overlay.locator("#copy-status")).to_contain_text("visible")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
     assert not errors, errors
     browser.close()
