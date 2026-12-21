@@ -63,4 +63,4 @@ The live suite starts separate disposable Go and Python receivers on loopback. I
 
 ## Before release
 
-Review licensing, security, identity, size limits, version negotiation and the assumptions listed in docs/review.md. No credentials, package registry account, vendor service or GitHub remote are needed for local use.
+Follow the [release checklist](docs/review.md#release-checklist), including removal of the documentation site’s local collector settings. Review licensing, security, identity, size limits and version negotiation. No credentials, package registry account, vendor service or GitHub remote are needed for local use.

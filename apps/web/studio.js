@@ -97,7 +97,7 @@ function checkSelection() {
 
 async function sendForm() {
   const body = new FormData();
-  for (const key of [...fields, "titleSource"]) {
+  for (const key of [...fields, "titleSource", "reportingApp", "reportingAppVersion"]) {
     if (draft.manifest[key]) body.append(key, draft.manifest[key]);
   }
   for (const { file } of files) body.append("file", file);
@@ -126,6 +126,7 @@ let files = [],
   busy = false;
 let database,
   saved,
+  revealed = false,
   revision = 0,
   activeId,
   pendingNote;
@@ -137,11 +138,12 @@ function values() {
 
 function write(state) {
   const ticket = ++revision;
+  $("save-draft").disabled = true;
   $("storage").textContent = state ? "Saving…" : "Removing saved data…";
   const failed = () => {
-    if (ticket === revision)
-      $("storage").textContent =
-        "Storage failed. Older data may remain. Download a copy.";
+    if (ticket !== revision) return;
+    $("save-draft").disabled = false;
+    $("storage").textContent = "Storage failed. Older data may remain. Download a copy.";
   };
   try {
     const tx = database.transaction("local", "readwrite");
@@ -151,26 +153,35 @@ function write(state) {
     tx.onabort = failed;
     tx.oncomplete = () => {
       if (ticket !== revision) return;
-      $("storage").textContent = state
-        ? "Saved in this browser"
-        : "Temporary · lost on reload";
-      if (!state) {
-        saved = undefined;
-        $("recover").hidden = $("restore-recent").hidden = true;
-        $("remember").disabled = false;
-      }
+      $("save-draft").disabled = false;
+      $("storage").textContent = state?.manual
+        ? "Draft saved once · further edits are temporary"
+        : state ? "Saved in this browser" : "Temporary · lost on reload";
+      saved = state?.manual ? state : undefined;
+      $("restore").textContent = "Restore";
+      revealed = !!saved;
+      $("recover").hidden = !saved;
+      $("remember").disabled = false;
+      if ($("modal").open && !$("history").hidden) showDraftEntry();
     };
   } catch {
     failed();
   }
 }
 
+function snapshot(manual) {
+  return {
+    values: values(),
+    files: [...files],
+    draft,
+    imported,
+    manual,
+    receipts: manual ? [] : receipts.filter((r) => !r.manifest),
+  };
+}
+
 function persist() {
-  if ($("remember").checked)
-    write({
-      values: values(), files, draft, imported,
-      receipts: receipts.filter((r) => !r.manifest),
-    });
+  if ($("remember").checked) write(snapshot(false));
 }
 
 $("remember").checked = false;
@@ -191,9 +202,11 @@ try {
     read.onerror = unavailable;
     read.onsuccess = () => {
       saved = read.result;
+      $("restore").textContent = saved && !saved.manual ? "Restore with autosave" : "Restore";
       $("recover").hidden = !saved;
       $("remember").disabled = !!saved;
-      $("restore-recent").hidden = !saved;
+      $("save-draft").disabled = !!saved && !saved.manual;
+      if ($("modal").open && !$("history").hidden) showDraftEntry();
     };
   };
 } catch {
@@ -201,24 +214,40 @@ try {
 }
 
 $("remember").onchange = () => {
-  if ($("remember").checked) persist();
-  else write(null);
+  if ($("remember").checked) {
+    if (saved && !confirm("Replace the saved copy with this draft and remember future edits?")) {
+      $("remember").checked = false;
+      return;
+    }
+    persist();
+  } else write(null);
 };
 $("forget").onclick = () => {
   if (confirm("Delete the saved draft and receipts from this browser?"))
     write(null);
 };
-$("restore").onclick = () => {
-  if (!replaceable()) return;
-  ({ files, receipts, draft, imported } = saved);
+function restore() {
+  if (!saved || !replaceable()) return false;
+  ({ draft, imported } = saved);
+  files = [...saved.files];
   fill(saved.values);
-  saved = undefined;
-  $("remember").disabled = false;
-  $("remember").checked = true;
-  $("recover").hidden = $("restore-recent").hidden = true;
+  if (saved.manual) {
+    revealed = true;
+    $("storage").textContent = "Draft restored · further edits are temporary";
+  } else {
+    const known = new Set(receipts.filter((r) => !r.manifest).map((r) => r.id));
+    receipts.push(...saved.receipts.filter((r) => !known.has(r.id)));
+    saved = undefined;
+    $("remember").checked = true;
+    $("recover").hidden = true;
+  }
+  $("remember").disabled = $("save-draft").disabled = false;
+  $("status").textContent = "";
   render();
   persist();
-};
+  return true;
+}
+$("restore").onclick = restore;
 
 function element(tag, text) {
   const el = document.createElement(tag);
@@ -304,12 +333,20 @@ function fill(data) {
   setTitleSource(data.titleSource);
 }
 
+function reporter(manifest) {
+  if (!manifest?.reportingApp) return "";
+  return manifest.reportingApp + " " + manifest.reportingAppVersion;
+}
+
 function render() {
   while (previews.length) URL.revokeObjectURL(previews.pop());
   $("title").textContent = imported ? "Imported bundle" : "New feedback";
   for (const key of fields) field(key).readOnly = imported;
   $("drop").hidden = imported;
   $("edit").hidden = !imported;
+  const source = reporter(draft?.manifest);
+  $("reporting").hidden = !source;
+  $("reporting").textContent = source ? "Reporting app · " + source : "";
   $("metadata").hidden = !draft;
   $("json").textContent = draft ? JSON.stringify(draft.manifest, null, 2) : "";
   $("total").textContent = files.length + " / 16 files";
@@ -463,8 +500,35 @@ function checkEvidence() {
   return confirmEvidence($("message").value, files.map(({ file }) => file.type));
 }
 
+function toggleActions(open) {
+  $("actions").hidden = !open;
+  $("more").setAttribute("aria-expanded", String(open));
+  if (open) $("actions").querySelector("button:enabled").focus();
+}
+$("more").onclick = () => toggleActions($("actions").hidden);
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".split")) toggleActions(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("actions").hidden) {
+    toggleActions(false);
+    $("more").focus();
+  }
+});
+$("save-draft").onclick = () => {
+  toggleActions(false);
+  $("more").focus();
+  if (!files.length && !Object.values(values()).some(Boolean)) {
+    $("status").textContent = "Add a note, title or file to save a draft.";
+    return;
+  }
+  if (saved && !confirm("Replace the saved draft on this device?")) return;
+  write(snapshot(!$("remember").checked));
+};
+
 $("save").onclick = () =>
   run(async () => {
+    toggleActions(false);
     if (!(await checkEvidence())) return;
     await prepare();
     const link = document.createElement("a");
@@ -484,11 +548,20 @@ function rememberRemote() {
   });
 }
 
+function showDraftEntry() {
+  const manual = saved?.manual;
+  const active = $("remember").checked && (files.length || Object.values(values()).some(Boolean));
+  $("restore-recent").hidden = !saved || manual;
+  $("resume").hidden = !manual && !active;
+  const title = manual ? (revealed && saved.values.title) : field("title").value;
+  $("resume").textContent = title ? "Resume draft · " + title : "Resume saved draft";
+}
+
 function recent() {
   $("heading").textContent = "Recent feedback";
   $("back").hidden = $("follow").hidden = true;
   $("history").hidden = false;
-  $("restore-recent").hidden = !saved;
+  showDraftEntry();
   clearReceipt();
   $("destination").textContent = $("progress").textContent = $("note").value = "";
   $("history").replaceChildren();
@@ -507,8 +580,10 @@ function recent() {
 }
 $("open").onclick = $("back").onclick = recent;
 $("restore-recent").onclick = () => {
-  $("restore").onclick();
-  recent();
+  if (restore()) recent();
+};
+$("resume").onclick = () => {
+  if (!saved || restore()) $("close").click();
 };
 $("modal").oncancel = (event) => {
   if (busy) event.preventDefault();
@@ -526,6 +601,7 @@ $("modal").onclose = () => {
 };
 $("send").onclick = () =>
   run(async () => {
+    toggleActions(false);
     if (!(await checkEvidence())) return;
     await prepare();
     checkSelection();
@@ -633,7 +709,7 @@ async function receiptView(receipt) {
   const result = receipt.manifest ? receipt : await client.read(id);
   const { manifest } = result;
   activeId = id;
-  $("history").hidden = $("restore-recent").hidden = true;
+  $("history").hidden = $("restore-recent").hidden = $("resume").hidden = true;
   $("back").hidden = false;
   $("follow").hidden = !!receipt.manifest;
   $("heading").textContent = manifest.title || "Feedback details";
@@ -645,7 +721,8 @@ async function receiptView(receipt) {
   );
   if (manifest.titleSource) $("content").prepend(element("small", "Generated title"));
   for (const [label, value] of [
-    ["App", manifest.app], ["Component", manifest.component], ["Trace ID", manifest.traceId],
+    ["App", manifest.app], ["Reporting app", reporter(manifest)],
+    ["Component", manifest.component], ["Trace ID", manifest.traceId],
   ]) {
     if (value) $("content").append(element("p", label + " · " + value));
   }
