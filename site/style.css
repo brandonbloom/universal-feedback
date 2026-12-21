@@ -692,3 +692,37 @@ aside {
 @media print {
   #search-open:not([hidden]) { display: none }
 }
+
+/* Contributor artwork proofs show both palettes in either appearance. */
+.ufb-proof, .ufb-marks {
+  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #f3f1eb;
+  color: #162335;
+  border-radius: 14px;
+  overflow: hidden;
+  text-align: center;
+}
+.ufb-proof > div {
+  padding: 24px 8px 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ufb-proof > div + div {
+  background: #162335;
+  color: #f3f1eb;
+}
+.ufb-proof img {
+  display: block;
+  width: 78%;
+  margin: 0 auto 18px;
+}
+.ufb-marks img {
+  width: min(70%, 154px);
+  margin: 22px auto;
+}
+@media (max-width: 520px) {
+  .ufb-proof { grid-template-columns: 1fr }
+  .ufb-proof img { width: 56% }
+}
