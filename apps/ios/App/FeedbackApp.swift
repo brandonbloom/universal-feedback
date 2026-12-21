@@ -3,6 +3,7 @@ import PhotosUI
 import UniformTypeIdentifiers
 import UFB
 
+#if !SWIFT_PACKAGE
 @MainActor @Observable final class FeedbackPresentation {
     static let shared = FeedbackPresentation()
     let library: Library
@@ -106,6 +107,8 @@ import UFB
     }
 }
 
+#endif
+
 extension Binding where Value == Bool {
     static func presenting<T>(_ value: Binding<T?>) -> Self {
         Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
@@ -120,7 +123,24 @@ extension View {
     }
 }
 
+struct SendConfirmation {
+    private(set) var reportID: UUID?
+
+    mutating func show(afterSaving report: Report) {
+        reportID = report.delivered ? report.receipt?.id : nil
+    }
+
+    mutating func showDetails() { reportID = nil }
+
+    func isPresented(for report: Report) -> Bool {
+        reportID != nil && report.delivered && reportID == report.receipt?.id
+    }
+}
+
 struct Editor: View {
+    @State private var confirmation = SendConfirmation()
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var report: Report
     @State private var saved: DraftSnapshot
     @State private var confirmClose = false
@@ -160,7 +180,40 @@ struct Editor: View {
     private var needsLogin: Bool { household && !session.signedIn }
     private var dirty: Bool { saved.risksLosingEdits(in: report) }
 
+    private var showingConfirmation: Bool {
+        confirmation.isPresented(for: report) && !busy && !dirty && !closing && error == nil
+    }
+
     var body: some View {
+        if showingConfirmation {
+            VStack(spacing: 20) {
+                Label("Feedback sent", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 24) {
+                    Button("Details") { confirmation.showDetails() }
+                    Button("Done") { finishSend() }.buttonStyle(.borderedProminent)
+                }
+            }
+            .padding()
+            .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(180)])
+            .task(id: phase == .active && !voiceOver) {
+                guard phase == .active, !voiceOver else { return }
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                guard !Task.isCancelled, phase == .active, !voiceOver else { return }
+                finishSend()
+            }
+        } else {
+            editor
+        }
+    }
+
+    private func finishSend() {
+        guard showingConfirmation else { return }
+        dismiss()
+    }
+
+    private var editor: some View {
         NavigationStack {
             Form {
                 if let tracked = HouseholdReport(report) {
@@ -507,6 +560,7 @@ struct Editor: View {
             } progress: { name, bytes in
                 Task { @MainActor in status = "\(name) · \(bytes) bytes acknowledged" }
             }
+            if !Task.isCancelled { confirmation.show(afterSaving: report) }
         } catch Issue.account {
             session.signOut()
             error = Issue.account.localizedDescription

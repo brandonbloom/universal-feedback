@@ -3,12 +3,34 @@
     16px/1.5 system-ui,
     sans-serif;
   color: #202033;
-  background: #f5f5fa;
+  background: var(--soft);
+  color-scheme: light;
+  --soft: #f5f5fa;
+  --paper: white;
+  --muted: #65647a;
+  --notice: #fff2da;
+  --warning: #854020;
+  --on-accent: white;
   --line: #dfdfe9;
   --edge: var(--line);
   --brand: #5437d6;
   --tint: #efecff;
   --accent: var(--brand);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    color: #f3f2ff;
+    --soft: #16151f;
+    --paper: #1e1d29;
+    --muted: #bcbbcc;
+    --notice: #382b21;
+    --warning: #ffbc90;
+    --line: #444354;
+    --brand: #beb2ff;
+    --on-accent: #191821;
+    --tint: #373053;
+  }
 }
 * {
   box-sizing: border-box;
@@ -42,7 +64,7 @@ header {
   background: var(--accent);
   width: 36px;
   text-align: center;
-  color: white;
+  color: var(--on-accent);
   border-radius: 10px;
 }
 small,
@@ -50,7 +72,7 @@ code {
   font:
     13px/1.5 ui-monospace,
     monospace;
-  color: #65647a;
+  color: var(--muted);
 }
 .intro {
   margin: 32px 0 22px;
@@ -73,7 +95,7 @@ h2 {
 section,
 dialog {
   padding: clamp(18px, 3vw, 30px);
-  background: white;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 4px 8px #17374205;
@@ -91,7 +113,7 @@ textarea {
   color: inherit;
   border: 1px solid var(--edge);
   border-radius: 9px;
-  background: white;
+  background: var(--paper);
   padding: 10px 14px;
 }
 button {
@@ -111,7 +133,7 @@ button:disabled {
 }
 .primary {
   width: 100%;
-  color: white;
+  color: var(--on-accent);
   background: var(--accent);
   border: none;
   margin-top: 16px;
@@ -135,7 +157,7 @@ button:disabled {
   bottom: calc(100% - 10px);
   right: 0;
   padding: 5px;
-  background: white;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 4px 16px #17374222;
@@ -147,7 +169,7 @@ button:disabled {
   border: none;
 }
 #actions button:hover:enabled {
-  background: #f5f5fa;
+  background: var(--soft);
 }
 #resume {
   margin-top: 16px;
@@ -157,7 +179,7 @@ button:disabled {
 }
 .primary:hover:enabled {
   filter: brightness(1.15);
-  color: white;
+  color: var(--on-accent);
 }
 label {
   display: block;
@@ -168,6 +190,9 @@ label {
 .choice {
   justify-content: start;
   gap: 8px;
+}
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
 }
 input[type="checkbox"] {
   width: 18px;
@@ -205,7 +230,7 @@ hr {
   margin: 22px 0;
 }
 p {
-  color: #65647a;
+  color: var(--muted);
   font-size: 14px;
   margin: 10px 0;
 }
@@ -213,7 +238,7 @@ p {
 #recover {
   padding: 12px;
   text-align: center;
-  background: #f5f5fa;
+  background: var(--soft);
   border: 1px dashed #b2b1ca;
   border-radius: 12px;
   margin: 16px 0 0;
@@ -223,7 +248,7 @@ p {
 }
 #recover {
   margin: 0 0 18px;
-  background: #fff2da;
+  background: var(--notice);
 }
 #recover button,
 #edit {
@@ -239,7 +264,7 @@ pre {
   overflow: auto;
   max-height: 280px;
   padding: 14px;
-  background: #f5f5fa;
+  background: var(--soft);
   font-size: 13px;
 }
 img, video {
@@ -252,6 +277,20 @@ dialog {
 }
 dialog::backdrop {
   background: #10233099;
+}
+#status button {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  min-height: 32px;
+  padding: 4px 6px;
+}
+#status code {
+  color: inherit;
+  user-select: all;
 }
 #status:not(:empty) {
   position: fixed;
@@ -268,7 +307,7 @@ dialog::backdrop {
 }
 #progress,
 #storage {
-  color: #854020;
+  color: var(--warning);
 }
 #history button {
   display: block;

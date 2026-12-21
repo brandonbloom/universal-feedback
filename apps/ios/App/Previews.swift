@@ -1,0 +1,27 @@
+#if DEBUG
+import SwiftUI
+import UFB
+
+@MainActor
+private func editorPreview(delivered: Bool) -> some View {
+    var report = Report(
+        id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
+        producer: ReportingApp(name: "Feedback", version: "0.1.0"),
+        subject: FeedbackTitle(text: "Search filters reset on return"),
+        message: "I select a filter and open a result. When I go back, the list shows every result again.",
+        destination: "https://feedback.example")
+    if delivered {
+        report.frozen = try! report.declaration()
+        let data = Data(#"{"id":"82d1c1e9-217a-431e-980f-f1e16f534135","received":"2026-12-20T12:00:00Z"}"#.utf8)
+        report.receipt = try! JSONDecoder().decode(Receipt.self, from: data)
+        report.delivered = true
+    }
+    let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    return Editor(report: report, library: library, session: HouseholdSession())
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+}
+
+#Preview("Draft") { editorPreview(delivered: false) }
+#Preview("Sent feedback") { editorPreview(delivered: true) }
+#endif

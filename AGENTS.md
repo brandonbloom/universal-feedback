@@ -8,6 +8,8 @@ Use the [dogfood loop](.agents/skills/dogfood-loop/SKILL.md) for the private fee
 
 ## Client parity
 
+Follow the [UI principles](docs/ui.md) for wording, interactions and previews. When a screen feels wrong, identify what the person is trying to do before adding an explanation. Ask if the intended outcome is unclear.
+
 For every UI change, check the Mac and iOS apps, web app, web composer, Chromium extension and Safari hosts. Carry the same user outcome to applicable clients using their native controls. Check keyboard, touch, accessibility, privacy and recovery from failure. Keep platform permissions and capture limits intact. In the PR, name the surfaces checked, explain deliberate differences and link any follow-up work. Coordinate independent client changes in parallel.
 
 On the Mac dogfood host, after landing changes to the Mac app, Swift SDK, shared Safari extension or bundled web modules, fetch origin and run `/usr/bin/python3 -I "$HOME/Library/Application Support/UFB/Dogfood/trusted_build.py"` from the coordinator checkout when the managed composer is installed. Verify staging and leave the running composer to restart when idle. See [Mac dogfooding](docs/contribute-apple.md#mac-dogfooding). Never replace an open draft or launch an extra copy.

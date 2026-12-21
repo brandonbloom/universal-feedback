@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/pages.yml
       - docs/**
+      - apps/ios/Snapshots/**
       - apps/macos/Snapshots/**
       - storybook/Snapshots/**
       - site/**

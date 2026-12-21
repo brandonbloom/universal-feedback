@@ -13,6 +13,32 @@ export function feedbackReference(id) {
     : id;
 }
 
+let lastNumber = 0;
+
+/**
+ * Number successful sends for display. Only the count is stored.
+ * @param {Storage|null} [storage] Defaults to tab storage. Pass null for memory only.
+ * @returns {number} A local sequence number, never a delivery or retry key.
+ */
+export function nextFeedbackNumber(storage) {
+  const key = "ufb.sentCount";
+  try {
+    if (storage === undefined) storage = globalThis.sessionStorage;
+    const count = Number(storage?.getItem(key));
+    if (Number.isSafeInteger(count) && count >= 0 && count < Number.MAX_SAFE_INTEGER)
+      lastNumber = Math.max(lastNumber, count);
+  } catch {
+    storage = null;
+  }
+  lastNumber = lastNumber >= Number.MAX_SAFE_INTEGER ? 1 : lastNumber + 1;
+  try {
+    storage?.setItem(key, String(lastNumber));
+  } catch {
+    // A successful send stays successful even when storage is full.
+  }
+  return lastNumber;
+}
+
 function singleLine(value) {
   return typeof value === "string" && value.trim() &&
     !/[\r\n\p{Surrogate}]/u.test(value) && [...value].length <= 120;

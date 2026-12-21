@@ -122,9 +122,13 @@ Choose **Attach** or drop one or more files onto the open draft. Check the previ
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. After sending, use the reference to identify your feedback. Select a shortened reference to see the full reference. The composer uses the destination’s reference when available. Otherwise it shows a code from your copy, which the destination may not retain.
+Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission.
 
-Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer leaves browser storage untouched.
+The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#1** to review your sent message and attachment names and copy the short or full reference. Choose **Done** to close it. When the destination supplies no reference, **Your copy** shows the report ID. The destination may not retain this ID.
+
+The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The composer stores only the counter in session storage. If storage is unavailable, reloading the page resets the count.
+
+Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
 
 After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed title, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 

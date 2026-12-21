@@ -1,6 +1,6 @@
 import { bindFileDrop, mountDraftFields } from "./draft-fields.js";
 import { recipientNotices } from "./send-checks.js";
-import { Client, feedbackReference, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
+import { Client, feedbackReference, nextFeedbackNumber, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 import { isText } from "./privacy.js";
 import { screenshot, screenRecording } from "./collect.js";
 
@@ -72,7 +72,7 @@ export function openComposer({
   #items{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:14px;font-size:14px}
   #items:empty{display:none}
   #items label{cursor:pointer;display:flex;align-items:center;gap:9px}
-  #items small{margin:0 0 0 auto;text-align:right;min-width:0}
+  #items small{margin:0 0 0 auto;text-align:right;min-width:0;text-wrap:balance}
   #items .line{margin-top:0;justify-content:space-between}
   #privacy{margin-top:14px}
   #privacy summary{font-size:14px;padding:7px 0;color:var(--muted)}
@@ -84,17 +84,16 @@ export function openComposer({
   #export{margin-right:auto}
   output{display:block;color:var(--ink);font-size:14px}
   output:not(:empty){margin-top:12px}
-  .sent{width:min(344px,94vw);text-align:center;padding:30px 26px 26px}
+  .sent{width:min(320px,94vw);text-align:center;padding:22px 16px 16px}
   .sent header{display:block;margin:0}
-  .sent h2{margin:12px 0 14px}
-  .sent #reference{overflow-wrap:anywhere}
-  .sent #reference code{font:600 15px ui-monospace,monospace;user-select:all}
-  .sent #reference summary{padding:7px 10px;background:var(--tint);border-radius:8px;display:inline-block}
-  .sent #reference summary::after{content:"⌄";margin-left:7px;display:inline-block}
-  .sent #reference[open] summary::after{transform:rotate(180deg)}
+  .sent h2{margin:6px 0 0;font-size:20px;text-wrap:balance}
+  .sent #details{font:inherit;letter-spacing:inherit;min-height:44px;min-width:44px;padding:0 5px;vertical-align:baseline;text-decoration:underline;text-underline-offset:3px}
+  .sent #details:hover{background:var(--tint);color:var(--brand)}
+  .sent #submitted{margin:14px 0;padding:12px;background:var(--soft);border-radius:10px;white-space:pre-wrap;text-align:start;font-size:14px;max-height:30dvh;overflow:auto}
+  .sent #reference{overflow-wrap:anywhere;margin:16px 0 18px;color:var(--muted)}
+  .sent #reference code{font:600 15px ui-monospace,monospace;user-select:all;color:var(--ink)}
   .sent #reference span{display:block;margin-top:8px;font:13px ui-monospace,monospace;user-select:all}
-  .sent #follow-up{margin:10px 0 20px;text-wrap:balance}
-  .sent #close{min-height:44px;min-width:130px;padding:10px 24px}
+  .sent #close{min-height:44px;min-width:120px;margin-bottom:6px}
   .sent output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #success-icon{display:none}
   .sent #success-icon{display:block;margin:auto;background:var(--tint);color:var(--brand);border-radius:50%;padding:11px}
@@ -651,6 +650,68 @@ export function openComposer({
       lockDraft();
     }
   };
+  function confirmDelivery(receipt, report) {
+    dialog.classList.add("sent");
+    dialog.setAttribute("aria-label", "Feedback sent");
+    status.textContent = "Feedback sent";
+    const done = $("#close");
+    done.hidden = true;
+    done.textContent = "Done";
+    done.className = "send";
+    const details = document.createElement("button");
+    details.id = "details";
+    details.textContent = "#" + nextFeedbackNumber();
+    details.title = "Show feedback and reference";
+    $("h2").replaceChildren("Feedback ", details, " sent");
+    details.focus();
+
+    // Focus the action for keyboard users, then listen for deliberate input.
+    // The pointer may already be over this smaller dialog when it appears.
+    let timer;
+    const stop = () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+    function schedule() {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(() => {
+        if (dialog.open) dialog.close();
+      }, 3000);
+    }
+    document.addEventListener("visibilitychange", schedule);
+    dialog.addEventListener("close", stop, { once: true });
+    dialog.addEventListener("pointerdown", stop, { once: true });
+    dialog.addEventListener("keydown", stop, { once: true });
+    details.addEventListener("focus", stop, { once: true });
+    schedule();
+
+    details.onclick = () => {
+      stop();
+      const received = typeof receipt?.id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(receipt.id);
+      const id = received ? receipt.id : report.id;
+      const short = feedbackReference(id);
+      const reference = document.createElement("div");
+      reference.id = "reference";
+      const code = document.createElement("code");
+      code.textContent = short;
+      reference.append(received ? "Reference " : "Your copy ", code);
+      if (short !== id) {
+        const full = document.createElement("span");
+        full.textContent = id;
+        reference.append(full);
+      }
+      const submitted = document.createElement("div");
+      submitted.id = "submitted";
+      submitted.dir = "auto";
+      submitted.textContent = [report.title, report.message, ...report.files.map(({file}) => file.name)]
+        .filter(Boolean).join("\n");
+      details.replaceWith(details.textContent);
+      done.before(submitted, reference);
+      done.setAttribute("aria-describedby", "reference");
+      done.hidden = false;
+      done.focus();
+    };
+  }
   async function send() {
     if (exportOnly || !ready()) return;
     busy = true;
@@ -684,41 +745,11 @@ export function openComposer({
       retry.disabled = false;
       $("#close").disabled = false;
     }
-    const localID = frozen.id;
     generation++;
     clear();
     $("form").hidden = $("#where").hidden = retry.hidden = true;
 
-    dialog.classList.add("sent");
-    $("h2").textContent = "Feedback sent";
-    dialog.setAttribute("aria-label", "Feedback sent");
-    status.textContent = "Your feedback was received.";
-    const done = $("#close");
-    const received = typeof receipt?.id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(receipt.id);
-    const id = received ? receipt.id : localID;
-    const short = feedbackReference(id);
-    const reference = document.createElement(short === id ? "div" : "details");
-    reference.id = "reference";
-    const label = document.createElement(short === id ? "div" : "summary");
-    const code = document.createElement("code");
-    code.textContent = short;
-    label.append("Reference ", code);
-    reference.append(label);
-    if (short !== id) {
-      label.title = "Show or hide the full reference";
-      const full = document.createElement("span");
-      full.textContent = id;
-      reference.append(full);
-    }
-    const hint = document.createElement("small");
-    hint.id = "follow-up";
-    hint.textContent = received || delivery?.url === "http://127.0.0.1:57704/ufb/form"
-      ? "Mention this code if you follow up."
-      : "Keep this code for your records.";
-    done.before(reference, hint);
-    done.textContent = "Done";
-    done.className = "send";
-    done.focus();
+    if (dialog.open) confirmDelivery(receipt, frozen);
     onSent?.(receipt);
   }
   retry.onclick = send;

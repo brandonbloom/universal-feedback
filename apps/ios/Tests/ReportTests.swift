@@ -118,6 +118,25 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(manifest?.artifacts.count, 0)
     }
 
+    @MainActor func testConfirmationOnlyForNewlyCompletedDelivery() async throws {
+        var confirmation = SendConfirmation()
+        let draft = Report(message: "Sample", destination: "https://example.invalid")
+        var delivered = draft
+        try await draft.send(transport: SyntheticReceiver()) { update in
+            delivered = update
+            XCTAssertFalse(confirmation.isPresented(for: update))
+            if !update.delivered {
+                confirmation.show(afterSaving: update)
+                XCTAssertFalse(confirmation.isPresented(for: update))
+            }
+        } progress: { _, _ in }
+        confirmation.show(afterSaving: delivered)
+        XCTAssertTrue(confirmation.isPresented(for: delivered))
+        XCTAssertFalse(confirmation.isPresented(for: draft))
+        confirmation.showDetails()
+        XCTAssertFalse(confirmation.isPresented(for: delivered))
+    }
+
     @MainActor func testReceiptRetry() async throws {
         let receiver = SyntheticReceiver(loseReceipt: true)
         let report = Report(message: "Sample", destination: "https://example.invalid")

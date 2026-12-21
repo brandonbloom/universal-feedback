@@ -1,6 +1,6 @@
-import { bindFileDrop } from "./web/draft-fields.js";
+import { bindFileDrop, showSuccessfulSend } from "./web/draft-fields.js";
 import { version, chunkBytes } from "./web/routes.js";
-import { Client, confirmEvidence, feedbackReference } from "./web/client.js";
+import { Client, confirmEvidence } from "./web/client.js";
 import { recipientNotices } from "./web/send-checks.js";
 import { bundleFilename } from "./web/archive.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
@@ -668,26 +668,13 @@ async function finish(sending) {
       attemptedRoute = draftRoute = destination;
       const reference = await submitReport(prepared, destination, target.tab);
       delivered = destination.url;
-      status.textContent = "Feedback sent to " + destination.url;
-      const label = document.createElement("strong");
-      label.textContent = "Reference ";
-      const code = document.createElement("code");
-      const full = reference || prepared.id;
-      const short = feedbackReference(full);
-      code.textContent = short;
-      status.append(document.createElement("br"), label, code);
-      if (!reference) status.append(" (from your draft)");
-      if (short !== full) {
-        const toggle = document.createElement("button");
-        toggle.textContent = "Show full reference";
-        toggle.type = "button";
-        toggle.onclick = () => {
-          const expand = code.textContent === short;
-          code.textContent = expand ? full : short;
-          toggle.textContent = expand ? "Show short reference" : "Show full reference";
-        };
-        status.append(" ", toggle);
+      let counter = null;
+      try {
+        if (canRemember && remember.checked) counter = localStorage;
+      } catch {
+        // A disabled history store must never turn a successful send into a retry.
       }
+      showSuccessfulSend(status, reference || prepared.id, !reference, counter);
       rememberFeedback(new URL(destination.url).origin);
       return;
     }
@@ -812,6 +799,7 @@ $("#back").onclick = () => {
 clear.onclick = () => {
   try {
     localStorage.removeItem(historyKey);
+    localStorage.removeItem("ufb.sentCount");
     renderHistory();
     $("#back").focus();
   } catch {

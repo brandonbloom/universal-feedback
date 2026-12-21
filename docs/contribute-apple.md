@@ -131,6 +131,25 @@ Run the Feedback scheme in Simulator. The tests inject a synthetic transport and
 
 For a local test in Simulator, enter `http://127.0.0.1:57704` with your disposable receiver’s port. The app also accepts HTTP on `localhost`. It rejects redirects. A message alone takes one POST. Files require the receiver’s read and offset-upload operations. Photos loads the selected representation into memory before checking its size.
 
+### Review iPhone screens with SwiftBook
+
+The [iOS guide](ios.html) uses light and dark images of the synthetic drafts and receipts in `App/Previews.swift`. The preview package pins SwiftBook 0.9.2 and requires Xcode 27 with an iOS 27 simulator. Verify all four images from the repository root.
+
+```sh
+git lfs pull
+cd apps/ios
+swift run swiftbook test --device iphone -j 1 --record never
+```
+
+For an intentional UI change, regenerate the images from `apps/ios` and verify them again.
+
+```sh
+swift run swiftbook test --device iphone -j 1 --record all
+swift run swiftbook test --device iphone -j 1 --record never
+```
+
+Inspect both appearances in `.build/swiftbook/review/index.html` before committing the PNGs under `Snapshots/Feedback/Previews` through Git LFS.
+
 ### Remaining design checks
 
 Planned work includes larger streaming transfers, background progress and flattened screenshot masks. A share extension should accept only explicitly shared items, save offline and return to the source app without waiting for upload. It cannot assume access to the originating app’s diagnostics.

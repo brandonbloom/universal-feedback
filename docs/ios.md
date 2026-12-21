@@ -10,6 +10,8 @@
 
 Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 
+<img class="screen" src="screens/ios-draft.png" alt="iPhone draft with a message, photo and file choices, a custom destination and Send in the toolbar">
+
 ## Siri and Shortcuts
 
 Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave **Message** blank for a fresh draft or pass the result of **Dictate Text**. UFB saves supplied text on the device and opens it for editing. Close an open report before starting another. Check your destination and tap **Send** to deliver.
@@ -28,11 +30,15 @@ The household tracker stores your feedback and a stable account identifier in th
 
 For a custom destination, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Check the displayed address. A custom address stays with this report. The app never switches destinations or follows redirects during delivery. Tap **Send** at the top right and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
+After **Feedback sent** appears, tap **Details** to keep the receipt open or **Done** to return to the list. The confirmation closes after three seconds while the app is active. With VoiceOver on, it waits for your choice. Reopen a sent report from **Feedback** at any time.
+
 **Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. For custom destinations, the app also warns about attachments and possible private addresses or credentials. It checks metadata and small text or JSON files locally. Checks can miss sensitive data. Verify the destination in the warning. Tap **Cancel** to edit or **Continue** to send as shown.
 
 ## Find and retry reports
 
 Search **Feedback** by title, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, tap the eight-character **Reference** to reveal the full report ID for copying. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+
+<img class="screen" src="screens/ios-sent.png" alt="Sent report with the destination, receipt, short reference and Copy to new draft">
 
 ## Answer a question
 

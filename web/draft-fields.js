@@ -1,3 +1,5 @@
+import { feedbackReference, nextFeedbackNumber } from "./client.js";
+
 // Prevent a file from navigating away even when the draft is locked. Leave
 // ordinary text drags to the browser, and never traverse dropped directories.
 export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
@@ -82,4 +84,61 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
   `);
   const root = container.getRootNode();
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+}
+
+// Remove only this confirmation. A later error or another send owns its own UI.
+export function showSuccessfulSend(status, id, local = false, storage = undefined) {
+  const notice = document.createElement("span");
+  const details = document.createElement("button");
+  details.type = "button";
+  details.textContent = "#" + nextFeedbackNumber(storage);
+  details.title = "Show feedback details";
+  details.setAttribute("aria-label", "Feedback " + details.textContent + " details");
+  details.setAttribute("aria-expanded", "false");
+  const panel = document.createElement("span");
+  panel.hidden = true;
+  const code = document.createElement("code");
+  const short = feedbackReference(id);
+  code.textContent = short;
+  panel.append(document.createElement("br"), "Reference ", code);
+  if (local) panel.append(" (from your draft)");
+  if (short !== id) {
+    const expand = document.createElement("button");
+    expand.type = "button";
+    expand.textContent = "Full";
+    expand.setAttribute("aria-label", "Show full reference");
+    expand.onclick = () => {
+      const full = code.textContent === short;
+      code.textContent = full ? id : short;
+      expand.textContent = full ? "Short" : "Full";
+      expand.setAttribute("aria-label", full ? "Show short reference" : "Show full reference");
+    };
+    panel.append(" ", expand);
+  }
+  notice.append("Feedback ", details, " sent", panel);
+  status.replaceChildren(notice);
+  let timer;
+  function schedule() {
+    clearTimeout(timer);
+    if (notice.isConnected && !document.hidden && panel.hidden && !notice.matches(":focus-within, :hover"))
+      timer = setTimeout(() => notice.remove(), 3000);
+  }
+  document.addEventListener("visibilitychange", schedule);
+  const observer = new MutationObserver(() => {
+    if (notice.parentNode === status) return;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", schedule);
+    observer.disconnect();
+  });
+  observer.observe(status, { childList: true });
+  details.onclick = () => {
+    panel.hidden = !panel.hidden;
+    details.setAttribute("aria-expanded", String(!panel.hidden));
+    schedule();
+  };
+  notice.onpointerenter = () => clearTimeout(timer);
+  notice.addEventListener("focusin", () => clearTimeout(timer));
+  notice.addEventListener("focusout", () => queueMicrotask(schedule));
+  notice.onpointerleave = schedule;
+  schedule();
 }

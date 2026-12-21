@@ -21,7 +21,7 @@ class Links(HTMLParser):
     def handle_starttag(self, tag, attrs):
         for name, value in attrs:
             if (
-                name in ("src", "href")
+                name in ("src", "srcset", "href")
                 and "://" not in value
                 and not value.startswith(("data:", "#"))
             ):
@@ -175,7 +175,11 @@ class Contract(TestCase):
     def test_review_images(self):
         handbook = Path("dist/handbook.html").read_text()
         self.assertNotIn('src="screens/', handbook)
-        self.assertGreaterEqual(handbook.count("data:image/png;base64,"), 7)
+        self.assertNotIn('srcset="screens/', handbook)
+        count = handbook.count('<img class="screen"')
+        self.assertGreaterEqual(count, 9)
+        self.assertEqual(handbook.count('<source media="(prefers-color-scheme: dark)"'), count)
+        self.assertEqual(handbook.count("data:image/png;base64,"), count * 2)
         for image in Path("dist/screens").glob("*.png"):
             self.assertTrue(image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), image)
 

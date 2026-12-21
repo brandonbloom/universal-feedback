@@ -87,6 +87,7 @@ def docs_feedback(browser):
 
     page.route("**/*", fixture)
     page.goto(pages + "builder.html?private=yes#fragment")
+    page.evaluate("sessionStorage.setItem('ufb.sentCount', '44')")
     button = page.get_by_role("button", name="Feedback", exact=True)
     for width in (1280, 621, 480, 416, 390, 371, 320):
         page.set_viewport_size({"width": width, "height": 800})
@@ -128,6 +129,8 @@ def docs_feedback(browser):
         } == {"notes.txt": b"Dropped notes", "selection.txt": snippet.encode()}
     assert len(posts) == 1
     page.get_by_role("button", name="Retry delivery").click()
+    assert page.locator("#details").inner_text() == "#45"
+    page.locator("#details").click()
     assert page.locator("#reference code").inner_text() == "docs-123"
     page.get_by_role("button", name="Done").click()
     assert len(posts) == 2
@@ -196,9 +199,12 @@ def docs_feedback(browser):
     # Clearing the grouped control must also invalidate an already exported draft.
     details.uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
-    assert page.locator("#reference code").inner_text() == posts[-1].headers["idempotency-key"][:8]
-    assert "follow up" in page.locator("#follow-up").inner_text()
-    page.get_by_role("button", name="Done").click()
+    confirmation = page.get_by_role("dialog", name="Feedback sent", exact=True)
+    confirmation.wait_for()
+    assert confirmation.locator("#details").inner_text() == "#46"
+    assert not confirmation.locator("#reference").is_visible()
+    confirmation.wait_for(state="hidden", timeout=6000)
+    assert button.is_enabled() and button.evaluate("el => document.activeElement === el")
     assert len(posts) == 3 and b'filename="annotations.json"' in posts[-1].post_data_buffer
     for field in (b"app", b"component", b"reportingApp", b"reportingAppVersion"):
         assert b'name="' + field + b'"' not in posts[-1].post_data_buffer
@@ -337,6 +343,8 @@ def web(base, tmp):
 
         page.get_by_role("button", name="Send", exact=True).click()
         try:
+            page.locator("#details").click()
+            assert page.locator("#reference code").inner_text() == str(m.id)[:8]
             page.get_by_text("Done", exact=True).click()
         except Exception:
             print(page.locator("output").inner_text(), errors)

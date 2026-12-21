@@ -44,6 +44,10 @@ def exercise(browser, base, folder):
             throw Error("Reporting metadata changed during import");
     }""")
     ui = page.locator
+    page.emulate_media(color_scheme="dark")
+    expect(ui("#message")).to_have_css("background-color", "rgb(30, 29, 41)")
+    page.emulate_media(color_scheme="light")
+    expect(ui("#message")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(ui("#delivery-info")).to_contain_text("read or delete")
     expect(ui("#delivery-info")).to_be_visible()
     expect(ui("#tools")).to_be_visible()
@@ -180,7 +184,9 @@ def exercise(browser, base, folder):
     ui("#restore").click()
     expect(ui("#message")).to_have_value(manifest.message)
     ui("#send").click()
-    expect(ui("#status")).to_have_text("Delivered · Reference " + str(manifest.id)[:8])
+    expect(ui("#status")).to_have_text("Feedback #1 sent", use_inner_text=True)
+    ui("#status button").first.click()
+    expect(ui("#status code")).to_have_text(str(manifest.id)[:8])
     assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
     ui("#message").fill("Next report")
     ui("#report-title").fill("Next title")
@@ -271,7 +277,7 @@ def exercise(browser, base, folder):
     ])
     expect(ui("#list img")).to_be_visible()
     ui("#send").click()
-    expect(ui("#status")).to_contain_text("Delivered")
+    expect(ui("#status")).to_have_text("Feedback #2 sent", use_inner_text=True)
     ui("#open").click()
     ui("#history button").click()
     view = page.get_by_role("button", name="View image")
@@ -375,7 +381,8 @@ def exercise(browser, base, folder):
     assert not posts
     ui("#send").click()
     warning.get_by_text("Continue", exact=True).click()
-    expect(ui("#status")).to_contain_text("Sent to")
+    expect(ui("#status")).to_have_text("Feedback #3 sent", use_inner_text=True)
+    ui("#status button").first.click()
     assert posts == ["https://sample.test/submit"]
     expect(ui("#status")).to_contain_text("Reference example-71")
     ui("#open").click()
@@ -391,7 +398,8 @@ def exercise(browser, base, folder):
     ui("#send").click()
     expect(warning).to_contain_text("app or trace details")
     warning.get_by_text("Continue", exact=True).click()
-    expect(ui("#status")).to_contain_text("Sent to")
+    expect(ui("#status")).to_have_text("Feedback #4 sent", use_inner_text=True)
+    ui("#status button").first.click()
     expect(ui("#status")).to_contain_text("Reference " + NOTE_ID[:8] + " (from your draft)")
     assert len(posts) == 2
     page.context.set_offline(True)
@@ -439,6 +447,41 @@ def exercise(browser, base, folder):
     assert not {"reportingApp", "reportingAppVersion"}.intersection(edited.model_dump())
     assert edited.message == "Changed offline"
     assert str(edited.id) != NOTE_ID
+    # A success timer must never dismiss a subsequent error, clear a draft
+    # or hide an expanded reference while the user is copying it.
+    page.clock.install()
+    page.mouse.move(0, 0)
+    page.evaluate("""async () => {
+        const {showSuccessfulSend} = await import("/web/draft-fields.js");
+        const status = document.querySelector("#status");
+        showSuccessfulSend(status, "example-1");
+        status.textContent = "Retry needed";
+        window.showNotice = () => showSuccessfulSend(status, "example-2");
+    }""")
+    page.clock.fast_forward(6000)
+    expect(ui("#status")).to_have_text("Retry needed")
+    page.evaluate("""() => {
+        window.setHidden = hidden => {
+            Object.defineProperty(document, "hidden", {configurable: true, value: hidden});
+            document.dispatchEvent(new Event("visibilitychange"));
+        };
+        showNotice();
+        setHidden(true);
+    }""")
+    page.clock.fast_forward(6000)
+    expect(ui("#status button")).to_be_visible()
+    page.evaluate("setHidden(false)")
+    page.clock.fast_forward(2500)
+    expect(ui("#status button")).to_be_visible()
+    page.clock.fast_forward(600)
+    expect(ui("#status")).to_be_empty()
+    page.evaluate("showNotice()")
+    ui("#status button").click()
+    page.mouse.move(0, 0)
+    ui("#message").focus()
+    page.clock.fast_forward(6000)
+    expect(ui("#status code")).to_be_visible()
+    expect(ui("#message")).to_have_value("Changed offline")
     assert not errors, errors
 
 

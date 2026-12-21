@@ -1,9 +1,31 @@
 :root {
+  color-scheme: light dark;
+  --page: #fdfdfc;
+  --surface: #fff;
   --ink: #1d1c33;
   --violet: #5841c9;
+  --on-violet: white;
   --wash: #f4f2ff;
   --rule: #dedeea;
   --muted: #626176;
+  --code: #222139;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --page: #171620;
+    --surface: #22212f;
+    --ink: #f3f1ff;
+    --violet: #b9acff;
+    --on-violet: #211844;
+    --wash: #332e4c;
+    --rule: #474457;
+    --muted: #c2bed3;
+    --code: #0e0e18;
+  }
+  .brand svg path { fill: var(--violet) }
+}
+@media print {
+  :root { color-scheme: light }
 }
 * {
   box-sizing: border-box;
@@ -17,7 +39,11 @@ body {
     sans-serif;
   color: var(--ink);
   margin: 0;
-  background: #fdfdfc;
+  background: var(--page);
+}
+:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
 }
 a {
   color: var(--violet);
@@ -105,7 +131,7 @@ button {
   padding: 12px 19px;
   border-radius: 9px;
   background: var(--violet);
-  color: white;
+  color: var(--on-violet);
   border: 1px solid var(--violet);
 }
 .button:hover,
@@ -114,8 +140,8 @@ button:hover {
   color: white;
 }
 .secondary {
-  background: white;
-  border-color: #d0cfde;
+  background: var(--surface);
+  border-color: var(--rule);
   color: var(--ink);
 }
 .hero {
@@ -157,7 +183,7 @@ small,
 }
 .tag {
   display: inline-block;
-  border: 1px solid #d9d4fd;
+  border: 1px solid var(--rule);
   border-radius: 6px;
   padding: 4px 9px;
   background: var(--wash);
@@ -172,7 +198,7 @@ article,
 .panel {
   border: 1px solid var(--rule);
   padding: 24px;
-  background: white;
+  background: var(--surface);
   border-radius: 15px;
 }
 .tile:hover {
@@ -255,6 +281,8 @@ article p,
   margin-bottom: 0;
 }
 #docs-menu {
+  color: var(--ink);
+  background: var(--surface);
   inset: 68px max(16px, (100vw - 1120px) / 2) auto auto;
   margin: 0;
   padding: 22px 16px;
@@ -288,7 +316,7 @@ code {
     monospace;
 }
 pre {
-  background: #222139;
+  background: var(--code);
   padding: 20px;
   color: #f1efff;
   border-radius: 12px;
@@ -341,12 +369,18 @@ footer {
   margin-top: 18px;
 }
 input {
+  color: var(--ink);
+  background: var(--surface);
   font: inherit;
   min-width: 0;
   border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 12px;
   flex: 1;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 input[type="checkbox"] {
   flex: none;
@@ -575,6 +609,7 @@ aside {
 }
 #search-open:hover { background: var(--wash); color: var(--violet) }
 #search-dialog {
+  background: var(--surface);
   margin: 10dvh auto auto;
   padding: 16px;
   color: var(--ink);

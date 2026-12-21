@@ -9,6 +9,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("cmd/ufb/evidence.go"), {"cli", "dogfood"})
         self.assertEqual(affected("relay/worker.mjs"), {"relay"})
         self.assertEqual(affected("ci/ios/testflight"), {"ios"})
+        self.assertEqual(affected("apps/ios/Snapshots/Proof/phone.dark.png"), {"docs"})
         self.assertEqual(affected("apps/macos/Snapshots/Proof/mac.light.png"), {"docs"})
         self.assertEqual(affected("storybook/Snapshots/popup.png"), {"docs"})
         self.assertEqual(affected("docs/ios.md"), {"docs"})
