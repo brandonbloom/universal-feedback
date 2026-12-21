@@ -28,6 +28,7 @@ enum Household {
 }
 
 struct HouseholdTransport: Transport {
+    let sessionID = UUID()
     private let token: String
     private let expiry: Date?
     var expired: Bool { expiry.map { $0 <= Date() } ?? false }
@@ -132,6 +133,76 @@ struct HouseholdLogin: UIViewRepresentable {
 
         func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             if (error as NSError).code != NSURLErrorCancelled { finish(nil) }
+        }
+    }
+}
+
+// The submitted ID can differ from the library key after editing an exported draft.
+struct HouseholdReport: Equatable {
+    let id: UUID
+    let reporter: String
+
+    init?(_ report: Report) {
+        guard report.delivered, Household.matches(try? report.origin()),
+              let reporter = report.householdReporter, Household.validReporter(reporter),
+              let id = report.receipt?.id, id == report.frozen?.id else { return nil }
+        self.id = id
+        self.reporter = reporter
+    }
+
+    var tracker: URL {
+        Household.origin.appending(path: "tracker/\(id.uuidString.lowercased())")
+    }
+
+    func outstanding(using transport: any Transport, reporter: String) async throws -> Int {
+        guard self.reporter == reporter else { throw Issue.account }
+        let url = Household.login.appending(path: "submissions/\(id.uuidString.lowercased())/status")
+        let data = try await transport.perform(URLRequest(url: url))
+        struct Status: Decodable {
+            let id: UUID
+            let outstanding: Int
+        }
+        let response = try JSONDecoder().decode(Status.self, from: data)
+        guard response.id == id, (0...16).contains(response.outstanding) else { throw FeedbackError.invalid }
+        return response.outstanding
+    }
+}
+
+struct ReplyBadge: View {
+    let report: HouseholdReport
+    let session: HouseholdSession
+    var showFailure = false
+    @Environment(\.scenePhase) private var phase
+    @State private var count: Int?
+    @State private var failed = false
+
+    var body: some View {
+        let active = phase == .active && session.signedIn && session.account?.reporter == report.reporter
+        VStack(alignment: .leading) {
+            if active, let count, count > 0 {
+                Label(count == 1 ? "1 question needs your reply" : "\(count) questions need your reply",
+                      systemImage: "bubble.left.fill")
+                    .font(.subheadline.weight(.semibold))
+            } else if active && failed && showFailure {
+                Text("Couldn’t check for questions. Open the tracker to check directly.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: active ? report : nil) {
+            count = nil
+            failed = false
+            guard active, let account = session.account else { return }
+            do {
+                let result = try await report.outstanding(using: account.transport, reporter: account.reporter)
+                if !Task.isCancelled, session.account?.transport.sessionID == account.transport.sessionID { count = result }
+            } catch {
+                guard !Task.isCancelled, session.account?.transport.sessionID == account.transport.sessionID else { return }
+                if case FeedbackError.response(let code) = error, Household.isLoginFailure(code) {
+                    session.signOut()
+                } else {
+                    failed = true
+                }
+            }
         }
     }
 }

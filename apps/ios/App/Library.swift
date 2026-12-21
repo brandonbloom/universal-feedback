@@ -5,8 +5,10 @@ struct Entry: Identifiable {
     let title: String
     let modified: Date
     let status: String
+    let tracked: HouseholdReport?
 
     init(_ report: Report) {
+        tracked = HouseholdReport(report)
         id = report.id
         title = report.title
         modified = report.modified

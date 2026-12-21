@@ -18,7 +18,7 @@ Tap **Cancel** to close the draft. If you have unsaved edits, choose **Save Draf
 
 For the private household test, tap **Use Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
 
-The household relay stores the message and files in the cloud until the Mac retrieves them. **Sent** confirms cloud delivery even when the Mac is offline. The collector records a stable account identifier. The relay schedules its copy for deletion 24 hours after the Mac verifies delivery. Local copies remain.
+The household tracker stores your feedback and a stable account identifier in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
 For a custom destination, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Check the displayed address. A custom address stays with this report. The app never switches destinations or follows redirects during delivery. Tap **Send** at the top right and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
@@ -27,6 +27,12 @@ For a custom destination, enter a trusted test receiver’s HTTPS address, such 
 ## Find and retry reports
 
 Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+
+## Answer a question
+
+Open a **Sent** household report and tap **Sign In to check for questions** if needed. Use the account that sent the feedback. When signed in, the app checks visible reports for unanswered questions when you return to the app. A count appears next to **Sent** when a reply is needed.
+
+Tap **Open tracker to view and reply** in the report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the count. Custom receivers and incomplete uploads do not show these badges.
 
 ## Inspect a sent report
 
