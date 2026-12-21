@@ -152,6 +152,7 @@ with sync_playwright() as playwright:
             return yaml.safe_load(archive.read("feedback.yaml")), archive.testzip()
 
     original, bad = save()
+    assert page.evaluate("sessionStorage.length") == 0
     assert original["title"] == "canary timeout" and original["titleSource"] == "generated"
     assert bad is None and original["app"] == "Sample"
     assert original["component"] == "Player"
@@ -196,13 +197,19 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Send", exact=True).click()
     success = page.get_by_role("dialog", name="Feedback sent", exact=True)
     expect(success).to_be_visible()
+    details = success.locator("#details")
+    expect(success.get_by_role("heading")).to_have_text("Feedback #1 sent")
+    expect(details).to_have_accessible_name("#1")
+    expect(success.locator("output")).to_have_text("Feedback sent")
+    expect(details).to_be_focused()
+    expect(success.locator("#reference")).to_have_count(0)
+    page.keyboard.press("Enter")
+    expect(success.locator("#submitted")).to_contain_text("[removed] failed")
+    expect(success.locator("#submitted")).not_to_contain_text("canary")
     expect(success.locator("#reference code")).to_have_text(manifest["id"][:8])
-    expect(success.locator("#reference span")).to_be_hidden()
-    expect(success.locator("#follow-up")).to_contain_text("follow up")
-    success.locator("#reference summary").click()
     expect(success.locator("#reference span")).to_have_text(manifest["id"])
     expect(success.locator("#reference span")).to_be_visible()
-    success.get_by_role("button", name="Done").focus()
+    expect(success.locator("#reference code")).to_have_css("user-select", "all")
     expect(page.locator("#where")).to_be_hidden()
     expect(success.get_by_role("button")).to_have_count(1)
     expect(success.get_by_role("button", name="Done")).to_be_focused()
@@ -242,11 +249,12 @@ with sync_playwright() as playwright:
     expect(page.locator("#where")).to_contain_text("https://example.invalid/ufb/form")
     expect(page.locator("#where")).to_contain_text("Draft-only notice")
     page.get_by_role("button", name="Retry delivery").click()
-    expect(success.get_by_role("heading", name="Feedback sent")).to_be_visible()
-    expect(success).not_to_contain_text("Reference ID")
-    expect(success.locator("#reference span")).to_be_hidden()
+    expect(success.get_by_role("heading")).to_have_text("Feedback #2 sent")
+    details.click()
+    expect(success.locator("#reference")).to_contain_text("Your copy")
+    expect(success.locator("#submitted")).to_contain_text("Check the docs")
+    expect(success.locator("#reference span")).to_be_visible()
     assert len(success.locator("#reference code").inner_text()) == 8
-    expect(success.locator("#follow-up")).to_contain_text("your records")
     expect(success.get_by_role("button")).to_have_count(1)
     expect(page.locator("#where")).to_be_hidden()
     assert success.evaluate("el => el.scrollWidth <= el.clientWidth && el.offsetWidth <= innerWidth")
@@ -298,7 +306,9 @@ with sync_playwright() as playwright:
     warn.get_by_text("Cancel", exact=True).click()
     page.get_by_role("button", name="Send", exact=True).click()
     warn.get_by_text("Continue", exact=True).click()
-    page.get_by_text("Done").click()
+    expect(details).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(success).to_have_count(0)
     assert page.evaluate("sent.length") == 2
     assert page.evaluate("sent[1].artifacts") == []
     page.evaluate("""async () => {
@@ -410,6 +420,8 @@ with sync_playwright() as playwright:
     updated, _ = save()
     assert updated["id"] != original["id"]
     assert page.evaluate("closes") == 0
+    page.clock.install()
+    page.emulate_media(reduced_motion="reduce")
     page.locator("#send").click()
     page.locator("#retry").click()
     expect(success).to_be_visible()
@@ -419,7 +431,31 @@ with sync_playwright() as playwright:
     assert comment["comment"] == "Make this larger"
     assert set(comment) == {"id", "comment", "page"}
     assert set(comment["page"]) == {"viewport", "selector"}
-    page.locator("#close").click()
+    expect(details).to_have_text("#4")
+    details.hover()
+    page.clock.fast_forward(3200)
     page.wait_for_function("closes === 1")
+    expect(success).to_have_count(0)
+    page.evaluate("""async () => {
+        const { present } = await import("./embed.js");
+        const dialog = await present({
+            selectedText: "", message: "Example <b>text</b>",
+            delivery: {url: location.origin, async send() {return {id: "item-12"}}},
+        });
+        dialog.addEventListener("close", () => closes++);
+    }""")
+    page.locator("#send").click()
+    expect(details).to_have_text("#5")
+    details.click()
+    page.clock.fast_forward(3500)
+    expect(success.locator("#submitted")).to_have_text("Example <b>text</b>")
+    expect(success.locator("#submitted b")).to_have_count(0)
+    assert page.evaluate("Object.values(sessionStorage)") == ["5"]
+    expect(success.locator("#reference code")).to_have_text("item-12")
+    expect(success.locator("#reference span")).to_have_count(0)
+    page.locator("#close").click()
+    page.wait_for_function("closes === 2")
+    page.clock.fast_forward(3500)
+    assert page.evaluate("closes") == 2
     assert not errors, errors
     browser.close()

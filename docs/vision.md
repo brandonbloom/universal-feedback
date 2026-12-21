@@ -2,6 +2,8 @@
 
 These goals extend beyond the prototype. See the [design review](review.html) for tested behavior and open questions.
 
+For app behavior and wording, see [UI principles](ui.html).
+
 ## Keep submission simple
 
 Accept a single image, a suggestion or an automated error report without requiring a category. A receiver can route several reports to one bug, split one into several tasks or take no action. Reporters should be able to submit without an account in the team's issue tracker.

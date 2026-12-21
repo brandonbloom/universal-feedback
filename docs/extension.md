@@ -38,7 +38,7 @@ When you open the popup on a supported HTTPS site, it checks the site’s feedba
 
 If the page changes or you resume a saved draft, use the refresh button (**Find destination**) to check again. Check the new address before sending. If delivery fails, keep the popup open and retry without editing to reuse the same report ID. Editing creates a new report. If the site requires sign-in, blocks delivery or offers no compatible method, save a bundle to share later through the [web app](web-app.html).
 
-Copy the **Reference** from the confirmation before closing the popup. Choose **Show full reference** if you need the complete value. The popup labels a reference **from your draft** when the destination gives no usable receipt or the docs integration keeps its response private. The recipient may use a different reference. The popup does not save references in history.
+Choose the number in **Feedback #1 sent** to open the reference. The confirmation stays open while you read the reference or hover over it. Otherwise it disappears after three seconds with the tab visible. The number counts sends in this popup and continues across openings if you opt into history. Copy the reference or choose **Full** to see the complete value. The popup labels a reference **from your draft** when the destination gives no usable receipt or the docs integration keeps its response private. The recipient may use a different reference. The popup does not save references in history.
 
 ### When giving feedback on the UFB docs
 

@@ -13,7 +13,7 @@ ALL = GO | WEB | {"relay", "android", "docs", "dogfood", "live", "planner", "pyt
 
 def affected(path):
     p = Path(path)
-    if path.startswith(("apps/macos/Snapshots/", "storybook/Snapshots/")):
+    if path.startswith(("apps/ios/Snapshots/", "apps/macos/Snapshots/", "storybook/Snapshots/")):
         return {"docs"}
     if path in {"go.mod", "go.sum"} or len(p.parts) == 1 and p.suffix == ".go":
         return {"go"} if path.endswith("_test.go") else GO

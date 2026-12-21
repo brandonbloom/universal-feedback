@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -230,9 +231,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     send = page.locator("#send")
     assert submitted == []
     send.click()
-    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    page.locator("output button[aria-expanded]").wait_for()
     assert submitted == [str(note.id)]
-    assert page.locator("output strong").inner_text().strip() == "Reference"
+    assert page.locator("output button[aria-expanded]").inner_text() == "#1"
+    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
+    page.locator("output button[aria-expanded]").click()
+    assert "Reference" in page.locator("output").inner_text()
     assert page.locator("output code").inner_text() == str(note.id)[:8]
     assert "from your draft" in page.locator("output").inner_text()
     page.get_by_role("button", name="Show full reference").click()
@@ -264,9 +268,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert "destination changed" in checks.inner_text()
     assert "potentially sensitive text" not in checks.inner_text()
     checks.get_by_text("Continue").click()
-    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    page.locator("output button[aria-expanded]").wait_for()
     assert submitted == [str(note.id), "New draft"]
-    assert page.locator("output strong").inner_text().strip() == "Reference"
+    assert page.locator("output button[aria-expanded]").inner_text() == "#2"
+    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
+    page.locator("output button[aria-expanded]").click()
+    assert "Reference" in page.locator("output").inner_text()
     assert page.locator("output code").inner_text()
     message.fill("Standalone note")
     assert lookups == ["https://site.test/.well-known/ufb.json"] * 3
@@ -388,12 +395,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert len(page.evaluate("posts")) == 1, page.locator("output").inner_text()
     assert message.input_value() == "Changed draft"
     send.click()
-    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    page.locator("output button[aria-expanded]").wait_for()
     assert send.is_disabled()
     expected = [local + "/ufb/form", "POST", "omit", "error", "no-referrer",
                 str(note.id), "Changed draft", "screenshot.png"]
     assert page.evaluate("posts") == [expected, expected]
-    assert page.locator("output strong").inner_text().strip() == "Reference"
+    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
+    page.locator("output button[aria-expanded]").click()
+    assert "Reference" in page.locator("output").inner_text()
     assert page.locator("output code").inner_text() == str(note.id)[:8]
     assert "from your draft" in page.locator("output").inner_text()
     page.get_by_role("button", name="Show full reference").click()
@@ -411,7 +420,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert page.locator("#names").is_hidden()
     assert page.locator("#endpoint").text_content() == local + "/ufb/form"
     send.click()
-    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    page.locator("output button[aria-expanded]").wait_for()
     assert len(page.evaluate("posts")) == 3 and len(lookups) == 1
     page.evaluate("url => activePage = url", docs)
     message.fill("Changed draft")
@@ -538,12 +547,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert len(submitted) == 2
     send.click()
     checks.get_by_text("Continue").click()
-    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    page.locator("output button[aria-expanded]").wait_for()
     assert submitted[-1] == str(note.id)
-    assert page.locator("output strong").inner_text().strip() == "Reference"
+    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
+    page.locator("output button[aria-expanded]").click()
+    assert "Reference" in page.locator("output").inner_text()
     assert page.locator("output code").inner_text() == "example-42"
     assert "from your draft" not in page.locator("output").inner_text()
-    assert page.locator("output button").count() == 0
+    assert page.locator("output button").count() == 1
     assert "invalid.test" not in page.locator("output").inner_text()
     assert "example-42" not in page.evaluate("JSON.stringify(localStorage)")
     page.locator("#open").click()
@@ -613,7 +624,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     send.click()
     assert "one whole file" in checks.inner_text()
     checks.get_by_text("Continue").click()
-    page.get_by_text("Feedback sent to", exact=False).wait_for()
+    page.locator("output button[aria-expanded]").wait_for()
     assert submitted[-1] == str(note.id)
     assert "sample.txt" not in page.evaluate("JSON.stringify(localStorage)")
     page.get_by_role("button", name="Remove sample.txt").click()

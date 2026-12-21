@@ -1,4 +1,4 @@
-"""Exercise the built site at both its GitHub Pages path and local root."""
+"""Exercise search, themes and screenshots at the Pages path and local root."""
 
 import os
 from pathlib import Path
@@ -23,8 +23,48 @@ def serve(route):
     if not file.is_relative_to(dist) or not file.is_file():
         route.abort()
         return
-    headers = {} if static else {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'"}
+    headers = {} if static else {"Content-Security-Policy": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'"}
     route.fulfill(path=file, headers=headers)
+
+
+def luminance(rgb):
+    channels = [int(x) / 255 for x in rgb.removeprefix("rgb(").removesuffix(")").split(", ")]
+    linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in channels]
+    return sum(c * weight for c, weight in zip(linear, [0.2126, 0.7152, 0.0722]))
+
+
+def check_theme(page, scheme):
+    page.emulate_media(color_scheme=scheme)
+    page.goto(origin + base + "web.html")
+    brightness = luminance(page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor"))
+    assert (brightness < 0.1) == (scheme == "dark")
+    page.locator(".docs-toggle").click()
+    pairs = page.locator("body, #site-feedback, #docs-menu a, .copy a, .codehilite span").evaluate_all("""els => {
+      const pairs = new Map();
+      for (const el of els) {
+        let bg = el;
+        while (getComputedStyle(bg).backgroundColor === "rgba(0, 0, 0, 0)") bg = bg.parentElement;
+        const pair = [getComputedStyle(el).color, getComputedStyle(bg).backgroundColor];
+        pairs.set(String(pair), pair);
+      }
+      return [...pairs.values()];
+    }""")
+    assert len(pairs) >= 7  # body, links, navigation, button and syntax tokens
+    for fg, bg in pairs:
+        low, high = sorted([luminance(fg), luminance(bg)])
+        assert (high + 0.05) / (low + 0.05) >= 4.5, (scheme, fg, bg)
+    for slug in ("macos", "ios", "web", "web-app", "extension", "safari"):
+        page.goto(origin + base + slug + ".html")
+        images = page.locator("picture img.screen")
+        assert images.count(), slug
+        for image in images.all():
+            url = image.evaluate("async el => { await el.decode(); return el.currentSrc }")
+            assert url.endswith("-dark.png") == (scheme == "dark"), url
+    page.goto(origin + base + "handbook.html")
+    assert page.locator("picture img.screen").evaluate_all("""async images => {
+      await Promise.all(images.map(img => img.decode()));
+      return images.length >= 9 && images.every(img => img.currentSrc.startsWith("data:image/png;"));
+    }""")
 
 
 with sync_playwright() as p:
@@ -64,5 +104,7 @@ with sync_playwright() as p:
     expect(field).to_be_hidden()
     assert all(url.startswith(origin + base) and "zxycantbefound" not in url for url in requests)
     assert any("/pagefind/" in url for url in requests) == static
+    for scheme in ("light", "dark"):
+        check_theme(page, scheme)
     assert not errors, errors
     browser.close()

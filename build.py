@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from html import escape
@@ -21,20 +22,32 @@ out = Path("dist")
 out.mkdir(exist_ok=True)
 # Publish only reviewed synthetic fixtures. Avoid copying test output or user drafts.
 screens = {
-    "mac-draft": "apps/macos/Snapshots/Feedback/Previews/Draft/mac.light.png",
-    "mac-sent": "apps/macos/Snapshots/Feedback/Previews/Sent feedback/mac.dark.png",
-    "studio": "storybook/Snapshots/studio.png",
-    "composer": "storybook/Snapshots/composer.png",
-    "popup": "storybook/Snapshots/popup.png",
-    "popup-dark": "storybook/Snapshots/popup-dark.png",
-    "capture": "storybook/Snapshots/capture.png",
+    "mac-draft": "apps/macos/Snapshots/Feedback/Previews/Draft/mac.{scheme}.png",
+    "mac-sent": "apps/macos/Snapshots/Feedback/Previews/Sent feedback/mac.{scheme}.png",
+    "ios-draft": "apps/ios/Snapshots/Feedback/Previews/Draft/iphone.{scheme}.png",
+    "ios-sent": "apps/ios/Snapshots/Feedback/Previews/Sent feedback/iphone.{scheme}.png",
+    "studio": "storybook/Snapshots/studio{suffix}.png",
+    "composer": "storybook/Snapshots/composer{suffix}.png",
+    "popup": "storybook/Snapshots/popup{suffix}.png",
+    "capture": "storybook/Snapshots/capture{suffix}.png",
 }
 (out / "screens").mkdir(exist_ok=True)
 for name, source in screens.items():
-    data = Path(source).read_bytes()
-    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise ValueError(f"Missing snapshot for {name}. Run git lfs pull before building docs.")
-    (out / "screens" / f"{name}.png").write_bytes(data)
+    for scheme, suffix in (("light", ""), ("dark", "-dark")):
+        data = Path(source.format(scheme=scheme, suffix=suffix)).read_bytes()
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError(f"Missing {scheme} snapshot for {name}. Run git lfs pull before building docs.")
+        (out / "screens" / f"{name}{suffix}.png").write_bytes(data)
+
+
+def picture(match):
+    name = match[1]
+    if name not in screens:
+        raise ValueError(f"Unknown screen {name}")
+    return (f'<picture><source media="(prefers-color-scheme: dark)" '
+            f'srcset="screens/{name}-dark.png">{match[0]}</picture>')
+
+
 description = out / ".well-known/ufb.json"
 discovery_link = '<link rel="ufb" type="application/json" href="{}.well-known/ufb.json">' if static else ""
 if static:
@@ -79,6 +92,15 @@ for src in [
 subprocess.run(
     ["dot", "-Tsvg", "docs/model.dot", "-o", str(out / "model.svg")], check=True
 )
+diagram = out / "model.svg"
+diagram.write_text(diagram.read_text().replace("</svg>", """<style>
+@media (prefers-color-scheme: dark) {
+  .node path { fill: #332e4c }
+  text { fill: #f3f1ff }
+  .edge path, .edge polygon { stroke: #b9acff }
+  .edge polygon { fill: #b9acff }
+}
+</style></svg>"""))
 catalog = json.loads(Path("registry.json").read_text())
 for entry in catalog:
     assert Path(entry["entry"]).exists()
@@ -167,6 +189,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
             source.read_text(), extensions=["tables", "fenced_code", "codehilite"],
             extension_configs={"codehilite": {"guess_lang": False}},
         )
+        body = re.sub(r'<img class="screen" src="screens/([a-z-]+)\.png"[^>]*>', picture, body)
         references = {
             "android": [("Dokka", "android/index.html")],
             "python": [("Python API", "python.html")],

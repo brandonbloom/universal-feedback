@@ -6,7 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
-- Feedback confirmations show a short reference you can use when following up. Select the code in the web composer to see the full reference.
+- The docs and screenshots follow your system appearance. See the [iOS guide](ios.html) for draft and sent previews.
+- The web confirmation closes automatically. Select the feedback number to keep it open and see the reference.
 - The embedded [feedback form](web.html) groups the page name and reporting app under **Include page details**. Clear it to leave both out.
 - Drop files onto the [feedback form](start.html) to attach them. Review the files in your draft and remove any you want to leave out before sending.
 - Search the docs with **⌘K** or **Ctrl+K**. Use the arrow keys to move among results. Queries stay in your browser.

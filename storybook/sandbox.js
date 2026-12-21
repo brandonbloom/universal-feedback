@@ -1,13 +1,14 @@
 // Installed before any production module in the disposable preview frame.
 (() => {
+  const dark = location.hash === "#dark";
   const note = "Changing the sort order clears my search.";
   const canvas = document.createElement("canvas");
   canvas.width = 840;
   canvas.height = 336;
   const context = canvas.getContext("2d");
-  context.fillStyle = "#f1efff";
+  context.fillStyle = dark ? "#353054" : "#f1efff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#302661";
+  context.fillStyle = dark ? "#efeaff" : "#302661";
   context.font = "bold 38px system-ui";
   context.fillText("Reading list", 44, 78);
   context.font = "30px system-ui";
@@ -52,26 +53,30 @@
     return report ? Response.json(report) : new Response(null, { status: 404 });
   };
 
+  // Preview the production dark media query even on a light desktop, and
+  // vice versa. The web composer keeps its styles inside its shadow root.
+  function previewScheme(root) {
+    for (const sheet of root.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule.media?.mediaText === "(prefers-color-scheme: dark)")
+          rule.media.mediaText = dark ? "all" : "not all";
+      }
+    }
+  }
+
   window.addEventListener("load", async () => {
     if (location.pathname.endsWith("/composer.html")) {
       const { openComposer } = await import("./web/composer.js");
-      const open = () => openComposer({
+      const open = () => previewScheme(openComposer({
         app: "Reading list", component: "Search", message: note, selectedText: "Sort by title",
         reportingApp: "Reading list", reportingAppVersion: "1.2.0", visualFeedback: true,
         ...(location.search === "?suggestion" && { title: "Sorting clears search", titleSource: "generated" }),
-      });
+      }).getRootNode());
       document.querySelector("button").onclick = open;
       open();
       return;
     }
-    if (location.pathname.endsWith("/popup.html")) {
-      // Force the popup's own media query independently of the reviewer's desktop.
-      for (const rule of document.styleSheets[0].cssRules) {
-        if (rule.media?.mediaText === "(prefers-color-scheme: dark)") {
-          rule.media.mediaText = location.hash === "#dark" ? "all" : "not all";
-        }
-      }
-    }
+    previewScheme(document);
     const field = document.querySelector("textarea");
     field.value = note;
     field.dispatchEvent(new Event("input", { bubbles: true }));

@@ -1,4 +1,4 @@
-import { bindFileDrop, mountDraftFields } from "../web/draft-fields.js";
+import { bindFileDrop, mountDraftFields, showSuccessfulSend } from "../web/draft-fields.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
 import { Client, compose, confirmEvidence, feedbackReference } from "../web/client.js";
@@ -679,8 +679,7 @@ $("send").onclick = () =>
       const reference = receiptId || draft.manifest.id;
       rememberRemote(reference, !receiptId);
       reset();
-      $("status").textContent = "Sent to " + selected.url + " · Reference " +
-        feedbackReference(reference) + (receiptId ? "" : " (from your draft)");
+      showSuccessfulSend($("status"), reference, !receiptId);
       return;
     }
     const sender =
@@ -712,7 +711,7 @@ $("send").onclick = () =>
       });
       if (selected !== local) rememberRemote(receipt.id);
       reset();
-      $("status").textContent = "Delivered · Reference " + feedbackReference(receipt.id);
+      showSuccessfulSend($("status"), receipt.id);
     } catch (error) {
       throw Error(
         error.message +

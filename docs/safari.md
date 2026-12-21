@@ -2,7 +2,7 @@
 
 The [iOS](ios.html) and [macOS](macos.html) apps can include **UFB · Save feedback** for Safari. Enable it in Safari’s extension settings, then open a webpage and choose the extension from Safari’s menu or toolbar.
 
-<img class="screen" src="screens/popup-dark.png" alt="Shared Safari and Chromium feedback popup in dark mode">
+<img class="screen" src="screens/popup.png" alt="Shared Safari and Chromium feedback popup">
 
 ## Send or save feedback from a page
 
