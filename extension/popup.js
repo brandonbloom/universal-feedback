@@ -45,7 +45,8 @@ function update() {
   if (message.value.trim()) items.push("Note");
   if (!review.hidden) items.push("Screenshot");
   $("#contents").textContent = items.join(" + ") || "Add a note or screenshot";
-  capture.textContent = review.hidden
+  capture.setAttribute("aria-expanded", String(!review.hidden));
+  $("#capture span").textContent = review.hidden
     ? "Capture visible tab"
     : "Remove screenshot";
   capture.disabled = busy || !!start;
