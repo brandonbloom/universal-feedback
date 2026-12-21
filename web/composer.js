@@ -1,4 +1,5 @@
 import { Client, compose } from "./client.js";
+import { isText } from "./privacy.js";
 import { screenshot } from "./collect.js";
 
 export function openComposer({
@@ -17,20 +18,24 @@ export function openComposer({
   h2{margin:0 0 18px;font-size:23px;letter-spacing:-.7px}textarea{font:inherit;width:100%;padding:14px;border:1px solid #cbc9db;border-radius:12px;resize:vertical}
   button,.file{font:600 14px system-ui;cursor:pointer;padding:10px 14px;color:#42397d;background:#f0effa;border:0;border-radius:9px;display:inline-block}
   button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.65} .send{background:#5742d1;color:white}
-  .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}details{margin:18px 0;color:#595673;font-size:14px;overflow-wrap:anywhere}summary{cursor:pointer}
+  [hidden]{display:none}input{max-width:100%}dialog{overflow-wrap:anywhere} .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}details{margin:18px 0;color:#595673;font-size:14px;overflow-wrap:anywhere}summary{cursor:pointer}
   img,video{display:block;max-width:100%;max-height:190px}pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px}
   .end{justify-content:space-between}.plain{background:none;color:#514c68;padding-left:0}
   fieldset{margin:0;border:none;padding:0;min-width:0}output{display:block;color:#494070;overflow-wrap:anywhere;margin-top:10px}
   </style><dialog aria-label="Send feedback"><h2>Send feedback</h2>
-  <form><fieldset><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
+  <p id="where"></p><form><fieldset><textarea autofocus rows="4" maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
   <div class="line"><button type="button" id="pick">+ Attach</button><input type="file" multiple hidden>
   <button type="button" id="capture">Screenshot</button></div>
-  <details><summary></summary><p id="where"></p><div id="items"></div><div id="extra" class="line"></div>
+  <details><summary></summary><p>Check files and media metadata for private details. No automatic redaction.</p><div id="items"></div><div id="extra" class="line"></div>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
-  <button type="button" id="scrub">Scrub locally</button></div>
-  <small>Replaces whole, case-sensitive matches in the note, filenames and text files. Clears app context. Check the result before sharing.</small></details>
+  <button type="button" id="scrub">Preview scrub</button></div>
+  <small>Preview whole, case-sensitive matches in the note, filenames and text files. Applying clears app context and file sources. Text and JSON only, up to 4 MiB each.</small></details>
   <div class="line end"><button type="button" id="export" class="plain">Save bundle</button>
   <button class="send">Send</button></div></fieldset></form>
+  <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
+  <p>Applying drops app context and file sources. Edited files become plain text. Excerpts show the first match in each file.</p>
+  <div id="results"></div>
+  <div class="line"><button id="discard">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
   <output role="status"></output><div class="line end"><button class="plain" id="close">Cancel</button><button id="retry" hidden>Retry delivery</button></div>
   </dialog>`;
   const $ = (s) => root.querySelector(s),
@@ -44,28 +49,33 @@ export function openComposer({
     busy = false;
   $("textarea").oninput = () => {
     prepared = undefined;
+    summarize();
   };
   const retry = $("#retry");
   retry.style.display = "none";
   $("textarea").value = message;
   $("#where").textContent =
-    "Destination: " +
-    client.base +
-    ". Check each file for private details. No automatic redaction.";
+    "Destination: " + client.base + " · Saving a bundle does not send it.";
   function clear() {
     for (const url of previews) URL.revokeObjectURL(url);
     previews.clear();
+  }
+  function summarize() {
+    const contents = [];
+    if ($("textarea").value.trim()) contents.push("Note");
+    if (includeApp) contents.push("App context");
+    if (files.length)
+      contents.push(
+        files.length + (files.length === 1 ? " attachment" : " attachments"),
+      );
+    $("summary").textContent = ["Review", ...contents].join(" · ");
   }
   function render() {
     prepared = undefined;
     clear();
     const items = $("#items");
     items.replaceChildren();
-    $("summary").textContent =
-      "Sharing your note" +
-      (includeApp ? " and app context" : "") +
-      (files.length ? " · " + files.length + " attachment(s)" : "") +
-      " · Review";
+    summarize();
     if (app || component) {
       const label = document.createElement("label"),
         check = document.createElement("input");
@@ -78,7 +88,7 @@ export function openComposer({
       label.append(check, " " + [app, component].filter(Boolean).join(" / "));
       items.append(label);
     }
-    files.forEach(({ file }, index) => {
+    files.forEach(({ file, profile = "file", source }, index) => {
       const row = document.createElement("div"),
         remove = document.createElement("button");
       row.className = "line";
@@ -88,7 +98,19 @@ export function openComposer({
         files.splice(index, 1);
         render();
       };
-      row.append(file.name + " · " + file.size.toLocaleString() + " B", remove);
+      remove.setAttribute("aria-label", "Remove " + file.name);
+      row.append(
+        [
+          file.name,
+          file.size.toLocaleString() + " B",
+          file.type || "unknown type",
+          profile,
+          source,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        remove,
+      );
       items.append(row);
       if (/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) {
         const el = document.createElement(
@@ -99,7 +121,7 @@ export function openComposer({
         el.src = URL.createObjectURL(file);
         previews.add(el.src);
         items.append(el);
-      } else if (/^(application\/json|text\/plain)$/.test(file.type)) {
+      } else if (isText(file.type)) {
         const pre = document.createElement("pre");
         file
           .slice(0, 4096)
@@ -108,54 +130,145 @@ export function openComposer({
             (t) =>
               (pre.textContent =
                 t + (file.size > 4096 ? "… (preview truncated)" : "")),
+            () => (pre.textContent = "Preview unavailable."),
           );
         items.append(pre);
-      }
+      } else items.append("No preview available. Review this file separately.");
     });
   }
   const add = (item) => {
-    if (!busy && !frozen) {
+    if (dialog.open && !busy && !frozen && !proposal) {
       files.push(item);
       render();
       $("details").open = true;
     }
   };
+  // Late collector results must never change the draft after a review boundary.
+  let generation = 0,
+    proposal;
   for (const { label, collect } of collectors) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "+ " + label;
     button.onclick = async () => {
+      button.disabled = true;
+      let timer;
+      const pending = generation;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(reject, 5000);
+      });
       try {
-        add(await collect());
+        const item = await Promise.race([collect(), timeout]);
+        if (pending !== generation) return;
+        if (
+          !(item?.file instanceof File) ||
+          !item.file.size ||
+          item.file.size > 4 * 1024 ** 2
+        )
+          throw Error();
+        add({ file: item.file, profile: item.profile, source: item.source });
       } catch {
-        status.textContent = "Collection failed.";
+        if (pending === generation)
+          status.textContent =
+            "Collection failed, timed out or exceeded 4 MiB.";
+      } finally {
+        clearTimeout(timer);
+        button.disabled = false;
       }
     };
     $("#extra").append(button);
   }
+
+  const identifier = $("#identifier");
+  function finishPreview(apply) {
+    const result = proposal;
+    proposal = undefined;
+    $("#proposal").hidden = true;
+    $("#results").replaceChildren();
+    $("form").hidden = false;
+    $("fieldset").disabled = false;
+    identifier.value = "";
+    if (apply) {
+      $("textarea").value = result.message;
+      files.splice(0, files.length, ...result.files);
+      includeApp = false;
+      render();
+      status.textContent =
+        result.count +
+        " matches replaced locally. Check the draft before sharing.";
+    } else status.textContent = "Original draft kept.";
+    $("textarea").focus();
+  }
+  $("#discard").onclick = () => finishPreview(false);
+  $("#apply").onclick = () => finishPreview(true);
+  identifier.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      $("#scrub").click();
+    }
+  };
   $("#scrub").onclick = async () => {
-    if (busy || frozen) return;
+    if (busy || frozen || proposal) return;
+    generation++;
     busy = true;
     $("fieldset").disabled = true;
     try {
       const { scrub } = await import("./privacy.js");
       const result = await scrub(
         { message: $("textarea").value, files },
-        $("#identifier").value,
+        identifier.value,
       );
-      $("textarea").value = result.message;
-      $("#identifier").value = "";
-      files.splice(0, files.length, ...result.files);
-      includeApp = false;
-      render();
-      status.textContent = result.count + " matches replaced locally. App context removed.";
+      if (!dialog.open) return;
+      const results = $("#results");
+      function show(label, text) {
+        const pre = document.createElement("pre");
+        pre.textContent = text;
+        results.append(label, pre);
+      }
+      show(
+        "Note · " + result.messageCount + " matches",
+        result.message || "(empty)",
+      );
+      result.files.forEach(({ file, profile }, i) => {
+        const change = result.changes[i];
+        show(
+          [
+            file.name,
+            file.size + " B",
+            profile,
+            file.type,
+            change.nameCount + " in name",
+            change.bodyCount + " in contents",
+            change.metadataRemoved && "metadata changed",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          change.excerpt,
+        );
+      });
+      proposal = result;
+      $("form").hidden = true;
+      $("#proposal").hidden = false;
+      $("h3").focus();
+      status.textContent = result.count + " matches. No changes applied yet.";
     } catch (err) {
       status.textContent = err.message;
     } finally {
       busy = false;
-      $("fieldset").disabled = false;
+      $("fieldset").disabled = Boolean(proposal);
     }
   };
+  function ready() {
+    if (busy || proposal) return false;
+    if (identifier.value) {
+      $("details").open = true;
+      identifier.focus();
+      status.textContent = "Preview the scrub or clear the identifier first.";
+      return false;
+    }
+    generation++;
+    return true;
+  }
   $("#pick").onclick = () => $("input").click();
   $("input").onchange = (e) => {
     for (const file of e.target.files) add({ file });
@@ -179,6 +292,7 @@ export function openComposer({
       files: [...files],
     }));
   $("#export").onclick = async () => {
+    if (!ready()) return;
     busy = true;
     $("fieldset").disabled = true;
     try {
@@ -196,7 +310,7 @@ export function openComposer({
     }
   };
   async function send() {
-    if (busy) return;
+    if (!ready()) return;
     busy = true;
     $("fieldset").disabled = true;
     $("#close").disabled = true;
@@ -240,10 +354,12 @@ export function openComposer({
     send();
   };
   dialog.oncancel = (e) => {
-    if (busy) e.preventDefault();
+    if (busy || proposal) e.preventDefault();
+    if (proposal) finishPreview(false);
   };
   $("#close").onclick = () => dialog.close();
   dialog.onclose = () => {
+    generation++;
     clear();
     host.remove();
   };

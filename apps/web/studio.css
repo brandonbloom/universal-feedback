@@ -1,0 +1,255 @@
+:root {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #182d3b;
+  background: #f6f5ef;
+  --line: #dbdfdb;
+  --accent: #ad411e;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+main {
+  width: min(1040px, 92%);
+  margin: auto;
+  padding-bottom: 80px;
+}
+header,
+.row,
+header strong,
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+header {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mark {
+  font: bold 32px/36px system-ui;
+  background: var(--accent);
+  width: 36px;
+  text-align: center;
+  color: white;
+  border-radius: 10px;
+}
+small,
+code {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  color: #4c6268;
+}
+.intro {
+  margin: 32px 0 22px;
+}
+h1 {
+  font:
+    normal clamp(36px, 5vw, 58px)/1 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(290px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+section,
+dialog {
+  padding: clamp(18px, 3vw, 30px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 4px 8px #17374205;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+aside section + section,
+#history {
+  margin-top: 18px;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #c5cecf;
+  border-radius: 9px;
+  background: white;
+  padding: 10px 14px;
+}
+button {
+  font-size: 14px;
+  font-weight: 620;
+  cursor: pointer;
+  min-height: 44px;
+}
+button:hover,
+summary:hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.primary,
+#save {
+  width: 100%;
+  color: white;
+  background: var(--accent);
+  border: none;
+  margin-top: 16px;
+}
+#save {
+  background: #182d3b;
+  margin: 0;
+}
+.primary:hover,
+#save:hover {
+  filter: brightness(1.15);
+  color: white;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 20px;
+}
+.choice {
+  justify-content: start;
+  gap: 8px;
+}
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+textarea,
+input:not([type="checkbox"], [hidden]) {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  font-size: 16px;
+  font-weight: 400;
+}
+textarea {
+  min-height: 165px;
+  resize: vertical;
+}
+:focus-visible {
+  outline: 3px solid #33889c;
+  outline-offset: 2px;
+}
+details {
+  margin-top: 14px;
+}
+summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 22px 0;
+}
+p {
+  color: #53636d;
+  font-size: 14px;
+  margin: 10px 0;
+}
+#drop,
+#recover {
+  padding: 22px 12px;
+  text-align: center;
+  background: #f8faf9;
+  border: 1px dashed #b1c4c2;
+  border-radius: 12px;
+  margin: 16px 0 0;
+}
+#drop p {
+  margin-bottom: 0;
+}
+#recover {
+  margin: 0 0 18px;
+  background: #fff2da;
+}
+#recover button,
+#edit {
+  margin-top: 10px;
+}
+article {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 14px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 280px;
+  padding: 14px;
+  background: #f6f5ef;
+  font-size: 13px;
+}
+img {
+  max-width: 100%;
+  max-height: 280px;
+}
+dialog {
+  width: min(620px, 94%);
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #10233099;
+}
+#status:not(:empty) {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #182d3b;
+  color: white;
+}
+#progress,
+#storage {
+  color: #854020;
+}
+#history button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+@media (max-width: 740px) {
+  .grid {
+    grid-template-columns: 100%;
+  }
+  .intro {
+    flex-wrap: wrap;
+  }
+  header small {
+    display: none;
+  }
+  #drop button {
+    margin: 3px;
+  }
+}

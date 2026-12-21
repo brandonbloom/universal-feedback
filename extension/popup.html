@@ -1,12 +1,40 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Save feedback</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save feedback</title>
 <style>
-body{width:320px;margin:18px;font:14px/1.5 system-ui;color:#1d1c33}
-textarea{padding:10px;box-sizing:border-box;width:100%;font:inherit;border:1px solid #cac8dc;border-radius:8px}
-button{font:600 14px system-ui;border:0;border-radius:8px;background:#efedff;color:#4d36be;padding:10px;margin-top:8px;cursor:pointer}
-#save{background:#5841c9;color:white}img{max-width:100%;max-height:190px}p{color:#53516a}
-</style></head>
-<body><h2>Save feedback</h2><textarea rows="4" placeholder="What did you notice?" aria-label="Message"></textarea>
-<p>Saved on this device. No URL or history included. Check any screenshot for private details.</p>
-<img hidden alt="Visible tab preview"><div><button id="capture">Capture visible tab</button>
-<button id="save">Save bundle</button></div><output role="status"></output>
-<script type="module" src="popup.js"></script></body></html>
+body { width: 440px; margin: 16px; font: 14px/1.4 system-ui; color: #211e39 }
+h1 { font-size: 18px; margin: 0 0 8px }
+p { color: #53516a; margin: 6px 0 }
+textarea { padding: 9px; box-sizing: border-box; width: 100%; font: inherit; border: 1px solid #aca9c3; border-radius: 8px; resize: vertical }
+button { font: 600 14px system-ui; border: 0; border-radius: 8px; background: #efedff; color: #4932b0; padding: 10px; cursor: pointer }
+#save { background: #5841c9; color: white }
+button:disabled { opacity: .55; cursor: default }
+footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; border-top: 1px solid #dedce8; padding-top: 10px }
+#preview { position: relative; width: fit-content; margin: auto }
+canvas { display: block; max-width: 440px; max-height: 220px; cursor: crosshair; touch-action: none }
+#selection { position: absolute; background: black; pointer-events: none }
+output { display: block; color: #4932b0 }
+</style>
+</head>
+<body>
+<h1>Save feedback</h1>
+<textarea rows="3" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
+<button id="capture">Capture visible tab</button>
+<section hidden>
+  <p id="instructions">Check for private details. Drag to permanently black out an area. Remove and recapture to start over.</p>
+  <div id="preview">
+    <canvas aria-label="Visible tab screenshot" aria-describedby="instructions"></canvas>
+    <div id="selection" hidden></div>
+  </div>
+</section>
+<p>Local download only. No page address or history added. Closing this popup discards the draft.</p>
+<footer>
+  <strong id="contents"></strong>
+  <button id="save">Save bundle</button>
+</footer>
+<output role="status"></output>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -19,6 +19,59 @@ await client.resume(draft, ({ offset, eta }) => showProgress(offset, eta));
 
 The web SDK needs a secure context such as HTTPS or localhost. Inject the optional collectors from web/collect.js only when needed. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
 
+## Review and save locally
+
+Open **Review** to inspect the destination, uncheck app context, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.
+
+To remove an identifier, enter it under Review and choose **Preview scrub**. Inspect the proposed note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app context and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
+
+For a custom UI, scrub the editable input before hashing. Render previews as text and keep them local.
+
+```javascript
+import { scrub } from "./web/privacy.js";
+import { compose } from "./web/client.js";
+import { archive } from "./web/archive.js";
+
+const proposal = await scrub({
+  message: "Pause failed for sam",
+  files: [{ file: selectedLog }]
+}, "sam");
+
+// Your UI can pair proposal.changes[i].excerpt with proposal.files[i].
+if (await approveLocally(proposal)) {
+  const reviewed = await compose(proposal);
+  const bundle = await archive(reviewed);
+  download(bundle, "feedback.ufb");
+}
+```
+
+Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the note, filenames and contents. A matching custom profile or media type also triggers conversion to plain text. The first excerpt can omit later matches.
+
+Scrubbing requires UTF-8 text or JSON with a recognized media type, no NUL characters and at most 4 MiB per file. One unsupported file stops the whole preview. Remove it or clear the identifier to keep the original. Check pixels, audio and embedded metadata separately. The SDK cannot retract disclosed copies.
+
+## Optional collectors
+
+```javascript
+import { breadcrumbs, outline, viewport } from "./web/collect.js";
+import { present } from "./web/embed.js";
+
+// Record only permitted, fixed event names.
+const events = breadcrumbs(25);
+events.record("Pause requested");
+
+feedbackButton.onclick = () => present({
+  collectors: [
+    { label: "Recent actions", collect: events.snapshot() },
+    { label: "Window size and time", collect: viewport },
+    { label: "Page outline", collect: () => outline(player) }
+  ]
+});
+```
+
+The snapshot freezes the last events when feedback opens. The reporter chooses each attachment separately. The viewport collector reads dimensions in CSS pixels and the capture time. Only mark safe leaf elements with `data-ufb-share`. Mark private containers with `data-ufb-private`. CSS visibility alone does not exclude text.
+
+Custom collectors return one file descriptor, synchronously or by promise. The composer accepts up to 4 MiB per collector and ignores results after five seconds, preview, export, send or dismissal. Providers must bound their own work because ignoring a result does not cancel it. Manual attachments still use the bundle limits of 16 files and 128 MiB total.
+
 ## React example
 
 A framework-specific wrapper can stay small. The same producer and dialog work from a click handler in a client component.

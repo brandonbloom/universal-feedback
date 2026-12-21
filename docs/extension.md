@@ -1,10 +1,23 @@
 # Browser extension
 
-**Prototype** · Local export only.
+**Alpha · Chromium · Local export only**
 
+Run `make site` and load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required.
 
-Build the site and load extension-build as an unpacked Manifest V3 extension in a Chromium developer profile. Open the toolbar popup on a sample page. Type a note or explicitly capture the visible tab, review the pixels, then save a local .ufb file. The only declared permission is activeTab. This experiment does not inspect page history or deliver anything over the network. Closing the popup discards drafts.
+## Review and save
 
-## Planned workflow
+1. Write a note, choose **Capture visible tab**, or do both. Capture is optional. If it fails, the note stays available.
+2. Check the visible area for names, messages and other private details. Drag across the preview to cover an area in solid black. Repeat as needed. Each completed drag overwrites pixels at the original resolution. To start over, choose **Remove screenshot** and capture again.
+3. Check the contents beside **Save bundle**. Saving requests a local download named `feedback.ufb`. Closing the popup discards the draft. Inspect the downloaded bundle before sharing it.
 
-Preview the selected tab capture, mask sensitive regions and choose a receiver before sending. Test the installed toolbar action on an unmodified site. If capture fails, preserve the note and allow text-only export.
+## Privacy limits
+
+The sole permission is `activeTab`. The extension adds no tab URL, title or history to the manifest. Those details can still appear in the pixels or your note. There is no automatic detection. The preview scales to fit the popup and masking requires a pointer. Omit the screenshot if you cannot review it confidently.
+
+The extension encodes a fresh PNG from the reviewed canvas before hashing and packaging it. The bundle contains no separate original or mask layer. Masking does not erase browser memory, the source page or earlier downloads. The file is unencrypted. Choose a trusted download location.
+
+## Verification
+
+After building, run `python3 tests/extension.py` with Playwright and Chromium installed. The offline test simulates capture and denial, downloads bundles, verifies their hashes and checks the exported pixels.
+
+Add `--installed` to also load the unpacked extension in a temporary profile and invoke its toolbar action on a synthetic page. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed. This check verifies real visible-tab capture. The download and masking checks run separately in the simulated popup.

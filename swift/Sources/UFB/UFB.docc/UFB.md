@@ -1,29 +1,48 @@
 # ``UFB``
 
-Prepare feedback in a Swift app and deliver it to a receiver.
+Prepare feedback in a Swift app and save it offline or send it to a receiver.
 
 ## Overview
 
-Create a local declaration and show the reporter what will be sent.
-After approval, submit the declaration and retain the receipt for retries.
+A note alone can be exported without contacting a service.
 
 ```swift
-let manifest = try Manifest(message: "Playback paused", app: "Player")
-let client = Client(base: endpoint)
-let receipt = try await client.submit(manifest)
-let snapshot = try await client.read(receipt.id)
+let draft = try Manifest(message: "Playback paused")
+let archive = try draft.archive()
 ```
 
-For a file, declare an artifact when building the manifest. After submission,
-pass its original bytes to the client's upload method. Retry with the same
-artifact and submission IDs to resume at the last acknowledged offset.
+Write the bytes to a user-selected .ufb file. The stored ZIP is unencrypted.
+For optional evidence, ask before collecting and display the original bytes
+alongside any findings from ``Manifest/review(parts:)``.
+
+```swift
+let file = Artifact(name: "log.txt", mediaType: "text/plain", data: bytes)
+let report = try Manifest(artifacts: [file])
+let parts = [file.id: bytes]
+let checks = try report.review(parts: parts)
+```
+
+Review does no redaction. Allow removal and rebuild the manifest with a fresh
+ID after edits. After approval, call ``Manifest/archive(parts:)`` with the same
+parts for offline handoff, or send to a trusted receiver.
+
+```swift
+let client = Client(base: endpoint)
+let receipt = try await client.submit(report)
+try await client.upload(bytes, artifact: file, to: receipt.id)
+```
+
+Keep the same declaration and original bytes across retries. A receipt can
+precede completed uploads. Check ``Client/capabilities()`` before using
+optional features such as ``Client/privacy(_:)`` or ``Client/history()``.
 
 ## Topics
 
-### Capture
+### Capture and review
 
 - ``Manifest``
 - ``Artifact``
+- ``PrivacyCheck``
 - ``Note``
 
 ### Delivery

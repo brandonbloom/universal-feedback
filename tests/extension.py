@@ -1,8 +1,6 @@
-"""Exercise the actual popup module in Chromium with a fake visible-tab API.
+"""Offline popup tests. Pass --installed for a real Chromium toolbar capture."""
 
-There is no install, real screen access or receiver in this component test.
-"""
-
+import base64
 import json
 import os
 import shutil
@@ -31,30 +29,145 @@ def asset(route):
         route.abort()
 
 
-with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
-    browser = p.chromium.launch(
-        executable_path=os.getenv("CHROMIUM") or shutil.which("chromium")
+def installed(p, tmp, executable):
+    # A browser-level DevTools action grants activeTab just like the toolbar.
+    context = p.chromium.launch_persistent_context(
+        tmp,
+        channel="chromium" if not executable else None,
+        executable_path=executable,
+        ignore_default_args=["--disable-extensions"],
+        args=["--enable-unsafe-extension-debugging", f"--load-extension={root}"],
     )
+    page = context.pages[0]
+    page.set_default_timeout(10000)
+    page.goto("chrome://extensions")
+    extension_id = page.locator("extensions-item").get_attribute("id")
+    page.route("**/*", lambda route: route.fulfill(
+        content_type="text/html", body='<body style="background:#ff0044">Sample</body>'
+    ))
+    page.goto("https://example.test/synthetic")
+    page.screenshot()  # Wait for a rendered frame.
+    browser = context.browser.new_browser_cdp_session()
+    tabs = browser.send("Target.getTargets", {"filter": [{"type": "tab"}]})
+    tab, = tabs["targetInfos"]
+    browser.send("Extensions.triggerAction", {"targetId": tab["targetId"], "id": extension_id})
+    url = f"chrome-extension://{extension_id}/popup.html"
+    for _ in range(100):
+        targets = browser.send("Target.getTargets")["targetInfos"]
+        popup = next((t for t in targets if t["url"] == url), None)
+        if popup:
+            break
+        page.wait_for_timeout(50)
+    assert popup, "Toolbar popup did not open"
+    # Playwright doesn't expose the toolbar popup as a regular Page.
+    session = browser.send("Target.attachToTarget", {"targetId": popup["targetId"]})
+    replies = []
+    browser.on("Target.receivedMessageFromTarget", lambda e: replies.append(json.loads(e["message"])))
+    expression = """(async () => {
+      if (document.readyState !== 'complete')
+        await new Promise(resolve => window.addEventListener('load', resolve));
+      await document.querySelector('#capture').onclick();
+      const canvas = document.querySelector('canvas');
+      return Array.from(canvas.getContext('2d').getImageData(100,100,1,1).data);
+    })()"""
+    browser.send("Target.sendMessageToTarget", {
+        "sessionId": session["sessionId"],
+        "message": json.dumps({
+            "id": 1, "method": "Runtime.evaluate",
+            "params": {"expression": expression, "returnByValue": True, "awaitPromise": True},
+        }),
+    })
+    for _ in range(100):
+        if any(r.get("id") == 1 for r in replies):
+            break
+        page.wait_for_timeout(50)
+    reply = next((r for r in replies if r.get("id") == 1), {})
+    assert reply["result"]["result"]["value"] == [255, 0, 68, 255], reply
+    context.close()
+    print("Installed toolbar action and activeTab capture OK")
+
+
+def download(page, tmp):
+    with page.expect_download() as event:
+        page.locator("#save").click()
+    path = Path(tmp) / "tab.ufb"
+    event.value.save_as(path)
+    assert b"popup.test" not in path.read_bytes()
+    return unpack(path)
+
+
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
+    executable = os.getenv("CHROMIUM") or shutil.which("chromium")
+    browser = p.chromium.launch(executable_path=executable)
     page = browser.new_page()
     page.set_default_timeout(10000)
     page.route("**/*", asset)
     page.add_init_script("""
-    window.chrome.tabs={captureVisibleTab:async()=>{
-      const c=document.createElement("canvas");
-      c.width=c.height=2;
-      return c.toDataURL("image/png")
+    window.calls = 0;
+    window.chrome.tabs = {captureVisibleTab: async () => {
+      if (++calls === 1) throw Error("Denied");
+      const c = document.createElement("canvas");
+      c.width = 1200;
+      c.height = 600;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0,0,1200,600);
+      ctx.fillStyle = "red";
+      ctx.fillRect(400,200,400,200);
+      return c.toDataURL();
     }};
     """)
     page.goto(origin + "/" + manifest["action"]["default_popup"])
-    page.get_by_label("Message").fill("Standalone note")
-    page.get_by_text("Capture visible tab").click()
-    page.get_by_text("Remove screenshot").wait_for()
-    with page.expect_download() as event:
-        page.get_by_text("Save bundle").click()
-    path = Path(tmp) / "tab.ufb"
-    event.value.save_as(path)
-    note, parts = unpack(path)
-    assert note.message == "Standalone note"
-    assert next(iter(parts.values())).startswith(b"\x89PNG")
+    message = page.get_by_label("Message")
+    capture = page.locator("#capture")
+    save = page.locator("#save")
+    assert save.is_disabled() and page.evaluate("calls") == 0
+    message.fill("Standalone note")
+    capture.click()
+    page.get_by_text("Capture failed.", exact=False).wait_for()
+    note, parts = download(page, tmp)
+    assert note.message == "Standalone note" and not parts
+
+    capture.click()
+    canvas = page.locator("canvas")
+    canvas.wait_for()
+    box = canvas.bounding_box()
+    mouse = page.mouse
+    mouse.move(box["x"] + box["width"] * .75, box["y"] + box["height"] * .75)
+    mouse.down()
+    mouse.move(box["x"] + box["width"] * .25, box["y"] + box["height"] * .25)
+    assert save.is_disabled()
+    mouse.up()
+    note, parts = download(page, tmp)
+    artifact, = note.artifacts
+    assert note.message == "Standalone note" and artifact.profile == "screenshot"
+    png = parts[artifact.id]
+    assert png.startswith(b"\x89PNG")
+    assert page.evaluate("""async data => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const c = document.createElement("canvas");
+      c.width = image.width;
+      c.height = image.height;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0,0,c.width,c.height).data;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] !== pixels[i+1] || pixels[i+3] !== 255) return false;
+      }
+      return c.width === 1200 && c.height === 600 && pixels[0] === 255 &&
+        pixels[(300*1200+600)*4] === 0;
+    }""", base64.b64encode(png).decode())
+    message.fill("")
+    note, parts = download(page, tmp)
+    assert note.message is None and list(parts.values()) == [png]
+    capture.click()
+    assert save.is_disabled() and canvas.is_hidden()
+    message.fill("Removed screenshot")
+    note, parts = download(page, tmp)
+    assert note.message == "Removed screenshot" and not parts
     browser.close()
-    print("Popup offline export with simulated capture OK")
+    print("Popup fallback, flattened masks, removal and offline exports OK")
+    if "--installed" in sys.argv:
+        installed(p, tmp, executable)

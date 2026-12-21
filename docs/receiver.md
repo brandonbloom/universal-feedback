@@ -1,0 +1,46 @@
+# Go receiver
+
+Use the Go receiver for one trusted user on loopback. It accepts a sentence without any attachments or follow-up. A receipt acknowledges the manifest. Evidence may arrive later, and delivery never requires a forwarding service.
+
+## Run a disposable inbox
+
+With the Go toolchain installed, run this from the repository root. Choose an unused local port and keep the printed directory private.
+
+```sh
+inbox=$(mktemp -d)
+echo "$inbox"
+go run ./cmd/ufb serve -site '' -db "$inbox/inbox.db" -port 18787
+```
+
+Use synthetic data. Read capabilities at `http://127.0.0.1:18787/ufb`. Stop the process before copying the database or opening it with another receiver. Restart with the same path to resume. The Python prototype uses a different database format.
+
+The server checks the connecting peer, Host, Origin and browser fetch metadata. Serve any trusted browser UI from the same origin. Keep databases, backups and bundles outside the static site. Do not proxy this service or bind it to a shared network. Local processes can read, change and delete every report. There are no accounts or per-reporter views.
+
+## Recover delivery
+
+- Retry a lost POST with the original manifest and UUID. An identical retry returns the original receipt even when the inbox is full. Changed content returns 409. Notes have their own retry IDs.
+- After interruption or a 409 on PUT, fetch the submission and resume at the stored offset. Only one concurrent write can advance a given offset. A missing upload tail or failed final digest resets that artifact to zero and returns 422. Check the source before retrying.
+- A partial download returns 409. The receiver verifies complete downloads before sending bytes and buffers at most two concurrent artifact downloads. A failed verification returns 500. Preserve the source bundle until you have checked delivery.
+- DELETE takes no body. It removes the report, notes, partial and complete files, privacy results and history entry in one transaction. The receipt and deletion time remain. Retries return 410. Already started reads can finish. Freed pages, backups and exported copies may retain data. Restoring an older snapshot can undo excision.
+
+## Local storage policy
+
+The Go implementation reserves 256 KiB per active report plus all declared evidence against a 4 GiB logical budget. A new declaration that would exceed it returns 507 without a receipt. Excision releases the reservation. There is no automatic eviction or expiry. This budget does not reserve disk space. Allow extra room for bbolt pages, indexes, tombstones and transaction overhead. The database file can stay large after deletion.
+
+Each report accepts up to 256 notes with a combined JSON array size of 128 KiB as encoded by Go. New notes beyond either limit return 413. Older notes remain readable and retryable. The receiver coalesces small writes into 32 KiB blocks. HTTP chunks can still be as large as 1 MiB.
+
+History reads the newest 50 active reports by default. Use `?limit=1` through `?limit=100`. On first open of a legacy inbox, the receiver builds the history index and reservations atomically from report metadata. It skips tombstones and preserves over-budget reports. Inconsistent report metadata can prevent opening. Keep a private backup before upgrading and avoid writing the upgraded database with older binaries.
+
+## Review late evidence
+
+GET `/ufb/submissions/{id}/privacy` returns the manifest check followed by attachment and note checks in declaration or append order. Positions start at one within each list. The response omits filenames, matched values and raw messages.
+
+| Status | Meaning |
+| --- | --- |
+| pending | The declared file has not passed final verification. |
+| screened | The text rules ran. An empty flags list cannot establish safety. |
+| unchecked | The file needs manual review because the scanner cannot interpret it. |
+
+The receiver screens completed evidence in the upload transaction. Review checks the manifest and notes and reuses file results keyed by artifact ID, digest and screening version. Missing or outdated results trigger verification and screening on first review, which can delay other writes. Failure returns 500 without committing partial results. Cached checks describe intake and do not attest to present file integrity.
+
+Inspect binary media and encoded content separately. Review does not redact data, restrict raw access, notify anyone or authorize forwarding. Obtain separate consent before sharing with another destination.

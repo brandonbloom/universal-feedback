@@ -1,0 +1,148 @@
+"""Run from the repository root with the development dependencies installed."""
+
+import os
+import socket
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+from pathlib import Path
+
+import uvicorn
+from fastapi.staticfiles import StaticFiles
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from ufb.archive import unpack
+from ufb.server import create
+from ufb.store import SQLiteStore
+
+
+def exercise(browser, base, folder):
+    page = browser.new_page()
+    page.set_default_timeout(4000)
+    requests, errors = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda r: requests.append((r.method, r.url)) if "/ufb/" in r.url or r.url.endswith("/ufb") else None)
+    page.add_init_script("""navigator.mediaDevices.getDisplayMedia = async () => {
+        throw Error("Permission denied");
+    }""")
+    page.goto(base + "/app/")
+    ui = page.locator
+    ui("#capture").click()
+    expect(ui("#status")).to_contain_text("Permission denied")
+    ui("#message").fill("temporary")
+    page.reload()
+    expect(ui("#message")).to_have_value("")
+    ui("#message").fill("Synthetic <script>alert(1)</script>")
+    ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"x" * 1048580))
+    ui("#remember").check()
+    expect(ui("#storage")).to_have_text("Saved in this browser")
+    with page.expect_download() as download:
+        ui("#save").click()
+    path = folder / "report.ufb"
+    download.value.save_as(path)
+    manifest, parts = unpack(path)
+    assert len(parts) == 1
+    bad = folder / "bad.ufb"
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(bad, "w") as dest:
+        for key in source.namelist():
+            data = source.read(key)
+            dest.writestr(key, data if key == "manifest.json" else b"y" * len(data))
+    ui("#bundle").set_input_files(bad)
+    expect(ui("#status")).to_contain_text("digest mismatch")
+    page.once("dialog", lambda dialog: dialog.accept())
+    ui("#bundle").set_input_files(path)
+    expect(ui("#title")).to_have_text("Imported bundle")
+    ui("#review").click()
+    expect(ui("#heading")).to_have_text("Send imported bundle?")
+    assert not requests
+    page.route("**/artifacts/*?offset=1048576", lambda route: route.abort(), times=1)
+    ui("#send").click()
+    expect(ui("#progress")).to_contain_text("partial")
+    expect(ui("#storage")).to_have_text("Saved in this browser")
+    page.reload()
+    expect(ui("#message")).to_have_value("")
+    ui("#restore").click()
+    expect(ui("#message")).to_have_value(manifest.message)
+    ui("#review").click()
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text(str(manifest.id))
+    assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
+    ui("#history button").click()
+    ui("#note").fill("Synthetic follow-up")
+    ui("#post").click()
+    expect(ui("#progress")).to_have_text("Note sent.")
+    ui("#close").click()
+    ui("#history button").click()
+    expect(ui("#content")).to_contain_text("Synthetic follow-up")
+    assert ("GET", base + "/ufb/submissions") not in requests
+    ui("#close").click()
+    ui("#remember").uncheck()
+    expect(ui("#storage")).to_contain_text("Temporary")
+    page.reload()
+    expect(ui("#remember")).to_be_enabled()
+    expect(ui("#recover")).to_be_hidden()
+    page.set_viewport_size(dict(width=360, height=740))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.context.set_offline(True)
+    page.evaluate("""async bytes => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([new Uint8Array(bytes)], "note.ufb"));
+        document.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
+    }""", list(note_archive(folder)))
+    expect(ui("#message")).to_have_value("Local note")
+    ui("#edit").click()
+    ui("#message").fill("Changed offline")
+    with page.expect_download() as download:
+        ui("#save").click()
+    copy = folder / "copy.ufb"
+    download.value.save_as(copy)
+    edited, _ = unpack(copy)
+    assert edited.message == "Changed offline"
+    assert str(edited.id) != NOTE_ID
+    assert not errors, errors
+
+
+NOTE_ID = "94939d95-4cd7-4099-8ea0-6b7cfbf0483e"
+
+
+def note_archive(folder):
+    from ufb.model import Manifest, VERSION
+    from ufb.archive import pack
+
+    path = folder / "note.ufb"
+    pack(path, Manifest(ufb=VERSION, id=NOTE_ID, message="Local note"), {})
+    return path.read_bytes()
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
+        folder = Path(tmp)
+        app = create(SQLiteStore(str(folder / "synthetic.db")))
+        app.router.routes.pop()  # Replace the dist mount with the source assets.
+        app.mount("/app", StaticFiles(directory=ROOT / "apps/web", html=True))
+        app.mount("/web", StaticFiles(directory=ROOT / "web"))
+        sock.bind(("127.0.0.1", 0))
+        server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                time.sleep(0.05)
+            assert server.started
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"))
+                exercise(browser, f"http://127.0.0.1:{sock.getsockname()[1]}", folder)
+                browser.close()
+        finally:
+            server.should_exit = True
+            thread.join(5)
+
+
+if __name__ == "__main__":
+    main()
