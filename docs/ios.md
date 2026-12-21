@@ -16,6 +16,8 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 To send, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Tap **Send** and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
+If the message mentions a screenshot, recording or attachment that appears to be missing, the app warns you locally before sending. Choose **Cancel** to return to the draft or **Send Anyway** to send it as written.
+
 ## Find and retry reports
 
 Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry delivery** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.

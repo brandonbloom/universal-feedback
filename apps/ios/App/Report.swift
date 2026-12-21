@@ -41,6 +41,11 @@ struct Report: Codable, Identifiable {
         return text.isEmpty ? files.first?.info.name ?? "Untitled" : text
     }
 
+    var missingAttachment: MissingAttachment? {
+        guard frozen == nil else { return nil }
+        return MissingAttachment.check(message: message, mediaTypes: files.map { $0.info.mediaType })
+    }
+
     var remaining: Int { (16 << 20) - files.reduce(0) { $0 + $1.bytes.count } }
 
     mutating func attach(_ bytes: Data, name: String, type: String) throws {

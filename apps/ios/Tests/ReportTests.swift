@@ -58,6 +58,17 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(try report.declaration().title, "Search filters")
     }
 
+    func testMissingAttachmentBeforeFirstSendOnly() throws {
+        var report = Report(message: "See screenshot")
+        XCTAssertEqual(report.missingAttachment, .screenshot)
+        try report.attach(Data([42]), name: "sample", type: "image/png")
+        XCTAssertNil(report.missingAttachment)
+        report.files.removeAll()
+        XCTAssertEqual(report.missingAttachment, .screenshot)
+        report.frozen = try report.declaration()
+        XCTAssertNil(report.missingAttachment)
+    }
+
     func testReviewRequirements() throws {
         var report = Report()
         for value in ["", "http://example.invalid", "https://example.invalid/path",

@@ -13,7 +13,10 @@ targets:
   Feedback:
     type: application
     platform: iOS
-    sources: [App, ../macos/Sources/Feedback/FeedbackTitle.swift]
+    sources:
+      - App
+      - ../macos/Sources/Feedback/FeedbackTitle.swift
+      - ../macos/Sources/Feedback/MissingAttachment.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype
       INFOPLIST_KEY_UILaunchScreen_Generation: YES

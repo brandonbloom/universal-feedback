@@ -32,6 +32,7 @@ final class Composer: ObservableObject {
     @Published var receipt: Receipt?
     @Published var sent = false
     @Published var destination: URL?
+    @Published var missingAttachment: MissingAttachment?
 
     var titles = TitleSuggestions()
 
@@ -51,6 +52,7 @@ final class Composer: ObservableObject {
     }
 
     func edit() {
+        missingAttachment = nil
         report = nil
         receipt = nil
         destination = nil
@@ -124,9 +126,17 @@ final class Composer: ObservableObject {
         }
     }
 
-    func sendDraft(transport: any Transport = LocalTransport(), dismiss: () -> Void) async {
+    func sendDraft(transport: any Transport = LocalTransport(), sendAnyway: Bool = false,
+                   dismiss: () -> Void) async {
         guard !busy, let url = LocalTransport.endpoint(port: port) else { return }
         if report == nil {
+            if !sendAnyway, let missing = MissingAttachment.check(
+                message: draft.message, mediaTypes: draft.files.map { $0.artifact.mediaType }
+            ) {
+                missingAttachment = missing
+                return
+            }
+            missingAttachment = nil
             busy = true
             await suggestTitle()
             busy = false
@@ -243,6 +253,9 @@ struct Editor: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.sent || model.draft.title?.valid == false || LocalTransport.endpoint(port: model.port) == nil)
+                .attachmentReminder($model.missingAttachment) {
+                    Task { await model.sendDraft(sendAnyway: true, dismiss: dismiss) }
+                }
             }
             if !model.status.isEmpty {
                 HStack {

@@ -80,6 +80,7 @@ struct Editor: View {
     @State var report: Report
     let library: Library
     @Environment(\.dismiss) private var dismiss
+    @State private var missingAttachment: MissingAttachment?
     @State private var picker = false
     @State private var photo: PhotosPickerItem?
     @State private var bundle: BundleDocument?
@@ -161,8 +162,16 @@ struct Editor: View {
                 }
                 if !busy && !report.delivered {
                     Section {
-                        Button(locked ? "Retry delivery" : "Send") { Task { await send() } }
-                            .disabled(report.subject?.valid == false)
+                        Button(locked ? "Retry delivery" : "Send") {
+                            if let missing = report.missingAttachment {
+                                missingAttachment = missing
+                            } else {
+                                Task { await send() }
+                            }
+                        }
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(report.subject?.valid == false)
+                        .attachmentReminder($missingAttachment) { Task { await send() } }
                     } footer: {
                         Text("Only the optional title, message, selected files and their declarations, report ID and protocol version go to this receiver. Sending locks this copy for retries.")
                     }
