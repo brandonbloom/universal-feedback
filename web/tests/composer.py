@@ -1,0 +1,110 @@
+"""Exercise local Web SDK review in Chromium with an intercepted synthetic origin."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from zipfile import ZipFile
+
+from playwright.sync_api import sync_playwright
+
+web = Path(__file__).resolve().parents[1]
+
+
+def serve(route):
+    path = route.request.url.removeprefix("https://sample.invalid/")
+    if not path:
+        route.fulfill(content_type="text/html", body="""
+            <p data-ufb-share>Visible</p>
+            <div data-ufb-private><p data-ufb-share>canary</p></div>
+            <textarea data-ufb-share>canary</textarea>
+        """)
+    elif path in {file.name for file in web.glob("*.js")}:
+        route.fulfill(path=web / path, content_type="text/javascript")
+    else:
+        route.abort()
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    page = browser.new_page(viewport={"width": 390, "height": 800})
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto("https://sample.invalid/")
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        const {outline, jsonEvidence} = await import("./collect.js");
+        window.sent = [];
+        await present({
+          message: "canary failed", app: "Sample", client: {
+            base: location.origin,
+            async submit(manifest) { sent.push(manifest) },
+            async resume() {},
+          },
+          collectors: [
+            {label: "Outline", collect: outline},
+            {label: "Slow", collect: () => new Promise(resolve => {
+              window.finish = () => resolve(jsonEvidence("late", ["canary"]));
+            })},
+          ]
+        });
+    }""")
+    page.locator("summary").click()
+    page.get_by_text("+ Outline").click()
+    page.locator("input[type=file]").set_input_files(
+        {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
+    )
+    identifier = page.get_by_label("Identifier to remove")
+    identifier.fill("canary")
+    page.get_by_text("Preview scrub").click()
+    page.get_by_text("Remove binary files", exact=False).wait_for()
+    page.get_by_role("button", name="Send", exact=True).click()
+    assert page.evaluate("sent.length") == 0
+    identifier.fill("")
+    page.get_by_role("button", name="Remove binary.bin").click()
+    page.locator("input[type=file]").set_input_files(
+        {"name": "canary.txt", "mimeType": "text/plain", "buffer": b"." * 5000 + b" canary"}
+    )
+
+    def save():
+        with page.expect_download() as download:
+            page.get_by_text("Save bundle").click()
+        with ZipFile(download.value.path()) as archive:
+            return json.loads(archive.read("manifest.json")), archive.testzip()
+
+    original, bad = save()
+    assert bad is None and original["app"] == "Sample"
+    identifier.fill("canary")
+    identifier.press("Enter")
+    page.get_by_text("Apply changes").wait_for()
+    assert "[removed]" in page.locator("#results").inner_text()
+    assert page.evaluate("sent.length") == 0
+    page.get_by_text("Keep original").click()
+    assert save()[0] == original
+    identifier.fill("canary")
+    page.get_by_text("Save bundle").click()
+    page.get_by_text("Preview the scrub or clear", exact=False).wait_for()
+    page.get_by_text("+ Slow").click()
+    page.get_by_text("Preview scrub").click()
+    page.get_by_text("Apply changes").click()
+    page.evaluate("finish()")
+    with page.expect_download() as event:
+        page.get_by_text("Save bundle").click()
+    with ZipFile(event.value.path()) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["id"] != original["id"] and "app" not in manifest
+        assert manifest["message"] == "[removed] failed"
+        assert len(manifest["artifacts"]) == 2
+        for item in manifest["artifacts"]:
+            body = archive.read("artifacts/" + item["id"])
+            assert b"canary" not in body and "canary" not in item["name"]
+            assert hashlib.sha256(body).hexdigest() == item["sha256"]
+            if item["profile"] == "page-outline":
+                assert json.loads(body) == [{"tag": "p", "text": "Visible"}]
+    page.get_by_role("button", name="Send", exact=True).click()
+    page.get_by_text("Done").click()
+    assert json.loads(page.evaluate("JSON.stringify(sent)")) == [manifest]
+    assert not errors, errors
+    browser.close()

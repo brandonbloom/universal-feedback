@@ -4,6 +4,14 @@ import { version, routes, chunkBytes } from "./routes.js";
 /**
  * Build a local draft and hash its files without sending anything.
  * @param {object} options Report fields and optional files.
+ * @param {string} [options.message] Note, required without attachments.
+ * @param {string} [options.app] Application name.
+ * @param {string} [options.component] Component name.
+ * @param {string} [options.traceId] Correlation hint.
+ * @param {object[]} [options.files] Up to 16 attachments totaling 128 MiB.
+ * @param {File} options.files[].file Reviewed bytes and display name.
+ * @param {string} [options.files[].profile] Collector profile.
+ * @param {string} [options.files[].source] Origin label.
  * @returns {Promise<object>} Manifest and a map of artifact IDs to files.
  */
 export async function compose({
@@ -37,7 +45,7 @@ export async function compose({
       sha256,
       size: file.size,
       name: file.name,
-      mediaType: file.type || "application/octet-stream",
+      mediaType: file.type.split(";")[0].trim() || "application/octet-stream",
       profile,
       source,
     });

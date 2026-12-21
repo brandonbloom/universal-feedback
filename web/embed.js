@@ -2,6 +2,16 @@
 // The only eager module. No listeners, collection, or network until invoked.
 /**
  * Load the feedback dialog on demand. No collection runs at import time.
+ * @param {object} [options] Initial draft and optional integrations.
+ * @param {string} [options.app] Reviewable application name.
+ * @param {string} [options.component] Reviewable component name.
+ * @param {string} [options.message] Editable note.
+ * @param {object} [options.client] Receiver with base, submit and resume.
+ * @param {object[]} [options.collectors] Explicit opt-in actions.
+ * @param {string} options.collectors[].label Button label.
+ * @param {Function} options.collectors[].collect Return one file descriptor or promise.
+ * @param {Function} [options.onSent] Called with the receipt after delivery.
+ * @returns {Promise<HTMLDialogElement>} Open dialog.
  */
 export async function present(options = {}) {
   const { openComposer } = await import("./composer.js");

@@ -1,0 +1,106 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { compose } from "../client.js";
+import { archive } from "../archive.js";
+import { scrub } from "../privacy.js";
+import { breadcrumbs, jsonEvidence } from "../collect.js";
+
+test("whole literal identifiers, Unicode boundaries and case", async () => {
+  const { message, count } = await scrub(
+    { message: "a.b A.B a.b_ a.b́ αa.b a.b2 [a.b] axb" },
+    "a.b",
+  );
+  assert.equal(message, "[removed] A.B a.b_ a.b́ αa.b a.b2 [[removed]] axb");
+  assert.equal(count, 2);
+  await assert.rejects(scrub({}, "  "));
+  await assert.rejects(scrub({}, "x".repeat(129)));
+});
+
+test("review copy strips context, replaces late matches and rehashes only reviewed bytes", async () => {
+  const original = {
+    app: "canary",
+    component: "canary",
+    traceId: "canary",
+    files: [
+      {
+        ...jsonEvidence("canary", [".".repeat(6000), "canary"]),
+        source: "canary",
+      },
+      { ...jsonEvidence("events", []), source: "canary" },
+    ],
+  };
+  const result = await scrub(original, "canary");
+  assert.equal(result.count, 2);
+  assert.equal(result.changes[0].nameCount, 1);
+  assert.equal(result.changes[0].bodyCount, 1);
+  assert.match(result.changes[0].excerpt, /\[removed\]/);
+  assert.equal(result.files[1].file, original.files[1].file);
+  assert.match(await original.files[0].file.text(), /canary/);
+  const draft = await compose(result);
+  const [a] = draft.manifest.artifacts;
+  assert.equal(a.profile, "file");
+  assert.equal(a.mediaType, "text/plain");
+  const bytes = await draft.parts.get(a.id).bytes();
+  assert.equal(a.size, bytes.length);
+  assert.equal(a.sha256, createHash("sha256").update(bytes).digest("hex"));
+  assert.doesNotMatch(await (await archive(draft)).text(), /canary/);
+});
+
+test("unsupported evidence fails the entire review without mutating the input", async () => {
+  for (const [type, content] of [
+    ["image/png", "x"],
+    ["text/plain", new Uint8Array([255])],
+    ["application/json", "a\0b"],
+    ["text/plain", "x".repeat(4194305)],
+  ]) {
+    const draft = {
+      message: "x",
+      files: [
+        jsonEvidence("events", ["x"]),
+        { file: new File([content], "sample", { type }) },
+      ],
+    };
+    await assert.rejects(scrub(draft, "x"), /Remove/);
+    assert.equal(draft.message, "x");
+    assert.match(await draft.files[0].file.text(), /x/);
+  }
+});
+
+test("snapshot retains only pre-invocation events", async () => {
+  assert.throws(() => breadcrumbs(Infinity));
+  const log = breadcrumbs(2);
+  for (const name of ["old", "first", "second"]) log.record(name);
+  const collect = log.snapshot();
+  log.record("late");
+  assert.deepEqual(
+    JSON.parse(await collect().file.text()).map((row) => row.event),
+    ["first", "second"],
+  );
+});
+
+test("media parameters are omitted and matching profile metadata is cleared", async () => {
+  const file = new File(["ok"], "log.txt", {
+    type: "text/plain; charset=utf-8",
+  });
+  const input = { files: [{ file, profile: "example.org/canary/v1" }] };
+  assert.equal(
+    (await compose(input)).manifest.artifacts[0].mediaType,
+    "text/plain",
+  );
+  const result = await scrub(input, "canary");
+  assert.equal(result.files[0].profile, "file");
+  assert.equal(result.changes[0].metadataRemoved, true);
+  assert.equal(result.count, 0);
+});
+
+test("expansion past draft limits rejects the proposed copy", async () => {
+  await assert.rejects(
+    scrub({ message: "x ".repeat(8192) }, "x"),
+    /size limit/,
+  );
+  await assert.rejects(
+    scrub({ files: [jsonEvidence("x-" + "a".repeat(120), [])] }, "x"),
+    /size limit/,
+  );
+});
