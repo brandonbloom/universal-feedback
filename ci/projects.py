@@ -29,6 +29,8 @@ def affected(path):
         return {"swift"} if path.startswith("swift/Tests/") else {"swift", *APPLE}
     if path.startswith("android/"):
         return {"android"}
+    if path.startswith("ci/ios/"):
+        return {"ios"}
     if path.startswith("apps/safari/"):
         return APPLE
     if path in {

@@ -23,6 +23,7 @@ if [[ "$suite" == basic ]]; then
     live) python -m py_compile tests/live.py; exit ;;
     android) gradle -p android testDebugUnitTest; exit ;;
     macos|ios)
+      if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; fi
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
         xargs -0 swiftc -frontend -parse
       plutil -lint apps/safari/Info.plist
@@ -86,6 +87,7 @@ case "$project" in
       swift test --package-path apps/macos
       destination='platform=macOS'
     else
+      ci/ios/testflight archive
       destination='generic/platform=iOS Simulator'
     fi
     xcodebuild -project "apps/$project/Feedback.xcodeproj" -scheme Feedback -destination "$destination" CODE_SIGNING_ALLOWED=NO build ;;
