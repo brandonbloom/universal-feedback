@@ -273,6 +273,12 @@ struct Editor: View {
                             Label("Choose photo", systemImage: "photo")
                         }
                         Button("Choose file", systemImage: "paperclip") { picker = true }
+                        HStack {
+                            Label("Clipboard images", systemImage: "photo.on.rectangle")
+                            Spacer()
+                            PasteButton(supportedContentTypes: [.image], payloadAction: pasteImages)
+                                .accessibilityLabel("Paste images")
+                        }
                     }
                 } header: {
                     if !report.files.isEmpty { Text("Attachments (\(report.files.count))") }
@@ -292,20 +298,8 @@ struct Editor: View {
                 if busy {
                     ProgressView { Text(status) }
                 }
-                Section {
-                    if !locked {
-                        Button("Save Draft", systemImage: "tray.and.arrow.down") {
-                            perform { try save(report); closing = true; dismiss() }
-                        }
-                        .disabled(!dirty)
-                    }
-                    Button("Save bundle…") { Task { await export() } }
-                        .disabled(report.subject?.valid == false)
-                } footer: {
-                    if !locked {
-                        Text("Draft edits are saved on this device. Save Draft closes the editor.")
-                        Text("Sending includes the subject, message, selected files and their declarations, reporting app and version when shown, report ID and protocol version. It locks this copy for retries.")
-                    }
+                if report.delivered {
+                    saveBundle
                 }
                 if locked && !busy {
                     Button("Copy to new draft", systemImage: "doc.on.doc") {
@@ -353,6 +347,19 @@ struct Editor: View {
                     }
                 }
                 if !report.delivered {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Save options", systemImage: "ellipsis.circle") {
+                            if !locked {
+                                Button("Save Draft", systemImage: "tray.and.arrow.down") {
+                                    perform { try save(report); closing = true; dismiss() }
+                                }
+                                .disabled(!dirty && !library.entries.contains { $0.id == report.id })
+                                .keyboardShortcut("s")
+                            }
+                            saveBundle
+                        }
+                        .disabled(busy)
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(needsLogin ? "Sign In" : locked ? "Retry" : "Send") {
                             if needsLogin {
@@ -399,12 +406,8 @@ struct Editor: View {
                 Task {
                     defer { busy = false; photo = nil }
                     do {
-                        guard let data = try await item.loadTransferable(type: Data.self),
-                              let source = CGImageSourceCreateWithData(data as CFData, nil),
-                              let identifier = CGImageSourceGetType(source),
-                              let type = UTType(identifier as String) else { throw Issue.file }
-                        try report.attach(data, name: "Photo.\(type.preferredFilenameExtension ?? "img")",
-                                          type: type.preferredMIMEType ?? "application/octet-stream")
+                        guard let data = try await item.loadTransferable(type: Data.self) else { throw Issue.file }
+                        try report.attachImage(data, name: "Photo")
                     } catch { self.error = error.localizedDescription }
                 }
             }
@@ -499,6 +502,28 @@ struct Editor: View {
                     Text("Choose Fulbloom for this and future drafts, or enter your own HTTPS destination.")
                 }
             }
+            if !locked {
+                Text("Sending includes the subject, message, files, reporting app and version when shown, report ID and protocol version. This copy locks for retries.")
+            }
+        }
+    }
+
+    private var saveBundle: some View {
+        Button("Save Bundle…", systemImage: "square.and.arrow.down") { Task { await export() } }
+            .disabled(report.subject?.valid == false)
+    }
+
+    private func pasteImages(_ providers: [NSItemProvider]) {
+        guard !busy, !locked, !closing, !providers.isEmpty else { return }
+        busy = true
+        status = "Pasting images"
+        Task {
+            defer { busy = false }
+            do {
+                let files = try await report.pastedImages(providers)
+                guard !closing, !locked else { return }
+                report.files.append(contentsOf: files)
+            } catch { self.error = error.localizedDescription }
         }
     }
 
