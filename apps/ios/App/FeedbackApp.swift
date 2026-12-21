@@ -26,6 +26,9 @@ import UFB
                                 Spacer()
                                 Text(entry.modified, style: .date).foregroundStyle(.secondary)
                             }.font(.caption)
+                            if let tracked = entry.tracked {
+                                ReplyBadge(report: tracked, session: session)
+                            }
                         }
                     }
                     .swipeActions {
@@ -125,6 +128,9 @@ struct Editor: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let tracked = HouseholdReport(report) {
+                    tracking(tracked)
+                }
                 Section("Message") {
                     if locked {
                         if let title = report.frozen?.title { Text(verbatim: title).font(.headline) }
@@ -310,6 +316,25 @@ struct Editor: View {
         }.interactiveDismissDisabled(dirty || busy)
     }
 
+    private func tracking(_ tracked: HouseholdReport) -> some View {
+        Section {
+            if !session.signedIn {
+                Button("Sign In to check for questions") { signingIn = true }
+            } else if session.account?.reporter != tracked.reporter {
+                Text("Sign out in the feedback library and sign back in with the account that sent this report.")
+            } else {
+                VStack(alignment: .leading) {
+                    ReplyBadge(report: tracked, session: session, showFailure: true)
+                    Link("Open tracker to view and reply", destination: tracked.tracker)
+                }
+            }
+        } header: {
+            Text("Follow-up")
+        } footer: {
+            Text("The tracker opens in your browser. Use the same account there. The app does not share its sign-in with your browser.")
+        }
+    }
+
     private var destination: some View {
         Section {
             if let producer = report.producer {
@@ -345,7 +370,7 @@ struct Editor: View {
             Text("Destination")
         } footer: {
             if household {
-                Text("Fulbloom stores your report and files in the cloud for delivery to the household Mac. The collector can identify your account.")
+                Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account.")
             } else if !locked {
                 if let origin = try? report.origin() {
                     Text(verbatim: "Only this draft goes to \(origin.absoluteString). Check who can read it.")

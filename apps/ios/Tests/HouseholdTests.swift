@@ -79,3 +79,44 @@ final class HouseholdTests: XCTestCase {
         XCTAssertFalse(Household.isLoginFailure(500))
     }
 }
+
+extension HouseholdTests {
+    @MainActor func testFollowUpUsesReceiptAndOnlyOriginalHouseholdAccount() async throws {
+        struct Tracker: Transport {
+            let id: UUID
+            var returnedID: UUID?
+            func perform(_ request: URLRequest) async throws -> Data {
+                let path = request.httpMethod == "POST" ? "" : "/\(id.uuidString.lowercased())/status"
+                XCTAssertEqual(request.url?.absoluteString, "https://feedback.fulbloom.com/ufb/submissions" + path)
+                return try JSONSerialization.data(withJSONObject: [
+                    "id": (returnedID ?? id).uuidString, "received": "2026-12-20T12:00:00Z", "outstanding": 2
+                ])
+            }
+        }
+        var draft = Report(message: "sample", destination: Household.origin.absoluteString)
+        let submitted = UUID()
+        draft.submissionID = submitted
+        let reporter = String(repeating: "a", count: 64)
+        let tracker = Tracker(id: submitted)
+        XCTAssertNil(Entry(draft).tracked)
+        var saved = draft
+        try await draft.send(transport: tracker, reporter: reporter, checkpoint: { saved = $0 }, progress: { _, _ in })
+        let report = try XCTUnwrap(Entry(saved).tracked)
+        XCTAssertEqual(report.tracker.absoluteString, "https://feedback.fulbloom.com/tracker/\(submitted.uuidString.lowercased())")
+        let count = try await report.outstanding(using: tracker, reporter: reporter)
+        XCTAssertEqual(count, 2)
+        do {
+            _ = try await report.outstanding(using: tracker, reporter: String(repeating: "b", count: 64))
+            XCTFail("Read a report under another account")
+        } catch Issue.account {}
+        do {
+            _ = try await report.outstanding(using: Tracker(id: submitted, returnedID: UUID()), reporter: reporter)
+            XCTFail("Accepted another report's badge")
+        } catch FeedbackError.invalid {}
+        saved.delivered = false
+        XCTAssertNil(Entry(saved).tracked)
+        saved.delivered = true
+        saved.destination = "https://example.invalid"
+        XCTAssertNil(Entry(saved).tracked)
+    }
+}
