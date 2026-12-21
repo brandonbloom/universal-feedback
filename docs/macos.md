@@ -9,11 +9,11 @@
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message field or choose **Choose Files…**.
 3. Give the report a title if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the title out or send it as shown. An unchanged suggestion is marked as generated in the report.
-4. To identify the app you were using, check **Include** beside its name. The label can include the app’s bundle identifier and version. Window titles and source paths stay out of the report.
+4. To identify the app you were using, select **Include app details**. The app name, bundle identifier and version appear below the checkbox when available. Leave it unchecked to omit those details. Window titles and source paths stay out of the report.
 
 Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. If a file changes on disk, remove it and select it again to include those changes.
 
-Use sample data only. The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.
+The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.
 
 ## Save or send
 

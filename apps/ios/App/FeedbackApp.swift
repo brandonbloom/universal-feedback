@@ -134,9 +134,12 @@ struct Editor: View {
                         }
                         Button("Choose file", systemImage: "paperclip") { picker = true }
                     }
-                } header: { Text("Attachments (\(report.files.count))") }
-                footer: {
-                    Text("Files include names and embedded metadata, possibly location. Check for private details. No automatic redaction.")
+                } header: {
+                    if !report.files.isEmpty { Text("Attachments (\(report.files.count))") }
+                } footer: {
+                    if !report.files.isEmpty {
+                        Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
+                    }
                 }
                 Section("Receiver") {
                     if locked {

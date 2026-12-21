@@ -25,6 +25,7 @@ function selectDestination(destination) {
   $("target").textContent = destination
     ? destination.url + " · " + destination.method
     : "";
+  $("delivery-info").hidden = hosted ? !!destination : destination?.url !== local.url;
   $("send").disabled = !destination;
 }
 const hosted = document.body.hasAttribute("data-static");

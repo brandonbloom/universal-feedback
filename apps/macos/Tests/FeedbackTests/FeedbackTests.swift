@@ -61,14 +61,31 @@ final class FeedbackTests: XCTestCase {
         model.review()
         XCTAssertEqual(first.id, model.report?.manifest.id)
         model.edit()
-        model.draft.app = model.suggestion
+        model.includesAppDetails = true
         model.review()
         XCTAssertNotEqual(first.id, model.report?.manifest.id)
         XCTAssertEqual(model.report?.manifest.app, model.suggestion)
+        model.edit()
+        model.includesAppDetails = false
+        XCTAssertNil(try model.draft.review().manifest.app)
+        XCTAssertEqual(model.suggestion, "Example · org.example · 1")
         model.reset()
         XCTAssertNil(model.draft.app)
         XCTAssertNil(model.suggestion)
         XCTAssertThrowsError(try model.draft.review())
+    }
+
+    @MainActor
+    func testAttachmentNoticeTracksSelection() throws {
+        let model = Composer()
+        XCTAssertNil(model.attachmentNotice)
+        let file = try sample(Data([1]))
+        try model.draft.add([file])
+        XCTAssertEqual(model.attachmentNotice, "1 file · Filenames and full contents are included unchanged.")
+        try model.draft.add([file])
+        XCTAssertEqual(model.attachmentNotice, "2 files · Filenames and full contents are included unchanged.")
+        for file in model.draft.files { model.draft.remove(file.id) }
+        XCTAssertNil(model.attachmentNotice)
     }
 
     func testFileOnlySnapshot() throws {

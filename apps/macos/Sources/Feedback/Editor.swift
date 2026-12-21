@@ -6,6 +6,18 @@ import UFB
 final class Composer: ObservableObject {
     @Published var draft = Draft()
     @Published var suggestion: String?
+    var includesAppDetails: Bool {
+        get { draft.app != nil }
+        set { draft.app = newValue ? suggestion : nil }
+    }
+
+    var attachmentNotice: String? {
+        let count = draft.files.count
+        guard count > 0 else { return nil }
+        let quantity = count == 1 ? "1 file" : "\(count) files"
+        return "\(quantity) · Filenames and full contents are included unchanged."
+    }
+
     @Published var report: Report?
     var approval: Approval?
     var didSend: ((Manifest) -> Void)?
@@ -197,12 +209,17 @@ struct Editor: View {
                     .frame(minHeight: 100)
                     .border(.separator)
                 if let context = model.draft.app ?? model.suggestion, !context.isEmpty {
-                    Toggle("Include \(context)", isOn: Binding(
-                        get: { model.draft.app != nil },
-                        set: { model.draft.app = $0 ? context : nil }
-                    ))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Include app details", isOn: $model.includesAppDetails)
+                            .toggleStyle(.checkbox)
+                        Text(verbatim: context)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 20)
+                    }
                 }
-                ScrollView { attachments }.frame(minHeight: 95)
+                if !model.draft.files.isEmpty {
+                    ScrollView { attachments }.frame(minHeight: 95)
+                }
                 HStack {
                     Button("Choose Files…") { model.choose() }
                     Spacer()
@@ -244,8 +261,9 @@ struct Editor: View {
 
     private var attachments: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(model.draft.files.count) files · Filenames and full contents are included unchanged. Use sample data only.")
-                .foregroundStyle(.secondary)
+            if let notice = model.attachmentNotice {
+                Text(notice).foregroundStyle(.secondary)
+            }
             ForEach(model.draft.files) { file in
                 HStack {
                     Text(file.artifact.name).bold()

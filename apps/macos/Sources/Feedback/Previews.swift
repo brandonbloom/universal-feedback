@@ -8,8 +8,9 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.port = "57704"
     model.draft.message = "Search loses my filters when I go back to the results."
     model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
-    model.draft.app = "Sample Catalog"
+    model.suggestion = "Sample Catalog · com.example.catalog · 2.1.0"
     if failed {
+        model.includesAppDetails = true
         let manifest = try! Manifest(
             id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
             message: model.draft.message, title: model.draft.title?.value, titleSource: "generated", app: model.draft.app)
