@@ -33,7 +33,7 @@ Enter a site or domain and choose **Find destination**. This contacts the site w
 
 ## Find a recent report
 
-Choose **Open** and select **Resume saved draft** to continue writing, or select a sent report in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio fetches that report and its replies. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
+Choose **Open** and select **Resume saved draft** to continue writing, or select a sent report in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio opens the saved receipt and loads that report and its replies. If the report is unavailable or its ID doesn’t match the receipt, choose **Retry**. You can return to the draft even while the report loads. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
 
 For a completed local upload, choose **View image** or **View video** beside a supported attachment. Studio fetches and checks that file only when you ask. Hiding it or leaving the report releases the preview. Studio does not save the file in your receipt history. For a downloaded bundle, choose **Open .ufb** to inspect the saved copy.
 

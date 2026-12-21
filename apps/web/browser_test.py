@@ -165,8 +165,38 @@ def exercise(browser, base, folder):
     ui("#open").click()
     expect(ui("#history")).to_contain_text("Example")
     expect(ui("#resume")).to_contain_text("Next title")
+    # Keep the draft accessible while the local receiver is slow.
+    page.evaluate("""() => {
+        const original = window.fetch;
+        window.fetch = (url, options) => {
+            window.fetch = original;
+            return new Promise((resolve, reject) => {
+                options.signal.addEventListener("abort", () => {
+                    document.body.dataset.cancelled = "true";
+                    reject(new Error("Closed"));
+                });
+            });
+        };
+    }""")
+    ui("#history button").click()
+    expect(ui("#progress")).to_contain_text("Loading feedback")
+    ui("#close").click()
+    expect(ui("body")).to_have_attribute("data-cancelled", "true")
+    expect(ui("#message")).to_have_value("Next report")
+    ui("#open").click()
+    def mismatch(route):
+        response = route.fetch()
+        result = response.json()
+        result["manifest"].update(id="11111111-1111-1111-1111-111111111111", message="Other report")
+        route.fulfill(json=result)
+    page.route(f"**/submissions/{manifest.id}", mismatch, times=1)
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Example")
+    expect(ui("#progress")).to_contain_text("Could not load or verify")
+    expect(ui("#content")).to_contain_text(str(manifest.id))
+    expect(ui("#content")).not_to_contain_text("Other report")
+    expect(ui("#follow")).to_be_hidden()
+    page.get_by_role("button", name="Retry", exact=True).click()
     expect(ui("#content")).to_contain_text("sample.txt")
     ui("#note").fill("Synthetic follow-up")
     ui("#post").click()
