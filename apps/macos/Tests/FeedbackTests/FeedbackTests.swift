@@ -5,6 +5,14 @@ import UFB
 @testable import Feedback
 
 final class FeedbackTests: XCTestCase {
+    func testOneMenuOwnerAcrossBuilds() throws {
+        let file = try sample(Data())
+        try withExtendedLifetime(XCTUnwrap(InstanceLock(file))) { _ in
+            XCTAssertNil(InstanceLock(file))
+        }
+        XCTAssertNotNil(InstanceLock(file))
+    }
+
     private func sample(_ data: Data) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
