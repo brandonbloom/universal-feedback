@@ -39,7 +39,7 @@ final class MissingAttachmentTests: XCTestCase {
         XCTAssertEqual(model.draft.app, "Sample")
         await model.sendDraft(transport: transport) { XCTFail() }
         XCTAssertEqual(model.sendChecks?.missing, .screenshot)
-        await model.sendDraft(transport: transport, sendAnyway: true) { XCTFail() }
+        await model.sendDraft(transport: transport, confirmed: model.sendChecks) { XCTFail() }
         XCTAssertNil(model.sendChecks)
         XCTAssertNotNil(model.destination)
         let sent = try XCTUnwrap(model.report?.manifest.id)

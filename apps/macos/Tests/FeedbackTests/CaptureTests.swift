@@ -67,7 +67,7 @@ final class CaptureTests: XCTestCase {
     @MainActor
     func testSeparateCapturePreservesPendingScreenshotUntilExplicitChoice() async throws {
         let model = Composer()
-        model.port = "57704"
+        model.configureReceiver(port: "57704", approval: nil)
         let suggested = try screenshot()
         let selected = try screenshot()
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in suggested }
@@ -92,7 +92,7 @@ final class CaptureTests: XCTestCase {
     @MainActor
     func testPendingScreenshotCombinesChecksAndSendAnywayOmitsIt() async throws {
         let model = Composer()
-        model.port = "57704"
+        model.configureReceiver(port: "57704", approval: nil)
         model.draft.message = "Search results repeat."
         model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
         model.suggestion = "Optional app"
@@ -115,8 +115,8 @@ final class CaptureTests: XCTestCase {
         XCTAssertEqual(combined.missing, .video)
         XCTAssertTrue(combined.pendingScreenshot)
         XCTAssertTrue(combined.message.contains(MissingAttachment.video.rawValue))
-        XCTAssertTrue(combined.message.contains(pending.message))
-        await model.sendDraft(transport: OfflineCaptureTransport(), sendAnyway: true) { XCTFail() }
+        XCTAssertTrue(combined.message.contains("suggested screenshot"))
+        await model.sendDraft(transport: OfflineCaptureTransport(), confirmed: model.sendChecks) { XCTFail() }
         XCTAssertNil(model.sendChecks)
         XCTAssertNil(model.capture.suggestion)
         let manifest = try XCTUnwrap(model.report?.manifest)
@@ -132,7 +132,7 @@ final class CaptureTests: XCTestCase {
     func testResolvedScreenshotAndGeneratedTitleNeedNoExtraCheck() async throws {
         for include in [true, false] {
             let model = Composer()
-            model.port = "57704"
+            model.configureReceiver(port: "57704", approval: nil)
             model.draft.message = include ? "See screenshot." : "Search results repeat."
             model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
             model.suggestion = "Optional app"
@@ -153,7 +153,7 @@ final class CaptureTests: XCTestCase {
     @MainActor
     func testCancellationPreventsLateResultsAndSending() async throws {
         let model = Composer()
-        model.port = "57704"
+        model.configureReceiver(port: "57704", approval: nil)
         model.draft.message = "Example"
         let file = try screenshot()
         var started = false

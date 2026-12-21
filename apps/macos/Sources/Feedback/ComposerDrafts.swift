@@ -71,7 +71,7 @@ extension Composer {
         guard let library, needsSave else { return true }
         let version = revision
         do {
-            let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: port,
+            let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
                                                   retry: destination != nil)
             guard !Task.isCancelled, version == revision else { return false }
             draftEntries = entries

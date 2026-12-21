@@ -35,6 +35,7 @@ struct DraftStore: Sendable {
         let message: String
         let app: String?
         let port: String
+        let originalPort: String?
         let retry: Bool
         let modified: Date
         let files: [Part]
@@ -144,7 +145,7 @@ struct DraftStore: Sendable {
             _ = try draft.review()
         }
         let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app,
-                            port: port, retry: retry, modified: Date(),
+                            port: port, originalPort: draft.originalPort, retry: retry, modified: Date(),
                             files: draft.files.map { Part(artifact: $0.artifact, isRecording: $0.isRecording) })
         let data = try JSONEncoder().encode(record)
         guard data.count <= metadataLimit else { throw Problem("Draft text is too long to save.") }
@@ -187,7 +188,7 @@ struct DraftStore: Sendable {
             remaining -= bytes.count
             return try Evidence(restoring: part.artifact, bytes: bytes, isRecording: part.isRecording)
         }
-        let draft = Draft(id: saved.submission, producer: saved.producer, title: saved.title, message: saved.message, app: saved.app, files: files)
+        let draft = Draft(id: saved.submission, originalPort: saved.originalPort ?? saved.port, producer: saved.producer, title: saved.title, message: saved.message, app: saved.app, files: files)
         if saved.retry {
             guard LocalTransport.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
