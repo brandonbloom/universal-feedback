@@ -85,6 +85,22 @@ class Contract(TestCase):
                     row["example"], schema, format_checker=jsonschema.FormatChecker()
                 )
 
+    def test_annotation_targets(self):
+        schema = json.loads(Path("spec", VERSION, "annotations.schema.json").read_text())
+        doc = Path("docs/annotations.md").read_text()
+        example = json.loads(doc.split("```json")[1].split("```")[0])
+        jsonschema.validate(example, schema)
+        comment = example["comments"][0]
+        for field, value in [
+            ("region", {"x": 0.5, "y": 0.3, "width": 0.1}),
+            ("time", {"startMs": -1}),
+            ("page", {"selector": "a", "url": "https://example.org/?token=test"}),
+        ]:
+            with self.subTest(field=field), self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(
+                    {**example, "comments": [{**comment, field: value}]}, schema
+                )
+
     def test_site(self):
         self.assertTrue(Path("dist/index.html").exists(), "Run python build.py first")
         for page in Path("dist").glob("*.html"):
