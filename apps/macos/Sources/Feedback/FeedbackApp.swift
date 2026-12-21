@@ -7,8 +7,27 @@ struct FeedbackApp: App {
     var body: some Scene { Settings { EmptyView() } }
 }
 
+// Launch Services can start a second build from another checkout. Hold the
+// same per-user lock across builds, including when both launch concurrently.
+final class InstanceLock {
+    private let descriptor: Int32
+
+    init?(_ file: URL) {
+        let descriptor = open(file.path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { return nil }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            close(descriptor)
+            return nil
+        }
+        self.descriptor = descriptor
+    }
+
+    deinit { close(descriptor) }
+}
+
 @MainActor
 final class MenuAgent: NSObject, NSApplicationDelegate {
+    private var instance: InstanceLock?
     private let model = Composer()
     private var item: NSStatusItem!
     private var shortcut: EventHotKeyRef?
@@ -22,6 +41,21 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
     }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let identifier = "com.fulbloom.ufb.mac"
+        let current = NSRunningApplication.current
+        // Older builds predate the lock. Leave their drafts and destination intact.
+        let previous = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+            .first { other in
+                other.processIdentifier != current.processIdentifier && !other.isTerminated &&
+                (other.launchDate ?? .distantPast) < (current.launchDate ?? .distantFuture)
+            }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(identifier + ".lock")
+        guard previous == nil, let lock = InstanceLock(file) else {
+            previous?.activate(options: [])
+            NSApp.terminate(nil)
+            return
+        }
+        instance = lock
         NSApp.setActivationPolicy(.accessory)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "bubble.left.and.text.bubble.right",
@@ -54,6 +88,11 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
             model.port = port
             presentComposer()
         }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        presentComposer()
+        return false
     }
 
     @objc func show() {

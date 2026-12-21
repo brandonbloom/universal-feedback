@@ -6,6 +6,8 @@
 swift run --package-path apps/macos Feedback
 ```
 
+Only one copy owns the menu bar item. Save any draft and quit the running copy before switching builds or changing launch arguments.
+
 To open a blank composer with a local receiver port prefilled, append `-UFBPort 57704` to the run command, substituting your test port. This setting lasts for one launch. Review the destination before sending.
 
 The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedback from a browser tab.
