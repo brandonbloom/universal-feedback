@@ -2,7 +2,9 @@ package receiver
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
 
 	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/google/uuid"
@@ -23,6 +25,41 @@ func textCheck(location string, index int, data []byte) privacyCheck {
 	return privacyCheck{Location: location, Index: index, Status: "screened", Flags: review.Flags}
 }
 
+// Increment when screening rules or supported encodings change.
+const screeningVersion = 1
+
+type fileReview struct {
+	Version   int
+	Digest    string
+	Screening ufb.Screening
+}
+
+func (v *record) screen(a ufb.Artifact, data []byte) fileReview {
+	f := fileReview{
+		Version:   screeningVersion,
+		Digest:    a.SHA256,
+		Screening: ufb.Screening{Flags: []string{}},
+	}
+	f.Screening.ScanFile(a, data)
+	if v.Files == nil {
+		v.Files = make(map[uuid.UUID]fileReview)
+	}
+	if previous, ok := v.Files[a.ID]; ok {
+		v.Review.Unchecked -= previous.Screening.Unchecked
+	}
+	v.Files[a.ID] = f
+	for _, flag := range f.Screening.Flags {
+		if !slices.Contains(v.Review.Flags, flag) {
+			v.Review.Flags = append(v.Review.Flags, flag)
+		}
+	}
+	slices.Sort(v.Review.Flags)
+	v.Review.Unchecked += f.Screening.Unchecked
+	return f
+}
+
+var errNeedsScreening = errors.New("missing file screening")
+
 func (r *Receiver) privacy(w http.ResponseWriter, req *http.Request) {
 	id, err := uuid.Parse(req.PathValue("id"))
 	if err != nil {
@@ -31,7 +68,8 @@ func (r *Receiver) privacy(w http.ResponseWriter, req *http.Request) {
 	}
 	status := 200
 	var checks []privacyCheck
-	err = r.db.View(func(tx *bolt.Tx) error {
+	review := func(tx *bolt.Tx) error {
+		checks = nil
 		b := tx.Bucket(id[:])
 		if b == nil {
 			status = 404
@@ -53,14 +91,22 @@ func (r *Receiver) privacy(w http.ResponseWriter, req *http.Request) {
 		for i, a := range v.Manifest.Artifacts {
 			check := privacyCheck{Location: "attachment", Index: i + 1, Status: "pending", Flags: []string{}}
 			if v.Transfers[i].Complete {
-				data, err := payload(b, a)
-				if err != nil {
-					return err
+				f := v.Files[a.ID]
+				if f.Version != screeningVersion || f.Digest != a.SHA256 || f.Screening.Flags == nil {
+					if !tx.Writable() {
+						return errNeedsScreening
+					}
+					data, err := payload(b, a)
+					if err != nil {
+						return err
+					}
+					f = v.screen(a, data)
 				}
-				if ufb.CanScan(a, data) {
-					check = textCheck("attachment", i+1, data)
-				} else {
+				if f.Screening.Unchecked != 0 {
 					check.Status = "unchecked"
+				} else {
+					check.Status = "screened"
+					check.Flags = f.Screening.Flags
 				}
 			}
 			checks = append(checks, check)
@@ -68,8 +114,25 @@ func (r *Receiver) privacy(w http.ResponseWriter, req *http.Request) {
 		for i, n := range v.Notes {
 			checks = append(checks, textCheck("note", i+1, []byte(n.Message)))
 		}
+		if tx.Writable() {
+			// Replace the legacy aggregate only after every complete file was verified or cached.
+			v.Review = ufb.Screening{}
+			for _, check := range checks {
+				if check.Status == "unchecked" {
+					v.Review.Unchecked++
+				}
+				v.Review.Flags = append(v.Review.Flags, check.Flags...)
+			}
+			slices.Sort(v.Review.Flags)
+			v.Review.Flags = slices.Compact(v.Review.Flags)
+			return save(b, v)
+		}
 		return nil
-	})
+	}
+	if err = r.db.View(review); errors.Is(err, errNeedsScreening) {
+		// Reload under the writer lock so excision or late evidence wins.
+		err = r.db.Update(review)
+	}
 	if err != nil {
 		w.WriteHeader(500)
 		return

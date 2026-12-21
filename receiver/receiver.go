@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	ufb "github.com/brandonbloom/universal-feedback"
@@ -23,13 +22,15 @@ import (
 
 // Receiver owns a transactional local database. Use only on loopback.
 type Receiver struct {
-	db  *bolt.DB
-	mux *http.ServeMux
+	db        *bolt.DB
+	mux       *http.ServeMux
+	downloads chan struct{}
 }
 
 type record struct {
 	ufb.Submission
 	Review   ufb.Screening
+	Files    map[uuid.UUID]fileReview
 	ErasedAt string
 }
 
@@ -41,7 +42,14 @@ func Open(path string, site http.Handler) (*Receiver, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &Receiver{db: db, mux: http.NewServeMux()}
+	r := &Receiver{
+		db:        db,
+		mux:       http.NewServeMux(),
+		downloads: make(chan struct{}, 2),
+	}
+	if err := db.Update(initializeHistory); err != nil {
+		return nil, errors.Join(err, r.Close())
+	}
 	r.mux.HandleFunc("GET /ufb", func(w http.ResponseWriter, req *http.Request) {
 		respond(w, ufb.Capabilities{
 			Version:    ufb.Version,
@@ -79,15 +87,31 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	host, _, err := net.SplitHostPort(req.Host)
 	if err != nil {
 		host = req.Host
+		if host == "[::1]" {
+			host = "::1"
+		}
 	}
-	origin := req.Header.Get("Origin")
-	if (host != "localhost" && host != "127.0.0.1" && host != "::1") || (origin != "" && origin != "http://"+req.Host) || req.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	peer, _, peerErr := net.SplitHostPort(req.RemoteAddr)
+	origins := req.Header.Values("Origin")
+	sites := req.Header.Values("Sec-Fetch-Site")
+	if peerErr != nil || !net.ParseIP(peer).IsLoopback() || len(origins) > 1 || len(sites) > 1 {
+		w.WriteHeader(403)
+		return
+	}
+	localHost := host == "localhost" || host == "127.0.0.1" || host == "::1"
+	foreignOrigin := len(origins) != 0 && origins[0] != "http://"+req.Host
+	foreignSite := len(sites) != 0 && sites[0] != "same-origin" && sites[0] != "none"
+	if !localHost || foreignOrigin || foreignSite {
 		w.WriteHeader(403)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
+	if req.Method == "DELETE" && req.ContentLength != 0 {
+		w.WriteHeader(413)
+		return
+	}
 	if req.Method == "POST" || req.Method == "PUT" {
 		limit := int64(ufb.MaxManifest)
 		if req.Method == "PUT" {
@@ -117,7 +141,13 @@ func save(b *bolt.Bucket, v record) error {
 
 func load(b *bolt.Bucket) (record, error) {
 	var v record
+	if b == nil {
+		return v, errors.New("missing report")
+	}
 	err := json.Unmarshal(b.Get(metadata), &v)
+	if err == nil && (v.ID == uuid.Nil || v.Received == "" || (v.ErasedAt == "" && !validProgress(&v))) {
+		err = errors.New("invalid stored report")
+	}
 	return v, err
 }
 
@@ -152,10 +182,6 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 			}
 			return nil
 		}
-		b, err := tx.CreateBucket(m.ID[:])
-		if err != nil {
-			return err
-		}
 		receipt = ufb.Receipt{ID: m.ID, Received: time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")}
 		v := record{Submission: ufb.Submission{
 			Receipt:   receipt,
@@ -163,7 +189,23 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 			Notes:     []ufb.Note{},
 			Transfers: []ufb.Transfer{},
 		}}
-		v.Review.ScanText(raw)
+		h := tx.Bucket(historyBucket)
+		if h.Sequence()+v.reservation() > inboxBudget {
+			status = 507
+			return nil
+		}
+		b, err := tx.CreateBucket(m.ID[:])
+		if err != nil {
+			return err
+		}
+		if err := v.index(h); err != nil {
+			return err
+		}
+		normalized, err := json.Marshal(m)
+		if err != nil {
+			return err
+		}
+		v.Review.ScanText(normalized)
 		for _, a := range m.Artifacts {
 			v.Transfers = append(v.Transfers, ufb.Transfer{ID: a.ID})
 		}
@@ -190,20 +232,24 @@ func (r *Receiver) history(w http.ResponseWriter, req *http.Request) {
 	}
 	reports := []ufb.Submission{}
 	err := r.db.View(func(tx *bolt.Tx) error {
-		return tx.ForEach(func(_ []byte, b *bolt.Bucket) error {
-			v, err := load(b)
-			if err == nil && v.ErasedAt == "" {
-				reports = append(reports, v.Submission)
+		c := tx.Bucket(historyBucket).Cursor()
+		for k, id := c.Last(); k != nil && len(reports) < limit; k, id = c.Prev() {
+			v, err := load(tx.Bucket(id))
+			if err != nil {
+				return err
 			}
-			return err
-		})
+			if v.ErasedAt != "" || !bytes.Equal(k, v.historyKey()) {
+				return errors.New("stale history")
+			}
+			reports = append(reports, v.Submission)
+		}
+		return nil
 	})
 	if err != nil {
 		w.WriteHeader(500)
 		return
 	}
-	slices.SortFunc(reports, func(a, b ufb.Submission) int { return strings.Compare(b.Received, a.Received) })
-	respond(w, reports[:min(limit, len(reports))])
+	respond(w, reports)
 }
 
 func (r *Receiver) report(w http.ResponseWriter, req *http.Request) {
@@ -213,9 +259,20 @@ func (r *Receiver) report(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	var raw []byte
+	// Hold the slot through the response write, outside any read transaction.
+	if req.PathValue("part") != "" && req.Method != "PUT" {
+		select {
+		case r.downloads <- struct{}{}:
+			defer func() { <-r.downloads }()
+		case <-req.Context().Done():
+			return
+		}
+	}
 	transaction := r.db.View
 	if req.Method != "GET" && req.Method != "HEAD" {
 		transaction = r.db.Update
+	}
+	if req.Method == "POST" || req.Method == "PUT" {
 		raw, err = io.ReadAll(req.Body)
 		if err != nil {
 			w.WriteHeader(413)
@@ -240,6 +297,9 @@ func (r *Receiver) report(w http.ResponseWriter, req *http.Request) {
 		}
 		switch req.Method {
 		case "DELETE":
+			if err := v.unindex(tx.Bucket(historyBucket)); err != nil {
+				return err
+			}
 			if err := tx.DeleteBucket(id[:]); err != nil {
 				return err
 			}
@@ -293,7 +353,17 @@ func (v *record) addNote(b *bolt.Bucket, raw []byte) (any, int, error) {
 			return old, 200, nil
 		}
 	}
+	if len(v.Notes) >= maxNotes {
+		return nil, 413, nil
+	}
 	v.Notes = append(v.Notes, n)
+	encoded, err := json.Marshal(v.Notes)
+	if err != nil {
+		return nil, 500, err
+	}
+	if len(encoded) > maxNoteBytes {
+		return nil, 413, nil
+	}
 	v.Review.ScanText([]byte(n.Message))
 	return n, 200, save(b, *v)
 }
@@ -323,28 +393,33 @@ func (v *record) artifact(b *bolt.Bucket, req *http.Request, raw []byte) (any, i
 	if offset != progress.Offset || len(raw) == 0 || int64(len(raw)) > a.Size-offset {
 		return nil, 409, nil
 	}
-	// Big-endian offsets preserve byte order during cursor iteration.
-	if err = b.Put(binary.BigEndian.AppendUint64(part[:], uint64(offset)), raw); err != nil {
+	if err = appendChunk(b, part, offset, raw); errors.Is(err, errDigest) {
+		return v.resetUpload(b, progress)
+	} else if err != nil {
 		return nil, 500, err
 	}
 	progress.Offset += int64(len(raw))
 	if progress.Offset == a.Size {
 		data, err := payload(b, a)
 		if errors.Is(err, errDigest) {
-			// Commit the reset even though this HTTP request failed.
-			progress.Offset = 0
-			if err := clearChunks(b, part); err != nil {
-				return nil, 500, err
-			}
-			return nil, 422, save(b, *v)
+			return v.resetUpload(b, progress)
 		}
 		if err != nil {
 			return nil, 500, err
 		}
 		progress.Complete = true
-		v.Review.ScanFile(a, data)
+		v.screen(a, data)
 	}
 	return *progress, 200, save(b, *v)
+}
+
+// Commit the reset even though this HTTP request failed.
+func (v *record) resetUpload(b *bolt.Bucket, progress *ufb.Transfer) (any, int, error) {
+	progress.Offset = 0
+	if err := clearChunks(b, progress.ID); err != nil {
+		return nil, 500, err
+	}
+	return nil, 422, save(b, *v)
 }
 
 var errDigest = errors.New("digest mismatch")
@@ -353,6 +428,9 @@ func payload(b *bolt.Bucket, a ufb.Artifact) ([]byte, error) {
 	data := make([]byte, 0, a.Size)
 	c := b.Cursor()
 	for k, v := c.Seek(a.ID[:]); bytes.HasPrefix(k, a.ID[:]); k, v = c.Next() {
+		if len(k) != 24 || binary.BigEndian.Uint64(k[16:]) != uint64(len(data)) || len(v) == 0 || int64(len(v)) > a.Size-int64(len(data)) {
+			return nil, errDigest
+		}
 		data = append(data, v...)
 	}
 	if int64(len(data)) != a.Size || fmt.Sprintf("%x", sha256.Sum256(data)) != a.SHA256 {
