@@ -143,14 +143,16 @@ export async function inspect(file) {
   const parts = new Map();
   for (const a of manifest.artifacts) {
     const bytes = entries.get("artifacts/" + a.id);
-    check(bytes?.length === a.size);
-    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-    if (
-      Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("") !==
-      a.sha256
-    )
-      throw Error("Attachment digest mismatch. The draft was left intact.");
-    parts.set(a.id, new File([bytes], a.name, { type: a.mediaType }));
+    parts.set(a.id, await verifiedFile(a, bytes));
   }
   return { manifest, parts };
+}
+
+export async function verifiedFile(artifact, bytes) {
+  if (!bytes || bytes.byteLength !== artifact.size || artifact.size > limit)
+    throw Error("Attachment size mismatch.");
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  if (Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("") !== artifact.sha256)
+    throw Error("Attachment digest mismatch. The draft was left intact.");
+  return new File([bytes], artifact.name, { type: artifact.mediaType });
 }

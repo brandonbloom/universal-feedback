@@ -72,7 +72,7 @@ def exercise(browser, base, folder):
     ui("#record").click()
     page.evaluate("window.sampleFrames")
     page.get_by_text("Stop recording").click()
-    expect(ui("#list video")).to_be_visible()
+    expect(ui("#list video")).to_have_js_property("videoWidth", 80)
     assert page.evaluate("track.readyState") == "ended"
     ui("#message").fill("See attached screen recording")
     with page.expect_download() as recording:
@@ -158,6 +158,42 @@ def exercise(browser, base, folder):
     expect(ui("#recover")).to_be_hidden()
     page.set_viewport_size(dict(width=360, height=740))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Exercise on-demand receipt previews with synthetic image bytes.
+    png = bytes(page.evaluate("""async () => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 8;
+        c.getContext("2d").fillRect(0, 0, 8, 8);
+        const blob = await new Promise(resolve => c.toBlob(resolve));
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    }"""))
+    ui("#files").set_input_files([
+        dict(name="sample.png", mimeType="image/png", buffer=png),
+        dict(name="recording.webm", mimeType=recorded.artifacts[0].mediaType, buffer=next(iter(clips.values()))),
+    ])
+    expect(ui("#list img")).to_be_visible()
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("Delivered")
+    ui("#open").click()
+    ui("#history button").click()
+    view = page.get_by_role("button", name="View image")
+    expect(view).to_be_visible()
+    assert not any(method == "GET" and "/artifacts/" in url for method, url in requests)
+    page.route("**/artifacts/*", lambda route: route.fulfill(body=b"x" * len(png)), times=1)
+    view.click()
+    expect(ui("#content")).to_contain_text("Could not load or verify")
+    view.click()
+    expect(ui("#content img")).to_be_visible()
+    expect(ui("#content img")).to_have_js_property("naturalWidth", 8)
+    page.get_by_role("button", name="View video").click()
+    expect(ui("#content video")).to_have_js_property("videoWidth", 80)
+    page.get_by_role("button", name="Hide image").click()
+    expect(ui("#content img")).to_have_count(0)
+    view.click()
+    expect(ui("#content img")).to_be_visible()
+    ui("#back").click()
+    expect(ui("#content img")).to_have_count(0)
+    back_to_draft.click()
+    page.reload()
     from ufb.model import DESTINATION_SCHEMA
     posts = []
     def destination(route):

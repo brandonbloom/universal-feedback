@@ -126,7 +126,7 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if req.URL.Path == "/app/" {
 		connect = "connect-src 'self' https:; "
 	}
-	w.Header().Set("Content-Security-Policy", connect+"default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
+	w.Header().Set("Content-Security-Policy", connect+"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
 	if req.Method == "DELETE" && req.ContentLength != 0 {
 		w.WriteHeader(413)
 		return

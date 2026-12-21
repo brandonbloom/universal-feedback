@@ -247,6 +247,16 @@ func TestAdmissionAndHistory(t *testing.T) {
 	check(t, r, "POST", notes, encode(t, n), 413)
 }
 
+func TestMediaPreviewPolicy(t *testing.T) {
+	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
+	for _, path := range []string{"/app/", "/demo.html"} {
+		policy := call(r, "GET", path, nil).Header().Get("Content-Security-Policy")
+		if !strings.Contains(policy, "media-src 'self' blob:;") {
+			t.Errorf("%s missing local media policy: %s", path, policy)
+		}
+	}
+}
+
 func TestAccessBoundary(t *testing.T) {
 	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
 	for _, tc := range []struct {

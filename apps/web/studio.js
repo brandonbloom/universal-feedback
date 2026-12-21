@@ -2,7 +2,7 @@ import { discover } from "../web/discovery.js";
 import { Client, compose, confirmEvidence } from "../web/client.js";
 import { archive } from "../web/archive.js";
 import { screenshot, screenRecording } from "../web/collect.js";
-import { inspect, validate } from "./bundle.js";
+import { inspect, validate, verifiedFile } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
 const client = new Client();
@@ -226,6 +226,26 @@ function element(tag, text) {
   return el;
 }
 
+function previewKind(type) {
+  if (/^image\/(png|jpeg|webp|gif)$/.test(type)) return "image";
+  if (/^video\/(mp4|webm|quicktime)$/.test(type)) return "video";
+}
+
+function mediaPreview(file) {
+  const image = previewKind(file.type) === "image";
+  const media = element(image ? "img" : "video", "");
+  if (image) media.alt = file.name;
+  else {
+    media.controls = true;
+    media.playsInline = true;
+    media.preload = "metadata";
+    media.setAttribute("aria-label", file.name);
+  }
+  media.onerror = () => media.replaceWith(element("p", "Preview unavailable."));
+  media.src = URL.createObjectURL(file);
+  return media;
+}
+
 function evidence(container, items, editable) {
   container.replaceChildren();
   items.forEach(({ file, profile, source }, index) => {
@@ -254,20 +274,10 @@ function evidence(container, items, editable) {
     const preview = element("details", "");
     preview.open = true;
     preview.append(element("summary", "Preview"));
-    if (/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
-      const image = element("img", "");
-      image.alt = file.name;
-      image.src = URL.createObjectURL(file);
-      previews.push(image.src);
-      preview.append(image);
-    } else if (/^video\/(mp4|webm|quicktime)$/.test(file.type)) {
-      const clip = element("video", "");
-      clip.controls = true;
-      clip.playsInline = true;
-      clip.preload = "metadata";
-      clip.src = URL.createObjectURL(file);
-      previews.push(clip.src);
-      preview.append(clip);
+    if (previewKind(file.type)) {
+      const media = mediaPreview(file);
+      previews.push(media.src);
+      preview.append(media);
     } else if (/^(text\/|application\/json$)/.test(file.type)) {
       const body = element("pre", "");
       file
@@ -479,7 +489,7 @@ function recent() {
   $("back").hidden = $("follow").hidden = true;
   $("history").hidden = false;
   $("restore-recent").hidden = !saved;
-  $("content").replaceChildren();
+  clearReceipt();
   $("destination").textContent = $("progress").textContent = $("note").value = "";
   $("history").replaceChildren();
   if (!receipts.length)
@@ -510,7 +520,7 @@ $("close").onclick = () => {
 $("modal").onclose = () => {
   if (location.hash === "#recent")
     history.replaceState(null, "", location.pathname + location.search);
-  $("content").replaceChildren();
+  clearReceipt();
   $("history").replaceChildren();
   $("note").value = "";
 };
@@ -565,6 +575,59 @@ $("send").onclick = () =>
     }
   });
 
+// Receipt media is loaded on demand and never included in draft persistence.
+const receiptPreviews = new Set();
+
+function clearReceipt() {
+  for (const dispose of receiptPreviews) dispose();
+  receiptPreviews.clear();
+  $("content").replaceChildren();
+}
+
+function previewControl(id, artifact) {
+  const kind = previewKind(artifact.mediaType);
+  const container = element("div", "");
+  const button = element("button", "View " + kind);
+  const body = element("div", "");
+  let request, url;
+  function clear() {
+    request?.abort();
+    request = undefined;
+    if (url) URL.revokeObjectURL(url);
+    url = undefined;
+    body.replaceChildren();
+    button.textContent = "View " + kind;
+    button.setAttribute("aria-expanded", "false");
+  }
+  clear();
+  receiptPreviews.add(clear);
+  button.onclick = async () => {
+    if (request) return clear();
+    request = new AbortController();
+    const { signal } = request;
+    button.textContent = "Hide " + kind;
+    button.setAttribute("aria-expanded", "true");
+    body.textContent = "Loading…";
+    try {
+      const response = await fetch(client.url("download", id, artifact.id), {
+        signal, cache: "no-store", redirect: "error", mode: "same-origin",
+      });
+      if (!response.ok) throw Error();
+      const file = await verifiedFile(artifact, await response.arrayBuffer());
+      if (signal.aborted) return;
+      const media = mediaPreview(file);
+      url = media.src;
+      body.replaceChildren(media);
+    } catch {
+      if (signal.aborted) return;
+      clear();
+      body.textContent = "Could not load or verify this attachment. Try again.";
+    }
+  };
+  container.append(button, body);
+  return container;
+}
+
 async function receiptView(receipt) {
   const { id, url, received } = receipt;
   const result = receipt.manifest ? receipt : await client.read(id);
@@ -592,6 +655,8 @@ async function receiptView(receipt) {
     $("content").append(element("p",
       [file.name, file.size.toLocaleString() + " bytes", file.profile, file.source, state]
         .filter(Boolean).join(" · ")));
+    if (!receipt.manifest && transfer?.complete && previewKind(file.mediaType))
+      $("content").append(previewControl(id, file));
   }
   for (const note of result.notes ?? [])
     $("content").append(element("pre", note.message));
