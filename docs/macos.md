@@ -25,7 +25,7 @@ The window closes once delivery and any local handoff succeed. If either fails, 
 
 ## Recent feedback
 
-Choose **Open…** from the menu bar to browse up to ten recent sends on this Mac. Select a report to read its title, message, date and attachment names. You can also jump directly to a report from the **Recent Feedback** submenu. Your draft stays open.
+Choose **Open…** from the menu bar to browse up to ten recent sends on this Mac. Select a report to read its title, message, date and attachment names. You can also jump directly to a report from the **Recent Feedback** submenu. Choose **Compose Feedback…** or **Resume Draft** in the history window, or press Command-N, to return to the composer without losing your work.
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the title, message and attachment filename">
 

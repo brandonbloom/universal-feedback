@@ -258,10 +258,17 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     assert page.locator("#exports article").inner_text() == "Pressing enter does nothing."
     assert "screenshot.png" in page.locator("#exports").inner_text()
     assert page.evaluate("opened") == [{"url": local + "/app/"}]
-    page.locator("#back").click()
+    back_to_draft = page.get_by_role("button", name="Back to draft")
+    back_to_draft.click()
+    assert message.evaluate("el => el === document.activeElement")
+    assert title.input_value() == "Search failed"
     assert message.input_value() == "Unfinished draft" and canvas.is_visible()
     page.reload()
     assert page.locator("#remember").is_checked()
+    page.locator("#open").click()
+    back_to_draft.click()
+    assert message.evaluate("el => el === document.activeElement")
+    assert message.input_value() == "" and title.input_value() == ""
     page.locator("#open").click()
     assert "Search failed" in page.locator("#exports summary").inner_text()
     assert "data:image" not in page.evaluate("JSON.stringify(localStorage)")

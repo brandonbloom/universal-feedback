@@ -28,6 +28,8 @@ Enter a site or domain and choose **Find destination**. This contacts the site w
 
 Choose **Open** and select an entry in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio fetches that report and its replies. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
 
+From either the list or a report, choose **Back to draft** to write feedback. Studio keeps any unfinished title, message and attachments in place. The cursor returns to the message field. If you opened an imported bundle, it stays read-only until you choose **Edit as new draft**.
+
 ## Keep work on a trusted device
 
 By default, reloading clears the draft and history. **Remember draft & receipts** saves one draft with its files, plus the titles, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.

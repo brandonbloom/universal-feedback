@@ -26,10 +26,12 @@ private func composerPreview(failed: Bool = false) -> some View {
 #Preview("Sent feedback") {
     let file = Artifact(name: "results.png", mediaType: "image/png", data: Data([1]))
     let manifest = try! Manifest(message: "The results list scrolls back to the top.", title: "Results scroll position", artifacts: [file])
-    return SentFeedbackView(entry: SentFeedback(manifest, at: Date(timeIntervalSince1970: 1700000000)))
+    let history = HistorySelection()
+    history.entries = [SentFeedback(manifest, at: Date(timeIntervalSince1970: 1700000000))]
+    return HistoryView(history: history, composer: Composer(), openDraft: {})
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
-        .frame(width: 500, height: 340)
+        .frame(width: 760, height: 460)
 }
 
 #Preview("Recent feedback") {
@@ -41,7 +43,9 @@ private func composerPreview(failed: Bool = false) -> some View {
         SentFeedback(newest, at: Date(timeIntervalSince1970: 1700000000)),
         SentFeedback(prior, at: Date(timeIntervalSince1970: 1699900000))
     ]
-    return HistoryView(history: history)
+    let composer = Composer()
+    composer.draft.message = "My next report"
+    return HistoryView(history: history, composer: composer, openDraft: {})
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
         .frame(width: 760, height: 460)

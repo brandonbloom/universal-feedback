@@ -245,6 +245,10 @@ dialog::backdrop {
   display: block;
   margin-top: 5px;
 }
+#close {
+  flex: none;
+  color: var(--accent);
+}
 #back {
   margin-top: 12px;
 }

@@ -54,6 +54,7 @@ final class RecentFeedback {
     private let file: URL
     private let menu = NSMenu(title: "Recent Feedback")
     private var detail: NSWindow?
+    private(set) var content: HistoryView?
     private let history = HistorySelection()
     private(set) var entries: [SentFeedback] {
         get { history.entries }
@@ -71,7 +72,8 @@ final class RecentFeedback {
         rebuild()
     }
 
-    func install(in parent: NSMenu, composer: Composer) {
+    func install(in parent: NSMenu, composer: Composer, openDraft: @escaping () -> Void) {
+        content = HistoryView(history: history, composer: composer, openDraft: openDraft)
         parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         composer.didSend = { [weak self] manifest in self?.record(SentFeedback(manifest)) }
@@ -157,9 +159,10 @@ final class RecentFeedback {
 
     @objc private func openHistory() {
         if detail == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(history: history)))
+            guard let content else { return }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: content))
             window.isReleasedWhenClosed = false
-            window.title = "Sent Feedback"
+            window.title = "Universal Feedback"
             window.setContentSize(NSSize(width: 760, height: 460))
             window.center()
             detail = window
@@ -171,8 +174,28 @@ final class RecentFeedback {
 
 struct HistoryView: View {
     @Bindable var history: HistorySelection
+    @ObservedObject var composer: Composer
+    let openDraft: () -> Void
+
+    var actionTitle: String { composer.hasDraft ? "Resume Draft" : "Compose Feedback…" }
 
     var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Sent feedback").font(.title2.bold())
+                Spacer()
+                Button(action: openDraft) {
+                    Label(actionTitle, systemImage: "square.and.pencil")
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut("n", modifiers: .command)
+            }.padding(16)
+            Divider()
+            reports
+        }
+    }
+
+    @ViewBuilder private var reports: some View {
         if history.entries.isEmpty {
             ContentUnavailableView(history.failure ? "Local history unavailable" : "No sent feedback",
                                    systemImage: "tray",
