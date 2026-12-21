@@ -118,7 +118,9 @@ Supply your own controls and download handler. Request capture only on user acti
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-In the draft, clear **Include app details** to omit the app and component names, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.
+In the draft, clear **Include app details** to omit the app and component names, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. If the destination returns a receipt with an ID, the composer shows it after delivery. Otherwise it shows the local report ID, which a send-only destination may not retain.
+
+Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer leaves browser storage untouched.
 
 After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed title, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 

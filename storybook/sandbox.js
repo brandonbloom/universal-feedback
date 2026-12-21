@@ -82,6 +82,7 @@
     }
     if (location.search === "?details") {
       document.querySelector("#report-title").value = "Sorting clears search";
+      document.querySelector("#context").open = true;
       document.querySelector("#app").value = "Reading list";
     }
   });

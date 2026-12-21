@@ -8,7 +8,7 @@
 
 Write a note, attach files or do both. Add a short title if it helps you find the report later. Titles travel with your feedback. App details are optional.
 
-**Capture screen** asks for permission, takes one frame and stops sharing. If capture fails, choose **Add files** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
+**Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose **Attach** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
@@ -31,7 +31,7 @@ Enter a site or domain and choose **Find destination**. This contacts the site w
 
 If you change sites after starting a draft, **Send checks** names both recipients. For a destination found through discovery, it also asks before sharing whole files, app or trace details, or text that looks like an email address, credential or long number. These checks run on the device and can miss private information. **Cancel** keeps your work. **Continue** sends it to the displayed recipient. Downloading a bundle skips recipient warnings.
 
-**Send feedback** sends the draft as shown. If delivery stops partway through, send again without edits to resume where supported. Editing creates a separate report. The receiver may already have part of the original.
+**Send feedback** sends the draft as shown. Copy the ID from the confirmation or find it again in **Open**. If a form provides no usable reference, Studio shows the local report ID. The recipient may assign a different reference. If delivery stops partway through, send again without edits to resume where supported. Editing creates a separate report. The receiver may already have part of the original.
 
 ## Find a recent report
 

@@ -57,7 +57,7 @@ def affected(path):
             return WEB
         if path in {"web/extension.js", "web/selection.js", "web/package.json"}:
             return {"web", "extension", "storybook", *APPLE}
-        if p.name == "collect.js":
+        if p.name in {"collect.js", "draft-fields.js"}:
             return {"web", "studio", "storybook"}
         if p.parent == Path("web") and p.suffix == ".js":
             return {"web", "storybook"}

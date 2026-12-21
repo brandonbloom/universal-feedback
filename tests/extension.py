@@ -163,7 +163,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
                 b'selection.txt' in req.post_data_buffer and b"<i>Selected words</i>" in req.post_data_buffer)
             assert b"secret" not in req.post_data_buffer
             submitted.append(req.headers["idempotency-key"])
-            route.fulfill(status=204, headers=cors)
+            if b"selection.txt" in req.post_data_buffer:
+                route.fulfill(json={"id": "example-42", "url": "https://invalid.test"}, headers=cors)
+            else:
+                route.fulfill(status=204, headers=cors)
 
     def lookup(route):
         lookups.append(route.request.url)
@@ -227,6 +230,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     send.click()
     page.get_by_text("Feedback sent to", exact=False).wait_for()
     assert submitted == [str(note.id)]
+    assert page.locator("output strong").inner_text().strip() == "Local report ID"
+    assert page.locator("output code").inner_text() == str(note.id)
     delivery[0]["maxBodyBytes"] = 20
     message.fill("Short")
     page.locator("#discover").click()
@@ -254,6 +259,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     checks.get_by_text("Continue").click()
     page.get_by_text("Feedback sent to", exact=False).wait_for()
     assert submitted == [str(note.id), "New draft"]
+    assert page.locator("output strong").inner_text().strip() == "Reference ID"
+    assert page.locator("output code").inner_text()
     message.fill("Standalone note")
     assert lookups == ["https://site.test/.well-known/ufb.json"] * 3
     lookups.clear()
@@ -379,6 +386,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     expected = [local + "/ufb/form", "POST", "omit", "error", "no-referrer",
                 str(note.id), "Changed draft", "screenshot.png"]
     assert page.evaluate("posts") == [expected, expected]
+    assert page.locator("output strong").inner_text().strip() == "Local report ID"
+    assert page.locator("output code").inner_text() == str(note.id)
     page.evaluate("activePage = 'http://localhost:8787/builder.html'")
     message.fill("Local docs")
     send.click()
@@ -519,6 +528,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     checks.get_by_text("Continue").click()
     page.get_by_text("Feedback sent to", exact=False).wait_for()
     assert submitted[-1] == str(note.id)
+    assert page.locator("output strong").inner_text().strip() == "Reference ID"
+    assert page.locator("output code").inner_text() == "example-42"
+    assert "invalid.test" not in page.locator("output").inner_text()
+    assert "example-42" not in page.evaluate("JSON.stringify(localStorage)")
     page.locator("#open").click()
     sent_row = page.locator("#exports details").first
     assert "Sent to https://site.test" in sent_row.locator("summary").inner_text()

@@ -34,6 +34,34 @@ with sync_playwright() as playwright:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto("https://sample.invalid/")
+    discard = page.get_by_role("dialog", name="Discard feedback?")
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        await present({exportOnly: true});
+    }""")
+    composer = page.get_by_role("dialog", name="Create feedback")
+    box = composer.bounding_box()
+    page.mouse.click(box["x"] + 5, box["y"] + 24)
+    expect(composer).to_be_visible()
+    page.mouse.click(1, 1)
+    expect(composer).to_have_count(0)
+
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        await present({exportOnly: true});
+    }""")
+    page.locator("input[type=file]").set_input_files(
+        {"name": "note.txt", "mimeType": "text/plain", "buffer": b"Keep this"}
+    )
+    page.mouse.click(1, 1)
+    expect(discard.get_by_text("Keep draft open")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(discard).to_have_count(0)
+    expect(page.locator("#items pre")).to_have_text("Keep this")
+    page.keyboard.press("Escape")
+    discard.get_by_text("Discard", exact=True).click()
+    expect(page.locator("#close")).to_have_count(0)
+    expect(composer).to_have_count(0)
     page.evaluate("""async () => {
         const {present} = await import("./embed.js");
         const {outline, jsonEvidence} = await import("./collect.js");
@@ -42,7 +70,7 @@ with sync_playwright() as playwright:
           title: "canary timeout", titleSource: "generated",
           message: "canary failed", app: "Sample", component: "Player", client: {
             base: location.origin,
-            async submit(manifest) { sent.push(manifest) },
+            async submit(manifest) { sent.push(manifest); return {id: manifest.id} },
             async resume() {},
           },
           collectors: [
@@ -81,7 +109,7 @@ with sync_playwright() as playwright:
 
     def save():
         with page.expect_download() as download:
-            page.get_by_text("Save bundle").click()
+            page.get_by_role("button", name="Save bundle").click()
         with ZipFile(download.value.path()) as archive:
             return yaml.safe_load(archive.read("feedback.yaml")), archive.testzip()
 
@@ -105,14 +133,14 @@ with sync_playwright() as playwright:
     page.get_by_text("Keep original").click()
     assert save()[0] == original
     identifier.fill("canary")
-    page.get_by_text("Save bundle").click()
+    page.get_by_role("button", name="Save bundle").click()
     page.get_by_text("Preview the scrub or clear", exact=False).wait_for()
     page.get_by_text("+ Slow").click()
     page.get_by_text("Preview scrub").click()
     page.get_by_text("Apply changes").click()
     page.evaluate("finish()")
     with page.expect_download() as event:
-        page.get_by_text("Save bundle").click()
+        page.get_by_role("button", name="Save bundle").click()
     with ZipFile(event.value.path()) as archive:
         manifest = yaml.safe_load(archive.read("feedback.yaml"))
         assert manifest["id"] != original["id"] and "app" not in manifest
@@ -128,6 +156,7 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Send", exact=True).click()
     success = page.get_by_role("dialog", name="Feedback sent", exact=True)
     expect(success).to_be_visible()
+    expect(success).to_contain_text("Reference ID: " + manifest["id"])
     expect(page.locator("#where")).to_be_hidden()
     expect(success.get_by_role("button")).to_have_count(1)
     expect(success.get_by_role("button", name="Done")).to_be_focused()
@@ -150,12 +179,16 @@ with sync_playwright() as playwright:
     }""")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator("output")).to_have_text("Delivery failed")
+    page.mouse.click(1, 1)
+    discard.get_by_text("Keep draft open").click()
     expect(page.locator("#where")).to_contain_text("Company <b>display only</b> · Support")
     expect(page.locator("#where b")).to_have_count(0)
     expect(page.locator("#where")).to_contain_text("https://example.invalid/ufb/form")
     expect(page.locator("#where")).to_contain_text("Draft-only notice")
     page.get_by_role("button", name="Retry delivery").click()
     expect(success.get_by_role("heading", name="Feedback sent")).to_be_visible()
+    expect(success).not_to_contain_text("Reference ID")
+    expect(success).to_contain_text("Local report ID: ")
     expect(success.get_by_role("button")).to_have_count(1)
     expect(page.locator("#where")).to_be_hidden()
     assert success.evaluate("el => el.scrollWidth <= el.clientWidth && el.offsetWidth <= innerWidth")
@@ -181,6 +214,8 @@ with sync_playwright() as playwright:
     assert page.evaluate("sent.length") == 1
     expect(page.locator("#title")).to_have_value("private@example.invalid")
     page.locator("#close").click()
+    discard.get_by_text("Discard", exact=True).click()
+    expect(page.locator("#close")).to_have_count(0)
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
         getSelection().selectAllChildren(document.querySelector("p"));
@@ -265,6 +300,8 @@ with sync_playwright() as playwright:
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.locator("#items pre")).to_have_text("<[removed]> 🪐")
     page.locator("#close").click()
+    discard.get_by_text("Discard", exact=True).click()
+    expect(page.locator("#close")).to_have_count(0)
 
     # Entering the editor temporarily releases modal focus. A host that
     # observes dismissal must see only the final close, even after retries.
@@ -309,6 +346,8 @@ with sync_playwright() as playwright:
     editor.locator("#save").click()
     editor.locator("#done").click()
     expect(page.locator("#annotations li")).to_contain_text("Make this larger")
+    page.mouse.click(1, 1)
+    discard.get_by_text("Keep draft open").click()
     updated, _ = save()
     assert updated["id"] != original["id"]
     assert page.evaluate("closes") == 0

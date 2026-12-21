@@ -73,7 +73,10 @@ def docs_feedback(browser):
                 route.fulfill(status=204, headers=headers)
                 return
             posts.append(request)
-            route.fulfill(status=503 if len(posts) == 1 else 204, headers=headers)
+            if len(posts) == 2:
+                route.fulfill(json={"id": "docs-123"}, headers=headers)
+            else:
+                route.fulfill(status=503 if len(posts) == 1 else 204, headers=headers)
             return
         path = urlparse(request.url).path.removeprefix("/universal-feedback/")
         file = (dist / path.removeprefix("/universal-feedback-other/")).resolve()
@@ -112,6 +115,7 @@ def docs_feedback(browser):
         assert archive.read("artifacts/" + text["id"]).decode() == snippet
     assert len(posts) == 1
     page.get_by_role("button", name="Retry delivery").click()
+    page.get_by_text("Reference ID: docs-123", exact=True).wait_for()
     page.get_by_role("button", name="Done").click()
     assert len(posts) == 2
     for request in posts:

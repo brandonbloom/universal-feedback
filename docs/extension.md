@@ -37,6 +37,8 @@ When you open the popup on a supported HTTPS site, it checks the site’s feedba
 
 If the page changes or you resume a saved draft, use the refresh button (**Find destination**) to check again. Check the new address before sending. If delivery fails, keep the popup open and retry without editing to reuse the same report ID. Editing creates a new report. If the site requires sign-in, blocks delivery or offers no compatible method, save a bundle to share later through the [web app](web-app.html).
 
+Copy the **Reference ID** from the send confirmation before closing the popup. If the destination only acknowledges delivery or returns no usable reference, the popup shows **Local report ID** instead. The docs integration uses this local ID to keep receiver responses private. Neither ID is saved in popup history.
+
 ### When giving feedback on the UFB docs
 
 On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/), the popup checks the project’s published destination. On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. This destination skips the unfamiliar recipient reminder. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
