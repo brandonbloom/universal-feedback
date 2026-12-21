@@ -26,7 +26,7 @@ final class CaptureSession {
         guard !active else { return }
         guard permitted() else {
             needsPermission = true
-            notice = "No screenshot. Screen recording access is off."
+            notice = "Screen access unavailable. macOS may need permission again after an update."
             return
         }
         preparing = true
@@ -47,7 +47,7 @@ final class CaptureSession {
         guard needsPermission else { return }
         needsPermission = !request()
         notice = needsPermission
-            ? "Check Screen Recording under System Settings → Privacy & Security. You may need to reopen Feedback."
+            ? "Check Screen Recording in System Settings → Privacy & Security. Reopen Feedback if needed."
             : "Use Capture to take a screenshot. Future drafts will suggest one automatically."
     }
 
@@ -139,11 +139,13 @@ struct CaptureMenu: View {
     @ObservedObject var model: Composer
 
     var body: some View {
-        Menu("Capture") {
+        Menu {
             Menu("Screenshot") { sources(video: false) }
             if #available(macOS 15, *) {
                 Menu("Record silent video · 30s max") { sources(video: true) }
             }
+        } label: {
+            Label("Capture", systemImage: "camera")
         }
         .fixedSize()
     }
@@ -182,6 +184,8 @@ struct CaptureControls: View {
             HStack {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Button("Retry") { capture.begin(.currentDisplay(), video: false, model: model) }
+                    .help("Capture and attach a screenshot of the current display")
                 if capture.needsPermission {
                     Button("Allow Screen Access…") { capture.requestAccess() }
                 }
@@ -189,7 +193,8 @@ struct CaptureControls: View {
         } else if let file = capture.suggestion, let image = NSImage(data: file.bytes) {
             HStack {
                 Button { inspect(file) } label: {
-                    Image(nsImage: image).resizable().scaledToFit().frame(width: 90, height: 52)
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: 96, height: 54)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Enlarge screenshot preview")
@@ -208,6 +213,8 @@ struct CaptureControls: View {
                     .disabled(capture.choice == .excluded)
                     .accessibilityLabel("Exclude suggested screenshot")
             }
+            .padding(12)
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
         }
     }
 }

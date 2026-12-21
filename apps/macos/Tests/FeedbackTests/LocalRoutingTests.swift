@@ -25,6 +25,21 @@ final class LocalRoutingTests: XCTestCase {
     }
 
     @MainActor
+    func testCustomChoiceRequiresValidLocalPortAndUnlockedReport() async throws {
+        let model = await start("50123")
+        XCTAssertEqual(model.presetName, "Codex on this Mac")
+        model.useCustomPort("invalid")
+        XCTAssertEqual(model.port, "50123")
+        model.useCustomPort("50124")
+        XCTAssertEqual(model.receiver?.absoluteString, "http://127.0.0.1:50124")
+        XCTAssertFalse(model.approvesMessage)
+        model.destination = model.receiver
+        model.useCustomPort("50125")
+        XCTAssertEqual(model.port, "50124")
+        await model.flushDraft()
+    }
+
+    @MainActor
     func testSavedPortSurvivesPresetChangeAndNewDraftUsesPreset() async throws {
         let model = await start("50123")
         XCTAssertTrue(model.approvesMessage)
@@ -112,7 +127,7 @@ final class LocalRoutingTests: XCTestCase {
         let transport = PortProbe()
         await restarted.sendDraft(transport: transport) { XCTFail() }
         let warning = try XCTUnwrap(restarted.sendChecks)
-        XCTAssertTrue(warning.message.contains("Codex dogfood"))
+        XCTAssertTrue(warning.message.contains("Codex on this Mac"))
         XCTAssertTrue(warning.message.contains("private address"))
         let ports = await transport.ports
         XCTAssertTrue(ports.isEmpty)

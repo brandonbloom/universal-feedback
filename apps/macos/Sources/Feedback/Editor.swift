@@ -259,83 +259,65 @@ struct Editor: View {
     @State private var exportScreenshot: UUID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(model.report == nil ? "Compose feedback" : "Delivery details").font(.title2.bold())
+                Label(model.report == nil ? "Compose feedback" : "Delivery details", systemImage: "bubble.left.and.text.bubble.right.fill")
+                    .font(.title2.bold()).foregroundStyle(.primary, .tint)
                 Spacer()
-                Button("New Draft") { Task { await model.newDraft() } }
-                    .keyboardShortcut("n")
-                    .disabled(model.capture.active)
+                Button { Task { await model.newDraft() } } label: {
+                    Label("New Draft", systemImage: "square.and.pencil")
+                }
+                .keyboardShortcut("n")
+                .disabled(model.capture.active)
             }
+            DestinationControl(model: model)
             if let report = model.report {
-                if let title = report.manifest.title { Text(verbatim: title).font(.headline) }
+                if let title = report.manifest.title { Text(verbatim: title).font(.title3.bold()) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(report.manifest.message ?? "No message")
+                        Text(verbatim: report.manifest.message ?? "No message")
+                        Divider()
                         LabeledContent("App", value: report.manifest.app ?? "Excluded")
-                        LabeledContent("Report ID", value: report.manifest.id.uuidString).font(.caption)
+                        LabeledContent("Report ID", value: report.manifest.id.uuidString).font(.caption.monospaced())
                         attachments
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }
+                .padding(16)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
                 if let receipt = model.receipt {
                     Text("Manifest accepted · \(receipt.received)").textSelection(.enabled)
                 }
                 Button("Edit") { model.edit() }
             } else {
-                FeedbackTitleField(title: $model.draft.title)
-                MessageEditor(model: model)
-                    .accessibilityLabel("Feedback message")
-                    .frame(minHeight: 100)
-                    .border(.separator)
-                if let context = model.draft.app ?? model.suggestion, !context.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Toggle("Include app details", isOn: $model.includesAppDetails)
-                            .toggleStyle(.checkbox)
-                        Text(verbatim: context)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.leading, 20)
-                    }
-                }
-                CaptureControls(model: model) { inspection = $0 }
-                if !model.draft.files.isEmpty {
-                    ScrollView { attachments }.frame(minHeight: 95)
-                }
-                HStack {
-                    Button("Choose Files…") { model.choose() }
-                    CaptureMenu(model: model)
-                }.disabled(model.capture.active)
+                messageCard
+                contextSection
             }
             Divider()
-            if let producer = model.draft.producer {
-                Text("Reporting app · \(producer.name) \(producer.version)").font(.callout)
-            }
-            HStack {
-                Text(model.receiverName).font(.headline)
-                Spacer()
-                if model.destination == nil, let preset = model.presetPort, model.port != preset {
-                    Button("Use preset (\(preset))") { model.usePreset() }
-                }
-            }
-            if model.approvesMessage {
-                Text("Codex can act on your message. Attachments are for context only.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                if let destination = model.destination {
-                    Text(verbatim: destination.absoluteString).textSelection(.enabled)
-                } else {
-                    HStack(spacing: 3) {
-                        Text(verbatim: "http://127.0.0.1:")
-                        TextField("Port", text: $model.port).frame(width: 72)
-                            .accessibilityLabel("Local receiver port")
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if model.approvesMessage {
+                        Text("Codex can act on your message. Attachments are context only.")
+                            .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    } else if let endpoint = model.receiver, model.port != model.presetPort {
+                        Text(verbatim: endpoint.absoluteString).monospaced().textSelection(.enabled)
+                    } else if model.receiver == nil {
+                        Text("Choose a destination to send, or save offline.")
+                    }
+                    if let producer = model.draft.producer {
+                        Text("Reporting app · \(producer.name) \(producer.version)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 HStack(spacing: 2) {
-                    Button(model.destination == nil ? "Send" : "Retry") {
+                    Button {
                         Task { await model.sendDraft(dismiss: dismiss) }
+                    } label: {
+                        Label(model.destination == nil ? "Send" : "Retry",
+                              systemImage: model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
+                            .fontWeight(.semibold)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimarySendStyle())
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.sent || model.draft.title?.valid == false ||
                               model.receiver == nil || model.capture.preparing)
@@ -355,6 +337,8 @@ struct Editor: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                 }
+                .controlSize(.large)
+                .fixedSize()
                 .disabled(model.capture.active)
                 .alert("Send checks", isPresented: Binding(
                     get: { model.sendChecks != nil },
@@ -392,6 +376,50 @@ struct Editor: View {
             AttachmentInspection(artifact: file.artifact) { file.bytes }
         }
         .id(model.localID)
+    }
+
+    private var messageCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FeedbackTitleField(title: $model.draft.title)
+                .textFieldStyle(.plain).font(.title3.weight(.semibold))
+            Divider()
+            MessageEditor(model: model)
+                .accessibilityLabel("Feedback message")
+                .frame(minHeight: 84)
+                .overlay(alignment: .topLeading) {
+                    if model.draft.message.isEmpty {
+                        Text("What happened?").foregroundStyle(.secondary).allowsHitTesting(false)
+                    }
+                }
+            HStack {
+                Button { model.choose() } label: { Label("Choose Files…", systemImage: "paperclip") }
+                CaptureMenu(model: model)
+                Spacer()
+                if !model.draft.files.isEmpty {
+                    Label("\(model.draft.files.count)", systemImage: "doc.on.doc")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Attachments: \(model.draft.files.count)")
+                }
+            }.disabled(model.capture.active)
+        }
+        .padding(14)
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
+    }
+
+    @ViewBuilder private var contextSection: some View {
+        if !model.draft.files.isEmpty {
+            ScrollView { attachments }.frame(minHeight: 95)
+        }
+        CaptureControls(model: model) { inspection = $0 }
+        if let context = model.draft.app ?? model.suggestion, !context.isEmpty {
+            HStack(spacing: 10) {
+                Toggle("Include app details", isOn: $model.includesAppDetails)
+                    .toggleStyle(.checkbox).fixedSize()
+                Text(verbatim: context).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var attachments: some View {
@@ -439,5 +467,95 @@ struct Editor: View {
                 Divider()
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct PrimarySendStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .foregroundStyle(.white)
+            .background(Color.indigo, in: Capsule())
+            .brightness(configuration.isPressed ? -0.12 : 0)
+            .opacity(enabled ? 1 : 0.5)
+            .contentShape(Capsule())
+    }
+}
+
+private struct DestinationControl: View {
+    @ObservedObject var model: Composer
+    @State private var inspecting = false
+    @State private var customizing = false
+    @State private var customPort = ""
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("To").foregroundStyle(.secondary)
+            if model.destination != nil {
+                Label(model.receiverName, systemImage: "lock.fill").font(.headline)
+            } else {
+                Menu {
+                    if let preset = model.presetPort {
+                        Button {
+                            model.usePreset()
+                        } label: {
+                            Label(model.presetName, systemImage: model.port == preset ? "checkmark" : "desktopcomputer")
+                        }
+                    }
+                    Button("Custom local receiver…") {
+                        customPort = model.port == model.presetPort ? "" : model.port
+                        customizing = true
+                    }
+                } label: {
+                    Label(model.receiver == nil ? "Choose destination" : model.receiverName, systemImage: "desktopcomputer")
+                        .fontWeight(.semibold)
+                }
+                .fixedSize()
+                .accessibilityLabel("Destination")
+                .accessibilityValue(model.receiverName)
+                .popover(isPresented: $customizing) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Custom local receiver").font(.headline)
+                        HStack(spacing: 4) {
+                            Text(verbatim: "http://127.0.0.1:").monospaced()
+                            TextField("Port", text: $customPort).frame(width: 75)
+                                .accessibilityLabel("Local receiver port")
+                        }
+                        Text("Only use a receiver you trust on this Mac.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        HStack {
+                            Spacer()
+                            Button("Cancel") { customizing = false }.keyboardShortcut(.cancelAction)
+                            Button("Use Receiver") {
+                                model.useCustomPort(customPort)
+                                customizing = false
+                            }
+                            .disabled(LocalTransport.endpoint(port: customPort) == nil)
+                            .keyboardShortcut(.defaultAction)
+                        }
+                    }.padding()
+                }
+            }
+            if let endpoint = model.receiver {
+                Button { inspecting.toggle() } label: {
+                    Label("Destination details", systemImage: "info.circle").labelStyle(.iconOnly)
+                }
+                .buttonStyle(.plain)
+                .help("Show destination address")
+                .popover(isPresented: $inspecting) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(model.receiverName).font(.headline)
+                        Text(verbatim: endpoint.absoluteString).monospaced().textSelection(.enabled)
+                        Text(model.approvesMessage ? "Codex can act on your message. Attachments are context only." :
+                             "This receiver runs on your Mac. Check who can access it before sharing files.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.frame(width: 260, alignment: .leading).padding()
+                }
+            }
+            Spacer()
+        }
     }
 }

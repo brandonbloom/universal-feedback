@@ -8,6 +8,9 @@ struct MessageEditor: NSViewRepresentable {
         let text = scroll.documentView as! MessageTextView
         text.model = model
         text.isRichText = false
+        text.textContainer?.lineFragmentPadding = 0
+        text.drawsBackground = false
+        scroll.drawsBackground = false
         text.allowsUndo = true
         text.font = .preferredFont(forTextStyle: .body)
         text.setAccessibilityLabel("Feedback message")

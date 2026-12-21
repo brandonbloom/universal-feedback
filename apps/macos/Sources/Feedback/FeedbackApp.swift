@@ -134,7 +134,11 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        presentComposer()
+        // Dock clicks and Cmd-Tab must not start a draft or sample the display.
+        if !flag {
+            if window.isMiniaturized { window.presentFeedbackWindow() }
+            else { recent.restoreMinimizedWindow() }
+        }
         return false
     }
 
@@ -187,6 +191,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
 
     func windowWillClose(_ notification: Notification) {
+        FeedbackAppPolicy.close(window)
         quickCapture?.cancel()
         model.capture.reset()
         if !model.busy { Task { await model.flushDraft() } }

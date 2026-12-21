@@ -173,7 +173,12 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         openHistory()
     }
 
+    func restoreMinimizedWindow() {
+        if let detail, detail.isMiniaturized { detail.presentHistoryWindow() }
+    }
+
     func windowWillClose(_ notification: Notification) {
+        if let detail { FeedbackAppPolicy.close(detail) }
         detail = nil
     }
 
