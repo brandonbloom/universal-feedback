@@ -85,7 +85,7 @@ case "$project" in
     command -v xcodegen || brew install xcodegen
     xcodegen generate --spec "apps/$project/project.yml"
     if [[ "$project" == macos ]]; then
-      bash ci/evidence/test.sh
+      UFB_TEST_CPU=1 bash ci/evidence/test.sh
       swift test --package-path apps/macos
       destination='platform=macOS'
     else
