@@ -49,6 +49,7 @@ case "$project" in
 esac
 case "$project" in
   dogfood) make build && python tests/dogfood.py ;;
+  relay) npm --prefix relay ci --ignore-scripts --no-audit --no-fund && npm --prefix relay test ;;
   planner) python3 -m unittest ci.test_projects ;;
   docs)
     make site

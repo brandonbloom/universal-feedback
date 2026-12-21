@@ -8,7 +8,7 @@ from pathlib import Path
 APPLE = {"ios", "macos"}
 GO = {"go", "receiver", "cli"}
 WEB = {"web", "studio", "extension", "storybook", *APPLE}
-ALL = GO | WEB | {"android", "docs", "dogfood", "live", "planner", "python", "swift"}
+ALL = GO | WEB | {"relay", "android", "docs", "dogfood", "live", "planner", "python", "swift"}
 
 
 def affected(path):
@@ -17,6 +17,8 @@ def affected(path):
         return {"docs"}
     if path in {"go.mod", "go.sum"} or len(p.parts) == 1 and p.suffix == ".go":
         return {"go"} if path.endswith("_test.go") else GO
+    if path.startswith("relay/"):
+        return {"relay"}
     if path.startswith("receiver/"):
         return {"receiver"} if path.endswith("_test.go") else {"receiver", "cli"}
     if path.startswith(".agents/skills/dogfood-loop/") or path in {

@@ -5,6 +5,7 @@ from ci.projects import affected, plan
 
 class Projects(unittest.TestCase):
     def test_scope(self):
+        self.assertEqual(affected("relay/worker.mjs"), {"relay"})
         self.assertEqual(affected("ci/ios/testflight"), {"ios"})
         self.assertEqual(affected("apps/macos/Snapshots/Proof/mac.light.png"), {"docs"})
         self.assertEqual(affected("storybook/Snapshots/popup.png"), {"docs"})
@@ -47,7 +48,7 @@ class Projects(unittest.TestCase):
             self.assertEqual({row["suite"] for row in rows}, {"full"})
             self.assertEqual({row["project"] for row in rows}, {
                 "android", "cli", "docs", "dogfood", "extension", "go", "ios",
-                "live", "macos", "planner", "python", "receiver", "storybook", "studio", "swift", "web",
+                "live", "macos", "planner", "python", "receiver", "relay", "storybook", "studio", "swift", "web",
             })
             self.assertEqual({row["project"] for row in rows if row["runner"] == "macos-latest"},
                              {"ios", "macos", "swift", "live"})

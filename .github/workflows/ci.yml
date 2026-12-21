@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
-        if: contains(fromJSON('["web","extension","storybook","studio"]'), matrix.project)
+        if: contains(fromJSON('["web","extension","storybook","studio","relay"]'), matrix.project)
         with:
           node-version: '24'
       - uses: actions/setup-java@v4
