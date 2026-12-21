@@ -23,6 +23,8 @@ If the destination is unavailable, preserve state and report the blocker once. N
 
 Check open PRs, active workers and the target branch before assigning work. Group duplicates and dependent edits. Farm independent groups out in parallel, with a separate branch and PR for each. Give each worker a sanitized task, acceptance criteria, owned paths and the shared base revision. Keep one writer per path. Coordinate shared contract changes first, then update dependent workers.
 
+For each UI report, apply the client parity check in AGENTS.md before dispatch. Include equivalent interactions in the worker acceptance criteria. Track applicable sibling fixes through landing and explain platform-specific limits.
+
 ## Decide and act
 
 - Prioritize breakage, privacy and lost work, then other actionable feedback. Group related reports. Check recent commits and work in progress before starting or retrying. Avoid duplicate work after a crash.

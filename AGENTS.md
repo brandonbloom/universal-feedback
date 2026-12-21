@@ -5,3 +5,7 @@ Use optimistic CI/CD. Start from origin/main, run focused checks, push a scoped 
 Scope basic checks to changed projects and their consumers. Update ci/projects.py and its tests for dependency changes. Full CI runs daily at 08:23 UTC. Before a release, dispatch CI on the exact candidate and verify all jobs pass. Landing code does not authorize publishing packages, deploying a service or submitting apps.
 
 Use the [dogfood loop](.agents/skills/dogfood-loop/SKILL.md) for the private feedback queue. Parallelize independent work in temporary threads. Notify active downstream workers when a shared contract, SDK or behavior changes. Include the PR, commit, affected surface, migration and requested action. Record handoffs for future workers in the repo.
+
+## Client parity
+
+For every UI change, check the Mac and iOS apps, web app, web composer, Chromium extension and Safari hosts. Carry the same user outcome to applicable clients using their native controls. Check keyboard, touch, accessibility, privacy and recovery from failure. Keep platform permissions and capture limits intact. In the PR, name the surfaces checked, explain deliberate differences and link any follow-up work. Coordinate independent client changes in parallel.
