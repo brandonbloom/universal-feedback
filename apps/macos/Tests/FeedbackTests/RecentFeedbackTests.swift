@@ -71,6 +71,22 @@ final class RecentFeedbackTests: XCTestCase {
         XCTAssertNil(history.selection)
     }
 
+    @MainActor
+    func testHistorySearchUsesLocalTextAndNamesOnly() throws {
+        let history = HistorySelection()
+        let file = Artifact(name: "Proof.png", mediaType: "image/png", data: Data("excluded".utf8))
+        let match = SentFeedback(try Manifest(message: "Second line", title: "Résumé", artifacts: [file]))
+        history.entries = [SentFeedback(try Manifest(message: "Other")), match]
+        for query in [" resume ", "LINE", "proof", match.id.uuidString.lowercased()] {
+            history.search = query
+            XCTAssertEqual(history.matches.map(\.id), [match.id])
+        }
+        history.search = "excluded"
+        XCTAssertTrue(history.matches.isEmpty)
+        history.search = ""
+        XCTAssertEqual(history.matches.count, 2)
+    }
+
     func testImportRequiresMatchingLocalMessage() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

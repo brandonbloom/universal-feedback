@@ -51,6 +51,9 @@ final class DraftStoreTests: XCTestCase {
         try FileManager.default.removeItem(at: source)
         let first = try store.save(draft, id: id, port: "1234")
         XCTAssertEqual(first.fileCount, 2)
+        XCTAssertTrue(first.matches("recording"))
+        XCTAssertTrue(first.matches("ONE"))
+        XCTAssertFalse(first.matches("Synthetic bytes"))
         let folder = root.appendingPathComponent(id.uuidString)
         let file = folder.appendingPathComponent(capture.id.uuidString)
         func attributes(_ url: URL) throws -> [FileAttributeKey: Any] {

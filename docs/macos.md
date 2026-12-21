@@ -13,7 +13,7 @@
 
 **Reporting app** shows the name and version of the feedback composer. New reports include both values, even when **Include app details** is off. That checkbox controls only the app you were using. A retry preserves the original reporting app details across upgrades. Older reports that omitted them still omit them on retry.
 
-Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. If a file changes on disk, remove it and select it again to include those changes.
+Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. Click an image to enlarge it or choose **Inspect…** beside any file. **Save As…** saves a copy of the attachment from the draft, even offline. If a file changes on disk, remove it and select it again to include those changes.
 
 The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.
 
@@ -48,7 +48,9 @@ The window closes and the local draft is removed once delivery and any local han
 
 ## Drafts and sent feedback
 
-Choose **Open…** from the menu bar. Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
+Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by title, message or filename. You can also search for a sent report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
+
+Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
 
 **Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, title, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
