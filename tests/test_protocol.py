@@ -41,6 +41,11 @@ class Protocol(TestCase):
             headers={"content-type": "application/octet-stream"},
         )
 
+    def test_media_preview_policy(self):
+        for path in ("/app/", "/demo.html"):
+            policy = self.server.get(path).headers["content-security-policy"]
+            self.assertIn("media-src 'self' blob:;", policy)
+
     def test_title(self):
         schema = json.loads(Path("spec/manifest.schema.json").read_text())
         self.payload.update(title="Playback stopped", titleSource="generated")

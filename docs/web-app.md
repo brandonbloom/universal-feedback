@@ -32,6 +32,8 @@ Enter a site or domain and choose **Find destination**. This contacts the site w
 
 Choose **Open** and select an entry in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio fetches that report and its replies. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
 
+For a completed local upload, choose **View image** or **View video** beside a supported attachment. Studio fetches and checks that file only when you ask. Hiding it or leaving the report releases the preview. Studio does not save the file in your receipt history. For a downloaded bundle, choose **Open .ufb** to inspect the saved copy.
+
 From either the list or a report, choose **Back to draft** to write feedback. Studio keeps any unfinished title, message and attachments in place. The cursor returns to the message field. If you opened an imported bundle, it stays read-only until you choose **Edit as new draft**.
 
 ## Keep work on a trusted device
