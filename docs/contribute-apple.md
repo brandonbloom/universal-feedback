@@ -93,6 +93,19 @@ We also tested [ProseMirror's Markdown package](https://github.com/ProseMirror/p
 
 Before adopting an editor, verify keyboard navigation, VoiceOver, input methods, paste and undo. Test a multiline log and a remote image URL with networking blocked. Confirm that closing and reopening the composer preserves the message byte for byte and that the local digest covers exactly the text sent. No editor dependency has been added.
 
+<h3 id="testflight">Build and ship to TestFlight</h3>
+
+From the repository root, run `ci/ios/testflight archive` with Xcode and XcodeGen on the path. Set `XCODEGEN` to the executable path if needed. This builds an unsigned iOS device archive under `.build/testflight/` and checks the app and embedded Safari extension identifiers, marketing versions and build numbers. Pull requests check script syntax. Full CI exercises the unsigned archive. Signing stays on the release Mac.
+
+Release uses `com.fulbloom.ufb` and `com.fulbloom.ufb.safari`. Debug uses the prototype IDs so it can coexist with TestFlight. Register both release IDs on the same team and [create one iOS app record](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/) for the parent ID. The extension travels inside the app.
+
+On a trusted Mac, set `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` in the shell environment or in a private `~/.config/ufb/testflight.env` shell file. Point the last variable at the team API key file. Keep both files outside the checkout. Use a key authorized for cloud signing and uploads.
+
+1. Start from a clean checkout of the latest main commit. Run `ci/ios/testflight export` to check automatic signing and the exported IPA without uploading.
+2. Run `gh workflow run ci.yml --ref main` and verify every job passes on the exact candidate.
+3. Run `ci/ios/testflight upload`. It rebuilds with a UTC build number, checks the signed app and extension, then uploads to Apple. Start separate builds in different minutes.
+4. Check processing and any compliance prompts in App Store Connect. Confirm the build reaches the intended internal testers. Test on a physical device with an HTTPS test receiver. Loopback on a phone points to that phone.
+
 ### Remaining design checks
 
 - Offer bounded diagnostics with source and time range.

@@ -4,11 +4,17 @@ packages:
   UFB:
     path: ../../swift
 settings:
-  SWIFT_VERSION: "5.0"
-  IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-  GENERATE_INFOPLIST_FILE: YES
-  MARKETING_VERSION: "0.1.0"
-  CURRENT_PROJECT_VERSION: "1"
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Debug:
+      UFB_BUNDLE_ID: com.fulbloom.ufb.prototype
+    Release:
+      UFB_BUNDLE_ID: com.fulbloom.ufb
 targets:
   Feedback:
     type: application
@@ -18,7 +24,11 @@ targets:
       - ../macos/Sources/Feedback/FeedbackTitle.swift
       - ../macos/Sources/Feedback/MissingAttachment.swift
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype
+      PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      INFOPLIST_KEY_CFBundleDisplayName: UFB
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
     dependencies:
@@ -28,13 +38,13 @@ targets:
     templates: [SafariWebExtension]
     platform: iOS
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype.safari
+      PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID).safari
   FeedbackTests:
     type: bundle.unit-test
     platform: iOS
     sources: [Tests]
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.prototype.tests
+      PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID).tests
     dependencies:
       - target: Feedback
 schemes:
