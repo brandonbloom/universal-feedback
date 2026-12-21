@@ -38,7 +38,6 @@ struct ReportInspection: View {
         Text(verbatim: entry.id.uuidString.lowercased()).font(.caption.monospaced())
         Text(verbatim: endpoint.absoluteString).foregroundStyle(.secondary)
             .task(id: attempt) {
-                guard entry.port != nil || attempt > 0 else { return }
                 failure = nil
                 do {
                     let result = try await entry.read(using: client)
@@ -60,9 +59,6 @@ struct ReportInspection: View {
             if let failure {
                 Text(failure)
                 Button("Retry") { attempt += 1 }
-            } else if entry.port == nil && attempt == 0 {
-                Text("No saved destination. Check the configured local receiver for this report?")
-                Button("Load Report") { attempt += 1 }
             } else {
                 ProgressView("Loading report…")
             }
@@ -87,8 +83,14 @@ struct ReportInspection: View {
                     Text("SHA-256 · \(file.sha256)").font(.caption.monospaced())
                 }
                 if report.transfers.contains(where: { $0.id == file.id && $0.complete && $0.offset == file.size }) {
-                    Button("Inspect…") { selection = Selection(artifact: file) }
-                        .accessibilityLabel("Inspect \(file.name)")
+                    if file.mediaType.hasPrefix("image/") {
+                        InlineImage(artifact: file, reportID: entry.id, client: client) {
+                            selection = Selection(artifact: file)
+                        }
+                    } else {
+                        Button("Inspect…") { selection = Selection(artifact: file) }
+                            .accessibilityLabel("Inspect \(file.name)")
+                    }
                 } else {
                     Text("Transfer incomplete")
                     Button("Retry") { self.report = nil; attempt += 1 }
@@ -113,7 +115,7 @@ enum AttachmentPreview {
     case text(String, truncated: Bool)
     case unavailable
 
-    static func decode(_ data: Data, mediaType: String) async -> Self {
+    static func decode(_ data: Data, mediaType: String, maxPixels: Int = .max) async -> Self {
         if mediaType.hasPrefix("image/") {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -123,7 +125,7 @@ enum AttachmentPreview {
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: max(width, height)
+                    kCGImageSourceThumbnailMaxPixelSize: min(maxPixels, max(width, height))
                   ] as CFDictionary) else { return .unavailable }
             return .image(image)
         }
@@ -135,6 +137,57 @@ enum AttachmentPreview {
             }
         }
         return .unavailable
+    }
+}
+
+// Only keep a bounded thumbnail while the report is selected. Opening the
+// inspector fetches and verifies the original independently for viewing or saving.
+private struct InlineImage: View {
+    let artifact: Artifact
+    let reportID: UUID
+    let client: Client
+    let inspect: () -> Void
+
+    @State private var thumbnail: CGImage?
+    @State private var failure: String?
+    @State private var loading = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let thumbnail {
+                Button(action: inspect) {
+                    Image(thumbnail, scale: 2, label: Text(verbatim: artifact.name))
+                        .resizable().scaledToFit().frame(maxHeight: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Enlarge \(artifact.name)")
+                .help("Open image viewer")
+            } else if loading {
+                ProgressView("Loading image…").controlSize(.small)
+            } else if let failure {
+                Text(failure).foregroundStyle(.secondary)
+            }
+            Button("Inspect…", action: inspect)
+                .accessibilityLabel("Inspect \(artifact.name)")
+        }
+        .task {
+            do {
+                let bytes = try await client.download(artifact, from: reportID)
+                try Task.checkCancellation()
+                let preview = await AttachmentPreview.decode(bytes, mediaType: artifact.mediaType, maxPixels: 960)
+                try Task.checkCancellation()
+                if case .image(let image) = preview {
+                    thumbnail = image
+                } else {
+                    failure = "Image preview unavailable."
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                failure = inspectionFailure(error)
+            }
+            loading = false
+        }
     }
 }
 

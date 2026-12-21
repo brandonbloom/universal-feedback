@@ -47,6 +47,7 @@ final class HistorySelection {
         }
     }
     var selection: UUID?
+    var focusRequest = 0
     var failure = false
     var selected: SentFeedback? { entries.first { $0.id == selection } }
 }
@@ -142,7 +143,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     @objc private func confirmClear() {
         let alert = NSAlert()
         alert.messageText = "Clear recent feedback on this Mac?"
-        alert.informativeText = "Sent reports at the receiver and the draft stay intact."
+        alert.informativeText = "Sent reports at the receiver and saved drafts stay intact."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Clear Local History")
         if alert.runModal() == .alertSecondButtonReturn { clear() }
@@ -166,9 +167,14 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         detail = nil
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        history.focusRequest += 1
+    }
+
     @objc private func openHistory() {
+        guard let content else { return }
+        Task { await content.composer.refreshDrafts() }
         if detail == nil {
-            guard let content else { return }
             let window = NSWindow(contentViewController: NSHostingController(rootView: content))
             window.isReleasedWhenClosed = false
             window.delegate = self
@@ -177,7 +183,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             window.center()
             detail = window
         }
-        detail?.presentFeedbackWindow()
+        if detail?.isKeyWindow == true { history.focusRequest += 1 }
+        detail?.presentHistoryWindow()
     }
 }
 
@@ -186,21 +193,134 @@ struct HistoryView: View {
     @ObservedObject var composer: Composer
     let openDraft: () -> Void
 
+    @FocusState private var listFocused: Bool
+    @State private var pendingDeletion: DraftEntry?
+    @State private var working = false
+    @State private var failure: String?
+
     var actionTitle: String { composer.hasDraft ? "Resume Draft" : "Compose Feedback…" }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Sent feedback").font(.title2.bold())
+                Text("Feedback").font(.title2.bold())
                 Spacer()
-                Button(action: openDraft) {
+                if working { ProgressView().controlSize(.small) }
+                if composer.hasDraft {
+                    Button("New Draft…") { startFresh() }
+                        .keyboardShortcut("n", modifiers: [.command, .shift])
+                }
+                Button {
+                    if composer.hasDraft { openDraft() } else { startFresh() }
+                } label: {
                     Label(actionTitle, systemImage: "square.and.pencil")
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut("n", modifiers: .command)
-            }.padding(16)
+            }
+            .disabled(working || composer.busy)
+            .padding(16)
             Divider()
-            reports
+            HSplitView {
+                List(selection: $history.selection) {
+                    Section("Drafts") {
+                        if composer.draftEntries.isEmpty {
+                            Text("No saved drafts").foregroundStyle(.secondary).selectionDisabled()
+                        }
+                        ForEach(composer.draftEntries) { entry in
+                            draftRow(entry).selectionDisabled()
+                        }
+                    }
+                    Section("Sent feedback") {
+                        if history.entries.isEmpty {
+                            Text(history.failure ? "Local history unavailable" : "No sent feedback")
+                                .foregroundStyle(.secondary).selectionDisabled()
+                        }
+                        ForEach(history.entries) { entry in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: entry.title).lineLimit(2)
+                                Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                            }.padding(.vertical, 4).tag(entry.id)
+                        }
+                    }
+                }
+                .accessibilityLabel("Drafts and sent feedback")
+                .focused($listFocused)
+                .onChange(of: history.focusRequest, initial: true) { listFocused = true }
+                .frame(minWidth: 220, idealWidth: 265, maxWidth: 360)
+                reports
+            }.frame(minWidth: 580, minHeight: 300)
+        }
+        .alert(item: $pendingDeletion) { entry in
+            Alert(title: Text("Delete this draft?"),
+                  message: Text("“\(entry.title)” and its draft attachments will be removed from this Mac. This cannot be undone."),
+                  primaryButton: .destructive(Text("Delete Draft")) {
+                      perform("Couldn’t delete the draft.", showComposer: false) {
+                          await composer.deleteDraft(entry.id)
+                      }
+                  },
+                  secondaryButton: .cancel())
+        }
+        .alert("Draft unavailable", isPresented: Binding(
+            get: { failure != nil }, set: { if !$0 { failure = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    private func draftRow(_ entry: DraftEntry) -> some View {
+        let current = composer.localID == entry.id
+        return HStack {
+            Button {
+                perform("Couldn’t open the draft.") { await composer.openDraft(entry.id) }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: entry.title).font(.body).lineLimit(2)
+                    Text(entry.modified.formatted()).foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        if current { Text("Current").bold() }
+                        if entry.retry { Text("Retry").foregroundStyle(.orange) }
+                        if entry.fileCount > 0 {
+                            Label("\(entry.fileCount)", systemImage: "paperclip")
+                                .accessibilityLabel("Attachments: \(entry.fileCount)")
+                        }
+                    }
+                }
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Open draft")
+            Button(role: .destructive) { pendingDeletion = entry } label: {
+                Label("Delete draft “\(entry.title)”", systemImage: "trash")
+                    .labelStyle(.iconOnly)
+            }
+            .buttonStyle(.borderless)
+            .help("Delete draft…")
+        }
+        .disabled(working || composer.busy)
+        .padding(.vertical, 4)
+    }
+
+    private func startFresh() {
+        perform("Couldn’t start a new draft.") { await composer.newDraft() }
+    }
+
+    private func perform(_ error: String, showComposer: Bool = true,
+                         action: @escaping @MainActor () async -> Bool) {
+        guard !working, !composer.busy else { return }
+        working = true
+        Task { @MainActor in
+            defer { working = false }
+            if await action() {
+                if showComposer { openDraft() }
+            } else {
+                failure = error
+            }
+            await composer.refreshDrafts()
         }
     }
 
@@ -209,23 +329,11 @@ struct HistoryView: View {
             ContentUnavailableView(history.failure ? "Local history unavailable" : "No sent feedback",
                                    systemImage: "tray",
                                    description: Text("Up to ten recent reports appear here on this Mac."))
-                .frame(minWidth: 580, minHeight: 300)
+                .frame(minWidth: 320)
+        } else if let entry = history.selected {
+            SentFeedbackView(entry: entry, approval: composer.approval).id(entry.id)
         } else {
-            HSplitView {
-                List(history.entries, selection: $history.selection) { entry in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: entry.title).lineLimit(2)
-                        Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
-                    }.padding(.vertical, 4)
-                }
-                .accessibilityLabel("Recent feedback")
-                .frame(minWidth: 200, idealWidth: 255, maxWidth: 360)
-                if let entry = history.selected {
-                    SentFeedbackView(entry: entry, approval: composer.approval).id(entry.id)
-                } else {
-                    Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                }
-            }.frame(minWidth: 580, minHeight: 300)
+            Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
     }
 }
@@ -241,7 +349,7 @@ struct SentFeedbackView: View {
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
                 Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
                 if let endpoint = entry.endpoint(approval: approval) {
-                    ReportInspection(entry: entry, endpoint: endpoint)
+                    ReportInspection(entry: entry, endpoint: endpoint).id(endpoint)
                 } else if !entry.files.isEmpty {
                     Divider()
                     Text("Attachments").bold()

@@ -4,7 +4,16 @@ import UFB
 
 @MainActor
 final class Composer: ObservableObject {
-    @Published var draft = Draft()
+    @Published var localID = UUID()
+    @Published var draftEntries: [DraftEntry] = []
+    @Published var draftError: String?
+    var library: DraftLibrary?
+    var autosave: Task<Void, Never>?
+    var revision = 0
+    var replacingDraft = false
+    var needsSave = false
+
+    @Published var draft = Draft() { didSet { draftChanged() } }
     @Published var suggestion: String?
     var includesAppDetails: Bool {
         get { draft.app != nil }
@@ -26,26 +35,34 @@ final class Composer: ObservableObject {
         return LocalTransport.endpoint(port: port) == approval.endpoint
     }
 
-    @Published var port = ""
+    @Published var port = "" { didSet { draftChanged() } }
     @Published var busy = false
     @Published var status = ""
     @Published var receipt: Receipt?
     @Published var sent = false
-    @Published var destination: URL?
+    @Published var destination: URL? { didSet { draftChanged() } }
     @Published var missingAttachment: MissingAttachment?
 
     let capture = CaptureSession()
     var titles = TitleSuggestions()
 
-    func suggestTitle() async {
+    func suggestTitle(whileBusy: Bool = false) async {
+        let id = localID
         let message = draft.message
-        guard draft.title == nil, report == nil,
+        guard (!busy || whileBusy), draft.title == nil, report == nil,
               let title = await titles.suggestion(for: message),
-              !Task.isCancelled, draft.title == nil, report == nil, draft.message == message else { return }
+              !Task.isCancelled, (!busy || whileBusy), id == localID, draft.title == nil, report == nil, draft.message == message else { return }
         draft.title = title
     }
 
     func reset() {
+        replacingDraft = true
+        defer { replacingDraft = false }
+        revision += 1
+        autosave?.cancel()
+        needsSave = false
+        draftError = nil
+        localID = UUID()
         capture.cancel()
         titles.clear()
         draft = Draft()
@@ -104,11 +121,11 @@ final class Composer: ObservableObject {
         return true
     }
 
-    func saveDraft() async {
+    func exportBundle() async {
         guard !busy, !capture.active else { return }
         if let report { save(report); return }
         busy = true
-        await suggestTitle()
+        await suggestTitle(whileBusy: true)
         busy = false
         do { save(try draft.review()) } catch { status = error.localizedDescription }
     }
@@ -141,7 +158,7 @@ final class Composer: ObservableObject {
             missingAttachment = nil
             capture.dismissSuggestion()
             busy = true
-            await suggestTitle()
+            await suggestTitle(whileBusy: true)
             busy = false
             review()
         }
@@ -154,16 +171,25 @@ final class Composer: ObservableObject {
         guard !busy, !sent, self.report?.manifest.id == report.manifest.id else { return }
         await send(report, to: url, transport: transport)
         guard sent else { return }
+        if library != nil {
+            guard await deleteDraft(localID) else {
+                status = "Sent. Delete the saved local draft when storage is available."
+                return
+            }
+        } else { reset() }
         dismiss()
-        reset()
     }
 
     func send(_ report: Report, to url: URL, transport: any Transport = LocalTransport()) async {
         guard !busy, !sent else { return }
         busy = true
         destination = url
-        status = "Checking receiver…"
         defer { busy = false }
+        guard await flushDraft() else {
+            status = "Delivery paused until the retry copy can be saved."
+            return
+        }
+        status = "Checking receiver…"
         do {
             try await report.send(using: Client(base: url, transport: transport)) { result in
                 self.receipt = result
@@ -185,18 +211,15 @@ final class Composer: ObservableObject {
 struct Editor: View {
     @ObservedObject var model: Composer
     let dismiss: () -> Void
-    @State private var discard = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(model.report == nil ? "Compose feedback" : "Delivery details").font(.title2.bold())
                 Spacer()
-                Button("New…") { discard = true }
+                Button("New Draft") { Task { await model.newDraft() } }
+                    .keyboardShortcut("n")
                     .disabled(model.capture.active)
-                    .confirmationDialog("Discard this local draft?", isPresented: $discard) {
-                        Button("Start Over", role: .destructive) { model.reset() }
-                    } message: { Text("Saved bundles and submitted reports will remain.") }
             }
             if let report = model.report {
                 if let title = report.manifest.title { Text(verbatim: title).font(.headline) }
@@ -211,11 +234,7 @@ struct Editor: View {
                 if let receipt = model.receipt {
                     Text("Manifest accepted · \(receipt.received)").textSelection(.enabled)
                 }
-                HStack {
-                    Button("Edit") { model.edit() }
-                    Spacer()
-                    Button("Save Bundle…") { model.save(report) }
-                }
+                Button("Edit") { model.edit() }
             } else {
                 FeedbackTitleField(title: $model.draft.title)
                 MessageEditor(model: model)
@@ -238,9 +257,6 @@ struct Editor: View {
                 HStack {
                     Button("Choose Files…") { model.choose() }
                     CaptureMenu(model: model)
-                    Spacer()
-                    Button("Save Bundle…") { Task { await model.saveDraft() } }
-                        .disabled(model.draft.title?.valid == false)
                 }.disabled(model.capture.active)
             }
             Divider()
@@ -253,15 +269,33 @@ struct Editor: View {
                 TextField("Port", text: $model.port).frame(width: 72)
                     .accessibilityLabel("Local receiver port").disabled(model.destination != nil)
                 Spacer()
-                Button(model.destination == nil ? "Send" : "Retry") {
-                    Task { await model.sendDraft(dismiss: dismiss) }
+                HStack(spacing: 2) {
+                    Button(model.destination == nil ? "Send" : "Retry") {
+                        Task { await model.sendDraft(dismiss: dismiss) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(model.sent || model.draft.title?.valid == false ||
+                              LocalTransport.endpoint(port: model.port) == nil)
+                    Menu {
+                        Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
+                            .keyboardShortcut("s")
+                            .disabled(!model.hasDraft || model.sent)
+                        Button("Save Bundle…") { Task { await model.exportBundle() } }
+                            .disabled(model.draft.title?.valid == false || !model.hasDraft)
+                    } label: {
+                        Label("Save options", systemImage: "chevron.down").labelStyle(.iconOnly)
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                 }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.capture.active || model.sent || model.draft.title?.valid == false || LocalTransport.endpoint(port: model.port) == nil)
+                .disabled(model.capture.active)
                 .attachmentReminder($model.missingAttachment) {
                     Task { await model.sendDraft(sendAnyway: true, dismiss: dismiss) }
                 }
+            }
+            if let error = model.draftError {
+                Text(error).foregroundStyle(.red)
             }
             if !model.status.isEmpty {
                 HStack {
@@ -276,6 +310,7 @@ struct Editor: View {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             await model.suggestTitle()
         }
+        .id(model.localID)
     }
 
     private var attachments: some View {
