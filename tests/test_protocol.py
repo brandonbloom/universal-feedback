@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -42,9 +43,16 @@ class Protocol(TestCase):
         )
 
     def test_media_preview_policy(self):
+        site = self.root / "dist"
+        (site / "app").mkdir(parents=True)
+        (site / "app/index.html").write_text("Studio")
+        (site / "demo.html").write_text("Demo")
+        with patch("ufb.server.ROOT", self.root):
+            client = TestClient(create(SQLiteStore(self.db)))
         for path in ("/app/", "/demo.html"):
-            policy = self.server.get(path).headers["content-security-policy"]
-            self.assertIn("media-src 'self' blob:;", policy)
+            response = client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("media-src 'self' blob:;", response.headers["content-security-policy"])
 
     def test_title(self):
         schema = json.loads(Path("spec/manifest.schema.json").read_text())
