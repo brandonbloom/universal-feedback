@@ -1,0 +1,116 @@
+# Contributing to the Apple apps
+
+The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [Safari extension](safari.html). They share the title field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
+
+## macOS
+
+Build the menu bar app from the repository root with Xcode. The target is macOS 14 or later.
+
+```sh
+swift run --package-path apps/macos Feedback
+```
+
+Only one copy owns the menu bar item. Save any draft and quit the running copy before switching builds or changing launch arguments.
+
+To open a blank composer with a local receiver port prefilled, append `-UFBPort 57704` to the run command, substituting your test port. This setting lasts for one launch. Review the destination before sending.
+
+## Mac dogfooding
+
+For an opt-in dogfood session, launch with both `-UFBPort 57704` and `-UFBApprovalDirectory "$HOME/Desktop/Feedback/approved"`. Use a trusted receiver and a private parent directory that already exists. At the configured loopback port, **Send** also lets Codex act on the message. The composer indicates when this applies. Attachments provide context only.
+
+After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file containing the lowercase SHA-256 digest of the exact UTF-8 manifest message, or of empty bytes for a file-only report. The owner directory uses mode 0700 and files use 0600. Anyone with access as the local user can create proofs. Treat digests as private. If the local handoff fails after delivery, fix directory access and retry the unchanged report. Offline export and other destinations skip the handoff.
+
+### Keep a local build running
+
+Run the following from the repository root with XcodeGen on PATH, a local receiver running and a private feedback directory. Save any open draft and quit a manually launched copy before installing.
+
+```sh
+git fetch origin main
+python3 apps/macos/dogfood.py --install --port 57704 --directory "$HOME/Desktop/Feedback"
+```
+
+The login service keeps one composer running. It restarts after Quit. Use the trusted local CI command below to stage changes from `origin/main`. Set `XCODEGEN` to an absolute executable path if needed. The app waits for closed windows, an empty draft and completed transfers before switching. A build failure leaves the running version in place. The collector and event watcher are separate processes.
+
+To stop the managed composer, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.composer` after saving any draft. Move `~/Library/LaunchAgents/com.fulbloom.ufb.composer.plist` out of LaunchAgents to disable startup at login.
+
+## Mac previews and testing
+
+### Review screens with SwiftBook
+
+The draft, retry, recent feedback and sent feedback views use synthetic fixtures in `Previews.swift`. Open them in Xcode or run [SwiftBook](https://www.brandonbloom.name/SwiftBook/) on macOS 27 with Xcode 27 and Git LFS. The snapshot configuration pins SwiftBook 0.9.2. The normal app still targets macOS 14.
+
+```sh
+git lfs pull
+cd apps/macos
+cp PreviewTests/Package.resolved Package.resolved
+UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=emulated SWIFTBOOK_RECORD=never swift test --disable-automatic-resolution --filter SwiftBookSnapshots
+```
+
+Open `.build/swiftbook/review/index.html` to inspect differences. To accept a deliberate change, use `SWIFTBOOK_RECORD=all`, inspect the light and dark PNGs under `Snapshots`, then verify with recording disabled. Commit the reviewed files through Git LFS.
+
+### Local CI trust boundary
+
+GitHub-hosted runners check pull requests. The local machine has no GitHub Actions runner listening for jobs. Install an independently reviewed copy of `apps/macos/trusted_build.py` outside the repository. Run it with Python isolated mode from the repository root after fetching main. It checks the official branch tip and each first-parent merge since the trusted baseline against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop staging. Review the gate manually before replacing the installed copy.
+
+```sh
+git fetch origin main
+/usr/bin/python3 -I "$HOME/Library/Application Support/UFB/Dogfood/trusted_build.py"
+```
+
+The verified builder tests an isolated archive with recording disabled before installing a changed app. Look under `~/Library/Application Support/UFB/Dogfood` for `swiftbook.log` and review artifacts. A failed comparison leaves the existing build running.
+
+### Verification
+
+```sh
+swift test --package-path apps/macos
+bash apps/macos/interop.sh
+```
+
+The first command runs local model tests and skips live delivery. The second requires Go and Python 3. It starts a disposable loopback receiver with a temporary database, verifies an archive with the Go CLI and tests delivery with a lost chunk response and replay.
+
+For a manual check, invoke from a sample app, leave its context unchecked and send a note alone. Reopen the composer, include the label, attach a synthetic text file and compare the preview with the saved bundle. Verify that New clears consent.
+
+## Mac roadmap
+
+### Markdown editor evaluation
+
+The composer edits plain text. For inline formatting, try [MarkdownKit](https://github.com/emdzej/MarkdownKit/tree/f9ba08545d57101846aaebaa473553198b4cb751) first. Its native editor displays Markdown as formatted text and reveals the markers on the active line. The draft can keep its Markdown source throughout editing and delivery. Start with bold, italics, inline code and lists. Keep file attachments separate from the message.
+
+All 320 upstream tests passed on macOS at revision `f9ba085`. One integration risk remains. The [drop handler](https://github.com/emdzej/MarkdownKit/blob/f9ba08545d57101846aaebaa473553198b4cb751/Sources/MarkdownEngineCore/TextView/NativeTextView/NativeTextView%2BFileDrop.swift) passes file URLs to an asynchronous task. A screenshot can disappear before that task opens it. Preserve the composer's synchronous file opening and test with a file removed immediately after the drop. Returning no Markdown from the handler prevents a second copy of the filename in the message.
+
+We also tested [ProseMirror's Markdown package](https://github.com/ProseMirror/prosemirror-markdown) 1.14.3 in Node and a disposable browser. Bold and undo worked in the browser. Its default round trip converted a single newline to a space and changed list markers. Rendering an image link attempted a network request, which the test blocked. A web editor would need offline resource controls and an exact source review after conversion.
+
+Before adopting an editor, verify keyboard navigation, VoiceOver, input methods, paste and undo. Test a multiline log and a remote image URL with networking blocked. Confirm that closing and reopening the composer preserves the message byte for byte and that the local digest covers exactly the text sent. No editor dependency has been added.
+
+### Remaining design checks
+
+- Offer a user-selected window capture and bounded diagnostics with source and time range.
+- Open a saved bundle offline, inspect individual files and export a scrubbed copy in the app.
+- Add persistent drafts and follow-up notes. The prototype has no background queue.
+
+## iOS
+
+The app targets iOS 17 or later. Use synthetic data with a trusted test receiver and a separate test database.
+
+### Run in Simulator
+
+From the repository root, use Xcode and XcodeGen (tested with 2.49.1). Choose an installed simulator name.
+
+```sh
+cd apps/ios
+xcodegen generate
+xcodebuild test -scheme Feedback -destination 'platform=iOS Simulator,name=iPhone 17'
+open Feedback.xcodeproj
+```
+
+Run the Feedback scheme in Simulator. The tests inject a synthetic transport and need no server. Regenerate the project after adding source files.
+
+For a local test in Simulator, enter `http://127.0.0.1:57704` with your disposable receiver’s port. The app also accepts HTTP on `localhost`. It rejects redirects. A message alone takes one POST. Files require the receiver’s read and offset-upload operations. Photos loads the selected representation into memory before checking its size.
+
+### Remaining design checks
+
+Planned work includes larger streaming transfers, background progress and flattened screenshot masks. A share extension should accept only explicitly shared items, save offline and return to the source app without waiting for upload. It cannot assume access to the originating app’s diagnostics.
+
+## Checking titles on both platforms
+
+On a device with Apple Intelligence available and an SDK that includes Foundation Models, type a message and pause. Check that the suggestion appears inline and that typing over it removes the generated label. Clear the field and confirm that Send leaves the title out. On systems without the model, confirm that you can type a title or send without one. Interrupt a send and verify that a retry preserves the original title, message and files.

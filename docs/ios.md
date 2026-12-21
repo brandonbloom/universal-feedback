@@ -1,33 +1,23 @@
 # iOS app
 
-SwiftUI alpha for iOS 17 and later. The app uses the local [Swift SDK](swift.html) for declarations, receipts and resumable uploads. Use synthetic data with a trusted test receiver.
+**Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](safari.html).
 
-The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedback from a browser tab.
+## Start a draft
 
-## Run in Simulator
+1. Tap **New feedback**. Write a message or tap **Choose photo** or **Choose file**.
+2. Enter an optional title. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the title out or send it as shown. Unchanged suggestions are marked as generated in the report.
+3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and tap **Remove** to exclude a file.
 
-From the repository root, use Xcode and XcodeGen (tested with 2.49.1). Choose an installed simulator name.
+Use sample data only. Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 
-```sh
-cd apps/ios
-xcodegen generate
-xcodebuild test -scheme Feedback -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
-open Feedback.xcodeproj
-```
+## Save or send
 
-Run the Feedback scheme in Simulator. The tests inject a synthetic transport and need no server. Regenerate the project after adding source files.
+**Save draft** keeps an editable copy on this device. **Cancel** discards changes since your last save. **Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Neither action needs a receiver.
 
-## Try the workflow
+To send, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Tap **Send** and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
-1. Tap New feedback. Write a sentence or select a photo or file. No diagnosis, account or receiver is needed to save a draft. Save draft stores a local copy. Cancel discards edits since the last save.
-2. Reopen the draft. Enter an HTTPS origin without credentials, path or query. For Simulator testing, HTTP is also allowed on localhost or 127.0.0.1 with a disposable test port. Use a separate test database.
-3. Choose **Send** directly from the draft or inspect it first. **Review** saves the draft and shows the destination, trimmed message, image previews, filenames, types, sizes and digests. Check files for secrets and location metadata. Edit to remove anything unwanted. The app collects no diagnostics.
-4. Send feedback freezes the declaration and receiver on disk before the first request. The sender rejects redirects. Text alone needs a single POST. Files require the receiver's read and offset-upload operations.
-5. Interrupt a transfer and reopen the report. Retry delivery recovers a missing receipt with the same declaration or resumes files under the saved receipt. Sent requires confirmation of all files. Copy to new draft creates new IDs and clears the receiver.
-6. Swipe to delete a local copy. This leaves any receiver copy intact and removes the local ability to resume.
+## Find and retry reports
 
-## Limits and next checks
+Tap a report in the **Feedback** list to open it. If delivery was interrupted, tap **Retry delivery** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
-Local copies include file bytes in protected Application Support storage excluded from backup. The app keeps copies until deletion. Imports are limited to 16 nonempty files totaling 16 MiB per report. Photos loads a selected representation into memory before the size check. Other files have metadata review only. Transfers run in the foreground and retries are manual.
-
-Planned work includes offline bundle export, larger streaming transfers, background progress and flattened screenshot masks. A future share extension should accept only explicitly shared items, save offline and return to the source app without waiting for upload. It cannot assume access to the originating app's diagnostics.
+The app keeps local copies, including attachments, in protected storage excluded from backup. Swipe a report and tap **Delete** to remove the local copy and its retry information. Copies at the receiver and bundles you exported to Files remain intact.

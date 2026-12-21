@@ -2,25 +2,44 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Use the [lazy composer](start.html) for a drop-in dialog. For a custom UI, use the [report builder](builder.html). Preparing the report is local.
+Use `present` for a drop-in dialog that loads on demand. For a custom UI, use the [report builder](builder.html). Preparing the report is local.
 
-<img class="screen" src="screens/composer.png" alt="Web feedback dialog with capture and review controls">
+<img class="screen" src="screens/composer.png" alt="Web feedback dialog with a title field, attachments and app context">
 
 ```javascript
-import { Client, ReportBuilder } from './web/client.js';
+import { present } from "./web/embed.js";
 
-const report = await new ReportBuilder({ message: 'Playback paused' })
-  .attach(selectedVideo)
-  .prepare();
+feedbackButton.onclick = () => present({
+  app: "Reader",
+  message: "Playback paused",
+  title: "Playback paused after enabling captions",
+  titleSource: "generated"
+});
+```
+
+The composer shows the destination, title, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `titleSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the title. The SDK does not generate titles. Titles are optional, single-line and limited to 120 Unicode scalar values. Include a note, attachment or annotation as well.
+
+## Build a custom draft
+
+Display the destination and editable fields together. Prepare the report when the user chooses Send. Retain that prepared report for retry. Disable editing while sending to keep the visible draft in sync.
+
+```javascript
+import { Client, ReportBuilder } from "./web/client.js";
+
 const client = new Client(location.origin);
-if (await confirmWithPreview(client.base, report)) {
-  await report.send(client, {
+const draft = new ReportBuilder({ message: "Playback paused" });
+draft.attach(selectedVideo);
+let prepared;
+
+async function send() {
+  prepared ??= await draft.prepare();
+  await prepared.send(client, {
     progress: ({ offset, eta }) => showProgress(offset, eta)
   });
 }
 ```
 
-Supply your own preview and progress handlers. Retry with the same report and client. Use `await report.export()` only for a local Save action. For lower-level access, `compose` returns the declaration and file map used by `client.submit` and `client.resume`.
+Supply your own progress handler. Discard the prepared report after any edit or successful delivery. For local export, call `await prepared.export()` after preparing the draft. For lower-level access, `compose` returns the declaration and file map used by `client.submit` and `client.resume`.
 
 The web SDK needs a secure context such as HTTPS or localhost. Inject the optional collectors from web/collect.js only when needed. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
 
@@ -28,7 +47,7 @@ Use [ReportBuilder.annotate](annotations.html) to attach comments to selected fi
 
 ## Browser extensions
 
-The [Safari](safari.html) and [Chromium](extension.html) popups import the same `@fulbloom/ufb/extension` module. In a source checkout copy the SDK modules with `make extension` and import `./web/extension.js` from the popup. The module reads no browser globals on import.
+The [Safari](safari.html) and [Chromium](extension.html) popups import the same `@fulbloom/ufb/extension` module. See the [web contributor guide](contribute-web.html) for the source layout and build steps. The module reads no browser globals on import.
 
 ```javascript
 import { captureVisibleTab, maskScreenshot, tabBundle } from "@fulbloom/ufb/extension";
@@ -52,11 +71,11 @@ save.onclick = async () => {
 
 Supply your own controls and download handler. Request capture only on user action and use a dedicated canvas. The example masks the top tenth of the image. Mask coordinates range from zero to one and round outwards to bitmap pixels. The SDK exports only the reviewed pixels as a fresh PNG. If capture fails or the user removes the screenshot, omit `canvas` to save a note alone. Export adds no page address or history and sends no network requests.
 
-## Review and save locally
+## Edit and save locally
 
-Open **Review** to inspect the destination, uncheck app context, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.
+In the draft, uncheck app context, remove individual files or add optional diagnostics. **Save bundle** downloads a ZIP without contacting the receiver. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission. Closing the dialog discards the in-memory draft.
 
-To remove an identifier, enter it under Review and choose **Preview scrub**. Inspect the proposed note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app context and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
+To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed title, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app context and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
 For a custom UI, scrub the editable input before hashing. Render previews as text and keep them local.
 
@@ -71,14 +90,14 @@ const proposal = await scrub({
 }, "sam");
 
 // Your UI can pair proposal.changes[i].excerpt with proposal.files[i].
-if (await approveLocally(proposal)) {
+if (await applyChanges(proposal)) {
   const reviewed = await compose(proposal);
   const bundle = await archive(reviewed);
   download(bundle, "feedback.ufb");
 }
 ```
 
-Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the note, filenames and contents. A matching custom profile or media type also triggers conversion to plain text. The first excerpt can omit later matches.
+Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the title, note, filenames and contents. Editing a generated title through scrubbing clears its origin marker. A matching custom profile or media type also triggers conversion to plain text. The first excerpt can omit later matches.
 
 Scrubbing requires UTF-8 text or JSON with a recognized media type, no NUL characters and at most 4 MiB per file. One unsupported file stops the whole preview. Remove it or clear the identifier to keep the original. Check pixels, audio and embedded metadata separately. The SDK cannot retract disclosed copies.
 

@@ -1,35 +1,35 @@
 # Web app
 
-**Alpha** · [Open Bundle studio](app/) on localhost or HTTPS. Use synthetic data with the single-user demo receiver. Anyone with access to that receiver can read its shared inbox.
+[Open Bundle studio](app/) to write feedback, inspect a saved bundle or send it to a destination. You can work offline once the page loads. Reloading requires a connection to the site.
 
 <img class="screen" src="screens/studio.png" alt="Bundle Studio with a sample draft and attachment controls">
 
-## Make a local bundle
+## Write a draft
 
-Write a sentence, attach files, or do both. App details are optional. **Capture screen** asks for permission, takes one frame and stops sharing. If the browser declines, choose **Add files** to attach an existing screenshot. Review filenames, text, image previews and app details. Remove unwanted evidence before continuing.
+Write a note, attach files or do both. Add a short title if it helps you find the report later. Titles travel with your feedback. App details are optional.
 
-**Download .ufb** creates a portable [bundle](bundle.html) without contacting a receiver. Once the page has loaded, composition, inspection and download work disconnected. Reloading the page requires the site. Downloads remain on disk even after clearing the draft.
+**Capture screen** asks for permission, takes one frame and stops sharing. If capture fails, choose **Add files** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 
-## Inspect a file
+**Download .ufb** saves an unencrypted copy on your device. You can share it later. Saving a file leaves the draft open and sends nothing.
 
-Drop one .ufb onto the page or choose **Open .ufb**. The app checks a stored ZIP32 archive with a `feedback.yaml` manifest, checks member names and sizes, and verifies SHA-256 for every attachment. It accepts the reference writers' contiguous entries in directory order. ZIP comments on the archive, compressed entries, ZIP64 and legacy JSON manifests are unsupported. The app displays the decoded manifest. A matching digest says nothing about authorship or safety.
+## Open a saved bundle
 
-Text previews show up to 8 KiB. PNG, JPEG, WebP and GIF previews use local blob URLs. Other formats show metadata only. Delivery includes the full files. There is no automatic redaction.
+Choose **Open .ufb** or drop a single bundle onto the page. Studio checks the files locally and opens the report read-only. Only open files from sources you trust.
 
-Imported bundles open read-only. Reports with [annotations](annotations.html) stay read-only to preserve references. For other reports, **Edit as new draft** lets you remove evidence and revise details. The next export or delivery review generates fresh IDs. Keep the original file to preserve its exact bytes.
+Choose **Edit as new draft** to change the title, note or attachments. A title marked **Generated** keeps that label until you edit it. You can also clear it. Reports with [anchored comments](annotations.html) stay read-only so the comments keep pointing to the right files.
 
-## Recover private work
+## Send feedback
 
-A temporary session forgets drafts and receipts on reload. On a trusted device, select **Remember draft & receipts** and wait for **Saved in this browser**. Choose **Restore** after reloading. Uncheck the option or choose **Forget saved data** to remove the stored copy. Neither action deletes submissions from the receiver.
+Enter a site or domain and choose **Find destination**. This contacts the site without sending your draft. Check the address, delivery method and accepted content beside **Send feedback**. If the site requires sign-in, save a bundle instead. Use sample data with **Use local demo** because anyone with access to that receiver can read its reports.
 
-IndexedDB holds one draft with files and a list of receipt IDs and dates for this origin. Anyone using the browser profile or running scripts on this origin can access them. There is no app-level encryption or account isolation. Use one tab at a time. Storage quotas, browser cleanup or concurrent edits can lose work. Download important drafts separately.
+**Send feedback** sends the draft as shown. If delivery stops partway through, send again without edits to resume where supported. Editing creates a separate report. The receiver may already have part of the original.
 
-## Deliver and follow up
+## Find a recent report
 
-Enter a domain and choose **Find destination** to check its [site description](discovery.html). This contacts the site without sending the draft. Check the displayed address, method and supported content. The app selects the first supported public method. Choose a different method from the list if the site offers more than one. Protected destinations require sign-in, which this build does not implement. **Use local demo** returns to this site's receiver.
+Choose **Open** and select an entry in **Recent feedback**. Check the message, destination and attachment details. For the local demo, Studio fetches that report and its replies. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
 
-**Review & send** shows the destination and payload locally. Only **Send feedback** starts delivery. A simple form sends ordinary attachments and text together. Collector metadata requires resumable delivery. For resumable delivery, the app sends a declaration followed by the evidence. Acceptance can precede file uploads. If interrupted, retry without edits to reuse the same ID and resume from acknowledged offsets. Editing creates a separate submission and leaves any accepted data at the receiver.
+## Keep work on a trusted device
 
-The chosen destination lasts until reload. Only local demo receipts appear in **My receipts**. Open an entry there to fetch that submission and its notes. **Send note** posts a follow-up to the same receiver. Unsent follow-ups are temporary. The app never lists the shared inbox. Receipt IDs provide no access control.
+By default, reloading clears the draft and history. **Remember draft & receipts** saves one draft with its files, plus the titles, dates and IDs of local demo receipts. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
 
-For integrated pages see the [Web SDK](web.html). For sites without an integration see the [browser extension](extension.html).
+Wait for **Saved in this browser**. After reloading, choose **Restore**, or choose **Open** and then **Restore saved draft and receipts**. Uncheck **Remember draft & receipts** or choose **Forget saved data** to remove the stored copy. Downloads and reports already sent remain separate.

@@ -13,13 +13,15 @@ python -m pip install -r requirements.txt
 ```python
 from ufb.archive import compose, pack, review, unpack
 
-manifest, parts = compose("Can I reorder tasks?")
+manifest, parts = compose("Can I reorder tasks?", title="Task reordering")
 pack("question.ufb", manifest, parts)
 manifest, parts = unpack("question.ufb")
 print(review(manifest, parts))
 ```
 
-No receiver is involved. Keep the file private. A [bundle](bundle.html) contains the original message and evidence in an unencrypted stored ZIP. Pick a new path for each export. Calls to `pack` refuse to overwrite existing files.
+The optional [title](bundle.html#titles) is screened locally by `review`. Pass `title_source="generated"` only for an unchanged AI suggestion. Omit that argument after a title edit. Omit both arguments to remove the title.
+
+No receiver is involved. Keep the file private. A [bundle](bundle.html) contains the title, message and evidence in an unencrypted stored ZIP. Pick a new path for each export. Calls to `pack` refuse to overwrite existing files.
 
 ## Select and review evidence
 
@@ -39,19 +41,19 @@ print(review(draft, evidence)["checks"])
 assert evidence[draft.artifacts[0].id] == b"token=synthetic-example"
 ```
 
-The attachment check flags a credential. Local screening reports categories and one-based attachment positions. It leaves the bytes intact. Binary and unsupported content can be **unchecked**. A clean result can miss sensitive data. Preview the actual contents, including names and optional context, in a safe viewer. Treat every value as untrusted input. Remove unwanted items by composing a fresh draft from the approved selection. Never reuse an accepted ID for changed content.
+The attachment check flags a credential. Local screening reports categories and one-based attachment positions. It leaves the bytes intact. Binary and unsupported content can be **unchecked**. A clean result can miss sensitive data. Preview the actual contents, including names and optional context, in a safe viewer. Treat every value as untrusted input. Remove unwanted items by composing a fresh draft from the updated selection. Never reuse an accepted ID for changed content.
 
 `verify(manifest, parts)` checks the declaration and exact inventory, byte lengths and SHA-256 digests. Both archive operations verify automatically. The reader reads `feedback.yaml`, rejects duplicate keys and unexpected entries, and never extracts display names as paths. Budget memory for the whole bundle, up to 16 files totaling 128 MiB plus processing overhead. A matching digest establishes consistency with the declaration. Anyone can create a matching pair.
 
-## Deliver after approval
+## Send
 
-Choose a trusted receiver in the host application. Show its destination and the reviewed contents before authorizing delivery. The SDK has no consent UI. A user can keep the file offline indefinitely. Use synthetic data with the single-user demo.
+Choose a trusted receiver in the host application. Show the destination, editable title, message, files and warnings together. Call the delivery function when the reporter chooses **Send**. The SDK has no consent UI. A user can keep the file offline indefinitely. Use synthetic data with the single-user demo.
 
 ```python
 from ufb.archive import unpack
 from ufb.client import Client
 
-def deliver_approved(receiver, path):
+def deliver(receiver, path):
     manifest, parts = unpack(path)
     with Client(receiver) as client:
         if not parts:
@@ -60,14 +62,14 @@ def deliver_approved(receiver, path):
         return client.send(manifest, parts, capabilities=caps)
 ```
 
-Text takes one POST, even with a write-only receiver. Discovery contacts the receiver without submitting content. Passing the result explicitly checks the draft version, evidence budget and upload support before submission and honors smaller chunk limits. Without discovery the client uses the draft defaults. If a required feature is missing, keep the bundle or seek approval for a different receiver.
+Text takes one POST, even with a write-only receiver. Discovery contacts the receiver without submitting content. Passing the result explicitly checks the draft version, evidence budget and upload support before submission and honors smaller chunk limits. Without discovery the client uses the draft defaults. If a required feature is missing, keep the bundle or let the reporter choose a different receiver.
 
 ## Recover after interruption
 
-To show a receipt immediately, split delivery into two steps. Save the complete reviewed bundle first. The declaration itself includes the message, context, filenames and digests.
+To show a receipt immediately, split delivery into two steps. Save the complete reviewed bundle first. The declaration itself includes the title, message, context, filenames and digests.
 
 ```python
-def start_approved(receiver, path):
+def start_delivery(receiver, path):
     manifest, parts = unpack(path)
     with Client(receiver) as client:
         caps = client.capabilities()

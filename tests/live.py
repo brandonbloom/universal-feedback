@@ -77,7 +77,10 @@ def web(base, tmp):
             toggle.press("Enter")
             menu = page.locator("#docs-menu")
             assert menu.is_visible()
-            assert menu.locator(".topic").count() == 4
+            groups = menu.locator(".topic")
+            assert groups.count() == 5
+            assert groups.filter(has_text="Contributors").get_by_text("Storybook").count() == 1
+            assert groups.filter(has_text="macOS app").get_by_text("Storybook").count() == 0
             assert menu.locator("[aria-current]").inner_text() == "macOS app"
             assert menu.evaluate("e => e.scrollWidth <= e.clientWidth")
             page.keyboard.press("Escape")
