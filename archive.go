@@ -11,6 +11,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"strconv"
+	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"go.yaml.in/yaml/v3"
@@ -76,7 +79,12 @@ func EncodeManifest(m Manifest, useYAML bool) ([]byte, error) {
 		for i, item := range obj["artifacts"].([]any) {
 			item.(map[string]any)["size"] = m.Artifacts[i].Size
 		}
-		data, err = yaml.Marshal(obj)
+		var root yaml.Node
+		if err := root.Encode(obj); err != nil {
+			return nil, err
+		}
+		quoteValues(&root)
+		data, err = yaml.Marshal(&root)
 	}
 	if len(data) > MaxManifest {
 		return nil, errors.New("manifest too large")
@@ -84,7 +92,24 @@ func EncodeManifest(m Manifest, useYAML bool) ([]byte, error) {
 	return data, err
 }
 
+// Quote values even when the emitter considers them plain strings.
+// In particular, an unquoted "<<" resolves to the YAML merge tag.
+func quoteValues(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode && n.Tag != "!!int" {
+		n.Tag = "!!str"
+		n.Style = yaml.DoubleQuotedStyle
+	}
+	for i, child := range n.Content {
+		if n.Kind != yaml.MappingNode || i%2 != 0 {
+			quoteValues(child)
+		}
+	}
+}
+
 func parseYAML(data []byte) (Manifest, error) {
+	if len(data) > MaxManifest || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+		return Manifest{}, errors.New("invalid YAML encoding or size")
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
@@ -98,8 +123,36 @@ func parseYAML(data []byte) (Manifest, error) {
 		if depth > 5 || n.Anchor != "" || n.Kind == yaml.AliasNode || n.Style&yaml.TaggedStyle != 0 || n.Tag == "!!merge" {
 			return errors.New("unsupported YAML feature")
 		}
-		if n.Kind == yaml.ScalarNode && n.Tag != "!!str" && n.Tag != "!!int" && n.Tag != "!!null" {
-			return errors.New("quote ambiguous YAML strings")
+		switch n.Kind {
+		case yaml.MappingNode:
+			// Bound mapping width before yaml.Decode checks duplicates pairwise.
+			if len(n.Content) > 2*7 {
+				return errors.New("too many manifest fields")
+			}
+			seen := map[string]bool{}
+			for i := 0; i < len(n.Content); i += 2 {
+				k := n.Content[i]
+				if k.Kind != yaml.ScalarNode || k.Tag != "!!str" || seen[k.Value] {
+					return errors.New("invalid or duplicate YAML key")
+				}
+				seen[k.Value] = true
+			}
+		case yaml.SequenceNode:
+			if len(n.Content) > MaxFiles {
+				return errors.New("too many YAML items")
+			}
+		case yaml.ScalarNode:
+			if n.Tag == "!!int" {
+				size, err := strconv.ParseInt(n.Value, 10, 64)
+				if err != nil || size <= 0 || strconv.FormatInt(size, 10) != n.Value {
+					return errors.New("expected positive decimal size")
+				}
+			} else if n.Tag != "!!str" && !(n.Tag == "!!null" && n.Value == "null") {
+				return errors.New("quote ambiguous YAML strings")
+			}
+		case yaml.DocumentNode:
+		default:
+			return errors.New("unsupported YAML node")
 		}
 		for _, child := range n.Content {
 			if err := check(child, depth+1); err != nil {
@@ -158,7 +211,9 @@ func (d *Draft) WriteToZIP(w io.Writer, useYAML bool) error {
 
 // Bundle is a verified read-only filesystem. Close it after use.
 type Bundle struct {
-	archive  *zip.ReadCloser
+	archive  *zip.Reader
+	file     *os.File
+	closed   atomic.Bool
 	manifest Manifest
 }
 
@@ -169,22 +224,27 @@ func (b *Bundle) Manifest() Manifest {
 	return m
 }
 
+func (b *Bundle) isClosed() bool {
+	return b == nil || b.archive == nil || b.closed.Load()
+}
+
 // Open implements fs.FS without extracting files.
 func (b *Bundle) Open(name string) (fs.File, error) {
-	if b.archive == nil {
-		return nil, fs.ErrClosed
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	if b.isClosed() {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrClosed}
 	}
 	return b.archive.Open(name)
 }
 
 // Close releases the underlying archive.
 func (b *Bundle) Close() error {
-	if b.archive == nil {
+	if b.file == nil || b.closed.Swap(true) {
 		return nil
 	}
-	err := b.archive.Close()
-	b.archive = nil
-	return err
+	return b.file.Close()
 }
 
 // OpenBundle checks all entry paths, sizes and digests before exposing bytes.
@@ -193,25 +253,37 @@ func OpenBundle(path string) (result *Bundle, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > MaxBytes+262144 {
-		return nil, errors.New("invalid archive size or type")
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("expected regular archive")
 	}
-	z, err := zip.OpenReader(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	b := &Bundle{archive: z}
+	b := &Bundle{file: file}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, b.Close())
 		}
 	}()
+	info, err = file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > MaxBytes+262144 {
+		return nil, errors.New("invalid archive size or type")
+	}
+	z, err := zip.NewReader(file, info.Size())
+	if err != nil {
+		return nil, err
+	}
+	b.archive = z
 	if len(z.File) > MaxFiles+1 {
 		return nil, errors.New("too many entries")
 	}
 	entries := map[string]*zip.File{}
 	for _, f := range z.File {
-		if f.Method != zip.Store || f.Flags&1 != 0 || !f.Mode().IsRegular() || entries[f.Name] != nil || f.CompressedSize64 != f.UncompressedSize64 {
+		if !fs.ValidPath(f.Name) || f.Method != zip.Store || f.Flags&1 != 0 || !f.Mode().IsRegular() || entries[f.Name] != nil || f.CompressedSize64 != f.UncompressedSize64 {
 			return nil, errors.New("invalid ZIP entry")
 		}
 		entries[f.Name] = f

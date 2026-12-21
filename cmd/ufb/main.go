@@ -9,12 +9,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"mime"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
-	"runtime"
+	"slices"
 	"time"
 
 	ufb "github.com/brandonbloom/universal-feedback"
@@ -22,21 +20,24 @@ import (
 	"github.com/google/uuid"
 )
 
-const usage = `ufb pack [-message TEXT|-] [-app NAME] [-system] [-yaml] OUTPUT.ufb [FILE ...]
-ufb collect
+const usage = `ufb pack [-message TEXT|-] [-app NAME] [-system] [-cpu] [-runtime] [-yaml]
+         [-reviewed-dumps] [-go-goroutines FILE] [-go-core FILE] OUTPUT.ufb [FILE ...]
+ufb collect [-system] [-cpu] [-runtime]  (preview only, defaults to -system)
 ufb inspect|verify|list|screen FILE.ufb
 ufb cat FILE.ufb PATH
 ufb layers [-cat PATH] BASE.ufb ADDENDUM.ufb ...
 ufb scrub -pattern REGEXP INPUT.ufb OUTPUT.ufb
-ufb send FILE.ufb
+ufb send [-reviewed-dumps] FILE.ufb
 ufb history
 ufb read ID
 ufb note ID MESSAGE
 ufb serve [-port 8787] [-db inbox.db] [-site dist]
+Review offline with inspect and screen before sending. Core memory is unchecked.
+Go dumps require -reviewed-dumps for both pack and send. Use pack -h for details.
 Set UFB_URL for delivery (default http://127.0.0.1:8787).`
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -47,8 +48,6 @@ func output(v any) error {
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
 }
-
-func system() map[string]string { return map[string]string{"os": runtime.GOOS, "arch": runtime.GOARCH} }
 
 func run(args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
@@ -61,13 +60,25 @@ func run(args []string) error {
 	if c.Origin == "" {
 		c.Origin = "http://127.0.0.1:8787"
 	}
+	var reviewed bool
 	switch op {
 	case "pack":
 		return pack(args)
 	case "layers":
 		return layers(args)
 	case "collect":
-		return output(system())
+		return collect(args)
+	case "send":
+		flags := flag.NewFlagSet("send", flag.ContinueOnError)
+		consent := reviewedDumps(flags)
+		if err := flags.Parse(args); err != nil {
+			return err
+		}
+		if flags.NArg() != 1 {
+			return errors.New(usage)
+		}
+		reviewed = *consent
+		args = flags.Args()
 	case "serve":
 		return serve(args)
 	case "scrub":
@@ -124,18 +135,15 @@ func run(args []string) error {
 		_, err = io.Copy(os.Stdout, f)
 		return err
 	case "screen":
-		var review ufb.Screening
-		data, _ := json.Marshal(m)
-		review.ScanText(data)
-		for _, a := range m.Artifacts {
-			data, err := fs.ReadFile(b, a.Path())
-			if err != nil {
-				return err
-			}
-			review.ScanFile(a, data)
+		review, err := screen(b)
+		if err != nil {
+			return err
 		}
 		return output(review)
 	case "send":
+		if !reviewed && slices.ContainsFunc(m.Artifacts, isDump) {
+			return errors.New("review Go dumps and destination before sending, then pass -reviewed-dumps")
+		}
 		r, err := c.Submit(ctx, m)
 		if err != nil {
 			return err
@@ -151,15 +159,34 @@ func run(args []string) error {
 
 func pack(args []string) error {
 	flags := flag.NewFlagSet("pack", flag.ContinueOnError)
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "ufb pack [flags] OUTPUT.ufb [FILE ...]\nPut flags before the output. Use -go-goroutines for UTF-8 stacks and -go-core for opaque memory dumps.\nOnly selected fields and files are included. No upload.")
+		flags.PrintDefaults()
+	}
 	msg := flags.String("message", "", "report text or - for stdin")
 	app := flags.String("app", "", "application label")
-	collect := flags.Bool("system", false, "attach OS and architecture")
+	var selection diagnostics
+	selection.register(flags)
+	reviewed := reviewedDumps(flags)
+	var files []attachment
+	for _, profile := range []string{goroutines, core} {
+		flags.Func(profile, "attach a reviewed local `file` (repeatable, requires -reviewed-dumps)", func(path string) error {
+			files = append(files, attachment{Path: path, Profile: profile})
+			return nil
+		})
+	}
 	yaml := flags.Bool("yaml", false, "experimental YAML archive")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() < 1 {
 		return errors.New(usage)
+	}
+	if len(files) > 0 && !*reviewed {
+		return errors.New("review selected Go dumps before packing, then pass -reviewed-dumps")
+	}
+	for _, path := range flags.Args()[1:] {
+		files = append(files, attachment{Path: path, Profile: "file"})
 	}
 	if *msg == "-" {
 		raw, err := io.ReadAll(io.LimitReader(os.Stdin, ufb.MaxManifest+1))
@@ -171,31 +198,24 @@ func pack(args []string) error {
 	d := ufb.NewDraft(*msg)
 	d.Manifest.App = *app
 	remaining := int64(ufb.MaxBytes)
-	if *collect {
-		data, _ := json.Marshal(system())
+	if fields := selection.snapshot(); len(fields) > 0 {
+		data, err := json.Marshal(fields)
+		if err != nil {
+			return err
+		}
 		if err := d.Attach("system.json", "application/json", "system", data); err != nil {
 			return err
 		}
 		remaining -= int64(len(data))
 	}
-	for _, path := range flags.Args()[1:] {
-		f, err := os.Open(path)
-		if err != nil {
+	if len(files)+len(d.Manifest.Artifacts) > ufb.MaxFiles {
+		return fmt.Errorf("maximum %d attachments including diagnostics", ufb.MaxFiles)
+	}
+	for _, file := range files {
+		if err := file.attach(d, remaining); err != nil {
 			return err
 		}
-		data, err := io.ReadAll(io.LimitReader(f, remaining+1))
-		f.Close()
-		if err != nil {
-			return err
-		}
-		kind, _, _ := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(path)))
-		if kind == "" {
-			kind = "application/octet-stream"
-		}
-		if err = d.Attach(filepath.Base(path), kind, "file", data); err != nil {
-			return err
-		}
-		remaining -= int64(len(data))
+		remaining -= d.Manifest.Artifacts[len(d.Manifest.Artifacts)-1].Size
 	}
 	return save(flags.Arg(0), d, *yaml)
 }
@@ -240,7 +260,7 @@ func scrub(args []string) error {
 		if err != nil {
 			return err
 		}
-		if !ufb.CanScan(a, data) {
+		if a.Profile == core || !ufb.CanScan(a, data) {
 			return errors.New("cannot scrub binary or unsupported attachment")
 		}
 		// Treat redacted structured text as plain text to avoid claiming schema validity.
@@ -317,4 +337,38 @@ func layers(args []string) error {
 		}
 		return err
 	})
+}
+
+type privacyReview struct {
+	ufb.Screening
+	UncheckedPaths []string `json:"uncheckedPaths,omitempty"`
+	Dumps          []string `json:"goDumpPaths,omitempty"`
+}
+
+func screen(b *ufb.Bundle) (privacyReview, error) {
+	var review privacyReview
+	m := b.Manifest()
+	data, err := json.Marshal(m)
+	if err != nil {
+		return review, err
+	}
+	review.ScanText(data)
+	for _, a := range m.Artifacts {
+		if isDump(a) {
+			review.Dumps = append(review.Dumps, a.Path())
+		}
+		if a.Profile != core {
+			data, err := fs.ReadFile(b, a.Path())
+			if err != nil {
+				return review, err
+			}
+			if ufb.CanScan(a, data) {
+				review.ScanText(data)
+				continue
+			}
+		}
+		review.UncheckedPaths = append(review.UncheckedPaths, a.Path())
+	}
+	review.Unchecked = len(review.UncheckedPaths)
+	return review, nil
 }

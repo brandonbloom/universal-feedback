@@ -3,9 +3,13 @@ package ufb
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -98,24 +102,25 @@ func TestScreening(t *testing.T) {
 	}
 }
 
-func TestLayers(t *testing.T) {
-	open := func(d *Draft, yaml bool) *Bundle {
-		t.Helper()
-		f, err := os.CreateTemp(t.TempDir(), "layer")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err = d.WriteToZIP(f, yaml); err != nil {
-			t.Fatal(err)
-		}
-		f.Close()
-		b, err := OpenBundle(f.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { b.Close() })
-		return b
+func openTestBundle(t *testing.T, d *Draft, yaml bool) *Bundle {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "layer")
+	if err != nil {
+		t.Fatal(err)
 	}
+	if err = d.WriteToZIP(f, yaml); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	b, err := OpenBundle(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { b.Close() })
+	return b
+}
+
+func TestLayers(t *testing.T) {
 	first := NewDraft("base")
 	second := NewDraft("addendum")
 	for _, d := range []*Draft{first, second} {
@@ -123,8 +128,8 @@ func TestLayers(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	a := open(first, false)
-	b := open(second, true)
+	a := openTestBundle(t, first, false)
+	b := openTestBundle(t, second, true)
 	view, err := Layers(a, b)
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +154,104 @@ func TestLayers(t *testing.T) {
 	}
 	second.Manifest.Artifacts = first.Manifest.Artifacts
 	second.Parts = first.Parts
-	if _, err := Layers(a, open(second, false)); err == nil {
+	if _, err := Layers(a, openTestBundle(t, second, false)); err == nil {
 		t.Fatal("shadowed evidence")
+	}
+}
+
+func TestClosedViews(t *testing.T) {
+	b := openTestBundle(t, NewDraft("base"), false)
+	other := openTestBundle(t, NewDraft("note"), true)
+	sources := []*Bundle{b, other}
+	view, err := Layers(sources...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources[0] = other
+	for _, v := range []fs.FS{b, view} {
+		for _, path := range []string{"", "/manifest.json", "../manifest.json", "artifacts//foo", "./manifest.json"} {
+			if _, err := v.Open(path); !errors.Is(err, fs.ErrInvalid) {
+				t.Errorf("%q: %v", path, err)
+			}
+		}
+	}
+	for range 2 {
+		if err := b.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, v := range []fs.FS{b, view} {
+		if _, err := fs.ReadDir(v, "."); !errors.Is(err, fs.ErrClosed) {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Layers(b); !errors.Is(err, fs.ErrClosed) {
+		t.Fatal(err)
+	}
+	if _, err := b.Review(); !errors.Is(err, fs.ErrClosed) {
+		t.Fatal(err)
+	}
+}
+
+func TestYAMLValues(t *testing.T) {
+	for _, value := range []string{"2026-12-21", "001", "true", "yes", "null", "a\nb\n", "a\u0085b", "<<", "!tag", "a\u2028b"} {
+		m := NewDraft(value).Manifest
+		raw, err := EncodeManifest(m, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := parseYAML(raw)
+		if err != nil || got.Message != value {
+			t.Errorf("%q became %q (%v)", value, got.Message, err)
+		}
+	}
+	d := NewDraft("example")
+	if err := d.Attach("a", "text/plain", "file", []byte("12345678")); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := EncodeManifest(d.Manifest, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"010", "0x8", "8_0", "+8", "!!int 8", "8.0"} {
+		if _, err := parseYAML(bytes.Replace(raw, []byte("size: 8"), []byte("size: "+bad), 1)); err == nil {
+			t.Error(bad)
+		}
+	}
+	for _, suffix := range []string{"app: ~", "app:", "app: &a test", "app: !custom test", "app: 2026-12-21", "app: true", "app: [test]", strings.Repeat("#", MaxManifest)} {
+		if _, err := parseYAML(append(raw, []byte(suffix)...)); err == nil {
+			t.Error("accepted ambiguous YAML")
+		}
+	}
+}
+
+func TestLocalReview(t *testing.T) {
+	d := NewDraft("contact demo@example.test")
+	if err := d.Attach("private.txt", "text/plain", "file", []byte("token=synthetic")); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Attach("image.png", "image/png", "file", []byte("binary")); err != nil {
+		t.Fatal(err)
+	}
+	checks, err := d.Review()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checks) != 3 || strings.Join(checks[0].Flags, ",") != "email" || strings.Join(checks[1].Flags, ",") != "credential" || checks[2].Index != 2 || checks[2].Status != "unchecked" {
+		t.Fatal(checks)
+	}
+	encoded, _ := json.Marshal(checks)
+	for _, s := range []string{"private", "example", "synthetic"} {
+		if bytes.Contains(encoded, []byte(s)) {
+			t.Fatal("leaked input")
+		}
+	}
+	b := openTestBundle(t, d, true)
+	if got, err := b.Review(); err != nil || !reflect.DeepEqual(got, checks) {
+		t.Fatal(got, err)
+	}
+	d.Parts[d.Manifest.Artifacts[0].ID][0] = 'X'
+	if got, err := d.Review(); err == nil || got != nil {
+		t.Fatal("accepted changed bytes")
 	}
 }

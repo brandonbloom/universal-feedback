@@ -19,7 +19,7 @@ func Layers(bundles ...*Bundle) (fs.FS, error) {
 	index := &zip.Reader{}
 	seen := map[string]bool{}
 	for i, b := range bundles {
-		if b == nil || b.archive == nil {
+		if b.isClosed() {
 			return nil, fs.ErrClosed
 		}
 		id := b.manifest.ID.String()
@@ -41,5 +41,25 @@ func Layers(bundles ...*Bundle) (fs.FS, error) {
 			index.File = append(index.File, &entry)
 		}
 	}
-	return index, nil
+	return &layerView{
+		sources: append([]*Bundle(nil), bundles...),
+		index:   index,
+	}, nil
+}
+
+type layerView struct {
+	sources []*Bundle
+	index   *zip.Reader
+}
+
+func (v *layerView) Open(name string) (fs.File, error) {
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	for _, b := range v.sources {
+		if b.isClosed() {
+			return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrClosed}
+		}
+	}
+	return v.index.Open(name)
 }

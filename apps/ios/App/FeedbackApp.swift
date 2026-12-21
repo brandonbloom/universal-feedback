@@ -1,0 +1,244 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+import UFB
+
+@main struct FeedbackApp: App {
+    @State private var library = Library()
+    @State private var selected: Report?
+    @State private var deleting: Entry?
+    @State private var error: String?
+
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack {
+                List(library.entries) { entry in
+                    Button {
+                        do { selected = try library.load(entry.id) }
+                        catch { self.error = error.localizedDescription }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(entry.title).lineLimit(2).foregroundStyle(.primary)
+                            HStack {
+                                Text(entry.status)
+                                Spacer()
+                                Text(entry.modified, style: .date).foregroundStyle(.secondary)
+                            }.font(.caption)
+                        }
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { deleting = entry }
+                    }
+                }
+                .overlay {
+                    if library.entries.isEmpty {
+                        ContentUnavailableView("No feedback yet", systemImage: "tray",
+                            description: Text("Write a note or pick a file. Drafts stay on this device."))
+                    }
+                }
+                .navigationTitle("Feedback")
+                .safeAreaInset(edge: .bottom) {
+                    Button { selected = Report() } label: {
+                        Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
+                    }.buttonStyle(.borderedProminent).controlSize(.large).padding()
+                }
+                .task {
+                    do { try library.reload() }
+                    catch { self.error = error.localizedDescription }
+                }
+                .sheet(item: $selected) { report in
+                    Editor(report: report, library: library)
+                }
+                .confirmationDialog("Delete only the local copy?", isPresented: .presenting($deleting),
+                                    titleVisibility: .visible, presenting: deleting) { entry in
+                    Button("Delete", role: .destructive) {
+                        do { try library.delete(entry.id) }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
+                .failure($error)
+            }
+        }
+    }
+}
+
+extension Binding where Value == Bool {
+    static func presenting<T>(_ value: Binding<T?>) -> Self {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+}
+
+extension View {
+    func failure(_ message: Binding<String?>) -> some View {
+        alert("Feedback", isPresented: .presenting(message)) {
+            Button("OK") {}
+        } message: { Text(message.wrappedValue ?? "") }
+    }
+}
+
+struct Editor: View {
+    @State var report: Report
+    let library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var picker = false
+    @State private var photo: PhotosPickerItem?
+    @State private var reviewing = false
+    @State private var busy = false
+    @State private var status = ""
+    @State private var error: String?
+
+    private var locked: Bool { report.frozen != nil }
+    private var reading: Bool { reviewing || locked }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Message") {
+                    if reading {
+                        Text((try? report.declaration().message) ?? "Files only").textSelection(.enabled)
+                    } else {
+                        TextField("What happened?", text: $report.message, axis: .vertical)
+                            .lineLimit(4...12)
+                    }
+                }
+                Section {
+                    ForEach(report.files) { file in
+                        VStack(alignment: .leading) {
+                            if file.info.mediaType.hasPrefix("image/"), let image = UIImage(data: file.bytes) {
+                                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
+                            }
+                            Text(file.info.name)
+                            Text("\(file.info.mediaType) · \(file.info.size) bytes").font(.caption)
+                            if reading {
+                                Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
+                            } else {
+                                Button("Remove", role: .destructive) {
+                                    report.files.removeAll { $0.id == file.id }
+                                }.buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                    if !reading {
+                        PhotosPicker(selection: $photo, matching: .images) {
+                            Label("Choose photo", systemImage: "photo")
+                        }
+                        Button("Choose file", systemImage: "paperclip") { picker = true }
+                    }
+                } header: { Text("Attachments (\(report.files.count))") }
+                footer: {
+                    Text("Files include names and embedded metadata, possibly location. Check for private details. No automatic redaction.")
+                }
+                Section("Receiver") {
+                    if reading {
+                        Text((try? report.origin().absoluteString) ?? report.destination).textSelection(.enabled)
+                    } else {
+                        TextField("https://receiver.example", text: $report.destination)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    }
+                }
+                if let receipt = report.receipt {
+                    Section("Receipt") {
+                        Text(receipt.id.uuidString).textSelection(.enabled)
+                        Text(receipt.received)
+                        Text(report.delivered ? "Sent" : "Accepted · files pending")
+                    }
+                }
+                if busy {
+                    ProgressView { Text(status) }
+                } else if !reading {
+                    Button("Review before sending") {
+                        perform {
+                            _ = try report.origin()
+                            _ = try report.declaration()
+                            try library.save(report)
+                            reviewing = true
+                        }
+                    }
+                } else if !report.delivered {
+                    Section {
+                        Button(locked ? "Retry delivery" : "Send feedback") { Task { await send() } }
+                    } footer: {
+                        Text("Only the message, selected files and their declarations, report ID and protocol version go to this receiver. Sending locks this copy for retries.")
+                    }
+                }
+                if locked && !busy {
+                    Button("Copy to new draft", systemImage: "doc.on.doc") {
+                        perform {
+                            let draft = Report(message: report.message, files: report.files.map {
+                                let info = Artifact(name: $0.info.name, mediaType: $0.info.mediaType, data: $0.bytes)
+                                return Attachment(info: info, bytes: $0.bytes)
+                            })
+                            try library.save(draft)
+                            reviewing = false
+                            report = draft
+                        }
+                    }
+                }
+            }
+            .disabled(busy)
+            .navigationTitle(report.delivered ? "Sent" : reading ? "Review" : "Draft")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(locked ? "Done" : reviewing ? "Edit" : "Cancel") {
+                        if reviewing && !locked { reviewing = false } else { dismiss() }
+                    }.disabled(busy)
+                }
+                if !reading {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save draft") { perform { try library.save(report); dismiss() } }.disabled(busy)
+                    }
+                }
+            }
+            .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
+                perform {
+                    let url = try result.get()
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    let handle = try FileHandle(forReadingFrom: url)
+                    defer { try? handle.close() }
+                    let data = try handle.read(upToCount: report.remaining + 1) ?? Data()
+                    let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
+                    try report.attach(data, name: url.lastPathComponent, type: type ?? "application/octet-stream")
+                }
+            }
+            .onChange(of: photo) { _, item in
+                guard let item else { return }
+                busy = true
+                status = "Loading photo"
+                Task {
+                    defer { busy = false; photo = nil }
+                    do {
+                        guard let data = try await item.loadTransferable(type: Data.self),
+                              let source = CGImageSourceCreateWithData(data as CFData, nil),
+                              let identifier = CGImageSourceGetType(source),
+                              let type = UTType(identifier as String) else { throw Issue.file }
+                        try report.attach(data, name: "Photo.\(type.preferredFilenameExtension ?? "img")",
+                                          type: type.preferredMIMEType ?? "application/octet-stream")
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+            .failure($error)
+        }.interactiveDismissDisabled(!locked || busy)
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        do { try action() } catch { self.error = error.localizedDescription }
+    }
+
+    private func send() async {
+        busy = true
+        status = "Contacting receiver"
+        defer { busy = false }
+        do {
+            try await report.send { update in
+                try library.save(update)
+                report = update
+            } progress: { name, bytes in
+                Task { @MainActor in status = "\(name) · \(bytes) bytes acknowledged" }
+            }
+        } catch FeedbackError.response(let code) {
+            error = "Receiver returned HTTP \(code). Your local copy is saved."
+        } catch { self.error = error.localizedDescription }
+    }
+}
