@@ -21,6 +21,7 @@ targets:
     platform: iOS
     sources:
       - App
+      - ../macos/Sources/Feedback/ComposeFeedbackIntent.swift
       - ../macos/Sources/Feedback/FeedbackTitle.swift
       - ../macos/Sources/Feedback/MissingAttachment.swift
     settings:

@@ -3,10 +3,34 @@ import PhotosUI
 import UniformTypeIdentifiers
 import UFB
 
+@MainActor @Observable final class FeedbackPresentation {
+    static let shared = FeedbackPresentation()
+    let library: Library
+    var selected: Report?
+    var deleting: Entry?
+    var error: String?
+
+    init(library: Library) { self.library = library }
+    convenience init() { self.init(library: Library()) }
+
+    func compose(_ message: String, useHousehold: Bool) throws {
+        guard selected == nil, deleting == nil, error == nil else { throw DraftIntentError.unavailable }
+        var draft = Report.newDraft(useHousehold: useHousehold)
+        if !message.isEmpty {
+            // The editor treats its initial value as a saved checkpoint.
+            draft.message = message
+            try library.reload()
+            try library.save(draft)
+        }
+        selected = draft
+    }
+}
+
 @main struct FeedbackApp: App {
     @AppStorage("householdDestination") private var useHousehold = false
     @State private var session = HouseholdSession()
-    @State private var library = Library()
+    @State private var presentation = FeedbackPresentation.shared
+    private var library: Library { presentation.library }
     @State private var search = ""
     private var matches: [Entry] {
         library.entries.filter {
@@ -14,17 +38,14 @@ import UFB
                 $0.status.localizedCaseInsensitiveContains(search)
         }
     }
-    @State private var selected: Report?
-    @State private var deleting: Entry?
-    @State private var error: String?
-
     var body: some Scene {
-        WindowGroup {
+        @Bindable var presentation = presentation
+        return WindowGroup {
             NavigationStack {
                 List(matches) { entry in
                     Button {
-                        do { selected = try library.load(entry.id) }
-                        catch { self.error = error.localizedDescription }
+                        do { presentation.selected = try library.load(entry.id) }
+                        catch { presentation.error = error.localizedDescription }
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(entry.title).lineLimit(2).foregroundStyle(.primary)
@@ -39,7 +60,7 @@ import UFB
                         }
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { deleting = entry }
+                        Button("Delete", role: .destructive) { presentation.deleting = entry }
                     }
                 }
                 .searchable(text: $search, prompt: "Title or status")
@@ -60,25 +81,25 @@ import UFB
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
-                    Button { selected = Report.newDraft(useHousehold: useHousehold) } label: {
+                    Button { presentation.selected = Report.newDraft(useHousehold: useHousehold) } label: {
                         Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).controlSize(.large).padding()
                 }
                 .task {
                     do { try library.reload() }
-                    catch { self.error = error.localizedDescription }
+                    catch { presentation.error = error.localizedDescription }
                 }
-                .sheet(item: $selected) { report in
+                .sheet(item: $presentation.selected) { report in
                     Editor(report: report, library: library, session: session)
                 }
-                .confirmationDialog("Delete only the local copy?", isPresented: .presenting($deleting),
-                                    titleVisibility: .visible, presenting: deleting) { entry in
+                .confirmationDialog("Delete only the local copy?", isPresented: .presenting($presentation.deleting),
+                                    titleVisibility: .visible, presenting: presentation.deleting) { entry in
                     Button("Delete", role: .destructive) {
                         do { try library.delete(entry.id) }
-                        catch { self.error = error.localizedDescription }
+                        catch { presentation.error = error.localizedDescription }
                     }
                 }
-                .failure($error)
+                .failure($presentation.error)
             }
         }
     }

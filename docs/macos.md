@@ -6,6 +6,10 @@
 
 The app appears in the Dock and Command-Tab switcher while the composer or feedback library is open. Close both windows to return to menu bar mode. Switching back to the app never starts a capture.
 
+## Siri and Shortcuts
+
+Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. Leave **Message** blank or pass the result of **Dictate Text**. Include or exclude any pending screenshot first. The app saves the active draft before opening a new one. This shortcut skips automatic screenshot and app suggestions. Review the draft and choose **Send** to deliver.
+
 ## Compose feedback
 
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
@@ -62,7 +66,7 @@ Under **Drafts**, choose a draft to continue working on it. Switching saves your
 
 **Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, title, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
-Under **Sent feedback**, select a report to read its title, message, date and attachment names. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
+Under **Sent feedback**, select a report to read its title, message, date and attachment names. Select the **Report ID** to copy it, even when the receiver is offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the title, message and attachment filename">
 

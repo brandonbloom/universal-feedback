@@ -18,6 +18,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("README.md"), set())
         self.assertEqual(affected("apps/macos/Sources/Feedback/FeedbackTitle.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/MissingAttachment.swift"), {"ios", "macos"})
+        self.assertEqual(affected("apps/macos/Sources/Feedback/ComposeFeedbackIntent.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/ios/App/View.swift"), {"ios"})
         self.assertEqual(affected("apps/macos/project.yml"), {"macos"})
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
