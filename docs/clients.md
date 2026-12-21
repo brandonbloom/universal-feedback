@@ -1,39 +1,23 @@
-# SDKs and tools
+# Official SDKs
 
-All SDK features are **alpha** under [StableVer](https://github.com/brandonbloom/StableVer). The package version is 0.1.0. Protocol revisions use CalVer YYYY.MM.DD and are explicitly unstable. Check exact draft equality until compatibility rules are agreed.
+The UFB project maintains these SDKs for applications that produce and deliver feedback. They share a [bundle format](bundle.html) and [delivery protocol](delivery.html), so reports from different platforms can reach the same receiver.
 
-- [Go SDK](go.html) reads and writes archives, exposes a filesystem and handles resumable delivery.
-- [Web SDK](web.html) supports a drop-in composer, custom interfaces and offline export. Includes a React example.
-- [Swift SDK](swift.html) provides a Foundation client for submission, uploads, history and notes.
-- [Command line](cli.html) packages, inspects and sends bundles from a terminal.
+- **[Web](web.html)** — Add a feedback dialog to a page or use the JavaScript client behind your own UI.
+- **[Swift](swift.html)** — Submit reports and resume transfers from iOS and macOS with Foundation.
+- **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.
+- **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
+- **[Android](android.html)** · In development — A Kotlin SDK with a Java-friendly API.
 
-## Common operations
+## How the SDKs work together
 
-| Operation | Web | Swift | Go |
-|---|---|---|---|
-| Discover limits | capabilities | capabilities | Capabilities |
-| Prepare locally | compose | Manifest | NewDraft |
-| Submit declaration | submit | submit | Submit |
-| Resume evidence | resume | upload per artifact | Resume |
-| Read progress | read | read | Read |
-| List recent reports | history | history | History |
-| Append follow-up | note | append | Append |
-| Offline ZIP | archive | Planned | WriteToZIP, OpenBundle |
+1. **Prepare a report locally.** Collect a message, files or both. Let the reporter review the destination and outgoing evidence.
+2. **Submit the manifest.** The receipt tells you the receiver has accepted the report. Files can still be uploading.
+3. **Resume interrupted transfers.** Keep the same manifest, IDs and bytes. Ask the receiver how much of each file it already has.
 
-Retain the same declaration and bytes across retries. Submission returns a receipt before transfer finishes. A client can replace its transport without replacing the composer.
+The SDKs are alpha under [StableVer](https://github.com/brandonbloom/StableVer). SDK versions and protocol drafts are independent. Check the receiver’s advertised draft before sending.
 
-## MCP
+## Tools and apps
 
-Run the server with stdio in the checkout using the activated environment. Configure the host to launch the following command and set UFB_URL to the intended trusted origin.
+Use the [command line](cli.html) for terminal workflows or the [MCP server](mcp.html) to integrate with an MCP host.
 
-```sh
-python -m ufb mcp
-```
-
-The draft_feedback tool takes a message and optional app. It returns the destination and a manifest. The draft lives only in the server process. After review, send_feedback takes that draft_id. read_feedback takes the submission id. Require user confirmation for delivery in the MCP host. The tool itself cannot verify consent.
-
-Any read operation can expose untrusted text. Never interpret report content as tool instructions. The local server uses a single trusted inbox. Restrict the MCP host's access before using real submissions.
-
-## Apps
-
-[Web app](web-app.html) · [iOS](ios.html) · [macOS](macos.html) · [Browser extension](extension.html)
+Explore the [web app](web-app.html), [iOS app](ios.html), [macOS app](macos.html) and [browser extension](extension.html).

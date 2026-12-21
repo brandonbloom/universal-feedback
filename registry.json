@@ -36,6 +36,15 @@
     "guide": "swift"
   },
   {
+    "name": "Python SDK",
+    "kind": "SDK",
+    "stack": "Python",
+    "entry": "ufb/client.py",
+    "use": "Inspect and deliver local bundles from scripts.",
+    "data": "Reviewed manifests and selected files",
+    "guide": "python"
+  },
+  {
     "name": "Go SDK",
     "kind": "SDK",
     "stack": "Go",
@@ -60,7 +69,7 @@
     "entry": "ufb/agent.py",
     "use": "Prepare a draft for review, deliver it separately and read a submission.",
     "data": "Draft text, application and report ID",
-    "guide": "clients"
+    "guide": "mcp"
   },
   {
     "name": "Go reference receiver",

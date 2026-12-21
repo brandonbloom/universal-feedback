@@ -40,36 +40,14 @@ The archive is complete. A manifest alone can travel over HTTP first, but a part
 - Optional app, component and source labels are at most 128 characters. A traceId is a 32-character lowercase hex correlation hint. Never use one to grant access.
 - Receivers reject undeclared fields under this draft. Independent implementations should compare decoded UUID values, ignore JSON member ordering and treat missing defaults like their schema values.
 
-## Evidence conventions
+## Collector data
 
-| Profile | Payload |
-|---|---|
-| file | Default. Opaque selected bytes with a media type. |
-| screenshot | A PNG captured with device permission. |
-| page-outline | JSON array of tag and text pairs from explicitly marked elements. |
-| breadcrumbs | JSON array of time and event pairs, oldest first. |
+The root manifest and `artifacts/<uuid>` paths belong to the bundle format. Collectors store their data inside those artifacts. A [collector profile](profiles.html) can specify a JSON schema, a text convention or a binary format. Preserve unknown profiles as opaque bytes. For a concrete example, inspect the [catalog](spec/profiles.json).
 
-Preserve unknown profile names and handle the content as opaque. Logs and traces may be attached as files. An OpenTelemetry profile and multi-device recipe remain open for review.
+## Archive capabilities
+
+Every complete archive supports offline inspection, listing individual artifacts and checking integrity. Readers can open a single payload without extracting its neighbors. The [Go SDK](go.html) also supports a local view over multiple bundles. A layer adds evidence without changing earlier files. Layer order and links between submissions are outside the wire draft.
 
 ## Why ZIP?
 
 A ZIP directory lets a reader jump straight to the manifest or a selected log without walking past a large video. Stored entries also make byte ranges easy to read. Tar works well for sequential streams but needs a scan or a separate index for random access. UFB already transfers large files independently over HTTP. Keep ZIP for offline use. The [Go SDK](go.html) exposes the same paths as a read-only filesystem.
-
-## Proposal for collector profiles
-
-Reserve the archive root for protocol files and `artifacts/<uuid>` for payloads. Give each collector one or more artifact IDs. A collector keeps its own structure inside those files. This avoids plugin-specific root keys, path collisions and a different archive layout for every framework.
-
-| Example profile | Payload | How to interpret it |
-|---|---|---|
-| page-outline | JSON array | [Page outline schema](spec/page-outline.schema.json) describing the Web SDK output |
-| example.org/react/tree/v1 | JSON document | Proposed component hierarchy with local node IDs and parent references. Exclude props by default. |
-| example.org/go/goroutines/v1 | UTF-8 text | Proposed goroutine dump. Preserve the original text for a version-aware viewer. |
-| example.org/go/core/v1 | Binary file | Proposed native core dump. Require explicit review because process memory may contain secrets. |
-
-Use a publisher-controlled name and major version for new profiles. A registry entry would associate that name with its media type, schema or binary format, privacy guidance and compatible readers. Use bundled or locally trusted schemas for validation. Opening a report must never fetch code or schemas from a payload-supplied URL.
-
-### Capabilities and fallback
-
-Distinguish storing bytes from validating, scrubbing and displaying a profile. A receiver could accept a Go dump for restricted storage without offering a viewer. Advertise those capabilities separately per profile. Preserve unknown optional profiles as opaque bytes under the same access restrictions. If a required processing step is unavailable, stop before sending and offer another destination or local export. Never silently omit an attachment.
-
-Keep JSON Schema for the decoded manifest regardless of its archive encoding. Validate structured attachments separately against their profile schemas. Profile negotiation and required capabilities are proposals. The draft accepts a profile string and does not implement negotiation.

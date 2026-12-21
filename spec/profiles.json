@@ -1,0 +1,70 @@
+{
+  "ufb": "2026.12.20",
+  "profiles": [
+    {
+      "id": "file",
+      "title": "Selected file",
+      "mediaType": "*/*",
+      "format": "Opaque bytes in the declared media type.",
+      "privacy": "Review the contents, filename and embedded metadata."
+    },
+    {
+      "id": "screenshot",
+      "title": "Screenshot",
+      "mediaType": "image/png",
+      "format": "One PNG image of a selected surface.",
+      "privacy": "Inspect all visible pixels. Flatten masks before sharing."
+    },
+    {
+      "id": "page-outline",
+      "title": "Web page outline",
+      "mediaType": "application/json",
+      "schema": "page-outline.schema.json",
+      "example": [{"tag": "h1", "text": "Little List"}],
+      "format": "Explicitly shared leaf elements in document order.",
+      "privacy": "Exclude form fields, private subtrees and account-specific text."
+    },
+    {
+      "id": "breadcrumbs",
+      "title": "Activity log",
+      "mediaType": "application/json",
+      "schema": "breadcrumbs.schema.json",
+      "example": [{"time": "2026-12-20T20:00:00.000Z", "event": "Toggle task"}],
+      "format": "Timestamped event labels, oldest first.",
+      "privacy": "Use fixed event names. Omit user input, request bodies and raw URLs."
+    },
+    {
+      "id": "system",
+      "title": "System summary",
+      "mediaType": "application/json",
+      "schema": "system.schema.json",
+      "example": {"os": "linux", "arch": "amd64"},
+      "format": "Operating system and processor architecture.",
+      "privacy": "Omit account names, environment variables and hostnames."
+    },
+    {
+      "id": "go-goroutines",
+      "title": "Go goroutine dump",
+      "mediaType": "text/plain",
+      "format": "UTF-8 stack dump with original line breaks.",
+      "privacy": "Review source paths, arguments, identifiers and runtime data."
+    },
+    {
+      "id": "go-core",
+      "title": "Go core dump",
+      "mediaType": "application/octet-stream",
+      "format": "Opaque process dump in the platform's native format.",
+      "privacy": "May contain private process memory. Require explicit selection and a trusted destination."
+    },
+    {
+      "id": "example.org/react/tree/v1",
+      "title": "React component tree example",
+      "experimental": true,
+      "mediaType": "application/json",
+      "schema": "react-tree.schema.json",
+      "example": [{"name": "Reader", "parent": null}, {"name": "Toolbar", "parent": 0}],
+      "format": "Component names in preorder. Parent is the zero-based index of an earlier node or null for a root.",
+      "privacy": "Names only. Omit props, state, rendered text and keys."
+    }
+  ]
+}

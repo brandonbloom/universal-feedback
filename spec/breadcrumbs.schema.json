@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Activity log",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["time", "event"],
+    "properties": {
+      "time": {"type": "string", "format": "date-time"},
+      "event": {"type": "string", "maxLength": 96}
+    }
+  }
+}

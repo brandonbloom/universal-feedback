@@ -1,11 +1,23 @@
 """Generate local SDK references using the installed language toolchains."""
 
+import pydoc
 from html import escape
 from pathlib import Path
 from subprocess import check_output, run
 
 out = Path("dist/api")
 out.mkdir(exist_ok=True, parents=True)
+python_docs = "\n".join(
+    pydoc.render_doc(module, renderer=pydoc.plaintext).split("\nFILE\n")[0]
+    for module in ("ufb.archive", "ufb.client")
+)
+(out / "python.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>UFB · Python API</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/style.css"></head>
+<body><main class="wrap copy"><a href="/python.html">← Python SDK</a>
+<h1>Python API</h1><pre>{escape(python_docs)}</pre></main></body></html>""")
+
 for package, name in [(".", "go"), ("./receiver", "receiver")]:
     package_name = "ufb" if name == "go" else "receiver"
     docs = check_output(["go", "doc", "-all", package], text=True)

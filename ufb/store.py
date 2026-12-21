@@ -138,13 +138,21 @@ class SQLiteStore:
         with self.db() as db:
             report = self._view(db, key)
             checks = machine_view(report.manifest)["checks"]
-            for i, (artifact, transfer) in enumerate(zip(report.manifest.artifacts, report.transfers), 1):
+            for i, (artifact, transfer) in enumerate(
+                zip(report.manifest.artifacts, report.transfers), 1
+            ):
                 if transfer.complete:
                     data = b"".join(self._chunks(db, key, str(artifact.id)))
                     checks[i] = check_file(i, artifact, data)
             for i, note in enumerate(report.notes, 1):
-                checks.append(PrivacyCheck(location="note", index=i, status="screened",
-                                           flags=findings(note.message)))
+                checks.append(
+                    PrivacyCheck(
+                        location="note",
+                        index=i,
+                        status="screened",
+                        flags=findings(note.message),
+                    )
+                )
             return [PrivacyCheck.model_validate(check) for check in checks]
 
     def append(self, key, note):

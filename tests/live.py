@@ -56,7 +56,7 @@ def web(base, tmp):
         for width in (1320, 390):
             page.set_viewport_size({"width": width, "height": 900})
             for doc in Path("dist").glob("*.html"):
-                page.goto(base + "/" + doc.name, wait_until="domcontentloaded")
+                page.goto(base + "/" + doc.name, wait_until="load")
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= innerWidth"
                 ), (doc, width)
@@ -64,7 +64,10 @@ def web(base, tmp):
             page.set_viewport_size({"width": width, "height": 760})
             page.goto(base + "/macos.html")
             toggle = page.get_by_role("button", name="Docs", exact=True)
-            assert page.locator(".brand").bounding_box()["y"] < toggle.bounding_box()["y"] + 10
+            assert (
+                page.locator(".brand").bounding_box()["y"]
+                < toggle.bounding_box()["y"] + 10
+            )
             assert page.locator("header").bounding_box()["height"] < 80
             toggle.press("Enter")
             menu = page.locator("#docs-menu")
@@ -106,13 +109,20 @@ def web(base, tmp):
             "performance.getEntriesByType('resource').some(r=>r.name.endsWith('composer.js'))"
         )
         page.get_by_text("Send feedback", exact=True).click()
-        page.get_by_label("Message", exact=True).fill("Browser note")
+        page.get_by_label("Message", exact=True).fill("Browser note sam sample")
         page.locator("summary").click()
         page.get_by_text("+ Activity log").click()
         page.get_by_text("+ Page outline").click()
         page.locator("input[type=file]").set_input_files(
-            {"name": "big.txt", "mimeType": "text/plain", "buffer": b"x" * 1100000}
+            {
+                "name": "big.txt",
+                "mimeType": "text/plain",
+                "buffer": b"sam sample token=synthetic\n" + b"x" * 1100000,
+            }
         )
+        page.get_by_label("Identifier to remove").fill("sam")
+        page.get_by_role("button", name="Scrub locally").click()
+        page.get_by_text("2 matches replaced locally", exact=False).wait_for()
         if os.getenv("UFB_SCREENSHOTS"):
             page.screenshot(path="/tmp/ufb-composer.png")
         with page.expect_download() as event:
@@ -123,6 +133,14 @@ def web(base, tmp):
         subprocess.run(["bin/ufb", "verify", path], check=True)
         assert len(parts) == 3 and all(
             b"private sample" not in part for part in parts.values()
+        )
+        assert m.message == "Browser note [removed] sample"
+        assert m.app is None and m.component is None
+        assert any(data.startswith(b"[removed] sample") for data in parts.values())
+        log = next(a for a in m.artifacts if a.profile == "breadcrumbs")
+        jsonschema.validate(
+            json.loads(parts[log.id]),
+            json.loads(Path("spec/breadcrumbs.schema.json").read_text()),
         )
         outline = next(a for a in m.artifacts if a.profile == "page-outline")
         jsonschema.validate(
@@ -150,6 +168,14 @@ def web(base, tmp):
         assert all(
             t["complete"] for r in client.request("history") for t in r["transfers"]
         )
+        card = page.locator("article").first
+        card.get_by_role("button", name="Check privacy").click()
+        card.get_by_text("Attachment 3 · Possible credential").wait_for()
+        assert "synthetic" not in card.inner_text()
+        page.once("dialog", lambda dialog: dialog.accept())
+        card.get_by_role("button", name="Remove entire submission").click()
+        page.get_by_text("Removed from the local inbox.", exact=False).wait_for()
+        assert len(client.request("history")) == 2
         assert not errors, errors
         browser.close()
         print(

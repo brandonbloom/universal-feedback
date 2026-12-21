@@ -59,6 +59,27 @@ def cards():
     return content + '<script src="filter.js"></script>'
 
 
+def profile_reference():
+    catalog = json.loads(Path("spec/profiles.json").read_text())
+    assert catalog["ufb"] == VERSION
+    rows = []
+    for entry in catalog["profiles"]:
+        name = escape(entry["title"])
+        profile = escape(entry["id"])
+        media = escape(entry["mediaType"])
+        rows.append(
+            f"<h3>{name}</h3><p><code>{profile}</code> · <code>{media}</code></p>"
+        )
+        rows.append(f"<p>{escape(entry['format'])} {escape(entry['privacy'])}</p>")
+        if "schema" in entry:
+            schema = escape(entry["schema"])
+            example = escape(json.dumps(entry["example"], indent=2))
+            rows.append(
+                f'<a href="spec/{schema}">JSON Schema →</a><pre>{example}</pre>'
+            )
+    return "".join(rows)
+
+
 for slug, title in dict(index="Overview", demo="Little List", **sections).items():
 
     def links(items, slug=slug):
@@ -77,12 +98,18 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         f'<div class="topic"><strong>{escape(label)}</strong>{links(pages)}</div>'
         for label, pages in groups.items()
     )
-    docs_state = ' aria-current="true"' if slug in sections and slug not in destinations else ""
+    docs_state = (
+        ' aria-current="true"' if slug in sections and slug not in destinations else ""
+    )
     if slug in sections:
+        source = Path(f"docs/{slug}.md")
+        if not source.exists():
+            source = Path("docs/previews") / source.name
         body = markdown.markdown(
-            Path(f"docs/{slug}.md").read_text(), extensions=["tables", "fenced_code"]
+            source.read_text(), extensions=["tables", "fenced_code"]
         )
         references = {
+            "python": [("Python API", "python.html")],
             "web": [("JSDoc", "web/index.html")],
             "swift": [("DocC", "swift/documentation/ufb/index.html")],
             "go": [("Go documentation", "go.html"), ("Receiver API", "receiver.html")],
@@ -93,6 +120,8 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
                 body = body.replace(
                     "</h1>", f'</h1><p><a href="api/{target}">{label} →</a></p>', 1
                 )
+        if slug == "profiles":
+            body += profile_reference()
         if slug == "delivery":
             body += api_reference()
         content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>Unstable · {VERSION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'

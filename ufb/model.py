@@ -92,7 +92,13 @@ class Capabilities(Record):
     ufb: str = VERSION
     chunkBytes: int = CHUNK
     maxBytes: int = LIMIT
-    features: list[str] = ["history", "offset-upload", "notes", "excision", "privacy-review"]
+    features: list[str] = [
+        "history",
+        "offset-upload",
+        "notes",
+        "excision",
+        "privacy-review",
+    ]
 
 
 class PrivacyCheck(Record):

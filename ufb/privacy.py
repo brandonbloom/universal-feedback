@@ -27,7 +27,11 @@ def check_file(index: int, artifact: Artifact, data: bytes | None) -> PrivacyChe
         return check
     check.status = "unchecked"
     media = artifact.mediaType
-    if media.startswith("text/") or media == "application/json" or media.endswith("+json"):
+    if (
+        media.startswith("text/")
+        or media == "application/json"
+        or media.endswith("+json")
+    ):
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
@@ -39,10 +43,17 @@ def check_file(index: int, artifact: Artifact, data: bytes | None) -> PrivacyChe
 
 
 def machine_view(manifest: Manifest, parts=None) -> dict:
-    checks = [PrivacyCheck(location="manifest", status="screened",
-                           flags=findings(manifest.model_dump_json()))]
+    checks = [
+        PrivacyCheck(
+            location="manifest",
+            status="screened",
+            flags=findings(manifest.model_dump_json()),
+        )
+    ]
     for index, artifact in enumerate(manifest.artifacts, 1):
-        checks.append(check_file(index, artifact, parts.get(artifact.id) if parts else None))
+        checks.append(
+            check_file(index, artifact, parts.get(artifact.id) if parts else None)
+        )
     return {
         "hasMessage": bool(manifest.message),
         "artifactCount": len(manifest.artifacts),

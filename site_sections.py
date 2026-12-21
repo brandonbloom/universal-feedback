@@ -9,15 +9,19 @@ groups = {
     },
     "Specification": {
         "bundle": "Bundle format",
+        "profiles": "Collector profiles",
         "delivery": "UFB Protocol",
         "privacy": "Privacy",
     },
     "SDKs & tools": {
-        "clients": "Compare SDKs",
+        "clients": "Official SDKs",
         "web": "Web SDK",
         "go": "Go SDK",
         "swift": "Swift SDK",
+        "python": "Python SDK",
+        "android": "Android SDK",
         "cli": "Command line",
+        "mcp": "MCP server",
     },
     "Apps": {
         "web-app": "Web app",

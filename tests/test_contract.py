@@ -1,6 +1,7 @@
 """Guard the published boundary and examples from accidental drift."""
 
 import json
+import jsonschema
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,18 @@ class Contract(TestCase):
                 Manifest.model_validate_json(path.read_bytes()).ufb, VERSION
             )
         self.assertIn("submit", ROUTES)
+
+    def test_profiles(self):
+        catalog = json.loads(Path("spec/profiles.json").read_text())
+        self.assertEqual(catalog["ufb"], VERSION)
+        entries = catalog["profiles"]
+        self.assertEqual(len(entries), len({row["id"] for row in entries}))
+        for row in entries:
+            if "schema" in row:
+                schema = json.loads(Path("spec", row["schema"]).read_text())
+                jsonschema.validate(
+                    row["example"], schema, format_checker=jsonschema.FormatChecker()
+                )
 
     def test_site(self):
         self.assertTrue(Path("dist/index.html").exists(), "Run python build.py first")

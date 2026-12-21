@@ -31,3 +31,18 @@ This profile currently requires materialized evidence before the first POST. Dec
 <h2 id="api">API reference</h2>
 
 Expand an operation for request parameters, body formats and responses generated from the [OpenAPI document](spec/openapi.json).
+
+## Optional privacy review
+
+A receiver advertising `privacy-review` supports `GET /ufb/submissions/{id}/privacy` with the same access rules as reading a submission. The response is a list of checks for the manifest, attachments in manifest order and notes in append order. Attachment and note indices start at one. The manifest has no index.
+
+```json
+[
+  {"location":"manifest","status":"screened","flags":[]},
+  {"location":"attachment","index":1,"status":"screened","flags":["email"]},
+  {"location":"attachment","index":2,"status":"pending","flags":[]},
+  {"location":"note","index":1,"status":"screened","flags":[]}
+]
+```
+
+A pending transfer has no result. An unchecked file requires manual review. Screened means the receiver ran its rules. An empty set of flags makes no guarantee about the content. Return categories only and never include matching values, names or excerpts. Excision removes the review with the underlying report. See [privacy](privacy.html) for the difference between detection and removal.
