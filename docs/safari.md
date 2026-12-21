@@ -10,7 +10,7 @@ Select a passage before opening the popup to suggest it as plain text where Safa
 
 The screenshot starts selected in memory. Choose **Exclude** to leave it out or **Include** to mask it and allow saving it with the draft. If you leave the default unchanged, **Send checks** requires **Send with screenshot** or **Save with screenshot**. Selected text stays out until you include it.
 
-Opening the popup checks supported HTTPS sites for a destination without sending your draft. Check the displayed recipient and choose **Send**. Review any warnings about sharing evidence. If the page changes or you resume a saved draft, choose **Find destination** again. Retry a failed send without editing to reuse its report ID.
+Opening the popup checks supported HTTPS sites for a destination without sending your draft. Check the recipient address above **Send**. Tap it to view the full URL and delivery method. Organization and destination labels come from the site and are unverified. Review any warnings about sharing evidence. If the page changes or you resume a saved draft, tap the refresh button (**Find destination**) to check again. Retry a failed send without editing to reuse its report ID.
 
 For a local copy, or if Safari blocks delivery, choose **Save bundle**. The popup runs its own checks and any site checks locally. If **Send checks** appears, **Cancel** returns to the draft and **Continue** leaves undecided suggestions out. Check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html).
 
@@ -20,6 +20,6 @@ On a trusted device, use the arrow beside **Send** to **Save Draft** and close t
 
 ## Find recent feedback
 
-If you opted to keep sent and exported notes, choose **Open…** to read a recent entry. Sent notes show the recipient site. Download requests are labeled separately. Choose **Back to draft** to keep editing. **Clear feedback history** removes those entries from this browser. Downloaded files remain on your device.
+To keep a local history, tap the arrow beside **Send** and opt in to saving sent and exported notes. Choose **Open…** to read a recent entry. Sent notes show the recipient site. Download requests are labeled separately. Choose **Back to draft** to keep editing. **Clear feedback history** removes those entries from this browser. Downloaded files remain on your device.
 
 Safari keeps this history separate from the native app. The popup cannot read drafts or credentials saved there. Closing the popup discards your unsaved draft. The downloaded file is unencrypted. See the [browser extension guide](extension.html) for screenshot privacy and local history options.

@@ -8,7 +8,7 @@ function screen(page, scheme, title) {
     const frame = document.createElement("iframe");
     frame.title = title;
     frame.style.cssText = `display:block;border:0;margin:auto;height:100vh;color-scheme:${scheme};width:100%`;
-    if (page.startsWith("popup")) frame.style.maxWidth = "408px";
+    if (page.startsWith("popup")) frame.style.maxWidth = "520px";
     frame.allow = "display-capture 'none'; camera 'none'; microphone 'none'";
     frame.src = "./samples/" + page + "#" + scheme;
     return frame;

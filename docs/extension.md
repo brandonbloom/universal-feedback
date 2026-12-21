@@ -25,17 +25,17 @@ The draft stays until replaced, deleted or cleared by the browser. Choose **Open
 
 ## Open recent feedback
 
-If you want a local record, select **Keep the last 10 sent and exported notes, titles and recipient sites on this device** before sending or saving. Choose **Open…** and expand an entry to read it. If you enabled export history alone, opt in again to include sent reports. Sent entries identify the recipient by origin. A download request only records an attempted export. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and evidence stay in the popup.
+If you want a local record, choose the arrow beside **Send** and select **Keep the last 10 sent and exported notes, titles and recipient sites on this device** before sending or saving. Choose **Open…** and expand an entry to read it. If you enabled export history alone, opt in again to include sent reports. Sent entries identify the recipient by origin. A download request only records an attempted export. Check your downloads for the actual files. From the list or an expanded entry, choose **Back to draft** to write a message or resume editing. Your unfinished title, note and evidence stay in the popup.
 
 On a shared device, leave history off. The browser can store the title, note, date, recipient origin and whether you included a screenshot, selection or video. It never adds the selected passage to feedback history. Open the downloaded bundle in Studio to inspect the files. Turning history off stops new entries. **Clear feedback history** removes existing entries and leaves downloaded files alone.
 
 ## Check the recipient
 
-When you open the popup on a supported HTTPS site, it checks the site’s feedback address. The lookup contacts the site without your draft, page path, query or cookies. It skips private windows. The popup selects the first compatible method that needs no sign-in and shows the address above **Send**. Adding files can change which method is available. Only **Send** submits your report.
+When you open the popup on a supported HTTPS site, it checks the site’s feedback address. The lookup contacts the site without your draft, page path, query or cookies. It skips private windows. The popup selects the first compatible method that needs no sign-in and shows the recipient’s origin above **Send**. Expand the address to see the exact endpoint and how the report will travel. A site can supply organization and destination names. These labels are unverified. Check the address itself before sharing private details. Adding files can change which method is available. Only **Send** submits your report.
 
 **Send checks** asks you to check the recipient before sharing selected text, screenshots or video with a site. It combines these reminders with the site's own [checks](discovery.html#send-checks). **Cancel** returns to editing. **Continue** shares only the items included in the draft. Simple forms receive screenshots as ordinary files. A resumable destination also receives their screenshot label.
 
-If the page changes or you resume a saved draft, choose **Find destination** again. Check the new address before sending. If delivery fails, keep the popup open and retry without editing to reuse the same report ID. Editing creates a new report. If the site requires sign-in, blocks delivery or offers no compatible method, save a bundle to share later through the [web app](web-app.html).
+If the page changes or you resume a saved draft, use the refresh button (**Find destination**) to check again. Check the new address before sending. If delivery fails, keep the popup open and retry without editing to reuse the same report ID. Editing creates a new report. If the site requires sign-in, blocks delivery or offers no compatible method, save a bundle to share later through the [web app](web-app.html).
 
 ### When giving feedback on the UFB docs
 

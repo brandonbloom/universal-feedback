@@ -36,8 +36,7 @@ async function lookup(initialTab) {
     let description;
     if (page.origin === "https://www.brandonbloom.name" &&
         page.pathname.startsWith("/universal-feedback/")) {
-      const { sendChecks } = await discoverDogfood(page.href);
-      description = { delivery: [docsForm], sendChecks };
+      description = { ...await discoverDogfood(page.href), delivery: [docsForm] };
     } else if (["http://localhost:8787", "http://127.0.0.1:8787"].includes(page.origin) &&
                page.pathname !== "/demo.html") {
       description = { delivery: [docsForm], sendChecks: [] };
@@ -54,7 +53,7 @@ async function lookup(initialTab) {
       site.textContent = "Sign-in required. Save a bundle instead.";
       return;
     }
-    discovered = { tab, delivery, sendChecks: description.sendChecks };
+    discovered = { tab, delivery, sendChecks: description.sendChecks, organization: description.organization, name: description.name };
   } catch {
     if (id === lookupId) site.textContent = "No supported destination found. You can still save a bundle.";
   } finally {
@@ -182,6 +181,38 @@ for (const action of ["include", "exclude"]) {
   }
 }
 
+function renderRecipient(destination) {
+  const details = $("#address");
+  const names = $("#names");
+  details.hidden = !destination;
+  if (!destination) {
+    details.open = false;
+    names.replaceChildren();
+    $("#origin").textContent = $("#endpoint").textContent = $("#method").textContent = "";
+    if (discovered) site.textContent = attemptedRoute
+      ? "The original destination is unavailable. Save a bundle or retry discovery."
+      : "This site cannot accept everything in the draft.";
+    return;
+  }
+  site.textContent = "";
+  $("#route-label").textContent = destination.docs ? "Local collector" : "To";
+  $("#origin").textContent = new URL(destination.url).origin;
+  $("#endpoint").textContent = destination.url;
+  $("#method").textContent = destination.method === "form"
+    ? (included() ? "Form · Screenshot sent as a file" : "Form")
+    : "Resumable upload";
+  names.replaceChildren();
+  // The site supplies these labels. They never determine the delivery origin.
+  const labels = [discovered.organization, discovered.name].filter(Boolean);
+  if (labels.length) names.append("Site labels · ");
+  for (const [index, label] of labels.entries()) {
+    if (index) names.append(" · ");
+    const text = document.createElement("bdi");
+    text.textContent = label;
+    names.append(text);
+  }
+}
+
 function update() {
   $("#sharing").hidden = !request || !confirmedImage();
   if (!included() || start) confirming = false;
@@ -222,11 +253,7 @@ function update() {
   save.disabled = busy || suggesting || !!start || !items.length;
   const destination = compatible();
   if (items.length && destination) draftRoute ??= destination;
-  if (discovered) site.textContent = destination
-    ? (destination.docs ? "Local collector · " : "Send to ") + destination.url +
-      (destination.method === "form" && included() ? " · Screenshot sent as a file" : "")
-    : attemptedRoute ? "The original destination is unavailable. Save a bundle or retry discovery."
-    : "This site cannot accept everything in the draft.";
+  renderRecipient(destination);
   send.disabled = save.disabled || !destination || delivered === destination.url;
   $("#discover").disabled = busy || lookingUp;
 
