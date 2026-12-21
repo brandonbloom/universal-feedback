@@ -124,6 +124,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     capture = page.locator("#capture")
     save = page.locator("#save")
     assert save.is_disabled() and page.evaluate("calls") == 0
+    assert message.evaluate("el => el === document.activeElement")
+    page.keyboard.press("Tab")
+    assert capture.evaluate("el => el.matches(':focus-visible')")
+    assert capture.get_attribute("aria-expanded") == "false"
     from ufb.model import DESTINATION_SCHEMA
     lookups = []
     def lookup(route):
@@ -146,6 +150,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     capture.click()
     canvas = page.locator("canvas")
     canvas.wait_for()
+    assert capture.get_attribute("aria-expanded") == "true"
+    assert capture.inner_text() == "Remove screenshot"
+    page.emulate_media(color_scheme="dark")
+    page.set_viewport_size({"width": 320, "height": 600})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert save.bounding_box()["y"] < 600
+    page.set_viewport_size({"width": 408, "height": 600})
     box = canvas.bounding_box()
     mouse = page.mouse
     mouse.move(box["x"] + box["width"] * .75, box["y"] + box["height"] * .75)

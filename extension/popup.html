@@ -5,39 +5,150 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Save feedback</title>
 <style>
-body { width: min(440px, calc(100vw - 32px)); margin: 16px; font: 14px/1.4 system-ui; color: #211e39 }
-h1 { font-size: 18px; margin: 0 0 8px }
-p { color: #53516a; margin: 6px 0 }
-textarea { padding: 9px; box-sizing: border-box; width: 100%; font: inherit; border: 1px solid #aca9c3; border-radius: 8px; resize: vertical }
-button { font: 600 14px system-ui; border: 0; border-radius: 8px; background: #efedff; color: #4932b0; padding: 10px; cursor: pointer }
-#save { background: #5841c9; color: white }
-button:disabled { opacity: .55; cursor: default }
-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; border-top: 1px solid #dedce8; padding-top: 10px }
+:root {
+  color-scheme: light dark;
+  --paper: #fdfdfc;
+  --field: white;
+  --ink: #1d1c33;
+  --muted: #626176;
+  --rule: #dedeea;
+  --accent: #5841c9;
+  --wash: #f4f2ff;
+  --on-accent: white;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #191821;
+    --field: #22212e;
+    --ink: #f6f4ff;
+    --muted: #bbb9cc;
+    --rule: #444255;
+    --accent: #b5a6ff;
+    --wash: #322d50;
+    --on-accent: #181338;
+  }
+}
+* { box-sizing: border-box }
+body {
+  width: 408px;
+  min-width: 320px;
+  max-width: 100vw;
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+main { padding: 18px }
+header, .actions, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+h1, button, .local { display: flex; align-items: center; gap: 7px }
+h1 { margin: 0; font-size: 21px; letter-spacing: -.04em }
+.logo { width: 24px; height: 24px; fill: var(--accent); stroke: none }
+svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+p, .local, #contents { margin: 0; color: var(--muted); font-size: 12px }
+.editor {
+  background: var(--field);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  margin: 16px 0;
+  padding: 12px;
+}
+.editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 60px;
+  font: inherit;
+  font-size: 15px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+textarea::placeholder { color: var(--muted) }
+button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--wash);
+  color: var(--accent);
+  cursor: pointer;
+}
+button:hover:enabled { text-decoration: underline; text-underline-offset: 3px }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.editor:has(textarea:focus) textarea { outline: none }
+button:disabled { cursor: default; opacity: .66 }
+#capture { margin-top: 6px }
+#capture[aria-expanded=true] .camera, #capture[aria-expanded=false] .remove { display: none }
+#save { flex: none; justify-content: center; padding: 11px 14px; color: var(--on-accent); background: var(--accent); font-size: 14px }
+#save:disabled { color: var(--muted); background: var(--rule); opacity: 1 }
+#contents { font-weight: 600; font-size: 13px }
+#instructions { margin: 10px 0 }
 #preview { position: relative; width: fit-content; max-width: 100%; margin: auto }
-canvas { display: block; max-width: 100%; max-height: 220px; cursor: crosshair; touch-action: none }
+canvas { display: block; max-width: 100%; max-height: 160px; cursor: crosshair; touch-action: none }
 #selection { position: absolute; background: black; pointer-events: none }
-output { display: block; color: #4932b0 }
+.warning { margin-top: 10px }
+footer { border-top: 1px solid var(--rule); padding: 12px 18px; background: var(--field); flex-wrap: wrap; gap: 4px 14px }
+footer p { flex: 1 1 150px }
+#discover { background: transparent; padding: 8px 0 }
+output, #site { display: block; font-size: 13px; overflow-wrap: anywhere; color: var(--accent) }
+output:not(:empty) { margin-top: 10px }
+#site { flex-basis: 100% }
+#site:empty { display: none }
+@media (max-width: 350px) {
+  main, footer { padding: 12px }
+  .actions { flex-wrap: wrap; gap: 8px }
+  #save { flex: 1 0 auto }
+}
+@media (forced-colors: active) {
+  button { border: 1px solid ButtonText }
+  .editor:has(textarea:focus) textarea { outline: 2px solid Highlight }
+}
 </style>
 </head>
 <body>
-<h1>Save feedback</h1>
-<textarea rows="3" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
-<button id="capture">Capture visible tab</button>
-<section hidden>
-  <p id="instructions">Check for private details. Drag to permanently black out an area. Remove and recapture to start over.</p>
-  <div id="preview">
-    <canvas aria-label="Visible tab screenshot" aria-describedby="instructions"></canvas>
-    <div id="selection" hidden></div>
+<main>
+  <header>
+    <h1><svg aria-hidden="true" class="logo" viewBox="0 0 36 36"><path d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>Feedback</h1>
+    <span class="local"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></svg>Local draft</span>
+  </header>
+  <div class="editor">
+    <textarea rows="3" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
+    <button id="capture" aria-expanded="false" aria-controls="review">
+      <svg class="camera" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+      <svg class="remove" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <span>Capture visible tab</span>
+    </button>
+    <section id="review" hidden>
+      <p id="instructions">Drag to black out private details. Remove and recapture to undo.</p>
+      <div id="preview">
+        <canvas aria-label="Visible tab screenshot" aria-describedby="instructions"></canvas>
+        <div id="selection" hidden></div>
+      </div>
+    </section>
   </div>
-</section>
-<p>Save locally or check where this site accepts feedback. Lookup contacts the site without sending your draft. No page address or history added. Closing this popup discards the draft.</p>
-<button id="discover">Find destination</button>
-<p id="site" role="status" style="overflow-wrap:anywhere"></p>
+  <div class="actions">
+    <span id="contents"></span>
+    <button id="save" disabled aria-describedby="contents">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+      Save bundle
+    </button>
+  </div>
+  <output role="status"></output>
+  <p class="warning">Closing discards the draft. No URL or history added.</p>
+</main>
 <footer>
-  <strong id="contents"></strong>
-  <button id="save">Save bundle</button>
+  <button id="discover" aria-describedby="lookup">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    Find destination
+  </button>
+  <p id="lookup">Checks this site without sending your draft.</p>
+  <p id="site" role="status"></p>
 </footer>
-<output role="status"></output>
 <script type="module" src="popup.js"></script>
 </body>
 </html>
