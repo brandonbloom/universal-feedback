@@ -23,9 +23,10 @@ import (
 
 // Receiver owns a transactional local database. Use only on loopback.
 type Receiver struct {
-	db        *bolt.DB
-	mux       *http.ServeMux
-	downloads chan struct{}
+	db          *bolt.DB
+	mux         *http.ServeMux
+	downloads   chan struct{}
+	localSender string
 }
 
 type record struct {
@@ -197,12 +198,13 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(422)
 		return
 	}
-	r.store(w, m, nil)
+	r.store(w, req, m, nil)
 }
 
 // Store a declaration or a complete form in one transaction.
-func (r *Receiver) store(w http.ResponseWriter, m ufb.Manifest, parts map[uuid.UUID][]byte) {
+func (r *Receiver) store(w http.ResponseWriter, req *http.Request, m ufb.Manifest, parts map[uuid.UUID][]byte) {
 	var receipt ufb.Receipt
+	created := false
 	status := 200
 	err := r.db.Update(func(tx *bolt.Tx) error {
 		if b := tx.Bucket(m.ID[:]); b != nil {
@@ -222,6 +224,7 @@ func (r *Receiver) store(w http.ResponseWriter, m ufb.Manifest, parts map[uuid.U
 			}
 			return nil
 		}
+		created = true
 		receipt = ufb.Receipt{ID: m.ID, Received: time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")}
 		v := record{Submission: ufb.Submission{
 			Receipt:   receipt,
@@ -265,6 +268,9 @@ func (r *Receiver) store(w http.ResponseWriter, m ufb.Manifest, parts map[uuid.U
 	} else if status != 200 {
 		w.WriteHeader(status)
 	} else {
+		if created && r.localSender != "" && localBrowser(req) {
+			r.recordLocalSender(receipt, m)
+		}
 		respond(w, receipt)
 	}
 }

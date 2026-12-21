@@ -38,7 +38,7 @@ ufb tracker [-credentials FILE] download ID REVISION ARTIFACT OUTPUT
 ufb tracker [-credentials FILE] ask ID REVISION < QUESTION_FILE
 ufb tracker [-credentials FILE] status ID REVISION STATUS
 ufb mcp -receiver ORIGIN [-queue PRIVATE_DIRECTORY]
-ufb serve [-port 8787] [-db inbox.db] [-site dist] [-docs-feedback]
+ufb serve [-port 8787] [-db inbox.db] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
 Review offline with inspect and screen before sending. Core memory is unchecked.
 Go dumps require -reviewed-dumps for both pack and send. Use pack -h for details.
 Set UFB_URL for delivery (default http://127.0.0.1:8787).`
@@ -297,12 +297,16 @@ func serve(args []string) error {
 	port := flags.Int("port", 8787, "loopback port")
 	db := flags.String("db", "inbox.db", "Go inbox database")
 	site := flags.String("site", "dist", "static site directory")
+	localSender := flags.String("local-sender-dir", "", "private approved directory for single-user dev docs and Studio")
 	docs := flags.Bool("docs-feedback", false, "allow docs dogfood form delivery on port 57704")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return errors.New(usage)
+	}
+	if *localSender != "" && !*docs {
+		return errors.New("-local-sender-dir requires -docs-feedback")
 	}
 	if *docs && *port != 57704 {
 		return errors.New("-docs-feedback requires -port 57704")
@@ -316,6 +320,11 @@ func serve(args []string) error {
 		return err
 	}
 	defer r.Close()
+	if *localSender != "" {
+		if err := r.EnableLocalSender(*localSender); err != nil {
+			return err
+		}
+	}
 	srv := http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", *port),
 		Handler:           r,

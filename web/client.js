@@ -232,6 +232,32 @@ export class Client {
     this.transport = transport;
     this.api = this.base + routes.capabilities;
   }
+  /**
+   * Deliver to the signed-in host site's own UFB routes. The site must verify
+   * its session and CSRF token and associate the sender on the server.
+   * @param {Function} csrfToken Read the host's current CSRF token on each write.
+   * @returns {Client} Client pinned to the HTTPS page origin.
+   */
+  static forPageSession(csrfToken) {
+    const origin = location.origin;
+    if (location.protocol !== "https:" || typeof csrfToken !== "function")
+      throw Error("A secure page and a CSRF token provider are required.");
+    return new Client(origin, async (url, options) => {
+      if (new URL(url).origin !== origin)
+        throw Error("Page sessions cannot be sent to another origin.");
+      const headers = new Headers(options.headers);
+      if (options.method !== "GET") {
+        const token = await csrfToken();
+        if (typeof token !== "string" || !token.trim())
+          throw Error("The page session needs a CSRF token.");
+        headers.set("X-CSRF-Token", token);
+      }
+      return fetch(url, {
+        ...options, headers, credentials: "same-origin", mode: "same-origin",
+        redirect: "error", referrerPolicy: "no-referrer",
+      });
+    });
+  }
   /** Create a credential-free client for a discovered resumable endpoint. */
   static forDestination({ method, auth, url }) {
     if (method !== "resumable" || auth !== "none")

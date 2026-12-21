@@ -187,3 +187,21 @@ export function FeedbackButton({ component }) {
 ```
 
 This is an integration sketch. There is no separate React dependency or published adapter in this draft.
+
+<h2 id="sender">Who sent the report?</h2>
+
+For a signed-in site, use your existing session. Serve the UFB routes under the same HTTPS origin as the page. The server must validate the session and CSRF token, check the user's access on each operation and associate the authenticated account with the receipt on first acceptance. Keep account IDs, cookies and tokens out of the exported bundle. Never accept a caller's claim to be verified.
+
+```javascript
+import { Client } from "./web/client.js";
+import { present } from "./web/embed.js";
+
+const client = Client.forPageSession(() =>
+  document.querySelector('meta[name="csrf-token"]')?.content
+);
+feedbackButton.onclick = () => present({ client, app: "Reader" });
+```
+
+The host supplies the token. The SDK reads it on each write, sends it in `X-CSRF-Token` and refuses redirects and cross-origin requests. If the session expires, sign in again before retrying. Keep anonymous delivery separate. A discovered destination never inherits this session.
+
+For a personal development machine, the [Go receiver](receiver.html) can assume a local browser belongs to the operator without requiring sign-in. This explicit development setting lets the agent process the screened message. It does not verify a real account. Leave it off for shared or public sites.
