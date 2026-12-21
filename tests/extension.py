@@ -310,6 +310,30 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.reload()
     page.get_by_role("button", name="Dismiss").click()
     assert canvas.is_hidden() and canvas.evaluate("el => el.width") == 0
+    page.add_init_script("""
+      window.activePage = "http://localhost:8787/";
+      window.shared = [];
+      chrome.tabs.sendMessage = async (id, msg, options) => {
+        if (id !== 1 || options.frameId !== 0) throw Error();
+        if (msg.type === "ufb:pending") return "request";
+        shared.push(msg);
+        return true;
+      };
+    """)
+    page.reload()
+    assert page.locator("#sharing").is_hidden()
+    capture.click()
+    page.locator("#share").click()
+    assert "localhost:8787" in page.locator("#recipient").inner_text()
+    assert page.evaluate("shared.length") == 0
+    page.keyboard.press("Enter")
+    assert page.evaluate("shared") == [{"type": "ufb:share", "token": "request", "png": False}]
+    page.reload()
+    capture.click()
+    page.locator("#share").click()
+    page.locator("#confirm-share").click()
+    assert page.evaluate("shared[0].png === document.querySelector('canvas').toDataURL()")
+    assert page.locator("#sharing").is_hidden()
     page.add_init_script("window.activePage = 'chrome://settings/'")
     page.reload()
     page.locator("#capture:enabled").wait_for()

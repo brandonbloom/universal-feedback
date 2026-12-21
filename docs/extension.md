@@ -36,3 +36,13 @@ To see sent reports, choose **Open…** and **Open local Studio history**. Choos
 The extension requests access to the active tab. It does not automatically include the page address, page title or browsing history. Those details can still appear in your text or screenshot. Each mask replaces pixels in the saved image. The bundle contains no unmasked original. Earlier downloads and the original webpage stay unchanged.
 
 There is no automatic redaction. If you cannot check or mask the image confidently, leave it out. Save the unencrypted file somewhere you trust.
+
+## Share a screenshot with the docs composer
+
+When the composer requests a screenshot, open **UFB · Save feedback** in the browser toolbar within one minute. Choose **Add screenshot**, mask private details, then choose **Share screenshot with page**. Check the site address and choose **Confirm sharing** or **Cancel**. Check the attachment in the composer before sending. Closing the popup without sharing lets the request expire.
+
+All scripts on the receiving page can read and save the reviewed PNG. The extension shares no note, title, video or export history. Each image needs a new request and confirmation. The page cannot trigger capture.
+
+The bridge runs on the hosted UFB documentation and local HTTP development sites on localhost or 127.0.0.1 at ports 8787 and 57704. Browser site access prompts can cover the whole host. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
+
+Composer integrations import `extensionAvailable()` and `requestScreenshot()` from `web/bridge.js`. The first resolves to a boolean within about 300 ms. Treat this as a hint because page scripts can imitate responses. The second resolves to a PNG File or rejects on cancellation, a competing request or timeout. Show toolbar instructions while waiting and keep manual attachment available.

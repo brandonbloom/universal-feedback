@@ -158,6 +158,12 @@ output:not(:empty) { margin-top: 10px }
         <div id="selection" hidden></div>
       </div>
     </section>
+    <section id="sharing" hidden>
+      <p id="recipient"></p>
+      <button id="share" aria-describedby="recipient">Share screenshot with page</button>
+      <button id="cancel-share">Cancel</button>
+      <button id="confirm-share" hidden aria-describedby="recipient">Confirm sharing</button>
+    </section>
     <section id="clip" hidden>
       <p id="filename"></p>
       <video controls playsinline preload="metadata"></video>

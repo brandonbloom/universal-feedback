@@ -7,6 +7,8 @@ targetTemplates:
         buildPhase: resources
       - path: ../../extension/popup.html
         buildPhase: resources
+      - path: ../../extension/content.js
+        buildPhase: resources
       - path: ../../extension/popup.js
         buildPhase: resources
     settings:
