@@ -44,9 +44,28 @@ git fetch origin main
 python3 apps/macos/dogfood.py --install --port 57704 --directory "$HOME/Desktop/Feedback"
 ```
 
-The login service keeps one composer running. It restarts after Quit. Run `python3 apps/macos/dogfood.py` after fetching changes to stage a build from `origin/main`. Set `XCODEGEN` to an absolute executable path if needed. The app waits for closed windows, an empty draft and completed transfers before switching. A build failure leaves the running version in place. The collector and event watcher are separate processes.
+The login service keeps one composer running. It restarts after Quit. Use the trusted local CI command below to stage changes from `origin/main`. Set `XCODEGEN` to an absolute executable path if needed. The app waits for closed windows, an empty draft and completed transfers before switching. A build failure leaves the running version in place. The collector and event watcher are separate processes.
 
 To stop the managed composer, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.composer` after saving any draft. Move `~/Library/LaunchAgents/com.fulbloom.ufb.composer.plist` out of LaunchAgents to disable startup at login.
+
+## Review screens with SwiftBook
+
+The draft, review, retry and sent message views use synthetic fixtures in `Previews.swift`. Open them in Xcode or run [SwiftBook](https://www.brandonbloom.name/SwiftBook/) on macOS 27 with Xcode 27 and Git LFS. The snapshot configuration pins SwiftBook 0.9.2. The normal app still targets macOS 14.
+
+```sh
+git lfs pull
+cd apps/macos
+cp PreviewTests/Package.resolved Package.resolved
+UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=emulated SWIFTBOOK_RECORD=never swift test --disable-automatic-resolution --filter SwiftBookSnapshots
+```
+
+Open `.build/swiftbook/review/index.html` to inspect differences. To accept a deliberate change, use `SWIFTBOOK_RECORD=all`, inspect the light and dark PNGs under `Snapshots`, then verify with recording disabled. Commit the reviewed files through Git LFS.
+
+### Local CI trust boundary
+
+GitHub-hosted runners check pull requests. The local machine has no GitHub Actions runner listening for jobs. Install an independently reviewed copy of `apps/macos/trusted_build.py` outside the repository. Run it with Python isolated mode from the repository root after fetching main. It checks the official branch tip and each first-parent merge since the trusted baseline against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop staging. Review the gate manually before replacing the installed copy.
+
+The verified builder tests an isolated archive with recording disabled before installing a changed app. Look under `~/Library/Application Support/UFB/Dogfood` for `swiftbook.log` and review artifacts. A failed comparison leaves the existing build running.
 
 ## Verification
 

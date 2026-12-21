@@ -133,17 +133,7 @@ final class RecentFeedback {
 
     @objc private func show(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID, let entry = entries.first(where: { $0.id == id }) else { return }
-        let view = ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(entry.date.formatted()).foregroundStyle(.secondary)
-                Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
-                if !entry.files.isEmpty {
-                    Divider()
-                    Text("Attachments").bold()
-                    Text(verbatim: entry.files.joined(separator: "\n"))
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
-        }.frame(minWidth: 320, minHeight: 200)
+        let view = SentFeedbackView(entry: entry)
         let window = detail ?? NSWindow()
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: view)
@@ -155,5 +145,23 @@ final class RecentFeedback {
         detail = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct SentFeedbackView: View {
+    let entry: SentFeedback
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(entry.date.formatted()).foregroundStyle(.secondary)
+                Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
+                if !entry.files.isEmpty {
+                    Divider()
+                    Text("Attachments").bold()
+                    Text(verbatim: entry.files.joined(separator: "\n"))
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
+        }.frame(minWidth: 320, minHeight: 200)
     }
 }
