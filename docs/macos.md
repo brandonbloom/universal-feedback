@@ -21,6 +21,8 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 To send, enter the port of a trusted test receiver running on this Mac at `127.0.0.1`. Choose **Send** or press Command-Return. If the composer says **Local dogfood**, sending also lets Codex act on your message. Attachments provide context only.
 
+If the message mentions a screenshot, recording or attachment that appears to be missing, the app warns you locally before sending. Choose **Cancel** to return to the draft or **Send Anyway** to send it as written.
+
 The window closes once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
 ## Recent feedback
