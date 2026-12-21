@@ -1,5 +1,9 @@
 /** @module discovery */
 import { destinationSchema } from "./routes.js";
+import { validateSendChecks } from "./send-checks.js";
+export { evaluateSendChecks } from "./send-checks.js";
+
+const maxDescriptionBytes = 32768;
 
 function siteOrigin(input) {
   const value = input.trim();
@@ -41,6 +45,7 @@ export async function discoverDogfood(input, transport = fetch) {
 
 async function description(url, transport) {
   const response = await transport(url, {
+    method: "GET",
     credentials: "omit",
     redirect: "error",
     referrerPolicy: "no-referrer",
@@ -49,6 +54,7 @@ async function description(url, transport) {
   if (
     !response.ok ||
     response.redirected ||
+    (response.url && new URL(response.url).origin !== new URL(url).origin) ||
     response.headers.get("content-type")?.split(";")[0].trim() !==
       "application/json"
   )
@@ -60,15 +66,27 @@ async function description(url, transport) {
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    if ((size += value.length) > 32768) {
+    if ((size += value.length) > maxDescriptionBytes) {
       await reader.cancel();
       throw Error("Site description too large.");
     }
     text += decoder.decode(value, { stream: true });
   }
-  const doc = JSON.parse(text + decoder.decode());
+  return parseDescription(text + decoder.decode());
+}
+
+/** Resolve a JSON string offline against the configured site, including sendChecks. */
+export function parseDestination(input, text) {
+  if (typeof text !== "string" || text.length > maxDescriptionBytes ||
+      new TextEncoder().encode(text).length > maxDescriptionBytes)
+    throw Error("Invalid or oversized site description.");
+  return resolve(siteOrigin(input), parseDescription(text));
+}
+
+function parseDescription(text) {
+  const doc = JSON.parse(text);
   if (
-    doc.$schema !== destinationSchema ||
+    doc?.$schema !== destinationSchema ||
     !Array.isArray(doc.delivery) ||
     !doc.delivery.length ||
     doc.delivery.length > 8
@@ -118,5 +136,5 @@ function resolve(origin, doc) {
   }
   if (!delivery.length) throw Error("No supported delivery method.");
   const tracker = doc.tracker === undefined ? undefined : endpoint(doc.tracker);
-  return { origin, delivery, tracker };
+  return { origin, delivery, tracker, sendChecks: validateSendChecks(doc.sendChecks) };
 }
