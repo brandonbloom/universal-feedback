@@ -56,7 +56,8 @@
     if (location.pathname.endsWith("/composer.html")) {
       const { openComposer } = await import("./web/composer.js");
       const open = () => openComposer({
-        app: "Reading list", message: note, selectedText: "Sort by title",
+        app: "Reading list", component: "Search", message: note, selectedText: "Sort by title",
+        reportingApp: "Reading list", reportingAppVersion: "1.2.0", visualFeedback: true,
         ...(location.search === "?suggestion" && { title: "Sorting clears search", titleSource: "generated" }),
       });
       document.querySelector("button").onclick = open;

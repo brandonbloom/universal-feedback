@@ -9,7 +9,7 @@ const trusted =
     location.pathname !== "/demo.html");
 
 // The local collector accepts one write. Never probe it, read back reports,
-// follow redirects or forward the page URL, credentials or browsing state.
+// follow redirects or attach credentials. Only explicit annotations include page targets.
 async function send(report) {
   const fields = ["message", "title", "titleSource", "app", "component", "reportingApp", "reportingAppVersion"];
   const data = new FormData();
@@ -60,6 +60,7 @@ trigger.onclick = async (event) => {
   try {
     const dialog = await present({
       selectedText,
+      visualFeedback: { design: true },
       app: "Universal Feedback Bus",
       component: trigger.dataset.page,
       reportingApp: "UFB Docs",
@@ -68,7 +69,9 @@ trigger.onclick = async (event) => {
       exportOnly: !trusted,
       delivery: trusted ? {
         url: local,
-        notice: "Send uses the local collector on this device. Files are sent as ordinary attachments.",
+        organization: "Universal Feedback Bus",
+        name: "Local collector",
+        notice: "On this device. Files are sent as ordinary attachments.",
         send,
       } : undefined,
     });

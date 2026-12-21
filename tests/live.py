@@ -151,6 +151,33 @@ def docs_feedback(browser):
             assert screenshot["profile"] == "screenshot"
         assert len(posts) == 2
 
+    page.goto(pages + "start.html?private=yes#fragment")
+    page.set_viewport_size({"width": 1180, "height": 860})
+    button.click()
+    page.locator("#annotate").click()
+    overlay = page.locator("ufb-visual-feedback")
+    overlay.locator("#surface").wait_for()
+    heading = page.locator(".copy h1")
+    box = heading.bounding_box()
+    page.mouse.click(box["x"] + 15, box["y"] + box["height"] / 2)
+    overlay.locator("#note").fill("Make the heading clearer")
+    overlay.locator("#replacement").fill("Suggested heading")
+    overlay.locator("#save").click()
+    overlay.locator("#done").click()
+    assert "Suggested heading" in page.locator("#annotations li").inner_text()
+    assert heading.inner_text() == "Introduction"
+    with page.expect_download() as export:
+        page.get_by_role("button", name="Save bundle").click()
+    with ZipFile(export.value.path()) as archive:
+        item, = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
+        assert item["profile"] == "annotations"
+        evidence = archive.read("artifacts/" + item["id"])
+        assert b"Suggested heading" in evidence and b"private=yes" not in evidence
+        jsonschema.validate(json.loads(evidence), json.loads(Path(f"spec/{VERSION}/annotations.schema.json").read_text()))
+    page.get_by_role("button", name="Send", exact=True).click()
+    page.get_by_role("button", name="Done").click()
+    assert len(posts) == 3 and b'filename="annotations.json"' in posts[-1].post_data_buffer
+
     page.goto("https://www.brandonbloom.name/universal-feedback-other/start.html")
     button.click()
     assert page.get_by_role("button", name="Send", exact=True).count() == 0
@@ -164,7 +191,7 @@ def docs_feedback(browser):
         page.get_by_role("button", name="Save bundle").click()
     with ZipFile(export.value.path()) as archive:
         assert b"reportingApp" not in archive.read("feedback.yaml")
-    assert len(posts) == 2 and not errors, errors
+    assert len(posts) == 3 and not errors, errors
     page.close()
 
 
@@ -250,6 +277,7 @@ def web(base, tmp):
                 "buffer": b"sam sample token=synthetic\n" + b"x" * 1100000,
             }
         )
+        page.locator("#privacy summary").click()
         page.get_by_label("Identifier to remove").fill("sam")
         page.get_by_role("button", name="Preview scrub").click()
         page.get_by_role("button", name="Apply changes").click()
