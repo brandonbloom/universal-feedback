@@ -1,34 +1,17 @@
 # Safari extension
 
-The [iOS](ios.html) and [macOS](macos.html) Xcode apps embed the same Safari Web Extension. It shares the [browser popup](extension.html), Web SDK and manifest with Chromium. A Safari report starts in the popup. It has no access to drafts or credentials saved by the native app.
+The [iOS](ios.html) and [macOS](macos.html) apps can include **UFB · Save feedback** for Safari. Enable it in Safari’s extension settings, then open a webpage and choose the extension from Safari’s menu or toolbar.
 
 <img class="screen" src="screens/popup-dark.png" alt="Shared Safari and Chromium feedback popup in dark mode">
 
-## Build a containing app
+## Save feedback from a page
 
-Run one pair of commands from the repository root. XcodeGen reads the shared extension target from `apps/safari/extension.yml`. The Xcode build copies the popup and its SDK modules directly from source. The [Web SDK](web.html) provides capture, masking and export through `@fulbloom/ufb/extension`. The host supplies its tabs API and the canvas used for review.
+Write a note and add an optional title. If Safari allows **Capture visible tab**, check the screenshot and drag over private details to cover them. If capture is unavailable or you cannot mask the image, save the note alone.
 
-```sh
-xcodegen generate --spec apps/ios/project.yml
-open apps/ios/Feedback.xcodeproj
-```
+Choose **Save bundle** and check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html). **Find destination** can check where the site accepts feedback without sending your draft.
 
-```sh
-xcodegen generate --spec apps/macos/project.yml
-open apps/macos/Feedback.xcodeproj
-```
+## Find recent feedback
 
-Select the Feedback scheme. For a signed build, configure the signing team for Feedback and FeedbackSafari. Run the app, then enable the extension in Safari’s extension settings. The standalone Swift package executable on macOS has no extension bundle.
+If you opted to keep exported notes and titles, choose **Open…** to read a recent entry. Choose **Back to draft** to keep editing. **Clear export history** removes those entries from this browser. Downloaded files remain on your device.
 
-## Find a destination
-
-Choose **Find destination** to check whether the active site advertises a feedback endpoint. This optional lookup fetches `/.well-known/ufb.json` from the page origin. The [UFB documentation](extension.html) uses its project-specific descriptor during local testing. It sends no note, screenshot, page path or query. Local export works without discovery.
-
-## Check capture and export
-
-1. Open a test webpage and invoke the extension. Type a short note and save a bundle. Check for a download before closing the popup.
-2. Choose **Find destination** to look up the active site without sending the draft. Check the advertised methods against its [site description](discovery.html).
-3. If visible-tab capture is available, capture a synthetic page and cover a test value in the preview. If Safari denies capture, continue with the note alone.
-4. Open the downloaded file in the [web app](web-app.html) or use `bin/ufb verify feedback.ufb`. Check the file list and masked pixels.
-
-The popup requests only active-tab access. Closing it discards the unsaved draft. The exported file is unencrypted. Toolbar invocation, permission prompts, screenshot support and download behavior need verification in Safari on each platform.
+Safari keeps this history separate from the native app. The popup cannot read drafts or credentials saved there. Closing the popup discards your unsaved draft. The downloaded file is unencrypted. See the [browser extension guide](extension.html) for screenshot privacy and local history options.

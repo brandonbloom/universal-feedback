@@ -258,7 +258,7 @@ article p,
   inset: 68px max(16px, (100vw - 1120px) / 2) auto auto;
   margin: 0;
   padding: 22px 16px;
-  width: min(790px, 100% - 32px);
+  width: min(980px, 100% - 32px);
   max-height: calc(100dvh - 84px);
   border: 1px solid var(--rule);
   border-radius: 14px;
@@ -266,7 +266,7 @@ article p,
 }
 #docs-menu:popover-open {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 18px 4px;
 }
 .copy {

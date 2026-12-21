@@ -2,14 +2,22 @@
 
 A reporter types a sentence, adds a screenshot, then removes a log. The app should be able to send exactly that selection without creating a file on disk. The builder is the interface between that UI and the SDK.
 
+## One editable draft
+
+Keep the destination, title, message, attachments and privacy warnings together. Let the reporter change the selection in place and choose **Send** directly from the draft.
+
+A title helps people find feedback in history. A client can suggest one on device from the message and show it in an editable field. Let the reporter keep, change or clear it. Send the visible title with the report. Never wait for a suggestion to enable Send or let a late suggestion overwrite an edit.
+
+Set `titleSource` to `generated` only for an unchanged AI suggestion. Omit the source after edits and omit both fields when cleared. See the [title rules](bundle.html#titles). Include the title in local [privacy screening](privacy.html) because a summary can repeat private details from the message.
+
 ## Common operations
 
 | Operation | What the app supplies | What the SDK does |
 |---|---|---|
-| Start | Optional message and app context | Keep an editable local draft. |
+| Start | Optional message, title and app context | Keep an editable local draft. |
 | Attach or remove | A file or collector result | Keep the selection local. Preserve display names, media types and optional profiles. |
-| Prepare | The finished selection | Snapshot the message and files for preview. Require some text or at least one file. |
-| Send | A reviewed destination and permission to send | Use the selected [delivery method](delivery.html). Report acceptance and remaining work separately when supported. |
+| Prepare | The finished selection | Snapshot the fields and files locally. Require a message or at least one file. |
+| Send | The reporter’s Send action for this draft and destination | Use the selected [delivery method](delivery.html). Report acceptance and remaining work separately when supported. |
 | Retry | The same prepared report and destination | Reuse retry state where supported. Warn before repeating an ambiguous, non-idempotent send. |
 | Export | A local save location | Write a complete [bundle](bundle.html) for offline use. This operation never sends. |
 
@@ -20,19 +28,25 @@ These are shared responsibilities. The [official SDKs](clients.html) expose diff
 ```javascript
 import { Client, ReportBuilder } from './web/client.js';
 
+const client = new Client(location.origin);
 const builder = new ReportBuilder({ message: 'The picture froze' });
 if (screenshot) builder.attach(screenshot);
-const report = await builder.prepare();
-const client = new Client(location.origin);
 
-if (await confirmWithPreview(client.base, report)) {
-  await report.send(client, { progress: showProgress });
+let report;
+titleInput.oninput = () => {
+  report = undefined;
+  builder.title = titleInput.value.trim() || undefined;
+};
+
+async function send() {
+  report ??= await builder.prepare();
+  return report.send(client, { progress: showProgress });
 }
 ```
 
-The host supplies the preview and progress UI. The [Web SDK](web.html) uses resumable HTTP here. It hashes files during preparation, sends the declaration on approval and uploads any remaining bytes. Call `report.send(client)` again after an interruption. Keep the prepared report to preserve its ID. Calling `prepare()` again creates a separate report.
+The host supplies the controls, updates the builder as the reporter types and calls `send()` on **Send**. Assigning `builder.title` clears the source automatically. Lock edits and repeated clicks during delivery. The [Web SDK](web.html) hashes files during preparation, sends the declaration and uploads any remaining bytes. After an interruption, retry with the same prepared report to preserve its ID.
 
-An offline Save action can call `await report.export()` on that same selection. Editing the builder leaves the prepared report unchanged. Prepare and review a new snapshot to include edits.
+For offline Save, prepare the snapshot locally with `report ??= await builder.prepare()`, then call `await report.export()`. Editing the builder leaves the prepared report unchanged. For a changed report, discard the cached snapshot and prepare a new one with a fresh ID.
 
 When an observation refers to one part of a file, [add an annotation](annotations.html) before preparing the report.
 

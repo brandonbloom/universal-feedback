@@ -2,7 +2,7 @@
 
 A **destination** tells the sender where to send feedback. It might be a single URL that accepts a POST and offers no way back. A **tracker** lets the reporter check on a submission later. Delivery can work without one.
 
-An app normally uses a [report builder](builder.html). The app supplies text and files, shows a preview and calls Send. The delivery method determines what crosses the wire. The [bundle format](bundle.html) describes a report at rest.
+An app normally uses a [report builder](builder.html). The app supplies text and files, shows them in one editable draft and delivers them when the reporter chooses **Send**. The delivery method determines what crosses the wire. The [bundle format](bundle.html) describes a report at rest.
 
 ## Choose a delivery method
 
@@ -23,21 +23,21 @@ The reference receivers expose `GET /ufb` for discovery and return receipts. The
 
 <h2 id="form">Simple HTTP form</h2>
 
-The Go receiver advertises `form-upload`. Send a complete report to `POST /ufb/form` as `multipart/form-data`. For example, send a message alone, or add one or more `-F file=@sample.txt` arguments to attach files.
+The Go receiver advertises `form-upload`. Send a complete report to `POST /ufb/form` as `multipart/form-data`. For example, send a message with a title, or add one or more `-F file=@sample.txt` arguments to attach files.
 
 ```sh
-curl -F 'message=The picture froze' http://127.0.0.1:8787/ufb/form
+curl -F 'message=The picture froze' -F 'title=Playback freeze' http://127.0.0.1:8787/ufb/form
 ```
 
-A file alone works too. Optional text fields are `app`, `component` and `traceId`. Repeat only the `file` field. Supply a filename for each file. The receiver computes lengths and digests, screens the report and commits it atomically. HTTP 200 returns a receipt for the complete report. The Go endpoint requires Content-Length and accepts up to 16 files within an 8 MiB request body including framing. The Python receiver does not advertise this method.
+A file alone works too. Optional text fields are `title`, `titleSource`, `app`, `component` and `traceId`. Both delivery methods follow the [same title rules](bundle.html#titles). A title alone is insufficient. Repeat only the `file` field. Supply a filename for each file. The receiver computes lengths and digests, screens the report and commits it atomically. HTTP 200 returns a receipt for the complete report. The Go endpoint requires Content-Length and accepts up to 16 files within an 8 MiB request body including framing. The Python receiver does not advertise this method.
 
 To retry safely, generate a fresh lowercase UUID per report and send it as `Idempotency-Key` from the first request. Keep the fields, file order, names, types and bytes unchanged. A conflicting retry returns 409. Without that header each POST creates a new report, so avoid automatic retries after an uncertain response.
 
 <h2 id="resumable">Resumable HTTP</h2>
 
-POST the reviewed declaration as `application/json` to `/ufb/submissions`. Text alone needs one request. Check for `offset-upload` before declaring any files. Expect HTTP 200 with id and received, a UTC timestamp. Issuing a receipt means the manifest was accepted durably. No ticket, reply or resolution is implied.
+POST the declaration, including any title and its source, as `application/json` to `/ufb/submissions`. Text alone needs one request. Check for `offset-upload` before declaring any files. Expect HTTP 200 with id and received, a UTC timestamp. Issuing a receipt means the manifest was accepted durably. No ticket, reply or resolution is implied.
 
-Retry the identical manifest with the same UUID to recover a lost response. Changed content under an accepted UUID yields 409. A previously excised UUID yields 410. A malformed manifest yields 422. The local implementation requires Content-Length on writes and returns 413 if absent or over its limits.
+Retry the identical manifest with the same UUID to recover a lost response. Reusing an accepted UUID after any edit, even a title change, yields 409. A previously excised UUID yields 410. A malformed manifest yields 422. The local implementation requires Content-Length on writes and returns 413 if absent or over its limits.
 
 ### Optional capabilities
 

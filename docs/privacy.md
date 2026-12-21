@@ -4,16 +4,22 @@ Permission to send to a household receiver does not grant permission to forward 
 
 ## Implemented safeguards
 
-- The demo has no background recording. Open Review to opt into context collectors and remove files before sending. The outline collector reads explicitly marked leaf text. Never mark sensitive elements.
+- The demo has no background recording. Choose optional context and remove unwanted files in the draft. Sending includes the visible title, even when an app suggested it. Edit or remove the title before sending. The outline collector reads explicitly marked leaf text. Never mark sensitive elements.
 - Screen capture uses a browser permission prompt. Review captured pixels, including any other windows. The composer stops the stream after taking a single frame.
 - Binary downloads use attachment disposition and a generic media type. Display labels as text. Do not execute content.
-- The web composer can replace a whole identifier in the message, filenames and UTF-8 text attachments before export or submission. Open **Review**, enter an identifier and choose **Preview scrub**, then **Apply changes**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
+- The web composer can replace a whole identifier in the title, message, filenames and UTF-8 text attachments before export or submission. Enter an identifier in the draft and choose **Preview scrub**, then **Apply changes**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
 - Both receivers support [privacy review](delivery.html). They check the manifest, follow-up notes and complete text or JSON files for a few credential patterns and email addresses. Binary files require manual inspection. In **Sent**, choose **Check privacy** to see categories by location. A finding does not prove disclosure. The original stays in the inbox until removed.
 - To remove a local report, choose **Remove entire submission** and confirm. The demo reports whether the receiver acknowledged removal. It cannot identify or recall downstream copies.
 - The [Go CLI](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
 - Raw content remains in the local store. Scanning cannot detect every secret. No external AI service is contacted. The [MCP read tool](mcp.html) limits results to reports sent in its session. Draft previews and exports still expose the full report to the host.
 
 [Annotations](annotations.html) can expose a page URL, selector or quotation independently of a masked image. Review both before sharing.
+
+## Browser history
+
+[Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember draft & receipts** lets the browser store one draft with files and local receipt titles, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
+
+The [browser extension](extension.html) can separately remember the last ten export requests with titles, notes, dates and whether each included a screenshot. This is opt-in. Disabling history stops future entries. Choose **Clear export history** to remove earlier entries. Clearing either history leaves unencrypted downloads and any reports you sent intact.
 
 ## Excision
 
@@ -29,7 +35,7 @@ Before production deployment add authenticated principals, separate reporter and
 
 ## Roadmap for scrubbing and notification
 
-Privacy checks must cover the actual payload, including message text, notes, log contents, screenshot pixels, video, audio and embedded metadata. Checking filenames and manifest fields alone leaves the evidence unchecked. Track coverage separately for each attachment and each derived copy.
+Privacy checks must cover the actual payload, including titles, message text, notes, log contents, screenshot pixels, video, audio and embedded metadata. Checking filenames and manifest fields alone leaves the evidence unchecked. Track coverage separately for each attachment and each derived copy.
 
 The prototype flags some patterns. The following processing stages are proposals.
 

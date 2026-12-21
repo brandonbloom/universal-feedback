@@ -1,13 +1,13 @@
 # Working on UFB
 
-Use optimistic CI/CD. Start from origin/main, run focused checks, push a scoped branch and open a PR to main promptly. Land through GitHub after the basic PR checks pass. Integrate concurrent changes without force and follow up on failures. Never include reports, private machine data, signing material or build output.
+Use optimistic CI/CD. Start from origin/main, run focused checks, push a scoped branch and open a PR to main promptly. Push to an explicit feature branch with `git push -u origin HEAD:refs/heads/codex/<topic>`. Merge tested changes promptly through GitHub. During alpha, check for known failures and follow pending checks through completion after merge. Integrate concurrent changes without force and follow up on failures. Never include reports, private machine data, signing material or build output.
 
 Scope basic checks to changed projects and their consumers. Update ci/projects.py and its tests for dependency changes. Full CI runs daily at 08:23 UTC. Before a release, dispatch CI on the exact candidate and verify all jobs pass. Landing code does not authorize publishing packages, deploying a service or submitting apps.
 
-Use the [dogfood loop](.agents/skills/dogfood-loop/SKILL.md) for the private feedback queue. Parallelize independent work in temporary threads. Notify active downstream workers when a shared contract, SDK or behavior changes. Include the PR, commit, affected surface, migration and requested action. Record handoffs for future workers in the repo.
+Use the [dogfood loop](.agents/skills/dogfood-loop/SKILL.md) for the private feedback queue. Keep the coordinator focused on triage, integration and verification. Delegate implementation to component workers in parallel. Notify active downstream workers when a shared contract, SDK or behavior changes. Include the PR, commit, affected surface, migration and requested action. Record handoffs for future workers in the repo.
 
 ## Client parity
 
 For every UI change, check the Mac and iOS apps, web app, web composer, Chromium extension and Safari hosts. Carry the same user outcome to applicable clients using their native controls. Check keyboard, touch, accessibility, privacy and recovery from failure. Keep platform permissions and capture limits intact. In the PR, name the surfaces checked, explain deliberate differences and link any follow-up work. Coordinate independent client changes in parallel.
 
-On the Mac dogfood host, after landing changes to the Mac app, Swift SDK, shared Safari extension or bundled web modules, fetch origin and run `/usr/bin/python3 -I "$HOME/Library/Application Support/UFB/Dogfood/trusted_build.py"` from the coordinator checkout when the managed composer is installed. Verify staging and leave the running composer to restart when idle. See [Mac dogfooding](docs/macos.md). Never replace an open draft or launch an extra copy.
+On the Mac dogfood host, after landing changes to the Mac app, Swift SDK, shared Safari extension or bundled web modules, fetch origin and run `/usr/bin/python3 -I "$HOME/Library/Application Support/UFB/Dogfood/trusted_build.py"` from the coordinator checkout when the managed composer is installed. Verify staging and leave the running composer to restart when idle. See [Mac dogfooding](docs/contribute-apple.md#mac-dogfooding). Never replace an open draft or launch an extra copy.

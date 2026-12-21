@@ -1,39 +1,37 @@
 # Browser extension
 
-**Alpha · Chromium and [Safari](safari.html) · Local export and destination lookup**
-
-Run `make extension` and load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required.
+Open the page you want to comment on. Choose **UFB · Save feedback** from your browser’s extensions menu. The popup works in Chromium browsers and [Safari](safari.html).
 
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
 
-## Review and save
+## Save a report
 
-1. Write a note, choose **Capture visible tab**, or do both. Capture is optional. If it fails, the note stays available.
-2. Check the visible area for names, messages and other private details. Drag across the preview to cover an area in solid black. Repeat as needed. Each completed drag overwrites pixels at the original resolution. To start over, choose **Remove screenshot** and capture again.
-3. Check the contents beside **Save bundle**. Saving requests a local download named `feedback.ufb`. Closing the popup discards the draft. Inspect the downloaded bundle before sharing it.
+1. Write a note, choose **Capture visible tab** or do both. If capture fails, you can still save your note. Add an optional title to help you find the report later.
+2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. To start over, choose **Remove screenshot** and capture again.
+3. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards your draft. The file includes the title, note and any screenshot you kept.
 
 <img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
 
-## Find a destination
+## Open recent feedback
 
-Choose **Find destination** to check the active site's [public description](discovery.html). The popup shows delivery addresses, accepted content, sign-in requirements and whether a tracker exists. This lookup contacts the site without the page path, query, cookies or draft. It never submits feedback. To deliver, open the saved file in the [web app](web-app.html) and review the destination there.
+If you want a local record, select **Keep the last 10 exported notes and titles on this device** before saving. Choose **Open…** and expand an entry to read it. These entries record download requests. Check your downloads for the actual files. Choose **Back to draft** to continue editing.
 
-### Sending from the UFB docs
+On a shared device, leave history off. The browser can store the text, date and whether you included a screenshot. The screenshot itself stays in the bundle. Turning history off stops new entries. **Clear export history** removes existing entries and leaves downloaded files alone.
 
-On the [hosted UFB documentation](https://www.brandonbloom.name/universal-feedback/), **Find destination** checks the project's published description. The local test receiver must run on the same device as the browser. A phone's loopback address points to that phone.
+## Send a saved report
 
-1. Choose **Save bundle** and confirm the download finished. If you edit or mask the draft again, save a new copy.
-2. Choose **Open local sender**. This opens the local Studio at `http://127.0.0.1:57704/app/` in a new tab. Opening a tab closes the popup. Nothing from your draft is passed to that tab.
-3. Choose **Open .ufb**, select your downloaded file, review the contents and choose **Send feedback**. The extension never submits directly or connects to the local collector during discovery.
+**Find destination** checks whether the active site accepts feedback. The lookup contacts the site without your note, title, screenshot, page path, query or cookies. You can skip it and save a bundle offline.
 
-## Privacy limits
+To send, open the [web app](web-app.html), choose **Open .ufb** and select the downloaded file. Check the draft and destination, then choose **Send feedback**. Saving in the extension alone never submits a report.
 
-The sole permission is `activeTab`. The extension adds no tab URL, title or history to the manifest. Those details can still appear in the pixels or your note. There is no automatic detection. The preview scales to fit the popup and masking requires a pointer. Omit the screenshot if you cannot review it confidently.
+### When giving feedback on the UFB docs
 
-The extension encodes a fresh PNG from the reviewed canvas before hashing and packaging it. The bundle contains no separate original or mask layer. Masking does not erase browser memory, the source page or earlier downloads. The file is unencrypted. Choose a trusted download location.
+On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/), **Find destination** can offer **Open local sender** after you save. This requires a local copy of Studio running on the same device as the browser. It opens a new tab and closes the popup. Save any edits first. Select the downloaded file in Studio yourself.
 
-## Verification
+To see sent reports, choose **Open…** and **Open local Studio history**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s export history and Studio’s sent reports are separate.
 
-After building, run `python3 tests/extension.py` with Playwright and Chromium installed. The offline test simulates capture and denial, downloads bundles, verifies their hashes and checks the exported pixels.
+## What stays private
 
-Add `--installed` to also load the unpacked extension in a temporary profile and invoke its toolbar action on a synthetic page. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed. This check verifies real visible-tab capture. The download and masking checks run separately in the simulated popup.
+The extension requests access to the active tab. It does not automatically include the page address, page title or browsing history. Those details can still appear in your text or screenshot. Each mask replaces pixels in the saved image. The bundle contains no unmasked original. Earlier downloads and the original webpage stay unchanged.
+
+There is no automatic redaction. If you cannot check or mask the image confidently, leave it out. Save the unencrypted file somewhere you trust.

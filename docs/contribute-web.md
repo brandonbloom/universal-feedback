@@ -1,0 +1,84 @@
+# Work on the web app and browser extensions
+
+Run commands from the repository root. Use synthetic data in a disposable browser profile. The demo receiver allows anyone with access to read or delete reports.
+
+## Run the site
+
+Use Go 1.25.4+, Python 3.12, Node 24 and Graphviz with `dot` on your path. On macOS or Linux, run
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+make serve
+```
+
+Open the [local site](http://127.0.0.1:8787/) or [Bundle studio](http://127.0.0.1:8787/app/). The Go receiver writes `inbox.db` in the working directory. To exercise the Python prototype separately, stop the Go receiver and use `python -m ufb serve` with its own SQLite `feedback.db`.
+
+In a second shell, use the [CLI](cli.html) to generate a sample archive for **Open .ufb**. Add file paths to `pack` for attachments.
+
+```sh
+bin/ufb pack -message 'Please add sorting' example.ufb
+bin/ufb inspect example.ufb
+bin/ufb screen example.ufb
+bin/ufb send example.ufb
+bin/ufb history
+```
+
+## Test Studio and the web composer
+
+In an activated shell, run the relevant checks. Use `CHROMIUM` to select a local browser executable if needed.
+
+```sh
+python apps/web/browser_test.py
+node --test web/tests/*.test.js
+python web/tests/composer.py
+```
+
+Studio’s test starts a temporary local receiver. It covers capture denial, bundle integrity, read-only imports, title edits, resumable delivery after interruption, restoring receipts, recent report details and form submission. The composer test intercepts requests and uses synthetic attachments to verify local scrubbing and export. Use [Storybook](storybook.html) to inspect the screens and refresh snapshots.
+
+Studio accepts contiguous stored ZIP32 entries in directory order. It validates `feedback.yaml`, member names, lengths and SHA-256 digests. Compressed entries, archive comments, ZIP64 and legacy JSON manifests are unsupported. Check that text previews stop at 8 KiB and PNG, JPEG, WebP and GIF previews use local blob URLs. Other files display metadata only.
+
+## Build and test Chromium
+
+```sh
+make extension
+python tests/extension.py
+```
+
+Load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required for local export.
+
+The offline test simulates capture and denial, downloads bundles, verifies hashes and checks masked pixels. Add `--installed` to the Python command for a real toolbar capture in a temporary profile. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed.
+
+The [hosted docs](extension.html) advertise a local test receiver at `http://127.0.0.1:57704/ufb`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
+
+## Build the Safari host
+
+The iOS and macOS Xcode projects embed the same Safari Web Extension. XcodeGen reads `apps/safari/extension.yml`. The build copies the shared popup and [Web SDK](web.html) modules directly from source. Both browsers use `@fulbloom/ufb/extension` for capture, masking and export.
+
+For iOS, run
+
+```sh
+xcodegen generate --spec apps/ios/project.yml
+open apps/ios/Feedback.xcodeproj
+```
+
+For macOS, run
+
+```sh
+xcodegen generate --spec apps/macos/project.yml
+open apps/macos/Feedback.xcodeproj
+```
+
+Select the Feedback scheme. For a signed build configure the signing team for Feedback and FeedbackSafari. Run the app and enable the extension in Safari settings. The standalone macOS Swift package executable has no extension bundle.
+
+## Verify Safari on each platform
+
+1. Invoke the extension on a sample page. Enter a note and title, save a bundle and verify the download before closing.
+2. Choose **Find destination**. Check advertised methods against the [site description](discovery.html) and confirm lookup sends no draft data.
+3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
+4. Inspect the file and masked pixels in [Studio](web-app.html). Check archive integrity with `bin/ufb verify feedback.ufb`.
+5. Opt into history, save again and inspect **Open…**. Check that clearing history preserves the download.
+
+Verify toolbar invocation, permission prompts, screenshot support and downloads on each platform. The shared Chromium tests cannot establish Safari behavior.

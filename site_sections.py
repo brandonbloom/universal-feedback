@@ -33,6 +33,10 @@ groups = {
         "macos": "macOS app",
         "extension": "Browser extension",
         "safari": "Safari extension",
+    },
+    "Contributors": {
+        "contribute-web": "Web & extensions",
+        "contribute-apple": "Apple apps",
         "storybook": "Storybook",
     },
 }

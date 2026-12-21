@@ -12,6 +12,19 @@ message: "Can I reorder tasks?"
 
 A producer MUST assign a fresh UUID for new content. A single attachment is enough without a message. No title, category, contact details or reproduction steps are required.
 
+<h2 id="titles">Titles</h2>
+
+A title is an optional label for a report. A title alone cannot satisfy the requirement for a message or an attachment. For example, a client can add these top-level fields to the minimal manifest before assigning its ID.
+
+```yaml
+title: "Task reordering"
+titleSource: "generated"
+```
+
+- `title` must contain 1–120 Unicode scalar values, including at least one non-whitespace character. Carriage returns and line feeds are forbidden.
+- `titleSource` requires a title. Its only allowed value is `generated`, for an unedited AI suggestion. Omit the field for typed or edited titles. Clearing the title removes both fields.
+- The same fields travel in [delivery](delivery.html) and offline exports. Screen titles alongside messages. Treat both as untrusted text.
+
 ## Portable archive
 
 Use a stored ZIP with extension `.ufb`. The root contains one UTF-8 `feedback.yaml`. Each attachment has one entry named `artifacts/<uuid>` with its lowercase UUID. Use display names only as labels. Reject extra entries, duplicate paths, encrypted entries, compression and explicit directory entries.
