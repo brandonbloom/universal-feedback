@@ -113,6 +113,16 @@ video { display: block; max-height: 160px; max-width: 100% }
 .evidence-warning button { display: inline-flex }
 #capture[aria-expanded=true] .camera, #capture[aria-expanded=false] .remove { display: none }
 #save { flex: none; justify-content: center; padding: 11px 14px; color: var(--on-accent); background: var(--accent); font-size: 14px }
+.split { display: flex; position: relative; gap: 1px; flex: none }
+#save { border-radius: 8px 0 0 8px }
+#more { border-radius: 0 8px 8px 0; color: var(--on-accent); background: var(--accent) }
+#draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: 240px; z-index: 2;
+  background: var(--field); border: 1px solid var(--rule); border-radius: 10px; padding: 10px }
+#draft-actions label { margin-block: 8px }
+#draft-actions button { width: 100%; justify-content: center }
+#draft-status, #saved-draft { overflow-wrap: anywhere }
+#saved-draft { border-bottom: 1px solid var(--rule); margin-bottom: 12px; padding-bottom: 6px }
+#saved-draft button { display: inline-flex }
 #save:disabled { color: var(--muted); background: var(--rule); opacity: 1 }
 #contents { font-weight: 600; font-size: 13px }
 #review p { margin: 10px 0; display: flex; gap: 4px; align-items: center; justify-content: space-between }
@@ -199,13 +209,23 @@ output:not(:empty) { margin-top: 10px }
   </div>
   <div class="actions">
     <span id="contents"></span>
-    <button id="save" disabled aria-describedby="contents">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-      Save bundle
-    </button>
+    <div class="split">
+      <button id="save" disabled aria-describedby="contents">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        Save bundle
+      </button>
+      <button id="more" aria-label="More actions" aria-expanded="false" aria-controls="draft-actions">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="draft-actions" hidden>
+        <p id="retention">Stores the note, title and included files on this device until you replace or delete the draft in Open…</p>
+        <label><input id="autosave" type="checkbox" aria-describedby="retention" disabled> Autosave this draft</label>
+        <button id="save-draft" aria-describedby="retention" disabled>Save Draft</button>
+      </div>
+    </div>
   </div>
   <output role="status"></output>
-  <p class="warning">Closing discards the draft. No URL or browsing history added.</p>
+  <p class="warning" id="draft-status" role="status">Closing discards unsaved changes.</p>
   <label><input id="remember" type="checkbox">Keep the last 10 exported notes and titles on this device</label>
 </main>
 <footer>
@@ -225,6 +245,12 @@ output:not(:empty) { margin-top: 10px }
     <h1 id="recent-heading">Recent feedback</h1>
     <button id="back">Back to draft</button>
   </header>
+  <section id="saved-draft" aria-label="Saved draft" hidden>
+    <p id="draft-label"></p>
+    <button id="restore-draft">Resume saved draft</button>
+    <button id="delete-draft">Delete draft</button>
+  </section>
+  <p id="restore-error" role="status"></p>
   <p>These are download requests. Check your downloads for the files. The extension never sends them.</p>
   <div id="exports"></div>
   <button id="clear">Clear export history</button>

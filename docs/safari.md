@@ -12,6 +12,10 @@ Optionally choose **Find destination** to see where the site accepts feedback an
 
 Choose **Save bundle**. The popup runs its own checks and any site checks locally. If **Send checks** appears, **Cancel** returns to the draft and **Continue** leaves undecided suggestions out. Check your downloads before leaving the popup. To send the report, open the file in the [web app](web-app.html).
 
+## Keep a draft
+
+On a trusted device, use the arrow beside **Save bundle** to **Save Draft** once or **Autosave this draft** as you edit. Wait for the saved status before closing. This saves one local copy with the title, message and included evidence. Use **Open…** to **Resume saved draft** or **Delete draft**. See [draft storage](extension.html) for retention and privacy details.
+
 ## Find recent feedback
 
 If you opted to keep exported notes and titles, choose **Open…** to read a recent entry. Choose **Back to draft** to keep editing. **Clear export history** removes those entries from this browser. Downloaded files remain on your device.

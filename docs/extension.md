@@ -9,9 +9,19 @@ Open the page you want to comment on. Select a passage first if you want to quot
 1. Write a note or choose evidence. On supported pages the popup suggests selected text and a screenshot of the visible tab. Choose **Include** or **Exclude** beside each suggestion. When both appear, **Include all** and **Exclude all** apply to both. You can change your choices until you save.
 2. Check the screenshot for names, messages and other private details. Drag across the preview to cover an area in black. Repeat as needed. Excluding and re-including the screenshot preserves masks. To start over, choose **Remove screenshot** and then **Capture visible tab**. Masking the image leaves the selected text unchanged.
 3. For a recording, choose **Add video** and select an MP4, WebM or MOV file. Check the entire clip, including sound. Screenshot masks do not affect videos. To record a screen, use the [web app](web-app.html).
-4. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards your draft. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
+4. Choose **Save bundle**. Check your downloads for `feedback.ufb` before closing the popup. Closing discards unsaved changes. If a suggestion is undecided or the note mentions missing evidence, **Send checks** lets you **Cancel** to edit or **Continue** without the missing or undecided items.
 
 <img class="screen" src="screens/capture.png" alt="Extension screenshot preview with masking controls">
+
+## Keep a draft on this device
+
+On a trusted device, choose the arrow beside **Save bundle**. **Save Draft** keeps one editable copy in this browser. **Autosave this draft** keeps that copy up to date as you edit. Wait for the saved status before closing. If storage is unavailable, download a bundle instead.
+
+The copy includes the title, note, included text, included screenshot with its masks and any chosen video. Excluded and undecided suggestions stay out. Autosave can store an image as soon as you include it, so mask sensitive areas before enabling autosave. Saving a draft skips Send checks and contacts no destination.
+
+Choose **Open…** and **Resume saved draft**. This restores the saved choices and autosave setting without mixing in suggestions from the new page. Find the destination again if needed. Turning autosave off saves the draft once and stops further updates.
+
+The draft stays until replaced, deleted or cleared by the browser. Choose **Open…** and **Delete draft** to remove that copy. This leaves the open draft, downloads and export history alone. Draft storage is unavailable in private windows.
 
 ## Open recent feedback
 

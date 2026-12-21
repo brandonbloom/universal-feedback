@@ -19,7 +19,9 @@ Permission to send to a household receiver does not grant permission to forward 
 
 [Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember draft & receipts** lets the browser store one draft with files and local receipt titles, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
 
-The [browser extension](extension.html) can separately remember the last ten export requests with titles, notes, dates and whether each included a screenshot or video. This is opt-in. Disabling history stops future entries. Choose **Clear export history** to remove earlier entries. Clearing either history leaves unencrypted downloads and any reports you sent intact.
+The [browser extension](extension.html) offers **Save Draft** and **Autosave this draft** on trusted devices. Both store one local draft with the title, message and included files, including any selected passage you chose to attach. Mask screenshots before enabling autosave. Use **Open…** and **Delete draft** to remove that saved copy. Export history is separate.
+
+The extension can remember the last ten export requests with titles, notes, dates and whether each included a screenshot or video. This is opt-in. Disabling history stops future entries. Choose **Clear export history** to remove earlier entries. Clearing either history leaves unencrypted downloads and any reports you sent intact.
 
 ## Excision
 
