@@ -43,11 +43,20 @@ For a frontend error and a backend exception, keep two sources and link their ob
 
 Privacy is the deliberate exception to preservation. If a screenshot exposed something private, remove the sensitive original and derivatives, leave only safe replacement pixels and a minimal record that an excision occurred. A history of previous unredacted versions defeats the purpose. [Privacy](privacy.html) distinguishes this goal from today's whole-submission removal.
 
-## Trust depends on the destination
+<h2 id="trust-and-audience">Who will see my feedback?</h2>
 
-A public beta tester using an unfamiliar site, a guest at a shared television and a developer investigating a crash have different expectations. Keep the standard path simple. A trusted household app may default to rich local diagnostics. A public share action starts with explicit selection. An internal deployment may expose richer tools. Different apps can deliver to one receiver without sharing access rights.
+**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. The [discovery draft](discovery.html) describes how to send feedback. It does not yet describe who can read it or how it will be used.
 
-Offer **This time**, **Always** and **Never** for individual sensitive items, scoped to the person, device, data category and destination. Allow choices to be revisited. Central policy controls can come later. Permission to deliver locally does not authorize forwarding to AI. Run deterministic filtering and secret checks before downstream access. Withhold uninspectable evidence by default.
+Show two independent facts beside **Send**.
+
+- **Trust** reflects the reporter’s own choice. Keep a local trust store scoped to the person, device and exact destination. Let people inspect or revoke saved choices. A site cannot grant itself trust through discovery.
+- **Audience** describes who the destination says can see each part of the report, including forwarded copies. **Public** means anyone can read it. **Private** names a restricted audience, such as the support team. **Unknown** means the audience is unclear or undisclosed. A sign-in requirement tells you nothing about publication.
+
+Show the intended use in the draft with short labels such as **Public · Creates a GitHub issue**, **Private · Support team only** or **Shared with an AI service**. Name downstream recipients, show which fields and files they receive and link to the destination’s privacy policy. These are claims by the destination. The client cannot guarantee what happens after delivery.
+
+Keep private diagnostics out of public or unknown routes, even for trusted destinations. If a destination offers a separate private route, let the reporter choose it for the log and preview exactly what goes into the public issue. Otherwise, keep the log local and offer to send just the description. Withhold unchecked evidence from automatic forwarding and run [privacy checks](privacy.html) before sharing.
+
+Offer **This time**, **Always** and **Never** for individual data categories. Ask again if the audience, use or forwarding destination changes. Permission to send to a local receiver alone never authorizes forwarding to an AI service.
 
 ## The website is part of the product
 
