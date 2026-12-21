@@ -52,6 +52,13 @@ def check_contrast(elements, scheme):
 
 def check_theme(page, scheme):
     page.emulate_media(color_scheme=scheme)
+    suffix = "-paper.svg" if scheme == "dark" else ".svg"
+    for width, mark in ((390, "icon"), (1200, "ufb")):
+        page.set_viewport_size({"width": width, "height": 800})
+        page.goto(origin + base + "index.html")
+        for selector, name in ((".brand img", mark), (".hero img", "gus")):
+            source = page.locator(selector).evaluate("async img => { await img.decode(); return img.currentSrc }")
+            assert source == origin + base + "brand/" + name + suffix, source
     page.goto(origin + base + "web.html")
     brightness = luminance(page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor"))
     assert (brightness < 0.1) == (scheme == "dark")
@@ -66,6 +73,9 @@ def check_theme(page, scheme):
             url = image.evaluate("async el => { await el.decode(); return el.currentSrc }")
             assert url.endswith("-dark.png") == (scheme == "dark"), url
     page.goto(origin + base + "handbook.html")
+    assert page.locator(".brand img").evaluate(
+        "async img => { await img.decode(); return img.currentSrc.startsWith('data:image/svg+xml;') }"
+    )
     # Check the plain block style and every token color in the published examples.
     page.locator(".copy").first.evaluate("""article => {
       const plain = document.createElement("pre");

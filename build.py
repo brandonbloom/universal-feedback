@@ -90,7 +90,6 @@ for src in [
     "site/style.css",
     "site/search.js",
     "site/feedback.js",
-    "site/hero.svg",
     "examples/note.json",
     "examples/video.json",
 ]:
@@ -101,10 +100,10 @@ subprocess.run(
 diagram = out / "model.svg"
 diagram.write_text(diagram.read_text().replace("</svg>", """<style>
 @media (prefers-color-scheme: dark) {
-  .node path { fill: #332e4c }
-  text { fill: #f3f1ff }
-  .edge path, .edge polygon { stroke: #b9acff }
-  .edge polygon { fill: #b9acff }
+  .node path { fill: #2e4056 }
+  text { fill: #f3f1eb }
+  .edge path, .edge polygon { stroke: #b8d7ea }
+  .edge polygon { fill: #b8d7ea }
 }
 </style></svg>"""))
 catalog = json.loads(Path("registry.json").read_text())
@@ -220,9 +219,16 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         content = Path(f"site/{slug}.html").read_text()
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">{discovery_link.format("")}</head>
+<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">{discovery_link.format("")}
+<link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/icon-paper.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)"></head>
 {body_tag}<header><nav class="wrap"><a class="brand" href="index.html">
-<svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><path fill="#614bd5" d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>UFB</a>
+<picture>
+  <source media="screen and (max-width: 480px) and (prefers-color-scheme: dark)" srcset="brand/icon-paper.svg">
+  <source media="screen and (max-width: 480px)" srcset="brand/icon.svg">
+  <source media="screen and (prefers-color-scheme: dark)" srcset="brand/ufb-paper.svg">
+  <img src="brand/ufb.svg" alt="UFB home">
+</picture></a>
 <div class="links">
 {search_button}
 <button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>

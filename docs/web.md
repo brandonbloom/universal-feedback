@@ -32,6 +32,24 @@ A separate tool can use the same dialog as a **standalone composer**. For exampl
 
 The composer shows the destination, subject, note, context and attachments in the draft. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
 
+## Match your site
+
+The composer inherits CSS custom properties from the document body. Set both accent colors together so the button label stays readable. Check both system appearances. Omit the properties for the [UFB theme](branding.html).
+
+```css
+body {
+  --ufb-font: system-ui, sans-serif;
+  --ufb-accent: #234e46;
+  --ufb-on-accent: white;
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    --ufb-accent: #b8e4d8;
+    --ufb-on-accent: #16322b;
+  }
+}
+```
+
 ## Email drafts
 
 When discovery returns an [email destination](discovery.html#email), show its address and offer **Save email draft**. After Send checks, pass the reviewed bundle and its matching fields to `emailDraft`. The helper returns a local `message/rfc822` Blob with a `feedback.ufb` attachment. The Web SDK accepts bundles up to 16 MiB before encoding. The mail provider may have a smaller limit.

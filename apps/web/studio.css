@@ -2,34 +2,34 @@
   font:
     16px/1.5 system-ui,
     sans-serif;
-  color: #202033;
+  color: #162335;
   background: var(--soft);
   color-scheme: light;
-  --soft: #f5f5fa;
+  --soft: #f3f1eb;
   --paper: white;
-  --muted: #65647a;
+  --muted: #536170;
   --notice: #fff2da;
   --warning: #854020;
   --on-accent: white;
-  --line: #dfdfe9;
+  --line: #cccfcf;
   --edge: var(--line);
-  --brand: #5437d6;
-  --tint: #efecff;
+  --brand: #162335;
+  --tint: #e4e8eb;
   --accent: var(--brand);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    color: #f3f2ff;
-    --soft: #16151f;
-    --paper: #1e1d29;
-    --muted: #bcbbcc;
+    color: #f3f1eb;
+    --soft: #162335;
+    --paper: #213145;
+    --muted: #bcc5cf;
     --notice: #382b21;
     --warning: #ffbc90;
-    --line: #444354;
-    --brand: #beb2ff;
-    --on-accent: #191821;
-    --tint: #373053;
+    --line: #475566;
+    --brand: #f3f1eb;
+    --on-accent: #162335;
+    --tint: #334457;
   }
 }
 * {
@@ -48,7 +48,6 @@ main {
 }
 header,
 .row,
-header strong,
 .choice {
   display: flex;
   align-items: center;
@@ -60,12 +59,8 @@ header {
   border-bottom: 1px solid var(--line);
 }
 .mark {
-  font: bold 32px/36px system-ui;
-  background: var(--accent);
-  width: 36px;
-  text-align: center;
-  color: var(--on-accent);
-  border-radius: 10px;
+  width: 94px;
+  height: auto;
 }
 small,
 code {
@@ -148,7 +143,7 @@ button:disabled {
 #more {
   flex: none;
   width: 46px;
-  border-left: 1px solid #ffffff80;
+  border-left: 1px solid var(--on-accent);
   border-radius: 0 9px 9px 0;
   font-size: 18px;
 }
@@ -239,7 +234,7 @@ p {
   padding: 12px;
   text-align: center;
   background: var(--soft);
-  border: 1px dashed #b2b1ca;
+  border: 1px dashed var(--muted);
   border-radius: 12px;
   margin: 16px 0 0;
 }
@@ -301,9 +296,9 @@ dialog::backdrop {
   max-width: 94%;
   padding: 12px 18px;
   border-radius: 10px;
-  background: #202033;
+  background: var(--accent);
   overflow-wrap: anywhere;
-  color: white;
+  color: var(--on-accent);
 }
 #progress,
 #storage {

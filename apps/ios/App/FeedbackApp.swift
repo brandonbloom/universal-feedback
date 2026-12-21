@@ -28,6 +28,7 @@ import UFB
 }
 
 @main struct FeedbackApp: App {
+    @Environment(\.colorScheme) private var colors
     @AppStorage("householdDestination") private var useHousehold = false
     @State private var session = HouseholdSession()
     @State private var presentation = FeedbackPresentation.shared
@@ -65,13 +66,22 @@ import UFB
                         Button("Delete", role: .destructive) { presentation.deleting = entry }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background(colors.feedbackBackground)
                 .searchable(text: $search, prompt: "Subject, status or reference")
                 .overlay {
                     if !search.isEmpty && matches.isEmpty {
                         ContentUnavailableView.search(text: search)
                     } else if library.entries.isEmpty {
-                        ContentUnavailableView("No feedback yet", systemImage: "tray",
-                            description: Text("Write a note or pick a file. Drafts stay on this device."))
+                        ContentUnavailableView {
+                            VStack {
+                                Image("Gus").resizable().scaledToFit().frame(height: 112)
+                                    .foregroundStyle(colors.feedbackForeground).accessibilityHidden(true)
+                                Text("No feedback yet")
+                            }
+                        } description: {
+                            Text("Write a note or pick a file. Drafts stay on this device.")
+                        }
                     }
                 }
                 .navigationTitle("Feedback")
@@ -85,7 +95,11 @@ import UFB
                 .safeAreaInset(edge: .bottom) {
                     Button { presentation.selected = Report.newDraft(useHousehold: useHousehold) } label: {
                         Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).controlSize(.large).padding()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(colors.feedbackForeground)
+                    .foregroundStyle(colors.feedbackBackground)
+                    .controlSize(.large).padding()
                 }
                 .task {
                     do { try library.reload() }
@@ -138,6 +152,7 @@ struct SendConfirmation {
 }
 
 struct Editor: View {
+    @Environment(\.colorScheme) private var colors
     @State private var confirmation = SendConfirmation()
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -306,6 +321,8 @@ struct Editor: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(colors.feedbackBackground)
             .disabled(busy)
             .task(id: DraftSnapshot(report)) {
                 if dirty {

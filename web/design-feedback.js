@@ -21,7 +21,7 @@ export function designPreview(panel, layer, rect, initial = {}) {
   const color = controls.querySelector("#color");
   const padding = controls.querySelector("#padding");
   replacement.value = initial.text ?? "";
-  color.value = initial.color ?? "#28243f";
+  color.value = initial.color ?? "#162335";
   padding.value = initial.padding ?? "";
   let painted = Boolean(initial.color);
   function value() {
@@ -39,7 +39,7 @@ export function designPreview(panel, layer, rect, initial = {}) {
     const proposal = value();
     sample.hidden = !proposal.description;
     sample.textContent = proposal.text || "Sample text";
-    sample.style.color = proposal.color ?? "#28243f";
+    sample.style.color = proposal.color ?? "#162335";
     sample.style.padding = (proposal.padding ?? 4) + "px";
   }
   color.oninput = () => { painted = true; };
@@ -47,7 +47,7 @@ export function designPreview(panel, layer, rect, initial = {}) {
   controls.querySelector("#reset-design").onclick = () => {
     painted = false;
     replacement.value = padding.value = "";
-    color.value = "#28243f";
+    color.value = "#162335";
     update();
   };
   update();
