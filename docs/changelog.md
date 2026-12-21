@@ -6,11 +6,11 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- Feedback confirmations show a short reference you can use when following up. Select the code in the web composer to see the full reference.
 - The embedded [feedback form](web.html) groups the page name and reporting app under **Include page details**. Clear it to leave both out.
 - Drop files onto the [feedback form](start.html) to attach them. Review the files in your draft and remove any you want to leave out before sending.
 - Search the docs with **⌘K** or **Ctrl+K**. Use the arrow keys to move among results. Queries stay in your browser.
 - Start a draft with **Compose Feedback** in Siri or Shortcuts on [Mac](macos.html) and [iOS](ios.html). Review any dictated text before you send.
-- After sending, look for a reference ID. If a destination returns no receipt, the web apps and browser extension show the local report ID instead. Keep it with your copy of the report.
 - [Bundle Studio](web-app.html) shares its writing and attachment controls with the web composer. Click outside the embedded composer to close it. If your draft has unsent changes, you can keep editing.
 - Sites can use a [signed-in session](web.html#sender) to associate a report with your account. A developer can opt into local sender recognition on a private test machine.
 - In the [Mac app](macos.html), use the arrow beside **Send** or **Retry** to save a draft or export a bundle. You can save even when the destination is unavailable.

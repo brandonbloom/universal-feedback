@@ -101,6 +101,8 @@ extension HouseholdTests {
         XCTAssertNil(Entry(draft).tracked)
         var saved = draft
         try await draft.send(transport: tracker, reporter: reporter, checkpoint: { saved = $0 }, progress: { _, _ in })
+        XCTAssertNil(Entry(Report()).reference)
+        XCTAssertEqual(Entry(saved).reference, submitted)
         let report = try XCTUnwrap(Entry(saved).tracked)
         XCTAssertEqual(report.tracker.absoluteString, "https://feedback.fulbloom.com/tracker/\(submitted.uuidString.lowercased())")
         let count = try await report.outstanding(using: tracker, reporter: reporter)

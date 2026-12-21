@@ -1,6 +1,6 @@
 import { bindFileDrop } from "./web/draft-fields.js";
 import { version, chunkBytes } from "./web/routes.js";
-import { Client, confirmEvidence } from "./web/client.js";
+import { Client, confirmEvidence, feedbackReference } from "./web/client.js";
 import { recipientNotices } from "./web/send-checks.js";
 import { bundleFilename } from "./web/archive.js";
 import { discover, discoverDogfood } from "./web/discovery.js";
@@ -670,10 +670,24 @@ async function finish(sending) {
       delivered = destination.url;
       status.textContent = "Feedback sent to " + destination.url;
       const label = document.createElement("strong");
-      label.textContent = reference ? "Reference ID " : "Local report ID ";
+      label.textContent = "Reference ";
       const code = document.createElement("code");
-      code.textContent = reference || prepared.id;
+      const full = reference || prepared.id;
+      const short = feedbackReference(full);
+      code.textContent = short;
       status.append(document.createElement("br"), label, code);
+      if (!reference) status.append(" (from your draft)");
+      if (short !== full) {
+        const toggle = document.createElement("button");
+        toggle.textContent = "Show full reference";
+        toggle.type = "button";
+        toggle.onclick = () => {
+          const expand = code.textContent === short;
+          code.textContent = expand ? full : short;
+          toggle.textContent = expand ? "Show short reference" : "Show full reference";
+        };
+        status.append(" ", toggle);
+      }
       rememberFeedback(new URL(destination.url).origin);
       return;
     }
@@ -733,7 +747,7 @@ function rememberFeedback(recipient) {
     };
     localStorage.setItem(historyKey, JSON.stringify([entry, ...readHistory()].slice(0, 10)));
   } catch {
-    status.textContent += " Could not update local history.";
+    status.append(" Could not update local history.");
   }
 }
 

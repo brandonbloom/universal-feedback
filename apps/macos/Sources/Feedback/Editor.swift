@@ -278,7 +278,7 @@ struct Editor: View {
                         Text(verbatim: report.manifest.message ?? "No message")
                         Divider()
                         LabeledContent("App", value: report.manifest.app ?? "Excluded")
-                        LabeledContent("Report ID", value: report.manifest.id.uuidString).font(.caption.monospaced())
+                        ReportReference(id: report.manifest.id)
                         attachments
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }
@@ -286,7 +286,7 @@ struct Editor: View {
                 .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
                 if let receipt = model.receipt {
-                    Text("Manifest accepted · \(receipt.received)").textSelection(.enabled)
+                    Text("Report received · \(receipt.received)").textSelection(.enabled)
                 }
                 Button("Edit") { model.edit() }
             } else {

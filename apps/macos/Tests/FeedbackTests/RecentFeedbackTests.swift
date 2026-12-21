@@ -5,6 +5,16 @@ import UFB
 
 final class RecentFeedbackTests: XCTestCase {
     @MainActor
+    func testReferenceUsesEightLowercaseCharacters() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "0A1B2C3D-217A-431E-980F-F1E16F534135"))
+        XCTAssertEqual(ReportReference(id: id).short, "0a1b2c3d")
+        let history = HistorySelection()
+        history.entries = [SentFeedback(try Manifest(id: id, message: "Example"))]
+        history.search = "0a1b2c3d"
+        XCTAssertEqual(history.matches.map(\.id), [id])
+    }
+
+    @MainActor
     func testMenuAndLocalRetention() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
