@@ -383,6 +383,7 @@ struct SentFeedbackView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
+                LabeledContent("Report ID", value: entry.id.uuidString.lowercased()).font(.caption.monospaced())
                 Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
                 if let endpoint = entry.endpoint(approval: approval) {
                     ReportInspection(entry: entry, endpoint: endpoint).id(endpoint)

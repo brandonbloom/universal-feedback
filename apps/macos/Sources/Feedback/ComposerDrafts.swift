@@ -133,7 +133,7 @@ extension Composer {
     }
 
     @discardableResult
-    func newDraft() async -> Bool {
+    func newDraft(suggestCapture: Bool = true) async -> Bool {
         guard !busy, !capture.active else { return false }
         busy = true
         defer { busy = false }
@@ -142,12 +142,21 @@ extension Composer {
             try await library?.deselect()
             reset()
             busy = false
-            didStartDraft?()
+            if suggestCapture { didStartDraft?() }
             return true
         } catch {
             draftError = "Could not start a new draft."
             return false
         }
+    }
+
+    func startShortcutDraft(_ message: String) async -> Bool {
+        guard library != nil, draftError == nil, sendChecks == nil,
+              !capture.preparing, capture.automatic == nil,
+              await newDraft(suggestCapture: false) else { return false }
+        port = presetPort ?? ""
+        draft.message = message
+        return true
     }
 
     // Capture first. A cancelled or unsuccessful capture must not switch the

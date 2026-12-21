@@ -35,7 +35,6 @@ struct ReportInspection: View {
 
     var body: some View {
         Divider()
-        Text(verbatim: entry.id.uuidString.lowercased()).font(.caption.monospaced())
         Text(verbatim: endpoint.absoluteString).foregroundStyle(.secondary)
             .task(id: attempt) {
                 failure = nil

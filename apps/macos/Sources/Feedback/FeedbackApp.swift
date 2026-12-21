@@ -27,6 +27,8 @@ final class InstanceLock {
 
 @MainActor
 final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    static private(set) weak var running: MenuAgent?
+    private var restoration: Task<Void, Never>?
     private var instance: InstanceLock?
     private let model = Composer()
     private let recent = RecentFeedback()
@@ -115,7 +117,15 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
                 window.presentFeedbackWindow()
             }
         }
-        Task { await model.restoreDrafts(from: DraftStore()) }
+        restoration = Task { await model.restoreDrafts(from: DraftStore()) }
+        MenuAgent.running = self
+    }
+
+    func composeFromShortcut(_ message: String) async throws {
+        await restoration?.value
+        guard quickCapture == nil, window.attachedSheet == nil,
+              await model.startShortcutDraft(message) else { throw DraftIntentError.unavailable }
+        window.presentFeedbackWindow()
     }
 
     // The local supervisor relaunches through an atomically updated symlink.

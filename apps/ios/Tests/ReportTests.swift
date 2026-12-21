@@ -294,3 +294,25 @@ final class DraftRecoveryTests: XCTestCase {
         XCTAssertTrue(library.entries.isEmpty)
     }
 }
+
+final class ShortcutTests: XCTestCase {
+    @MainActor
+    func testComposeKeepsDraftAndDoesNotReplaceOpenEditor() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = Library(folder: folder)
+        let presentation = FeedbackPresentation(library: library)
+        try presentation.compose("Dictated text", useHousehold: true)
+        let draft = try XCTUnwrap(presentation.selected)
+        XCTAssertEqual(try library.load(draft.id).message, "Dictated text")
+        XCTAssertEqual(draft.destination, Household.origin.absoluteString)
+        XCTAssertNil(draft.frozen)
+        XCTAssertNil(draft.receipt)
+        XCTAssertThrowsError(try presentation.compose("Another", useHousehold: false))
+        XCTAssertEqual(presentation.selected?.id, draft.id)
+        presentation.selected = nil
+        try presentation.compose("", useHousehold: false)
+        XCTAssertEqual(presentation.selected?.destination, "")
+        XCTAssertEqual(library.entries.count, 1)
+    }
+}

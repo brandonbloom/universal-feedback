@@ -134,3 +134,29 @@ private struct DraftReceiver: Transport {
         ])
     }
 }
+
+extension ComposerDraftTests {
+    @MainActor
+    func testShortcutSavesCurrentDraftWithoutSamplingTheScreen() async throws {
+        let store = DraftStore(directory: directory())
+        let model = Composer()
+        await model.restoreDrafts(from: store)
+        model.draft.message = "Original"
+        model.port = "59990"
+        let original = model.localID
+        model.didStartDraft = { XCTFail("Unexpected screen capture") }
+        let started = await model.startShortcutDraft("Dictated text")
+        XCTAssertTrue(started)
+        XCTAssertEqual(try store.load(original).draft.message, "Original")
+        XCTAssertNotEqual(model.localID, original)
+        XCTAssertEqual(model.port, "")
+        XCTAssertEqual(model.draft.message, "Dictated text")
+        XCTAssertNil(model.report)
+        XCTAssertNil(model.receipt)
+        model.busy = true
+        let replaced = await model.startShortcutDraft("")
+        XCTAssertFalse(replaced)
+        XCTAssertEqual(model.draft.message, "Dictated text")
+        _ = await model.flushDraft()
+    }
+}

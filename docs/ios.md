@@ -10,6 +10,10 @@
 
 Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 
+## Siri and Shortcuts
+
+Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave **Message** blank for a fresh draft or pass the result of **Dictate Text**. UFB saves supplied text on the device and opens it for editing. Close an open report before starting another. Check your destination and tap **Send** to deliver.
+
 ## Save or send
 
 The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies omit invalid or incomplete addresses.
@@ -28,7 +32,7 @@ For a custom destination, enter a trusted test receiver’s HTTPS address, such 
 
 ## Find and retry reports
 
-Search **Feedback** by visible title or status, such as **Draft** or **Sent**. Tap a report to open it. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+Search **Feedback** by visible title or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, select the report ID to copy it. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
 ## Answer a question
 
