@@ -39,12 +39,36 @@ with sync_playwright() as playwright:
     page.route("**/*", serve)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    failed = browser.new_page()
+    failed.set_default_timeout(5000)
+    failed.route("**/*", serve)
+    failed.route("**/collect.js", lambda route: route.abort())
+    failed.goto("https://sample.invalid/")
+    failed.evaluate("""async () => {
+      navigator.mediaDevices.getDisplayMedia = () => { window.requested = true };
+      await (await import("./embed.js")).present({message:"Keep this draft"});
+    }""")
+    failed.locator("#record").click()
+    failed.get_by_text("Capture unavailable.", exact=False).wait_for()
+    expect(failed.locator("#message")).to_have_value("Keep this draft")
+    expect(failed.locator("#send")).to_be_enabled()
+    assert not failed.evaluate("window.requested")
+    failed.close()
+
     page.goto("https://sample.invalid/")
+    requests = []
+    page.on("request", lambda request: requests.append(request.url.removeprefix("https://sample.invalid/")))
+    page.evaluate("async () => { await import('./embed.js') }")
+    assert requests == ["embed.js", "selection.js"], requests
     discard = page.get_by_role("dialog", name="Discard feedback?")
     page.evaluate("""async () => {
         const {present} = await import("./embed.js");
         await present({exportOnly: true});
     }""")
+    assert set(requests) == {
+        "embed.js", "selection.js", "composer.js", "draft-fields.js", "client.js",
+        "send-checks.js", "routes.js",
+    }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
       window.pasteImage = (target, type = "image/png") => {
@@ -81,10 +105,13 @@ with sync_playwright() as playwright:
         return stream;
       };
     }""")
+    assert "collect.js" not in requests
     page.locator("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
+    assert requests.count("collect.js") == 1
     expect(page.locator("#items video")).to_have_count(0)
     page.locator("#record").click()
+    page.get_by_text("Stop recording").wait_for()
     page.evaluate("framesReady")
     page.get_by_text("Stop recording").click()
     expect(page.locator("#items video")).to_have_js_property("videoWidth", 80)
@@ -187,8 +214,10 @@ with sync_playwright() as playwright:
     expect(identifier).to_be_hidden()
     privacy.click()
     identifier.fill("canary")
+    assert "privacy.js" not in requests
     page.get_by_text("Preview scrub").click()
     page.get_by_text("Remove binary files", exact=False).wait_for()
+    assert requests.count("privacy.js") == 1
     page.get_by_role("button", name="Send", exact=True).click()
     assert page.evaluate("sent.length") == 0
     identifier.fill("")

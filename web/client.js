@@ -3,6 +3,15 @@ import { version, manifestSchema, routes, chunkBytes } from "./routes.js";
 import { evaluateSendChecks } from "./send-checks.js";
 
 /**
+ * Determine whether a media type is eligible for local text review.
+ * @param {string} type File media type.
+ * @returns {boolean} True for text and JSON, pending UTF-8 and size checks.
+ */
+export function isText(type) {
+  return /^(text\/[^;]+|application\/(?:json|[^;]+\+json))(;|$)/i.test(type);
+}
+
+/**
  * Format a reference for people. Keep the full ID for storage and requests.
  * @param {string} id Report UUID or a destination's own reference.
  * @returns {string} A short UUID prefix or the original reference.

@@ -1,5 +1,6 @@
 """Guard the published boundary and examples from accidental drift."""
 
+import gzip
 import json
 import jsonschema
 import yaml
@@ -30,6 +31,31 @@ class Links(HTMLParser):
 
 
 class Contract(TestCase):
+    def test_embed_sizes(self):
+        page = Path("dist/web.html").read_text()
+        self.assertNotIn("<!-- embed-sizes -->", page)
+        for label, names in (
+            ("Page load", ["embed", "selection"]),
+            ("First open", ["composer", "draft-fields", "client", "routes", "send-checks"]),
+            ("Screenshot or recording", ["collect"]),
+            ("Preview scrub", ["privacy"]),
+            ("Annotate page", ["visual-feedback"]),
+            ("Design suggestions", ["design-feedback"]),
+            ("Prepare annotations", ["annotations"]),
+            ("Extension check", ["bridge"]),
+            ("Save bundle", ["archive"]),
+        ):
+            with self.subTest(label=label):
+                modules = [Path(f"dist/web/{name}.js").read_bytes() for name in names]
+                raw = sum(map(len, modules))
+                zipped = sum(len(gzip.compress(m, compresslevel=9, mtime=0)) for m in modules)
+                if label == "Page load":
+                    self.assertLessEqual(zipped, 3 * 1024)
+                row = page.split(f"<td>{label}</td>", 1)[-1].split("</tr>", 1)[0]
+                self.assertIn(f">{len(names)}</td>", row)
+                self.assertIn(f">{raw:,} B</td>", row)
+                self.assertIn(f">{zipped:,} B</td>", row)
+
     def test_regenerate(self):
         paths = [
             "spec/openapi.json",

@@ -2,7 +2,7 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer.
+The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer. See [what loads when](#sizes) for the cost of adding a Feedback button.
 
 <h2 id="embedding">Embedding</h2>
 
@@ -31,6 +31,27 @@ Set `app` and `component` to identify what the report concerns. Set `reportingAp
 A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This also shows a **To:** line with the destination. Use `standalone: true` to show that line independently of the page details controls.
 
 The embedded composer shows the subject, note, context and attachments. Use `delivery.notice` for a privacy warning such as “This creates a public issue.” Send checks still flag potentially sensitive information for other origins. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
+
+<h2 id="sizes">What loads when</h2>
+
+The [example above](#embedding) loads only the entry point and selection helper before the first click. Importing the SDK collects no page content and installs no listeners. The dialog waits for `present()`. Keep dynamic imports split when bundling your site.
+
+To load **zero SDK bytes** before the first click, move the import into the handler. This adds a network round trip on first use. If you need to preserve selected text before the button takes focus, load the selection helper in advance.
+
+```javascript
+feedbackButton.onclick = async () => {
+  const { present } = await import("./web/embed.js");
+  return present({ app: "Reader" });
+};
+```
+
+The table uses the example with the top-level import.
+
+<!-- embed-sizes -->
+
+Each row counts **additional JavaScript** in this build, starting with an empty cache. First open covers the default dialog. The remaining rows depend on which features you enable or use. The extension check and design suggestions can load alongside the dialog and annotation editor respectively.
+
+Sizes include comments in the published modules. Gzip estimates compress each file separately at level 9. Your site's own code, HTTP headers and feedback data are excluded.
 
 ## Match your site
 

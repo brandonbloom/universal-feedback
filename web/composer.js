@@ -1,8 +1,6 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields } from "./draft-fields.js";
 import { recipientNotices } from "./send-checks.js";
-import { Client, feedbackReference, nextFeedbackNumber, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
-import { isText } from "./privacy.js";
-import { screenshot, screenRecording } from "./collect.js";
+import { isText, Client, feedbackReference, nextFeedbackNumber, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 
 export function openComposer({
   app,
@@ -621,11 +619,29 @@ export function openComposer({
     generation++;
     return true;
   }
+  // Never leave a shared stream running while a module downloads. On a slow
+  // connection the browser may require a fresh click to open the picker.
+  let tools;
+  async function loadCaptureTools() {
+    try {
+      tools = await import("./collect.js");
+    } catch {
+      status.textContent = "Capture unavailable. Attach a file instead.";
+      return false;
+    }
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
+      status.textContent = "Ready. Choose the capture tool again.";
+      return false;
+    }
+    return true;
+  }
   $("#capture").onclick = async () => {
     const pending = generation;
-    dialog.style.visibility = "hidden";
     try {
-      const item = await screenshot();
+      if (!tools && !(await loadCaptureTools())) return;
+      if (pending !== generation || !dialog.open) return;
+      dialog.style.visibility = "hidden";
+      const item = await tools.screenshot();
       if (pending === generation) add(item);
     } catch {
       status.textContent = "Capture unavailable. Attach a screenshot instead.";
@@ -641,7 +657,8 @@ export function openComposer({
     status.textContent = "";
     let item;
     try {
-      item = await screenRecording(root);
+      if (!tools && !(await loadCaptureTools())) return;
+      if (dialog.open) item = await tools.screenRecording(root);
     } catch (error) {
       status.textContent = error.message;
     } finally {

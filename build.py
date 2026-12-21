@@ -1,5 +1,6 @@
 """Build a static site. Only explicitly listed assets are copied."""
 
+import gzip
 import json
 import os
 import re
@@ -15,6 +16,44 @@ from pagefind_bin import get_executable
 from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections
 from ufb.model import DESTINATION_SCHEMA, SDK, VERSION
+
+
+def embed_sizes():
+    """Measure the native modules as served, compressing each response separately."""
+    modules = {path.name: (out / path).read_bytes() for path in Path("web").glob("*.js")}
+    # The SDK uses relative ES imports. Follow static edges only, including re-exports.
+    imports = re.compile(r"""^\s*(?:import\s+|export\s+(?=[{*]))(?:[^;]*?\bfrom\s+)?["']\./([^"']+)["']""", re.M)
+
+    def graph(entry):
+        pending, seen = {entry}, set()
+        while pending:
+            name = pending.pop()
+            seen.add(name)
+            pending.update(set(imports.findall(modules[name].decode())) - seen)
+        return seen
+
+    idle = graph("embed.js")
+    opened = idle | graph("composer.js")
+    rows = [
+        ("Page load", idle),
+        ("First open", opened - idle),
+        ("Extension check", graph("bridge.js") - opened),
+        ("Screenshot or recording", graph("collect.js") - opened),
+        ("Preview scrub", graph("privacy.js") - opened),
+        ("Annotate page", graph("visual-feedback.js") - opened),
+        ("Design suggestions", graph("design-feedback.js") - opened - graph("visual-feedback.js")),
+        ("Prepare annotations", graph("annotations.js") - opened),
+        ("Save bundle", graph("archive.js") - opened),
+    ]
+    table = ["| When | Files | Raw | Gzip |", "| --- | ---: | ---: | ---: |"]
+    for label, files in rows:
+        if not files:
+            continue
+        raw = sum(len(modules[name]) for name in files)
+        zipped = sum(len(gzip.compress(modules[name], compresslevel=9, mtime=0)) for name in files)
+        table.append(f"| {label} | {len(files)} | {raw:,} B | {zipped:,} B |")
+    return "\n".join(table)
+
 
 static = os.getenv("UFB_STATIC_SITE") == "1"
 body_tag = "<body data-static>" if static else "<body>"
@@ -190,8 +229,11 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
     )
     if slug in sections:
         source = Path(f"docs/{slug}.md")
+        content = source.read_text()
+        if slug == "web":
+            content = content.replace("<!-- embed-sizes -->", embed_sizes())
         body = markdown.markdown(
-            source.read_text(), extensions=["tables", "fenced_code", "codehilite"],
+            content, extensions=["tables", "fenced_code", "codehilite"],
             extension_configs={"codehilite": {"guess_lang": False}},
         )
         body = re.sub(r'<img class="screen" src="screens/([a-z-]+)\.png"[^>]*>', picture, body)
