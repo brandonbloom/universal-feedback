@@ -23,7 +23,7 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 }
 ```
 
-The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). The GitHub Pages address is provisional. Until publication, use the local schema for editor validation. Clients compare the full URL locally without fetching it.
+The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). The GitHub Pages address is provisional. The versioned schema is also included in the offline handbook. Clients compare the full URL locally without fetching it.
 
 This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
 

@@ -8,7 +8,7 @@ You can also ask your agent to draft a note from your conversation. With the [MC
 
 ## Try it in two minutes
 
-Open [Little List](demo.html), add a task and choose **Send feedback**. Attach a sample file or open **Review** and include the activity log. Save a bundle to inspect offline, or send it to the local receiver. Open **Sent** to append a note.
+Open [Little List](demo.html), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Attach a sample file or open **Review** and include the activity log. Save a bundle to inspect offline. If you run the local receiver, you can also send it and open **Sent** to append a note.
 
 The demo is for a trusted local user. Anyone with access to this receiver can read and delete all submissions. Use synthetic data. The static site alone supports offline export.
 

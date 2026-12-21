@@ -1,6 +1,7 @@
 """Render an offline review copy from the same generated documentation."""
 
 import base64
+import os
 import re
 from pathlib import Path
 
@@ -12,7 +13,9 @@ root = Path("dist")
 def local_url(match):
     path = match[1]
     if path.startswith("api/") or path == "app/":
-        return 'href="http://127.0.0.1:8787/' + path + '"'
+        base = ("https://brandonbloom.github.io/universal-feedback/"
+                if os.getenv("UFB_STATIC_SITE") == "1" else "http://127.0.0.1:8787/")
+        return f'href="{base}{path}"'
     if path.endswith(".html"):
         return 'href="#' + path[:-5] + '"'
     if path.endswith(".json"):

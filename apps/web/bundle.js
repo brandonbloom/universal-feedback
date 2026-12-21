@@ -1,5 +1,5 @@
-import { parseManifest } from "/web/archive.js";
-import { version } from "/web/routes.js";
+import { parseManifest } from "../web/archive.js";
+import { version } from "../web/routes.js";
 
 const limit = 128 * 1024 ** 2;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;

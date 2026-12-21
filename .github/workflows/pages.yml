@@ -1,0 +1,53 @@
+name: Publish UFB website
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - docs/**
+      - site/**
+      - spec/**
+      - examples/**
+      - web/*.js
+      - apps/web/*.js
+      - apps/web/*.html
+      - apps/web/*.css
+      - ufb/model.py
+      - build.py
+      - api_reference.py
+      - site_sections.py
+      - handbook.py
+      - registry.json
+      - requirements*.txt
+      - ci/pages.sh
+permissions:
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash ci/pages.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

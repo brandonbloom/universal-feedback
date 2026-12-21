@@ -8,6 +8,10 @@ An unstable, local-first reference implementation for capturing and delivering f
 
 **Continuing this project?** Start with the [project handoff and next-pass plan](HANDOFF.md), [design goals](docs/vision.md) and [operator adoption plan](ADOPTION.md). The handoff and adoption plan are private. The website and offline handbook include the general vision.
 
+## Published site
+
+[Read the documentation](https://brandonbloom.github.io/universal-feedback/) or [browse the HTTP specification](https://brandonbloom.github.io/universal-feedback/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
+
 ## Start here
 
 Use Go 1.25.4+, Python 3.12, Graphviz (dot), Make and a modern browser. The [Go CLI](docs/cli.md) builds independently with `make build`. A prebuilt CLI can serve an existing dist directory without Python.

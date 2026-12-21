@@ -2,6 +2,12 @@ import { present } from "./web/embed.js";
 import { breadcrumbs, outline } from "./web/collect.js";
 
 const $ = (s) => document.querySelector(s);
+const hosted = document.body.hasAttribute("data-static");
+if (hosted) {
+  $("#sent").hidden = true;
+  $("#give").textContent = "Create feedback";
+  $("#demo-info").textContent = "Try a sample report. Save a bundle to your device. This demo never submits feedback.";
+}
 const log = breadcrumbs();
 const tasks = [
   "Collect sample notes",
@@ -38,6 +44,7 @@ $("#new").onsubmit = (e) => {
 };
 $("#give").onclick = () =>
   present({
+    exportOnly: hosted,
     app: "Little List",
     component: "Tasks",
     collectors: [

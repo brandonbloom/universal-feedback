@@ -6,6 +6,7 @@ export function openComposer({
   app,
   component,
   client = new Client(),
+  exportOnly = false,
   collectors = [],
   message = "",
   onSent,
@@ -56,6 +57,12 @@ export function openComposer({
   $("textarea").value = message;
   $("#where").textContent =
     "Destination: " + client.base + " · Saving a bundle does not send it.";
+  if (exportOnly) {
+    $("h2").textContent = "Create feedback";
+    dialog.setAttribute("aria-label", "Create feedback");
+    $(".send").hidden = true;
+    $("#where").textContent = "Save a bundle to your device. Nothing is sent.";
+  }
   function clear() {
     for (const url of previews) URL.revokeObjectURL(url);
     previews.clear();
@@ -311,7 +318,7 @@ export function openComposer({
     }
   };
   async function send() {
-    if (!ready()) return;
+    if (exportOnly || !ready()) return;
     busy = true;
     $("fieldset").disabled = true;
     $("#close").disabled = true;

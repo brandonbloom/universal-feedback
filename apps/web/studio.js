@@ -1,7 +1,7 @@
-import { discover } from "/web/discovery.js";
-import { Client, compose } from "/web/client.js";
-import { archive } from "/web/archive.js";
-import { screenshot } from "/web/collect.js";
+import { discover } from "../web/discovery.js";
+import { Client, compose } from "../web/client.js";
+import { archive } from "../web/archive.js";
+import { screenshot } from "../web/collect.js";
 import { inspect, validate } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +21,12 @@ function selectDestination(destination) {
     : "";
   $("review").disabled = !destination;
 }
-selectDestination(local);
+const hosted = document.body.hasAttribute("data-static");
+if (hosted) {
+  $("local").hidden = true;
+  $("delivery-info").textContent = "Download a bundle locally or find a destination. This site has no receiver.";
+}
+selectDestination(hosted ? null : local);
 $("domain").oninput = () => {
   $("lookup").textContent = "";
   selectDestination(null);
@@ -164,7 +169,7 @@ function unavailable() {
   $("storage").textContent = "Storage unavailable · temporary only";
 }
 try {
-  const request = indexedDB.open("ufb-studio", 1);
+  const request = indexedDB.open(hosted ? "ufb-studio-pages" : "ufb-studio", 1);
   request.onupgradeneeded = () => request.result.createObjectStore("local");
   request.onerror = unavailable;
   request.onsuccess = () => {

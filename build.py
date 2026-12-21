@@ -1,6 +1,7 @@
 """Build a static site. Only explicitly listed assets are copied."""
 
 import json
+import os
 import shutil
 import subprocess
 from html import escape
@@ -12,18 +13,22 @@ from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections
 from ufb.model import SDK, VERSION
 
+static = os.getenv("UFB_STATIC_SITE") == "1"
+body_tag = "<body data-static>" if static else "<body>"
 out = Path("dist")
 out.mkdir(exist_ok=True)
 (out / "app").mkdir(exist_ok=True)
 for asset in ("index.html", "studio.css", "studio.js", "bundle.js"):
     shutil.copy(Path("apps/web") / asset, out / "app" / asset)
-for folder in ["spec", "web"]:
-    shutil.copytree(
-        folder,
-        out / folder,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("node_modules", ".DS_Store", "tests", "package-lock.json"),
-    )
+if static:
+    app = out / "app/index.html"
+    app.write_text(app.read_text().replace("<body>", body_tag))
+for folder, pattern in [("spec", "**/*.json"), ("web", "*.js")]:
+    for asset in Path(folder).glob(pattern):
+        if asset.is_symlink():
+            raise ValueError(f"Refusing to publish symlink {asset}")
+        (out / asset).parent.mkdir(exist_ok=True, parents=True)
+        shutil.copy(asset, out / asset)
 for src in [
     "site/style.css",
     "site/hero.svg",
@@ -133,7 +138,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css"></head>
-<body><header><nav class="wrap"><a class="brand" href="index.html">
+{body_tag}<header><nav class="wrap"><a class="brand" href="index.html">
 <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><path fill="#614bd5" d="M1 12l17 8 17-8v16l-17 8-17-8zM1 8l17-8 17 8-17 8z"/></svg>UFB</a>
 <div class="links">
 <button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>
