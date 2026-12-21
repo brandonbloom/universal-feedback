@@ -51,6 +51,21 @@ class Feedback {
 }
 ```
 
+## Optional Send checks
+
+On explicit lookup only, call blocking `SendChecks.discover(origin)` on a worker thread with the chosen HTTPS origin (HTTP for loopback). The anonymous GET to `/.well-known/ufb.json` reveals a visit. It follows no redirects. Alternatively pass descriptor bytes to `SendChecks.parseDescriptor(bytes)`. Both require the exact `SendChecks.SCHEMA` and at most 32 KiB. They read only the rules. Verify delivery separately. On IOException keep the draft and use local checks. Discard discovered rules when the destination changes.
+
+```kotlin
+fun checkBeforeSend(draft: Draft, discovered: List<SendCheck>): List<SendFinding> {
+    val local = listOf(SendCheck("screen", "image", "Include a screenshot?", "screenshot"))
+    return draft.sendFindings(local, discovered)
+}
+```
+
+Run this offline after edits and before review. The optional literal matches a message substring ignoring ASCII case. Omit it for an unconditional check. A blank message is missing. Any attachment counts as `file`. The declared MIME prefix determines `image` or `video`. Each list accepts up to 16 rules and ignores malformed entries and later duplicate IDs. An oversized list is ignored in full. Local findings come first and survive matching destination IDs.
+
+Show `finding.rule.message` as plain text with no links or markup. For `SendCheckSource.DESTINATION`, label it with the chosen origin. Offer **Cancel** to return to editing and **Continue** to proceed with normal validation, privacy review and consent. The SDK has no UI and never invokes checks automatically.
+
 ## Optional delivery
 
 For built-in HTTP, declare `android.permission.INTERNET` in the host app and use `Client("https://feedback.example.org")` with your own trusted origin. Only loopback allows HTTP, subject to Android network policy. Loopback means the device itself. Redirects are disabled. Supply `Client(transport)` for a custom `Transport`, including authentication. The transport receives the reviewed data and must enforce the destination and protect the response.
@@ -69,7 +84,7 @@ From the repository root, use JDK 17, Gradle 8.14.9, Android SDK Platform 35 and
 gradle -p android assembleRelease testDebugUnitTest lintDebug dokkaGenerate
 ```
 
-The local AAR is `android/build/outputs/aar/ufb-release.aar`. A host consuming the bare AAR must also include Kotlin stdlib 2.0.21 and Gson 2.11.0. The generated KDoc reference starts at `android/build/dokka/html/index.html`. No package is published.
+The local AAR is `android/build/outputs/aar/ufb-release.aar`. A host consuming the bare AAR must also include Kotlin stdlib 2.0.21, Gson 2.11.0 and OkHttp 4.12.0 with its transitive dependencies. The generated KDoc reference starts at `android/build/dokka/html/index.html`. No package is published.
 
 For the optional Go interoperability test, run these commands from the repository root. The test creates a temporary inbox and launches its own receiver on an ephemeral loopback port.
 

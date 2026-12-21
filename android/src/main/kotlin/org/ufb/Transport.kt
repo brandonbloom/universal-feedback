@@ -17,16 +17,17 @@ data class Response(val status: Int, val body: ByteArray)
 /** Non-success HTTP response. No receiver content appears in the error. */
 class HttpError(val status: Int) : IOException("Receiver returned $status")
 
+internal fun checkedOrigin(origin: String): String {
+    val uri = URI(origin)
+    require(uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
+    require(uri.path in listOf("", "/") && uri.rawPath == uri.path)
+    require(uri.scheme == "https" || (uri.scheme == "http" && uri.host in listOf("localhost", "127.0.0.1", "[::1]")))
+    return origin.removeSuffix("/")
+}
+
 /** Blocking HTTP with fixed-length writes and no redirects. */
 internal class HttpTransport(origin: String) : Transport {
-    private val base = origin.removeSuffix("/")
-
-    init {
-        val uri = URI(origin)
-        require(uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
-        require(uri.path in listOf("", "/") && uri.rawPath == uri.path)
-        require(uri.scheme == "https" || (uri.scheme == "http" && uri.host in listOf("localhost", "127.0.0.1", "[::1]")))
-    }
+    private val base = checkedOrigin(origin)
 
     override fun execute(method: String, path: String, contentType: String?, body: ByteArray?): Response {
         val connection = URL(base + path).openConnection() as HttpURLConnection

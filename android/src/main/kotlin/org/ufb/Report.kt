@@ -75,6 +75,11 @@ class Draft @JvmOverloads constructor(var message: String? = null) {
     /** Removes evidence from future snapshots. */
     fun remove(id: UUID): Boolean = files.keys.removeAll { it.id == id }
 
+    /** Checks the editable draft offline, including empty drafts that cannot be reviewed yet. */
+    @JvmOverloads
+    fun sendFindings(local: List<SendCheck> = emptyList(), discovered: List<SendCheck> = emptyList()) =
+        SendChecks.evaluate(message, files.keys, local, discovered)
+
     /** Freezes the exact content to preview, save or retry. */
     fun review(): Report {
         val json = JsonObject().apply {
