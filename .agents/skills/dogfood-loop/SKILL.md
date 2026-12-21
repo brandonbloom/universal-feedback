@@ -43,3 +43,9 @@ Call `resolve_feedback` with the exact `id`, `revision`, `outcome` and, for `lan
 ## Codex agents
 
 Use the current thread as coordinator. Reuse active component workers or spawn temporary Codex threads in isolated worktrees for independent tasks. Use `codex/` branches. If only shared-checkout subagents are available, assign disjoint files and have the coordinator stage each change separately. Attach each PR to the coordinating chat. Track workers through landing and notify active downstream workers of relevant changes. Archive completed temporary threads after checking for outstanding changes, running services and unresolved questions. Keep the coordinator active.
+
+### Event delivery on macOS
+
+With the same queue environment, run `.venv/bin/python .agents/skills/dogfood-loop/scripts/wake.py --thread THREAD_UUID` from the checkout with the Codex CLI on PATH. Use one watcher per queue. It checks once at startup and then waits for approval directory changes. The watcher asks MCP for eligible revisions and queues a fixed wake-up message via [codex queue](https://learn.chatgpt.com/docs/developer-commands#codex-queue). Configure the receiving thread with the same queue coordinates before starting. Never interpolate feedback into the wake-up text.
+
+A wake-up is a hint. Run the ordinary pass and skip work already underway. A successful enqueue can carry a resume warning if the thread is busy or the daemon is unavailable. Keep a scheduled recovery pass for unverified reports, offline intervals and missed events. Stop the watcher when pausing the loop. Restart it after replacing the approval directory or changing the target thread.
