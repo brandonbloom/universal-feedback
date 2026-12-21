@@ -52,6 +52,7 @@ test("open questions prompt the owner for a revision-bound plain text reply", as
   assert.equal(response.headers.get("Referrer-Policy"), "same-origin");
   const html = await response.text();
   assert.ok(html.includes(`method="post" action="/tracker/${item.id}/reply"`));
+  assert.ok(html.includes("Request for information (RFI)"));
   assert.match(html, /name="requestId" value="first"/);
   assert.match(html, /name="revision" value="revision-id"/);
   assert.match(html, /<textarea id="reply-first" name="reply"/);
