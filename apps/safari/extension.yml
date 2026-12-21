@@ -23,12 +23,14 @@ targetTemplates:
           - $(SRCROOT)/../../web/discovery.js
           - $(SRCROOT)/../../web/routes.js
           - $(SRCROOT)/../../web/annotations.js
+          - $(SRCROOT)/../../web/extension.js
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/archive.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/client.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/discovery.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/routes.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/annotations.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/extension.js
         script: |
           set -eu
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
@@ -37,3 +39,4 @@ targetTemplates:
           cp "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_2"
           cp "$SCRIPT_INPUT_FILE_3" "$SCRIPT_OUTPUT_FILE_3"
           cp "$SCRIPT_INPUT_FILE_4" "$SCRIPT_OUTPUT_FILE_4"
+          cp "$SCRIPT_INPUT_FILE_5" "$SCRIPT_OUTPUT_FILE_5"

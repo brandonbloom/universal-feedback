@@ -6,6 +6,7 @@
   "exports": {
     ".": "./client.js",
     "./discovery": "./discovery.js",
+    "./extension": "./extension.js",
     "./embed": "./embed.js",
     "./collect": "./collect.js",
     "./privacy": "./privacy.js",
