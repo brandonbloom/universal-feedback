@@ -107,14 +107,19 @@ def check_screenshots(page):
         page.emulate_media(color_scheme=scheme)
         suffix = "-dark.png" if scheme == "dark" else ".png"
         expect(image).to_have_js_property("currentSrc", origin + base + "screens/capture" + suffix)
-    viewer.get_by_text("Actual size").tap()
+    expect(viewer).to_have_text("")
+    page.set_viewport_size({"width": 1200, "height": 1000})
     assert image.evaluate("img => img.width === img.naturalWidth && img.height === img.naturalHeight")
-    viewer.get_by_text("Fit to window").tap()
-    assert image.bounding_box()["width"] <= 390
-    viewer.get_by_text("Close").tap()
+    page.set_viewport_size({"width": 700, "height": 390})
+    assert image.bounding_box()["height"] <= 390
+    assert image.evaluate("img => Math.abs(img.width - img.height * img.naturalWidth / img.naturalHeight) < 1")
+    image.tap()
     expect(trigger).to_be_focused()
     trigger.press("Enter")
-    expect(viewer.get_by_text("Close")).to_be_focused()
+    expect(viewer.get_by_role("button", name="Close screenshot")).to_be_focused()
+    page.keyboard.press("Space")
+    expect(trigger).to_be_focused()
+    trigger.press("Enter")
     page.keyboard.press("Escape")
     expect(trigger).to_be_focused()
     page.set_viewport_size({"width": 1200, "height": 800})
@@ -122,7 +127,7 @@ def check_screenshots(page):
         page.goto(origin + base + slug + ".html")
         page.get_by_role("button", name="Enlarge screenshot").first.click()
         expect(image).to_be_visible()
-        expect(viewer.get_by_text("Actual size")).to_be_hidden()
+        assert image.evaluate("img => img.width === img.naturalWidth && img.height === img.naturalHeight")
         page.mouse.click(40, 350)
         expect(viewer).to_be_hidden()
 
