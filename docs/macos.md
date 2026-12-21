@@ -19,6 +19,8 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 ## Capture the screen
 
+Choose **New Feedback with Screenshot…** in the menu bar to capture the display under the pointer before the composer opens. The app saves any existing draft separately and attaches the screenshot to a new editable draft. Nothing is sent. Choose **Cancel Capture** in the menu while capture is running to keep the original draft. If access is denied, the app keeps the original draft and shows how to enable screen recording.
+
 When screen recording access is available, a new draft starts with a screenshot of the display under the pointer selected for sending. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
 
 - **Exclude** leaves the screenshot out. **Include** attaches it to the draft and enables autosave for that file. You can switch between them while the draft is open.
