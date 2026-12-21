@@ -146,7 +146,7 @@ struct Editor: View {
                 if busy {
                     ProgressView { Text(status) }
                 } else if !reading {
-                    Button("Review before sending") {
+                    Button("Review") {
                         perform {
                             _ = try report.origin()
                             _ = try report.declaration()
@@ -154,9 +154,10 @@ struct Editor: View {
                             reviewing = true
                         }
                     }
-                } else if !report.delivered {
+                }
+                if !busy && !report.delivered {
                     Section {
-                        Button(locked ? "Retry delivery" : "Send feedback") { Task { await send() } }
+                        Button(locked ? "Retry delivery" : "Send") { Task { await send() } }
                     } footer: {
                         Text("Only the message, selected files and their declarations, report ID and protocol version go to this receiver. Sending locks this copy for retries.")
                     }
@@ -227,6 +228,7 @@ struct Editor: View {
     }
 
     private func send() async {
+        guard !busy, !report.delivered else { return }
         busy = true
         status = "Contacting receiver"
         defer { busy = false }

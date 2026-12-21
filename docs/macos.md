@@ -16,18 +16,18 @@ The Xcode app includes a [Safari Web Extension](safari.html) for capturing feedb
 
 1. Choose **Compose Feedback** from the speech bubbles menu or press Option-Shift-Command-F if the menu shows that shortcut. The shortcut is registered for the life of the process.
 2. Write a message, paste a screenshot with Command-V, drag screenshots or other files onto the message field, or use **Choose Files**. Dropped files appear as attachments and leave your message unchanged. To include the frontmost app, check the suggested label. The app looks up its name, bundle identifier and version when available before activating the composer. The label travels as a single optional app string. Window titles and source paths are omitted.
-3. Select **Review**. Check the message, app label and filenames. Expand a UTF-8 preview for up to 4 KiB. **Edit** lets you remove a file or exclude context. The app snapshots bytes when you choose files. To incorporate later changes, remove and select the file again.
+3. To send the draft, choose **Send** or press Command-Return. To inspect or export it first, choose **Review**. Check the message, app label and filenames. Expand a UTF-8 preview for up to 4 KiB. **Edit** lets you remove a file or exclude context. The app snapshots bytes when you choose files. To incorporate later changes, remove and select the file again.
 4. **Save Bundle** writes an unencrypted [bundle](bundle.html) offline. For **Send**, enter a trusted test receiver's port on 127.0.0.1. Only Send or Retry starts network activity. The app checks capabilities, submits the declaration, displays acceptance and confirms file completion separately.
 
 Use synthetic samples only. Filenames, file contents and embedded metadata can disclose private information. There is no automatic scrubbing. Files must be nonempty, up to 16 files and 128 MiB total. The prototype holds selected data and archive output in memory.
 
-Successful delivery closes the composer and clears the draft after any requested local approval succeeds. A failed send or approval keeps the review open for retry. Manually closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
+Successful delivery closes the composer and clears the draft once the local handoff, if configured, succeeds. A failed send or handoff keeps the review open for retry. Manually closing the window preserves the draft until quit. **New** clears it locally. Retry uses the same ID, destination and bytes, resuming from receiver offsets. Editing content creates a new report and leaves any accepted copy at the receiver. Save before quitting to retain a portable copy for [CLI inspection, scrubbing or delivery](cli.html).
 
-## Local owner approval
+## Local dogfood sessions
 
-For an opt-in dogfood session, launch with both `-UFBPort 57704` and `-UFBApprovalDirectory "$HOME/Desktop/Feedback/approved"`. Use a trusted receiver and a private parent directory that already exists. Only the configured loopback port offers **Send & Approve**. This makes the reviewed message eligible for automated UFB changes. Attachments are evidence only. Neither report text nor an HTTP submission grants approval.
+For an opt-in dogfood session, launch with both `-UFBPort 57704` and `-UFBApprovalDirectory "$HOME/Desktop/Feedback/approved"`. Use a trusted receiver and a private parent directory that already exists. At the configured loopback port, **Send** also lets Codex act on the message. The composer indicates when this applies. Attachments provide context only.
 
-After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file containing the lowercase SHA-256 digest of the exact UTF-8 manifest message, or of empty bytes for a file-only report. The owner directory uses mode 0700 and files use 0600. Anyone with access as the local user can create proofs. Treat digests as private. If approval fails after delivery, fix directory access and retry the unchanged report. Offline export and other destinations skip approval.
+After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file containing the lowercase SHA-256 digest of the exact UTF-8 manifest message, or of empty bytes for a file-only report. The owner directory uses mode 0700 and files use 0600. Anyone with access as the local user can create proofs. Treat digests as private. If the local handoff fails after delivery, fix directory access and retry the unchanged report. Offline export and other destinations skip the handoff.
 
 ## Verification
 
@@ -42,13 +42,13 @@ For a manual check, invoke from a sample app, leave its context unchecked and re
 
 ## Markdown editor evaluation
 
-The composer edits plain text. For inline formatting, try [MarkdownKit](https://github.com/emdzej/MarkdownKit/tree/f9ba08545d57101846aaebaa473553198b4cb751) first. Its native editor displays Markdown as formatted text and reveals the markers on the active line. The draft can keep its Markdown source throughout editing, review, approval and delivery. Start with bold, italics, inline code and lists. Keep file attachments separate from the message.
+The composer edits plain text. For inline formatting, try [MarkdownKit](https://github.com/emdzej/MarkdownKit/tree/f9ba08545d57101846aaebaa473553198b4cb751) first. Its native editor displays Markdown as formatted text and reveals the markers on the active line. The draft can keep its Markdown source throughout editing, review and delivery. Start with bold, italics, inline code and lists. Keep file attachments separate from the message.
 
 All 320 upstream tests passed on macOS at revision `f9ba085`. One integration risk remains. The [drop handler](https://github.com/emdzej/MarkdownKit/blob/f9ba08545d57101846aaebaa473553198b4cb751/Sources/MarkdownEngineCore/TextView/NativeTextView/NativeTextView%2BFileDrop.swift) passes file URLs to an asynchronous task. A screenshot can disappear before that task opens it. Preserve the composer's synchronous file opening and test with a file removed immediately after the drop. Returning no Markdown from the handler prevents a second copy of the filename in the message.
 
 We also tested [ProseMirror's Markdown package](https://github.com/ProseMirror/prosemirror-markdown) 1.14.3 in Node and a disposable browser. Bold and undo worked in the browser. Its default round trip converted a single newline to a space and changed list markers. Rendering an image link attempted a network request, which the test blocked. A web editor would need offline resource controls and an exact source review after conversion.
 
-Before adopting an editor, verify keyboard navigation, VoiceOver, input methods, paste and undo. Test a multiline log and a remote image URL with networking blocked. Confirm that opening and closing review preserves the message byte for byte and that the approval digest covers exactly the text sent. No editor dependency has been added.
+Before adopting an editor, verify keyboard navigation, VoiceOver, input methods, paste and undo. Test a multiline log and a remote image URL with networking blocked. Confirm that opening and closing review preserves the message byte for byte and that the local digest covers exactly the text sent. No editor dependency has been added.
 
 ## Remaining design checks
 
