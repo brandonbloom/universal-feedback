@@ -1,5 +1,5 @@
 import { parseManifest } from "../web/archive.js";
-import { validateTitle } from "../web/client.js";
+import { validateReportMetadata } from "../web/client.js";
 import { version } from "../web/routes.js";
 
 const limit = 128 * 1024 ** 2;
@@ -26,6 +26,8 @@ export function validate(m) {
     "ufb",
     "id",
     "app",
+    "reportingApp",
+    "reportingAppVersion",
     "component",
     "traceId",
     "message",
@@ -37,7 +39,7 @@ export function validate(m) {
   for (const key of ["app", "component"]) if (m[key] != null) label(m[key]);
   if (m.traceId != null)
     check(typeof m.traceId === "string" && /^[a-f0-9]{32}$/.test(m.traceId));
-  validateTitle(m);
+  validateReportMetadata(m);
   if (m.message != null) label(m.message, 16384);
   if (m.artifacts === undefined) m.artifacts = [];
   check(
