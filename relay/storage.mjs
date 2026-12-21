@@ -2,6 +2,7 @@ import { tracker, detail, security } from "./tracker.mjs";
 import { createHash } from "node:crypto";
 
 const version = "2026.12.20";
+const manifestSchema = `https://brandonbloom.github.io/universal-feedback/spec/${version}/manifest.schema.json`;
 const chunkBytes = 1 << 20;
 const maxBytes = 32 * chunkBytes;
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -59,9 +60,15 @@ function parse(bytes) {
     requireValue(typeof value === "string" && value.trim() && !/[\ud800-\udfff]/u.test(value) &&
       [...value].length <= limit);
   }
-  const fields = ["ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion",
+  const fields = ["$schema", "ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion",
     "app", "component", "traceId", "artifacts"];
   m = record(m, fields);
+  // Preserve the version spelling for clients that read their own submissions.
+  if (Object.hasOwn(m, "ufb")) {
+    requireValue(!Object.hasOwn(m, "$schema") && m.ufb === version);
+  } else {
+    requireValue(m.$schema === manifestSchema);
+  }
   // The manifest subject is report text. The database subject is the authenticated owner.
   if (m.title !== undefined || m.titleSource !== undefined) {
     requireValue(m.subject === undefined && m.subjectSource === undefined);
@@ -71,7 +78,7 @@ function parse(bytes) {
     delete m.titleSource;
     m = Object.fromEntries(fields.filter(k => m[k] !== undefined).map(k => [k, m[k]]));
   }
-  requireValue(m.ufb === version);
+
   m.id = identifier(m.id);
   if (m.artifacts === undefined) m.artifacts = [];
   requireValue(Array.isArray(m.artifacts) && m.artifacts.length <= 16);
@@ -109,6 +116,11 @@ function parse(bytes) {
   return m;
 }
 
+// Compare validated declarations independently of their version spelling.
+function retryKey({ ufb, $schema, ...report }) {
+  return JSON.stringify(report);
+}
+
 async function submit(request, db, subject) {
   const m = parse(await readBody(request, 128 << 10, "application/json"));
   const manifest = JSON.stringify(m);
@@ -123,7 +135,7 @@ async function submit(request, db, subject) {
   const existing = await db.prepare("SELECT received,manifest FROM reports WHERE id=? AND subject=?")
     .bind(m.id, subject).first();
   requireValue(existing && (existing.manifest === manifest ||
-    JSON.stringify(parse(new TextEncoder().encode(existing.manifest))) === manifest), 409);
+    retryKey(parse(new TextEncoder().encode(existing.manifest))) === retryKey(m)), 409);
   return json({ id: m.id, received: existing.received });
 }
 

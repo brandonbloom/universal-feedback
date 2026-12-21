@@ -14,7 +14,8 @@ const base = "/ufb/submissions";
 const report = base + "/" + id;
 const payload = report + "/artifacts/" + part;
 const synced = "/sync/submissions/" + id;
-const message = { id, ufb: "2026.12.20", message: "Example" };
+const schema = "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json";
+const message = { id, $schema: schema, message: "Example" };
 
 function declaration(data) {
   return { ...message, artifacts: [{
@@ -103,13 +104,28 @@ test("report subjects survive legacy retries without changing the owner", async 
   const row = db.prepare("SELECT manifest,subject FROM reports").get();
   assert.equal(row.subject, sender.subject);
   assert.equal(JSON.parse(row.manifest).subject, draft.subject);
-  const legacy = { ...message, title: draft.subject, titleSource: "generated" };
+  assert.equal(JSON.parse(row.manifest).$schema, schema);
+  assert.ok(!Object.hasOwn(JSON.parse(row.manifest), "ufb"));
+  const legacy = { id, ufb: "2026.12.20", message: message.message, title: draft.subject, titleSource: "generated" };
   assert.deepEqual(await (await submit(legacy)).json(), receipt);
   db.prepare("UPDATE reports SET manifest=?").run(JSON.stringify({ ...legacy, artifacts: [] }));
   assert.deepEqual(await (await submit(draft)).json(), receipt);
+  const restored = (await (await call(report)).json()).manifest;
+  assert.equal(restored.ufb, legacy.ufb);
+  assert.equal(restored.title, draft.subject);
+  assert.ok(!Object.hasOwn(restored, "$schema"));
   assert.equal((await submit({ ...draft, subject: "changed" })).status, 409);
   assert.match(await (await call("/tracker")).text(), /Example subject/);
   assert.match(await (await call("/tracker/" + id)).text(), /Example subject/);
+});
+
+test("legacy clients can read their reports after a canonical retry", async t => {
+  const { submit, call } = setup(t);
+  const legacy = { id, ufb: "2026.12.20", message: message.message };
+  const receipt = await (await submit(legacy)).json();
+  assert.deepEqual(await (await submit(message)).json(), receipt);
+  assert.deepEqual((await (await call(report)).json()).manifest, { ...legacy, artifacts: [] });
+  assert.equal((await submit({ ...message, message: "changed" })).status, 409);
 });
 
 test("owner tracker and service lists enforce scope and paginate tied timestamps", async t => {
@@ -145,6 +161,8 @@ test("invalid declarations never enter the relay", async t => {
   for (const patch of [{ id: "bad" }, { artifacts: null }, { unknown: 2 }, { titleSource: "generated" },
     { subjectSource: "generated" }, { subject: "one", title: "two" }, { subject: "two\nlines" },
     { reportingApp: "app" }, { title: "two\nlines" }, { message: " " }, { ufb: "old" },
+    { ufb: "2026.12.20" }, { ufb: null }, { $schema: undefined }, { $schema: schema + "#unknown" },
+    { $schema: undefined, ufb: "old" },
     { artifacts: [...m.artifacts, ...m.artifacts] }, { artifacts: [{ ...m.artifacts[0], size: 33554433 }] }]) {
     assert.equal((await submit({ ...message, ...patch })).status, 422);
   }
