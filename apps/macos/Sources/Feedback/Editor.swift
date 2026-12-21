@@ -34,6 +34,7 @@ final class Composer: ObservableObject {
     @Published var destination: URL?
     @Published var missingAttachment: MissingAttachment?
 
+    let capture = CaptureSession()
     var titles = TitleSuggestions()
 
     func suggestTitle() async {
@@ -45,6 +46,7 @@ final class Composer: ObservableObject {
     }
 
     func reset() {
+        capture.cancel()
         titles.clear()
         draft = Draft()
         suggestion = nil
@@ -80,7 +82,7 @@ final class Composer: ObservableObject {
 
     @discardableResult
     func attach(_ urls: [URL]) -> Bool {
-        guard !busy, report == nil, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
+        guard !busy, !capture.active, report == nil, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
         let files: [SelectedFile]
         do {
             files = try draft.openFiles(urls)
@@ -103,7 +105,7 @@ final class Composer: ObservableObject {
     }
 
     func saveDraft() async {
-        guard !busy else { return }
+        guard !busy, !capture.active else { return }
         if let report { save(report); return }
         busy = true
         await suggestTitle()
@@ -128,7 +130,7 @@ final class Composer: ObservableObject {
 
     func sendDraft(transport: any Transport = LocalTransport(), sendAnyway: Bool = false,
                    dismiss: () -> Void) async {
-        guard !busy, let url = LocalTransport.endpoint(port: port) else { return }
+        guard !busy, !capture.active, let url = LocalTransport.endpoint(port: port) else { return }
         if report == nil {
             if !sendAnyway, let missing = MissingAttachment.check(
                 message: draft.message, mediaTypes: draft.files.map { $0.artifact.mediaType }
@@ -137,6 +139,7 @@ final class Composer: ObservableObject {
                 return
             }
             missingAttachment = nil
+            capture.dismissSuggestion()
             busy = true
             await suggestTitle()
             busy = false
@@ -190,6 +193,7 @@ struct Editor: View {
                 Text(model.report == nil ? "Compose feedback" : "Delivery details").font(.title2.bold())
                 Spacer()
                 Button("New…") { discard = true }
+                    .disabled(model.capture.active)
                     .confirmationDialog("Discard this local draft?", isPresented: $discard) {
                         Button("Start Over", role: .destructive) { model.reset() }
                     } message: { Text("Saved bundles and submitted reports will remain.") }
@@ -227,15 +231,17 @@ struct Editor: View {
                             .padding(.leading, 20)
                     }
                 }
+                CaptureControls(model: model)
                 if !model.draft.files.isEmpty {
                     ScrollView { attachments }.frame(minHeight: 95)
                 }
                 HStack {
                     Button("Choose Files…") { model.choose() }
+                    CaptureMenu(model: model)
                     Spacer()
                     Button("Save Bundle…") { Task { await model.saveDraft() } }
                         .disabled(model.draft.title?.valid == false)
-                }
+                }.disabled(model.capture.active)
             }
             Divider()
             if model.approvesMessage {
@@ -252,7 +258,7 @@ struct Editor: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.sent || model.draft.title?.valid == false || LocalTransport.endpoint(port: model.port) == nil)
+                .disabled(model.capture.active || model.sent || model.draft.title?.valid == false || LocalTransport.endpoint(port: model.port) == nil)
                 .attachmentReminder($model.missingAttachment) {
                     Task { await model.sendDraft(sendAnyway: true, dismiss: dismiss) }
                 }
@@ -286,7 +292,9 @@ struct Editor: View {
                     }
                 }
                 Text("\(file.artifact.mediaType) · \(file.bytes.count) bytes").font(.caption)
-                if file.artifact.mediaType.hasPrefix("image/"),
+                if file.isRecording {
+                    RecordingPreview(file: file)
+                } else if file.artifact.mediaType.hasPrefix("image/"),
                    let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
                    let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                        kCGImageSourceCreateThumbnailFromImageAlways: true,

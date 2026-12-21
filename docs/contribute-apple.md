@@ -70,6 +70,17 @@ The first command runs local model tests and skips live delivery. The second req
 
 Open the composer from a sample app. Check that **Include app details** starts unchecked and the draft shows no file count or attachment notice. Save a note alone and verify that the bundle omits the app. Select the checkbox and attach a test file. Compare the details and file preview with the saved bundle. Remove the last file and verify that the notice disappears. Verify that **New** clears consent.
 
+### Screen capture checks
+
+The composer uses ScreenCaptureKit. Screenshots require macOS 14 or later. Native silent MP4 recording uses `SCRecordingOutput` on macOS 15 or later. macOS 14 users can attach an existing clip. Automated tests use synthetic images and injected permission results. Keep CI and SwiftBook free of screen access.
+
+For a manual check, use a test account with synthetic windows and no private content on any display.
+
+1. With screen access disabled, open the composer and verify that no permission prompt appears. Use the system picker to select a single window.
+2. With prior screen access, start a new draft. Save a bundle before choosing **Add Screenshot** and verify that it contains no screenshot. Check that dismissing the suggestion or closing the window drops it.
+3. Try both display options, then select an app and multiple windows. Verify that direct display captures exclude the composer, filenames omit source names and each display has its own file.
+4. Check recording playback, the 30-second limit, cancellation in both the menu bar and composer, and closing the draft mid-recording. Confirm that the resulting MP4 files have no audio tracks. Verify that a failed or oversized batch adds no files.
+
 ## Mac roadmap
 
 ### Markdown editor evaluation
@@ -84,7 +95,7 @@ Before adopting an editor, verify keyboard navigation, VoiceOver, input methods,
 
 ### Remaining design checks
 
-- Offer a user-selected window capture and bounded diagnostics with source and time range.
+- Offer bounded diagnostics with source and time range.
 - Open a saved bundle offline, inspect individual files and export a scrubbed copy in the app.
 - Add persistent drafts and follow-up notes. The prototype has no background queue.
 

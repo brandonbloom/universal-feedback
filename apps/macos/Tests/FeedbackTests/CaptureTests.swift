@@ -1,0 +1,102 @@
+import AppKit
+import ScreenCaptureKit
+import XCTest
+import UFB
+@testable import Feedback
+
+final class CaptureTests: XCTestCase {
+    private func screenshot() throws -> Evidence {
+        let image = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 8, bitsPerPixel: 32))
+        return try Evidence(image: XCTUnwrap(image.representation(using: .png, properties: [:])), name: "Test")
+    }
+
+    @MainActor
+    private func waitFor(_ predicate: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(predicate())
+    }
+
+    @MainActor
+    func testSuggestionRequiresPermissionAndExplicitAttachment() async throws {
+        let model = Composer()
+        model.draft.message = "Test"
+        let file = try screenshot()
+        model.capture.suggest(target: .current(1), permitted: { false }) { _ in
+            XCTFail("No source lookup without prior access")
+            return file
+        }
+        await Task.yield()
+        XCTAssertNil(model.capture.suggestion)
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
+        try await waitFor { model.capture.suggestion != nil }
+        XCTAssertTrue(try model.draft.review().manifest.artifacts.isEmpty)
+        model.capture.dismissSuggestion()
+        XCTAssertNil(model.capture.suggestion)
+        model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
+        try await waitFor { model.capture.suggestion != nil }
+        model.capture.addSuggestion(to: model)
+        XCTAssertNil(model.capture.suggestion)
+        XCTAssertEqual(model.draft.files.map(\.bytes), [file.bytes])
+        model.reset()
+        XCTAssertTrue(model.draft.files.isEmpty)
+    }
+
+    @MainActor
+    func testCancellationPreventsLateResultsAndSending() async throws {
+        let model = Composer()
+        model.port = "57704"
+        model.draft.message = "Example"
+        let file = try screenshot()
+        var started = false
+        model.capture.perform(model: model) {
+            started = true
+            try? await Task.sleep(for: .seconds(5))
+            return [file]
+        }
+        try await waitFor { started }
+        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail("Capture in progress") }
+        XCTAssertNil(model.report)
+        model.reset()
+        try await waitFor { !model.capture.active }
+        XCTAssertTrue(model.draft.files.isEmpty)
+        XCTAssertEqual(model.status, "")
+        model.capture.perform(model: model) { [file] }
+        try await waitFor { !model.capture.active }
+        XCTAssertEqual(model.draft.files.map(\.id), [file.id])
+    }
+
+    func testBatchCaptureIsAtomicAndBounded() throws {
+        var draft = Draft()
+        XCTAssertEqual(try draft.captureLimit(count: 1), 64 << 20)
+        XCTAssertThrowsError(try draft.addCaptured([]))
+        try draft.addCaptured((0..<15).map { _ in try screenshot() })
+        XCTAssertThrowsError(try draft.addCaptured([screenshot(), screenshot()]))
+        XCTAssertEqual(draft.files.count, 15)
+    }
+
+    func testVideoSettingsAndScratchDirectory() throws {
+        let settings = try ScreenCapture.configuration(size: CGSize(width: 3840, height: 2160), scale: 2, video: true)
+        XCTAssertEqual(settings.width, 1920)
+        XCTAssertEqual(settings.height, 1080)
+        XCTAssertFalse(settings.capturesAudio)
+        if #available(macOS 15, *) { XCTAssertFalse(settings.captureMicrophone) }
+        XCTAssertThrowsError(try ScreenCapture.configuration(size: .zero, scale: 1, video: true))
+        var directory: CaptureDirectory? = try CaptureDirectory()
+        let url = try XCTUnwrap(directory?.url)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        XCTAssertEqual(attributes[.posixPermissions] as? Int, 0o700)
+        try Data([9]).write(to: url.appendingPathComponent("sample.mp4"))
+        directory = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+}
+
+private struct NoCaptureTransport: Transport {
+    func perform(_ request: URLRequest) async throws -> Data {
+        XCTFail("No receiver traffic while recording")
+        throw URLError(.cancelled)
+    }
+}

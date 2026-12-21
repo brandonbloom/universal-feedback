@@ -26,17 +26,20 @@ final class InstanceLock {
 }
 
 @MainActor
-final class MenuAgent: NSObject, NSApplicationDelegate {
+final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var instance: InstanceLock?
     private let model = Composer()
     private let recent = RecentFeedback()
     private var updateTimer: Timer?
     private var item: NSStatusItem!
+    private lazy var stopRecording = NSMenuItem(title: "Stop Recording", action: #selector(stopCapture), keyEquivalent: "")
+    private lazy var cancelRecording = NSMenuItem(title: "Cancel Capture", action: #selector(cancelCapture), keyEquivalent: "")
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) { [weak self] in
             self?.window.close()
         }))
+        window.delegate = self
         window.title = "Universal Feedback"
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 560, height: 590))
@@ -65,6 +68,11 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "bubble.left.and.text.bubble.right",
                                      accessibilityDescription: "Universal Feedback")
         let menu = NSMenu()
+        menu.delegate = self
+        for control in [stopRecording, cancelRecording] {
+            control.target = self
+            menu.addItem(control)
+        }
         let capture = menu.addItem(withTitle: "Compose Feedback…", action: #selector(show), keyEquivalent: "")
         capture.target = self
         recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
@@ -95,7 +103,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
             if let path = arguments["UFBManagedBuild"] as? String {
                 monitorBuild(URL(fileURLWithPath: path))
             } else {
-                presentComposer()
+                window.presentFeedbackWindow()
             }
         }
     }
@@ -132,7 +140,21 @@ final class MenuAgent: NSObject, NSApplicationDelegate {
         presentComposer()
     }
 
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        stopRecording.isHidden = model.capture.seconds == nil || model.capture.finishing
+        cancelRecording.isHidden = !model.capture.active
+    }
+
+    @objc private func stopCapture() { model.capture.stop() }
+    @objc private func cancelCapture() { model.capture.cancel() }
+
+    func windowWillClose(_ notification: Notification) { model.capture.cancel() }
+    func applicationWillTerminate(_ notification: Notification) { model.capture.cancel() }
+
     private func presentComposer() {
+        if !window.isVisible, !model.hasDraft, !model.busy {
+            model.capture.suggest(target: .currentDisplay())
+        }
         window.presentFeedbackWindow()
     }
 }

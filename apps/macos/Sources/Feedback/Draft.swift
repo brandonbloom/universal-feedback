@@ -35,6 +35,7 @@ struct SelectedFile: Sendable {
 struct Evidence: Identifiable, Sendable {
     let artifact: Artifact
     let bytes: Data
+    let isRecording: Bool
     var id: UUID { artifact.id }
 
     init(image: Data, name: String) throws {
@@ -44,12 +45,16 @@ struct Evidence: Identifiable, Sendable {
               CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
             throw Problem("Could not read the clipboard image.")
         }
+        isRecording = false
         bytes = image
         artifact = Artifact(name: name + (type == .png ? ".png" : ".tiff"),
                             mediaType: type == .png ? "image/png" : "image/tiff", data: image)
     }
 
-    init(_ file: SelectedFile) throws {
+    init(_ file: SelectedFile) throws { try self.init(file, isRecording: false) }
+
+    init(_ file: SelectedFile, isRecording: Bool) throws {
+        self.isRecording = isRecording
         let handle = file.handle
         let size = file.size
         defer { try? handle.close() }
@@ -76,6 +81,21 @@ struct Draft: Sendable {
     private func capacity(for count: Int) throws -> Int {
         guard files.count + count <= 16 else { throw Problem("Choose up to 16 files.") }
         return (128 << 20) - files.reduce(0) { $0 + $1.bytes.count }
+    }
+
+    func captureLimit(count: Int) throws -> Int {
+        guard count > 0 else { throw Problem("Nothing was captured.") }
+        let limit = min(try capacity(for: count), ScreenCapture.maxBytes)
+        guard limit > 0 else { throw Problem("Remove a file to make room for the capture.") }
+        return limit
+    }
+
+    mutating func addCaptured(_ captured: [Evidence]) throws {
+        let limit = try captureLimit(count: captured.count)
+        guard captured.reduce(0, { $0 + $1.bytes.count }) <= limit else {
+            throw Problem("Capture too large. Choose a smaller area or a shorter clip.")
+        }
+        files += captured
     }
 
     mutating func addImage(_ data: Data) throws {
