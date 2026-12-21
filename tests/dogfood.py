@@ -68,3 +68,50 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         server.terminate()
         server.wait()
+
+sys.path.insert(0, str(Path(".agents/skills/dogfood-loop/scripts").resolve()))
+from wake import notify, watch
+
+calls = []
+
+
+def capture(args, **kwargs):
+    calls.append(args)
+    return subprocess.CompletedProcess(args, 0, stderr=b"")
+
+
+def check(sent):
+    return notify(page, sent, thread, capture)
+
+
+thread = uuid4()
+page = {"items": [{"revision": "one", "status": "unverified", "message": "private evidence"}]}
+assert not check(set()) and not calls
+page["items"][0]["status"] = "approved"
+sent = check(set())
+assert check(sent) == sent and len(calls) == 1
+assert "private evidence" not in str(calls) and str(thread) in calls[0]
+page["items"].append({"revision": "two", "status": "approved"})
+assert check(sent) == {"one", "two"} and len(calls) == 2
+
+if sys.platform == "darwin":
+    import signal
+
+    with tempfile.TemporaryDirectory() as base:
+        folder = Path(base) / "approved"
+
+        def on_change(seen):
+            if seen:
+                raise StopIteration
+            marker = Path(base) / "temporary"
+            marker.write_text("test")
+            marker.rename(folder / "final")
+            return {"initial"}
+
+        signal.alarm(5)
+        try:
+            watch(folder, on_change)
+        except StopIteration:
+            pass
+        finally:
+            signal.alarm(0)
