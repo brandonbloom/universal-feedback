@@ -109,7 +109,7 @@ def affected(path):
         return {"python"}
     if path.startswith(("docs/", "site/", "examples/")) or path in {
         "site_sections.py", "handbook.py", "api_reference.py", "references.py",
-        "registry.json", "tests/test_contract.py", "ADOPTION.md", "HANDOFF.md",
+        "registry.json", "tests/test_contract.py", "ADOPTION.md", "HANDOFF.md", "LICENSE",
     }:
         return {"docs"}
     if path in {"build.py", "contract.py"}:
