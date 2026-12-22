@@ -217,6 +217,8 @@ if __name__ == "__main__":
         if args.install:
             check_install(args.port, args.directory)
             IDENTITY = signing_identity()
+            # Like automatic updates, don't let a changed screenshot block the build.
+            os.environ["UFB_SKIP_SNAPSHOTS"] = "1"
         staged = stage(args.verified_tree)
         if args.install:
             install(staged, args.port, args.directory, args.local_sender)
