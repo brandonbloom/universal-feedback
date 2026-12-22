@@ -182,14 +182,13 @@ A sink MUST store one report per ID and answer a repeat with success. Content is
 This part is optional. A sender uses it only if the site description says `"later": true`. Otherwise it waits until it can send the whole bundle.
 
 1. The sender POSTs a bundle that marks some files `later`.
-2. The sink stores the report and answers with an upload address for each missing file.
-
-   ```json
-   {"uploads": {"attachments/clip.mov": "https://example.org/up/0e8b7c"}}
-   ```
-
+2. The sink stores the report and answers with an upload address for each missing file, as shown below.
 3. The sender PUTs each file's bytes to its address, at any time.
 4. The sink checks the size and SHA-256. It answers with a 2xx status, or 400 if they don't match.
+
+```json
+{"uploads": {"attachments/clip.mov": "https://example.org/up/0e8b7c"}}
+```
 
 Repeating step 1 returns addresses for the files still missing, so a sender can pick up again after a restart. An upload address MUST be hard to guess and MUST only allow adding that one file. A sink MAY let it expire, and then answers 410. The report stands even if a file never arrives, and whoever reads it can see what is missing.
 

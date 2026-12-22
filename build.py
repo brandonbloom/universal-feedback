@@ -14,7 +14,7 @@ import markdown
 from pagefind_bin import get_executable
 
 from api_reference import api_reference, json_example
-from site_sections import destinations, groups, sections
+from site_sections import destinations, drafts, groups, sections
 from ufb.model import DESTINATION_SCHEMA, SDK, VERSION
 
 
@@ -195,6 +195,19 @@ def profile_reference():
     return "".join(rows)
 
 
+if drafts:
+    (out / "draft").mkdir(exist_ok=True)
+    for asset in Path("drafts/spec").glob("*.json"):
+        shutil.copy(asset, out / "draft")
+
+
+def draft_source(slug):
+    """Read a draft, pointing its links at the built pages and schemas."""
+    text = Path(f"drafts/spec/{slug.removeprefix('draft-')}.md").read_text()
+    text = re.sub(r"\]\((sink|tracker|decisions)\.md", r"](draft-\1.html", text)
+    return re.sub(r"\]\(([a-z.]+\.json)\)", r"](draft/\1)", text)
+
+
 search_button = Path("site/search.html").read_text()
 search_dialog = Path("site/search-dialog.html").read_text()
 feedback_template = Path("site/feedback.html").read_text()
@@ -230,8 +243,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         ' aria-current="true"' if slug in sections and slug not in destinations else ""
     )
     if slug in sections:
-        source = Path(f"docs/{slug}.md")
-        content = source.read_text()
+        content = draft_source(slug) if slug in drafts else Path(f"docs/{slug}.md").read_text()
         if slug == "web":
             content = content.replace("<!-- embed-sizes -->", embed_sizes())
         body = markdown.markdown(
@@ -256,7 +268,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
             body += profile_reference()
         if slug == "delivery":
             body += api_reference()
-        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>Unstable · {VERSION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>{"Draft for review" if slug in drafts else f"Unstable · {VERSION}"}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
     elif slug == "demo":
         content = (little_list / "demo.html").read_text()
     else:
@@ -277,7 +289,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 <div class="links">
 {search_button}
 <button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>
-<div id="docs-menu" popover>{directory}</div>
+<div id="docs-menu" popover><div class="topics">{directory}</div></div>
 {links(dict(destinations, review="Review"))}
 <a class="button secondary" href="demo.html">Demo<span class="demo-arrow"> →</span></a>
 {feedback(title)}</div></nav></header>
