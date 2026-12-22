@@ -1,0 +1,41 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/brandonbloom/universal-feedback/sink"
+)
+
+// serveSink runs the draft one-way receiver on loopback.
+func serveSink(args []string) error {
+	flags := flag.NewFlagSet("sink", flag.ContinueOnError)
+	port := flags.Int("port", 8788, "loopback port")
+	dir := flags.String("dir", "feedback", "private folder for reports")
+	name := flags.String("name", "", "who receives the feedback")
+	audience := flags.String("audience", "", "public or private")
+	anyOrigin := flags.Bool("any-origin", false, "let web pages on every site send reports")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New(usage)
+	}
+	if *audience != "" && *audience != "public" && *audience != "private" {
+		return errors.New("-audience must be public or private")
+	}
+	store, err := sink.OpenStore(*dir)
+	if err != nil {
+		return err
+	}
+	server := http.Server{
+		Addr:              fmt.Sprintf("127.0.0.1:%d", *port),
+		Handler:           &sink.Handler{Store: store, Name: *name, Audience: *audience, AnyOrigin: *anyOrigin},
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       time.Minute,
+	}
+	return server.ListenAndServe()
+}

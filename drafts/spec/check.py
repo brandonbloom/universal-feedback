@@ -5,7 +5,7 @@ import json
 import unicodedata
 import warnings
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import yaml
@@ -47,13 +47,13 @@ def without_empty(value):
 
 
 def read_markdown(data):
-    lines = data.decode("utf-8").splitlines(keepends=True)
-    if not lines or lines[0].rstrip("\r\n") != "---":
-        return {}, "".join(lines)
-    end = next((i for i, x in enumerate(lines) if i and x.rstrip("\r\n") == "---"), None)
+    lines = data.decode("utf-8-sig").split("\n")
+    if lines[0].removesuffix("\r") != "---":
+        return {}, "\n".join(lines)
+    end = next((i for i, x in enumerate(lines) if i and x.removesuffix("\r") == "---"), None)
     if end is None:
         raise ValueError("unclosed front matter")
-    fields = yaml.load("".join(lines[1:end]), Loader=Text) or {}
+    fields = yaml.load("\n".join(lines[1:end]), Loader=Text) or {}
     if not isinstance(fields, dict):
         raise ValueError("front matter is not a list of fields")
     fields = without_empty(fields)
@@ -61,13 +61,15 @@ def read_markdown(data):
     for error in FIELDS.iter_errors(fields):
         if error.absolute_path and error.absolute_path[0] in ("id", "files"):
             raise error
-    return fields, "".join(lines[end + 1:])
+    return fields, "\n".join(lines[end + 1:])
 
 
 def check_path(path):
     parts = path.split("/")
     if any(p in ("", ".", "..") for p in parts) or "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path):
         raise ValueError("unsafe path")
+    if any(len(p.encode()) > 255 for p in parts):
+        raise ValueError("name is too long")
     if parts[0] in ("attachments", "data") and len(parts) != 2:
         raise ValueError("subfolder")
 
@@ -77,6 +79,8 @@ def read_zip(data):
     with ZipFile(io.BytesIO(data)) as archive:
         for entry in archive.infolist():
             name = entry.filename
+            if not entry.flag_bits & 0x800:
+                name = name.encode("cp437").decode("utf-8")  # Finder doesn't mark UTF-8 names.
             if name.endswith("/") or name.startswith("__MACOSX/") or name.split("/")[-1] == ".DS_Store":
                 continue
             if entry.flag_bits & 1 or entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED):
@@ -105,8 +109,11 @@ def read(data, bundle):
     paths = [*files, *waiting]
     for path in paths:
         check_path(path)
-    if len({unicodedata.normalize("NFC", p).casefold() for p in paths}) != len(paths):
+    folded = {unicodedata.normalize("NFC", p).casefold() for p in paths}
+    if len(folded) != len(paths) or len({f["path"] for f in listed}) != len(listed):
         raise ValueError("repeated path")
+    if any(str(folder) in folded for p in folded for folder in PurePosixPath(p).parents):
+        raise ValueError("file used as a folder")
     for item in listed:
         if "later" in item:
             continue

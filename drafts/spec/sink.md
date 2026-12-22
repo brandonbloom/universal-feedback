@@ -33,7 +33,7 @@ captions-freeze.ufb
 
 ### 1.1 `feedback.md`
 
-The file is UTF-8 Markdown. This is a complete report:
+The file is UTF-8 Markdown. A reader ignores a byte order mark at the start. This is a complete report:
 
 ```markdown
 The captions freeze after I skip ahead.
@@ -96,7 +96,7 @@ A sender MUST show each name to the reporter before sending, and SHOULD let them
 
 ### 1.3 The ZIP file
 
-A writer SHOULD put `feedback.md` first, so a receiver can read the message before large files arrive. Entries MAY be stored or deflated.
+A writer SHOULD put `feedback.md` first, so a receiver can read the message before large files arrive. Entries MAY be stored or deflated. Names are UTF-8, even when the ZIP doesn't mark them so, because Finder doesn't.
 
 A reader MUST ignore folder entries, anything under `__MACOSX/`, and files named `.DS_Store`. If `feedback.md` isn't at the top level but everything is inside one folder that contains it, a reader MUST treat that folder as the top level. A bundle that someone unpacks and zips again with ordinary tools stays valid.
 
@@ -104,6 +104,8 @@ A reader MUST reject the whole bundle if:
 
 - `feedback.md` is missing
 - a path is absolute, or contains `..`, `.`, an empty part, a backslash or a control character
+- any part of a path is longer than 255 bytes
+- one file's path is also another file's folder
 - a file is in a subfolder of `attachments/` or `data/`
 - two paths are repeats
 - an entry is encrypted or uses another compression method
@@ -131,7 +133,7 @@ files:
 | `size`, `sha256` | Length in bytes, and lowercase SHA-256 of the contents. |
 | `later` | `true` if the file will follow the report. Requires `size` and `sha256`. |
 
-If `size` or `sha256` is given, a reader MUST check it. A listed file that is neither in the bundle nor marked `later` makes the bundle invalid. So does a file marked `later` that is already there.
+If `size` or `sha256` is given, a reader MUST check it. A listed file that is neither in the bundle nor marked `later` makes the bundle invalid. So does a file marked `later` that is already there, or a path listed twice.
 
 ### 1.5 Reading safely
 

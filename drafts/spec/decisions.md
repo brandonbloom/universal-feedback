@@ -35,6 +35,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does a bad detail, such as `time: yesterday`, reject a report? | No. It is kept and shown as text. Only the ID and file list must be right. | 1 | |
 | Can a bundle be zipped again by hand? | Yes, including with a wrapping folder, as Finder does. | 3 | |
 | Who rejects bad file names? | Senders fix them. Readers reject only dangerous or repeated paths. | 1, 2 | |
+| What did building the Go sink add? | Readers refuse names over 255 bytes, a file used as a folder, and a path listed twice. They ignore a byte order mark and treat all ZIP names as UTF-8. | 1, 2 | |
 | How is a late file shown? | `later: true` with a size and SHA-256, so what arrives is what was approved. | 1 | Live recording needs an unknown size |
 | How does a sender resume late files? | Repeat the POST. It returns addresses for what is missing. | 2 | |
 | How do interrupted uploads resume? | The IETF draft, optional. | 4 | It stalls or browsers can't use it |

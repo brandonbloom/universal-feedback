@@ -42,7 +42,7 @@ case "$project" in
     fi ;;
 esac
 case "$project" in
-  dogfood|docs|extension|python|storybook|studio|web|live) python -m pip install -r requirements-dev.txt ;;
+  dogfood|docs|extension|python|sink|storybook|studio|web|live) python -m pip install -r requirements-dev.txt ;;
 esac
 case "$project" in
   extension|storybook|studio|web|live) python -m playwright install chromium ;;
@@ -50,6 +50,11 @@ esac
 case "$project" in
   dogfood) make build && python tests/dogfood.py ;;
   relay) npm --prefix relay ci --ignore-scripts --no-audit --no-fund && npm --prefix relay test ;;
+  sink)
+    python drafts/spec/check.py
+    go vet ./sink
+    go test -race ./sink
+    bash ci/sink.sh ;;
   planner) python3 -m unittest ci.test_projects ;;
   docs)
     make site

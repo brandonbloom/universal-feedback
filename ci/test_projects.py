@@ -37,6 +37,13 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("receiver/form.go"), {"receiver", "cli"})
         self.assertEqual(affected("archive.go"), {"go", "receiver", "cli"})
 
+    def test_draft_sink(self):
+        self.assertEqual(affected("sink/store.go"), {"sink", "cli"})
+        self.assertEqual(affected("sink/sink_test.go"), {"sink"})
+        self.assertEqual(affected("cmd/ufb/sink.go"), {"sink", "cli"})
+        self.assertEqual(affected("drafts/spec/hurl/sending.hurl"), {"sink"})
+        self.assertEqual(affected("go.mod"), {"go", "receiver", "cli", "sink"})
+
     def test_sdk_examples(self):
         self.assertEqual(affected("web/examples/little-list/demo.js"), {"docs", "live"})
         self.assertEqual(affected("examples/go/main.go"), {"go"})
@@ -67,7 +74,7 @@ class Projects(unittest.TestCase):
             self.assertEqual({row["suite"] for row in rows}, {"full"})
             self.assertEqual({row["project"] for row in rows}, {
                 "android", "cli", "docs", "dogfood", "extension", "go", "ios",
-                "live", "macos", "planner", "python", "receiver", "relay", "storybook", "studio", "swift", "web",
+                "live", "macos", "planner", "python", "receiver", "relay", "sink", "storybook", "studio", "swift", "web",
             })
             self.assertEqual({row["project"] for row in rows if row["runner"] == "macos-latest"},
                              {"ios", "macos", "swift", "live"})
