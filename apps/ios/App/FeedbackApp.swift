@@ -413,8 +413,8 @@ struct Editor: View {
             DestinationSuggestion(title: $0, icon: $0.contains("@") ? "envelope" : "globe", chosen: $0 == report.destination)
         }
         let all = [DestinationSuggestion(title: Household.name, icon: "house", chosen: household)] + recent
-        // A finished destination is something to change, not something to search for.
-        return DestinationSuggestion.matching(placeName == nil ? report.destination : "", in: all)
+        // The destination that was there is something to change, not something to search for.
+        return DestinationSuggestion.matching(report.destination == previousDestination ? "" : report.destinationText, in: all)
     }
 
     private func choose(_ suggestion: DestinationSuggestion) {

@@ -45,7 +45,9 @@ extension Composer {
     /// so a draft can’t go to the last one while the field says something else.
     func enterDestination(_ text: String) {
         guard destination == nil, !busy, text != destinationText else { return }
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Copied from a mail app: Sam <sam@example.org>
+        if let match = words.wholeMatch(of: #/[^<>]*<([^<>]+)>/#) { words = String(match.1) }
         if EmailMessage.address(words) != nil {
             useEmail(words)
         } else if presetPort != nil, words.caseInsensitiveCompare(presetName) == .orderedSame {
@@ -59,7 +61,9 @@ extension Composer {
         }
     }
 
-    var destinationSuggestions: [DestinationSuggestion] {
+    /// - Parameter typed: Nil until the person types. A destination that is already there
+    ///   is something to change, not something to search for.
+    func destinationSuggestions(for typed: String?) -> [DestinationSuggestion] {
         var seen = Set<String>()
         let addresses = recentAddresses().filter { seen.insert($0.lowercased()).inserted }
         var all = addresses.map { DestinationSuggestion(title: $0, icon: "envelope", chosen: $0 == email) }
@@ -67,9 +71,8 @@ extension Composer {
             all.insert(DestinationSuggestion(title: presetName, icon: "desktopcomputer",
                                              chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
         }
-        // A finished destination is something to change, not something to search for.
         // The list has to fit in the smallest window. Typing finds the rest.
-        return Array(DestinationSuggestion.matching(unfinished ?? "", in: all).prefix(8))
+        return Array(DestinationSuggestion.matching(typed ?? "", in: all).prefix(8))
     }
 
     var destinationHint: String {
@@ -83,6 +86,7 @@ extension Composer {
         if !text.contains("@"), text.contains(".") {
             return "This app can’t look up websites yet. Enter an email address instead."
         }
+        if text.contains(","), text.contains("@") { return "Send to one email address at a time." }
         return "Finish the email address to send, or save offline."
     }
 }

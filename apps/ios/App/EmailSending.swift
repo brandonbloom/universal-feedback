@@ -18,7 +18,7 @@ extension Report {
         return warnings.isEmpty ? nil : (["Email \(message.to)?"] + warnings).joined(separator: "\n\n")
     }
 
-    /// Mail or the person said it was sent. An email has no receipt.
+    /// A mail app has it, or the person said it was sent. An email has no receipt.
     mutating func markEmailed(contact: String? = nil) throws {
         guard email != nil || contact != nil, frozen == nil else { throw Issue.endpoint }
         frozen = try sentCopy()
@@ -107,7 +107,8 @@ private final class EmailText: NSObject, UIActivityItemSource {
                                 subjectForActivityType type: UIActivity.ActivityType?) -> String { subject }
 }
 
-/// Opens the person’s mail app and returns to the draft until they know it was sent.
+/// Opens the person’s mail app. Once an app has the email, it counts as sent.
+/// The share sheet doesn’t say which kind of app took it, so the person does.
 struct EmailHandoff: ViewModifier {
     @Binding var message: EmailMessage?
     let sent: () -> Void
@@ -164,7 +165,7 @@ struct EmailHandoff: ViewModifier {
             choosing = message
         } else if let link = message.link {
             openURL(link) { opened in
-                if opened { asking = true }
+                if opened { sent() }
                 else { failed("This device has no mail app to open. Set one up, or save a bundle.") }
             }
         }

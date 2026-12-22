@@ -37,8 +37,8 @@ Include a screenshot from the start only when the person began by asking for one
 
 In a standalone composer, **To** is a text field, as in a mail app. Selecting it selects what’s there, so typing replaces it.
 
-- Suggest the destinations this person already has: the open site, the preset and recent addresses kept on the device. Narrow the list as they type. Picking one works by pointer, keyboard and touch.
-- Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick.
+- Suggest the destinations this person already has: the open site, the preset and recent addresses kept on the device. Narrow the list as they type, with the best matches first. Picking one works by pointer, keyboard and touch.
+- Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
@@ -66,7 +66,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 
 | Moment | Example |
 | --- | --- |
-| Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Never **Sent** until the mail app or the person says so. |
+| Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Once the mail app has it, assume it was sent: close the draft and keep the report with the sent ones. Say anything the person must still do, such as attaching a file, before that. Keep the draft if the mail app can’t open, says it wasn’t sent, or can’t be seen from the browser. |
 | Sharing a page name and web app version | **Include page details** |
 | A system permission would help | Say what it’s for, beside **Allow**. Stay with the person through System Settings and bring them back to the draft. |
 | A screenshot seems to be missing | **Send without a screenshot?** · **Add Screenshot** · **Send Anyway** |

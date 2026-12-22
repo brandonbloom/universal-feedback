@@ -14,7 +14,6 @@ final class Composer: ObservableObject {
 
     @Published var draft = Draft() {
         didSet {
-            emailed = nil
             draftChanged()
         }
     }
@@ -60,28 +59,17 @@ final class Composer: ObservableObject {
     /// The address for an ordinary email. Set, it replaces the receiver.
     @Published var email: String? {
         didSet {
-            emailed = nil
             draftChanged()
         }
     }
     /// What the person typed after “To” while it isn’t a destination yet. Nothing can be sent until it is.
-    @Published var unfinished: String? {
-        didSet {
-            emailed = nil
-            draftChanged()
-        }
-    }
+    @Published var unfinished: String? { didSet { draftChanged() } }
     /// What a site answered, and the text it was asked about.
     @Published var foundSecurity: FoundSecurity?
     @Published var searchingSecurity = false
     var recentAddresses: () -> [String] = { [] }
-    /// Set after the mail app opened this exact draft.
-    @Published var emailed: EmailHandoff?
     @Published var mentionsUFB = UserDefaults.standard.object(forKey: EmailMessage.mentionKey) as? Bool ?? true {
-        didSet {
-            emailed = nil
-            UserDefaults.standard.set(mentionsUFB, forKey: EmailMessage.mentionKey)
-        }
+        didSet { UserDefaults.standard.set(mentionsUFB, forKey: EmailMessage.mentionKey) }
     }
     var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
@@ -302,7 +290,7 @@ struct Editor: View {
     @State private var appOpen = false
     @FocusState private var editingSubject: Bool
     @FocusState private var addressing: Bool
-    @State private var highlighted: Int?
+    @State private var search = DestinationSearch()
 
     private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
     private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
@@ -313,9 +301,10 @@ struct Editor: View {
             Divider()
             Group { if let report = model.report { delivery(report) } else { draft } }
                 .overlay(alignment: .topLeading) {
-                    if addressing {
-                        DestinationSuggestions(suggestions: model.destinationSuggestions, highlighted: highlighted, choose: choose)
-                            .padding(.leading, 34).padding(.top, 4)
+                    if addressing, !search.closed {
+                        DestinationSuggestions(suggestions: model.destinationSuggestions(for: search.typed),
+                                               highlighted: search.highlighted, choose: choose)
+                            .padding(.leading, 27).padding(.top, 4)
                     }
                 }
             Divider()
@@ -345,7 +334,8 @@ struct Editor: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            DestinationField(model: model, focused: $addressing, highlighted: $highlighted, choose: choose)
+            DestinationField(model: model, focused: $addressing, search: $search,
+                             choose: choose, leave: leaveDestination)
             if model.report == nil && !hasSubject {
                 Button("Subject", systemImage: "plus") {
                     showingSubject = true
@@ -365,10 +355,15 @@ struct Editor: View {
     private func choose(_ suggestion: DestinationSuggestion?) {
         if let suggestion { model.enterDestination(suggestion.title) }
         if model.canFindSecurity {
+            search.closed = true
             Task { await model.findSecurity() }
             return
         }
         guard model.unfinished == nil else { return }
+        leaveDestination()
+    }
+
+    private func leaveDestination() {
         addressing = false
         model.cursor.focus = model.cursor.position ?? MessagePosition()
         model.objectWillChange.send() // The message takes the focus when it updates.
@@ -520,7 +515,7 @@ struct Editor: View {
 
     @ViewBuilder private var notes: some View {
         if model.email != nil {
-            EmailNotes(model: model, dismiss: dismiss)
+            EmailNotes(model: model)
         } else if model.approvesMessage {
             Text("Codex can act on your message. Attachments are context only.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -597,7 +592,7 @@ struct Editor: View {
 
     private func send(confirmed: LocalSendChecks? = nil) {
         Task {
-            if model.email != nil { await model.openEmail(confirmed: confirmed) }
+            if model.email != nil { await model.openEmail(confirmed: confirmed, dismiss: dismiss) }
             else { await model.sendDraft(confirmed: confirmed, dismiss: dismiss) }
         }
     }

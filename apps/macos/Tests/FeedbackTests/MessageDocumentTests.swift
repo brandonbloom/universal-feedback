@@ -225,6 +225,27 @@ final class MessageDocumentTests: XCTestCase {
         try press("\r", 36)
         try await wait { model.email == "alex@example.org" && window.firstResponder is MessageTextView }
         XCTAssertEqual(model.draft.message, "")
+
+        // Tab takes the highlighted suggestion. Return keeps a finished address.
+        func type(_ text: String) async throws {
+            XCTAssertTrue(window.makeFirstResponder(to))
+            try await wait { (to.currentEditor()?.selectedRange.length ?? 0) == to.stringValue.count }
+            let field = try XCTUnwrap(to.currentEditor() as? NSTextView)
+            field.insertText(text, replacementRange: field.selectedRange())
+            try await wait { model.destinationText == text }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await type("sa")
+        try press("\t", 48)
+        try await wait { model.email == "sam@example.org" && window.firstResponder is MessageTextView }
+        try await type("sam@example.or")
+        try press("\r", 36)
+        try await wait { model.email == "sam@example.or" && window.firstResponder is MessageTextView }
+
+        // Escape puts the last destination back.
+        try await type("ale")
+        try press("\u{1b}", 53)
+        try await wait { model.email == "sam@example.or" && window.firstResponder is MessageTextView }
     }
 
     @MainActor

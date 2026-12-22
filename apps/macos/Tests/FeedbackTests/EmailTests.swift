@@ -110,7 +110,7 @@ final class EmailTests: XCTestCase {
     }
 
     @MainActor
-    func testDraftStaysUntilThePersonSaysItWasSent() async throws {
+    func testOpeningTheEmailCountsAsSentAndClosesTheDraft() async throws {
         let store = DraftStore(directory: scratch.appendingPathComponent("Drafts"))
         let model = Composer()
         let mail = FakeMail()
@@ -126,33 +126,53 @@ final class EmailTests: XCTestCase {
         XCTAssertNil(model.email)
         model.useEmail("sam@example.org")
         XCTAssertNil(model.receiver)
-        await model.openEmail()
-        XCTAssertEqual(mail.opened.map(\.to), ["sam@example.org"])
-        XCTAssertNotNil(model.emailed)
+        // Without a mail app, nothing is sent and the draft stays.
+        mail.problem = Problem("This Mac has no mail app to open.")
+        await model.openEmail { XCTFail() }
+        XCTAssertEqual(model.status, "This Mac has no mail app to open.")
         XCTAssertTrue(sent.isEmpty)
-        XCTAssertFalse(model.sent)
+        XCTAssertEqual(model.draft.message, "Search loses filters")
+        mail.problem = nil
 
         let id = model.localID
         await model.flushDraft()
         XCTAssertEqual(try store.load(id).email, "sam@example.org")
-        model.draft.message += " again"
-        XCTAssertNil(model.emailed)
-        await model.finishEmail { XCTFail() }
-
-        await model.openEmail()
         await model.newDraft()
         XCTAssertNil(model.email)
         XCTAssertEqual(model.port, "50123")
         await model.openDraft(id)
         XCTAssertEqual(model.email, "sam@example.org")
-        XCTAssertNil(model.emailed)
-        await model.openEmail()
         var closed = false
-        await model.finishEmail { closed = true }
+        await model.openEmail { closed = true }
         XCTAssertTrue(closed)
-        XCTAssertEqual(sent.map(\.draft.message), ["Search loses filters again"])
+        XCTAssertEqual(mail.opened.map(\.to), ["sam@example.org"])
+        XCTAssertEqual(sent.map(\.draft.message), ["Search loses filters"])
+        XCTAssertFalse(model.hasDraft)
+        XCTAssertNil(model.email)
         XCTAssertEqual(address, "sam@example.org")
         XCTAssertTrue(try store.entries().isEmpty)
+    }
+
+    @MainActor
+    func testSaysWhichFilesToAttachBeforeClosing() async throws {
+        let model = Composer()
+        let mail = FakeMail()
+        mail.takesFiles = false
+        model.mailApp = mail
+        model.draft.title = FeedbackTitle(text: "Sample")
+        model.draft.message = "The list is empty"
+        let log = scratch.appendingPathComponent("log.txt")
+        try Data("line".utf8).write(to: log)
+        try model.draft.add([log])
+        model.useEmail("sam@example.org")
+        await model.openEmail { XCTFail() }
+        let checks = try XCTUnwrap(model.sendChecks)
+        XCTAssertTrue(checks.message.contains("Drag log.txt into the email"))
+        XCTAssertTrue(mail.opened.isEmpty)
+        var closed = false
+        await model.openEmail(confirmed: checks) { closed = true }
+        XCTAssertTrue(closed)
+        XCTAssertEqual(mail.opened.map(\.to), ["sam@example.org"])
     }
 
     @MainActor
@@ -163,8 +183,12 @@ final class EmailTests: XCTestCase {
         model.recentAddresses = { ["sam@example.org", "alex@example.org", "Sam@example.org"] }
         await model.restoreDrafts(from: store)
         XCTAssertEqual(model.destinationText, "Local feedback")
-        XCTAssertEqual(model.destinationSuggestions.map(\.title), ["Local feedback", "sam@example.org", "alex@example.org"])
-        XCTAssertEqual(model.destinationSuggestions.map(\.chosen), [true, false, false])
+        XCTAssertEqual(model.destinationSuggestions(for: nil).map(\.title), ["Local feedback", "sam@example.org", "alex@example.org"])
+        XCTAssertEqual(model.destinationSuggestions(for: nil).map(\.chosen), [true, false, false])
+        // The best match comes first, and a finished address offers only longer ones.
+        XCTAssertEqual(model.destinationSuggestions(for: "a").map(\.title), ["alex@example.org", "Local feedback", "sam@example.org"])
+        XCTAssertEqual(model.destinationSuggestions(for: "SAM@example.org").map(\.title), [])
+        XCTAssertEqual(model.destinationSuggestions(for: "sam@example.or").first?.rest(after: "Sam@example.or"), "g")
 
         // An unfinished address must not leave the last destination in place.
         model.draft.message = "Sample"
@@ -172,7 +196,7 @@ final class EmailTests: XCTestCase {
         XCTAssertNil(model.receiver)
         XCTAssertNil(model.email)
         XCTAssertEqual(model.destinationText, "sam@exam")
-        XCTAssertEqual(model.destinationSuggestions.map(\.title), ["sam@example.org"])
+        XCTAssertEqual(model.destinationSuggestions(for: "sam@exam").map(\.title), ["sam@example.org"])
         let id = model.localID
         await model.flushDraft()
         XCTAssertEqual(try store.load(id).email, "")
@@ -184,7 +208,12 @@ final class EmailTests: XCTestCase {
 
         model.enterDestination("mailto:sam@example.org")
         XCTAssertEqual(model.email, "sam@example.org")
-        XCTAssertEqual(model.destinationSuggestions.count, 3)
+        XCTAssertEqual(model.destinationSuggestions(for: nil).count, 3)
+        model.enterDestination("Alex Doe <alex@example.org>")
+        XCTAssertEqual(model.destinationText, "alex@example.org")
+        model.enterDestination("sam@example.org, alex@example.org")
+        XCTAssertNil(model.email)
+        XCTAssertEqual(model.destinationHint, "Send to one email address at a time.")
         model.enterDestination("")
         XCTAssertNil(model.email)
         XCTAssertNil(model.receiver)
@@ -200,9 +229,8 @@ final class EmailTests: XCTestCase {
         // A long history must not run past the window. Typing still finds every address.
         model.recentAddresses = { (1...20).map { "person\($0)@example.org" } }
         model.enterDestination("")
-        XCTAssertEqual(model.destinationSuggestions.count, 8)
-        model.enterDestination("person20")
-        XCTAssertEqual(model.destinationSuggestions.map(\.title), ["person20@example.org"])
+        XCTAssertEqual(model.destinationSuggestions(for: "").count, 8)
+        XCTAssertEqual(model.destinationSuggestions(for: "person20").map(\.title), ["person20@example.org"])
     }
 
     @MainActor
@@ -213,21 +241,26 @@ final class EmailTests: XCTestCase {
         model.draft.title = FeedbackTitle(text: "Sample")
         model.draft.message = "Reply to tester@example.invalid"
         model.useEmail("sam@example.org")
-        await model.openEmail()
+        await model.openEmail {}
         XCTAssertNil(model.sendChecks)
         XCTAssertEqual(mail.opened.count, 1)
+        // The last draft is gone, so start another.
+        model.draft.title = FeedbackTitle(text: "Sample")
         model.draft.message = "See screenshot"
-        await model.openEmail()
+        model.useEmail("sam@example.org")
+        await model.openEmail {}
         let checks = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(checks.missing, .screenshot)
         XCTAssertEqual(mail.opened.count, 1)
         model.useEmail("alex@example.org")
-        await model.openEmail(confirmed: checks)
+        await model.openEmail(confirmed: checks) {}
         XCTAssertEqual(mail.opened.count, 1)
-        await model.openEmail(confirmed: model.sendChecks)
+        await model.openEmail(confirmed: model.sendChecks) {}
         XCTAssertEqual(mail.opened.map(\.to), ["sam@example.org", "alex@example.org"])
+        model.draft.title = FeedbackTitle(text: "Sample")
+        model.useEmail("sam@example.org")
         model.draft.message = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456"
-        await model.openEmail()
+        await model.openEmail {}
         XCTAssertTrue(try XCTUnwrap(model.sendChecks).message.contains("credential"))
         XCTAssertFalse(try XCTUnwrap(model.sendChecks).message.contains("abcdef"))
     }
@@ -235,8 +268,10 @@ final class EmailTests: XCTestCase {
 
 @MainActor private final class FakeMail: MailApp {
     var opened = [EmailMessage]()
-    func open(_ email: EmailMessage) throws -> EmailHandoff {
+    var takesFiles = true
+    var problem: Problem?
+    func open(_ email: EmailMessage) throws {
+        if let problem { throw problem }
         opened.append(email)
-        return EmailHandoff(missing: email.files.map(\.name))
     }
 }

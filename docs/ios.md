@@ -28,7 +28,7 @@ The last line says “Sent with UFB” with a link, which is the same for everyo
 
 <img class="screen" src="screens/ios-email.png" alt="iPhone draft addressed to an email address, with Next in the toolbar">
 
-If you don’t have an account in Apple’s Mail app, UFB opens your default mail app instead. With files, it copies the address and shows the share sheet. Pick your mail app there and paste the address. The app can’t see whether another mail app sent the message, so it asks. Choose **I Sent It** or **Keep Draft**.
+If you don’t have an account in Apple’s Mail app, UFB opens your default mail app instead. The report then counts as sent. With files, UFB copies the address and shows the share sheet instead. Pick your mail app there and paste the address. The app can’t see which app took the files, so it asks. Choose **I Sent It** or **Keep Draft**.
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
