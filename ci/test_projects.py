@@ -28,11 +28,10 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
-        self.assertEqual(affected("web/report.js"), {"docs", "web"})
-        self.assertEqual(affected("web/mail.js"), affected("web/client.js"))
-        self.assertEqual(affected("web/send-checks.js"), affected("web/client.js"))
-        self.assertEqual(affected("web/message.js"), affected("web/client.js"))
-        self.assertEqual(affected("web/client.js"), {"docs", "web", "studio", "extension", "ios", "macos", "storybook"})
+        self.assertEqual(affected("web/vendor/js-yaml.js"), {"docs", "web", "studio", "storybook"})
+        for name in ("annotations", "mail", "message", "report", "sink"):
+            self.assertEqual(affected(f"web/{name}.js"), affected("web/draft.js"))
+        self.assertEqual(affected("web/draft.js"), {"docs", "web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
         self.assertEqual(affected(".agents/skills/dogfood-loop/SKILL.md"), {"dogfood"})
@@ -59,9 +58,9 @@ class Projects(unittest.TestCase):
     def test_storybook_dependencies(self):
         self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})
         self.assertEqual(affected("apps/web/index.html"), {"studio", "storybook"})
-        self.assertEqual(affected("web/draft-fields.js"), affected("web/client.js"))
+        self.assertEqual(affected("web/draft-fields.js"), affected("web/draft.js"))
         for name in ("composer", "draft-media", "form", "mask-editor", "media-editor", "suggestions"):
-            self.assertEqual(affected(f"web/{name}.js"), affected("web/client.js"))
+            self.assertEqual(affected(f"web/{name}.js"), affected("web/draft.js"))
         self.assertEqual(affected("web/collect.js"), {"docs", "web", "studio", "storybook"})
         self.assertEqual(affected("web/selection.js"), {"docs", "web", "extension", "storybook", "ios", "macos"})
         for path in ("web/extension.js", "web/package.json"):

@@ -17,22 +17,14 @@ export function outline(root = document) {
   return jsonEvidence("page-outline", items);
 }
 /**
- * Encode structured evidence as a JSON attachment.
- * @param {string} profile Collector profile.
+ * Collect information as JSON. It goes in the report's data folder.
+ * @param {string} name What it is, such as viewport.
  * @param {*} value JSON-compatible data approved for review.
- * @returns {object} Profile and File.
+ * @returns {object} The file and its name in the data folder.
  */
-export function jsonEvidence(profile, value) {
-  return {
-    profile,
-    file: new File(
-      [JSON.stringify(value, null, 2)],
-      profile.replace(/[\\/]/g, "-") + ".json",
-      {
-        type: "application/json",
-      },
-    ),
-  };
+export function jsonEvidence(name, value) {
+  const data = name + ".json";
+  return { data, file: new File([JSON.stringify(value, null, 2)], data, { type: "application/json" }) };
 }
 /**
  * Collect viewport dimensions without page content, URL or user agent.
@@ -94,7 +86,6 @@ export async function screenshot() {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve));
     if (!blob) throw Error("Unable to capture.");
     return {
-      profile: "screenshot",
       file: new File([blob], "screenshot.png", { type: "image/png" }),
     };
   } finally {

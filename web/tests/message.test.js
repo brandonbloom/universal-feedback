@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { ReportBuilder, compose } from "../client.js";
-import { splitMessage } from "../message.js";
+import { prepareReport } from "../draft.js";
+import { plainText, splitMessage } from "../message.js";
 import { detectDetails, fitsField, shownFields, validateForm } from "../form.js";
 
 // The draft spec's shared cases keep composers and readers in agreement.
@@ -22,43 +22,37 @@ const clip = new File(["b"], "Sort.mp4", { type: "video/mp4" });
 const log = new File(["c"], "log.txt", { type: "text/plain" });
 
 test("placed files keep their order in the saved message", async () => {
-  const builder = new ReportBuilder({
+  const report = await prepareReport({
     message: ["First.\n", { file: before }, "", { file: clip }, "\nThen this."],
-    files: [log, clip, before].map(file => ({ file })),
+    items: [log, clip, before].map(file => ({ file })),
   });
-  const report = await builder.prepare();
-  builder.message.length = 0;
-  let manifest;
-  await report.send({ async submit(sent) { manifest = sent; return sent; }, async resume() {} });
-  const id = name => manifest.artifacts.find(artifact => artifact.name === name).id;
-  assert.equal(manifest.message, `First.\n\n![Before \\[1\\].png](artifacts/${id(before.name)})\n\n` +
-    `[Sort.mp4](artifacts/${id(clip.name)})\n\nThen this.`);
-  assert.equal(report.text, "First.\n\nBefore [1].png\n\nSort.mp4\n\nThen this.");
-  const paths = manifest.artifacts.map(artifact => "artifacts/" + artifact.id);
-  assert.deepEqual(splitMessage(manifest.message, paths), [
+  assert.equal(report.message, "First.\n\n![Before \\[1\\].png](<attachments/Before [1].png>)\n\n" +
+    "[Sort.mp4](<attachments/Sort.mp4>)\n\nThen this.");
+  const paths = [...report.files.keys()];
+  assert.equal(plainText(report.message, paths), "First.\n\n[Before [1].png]\n\n[Sort.mp4]\n\nThen this.");
+  assert.deepEqual(splitMessage(report.message, paths), [
     { text: "First." },
-    { file: "artifacts/" + id(before.name), label: before.name },
-    { file: "artifacts/" + id(clip.name), label: clip.name },
+    { file: "attachments/Before [1].png", label: before.name },
+    { file: "attachments/Sort.mp4", label: clip.name },
     { text: "Then this." },
   ]);
 });
 
-test("pictures alone need no message, and a message can't place a missing or repeated file", async () => {
-  const files = [{ file: before }];
-  const { manifest } = await compose({ message: ["", { file: before }, " "], files });
-  assert.equal(manifest.message, undefined);
-  await assert.rejects(compose({ message: ["Hi", { file: clip }], files }), /once/);
-  await assert.rejects(compose({ message: ["Hi", { file: before }, { file: before }], files }), /once/);
-  await assert.rejects(compose({ message: ["x".repeat(16384), { file: before }], files }), /Shorten/);
+test("a message can't place a missing or repeated file", async () => {
+  const items = [{ file: before }];
+  await assert.rejects(prepareReport({ message: ["Hi", { file: clip }], items }), /once/);
+  await assert.rejects(prepareReport({ message: ["Hi", { file: before }, { file: before }], items }), /once/);
+  await assert.rejects(prepareReport({ message: "" }), /Add a message/);
 });
 
-test("answers travel as one flat file, and blank ones stay out", async () => {
-  const builder = new ReportBuilder({ message: "Hi" });
-  builder.details = { platform: "web", browser: "" };
-  const [{ file, profile }] = (await builder.prepare()).files;
-  assert.equal(profile, "details");
-  assert.equal(file.name, "details.json");
-  assert.deepEqual(JSON.parse(await file.text()), { platform: "web" });
+test("answers are fields, and requested files take the field's name", async () => {
+  const report = await prepareReport({
+    message: "Hi", fields: { platform: "web", browser: "" },
+    items: [{ file: log, field: "player-log" }, { file: clip, data: "viewport.json" }, { file: before, data: "viewport.json" }],
+  });
+  assert.equal(report.fields.platform, "web");
+  assert.ok(!("browser" in report.fields));
+  assert.deepEqual([...report.files.keys()], ["data/player-log.txt", "data/viewport.json", "data/viewport-2.json"]);
 });
 
 test("skip unusable parts of a form without losing the rest", () => {

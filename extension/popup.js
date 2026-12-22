@@ -1,12 +1,11 @@
 import { openComposer } from "./web/composer.js";
-import { emailDraft } from "./web/mail.js";
-import { version, chunkBytes } from "./web/routes.js";
-import { Client } from "./web/client.js";
-import { discover, discoverDogfood } from "./web/discovery.js";
+import { validateMailbox } from "./web/mail.js";
+import { plainText } from "./web/message.js";
+import { findSite, sendReport } from "./web/sink.js";
 import { captureVisibleTab, selectedPageText } from "./web/extension.js";
 
 const $ = selector => document.querySelector(selector);
-const { tabs, scripting, extension } = globalThis.browser ?? globalThis.chrome;
+const { tabs, scripting, extension, runtime } = globalThis.browser ?? globalThis.chrome;
 const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
 const isPrivate = tab => Boolean(tab?.incognito || extension?.inIncognitoContext);
 
@@ -39,19 +38,24 @@ const tool = {
   counter: () => canRemember && remember.checked ? localStorage : null,
   exported: report => rememberFeedback(report),
 };
-const composer = openComposer({ standalone: true, tool });
+const composer = openComposer({
+  standalone: true, tool,
+  fields: { via: ["UFB browser extension", runtime?.getManifest?.().version].filter(Boolean).join(" ") },
+});
 const { draft } = tool;
 tool.changed = changed;
 composer.addEventListener("close", () => window.close());
 
 /* ---------- Destination ---------- */
 
-const docsForm = {
-  url: "http://127.0.0.1:57704/ufb/form", method: "form", auth: "none",
-  accepts: ["text", "files"], maxBodyBytes: 8 * 1024 ** 2, docs: true,
+// Our own docs send to the collector on this computer, through the page.
+const docs = {
+  name: "Local collector", audience: "private", docs: true,
+  send: { url: "http://127.0.0.1:57704/feedback", accepts: ["text/markdown", "application/zip"], maxBytes: 16 * 1024 ** 2 },
 };
-// What the chosen site published, and the tab it belongs to, if any.
-let site, route;
+// What the chosen site published or the address someone typed, and the tab it
+// belongs to, if any. The shown one is what the composer has now.
+let site, shown;
 let lookupId = 0;
 
 const sameTab = async tab => {
@@ -63,11 +67,10 @@ async function describeTab(tab) {
   if (!tab?.id || isPrivate(tab)) throw Error();
   const page = new URL(tab.url);
   if (page.username || page.password) throw Error();
-  if (page.origin === "https://www.brandonbloom.name" && page.pathname.startsWith("/universal-feedback/"))
-    return { ...await discoverDogfood(page.href), delivery: [docsForm] };
-  if (["http://localhost:8787", "http://127.0.0.1:8787"].includes(page.origin) && page.pathname !== "/demo.html")
-    return { delivery: [docsForm], sendChecks: [] };
-  return discover(publicOrigin(page));
+  if (page.origin === "https://www.brandonbloom.name" && page.pathname.startsWith("/universal-feedback/") ||
+      ["http://localhost:8787", "http://127.0.0.1:8787"].includes(page.origin) && page.pathname !== "/demo.html")
+    return docs;
+  return findSite(publicOrigin(page));
 }
 
 // A page must not steer a report to this machine or its private network.
@@ -78,60 +81,50 @@ function publicOrigin(page) {
   return page.origin;
 }
 
+async function describeAddress(address) {
+  // Anyone can get an email, whether or not they know about UFB.
+  if (/^[^/\s]+@/.test(address)) return { email: validateMailbox(address) };
+  const origin = publicOrigin(new URL(address.includes("://") ? address : "https://" + address));
+  return findSite(origin).catch(() => {
+    throw Error("This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.");
+  });
+}
+
 /** Look up a tab or a typed address. The current choice stays until this works. */
 async function lookup({ tab, address }) {
   const id = ++lookupId;
-  const description = tab ? await describeTab(tab)
-    : await discover(publicOrigin(new URL(address.includes("://") ? address : "https://" + address)));
+  const description = tab ? await describeTab(tab) : await describeAddress(address);
   if (tab && !(await sameTab(tab))) throw Error("The page changed.");
   if (id !== lookupId) return false;
-  const delivery = description.delivery.filter(item => item.auth === "none");
-  if (!delivery.length) throw Error("This site asks you to sign in first. Save a bundle instead.");
-  site = { ...description, delivery, tab };
+  site = { ...description, tab };
   showDestination();
   return true;
 }
 
-// Pick the site's first method that takes everything in the draft.
 function showDestination(missing) {
   if (!site) {
-    route = undefined;
+    shown = undefined;
     return draft.setDestination(undefined, { missing });
   }
-  const { text, files } = draft.contents;
-  const item = site.delivery.find(({ accepts }) =>
-    (!text || accepts.includes("text")) && (!files || accepts.includes("files")));
-  if (item && item === route?.item && route.site === site) return;
-  route = item && { item, site };
-  // Answers travel as a file, so a site that takes only text can't have them.
-  const form = site.delivery.some(({ accepts }) => accepts.includes("files")) ? site.form : undefined;
-  if (!item) return draft.setDestination(undefined, {
-    missing: "This site can’t take everything in the draft.", form, sendChecks: site.sendChecks,
-  });
-  const { tab } = site;
+  const { send, email, name, audience, form, tab } = site;
+  // A few sites take text only.
+  const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
+  if (shown?.site === site && shown.possible === possible) return;
+  shown = { site, possible };
+  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form });
   draft.setDestination({
-    url: item.url,
-    email: item.email,
-    name: site.name ?? (item.docs ? "Local collector" : undefined),
-    organization: site.organization,
-    audience: item.docs ? "private" : site.audience,
-    handoff: item.email && "Email draft downloaded. Open it in your mail app to send it.",
+    name, audience, email, url: send?.url,
     async send(report) {
-      if (tab && !(await sameTab(tab))) throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
-      if (item.email) return download(await emailDraft({
-        email: item.email, subject: report.subject, message: report.text, bundle: await report.export(),
-      }), "feedback.eml");
-      const id = await submitReport(report, item, tab);
-      rememberFeedback(report, new URL(item.url).origin);
-      return { id };
+      if (tab && !(await sameTab(tab)))
+        throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
+      const answer = await sendReport(site, report, {
+        transport: site.docs ? throughPage(tab)
+          : (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(120000) }),
+      });
+      rememberFeedback(report, new URL(send.url).origin);
+      return answer;
     },
-  }, { form, sendChecks: site.sendChecks });
-}
-
-function download(blob, name) {
-  const link = element("a", "", { href: URL.createObjectURL(blob), download: name });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }, { form });
 }
 
 // The site suggests a destination. The person decides.
@@ -142,25 +135,23 @@ function chooseDestination(suggested = "") {
     <header><h2>Where should this go?</h2><button type="button" class="plain">Close</button></header>
     <section class="choice" hidden><strong></strong><small></small><small class="address"></small>
       <a target="_blank" rel="noreferrer" hidden>Privacy policy</a></section>
-    <form><label for="site-address">Another site</label>
-      <div class="line"><input id="site-address" inputmode="url" autocapitalize="off" autocomplete="off"
-        spellcheck="false" placeholder="example.org"><button>Find</button></div>
-      <small>Asks the site where it takes feedback. Your draft isn’t sent.</small></form>
+    <form><label for="site-address">Email address or website</label>
+      <div class="line"><input id="site-address" inputmode="email" autocapitalize="off" autocomplete="off"
+        spellcheck="false" placeholder="sam@example.org"><button>Use</button></div>
+      <small>Anyone can get an email. A website is asked where it takes feedback. Your draft isn’t sent yet.</small></form>
     <small role="status"></small>
     <div class="line"><button type="button" id="this-site">Use the open page’s site</button>
-      <button type="button" id="no-site">Save a file instead</button></div>`;
+      <button type="button" id="no-site">Save a copy instead</button></div>`;
   const find = selector => panel.querySelector(selector);
   const current = find(".choice"), input = find("input"), status = find("[role=status]");
-  if (route) {
-    const { item } = route;
+  if (site) {
     current.hidden = false;
-    find("strong").textContent = [site.organization, site.name].filter(Boolean).join(" · ") ||
-      item.email || new URL(item.url).host;
+    find("strong").textContent = site.name || site.email || new URL(site.send.url).host;
     const [how, address] = current.querySelectorAll("small");
-    how.textContent = item.email ? "Makes an email draft for you to send from your mail app."
-      : item.docs ? "Goes to the collector on this computer."
+    how.textContent = site.email ? "Writes an ordinary email for you to send from your mail app."
+      : site.docs ? "Goes to the collector on this computer."
       : "Sends directly to the site. The name above is the site’s own claim, so check the address.";
-    address.textContent = item.email ?? item.url;
+    address.textContent = site.email ?? site.send.url;
     const policy = find("a");
     policy.hidden = !site.privacy;
     if (site.privacy) policy.href = site.privacy;
@@ -184,103 +175,54 @@ function chooseDestination(suggested = "") {
   find("#no-site").onclick = () => {
     ++lookupId;
     site = undefined;
-    showDestination("Not sending. Save a bundle to share it yourself.");
+    showDestination("Not sending. Save a copy to share it yourself.");
     panel.close();
   };
   find("header button").onclick = () => panel.close();
   panel.onclose = () => panel.remove();
   draft.root.append(panel);
   panel.showModal();
-  if (suggested || !route) input.focus();
+  if (suggested || !site) input.focus();
 }
 
 /* ---------- Delivery ---------- */
 
 // Serialized by scripting.executeScript into the top frame's isolated world.
-// Only this fixed endpoint accepts the docs Origin. Never expose a response body.
-async function postDocs(expected, key, contentType, encoded) {
+// Only this fixed address accepts the docs Origin. Never expose a response body.
+async function postDocs(expected, contentType, encoded) {
   if (location.href !== expected) return false;
   const host = location.origin;
   if (!(host === "https://www.brandonbloom.name" && location.pathname.startsWith("/universal-feedback/")) &&
       !(["http://localhost:8787", "http://127.0.0.1:8787"].includes(host) && location.pathname !== "/demo.html"))
     return false;
   const body = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-  const response = await fetch("http://127.0.0.1:57704/ufb/form", {
+  const response = await fetch("http://127.0.0.1:57704/feedback", {
     method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-    headers: { "Idempotency-Key": key, "Content-Type": contentType },
-    body, signal: AbortSignal.timeout(30000),
+    headers: { "Content-Type": contentType }, body, signal: AbortSignal.timeout(30000),
   });
   return response.ok;
 }
 
-// A successful form write is final even when its optional receipt is unusable.
-// Bound untrusted replies and never follow receipt URLs or render their markup.
-async function formReference(response) {
-  if (!response.body || !response.headers.get("content-type")?.startsWith("application/json")) return;
-  const reader = response.body.getReader();
-  const timeout = setTimeout(() => reader.cancel().catch(() => {}), 3000);
-  try {
-    const bytes = new Uint8Array(8192);
-    let size = 0;
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (size + value.length > bytes.length) return;
-      bytes.set(value, size);
-      size += value.length;
-    }
-    const id = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)))?.id;
-    if (typeof id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(id)) return id;
-  } catch {
-    return;
-  } finally {
-    clearTimeout(timeout);
-    reader.cancel().catch(() => {});
-  }
+function dataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
-async function submitReport(report, destination, tab) {
-  const { files, id } = report;
-  const size = files.reduce((total, { file }) => total + file.size, 0);
-  const tooLarge = Error("This is too large for the site. Remove a file, or save a bundle instead.");
-  if (destination.method === "resumable") {
-    const client = Client.forDestination(destination);
-    const limits = await client.capabilities();
-    if (limits.ufb !== version || (size && (!limits.features?.includes("offset-upload") ||
-        !Number.isSafeInteger(limits.maxBytes) || size > limits.maxBytes ||
-        (limits.chunkBytes && limits.chunkBytes < Math.min(size, chunkBytes))))) throw tooLarge;
-    return (await report.send(client)).id;
-  }
-  const body = new FormData();
-  if (report.text) body.append("message", report.text);
-  if (report.subject) body.append("subject", report.subject);
-  for (const { file } of files) body.append("file", file);
-  const request = new Request(destination.url, {
-    method: "POST", body, headers: { "Idempotency-Key": id },
-    credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(30000),
-  });
-  const max = destination.maxBodyBytes;
-  if (size > max) throw tooLarge;
-  const payload = max && await request.clone().blob();
-  if (payload?.size > max) throw tooLarge;
-  if (!destination.docs) {
-    const response = await fetch(request);
-    if (!response.ok) throw Error("The site refused this report (" + response.status + ").");
-    return formReference(response);
-  }
-  const encoded = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(",")[1]);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(payload);
-  });
-  const [result] = await scripting.executeScript({
-    target: { tabId: tab.id, frameIds: [0] }, func: postDocs,
-    args: [tab.url, id, request.headers.get("Content-Type"), encoded],
-  });
-  if (result?.result !== true)
-    throw Error("Couldn’t reach the collector on this computer. Check that it’s running.");
+function throughPage(tab) {
+  return async (url, { body, headers }) => {
+    const encoded = (await dataURL(body)).split(",")[1];
+    const [result] = await scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [0] }, func: postDocs,
+      args: [tab.url, headers["Content-Type"], encoded],
+    });
+    if (result?.result !== true)
+      throw Error("Couldn’t reach the collector on this computer. Check that it’s running.");
+    return new Response(null, { status: 204 });
+  };
 }
 
 /* ---------- The open tab ---------- */
@@ -295,7 +237,7 @@ async function screenshot(tab) {
 }
 
 async function captureTab() {
-  return { file: await screenshot(await activeTab()), profile: "screenshot" };
+  return { file: await screenshot(await activeTab()) };
 }
 
 // The toolbar gesture grants activeTab on supported pages. Never read browser
@@ -304,11 +246,11 @@ async function readTab() {
   const tab = await activeTab().catch(() => undefined);
   if (isPrivate(tab)) canRemember = false;
   if (!tab?.id || isPrivate(tab) || !/^https?:\/\//i.test(tab.url))
-    return showDestination("No destination for this page.");
+    return showDestination("Send to any email address.");
   draft.setDestination(undefined, { missing: "Checking this site…", checking: true });
   const started = lookupId;
   lookup({ tab }).catch(() => {
-    if (lookupId === started + 1) showDestination("No destination found for this site.");
+    if (lookupId === started + 1) showDestination("This site doesn’t say where to send feedback. Any email address works.");
   });
   const [image, text] = await Promise.allSettled([
     screenshot(tab),
@@ -322,7 +264,7 @@ async function readTab() {
     file: new File([selected], "selection.txt", { type: "text/plain" }),
   });
   if (image.status === "fulfilled") offers.push({
-    label: "Screenshot of this tab", name: "screenshot", file: image.value, profile: "screenshot",
+    label: "Screenshot of this tab", name: "screenshot", file: image.value,
   });
   draft.suggest(offers);
   if (image.status === "fulfilled") offerToPage(tab, image.value);
@@ -362,12 +304,7 @@ async function offerToPage(tab, file) {
     for (const button of panel.querySelectorAll("button")) button.disabled = true;
     let sent = false;
     try {
-      const png = approved && await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
+      const png = approved && await dataURL(file);
       if (await sameTab(tab))
         sent = await tabs.sendMessage(tab.id, { type: "ufb:share", token, png }, { frameId: 0 }) === true;
     } catch { /* Reported below. */ }
@@ -416,8 +353,8 @@ const readHistory = () => JSON.parse(localStorage.getItem(historyKey) ?? "[]").s
 function rememberFeedback(report, recipient) {
   if (!canRemember || !remember.checked) return;
   try {
-    const entry = { subject: report.subject, message: report.text ?? "",
-      files: report.files.length, recipient, date: Date.now() };
+    const entry = { subject: report.fields.subject, message: plainText(report.message, [...report.files.keys()]).trim(),
+      files: report.files.size, recipient, date: Date.now() };
     localStorage.setItem(historyKey, JSON.stringify([entry, ...readHistory()].slice(0, 10)));
   } catch { /* A full store must never turn a sent report into a failure. */ }
 }
@@ -438,11 +375,11 @@ function renderHistory() {
     for (const { subject, message, files, recipient, date } of entries) {
       const row = element("details"), summary = element("summary",
         subject || message.split("\n")[0].slice(0, 80) || "Feedback");
-      summary.append(element("time", (recipient ? "Sent to " + recipient : "Saved as a bundle") +
+      summary.append(element("time", (recipient ? "Sent to " + recipient : "Saved a copy") +
         " · " + new Date(date).toLocaleString()));
       row.append(summary, element("article", message));
       if (files) row.append(element("p", (files === 1 ? "1 file" : files + " files") +
-        (recipient ? " sent" : " in the bundle")));
+        (recipient ? " sent" : " in the copy")));
       list.append(row);
     }
   } catch {
@@ -494,7 +431,7 @@ function draftReady() {
 function openDraftStore() {
   const unavailable = () => {
     database = undefined;
-    retention.textContent = "This window can’t keep drafts. Save a bundle before closing it.";
+    retention.textContent = "This window can’t keep drafts. Save a copy before closing it.";
     draftReady();
   };
   if (!canRemember) return unavailable();
@@ -521,7 +458,7 @@ function openDraftStore() {
 function upgrade(saved) {
   if (saved.blocks) return saved;
   const files = [
-    saved.png && { file: new File([saved.png], "screenshot.png", { type: "image/png" }), profile: "screenshot" },
+    saved.png && { file: new File([saved.png], "screenshot.png", { type: "image/png" }) },
     saved.text && { file: new File([saved.text], "selection.txt", { type: "text/plain" }) },
     saved.file && { file: saved.file }, ...(saved.attachments ?? []).map(file => ({ file })),
   ].filter(Boolean);
@@ -566,7 +503,7 @@ async function persist({ remove = false, dismiss = false } = {}) {
     if (dismiss) window.close();
   } catch {
     if (ticket !== revision) return;
-    const problem = remove ? "Couldn’t delete the draft." : "Couldn’t save the draft. Save a bundle instead.";
+    const problem = remove ? "Couldn’t delete the draft." : "Couldn’t save the draft. Save a copy instead.";
     $("#restore-error").textContent = remove ? problem : "";
     draft.status(problem);
   } finally {

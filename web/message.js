@@ -18,18 +18,12 @@ export function joinMessage(blocks, place) {
     .map(part => typeof part === "string" ? part : place(part.file)).join("\n\n").trim();
 }
 
-/** Refer to an attachment, as a picture or as an ordinary link. */
-export function placeFile({ id, name, mediaType }) {
-  const label = name.replace(/[\r\n]+/g, " ").replace(/[\\\[\]]/g, "\\$&");
-  return (mediaType.startsWith("image/") ? "!" : "") + `[${label}](artifacts/${id})`;
-}
-
 /**
  * Split a message into text and the files placed between its paragraphs.
  * Anything that doesn't match a listed file, repeats one or sits in a code
  * block stays text. Never fetch a target.
  * @param {string} message Markdown message.
- * @param {string[]} files Paths in the report, such as artifacts/ and an ID.
+ * @param {string[]} files Paths in the report, such as attachments/photo.png.
  * @returns {object[]} Blocks with either text or a file path and its label.
  */
 export function splitMessage(message, files) {
@@ -64,4 +58,10 @@ export function splitMessage(message, files) {
   });
   flush();
   return blocks;
+}
+
+/** Write a message for a place that can't show files, such as an email. */
+export function plainText(message, files) {
+  return splitMessage(message, files)
+    .map(({ text, file }) => text ?? `[${file.split("/").at(-1)}]`).join("\n\n");
 }

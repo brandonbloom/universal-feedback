@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextFeedbackNumber } from "@fulbloom/ufb";
+import { nextFeedbackNumber } from "../draft.js";
 
 test("numbering survives storage failures and saves only the count", () => {
   const values = new Map([["ufb.sentCount", "44"]]);

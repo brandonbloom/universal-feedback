@@ -513,5 +513,158 @@
         "platform"
       ]
     }
+  ],
+  "annotations": [
+    {
+      "name": "a point and a moment",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "attachments/clip.mov",
+            "region": {
+              "x": 0.25,
+              "y": 0.6
+            },
+            "time": {
+              "start": "00:12.5"
+            }
+          }
+        ]
+      },
+      "accept": true
+    },
+    {
+      "name": "a range",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "attachments/clip.mov",
+            "time": {
+              "start": "2.5s",
+              "end": "4200ms"
+            }
+          }
+        ]
+      },
+      "accept": true
+    },
+    {
+      "name": "a quote on a page",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "page": {
+              "quote": "Next"
+            }
+          }
+        ]
+      },
+      "accept": true
+    },
+    {
+      "name": "a field from a later edition",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "attachments/clip.mov",
+            "mood": "puzzled"
+          }
+        ]
+      },
+      "accept": true
+    },
+    {
+      "name": "no place at all",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here"
+          }
+        ]
+      },
+      "accept": false
+    },
+    {
+      "name": "a region without a file",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "page": {
+              "quote": "Next"
+            },
+            "region": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "accept": false
+    },
+    {
+      "name": "a point outside the picture",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "attachments/clip.mov",
+            "region": {
+              "x": 1,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "accept": false
+    },
+    {
+      "name": "a width without a height",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "attachments/clip.mov",
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 0.5
+            }
+          }
+        ]
+      },
+      "accept": false
+    },
+    {
+      "name": "a file outside the report",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "../clip.mov"
+          }
+        ]
+      },
+      "accept": false
+    },
+    {
+      "name": "an unclear time",
+      "value": {
+        "comments": [
+          {
+            "comment": "Here",
+            "file": "attachments/clip.mov",
+            "time": {
+              "start": "1:02"
+            }
+          }
+        ]
+      },
+      "accept": false
+    }
   ]
 }

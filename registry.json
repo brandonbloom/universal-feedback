@@ -3,8 +3,8 @@
     "name": "Web SDK",
     "kind": "SDK",
     "stack": "JavaScript \u00b7 browser",
-    "entry": "web/client.js",
-    "use": "Compose a manifest with reviewed files, submit, resume, query and append.",
+    "entry": "web/report.js",
+    "use": "Write, read and send reports, and follow them.",
     "data": "Caller-supplied fields and files",
     "guide": "web"
   },
@@ -13,7 +13,7 @@
     "kind": "UI",
     "stack": "Plain HTML \u00b7 JavaScript",
     "entry": "web/embed.js",
-    "use": "Lazy-load a dialog with capture, preview, removal and offline ZIP export.",
+    "use": "Lazy-load a dialog with capture, preview, removal and saving a copy.",
     "data": "Selected context, attachments and note",
     "guide": "start"
   },
@@ -112,7 +112,7 @@
     "kind": "Producer",
     "stack": "Chromium and Safari \u00b7 Manifest V3",
     "entry": "extension",
-    "use": "Export a bundle and look up a site’s feedback destination on request.",
+    "use": "Send feedback about the open page, to its site or any email address.",
     "data": "Note, optional visible-tab screenshot and optional site origin lookup",
     "guide": "extension"
   },

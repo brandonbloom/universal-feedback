@@ -3,7 +3,7 @@
 - [Sink spec](sink.md): the bundle, sending it, finding where to send it, and asking for details
 - [Tracker spec](tracker.md): following a report, replying, removing it, and saved drafts
 - [Decision log](decisions.md): what was decided, why, and what would reopen it. It names people, so it stays off the public site.
-- [Report fields](feedback.schema.json), [site description](destination.schema.json), [form](form.schema.json), [sink API](openapi.json) and [tracker report](report.schema.json)
+- [Report fields](feedback.schema.json), [site description](destination.schema.json), [form](form.schema.json), [annotations](annotations.schema.json), [sink API](openapi.json) and [tracker report](report.schema.json)
 - [Examples](examples/cases.json): good and bad reports with the expected result
 - [Composer examples](examples/composer.json): how a message splits into text and files, and which form fields show
 
@@ -28,4 +28,4 @@ It generates one request per example, then runs the HTTP rules in `hurl/`. `bash
 
 `2026.12.20/` and `profiles.json` describe what the Swift and Android SDKs, the older parts of the web and Python SDKs, the apps and the other receivers still use. In Go, `legacy/` reads it. `contract.py` generates part of it. Delete each piece once nothing uses it.
 
-Still to write: the tracker's API description, annotations, and the generators for SDK types and reference docs.
+Still to write: the tracker's API description, and the generators for SDK types and reference docs.

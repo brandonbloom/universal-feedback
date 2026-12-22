@@ -1,6 +1,6 @@
 /** @module privacy */
 
-import { isText, validateSubject } from "./client.js";
+import { isText, validateSubject } from "./draft.js";
 
 export { isText };
 
@@ -10,17 +10,15 @@ const limit = 4 * 1024 ** 2;
  * Prepare a separate editable copy for review. No network, hashing or mutation.
  * Match literally and case-sensitively. Letters, marks, numbers and underscore
  * on either side prevent a match. No normalization or JSON unescaping.
- * @param {object} draft Input to compose, before hashing.
+ * @param {object} draft What the person wrote and attached.
  * @param {string} [draft.subject] Editable subject, up to 120 characters.
  * @param {"generated"} [draft.subjectSource] Only for unedited generated subjects.
  * @param {string} [draft.message] Note.
  * @param {object[]} [draft.files] File descriptors in display order.
  * @param {string} identifier Whole identifier of up to 128 UTF-16 code units.
  * @returns {Promise<object>} Subject, message, files, total count, subjectCount, messageCount and
- * per-file changes (nameCount, bodyCount, excerpt and metadataRemoved).
- * App, reporting app and version, component, trace and file sources are omitted.
- * Pass the reviewed result
- * directly to compose to generate fresh IDs and digests.
+ * per-file changes (nameCount, bodyCount, excerpt and typeChanged).
+ * Other details are left out. Pass the reviewed copy to writeReport.
  * @throws {Error} Rejects the entire operation for unsupported or unreadable files.
  */
 export async function scrub({ message = "", subject, subjectSource, files = [] }, identifier) {
@@ -68,11 +66,11 @@ export async function scrub({ message = "", subject, subjectSource, files = [] }
     subject: subject === undefined ? undefined : heading.value,
     subjectSource: heading.count ? undefined : subjectSource,
   };
-  validateSubject(metadata);
+  validateSubject(metadata.subject);
   let count = note.count + heading.count;
   const next = [],
     changes = [];
-  for (const { file, profile = "file", source } of files) {
+  for (const { file, field, data } of files) {
     if (!isText(file.type) || file.size > limit)
       throw Error("Remove binary files and files over 4 MiB before scrubbing.");
     let text;
@@ -87,24 +85,23 @@ export async function scrub({ message = "", subject, subjectSource, files = [] }
     const name = replace(file.name, 128);
     const body = replace(text, limit);
     count += name.count + body.count;
-    // Do not claim a collector schema for edited evidence or retain a
-    // reporter's identifier in a custom profile or media type.
+    // Edited information may not match its format any more, so it becomes
+    // an ordinary text file.
     const plain = Boolean(
       name.count ||
       body.count ||
-      profile.match(pattern) ||
       file.type.match(pattern),
     );
     const copy = plain
       ? new File([body.value], name.value, { type: "text/plain" })
       : file;
     if (copy.size > limit) throw Error("Replacement would exceed 4 MiB.");
-    next.push({ file: copy, profile: plain ? "file" : profile });
+    next.push({ file: copy, field, data: plain ? undefined : data });
     changes.push({
       nameCount: name.count,
       bodyCount: body.count,
       excerpt: body.excerpt,
-      metadataRemoved: source != null || plain,
+      typeChanged: plain,
     });
   }
   return {

@@ -47,7 +47,11 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | How do interrupted uploads resume? | The IETF draft, optional. | 4 | It stalls or browsers can't use it |
 | Is the multipart form in the spec? | No. A Markdown POST is as simple. | 5 | A site needs feedback without JavaScript |
 | What does `reply` hold? | A plain email address, always shown. **Needs Brandon's yes**, because it shares more about the reporter. | The phone report, 1 | Someone needs another channel |
-| What does an emailed report look like? | An ordinary email: the message, readable details, and files under their own names. No `.ufb` file. | Brandon's key feature, 3 | People want to import emailed reports |
+| What does an emailed report look like? | An ordinary email: the message, readable details, and files under their own names. No `.ufb` file. | Brandon's key feature, 3 | |
+| Can an email be read as a report? | Yes, optionally, with a fixed mapping. An email isn't a bundle, it becomes one. Brandon raised the idea and hasn't decided. | 2, 3, 4 | Real emails read badly |
+| What gives an emailed report its ID? | A UUID made from `Message-ID`, so importing twice is safe. | 4 | Mail services rewrite it |
+| Are quotes and signatures cut from an email? | No. They are kept, and may be folded. | 1 | |
+| How are details found in an email? | Only a last paragraph that is all `Label: value` lines, with at least one known field. | 3 | It takes ordinary sentences for details |
 | Who sees the line about UFB first? | The reporter. It is on by default, shown in the review, and can be removed. | Brandon's "small (optional) line", 1 | |
 | Does typing an email address look up its domain for a sink? | No. It would tell the site that someone is writing, and might send the report elsewhere than asked. | 1, 5 | |
 | Can a site name a sink on another domain? | Yes, over HTTPS, with the domain shown. | 2 | It is abused |

@@ -1,4 +1,4 @@
-import { feedbackReference, nextFeedbackNumber } from "./client.js";
+import { feedbackReference, nextFeedbackNumber } from "./draft.js";
 
 // Only handle image files deliberately pasted into the active message field.
 // Ordinary text and HTML pastes stay with the browser.

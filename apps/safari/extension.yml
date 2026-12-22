@@ -24,10 +24,8 @@ targetTemplates:
       - name: Copy Web SDK modules
         inputFiles:
           - $(SRCROOT)/../../web/annotations.js
-          - $(SRCROOT)/../../web/archive.js
-          - $(SRCROOT)/../../web/client.js
           - $(SRCROOT)/../../web/composer.js
-          - $(SRCROOT)/../../web/discovery.js
+          - $(SRCROOT)/../../web/draft.js
           - $(SRCROOT)/../../web/draft-fields.js
           - $(SRCROOT)/../../web/draft-media.js
           - $(SRCROOT)/../../web/extension.js
@@ -38,16 +36,14 @@ targetTemplates:
           - $(SRCROOT)/../../web/message.js
           - $(SRCROOT)/../../web/message-editor.js
           - $(SRCROOT)/../../web/privacy.js
-          - $(SRCROOT)/../../web/routes.js
+          - $(SRCROOT)/../../web/report.js
           - $(SRCROOT)/../../web/selection.js
-          - $(SRCROOT)/../../web/send-checks.js
+          - $(SRCROOT)/../../web/sink.js
           - $(SRCROOT)/../../web/suggestions.js
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/annotations.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/archive.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/client.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/composer.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/discovery.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/draft.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/draft-fields.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/draft-media.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/extension.js
@@ -58,9 +54,9 @@ targetTemplates:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/message.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/message-editor.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/privacy.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/routes.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/report.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/selection.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/send-checks.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/sink.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/suggestions.js
         script: |
           set -eu
@@ -82,5 +78,3 @@ targetTemplates:
           cp "$SCRIPT_INPUT_FILE_14" "$SCRIPT_OUTPUT_FILE_14"
           cp "$SCRIPT_INPUT_FILE_15" "$SCRIPT_OUTPUT_FILE_15"
           cp "$SCRIPT_INPUT_FILE_16" "$SCRIPT_OUTPUT_FILE_16"
-          cp "$SCRIPT_INPUT_FILE_17" "$SCRIPT_OUTPUT_FILE_17"
-          cp "$SCRIPT_INPUT_FILE_18" "$SCRIPT_OUTPUT_FILE_18"
