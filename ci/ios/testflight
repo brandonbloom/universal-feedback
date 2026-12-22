@@ -86,13 +86,18 @@ PY
 }
 check_bundle "$app" "$bundle"
 check_bundle "$app/PlugIns/FeedbackSafari.appex" "$bundle.safari"
+check_bundle "$app/PlugIns/FeedbackShare.appex" "$bundle.share"
 check_safari_icons "$app/PlugIns/FeedbackSafari.appex"
 echo "Verified $version ($build) in $archive"
 if [[ "$mode" == archive ]]; then exit 0; fi
 
 # Preserve the nested signature order during automatic distribution signing.
 codesign --force --sign - "$app/PlugIns/FeedbackSafari.appex"
-codesign --force --sign - "$app"
+# Export signing copies entitlements from here. The unsigned archive has none.
+entitlements="$out/AppGroup.entitlements"
+sed "s/\$(UFB_BUNDLE_ID)/$bundle/" "$source_root/apps/ios/AppGroup.entitlements" > "$entitlements"
+codesign --force --sign - --entitlements "$entitlements" "$app/PlugIns/FeedbackShare.appex"
+codesign --force --sign - --entitlements "$entitlements" "$app"
 options="$out/ExportOptions.plist"
 plutil -create xml1 "$options"
 plutil -insert method -string app-store-connect "$options"
@@ -110,10 +115,15 @@ ditto -x -k "${ipas[0]}" "$out/check"
 app="$out/check/Payload/Feedback.app"
 check_bundle "$app" "$bundle"
 check_bundle "$app/PlugIns/FeedbackSafari.appex" "$bundle.safari"
+check_bundle "$app/PlugIns/FeedbackShare.appex" "$bundle.share"
 check_safari_icons "$app/PlugIns/FeedbackSafari.appex"
-for path in "$app/PlugIns/FeedbackSafari.appex" "$app"; do
+for path in "$app/PlugIns/FeedbackSafari.appex" "$app/PlugIns/FeedbackShare.appex" "$app"; do
   codesign --verify --strict "$path"
   codesign -dv "$path" 2>&1 | grep -Fx "TeamIdentifier=$DEVELOPMENT_TEAM" >/dev/null || fail "unexpected signing team"
+done
+for path in "$app/PlugIns/FeedbackShare.appex" "$app"; do
+  codesign -d --entitlements - --xml "$path" 2>/dev/null | grep -F "<string>group.$bundle</string>" >/dev/null ||
+    fail "missing app group group.$bundle in $path"
 done
 echo "Verified signed IPA at ${ipas[0]}"
 if [[ "$mode" == export ]]; then exit 0; fi
