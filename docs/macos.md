@@ -54,7 +54,7 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. The Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send elsewhere on this Mac, select **Custom local receiver…**, enter a port and choose **Use Receiver**. The address stays visible for custom destinations. Select the named destination again to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send elsewhere on this Mac, select **Custom local receiver…**, enter a port and choose **Use Receiver**. The address stays visible for custom destinations. Select the named destination again to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
@@ -62,13 +62,29 @@ Check **To** at the top of the draft. Click the info button to inspect the exact
 
 The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
+<h2 id="email">Email your feedback to anyone</h2>
+
+1. In the **To** menu, choose **Email Address…** and type any address. The person who gets it doesn’t need UFB.
+2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
+3. Back in the composer, choose **I Sent It** to move the draft to **Sent feedback**. Until then the draft stays, because the app can’t see whether your mail app sent it.
+
+The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
+
+The last line says “Sent with UFB” with a link, which is the same for everyone. Turn off **Mention UFB** to leave it out of this and later emails.
+
+<img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with I Sent It after the mail app opens">
+
+Apple Mail receives the files directly. Other mail apps don’t accept files this way, so the composer opens the message, shows the files in Finder and names the ones to attach.
+
+**Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
+
 ## Drafts and sent feedback
 
 Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
 Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
 
-**Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, subject, selected app details, receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
+**Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, subject, selected app details, email address or receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
 Under **Sent feedback**, select a report to read its subject, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
@@ -78,6 +94,6 @@ Selecting a report automatically loads details and follow-up notes from its save
 
 Completed images download automatically for thumbnail previews. Click a thumbnail to enlarge it or choose **Inspect…** beside any completed file. The app verifies each download’s length and SHA-256 against the receiver’s declaration. **Full Size** lets you scroll through an image. Text previews show the first 64 KB of UTF-8 text. **Save As…** writes the complete verified file, including files without previews. **Done** closes the preview.
 
-The local history stores subjects, messages, report IDs, dates, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
+The local history stores subjects, messages, report IDs, dates, email addresses, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
 
 Choose **Recent Feedback → Clear Local History…** to clear the list and prevent another import. Reports at the receiver and local automation records remain intact.

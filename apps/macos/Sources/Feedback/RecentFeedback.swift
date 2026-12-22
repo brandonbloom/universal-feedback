@@ -9,9 +9,11 @@ struct SentFeedback: Codable, Identifiable {
     let message: String
     let files: [String]
     let port: String?
+    let email: String?
 
-    init(_ manifest: Manifest, at date: Date = Date(), destination: URL? = nil) {
+    init(_ manifest: Manifest, at date: Date = Date(), destination: URL? = nil, email: String? = nil) {
         port = destination?.port.map(String.init)
+        self.email = email
         id = manifest.id
         self.date = date
         subject = manifest.subject
@@ -47,7 +49,7 @@ final class HistorySelection {
     var matches: [SentFeedback] {
         guard !query.isEmpty else { return entries }
         return entries.filter { entry in
-            ([entry.subject ?? "", entry.message, entry.id.uuidString] + entry.files)
+            ([entry.subject ?? "", entry.message, entry.email ?? "", entry.id.uuidString] + entry.files)
                 .contains { $0.localizedStandardContains(query) }
         }
     }
@@ -91,7 +93,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         composer.didSend = { [weak self, weak composer] manifest in
-            self?.record(SentFeedback(manifest, destination: composer?.destination))
+            self?.record(SentFeedback(manifest, destination: composer?.destination, email: composer?.email))
         }
     }
 
@@ -384,7 +386,7 @@ struct SentFeedbackView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
-                ReportReference(id: entry.id)
+                if let email = entry.email { Text(verbatim: "To \(email)") } else { ReportReference(id: entry.id) }
                 Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
                 if let endpoint = entry.endpoint(approval: approval) {
                     ReportInspection(entry: entry, endpoint: endpoint).id(endpoint)
