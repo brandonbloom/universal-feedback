@@ -76,7 +76,7 @@ private struct ActionsMenu<Actions: View>: View {
                 #if os(iOS)
                 Circle().fill(Color(.systemBackground)).padding(7)
                 #else
-                RoundedRectangle(cornerRadius: 7).fill(.regularMaterial)
+                RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .windowBackgroundColor))
                 #endif
             }
         }
