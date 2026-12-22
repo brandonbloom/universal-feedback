@@ -20,7 +20,7 @@ The link points to [the UFB site](https://ufb.brandonbloom.name/). UFB gets a pe
 
 ## 3. Welcome the person who received it
 
-The home page should welcome someone who has just received feedback. It should explain that there is nothing to install, then offer the smallest useful step: publish a [`ufb.json`](sink.html) file containing an email address. After that, UFB tools can find where to send feedback for that site.
+The home page points people who just received feedback to [a page for them](received.html). It explains that there is nothing to install, then offers the smallest useful step: publish a `ufb.json` file containing an email address. After that, the web app and browser extension can find where to send feedback for that site. The Mac and iPhone apps should look for it too.
 
 From there a team can [take further steps](vision.html#adoption), such as adding a form to its app or running its own receiver.
 

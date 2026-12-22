@@ -198,6 +198,23 @@ small,
   padding: 4px 9px;
   background: var(--wash);
 }
+.received {
+  display: block;
+  margin-top: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 12px 18px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.received:hover {
+  border-color: var(--accent);
+}
+.received span {
+  color: var(--accent);
+  white-space: nowrap;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

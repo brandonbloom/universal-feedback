@@ -5,6 +5,7 @@ import os
 groups = {
     "Overview": {
         "start": "Introduction",
+        "received": "Received feedback?",
         "changelog": "Changelog",
         "roadmap": "Roadmap",
         "vision": "Design goals",
