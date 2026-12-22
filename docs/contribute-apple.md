@@ -60,13 +60,13 @@ UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=emulated SWIFTBOOK_RECORD=never swift test --d
 
 Open `.build/swiftbook/review/index.html` to inspect differences. To accept a deliberate change, use `SWIFTBOOK_RECORD=all`, inspect the light and dark PNGs under `Snapshots`, then verify with recording disabled. Commit the reviewed files through Git LFS.
 
-### Local CI trust boundary
+### CI trust boundary
 
-GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. The nightly and manual full runs build them on our own Mac, because a hosted one costs ten times as much as Linux. Workflows must never ask for a hosted Mac.
+GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. The nightly and manual full runs build them on GitHub's `xcode-27` Macs.
 
-Jobs with the `mac-vm` label run there, each in a new virtual machine that is deleted afterward. The machine can't see the Mac's files, keychain or GitHub login. They only run for the owner's own branches while the repository is private, never for a fork.
+GitHub's standard runners are free for public repositories. Larger ones, such as `xcode-27-xlarge`, are not, so never ask for one. Never connect a self-hosted runner to this repository either, because a fork's pull request could run code on it.
 
-Never put signing keys or other secrets in these jobs. While the Mac sleeps, jobs wait. To test a branch, use the **Mac** workflow.
+Never put signing keys or other secrets in these jobs. To test a branch, use the **Mac** workflow.
 
 ```sh
 gh api repos/brandonbloom/universal-feedback/actions/workflows/mac.yml/dispatches \

@@ -92,16 +92,19 @@ class Projects(unittest.TestCase):
                 "planner", "python", "receiver", "relay", "sink", "storybook", "studio", "swift", "web",
             })
 
-    def test_no_paid_macos_runners(self):
-        rows = [*plan("pull_request", ["swift/Sources/UFB/Report.swift", "tests/live.py"]), *plan("schedule")]
-        self.assertTrue({"apple", "quick", "swift", "live"} <= {row["job"] for row in rows})
-        self.assertEqual({row["job"] for row in rows if not row["runner"].startswith("ubuntu")}, {"ios", "macos"})
-        self.assertEqual({row["runner"] for row in rows if row["job"] in {"ios", "macos"}}, {"mac-vm"})
+    def test_only_full_runs_use_a_mac(self):
+        rows = plan("pull_request", ["swift/Sources/UFB/Report.swift", "tests/live.py"])
+        self.assertTrue(all(row["runner"].startswith("ubuntu") for row in rows))
+        self.assertEqual({row["job"]: row["runner"] for row in plan("schedule") if not row["runner"].startswith("ubuntu")},
+                         {"ios": "xcode-27", "macos": "xcode-27"})
 
-    def test_workflows_never_ask_for_a_paid_mac(self):
+    def test_workflows_only_use_free_hosted_runners(self):
+        # Larger runners cost money even in a public repository, and a fork could take over our own Mac.
         for path in Path(".github/workflows").glob("*.y*ml"):
-            found = re.findall(r"\b(?:macos|xcode)-[\w.-]+", path.read_text(), re.IGNORECASE)
-            self.assertEqual(found, [], f"{path} uses a paid Mac. Use mac-vm, see docs/contribute-apple.md.")
+            text = path.read_text()
+            self.assertEqual(re.findall(r"mac-vm|self-hosted|[\w.-]+-x?large", text), [], path)
+            for label in re.findall(r"runs-on: +(.+)", text):
+                self.assertIn(label, {"ubuntu-latest", "ubuntu-slim", "xcode-27", "${{ matrix.runner }}"}, path)
 
     def test_workflow_actions_are_pinned(self):
         for path in Path(".github/workflows").glob("*.y*ml"):
