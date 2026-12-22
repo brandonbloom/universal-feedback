@@ -27,6 +27,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does the recipient have to take part? | No. This is the key feature. Someone can type any email address and send feedback, and UFB shows only in small ways, such as one optional line with a link. | |
 | What is all this for? | A no-brainer choice for businesses and hobbyists, fully self-hosted, that makes feedback channels discoverable and standard instead of always bespoke. | |
 | How does the format change? | Editions are named by date. Once stable, they only add and never break compatibility. | |
+| Can an email be read as a report? | Yes. Any inbox can then be a receiver. The exact mapping is still a proposal. | Real emails read badly |
 
 ## Proposed
 
@@ -48,7 +49,6 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Is the multipart form in the spec? | No. A Markdown POST is as simple. | 5 | A site needs feedback without JavaScript |
 | What does `reply` hold? | A plain email address, always shown. **Needs Brandon's yes**, because it shares more about the reporter. | The phone report, 1 | Someone needs another channel |
 | What does an emailed report look like? | An ordinary email: the message, readable details, and files under their own names. No `.ufb` file. | Brandon's key feature, 3 | |
-| Can an email be read as a report? | Yes, optionally, with a fixed mapping. An email isn't a bundle, it becomes one. Brandon raised the idea and hasn't decided. | 2, 3, 4 | Real emails read badly |
 | What gives an emailed report its ID? | A UUID made from `Message-ID`, so importing twice is safe. | 4 | Mail services rewrite it |
 | Are quotes and signatures cut from an email? | No. They are kept, and may be folded. | 1 | |
 | How are details found in an email? | Only a last paragraph that is all `Label: value` lines, with at least one known field. | 3 | It takes ordinary sentences for details |

@@ -261,6 +261,7 @@ export function openComposer({
     onFiles: attach,
     onError: error => { status.textContent = error; },
   });
+  const emailNotice = "They’ll see your email address, like any email.";
   const { via, ...about } = fields;
   let includeApp = true, includeVia = true, mention = true;
   const heading = $("#subject");
@@ -300,12 +301,12 @@ export function openComposer({
     $("#send").hidden = true;
     $("#export").className = "send";
   } else if (!tool) showDestination();
-  const emailNotice = "They’ll see your email address, like any email.";
   function showDestination({ missing, checking } = {}) {
     const focused = root.activeElement?.id === "change-destination";
     for (const old of root.querySelectorAll("#where, #notice")) old.remove();
     const form = $("form");
     const nowhere = tool && !delivery;
+    $("#send").textContent = delivery?.email ? "Write email" : "Send";
     if (tool) {
       // Without a destination, saving is the main thing left to do.
       const save = nowhere && !checking;
@@ -313,7 +314,6 @@ export function openComposer({
       if (save) $("#send").before($("#export"));
       else actions.prepend($("#export"));
       $("#export").className = save ? "send" : "";
-      $("#send").textContent = delivery?.email ? "Write email" : "Send";
     }
     const audience = { public: "Public", private: "Private" }[delivery?.audience];
     if (standalone) {

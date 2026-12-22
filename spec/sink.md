@@ -416,7 +416,7 @@ It MUST match the [annotations schema](annotations.schema.json). Each comment ha
 
 ## 6. Reading an email as a report
 
-This part is a proposal, and optional.
+This part is optional, and new enough that the details may change.
 
 People will email feedback whether or not anyone has set up a sink. A reader MAY treat an email, or a saved `.eml` file, as a report. A mailbox then becomes the simplest receiver there is, and what arrives there can move into other tools later. This is section 2.6 in reverse, but it works for any email, however it was written.
 
