@@ -1,0 +1,140 @@
+import { validateMailbox } from "./mail.js";
+import { adoptStyles } from "./draft-media.js";
+
+const css = `
+  .to-field{display:flex;align-items:center;gap:8px;min-width:0}
+  .to-field label{color:var(--muted);font-size:13px;margin:0}
+  .to-field input{flex:1;min-width:0;border:0;border-radius:6px;background:transparent;padding:6px;font-weight:600}
+  .to-field input::placeholder{font-weight:400}
+  .places{position:fixed;inset:auto;margin:0;padding:4px;width:min(360px,94vw);box-sizing:border-box;color:var(--ink);
+    background:var(--paper);border:1px solid var(--edge);border-radius:10px;box-shadow:0 6px 24px #16233533}
+  .places [role=option]{padding:7px 10px;border-radius:7px;cursor:pointer;overflow-wrap:anywhere;font-size:14px}
+  .places [role=option]:hover,.places [aria-selected=true]{background:var(--tint)}
+  .places small{display:block;margin:0;font-size:12px;color:var(--muted)}
+  @media (pointer:coarse){.places [role=option]{padding-block:12px}}
+  @media (forced-colors:active){.places [aria-selected=true]{outline:2px solid Highlight}}`;
+
+/** The mailbox this text names, if it is complete. */
+export function typedMailbox(text) {
+  try {
+    return validateMailbox(text.trim().replace(/^mailto:/i, ""));
+  } catch { /* Not finished, or a website. */ }
+}
+
+/**
+ * “To”, as in a mail app: type an address, or pick a suggestion from the list under it.
+ *
+ * The host decides what the text means. It must drop the last destination in
+ * edited(), so a draft can't go there while the field says something else.
+ * @param {HTMLElement} container
+ * @param {object} host
+ * @param {() => {title: string, detail?: string, pick: () => any}[]} host.suggestions
+ * @param {(text: string) => void} host.edited Called for every change.
+ * @param {(text: string) => Promise<boolean>} host.enter Look up finished text. Returns whether it worked.
+ * @param {() => void} host.done Someone chose a destination with the keyboard or from the list.
+ */
+export function mountDestination(container, { suggestions, edited, enter, done }) {
+  adoptStyles(container.getRootNode(), css);
+  container.classList.add("to-field");
+  container.innerHTML = `<label for="to">To</label>
+    <input id="to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="places"
+      inputmode="email" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false"
+      placeholder="Email address or website">
+    <div id="places" class="places" role="listbox" aria-label="Suggested destinations" popover="manual"></div>`;
+  const input = container.querySelector("input"), list = container.querySelector(".places");
+  let items = [], active = -1, unresolved = false;
+
+  function hide() {
+    if (list.matches(":popover-open")) list.hidePopover();
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+  }
+  function highlight(index) {
+    active = index;
+    [...list.children].forEach((option, i) => option.setAttribute("aria-selected", String(i === index)));
+    if (index < 0) input.removeAttribute("aria-activedescendant");
+    else input.setAttribute("aria-activedescendant", list.children[index].id);
+  }
+  function show() {
+    const text = input.value.trim(), words = text.toLowerCase();
+    // A finished destination is something to change, not something to search for.
+    const search = unresolved && words && !typedMailbox(text);
+    items = suggestions().filter(item => !search || item.title.toLowerCase().includes(words));
+    if (search && !words.includes("@") && words.includes(".") && !items.some(item => item.title === words))
+      items.push({ title: text, detail: "Ask this website where its feedback goes", pick: () => submit(text) });
+    list.replaceChildren(...items.map((item, index) => {
+      const option = document.createElement("div");
+      option.id = "place-" + index;
+      option.setAttribute("role", "option");
+      option.append(item.title);
+      if (item.detail) {
+        const detail = document.createElement("small");
+        detail.textContent = item.detail;
+        option.append(detail);
+      }
+      option.onpointerdown = event => event.preventDefault(); // Keep focus in the field.
+      option.onclick = () => choose(item);
+      return option;
+    }));
+    if (!items.length) return hide();
+    if (!list.matches(":popover-open")) list.showPopover();
+    const box = input.getBoundingClientRect();
+    list.style.left = Math.max(6, Math.min(box.left, innerWidth - list.offsetWidth - 6)) + "px";
+    list.style.top = box.bottom + 2 + "px";
+    input.setAttribute("aria-expanded", "true");
+    highlight(search ? 0 : -1);
+  }
+  async function submit(text) {
+    unresolved = false;
+    return enter(text);
+  }
+  async function choose(item) {
+    hide();
+    unresolved = false;
+    if (await item.pick() !== false) done();
+  }
+  input.onfocus = () => {
+    input.select(); // Typing replaces the last destination.
+    show();
+  };
+  input.onclick = show;
+  input.oninput = () => {
+    unresolved = true;
+    edited(input.value);
+    show();
+  };
+  input.onblur = () => {
+    hide();
+    const text = input.value.trim();
+    if (unresolved && text && !typedMailbox(text)) submit(text);
+  };
+  input.onkeydown = async event => {
+    if (event.isComposing) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!list.matches(":popover-open")) return show();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      highlight(active < 0 && step < 0 ? items.length - 1 : (active + step + items.length) % items.length);
+    } else if (event.key === "Escape" && list.matches(":popover-open")) {
+      // Close the list and leave the draft open.
+      event.preventDefault();
+      event.stopPropagation();
+      hide();
+    } else if (event.key === "Enter" && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      if (active >= 0) return choose(items[active]);
+      const text = input.value.trim();
+      hide();
+      if (text && await submit(text)) done();
+    }
+  };
+  return {
+    input,
+    /** Show a destination that didn't come from typing. */
+    set(text) {
+      unresolved = false;
+      if (input.value !== text) input.value = text;
+    },
+  };
+}

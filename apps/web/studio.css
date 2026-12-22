@@ -209,14 +209,14 @@ dialog {
   letter-spacing: 0;
 }
 #where {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--edge);
 }
 #target {
   min-width: 0;
+  padding-left: 32px;
+  color: var(--muted);
+  font-size: 13px;
 }
 #target span,
 #target .address,
@@ -227,44 +227,12 @@ dialog {
 #target strong {
   font-weight: 600;
 }
-#change {
-  flex: none;
-}
-#route {
-  position: fixed;
-  inset: auto;
-  width: min(400px, 94vw);
-  margin: 0;
-  padding: 16px;
-  color: inherit;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  box-shadow: 0 6px 30px #16233533;
-}
-#route label {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-}
-#domain {
-  flex: 1;
-}
-#route .row {
-  margin-top: 6px;
-}
 #methods {
   margin-top: 12px;
 }
 #method {
   width: 100%;
   margin-top: 6px;
-}
-#lookup:not(:empty) {
-  margin: 10px 0 4px;
-}
-#local {
-  margin: 8px 0 -6px -6px;
 }
 #notice {
   margin: 10px 0 4px;
