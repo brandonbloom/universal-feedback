@@ -15,6 +15,9 @@ struct FeedbackWindows {
 enum FeedbackAppPolicy {
     private static var windows = FeedbackWindows()
 
+    /// True while the composer or a sent report is open, even if minimized or hidden.
+    static var hasOpenWindow: Bool { windows.policy == .regular }
+
     static func show(_ window: NSWindow) {
         windows.show(window)
         apply()

@@ -127,15 +127,18 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
 
     // The local supervisor relaunches through an atomically updated symlink.
+    // Someone often sends several reports in a row, so wait for a pause.
     // A manually closed window can still hold an unsent draft.
     private func monitorBuild(_ link: URL) {
         let running = link.resolvingSymlinksInPath()
+        var quiet = QuietPeriod()
         updateTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, link.resolvingSymlinksInPath() != running,
-                      FileManager.default.isExecutableFile(atPath: link.appendingPathComponent("Contents/MacOS/Feedback").path),
-                      !self.window.isVisible, !self.recent.isShowingDetail,
-                      self.model.canRestartForUpdate else { return }
+                guard let self else { return }
+                let idle = !FeedbackAppPolicy.hasOpenWindow && self.quickCapture == nil && self.model.canRestartForUpdate
+                guard quiet.check(idle: idle), link.resolvingSymlinksInPath() != running,
+                      FileManager.default.isExecutableFile(atPath: link.appendingPathComponent("Contents/MacOS/Feedback").path)
+                else { return }
                 NSApp.terminate(nil)
             }
         }

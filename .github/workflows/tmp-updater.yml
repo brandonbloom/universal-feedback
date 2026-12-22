@@ -1,0 +1,26 @@
+name: tmp-updater
+on:
+  push:
+    branches: [claude/project-thread-4wsxae]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  unit:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 apps/macos/Tests/test_update.py
+      - run: swift test --package-path apps/macos --filter 'UpdateTests|WindowPresentationTests' 2>&1 | tail -30
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    env:
+      TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: brew install xcodegen
+      - run: bash .github/tmp-e2e.sh
