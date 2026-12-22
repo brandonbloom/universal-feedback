@@ -166,7 +166,7 @@ def read(data, bundle):
     files = read_zip(data) if bundle else {"feedback.md": data}
     fields, message = read_markdown(files["feedback.md"])
     listed = fields.get("files", [])
-    waiting = [f["path"] for f in listed if "later" in f]
+    waiting = [f["path"] for f in listed if "later" in f and f["path"] not in files]
     paths = [*files, *waiting]
     for path in paths:
         check_path(path)
@@ -176,7 +176,7 @@ def read(data, bundle):
     if any(str(folder) in folded for p in folded for folder in PurePosixPath(p).parents):
         raise ValueError("file used as a folder")
     for item in listed:
-        if "later" in item:
+        if item["path"] in waiting:
             continue
         body = files.get(item["path"])
         if body is None:

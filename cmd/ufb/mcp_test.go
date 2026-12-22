@@ -4,69 +4,65 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	ufb "github.com/brandonbloom/universal-feedback"
-	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestMCPOrigin(t *testing.T) {
-	for _, origin := range []string{"", "file:///tmp", "https://user:pass@example.org", "https://example.org/?secret", "https://example.org/path", "http://example.org"} {
-		if _, err := feedbackServer(origin, 1); err == nil {
-			t.Errorf("accepted %q", origin)
+	for _, address := range []string{"", "file:///tmp", "https://user:pass@example.org", "https://example.org/?secret", "https://example.org/path", "http://example.org"} {
+		if _, err := feedbackServer(address, 1); err == nil {
+			t.Errorf("accepted %q", address)
 		}
 	}
 }
 
+// The receiver's own words never reach the model, except its name and privacy text.
+const canary = "untrusted-receiver-text"
+
+// fakeReceiver fails the first delivery after storing it.
+type fakeReceiver struct {
+	url, audience string
+	offline       bool
+	posts         [][]byte
+	read          int
+}
+
+func (f *fakeReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case f.offline:
+		w.WriteHeader(503)
+	case r.URL.Path == "/.well-known/ufb.json":
+		fmt.Fprintf(w, `{"name": "Board", "audience": %q, "send": {"url": "/in"}, "tracker": {"reports": "/reports"}}`, f.audience)
+	case r.Method == "POST":
+		data, _ := io.ReadAll(r.Body)
+		f.posts = append(f.posts, data)
+		if len(f.posts) == 1 {
+			w.WriteHeader(502)
+			return
+		}
+		fmt.Fprintf(w, `{"ref": %q, "report": "/reports/x", "page": "/x"}`, canary)
+	default:
+		f.read++
+		sent, _ := ufb.ParseMarkdown(f.posts[len(f.posts)-1])
+		id := sent.Field("id")
+		if f.read == 2 {
+			id = ufb.NewID()
+		}
+		fmt.Fprintf(w, `{"report": "x", "id": %q, "received": "2026-12-20T00:00:00Z", "status": %q, "messages": [{"time": "2026-12-20T00:00:00Z", "from": "team", "text": %q}]}`, id, canary, canary)
+	}
+}
+
 func TestMCPSession(t *testing.T) {
-	const canary = "untrusted-receiver-text"
-	var calls atomic.Int32
-	var first atomic.Value
-	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := calls.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == "POST" {
-			data, err := io.ReadAll(r.Body)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			m, err := ufb.ParseManifest(data)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			received := "2026-12-20T00:00:00Z"
-			if n == 1 {
-				first.Store(data)
-				received = canary
-			}
-			if n == 2 && !bytes.Equal(first.Load().([]byte), data) {
-				t.Error("retry changed the manifest")
-			}
-			json.NewEncoder(w).Encode(ufb.Receipt{ID: m.ID, Received: received})
-			return
-		}
-		id, err := uuid.Parse(filepath.Base(r.URL.Path))
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		m := ufb.NewDraft(canary).Manifest
-		m.ID = id
-		if n == 6 {
-			m.ID = uuid.New()
-		}
-		json.NewEncoder(w).Encode(ufb.Submission{Manifest: m, Receipt: ufb.Receipt{ID: id, Received: "2026-12-20T00:00:00Z"}, Notes: []ufb.Note{{ID: uuid.New(), Message: canary}}, Transfers: []ufb.Transfer{}})
-	}))
+	fake := &fakeReceiver{audience: "private", offline: true}
+	receiver := httptest.NewServer(fake)
 	defer receiver.Close()
 	ctx := t.Context()
 	server, err := feedbackServer(receiver.URL, 1)
@@ -79,8 +75,7 @@ func TestMCPSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ss.Close()
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	session, err := client.Connect(ctx, ct, nil)
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,58 +95,81 @@ func TestMCPSession(t *testing.T) {
 		}
 		return result.StructuredContent.(map[string]any)
 	}
-	draft := func(message string) string {
+	draft := func(message string) draftKey {
 		t.Helper()
-		d := call("draft", draftInput{Message: message}, false)
-		if d["receiver"] != receiver.URL {
-			t.Fatal(d)
-		}
-		return d["manifest"].(map[string]any)["id"].(string)
+		return draftKey{ID: call("draft", draftInput{Message: message, Subject: "Sort / Reset"}, false)["draft_id"].(string)}
 	}
-	key := draftKey{ID: draft("sample@example.test")}
+
+	key := draft("sample@example.test")
 	call("draft", draftInput{Message: "two"}, true)
 	export := call("export", key, false)
 	data, err := base64.StdEncoding.DecodeString(export["dataBase64"].(string))
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || export["filename"] != "sort-reset.ufb" {
+		t.Fatal(export, err)
 	}
-	path := filepath.Join(t.TempDir(), "report.ufb")
-	if err := os.WriteFile(path, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	bundle, err := ufb.OpenBundle(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer bundle.Close()
-	if bundle.Manifest().ID.String() != key.ID || calls.Load() != 0 {
-		t.Fatal("local actions contacted receiver or changed ID")
+	r, err := ufb.ParseBundle(bytes.NewReader(data), int64(len(data)), 1<<20)
+	if err != nil || r.Field("id") != key.ID || r.Message != "sample@example.test" {
+		t.Fatal(r, err)
 	}
 	call("send", key, true)
-	if len(call("review", key, false)["reviewFlags"].([]any)) == 0 {
+	fake.offline = false
+	call("send", key, true) // The destination was never shown.
+	shown := call("review", key, false)
+	if to := shown["destination"].(map[string]any); to["send"] != receiver.URL+"/in" || to["audience"] != "private" {
+		t.Fatal(to)
+	}
+	if len(shown["reviewFlags"].(map[string]any)) == 0 {
 		t.Fatal("missing email warning")
 	}
-	call("send", key, false)
+	fake.audience = "public"
+	call("send", key, true) // It isn't what the reporter approved.
+	if len(fake.posts) != 0 {
+		t.Fatal("sent without approval")
+	}
+	call("review", key, false)
 	call("send", key, true)
-	read := func(id string) any {
-		return call("read", reportKey{ID: id}, false)["manifest"].(map[string]any)["message"]
+	if sent := call("send", key, false); sent["page"] != receiver.URL+"/x" || sent["canFollow"] != true {
+		t.Fatal(sent)
 	}
-	if read(key.ID) != nil {
-		t.Fatal("flagged text echoed")
+	if !bytes.Equal(fake.posts[0], fake.posts[1]) {
+		t.Error("retry changed the report")
 	}
-	next := draftKey{ID: draft("ok")}
-	call("send", next, false)
+	call("send", key, true)
+	if got := call("read", reportKey{ID: key.ID}, false); got["messageCount"] != 1.0 {
+		t.Fatal(got)
+	}
 	call("read", reportKey{ID: key.ID}, true)
-	if read(next.ID) != "ok" {
-		t.Fatal("missing local echo")
-	}
-	call("read", reportKey{ID: next.ID}, true)
-	discard := draftKey{ID: draft("discard me")}
+
+	next := draft("ok")
+	call("send", next, false)
+	call("read", reportKey{ID: key.ID}, true) // Only recent reports stay readable.
+	call("read", reportKey{ID: next.ID}, false)
+
+	discard := draft("discard me")
 	call("discard", discard, false)
 	for _, name := range []string{"review", "export", "send", "discard"} {
 		call(name, discard, true)
 	}
-	if calls.Load() != 6 {
-		t.Fatalf("unexpected request count %d", calls.Load())
+	if len(fake.posts) != 3 {
+		t.Fatalf("sent %d times", len(fake.posts))
+	}
+}
+
+func TestBundleFilename(t *testing.T) {
+	d := ufb.NewDraft("Never use this private note")
+	prefix, id := strings.Repeat("x", 47), d.Fields["id"]
+	for subject, want := range map[string]string{
+		"../../Sort / Reset: 42!": "sort-reset-42.ufb",
+		prefix + " remaining":     prefix + ".ufb",
+		"":                        id + ".ufb",
+		"📷":                       id + ".ufb",
+		"cOm1":                    id + ".ufb",
+		"LPT9":                    id + ".ufb",
+		"NUL":                     id + ".ufb",
+	} {
+		d.Fields["subject"] = subject
+		if got := bundleFilename(d); got != want {
+			t.Errorf("subject %q: got %q, want %q", subject, got, want)
+		}
 	}
 }

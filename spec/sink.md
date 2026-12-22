@@ -157,7 +157,7 @@ files:
 | `size`, `sha256` | Length in bytes, and lowercase SHA-256 of the contents. |
 | `later` | `true` if the file will follow the report. Requires `size` and `sha256`. |
 
-If `size` or `sha256` is given, a reader MUST check it. A listed file that is neither in the bundle nor marked `later` makes the bundle invalid. So does a file marked `later` that is already there, or a path listed twice.
+If `size` or `sha256` is given, a reader MUST check it. A listed file that is neither in the bundle nor marked `later` makes the bundle invalid. So does a path listed twice. A file marked `later` may already be in the bundle, and is then an ordinary file.
 
 ### 1.5 Reading safely
 
@@ -204,7 +204,7 @@ A sink MUST accept a `feedback.md` of up to 64 KiB. Other limits are its own.
 
 A sender that might retry MUST include an `id` and send the same content each time.
 
-A sink MUST store one report per ID and answer a repeat with success. Content is the same if `feedback.md` and every file match, even if the ZIP was packed differently. If a sink knows who is sending, IDs are separate for each sender. A report without an `id` is new every time, so a sender MUST NOT retry it automatically.
+A sink MUST store one report per ID and answer a repeat with success. Content is the same if `feedback.md` and every file match, even if the ZIP was packed differently. Files marked `later` count only by their `sha256`, so a sender can also repeat the whole report with those files in it. If a sink knows who is sending, IDs are separate for each sender. A report without an `id` is new every time, so a sender MUST NOT retry it automatically.
 
 ### 2.3 Files that arrive later
 

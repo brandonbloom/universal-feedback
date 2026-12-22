@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 	"github.com/google/uuid"
 )
@@ -29,14 +29,14 @@ func TestLocalWebSender(t *testing.T) {
 	}
 	defer r.Close()
 	const base = "http://127.0.0.1:57704"
-	q := feedbackQueue{ufb.Client{Origin: base}, dir}
+	q := feedbackQueue{legacy.Client{Origin: base}, dir}
 	ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 57704})
-	send := func(id uuid.UUID, origin, mode string, studio bool) ufb.Submission {
+	send := func(id uuid.UUID, origin, mode string, studio bool) legacy.Submission {
 		t.Helper()
 		var body bytes.Buffer
 		var req *http.Request
 		if studio {
-			draft := ufb.NewDraft("Local UI feedback")
+			draft := legacy.NewDraft("Local UI feedback")
 			draft.Manifest.ID = id
 			if err := json.NewEncoder(&body).Encode(draft.Manifest); err != nil {
 				t.Fatal(err)
@@ -73,13 +73,13 @@ func TestLocalWebSender(t *testing.T) {
 		read.RemoteAddr = req.RemoteAddr
 		w = httptest.NewRecorder()
 		r.ServeHTTP(w, read)
-		var s ufb.Submission
+		var s legacy.Submission
 		if err := json.NewDecoder(w.Body).Decode(&s); err != nil {
 			t.Fatal(err)
 		}
 		return s
 	}
-	check := func(s ufb.Submission, want string) {
+	check := func(s legacy.Submission, want string) {
 		t.Helper()
 		got, err := q.classify(s)
 		if err != nil || got.Status != want {

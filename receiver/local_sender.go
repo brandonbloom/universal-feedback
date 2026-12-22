@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 )
 
 // EnableLocalSender assumes a single trusted local user for the development
@@ -51,8 +51,8 @@ func localBrowser(req *http.Request) bool {
 
 // LocalManifest preserves the date-key encoding of existing local sender
 // proofs and queue revisions independently of the public wire format.
-func LocalManifest(m ufb.Manifest) json.RawMessage {
-	type fields ufb.Manifest
+func LocalManifest(m legacy.Manifest) json.RawMessage {
+	type fields legacy.Manifest
 	date := m.Version
 	m.Version = ""
 	raw, _ := json.Marshal(struct {
@@ -67,12 +67,12 @@ func LocalManifest(m ufb.Manifest) json.RawMessage {
 
 // LocalSenderProof binds a private queue entry to one receipt and declaration.
 // The digest has no authority outside the operator's directory.
-func LocalSenderProof(receipt ufb.Receipt, m ufb.Manifest) string {
+func LocalSenderProof(receipt legacy.Receipt, m legacy.Manifest) string {
 	raw, _ := json.Marshal([]any{receipt, LocalManifest(m)})
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
-func (r *Receiver) recordLocalSender(receipt ufb.Receipt, m ufb.Manifest) {
+func (r *Receiver) recordLocalSender(receipt legacy.Receipt, m legacy.Manifest) {
 	path := filepath.Join(r.localSender, receipt.ID.String()+".dev")
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err == nil {
