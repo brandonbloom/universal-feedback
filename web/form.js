@@ -220,6 +220,13 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
     get edited() {
       return shown().some(field => !field.file && !offered(field) && answer(field) !== (field.value ?? ""));
     },
+    /** What the person typed, changed or cleared, including on hidden fields. */
+    given() {
+      return form.flatMap(group => group.fields).filter(field => !field.file &&
+        Object.hasOwn(answers, field.name) && answers[field.name] !== (field.value ?? "") &&
+        !(offered(field) && !answers[field.name]))
+        .map(field => ({ field, value: answers[field.name] }));
+    },
     shown,
     offers: () => form.flatMap(group => group.fields).filter(offered),
     label: key => form.flatMap(group => group.fields).find(field => field.name === key)?.label ?? key,

@@ -117,3 +117,19 @@ test("destination labels are optional plain text separate from routing", async (
   assert.equal(local.organization, site.organization);
   await assert.rejects(discoverDogfood(address, () => Response.json(doc)));
 });
+
+test("read the site's form, audience and privacy policy without trusting them", () => {
+  const doc = { $schema: destinationSchema, delivery: [form] };
+  const parse = extra => parseDestination("example.org", JSON.stringify({ ...doc, ...extra }));
+  const fields = [{ fields: [{ name: "steps", label: "Steps" }] }];
+  const site = parse({ form: fields, audience: "public", privacy: "/privacy" });
+  assert.deepEqual(site.form, fields);
+  assert.equal(site.audience, "public");
+  assert.equal(site.privacy, "https://example.org/privacy");
+  for (const extra of [{}, { form: "steps", audience: "everyone", privacy: "javascript:alert(1)" },
+    { form: {}, audience: true, privacy: "https://" }, { privacy: "http://example.org/" }]) {
+    const result = parse(extra);
+    assert.deepEqual([result.form, result.audience, result.privacy], [undefined, undefined, undefined]);
+    assert.equal(result.delivery.length, 1);
+  }
+});

@@ -21,7 +21,12 @@ function siteOrigin(input) {
   return url.origin;
 }
 
-/** Resolve a domain or page URL without sending page details or credentials. */
+/**
+ * Resolve a domain or page URL without sending page details or credentials.
+ * The result can include the site's form, who can read reports (audience) and
+ * a link to its privacy policy. These are the site's claims. Pass the form to
+ * a composer, which skips the parts it can't use.
+ */
 export async function discover(input, transport = fetch) {
   const origin = siteOrigin(input);
   return resolve(origin, await description(origin + "/.well-known/ufb.json", transport));
@@ -150,11 +155,21 @@ function resolve(origin, doc) {
     delivery.push({ ...endpoint(item), method, accepts, maxBodyBytes });
   }
   if (!delivery.length) throw Error("No supported delivery method.");
+  // A bad link hides the policy. It must not hide the destination.
+  let privacy;
+  try {
+    const link = typeof doc.privacy === "string" && new URL(doc.privacy, origin);
+    if (link && !link.username && !link.password && (link.protocol === "https:" || link.origin === origin))
+      privacy = link.href;
+  } catch { /* Not a link. */ }
   const tracker = doc.tracker === undefined ? undefined : endpoint(doc.tracker);
   return {
     origin,
     name: displayLabel(doc.name),
     organization: displayLabel(doc.organization),
+    audience: ["public", "private"].includes(doc.audience) ? doc.audience : undefined,
+    privacy,
+    form: Array.isArray(doc.form) ? doc.form : undefined,
     delivery,
     tracker,
     sendChecks: validateSendChecks(doc.sendChecks),
