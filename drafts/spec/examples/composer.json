@@ -1,0 +1,517 @@
+{
+  "blocks": [
+    {
+      "name": "text only",
+      "message": "One.\n\nTwo.\n",
+      "files": [],
+      "blocks": [
+        {
+          "text": "One.\n\nTwo."
+        }
+      ]
+    },
+    {
+      "name": "picture between text",
+      "message": "One.\n\n![Before](<attachments/a.png>)\n\nTwo.\n",
+      "files": [
+        "attachments/a.png"
+      ],
+      "blocks": [
+        {
+          "text": "One."
+        },
+        {
+          "file": "attachments/a.png",
+          "label": "Before"
+        },
+        {
+          "text": "Two."
+        }
+      ]
+    },
+    {
+      "name": "two pictures in a row",
+      "message": "![](<attachments/a.png>)\n\n![](<attachments/b.png>)\n",
+      "files": [
+        "attachments/a.png",
+        "attachments/b.png"
+      ],
+      "blocks": [
+        {
+          "file": "attachments/a.png",
+          "label": ""
+        },
+        {
+          "file": "attachments/b.png",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "name": "other file is a link",
+      "message": "[clip.mov](<attachments/clip.mov>)\n",
+      "files": [
+        "attachments/clip.mov"
+      ],
+      "blocks": [
+        {
+          "file": "attachments/clip.mov",
+          "label": "clip.mov"
+        }
+      ]
+    },
+    {
+      "name": "unusual names",
+      "message": "![a \\[1\\]](<attachments/50%25 %231 (2).png>)\n",
+      "files": [
+        "attachments/50% #1 (2).png"
+      ],
+      "blocks": [
+        {
+          "file": "attachments/50% #1 (2).png",
+          "label": "a [1]"
+        }
+      ]
+    },
+    {
+      "name": "path without brackets",
+      "message": "![a](attachments/my%20shot.png)\n",
+      "files": [
+        "attachments/my shot.png"
+      ],
+      "blocks": [
+        {
+          "file": "attachments/my shot.png",
+          "label": "a"
+        }
+      ]
+    },
+    {
+      "name": "picture inside a sentence is text",
+      "message": "See ![a](<attachments/a.png>) here.\n",
+      "files": [
+        "attachments/a.png"
+      ],
+      "blocks": [
+        {
+          "text": "See ![a](<attachments/a.png>) here."
+        }
+      ]
+    },
+    {
+      "name": "no empty line before it is text",
+      "message": "See:\n![a](<attachments/a.png>)\n",
+      "files": [
+        "attachments/a.png"
+      ],
+      "blocks": [
+        {
+          "text": "See:\n![a](<attachments/a.png>)"
+        }
+      ]
+    },
+    {
+      "name": "in a code block is text",
+      "message": "```\n\n![a](<attachments/a.png>)\n\n```\n",
+      "files": [
+        "attachments/a.png"
+      ],
+      "blocks": [
+        {
+          "text": "```\n\n![a](<attachments/a.png>)\n\n```"
+        }
+      ]
+    },
+    {
+      "name": "missing file is text",
+      "message": "![a](<attachments/gone.png>)\n",
+      "files": [],
+      "blocks": [
+        {
+          "text": "![a](<attachments/gone.png>)"
+        }
+      ]
+    },
+    {
+      "name": "remote picture is text",
+      "message": "![a](https://example.org/a.png)\n",
+      "files": [],
+      "blocks": [
+        {
+          "text": "![a](https://example.org/a.png)"
+        }
+      ]
+    },
+    {
+      "name": "same picture again is text",
+      "message": "![](<attachments/a.png>)\n\nAgain:\n\n![](<attachments/a.png>)\n",
+      "files": [
+        "attachments/a.png"
+      ],
+      "blocks": [
+        {
+          "file": "attachments/a.png",
+          "label": ""
+        },
+        {
+          "text": "Again:\n\n![](<attachments/a.png>)"
+        }
+      ]
+    },
+    {
+      "name": "picture form for a video",
+      "message": "![clip.mov](<attachments/clip.mov>)\n",
+      "files": [
+        "attachments/clip.mov"
+      ],
+      "blocks": [
+        {
+          "file": "attachments/clip.mov",
+          "label": "clip.mov"
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "name": "nothing answered",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "platform",
+              "label": "Platform",
+              "options": [
+                "web",
+                "ios"
+              ]
+            },
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            },
+            {
+              "name": "extensions",
+              "label": "Extensions",
+              "when": {
+                "browser": [
+                  "Chrome",
+                  "Edge"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {},
+      "shown": [
+        "platform"
+      ]
+    },
+    {
+      "name": "dependent field appears",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "platform",
+              "label": "Platform",
+              "options": [
+                "web",
+                "ios"
+              ]
+            },
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            },
+            {
+              "name": "extensions",
+              "label": "Extensions",
+              "when": {
+                "browser": [
+                  "Chrome",
+                  "Edge"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "platform": "web"
+      },
+      "shown": [
+        "platform",
+        "browser"
+      ]
+    },
+    {
+      "name": "dependent on a dependent",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "platform",
+              "label": "Platform",
+              "options": [
+                "web",
+                "ios"
+              ]
+            },
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            },
+            {
+              "name": "extensions",
+              "label": "Extensions",
+              "when": {
+                "browser": [
+                  "Chrome",
+                  "Edge"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "platform": "web",
+        "browser": "Chrome"
+      },
+      "shown": [
+        "platform",
+        "browser",
+        "extensions"
+      ]
+    },
+    {
+      "name": "hidden answer doesn't count",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "platform",
+              "label": "Platform",
+              "options": [
+                "web",
+                "ios"
+              ]
+            },
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            },
+            {
+              "name": "extensions",
+              "label": "Extensions",
+              "when": {
+                "browser": [
+                  "Chrome",
+                  "Edge"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "platform": "ios",
+        "browser": "Chrome"
+      },
+      "shown": [
+        "platform"
+      ]
+    },
+    {
+      "name": "known detail outside the form",
+      "form": [
+        {
+          "when": {
+            "app": [
+              "Player"
+            ]
+          },
+          "fields": [
+            {
+              "name": "steps",
+              "label": "Steps"
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "app": "Player"
+      },
+      "shown": [
+        "steps"
+      ]
+    },
+    {
+      "name": "hidden group",
+      "form": [
+        {
+          "when": {
+            "app": [
+              "Player"
+            ]
+          },
+          "fields": [
+            {
+              "name": "steps",
+              "label": "Steps"
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "app": "Corkboard"
+      },
+      "shown": []
+    },
+    {
+      "name": "every condition must hold",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "steps",
+              "label": "Steps",
+              "when": {
+                "app": [
+                  "Player"
+                ],
+                "platform": [
+                  "web"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "app": "Player"
+      },
+      "shown": []
+    },
+    {
+      "name": "later field doesn't count",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            },
+            {
+              "name": "platform",
+              "label": "Platform"
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "platform": "web"
+      },
+      "shown": [
+        "platform"
+      ]
+    },
+    {
+      "name": "value counts as an answer",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "platform",
+              "label": "Platform",
+              "value": "web"
+            },
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {},
+      "shown": [
+        "platform",
+        "browser"
+      ]
+    },
+    {
+      "name": "answers match exactly",
+      "form": [
+        {
+          "fields": [
+            {
+              "name": "platform",
+              "label": "Platform",
+              "options": [
+                "web",
+                "ios"
+              ]
+            },
+            {
+              "name": "browser",
+              "label": "Browser",
+              "when": {
+                "platform": [
+                  "web"
+                ]
+              }
+            },
+            {
+              "name": "extensions",
+              "label": "Extensions",
+              "when": {
+                "browser": [
+                  "Chrome",
+                  "Edge"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "answers": {
+        "platform": "Web"
+      },
+      "shown": [
+        "platform"
+      ]
+    }
+  ]
+}

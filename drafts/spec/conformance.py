@@ -18,9 +18,7 @@ from urllib.parse import urljoin
 from urllib.request import urlopen
 from uuid import uuid4
 
-from jsonschema import Draft202012Validator
-
-from check import HERE, encode, load
+from check import HERE, SITE, encode, load
 
 ACCEPTED = "HTTP *\n[Asserts]\nstatus >= 200\nstatus < 300\n"
 
@@ -68,7 +66,7 @@ def write_bundles(folder):
 def main(site, *options):
     with urlopen(urljoin(site, "/.well-known/ufb.json")) as response:
         description = json.load(response)
-    Draft202012Validator(load("destination.schema.json")).validate(description)
+    SITE.validate(description)
     send = description["send"]
     tests = ["sending.hurl", "later.hurl" if send.get("later") else "no-later.hurl"]
     with tempfile.TemporaryDirectory() as name:

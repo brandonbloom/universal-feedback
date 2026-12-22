@@ -27,6 +27,8 @@ type Handler struct {
 	// Name, Audience and Privacy describe the receiver to reporters. Audience is
 	// "public", "private" or empty when undecided.
 	Name, Audience, Privacy string
+	// Form is the JSON list of details to ask for. Empty means none.
+	Form json.RawMessage
 	// PublicURL is the sink's own origin, such as https://feedback.example.net.
 	// Empty means the address each request was sent to.
 	PublicURL string
@@ -110,6 +112,9 @@ func (h *Handler) describe(w http.ResponseWriter, req *http.Request) error {
 		if value != "" {
 			site[key] = value
 		}
+	}
+	if len(h.Form) > 0 {
+		site["form"] = h.Form
 	}
 	return answer(w, site)
 }

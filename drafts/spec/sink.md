@@ -29,7 +29,7 @@ captions-freeze.ufb
 | --- | --- |
 | `feedback.md` | The message, with optional details above it. Always present. |
 | `attachments/` | Files the reporter chose, under their original names. Never interpreted as anything but files. |
-| `data/` | Files made by tools in a known format. |
+| `data/` | Files that answer a named request, such as `player-log.txt`, or have a name defined by a UFB spec. |
 
 ### 1.1 `feedback.md`
 
@@ -69,6 +69,8 @@ Every field is optional.
 | `version` | The version of that product. |
 | `url` | The page the feedback is about. |
 | `reply` | An email address the reporter agreed to share for replies. |
+| `platform` | Where the product was running: `web`, `ios`, `android`, `macos`, `windows`, `linux` or another word. |
+| `os`, `browser`, `device` | The reporter's system, browser and device, such as `iOS 26.1`. |
 | `via` | The tool that made the report, with its version. |
 | `files` | Extra details about files. See 1.4. |
 
@@ -77,6 +79,26 @@ A report MUST have a message with some visible text, or at least one file in `at
 Front matter is YAML, read with the [failsafe schema](https://yaml.org/spec/1.2.2/#101-failsafe-schema): every value is text, so `2.4` and `no` stay as written. A field with an empty value is treated as missing. Tags, anchors, aliases and repeated keys are invalid. Software writing front matter SHOULD put values in double quotes.
 
 A reader MUST accept fields it doesn't know, keep them, and show them to whoever reads the report. It MUST do the same with a value it can't use, such as `time: yesterday`, and never lose a report over it. Only a bad `id` or `files` makes a report invalid. Senders MUST write values that match the [field schema](feedback.schema.json).
+
+**Files between paragraphs.** The message can place files among its text, so a reporter can tell a story in pictures. A file has its place where a line holds only an image or link to it, with an empty line or the edge of the message on each side:
+
+```markdown
+First I opened the board.
+
+![The board, before](<attachments/Screenshot 12.png>)
+
+Then I moved a card and everything went blank.
+
+[screen recording.mov](<attachments/screen recording.mov>)
+```
+
+- A sender uses `![description](<path>)` for pictures and `[name](<path>)` for other files. It puts the path between `<` and `>`, and writes `%`, `#` and `&` in it as `%25`, `%23` and `%26`. In a description it puts `\` before `[`, `]` and `\`.
+- A reader decodes `%` codes in the path, then looks for that file in the report. It shows the file there, whichever of the two forms was used, or a placeholder for one that is still to come.
+- A sender places each file at most once, and never one that is missing from the report.
+- A line that matches no file, repeats one already placed, or sits in a code block is ordinary text. It never makes a report invalid.
+- Files the message doesn't place come after it.
+
+The order of the text and files in `feedback.md` is the only record of that order. A composer that can't edit files between paragraphs MUST still keep them where they are.
 
 ### 1.2 File names
 
@@ -129,7 +151,7 @@ files:
 | --- | --- |
 | `path` | The file's path in the bundle. Required. |
 | `type` | Media type, when the extension isn't enough. |
-| `profile` | The format of a file in `data/`, when its name isn't defined by a UFB spec. |
+| `profile` | The format of a file in `data/`, when neither its name nor the receiver's form says. |
 | `size`, `sha256` | Length in bytes, and lowercase SHA-256 of the contents. |
 | `later` | `true` if the file will follow the report. Requires `size` and `sha256`. |
 
@@ -152,7 +174,12 @@ The sender makes one POST to the sink's address.
 curl -H 'Content-Type: text/markdown' -d 'The captions freeze after I skip ahead.' https://example.org/feedback
 ```
 
-Nothing is sent until the reporter chooses to send, and the composer MUST first show the destination and everything included. A sender can write the ZIP to the connection as it reads each file, without building it in memory first.
+Nothing is sent until the reporter chooses to send, and the composer MUST first show everything included. A sender can write the ZIP to the connection as it reads each file, without building it in memory first.
+
+**Who chooses the destination** depends on whose composer it is:
+
+- An **embedded** composer is part of an app or site. Its owner decides where reports go and how to say so. It SHOULD say who receives the report, and that reports are public if they are.
+- A **standalone** composer works for the reporter, like a browser does. A site can suggest a destination, but the reporter decides. The composer MUST show the destination and its audience before sending, as section 3 describes.
 
 ### 2.1 Answers
 
@@ -217,7 +244,10 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
     "accepts": ["text/markdown", "application/zip"],
     "maxBytes": 33554432,
     "later": true
-  }
+  },
+  "form": [
+    {"fields": [{"name": "version", "label": "Version"}]}
+  ]
 }
 ```
 
@@ -231,13 +261,79 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | `send.accepts` | Accepted content types. Missing means both. |
 | `send.maxBytes` | Largest request body. |
 | `send.later` | Whether files can arrive later. |
+| `form` | What the receiver would like to know. See section 4. |
 | `email` | A mailbox, for a site with no sink. Used only if `send` is missing. |
 | `tracker` | Where a reporter can follow reports. See the [tracker spec](tracker.md). |
 
 A sender looks only at the page's own origin, and only when the reporter opens feedback or asks for a destination. It sends no cookies, doesn't follow redirects, and stops reading at 32 KiB. It ignores fields it doesn't know.
 
-`send.url` may be on another domain. The composer MUST show that domain. It MUST use HTTPS, except when testing on the same machine. A public site MUST NOT be able to direct a report to the reporter's own machine or private network.
+`send.url` may be on another domain. A standalone composer MUST show that domain. The address MUST use HTTPS, except when testing on the same machine. A public site MUST NOT be able to direct a report to the reporter's own machine or private network.
 
-The composer MUST show the audience before sending. If it is missing, the composer says that the site hasn't said who can read reports. These are the site's claims, and a sender can't verify them.
+A standalone composer MUST show the audience before sending. If it is missing, the composer says that the site hasn't said who can read reports. These are the site's claims, and a sender can't verify them.
 
 To use `email`, a sender prepares a message with the bundle attached, and the reporter sends it.
+
+## 4. Asking for details
+
+A receiver can ask for details with a **form**: a list of groups of fields. A site puts it in `form` in its description. An embedded composer can get the same list from the app's own code, and then uses that one instead of the site's.
+
+```json
+[
+  {
+    "label": "Where it happened",
+    "fields": [
+      {"name": "platform", "label": "Platform", "options": ["web", "ios", "android"]},
+      {"name": "browser", "label": "Browser", "when": {"platform": ["web"]}},
+      {"name": "version", "label": "Version"}
+    ]
+  },
+  {
+    "label": "Playback",
+    "when": {"app": ["Player"]},
+    "fields": [
+      {"name": "steps", "label": "What did you do just before?", "multiline": true},
+      {
+        "name": "player-log",
+        "label": "Player log",
+        "why": "Shows why playback stopped. It lists the titles you watched.",
+        "file": ["text/plain"],
+        "important": true
+      }
+    ]
+  }
+]
+```
+
+A group has `fields`, and optionally `label` and `when`. A field has:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Where the answer goes. Required. Letters, digits, `-` and `_`, starting with a letter. Not `ufb`, `id` or `files`. |
+| `label` | What the reporter sees. Required. |
+| `why` | One line on why it helps, or what is private in it. |
+| `value` | An answer the app or site already knows. |
+| `options` | Answers to choose from. |
+| `multiline` | `true` for a longer answer. |
+| `file` | Asks for a file, and lists the media types that fit, such as `image/*`. |
+| `important` | `true` to ask again at Send if the reporter hasn't decided. |
+| `when` | Shows the field only for certain answers. |
+
+A text answer becomes a front matter field with that name. A file answer goes in `data/`, named after the field with its own extension, such as `data/player-log.txt`. The message can place it like any other file. Names from section 1.1 keep their meaning, so asking for `version` fills the usual `version`.
+
+**Everything is optional.** A sender MAY ignore the form. A sink MUST NOT refuse a report because an answer is missing or unexpected.
+
+**Dependent fields.** `when` names other fields and the answers that count. It applies if each named field has one of its listed answers, compared exactly. It sees details already in the report, such as `app`, and fields earlier in the form. A field that isn't shown has no answer, so fields that depend on it aren't shown either. If a change hides a field, its answer isn't sent. The composer SHOULD keep it in case the reporter changes back.
+
+**Implied answers.** A field is implied when its answer comes from `value`, or from what the composer knows, such as the browser. `value` wins if both exist. The composer SHOULD collapse implied fields into one line, such as "Web, Safari 26.1, version 2.4". The reporter can open it, and change or remove each answer. A file is never implied.
+
+**Suggestions.** A file that an app or composer offers is a suggestion until the reporter includes it. So is a known answer to an `important` field. An undecided suggestion is never sent.
+
+**Important fields.** If the reporter hasn't answered or declined an important field when they choose Send, the composer asks once, about all of them together:
+
+- It names each one, shows `why`, and lets the reporter look at what would be sent.
+- Including it and leaving it out are equally easy, and neither is chosen for them.
+- After that, the report goes. Leaving everything out never stops it, and the report doesn't say what was declined.
+
+If an important field wants a file and none is on offer, a file the reporter already attached counts as an answer when its type fits.
+
+A composer shows labels and other text from a form as plain text. It skips a group or field it can't use, and any repeat of a name, without giving up on the rest. When a draft moves to another destination, the composer uses the new form. It keeps the answers the reporter gave and shows any that the new form doesn't ask for.

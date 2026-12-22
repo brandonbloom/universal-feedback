@@ -520,5 +520,43 @@
     ],
     "accept": false,
     "why": "1.4"
+  },
+  {
+    "name": "pictures between paragraphs",
+    "entries": [
+      [
+        "feedback.md",
+        "First.\n\n![Before](<attachments/a b.png>)\n\nThen.\n"
+      ],
+      [
+        "attachments/a b.png",
+        "x"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "placed file doesn't exist",
+    "markdown": "Look:\n\n![Gone](<attachments/gone.png>)\n",
+    "accept": true
+  },
+  {
+    "name": "answers to a form",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nplatform: web\nbrowser: Safari 26.1\nsteps: |\n  Opened it.\n  Pressed play.\n---\nHi\n"
+      ],
+      [
+        "data/player-log.txt",
+        "abc"
+      ]
+    ],
+    "accept": true,
+    "fields": {
+      "platform": "web",
+      "browser": "Safari 26.1",
+      "steps": "Opened it.\nPressed play.\n"
+    }
   }
 ]

@@ -43,7 +43,7 @@ ufb tracker [-credentials FILE] ask ID REVISION < QUESTION_FILE
 ufb tracker [-credentials FILE] status ID REVISION STATUS
 ufb mcp -receiver ORIGIN [-queue PRIVATE_DIRECTORY]
 ufb serve [-port 8787] [-db inbox.db] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
-ufb sink [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-any-origin]  (draft spec)
+ufb sink [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-form FILE] [-any-origin]  (draft spec)
 Review offline with inspect and screen before sending. Core memory is unchecked.
 Go dumps require -reviewed-dumps for both pack and send. Use pack -h for details.
 Set UFB_URL for delivery (default http://127.0.0.1:8787).`

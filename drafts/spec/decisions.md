@@ -20,6 +20,10 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Is there one kind of receiver? | No. A sink only takes reports. A tracker also lets people follow them. | |
 | Where do rules live? | In one place, with other files generated from it. | |
 | What happens to unknown fields? | Kept and shown, never refused. | They are used to hide data |
+| Can people write between pictures? | Yes, with files as blocks between paragraphs. No complex inline images. | |
+| Does an undecided suggestion stop Send? | Normally no. Suggestions are optional and forgettable. A few, such as a sensitive log that matters, ask for a clear choice first. That slows Send and never blocks it. | |
+| Who controls the destination? | Embedded: the form's owner. Standalone: the reporter's own software. | |
+| Who decides which details are asked for? | The SDK or the site description. Fields can depend on other answers, and implied ones start collapsed. | |
 | How does the format change? | Editions are named by date. Once stable, they only add and never break compatibility. | |
 
 ## Proposed in this draft
@@ -42,7 +46,16 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Is the multipart form in the spec? | No. A Markdown POST is as simple. | 5 | A site needs feedback without JavaScript |
 | What does `reply` hold? | A plain email address, always shown. **Needs Brandon's yes**, because it shares more about the reporter. | The phone report, 1 | Someone needs another channel |
 | Can a site name a sink on another domain? | Yes, over HTTPS, with the domain shown. | 2 | It is abused |
-| Can a site add its own message checks? | No. That is a composer feature. | 5 | Two sites ask for it |
+| Can a site add its own message checks? | No. An `important` field covers a missing screenshot or log. | 5 | Two sites ask for it |
+| How is the order of text and files kept? | In the Markdown itself: an image or link alone on its line. There is no second list to disagree with it. | 3, 4 | |
+| Where does an answer go? | Text goes in front matter, and files in `data/`, named after the field. | Brandon's split, 3 | A field needs several files |
+| Is the form JSON Schema? | No. A short list borrowing HTML's ideas is enough for a simple sender. | 2, 5 | Sites need real validation |
+| Can a field be required? | No. `important` is the strongest a receiver can ask for. | 1 | |
+| How do conditions work? | Exact answers to earlier fields only. No "not", "or" across fields, or patterns. | 5 | Two sites need more |
+| Do the app's form and the site's form merge? | No. The app's replaces the site's. | 5 | |
+| Must an embedded composer say who gets the report? | It should, above all when reports are public. It isn't required. | Brandon's embedded rule, 1 | Reporters are surprised |
+| Does a report say what was declined? | No. | 1 | |
+| Why name `platform`, `os`, `browser` and `device`? | So a composer can fill them in for any site that asks. | 1 | |
 | Are `component`, `traceId` and `subjectSource` fields? | No. Unknown fields are kept, so an app can still add them. | 5 | Two receivers need one |
 | How does a receiver ask for sign-in? | 401, pointing to OAuth metadata where software needs it. | 4 | |
 | What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
