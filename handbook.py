@@ -18,7 +18,7 @@ def local_url(match):
     if ".html#" in path:
         return f'href="#{path.split("#", 1)[1]}"'
     if path.startswith("api/") or path == "app/":
-        base = ("https://brandonbloom.github.io/universal-feedback/"
+        base = ("https://ufb.brandonbloom.name/"
                 if os.getenv("UFB_STATIC_SITE") == "1" else "http://127.0.0.1:8787/")
         return f'href="{base}{path}"'
     if path.endswith(".html"):
