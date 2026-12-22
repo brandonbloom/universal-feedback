@@ -7,7 +7,7 @@
 1. Tap **New feedback**. Write a message, use **Add** to choose photos or files, or tap **Paste** to add an image. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, tap **×** to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
-4. Tap **To** to choose or check the destination.
+4. Tap **To** to enter an email address, or to choose or check another destination.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -16,6 +16,21 @@ Choose **Annotate…** from a media item’s menu to comment on an image, video 
 Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 
 <img class="screen" src="screens/ios-draft.png" alt="iPhone draft with a picture between two paragraphs, a custom destination and Send in the toolbar">
+
+<h2 id="email">Email your feedback to anyone</h2>
+
+1. Tap **To** and type any email address. The person who gets it doesn’t need UFB.
+2. Tap **Next**. Mail opens a message with your words and files. Check it and tap Mail’s send button.
+
+The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
+
+The last line says “Sent with UFB” with a link, which is the same for everyone. Turn off **Mention UFB** to leave it out of this and later emails.
+
+<img class="screen" src="screens/ios-email.png" alt="iPhone draft addressed to an email address, with Next in the toolbar">
+
+If you don’t have an account in Apple’s Mail app, UFB opens your default mail app instead. With files, it copies the address and shows the share sheet. Pick your mail app there and paste the address. The app can’t see whether another mail app sent the message, so it asks. Choose **I Sent It** or **Keep Draft**.
+
+**Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
 ## Share from another app
 
@@ -33,7 +48,7 @@ Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave 
 
 ## Save or send
 
-The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies omit invalid or incomplete addresses.
+The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies leave out invalid or incomplete destinations.
 
 Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits and close the editor. **Cancel** offers **Save Draft**, **Discard Changes** or **Keep Editing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. Discarding a new draft removes its recovery copy. You can swipe down to close an unchanged draft.
 

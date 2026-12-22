@@ -26,7 +26,7 @@ Each step should be useful alone, with no need to take the next one.
 | 3 · Receive directly | Runs a [sink](sink.html). | Reports that software can file, sort or forward. |
 | 4 · Follow up | Runs a [tracker](tracker.html). | Questions, replies and progress people can check. |
 
-Step 0 is planned. Step 1 works today with the [current file format](discovery.html#email), for sites that people look up in the web app or extension. Those attach the report as a `.ufb` file for now. Steps 3 and 4 have a local reference [receiver](receiver.html), which isn’t ready for a public site.
+Step 0 works in the [Mac](macos.html#email) and [iPhone](ios.html#email) apps, the [web app](web-app.html) and the [extension](extension.html#email). Step 1 works for sites that people look up in the web app or extension. Steps 3 and 4 have a local reference [receiver](receiver.html), which isn’t ready for a public site.
 
 Few sites will publish `ufb.json` at first. When there is none, a tool should offer a contact address it finds on the page, or let the person type one. It should never leave someone with feedback and nowhere to send it.
 

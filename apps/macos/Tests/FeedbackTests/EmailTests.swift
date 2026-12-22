@@ -1,0 +1,195 @@
+import XCTest
+import UFB
+@testable import Feedback
+
+final class EmailTests: XCTestCase {
+    private let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    override func setUpWithError() throws {
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+    }
+
+    override func tearDownWithError() throws { try FileManager.default.removeItem(at: scratch) }
+
+    private func file(_ name: String, _ text: String = "Sample") throws -> URL {
+        let folder = scratch.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let url = folder.appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    private func email(_ draft: Draft, mention: Bool = false) throws -> EmailMessage {
+        let report = try draft.review()
+        return EmailMessage(to: "sam@example.org", manifest: report.manifest, files: report.files, mention: mention)
+    }
+
+    func testAddresses() {
+        XCTAssertEqual(EmailMessage.address(" sam+ufb@mail.example.org\n"), "sam+ufb@mail.example.org")
+        XCTAssertEqual(EmailMessage.address("mailto:sam@example.org"), "sam@example.org")
+        for value in ["", "sam", "sam@example", "Sam <sam@example.org>", "a@b.org, c@d.org", "a@b.org?bcc=c@d.org",
+                      "a@b.org\nBcc: c@d.org", "https://example.org", ".sam@example.org"] {
+            XCTAssertNil(EmailMessage.address(value), value)
+        }
+    }
+
+    func testReadsLikeAnOrdinaryEmail() throws {
+        var draft = Draft()
+        draft.message = "I opened the board."
+        try draft.add([file("Before.png"), file("before.png"), file("notes.txt")])
+        draft.place(draft.files[0], at: nil)
+        draft.setText("Then it went blank.", after: draft.files[0].id)
+        draft.app = "Corkboard"
+        try draft.setComments([
+            MediaComment(artifactID: draft.files[0].id, comment: "Cut off", x: 0.1, y: 0.1),
+            MediaComment(artifactID: draft.files[1].id, comment: "Fine here", x: 0.5, y: 0.5)
+        ])
+        XCTAssertEqual(draft.files.count, 4)
+        let message = try email(draft, mention: true)
+        XCTAssertEqual(message.body, """
+            I opened the board.
+
+            [Before.png]
+
+            Then it went blank.
+
+            Before.png, near the top left: Cut off
+            before 2.png, near the middle: Fine here
+
+            App: Corkboard
+
+            Sent with UFB: https://ufb.brandonbloom.name/
+            """)
+        XCTAssertEqual(message.files.map(\.name), ["Before.png", "before 2.png", "notes.txt"])
+        XCTAssertEqual(message.subject, "I opened the board.")
+        let plain = try email(draft)
+        XCTAssertFalse((plain.body + plain.subject).localizedCaseInsensitiveContains("ufb"))
+        XCTAssertFalse(plain.body.localizedCaseInsensitiveContains("feedback"))
+    }
+
+    func testSubjectAndFilesAlone() throws {
+        var draft = Draft()
+        try draft.add([file("clip.mov")])
+        XCTAssertEqual(try email(draft).subject, "Feedback")
+        XCTAssertEqual(try email(draft).body, "")
+        draft.message = "\n" + Array(repeating: "word", count: 40).joined(separator: " ") + "\nmore"
+        XCTAssertTrue(try email(draft).subject.hasPrefix("word word"))
+        XCTAssertTrue(try email(draft).subject.hasSuffix("…"))
+        XCTAssertLessThanOrEqual(try email(draft).subject.count, 61)
+        draft.title = FeedbackTitle(text: "Chosen")
+        XCTAssertEqual(try email(draft).subject, "Chosen")
+    }
+
+    func testRecordingTimes() throws {
+        var draft = Draft()
+        try draft.add([file("clip.mov")])
+        let id = draft.files[0].id
+        try draft.setComments([MediaComment(artifactID: id, comment: "Freezes", startMS: 72_500),
+                               MediaComment(artifactID: id, comment: "Silent", startMS: 1000, endMS: 65_000)])
+        XCTAssertEqual(try email(draft).body, "clip.mov, at 1:12.500: Freezes\nclip.mov, 0:01 to 1:05: Silent")
+    }
+
+    func testLinkKeepsTextInsideItsFields() throws {
+        let draft = Draft(message: "50% & more?\nÜber #1 +1")
+        let link = try XCTUnwrap(email(draft).link)
+        XCTAssertEqual(link.absoluteString, "mailto:sam@example.org?subject=50%25%20%26%20more%3F" +
+            "&body=50%25%20%26%20more%3F%0D%0A%C3%9Cber%20%231%20%2B1")
+    }
+
+    func testFilesForMailApps() throws {
+        var draft = Draft()
+        try draft.add([file("notes.txt", "Exact bytes")])
+        let root = scratch.appendingPathComponent("Email")
+        let urls = try email(draft).writeFiles(in: root)
+        XCTAssertEqual(urls.map(\.lastPathComponent), ["notes.txt"])
+        XCTAssertEqual(try String(contentsOf: urls[0], encoding: .utf8), "Exact bytes")
+        let folder = urls[0].deletingLastPathComponent()
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -100_000)],
+                                              ofItemAtPath: folder.path)
+        let next = try email(draft).writeFiles(in: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: next[0].path))
+    }
+
+    @MainActor
+    func testDraftStaysUntilThePersonSaysItWasSent() async throws {
+        let store = DraftStore(directory: scratch.appendingPathComponent("Drafts"))
+        let model = Composer()
+        let mail = FakeMail()
+        model.mailApp = mail
+        model.configureReceiver(port: "50123", approval: nil)
+        await model.restoreDrafts(from: store)
+        var sent = [Manifest]()
+        var address: String?
+        model.didSend = { [weak model] in sent.append($0); address = model?.email }
+        model.draft.title = FeedbackTitle(text: "Filters")
+        model.draft.message = "Search loses filters"
+        model.useEmail("not an address")
+        XCTAssertNil(model.email)
+        model.useEmail("sam@example.org")
+        XCTAssertNil(model.receiver)
+        await model.openEmail()
+        XCTAssertEqual(mail.opened.map(\.to), ["sam@example.org"])
+        XCTAssertNotNil(model.emailed)
+        XCTAssertTrue(sent.isEmpty)
+        XCTAssertFalse(model.sent)
+
+        let id = model.localID
+        await model.flushDraft()
+        XCTAssertEqual(try store.load(id).email, "sam@example.org")
+        model.draft.message += " again"
+        XCTAssertNil(model.emailed)
+        await model.finishEmail { XCTFail() }
+
+        await model.openEmail()
+        await model.newDraft()
+        XCTAssertNil(model.email)
+        XCTAssertEqual(model.port, "50123")
+        await model.openDraft(id)
+        XCTAssertEqual(model.email, "sam@example.org")
+        XCTAssertNil(model.emailed)
+        await model.openEmail()
+        var closed = false
+        await model.finishEmail { closed = true }
+        XCTAssertTrue(closed)
+        XCTAssertEqual(sent.map(\.message), ["Search loses filters again"])
+        XCTAssertEqual(address, "sam@example.org")
+        XCTAssertTrue(try store.entries().isEmpty)
+    }
+
+    @MainActor
+    func testChecksMissingScreenshotAndCredentialsButNotAddresses() async throws {
+        let model = Composer()
+        let mail = FakeMail()
+        model.mailApp = mail
+        model.draft.title = FeedbackTitle(text: "Sample")
+        model.draft.message = "Reply to tester@example.invalid"
+        model.useEmail("sam@example.org")
+        await model.openEmail()
+        XCTAssertNil(model.sendChecks)
+        XCTAssertEqual(mail.opened.count, 1)
+        model.draft.message = "See screenshot"
+        await model.openEmail()
+        let checks = try XCTUnwrap(model.sendChecks)
+        XCTAssertEqual(checks.missing, .screenshot)
+        XCTAssertEqual(mail.opened.count, 1)
+        model.useEmail("alex@example.org")
+        await model.openEmail(confirmed: checks)
+        XCTAssertEqual(mail.opened.count, 1)
+        await model.openEmail(confirmed: model.sendChecks)
+        XCTAssertEqual(mail.opened.map(\.to), ["sam@example.org", "alex@example.org"])
+        model.draft.message = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456"
+        await model.openEmail()
+        XCTAssertTrue(try XCTUnwrap(model.sendChecks).message.contains("credential"))
+        XCTAssertFalse(try XCTUnwrap(model.sendChecks).message.contains("abcdef"))
+    }
+}
+
+@MainActor private final class FakeMail: MailApp {
+    var opened = [EmailMessage]()
+    func open(_ email: EmailMessage) throws -> EmailHandoff {
+        opened.append(email)
+        return EmailHandoff(missing: email.files.map(\.name))
+    }
+}

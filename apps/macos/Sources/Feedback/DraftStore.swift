@@ -42,6 +42,7 @@ struct DraftStore: Sendable {
         let app: String?
         let port: String
         let originalPort: String?
+        let email: String?
         let retry: Bool
         let modified: Date
         let files: [Part]
@@ -146,13 +147,13 @@ struct DraftStore: Sendable {
     }
 
     @discardableResult
-    func save(_ draft: Draft, id: UUID, port: String, retry: Bool = false) throws -> DraftEntry {
+    func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, retry: Bool = false) throws -> DraftEntry {
         if retry {
             guard LocalTransport.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
         let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app,
-                            port: port, originalPort: draft.originalPort, retry: retry, modified: Date(),
+                            port: port, originalPort: draft.originalPort, email: email, retry: retry, modified: Date(),
                             files: draft.files.map { Part(artifact: $0.artifact, isRecording: $0.isRecording) })
         let data = try JSONEncoder().encode(record)
         guard data.count <= metadataLimit else { throw Problem("Draft text is too long to save.") }
@@ -183,7 +184,7 @@ struct DraftStore: Sendable {
         return record.entry(id)
     }
 
-    func load(_ id: UUID) throws -> (draft: Draft, port: String, retry: Bool) {
+    func load(_ id: UUID) throws -> (draft: Draft, port: String, email: String?, retry: Bool) {
         try privateDirectory(directory, create: false)
         let folder = directory.appendingPathComponent(id.uuidString)
         let saved = try record(in: folder)
@@ -200,7 +201,7 @@ struct DraftStore: Sendable {
             guard LocalTransport.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
-        return (draft, saved.port, saved.retry)
+        return (draft, saved.port, saved.email.flatMap(EmailMessage.address), saved.retry)
     }
 
     func delete(_ id: UUID) throws {

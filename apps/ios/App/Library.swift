@@ -101,7 +101,7 @@ struct Entry: Identifiable {
         }
         var copy = report
         // Don't automatically persist credentials pasted into an unfinished URL.
-        if (try? copy.origin()) == nil { copy.destination = "" }
+        if copy.email == nil, (try? copy.origin()) == nil { copy.destination = "" }
         try library.save(copy)
         active = true
     }

@@ -67,8 +67,10 @@ out.mkdir(exist_ok=True)
 # Publish only reviewed synthetic fixtures. Avoid copying test output or user drafts.
 screens = {
     "mac-draft": "apps/macos/Snapshots/Feedback/Previews/Draft/mac.{scheme}.png",
+    "mac-email": "apps/macos/Snapshots/Feedback/Previews/Email/mac.{scheme}.png",
     "mac-sent": "apps/macos/Snapshots/Feedback/Previews/Sent feedback/mac.{scheme}.png",
     "ios-draft": "apps/ios/Snapshots/Feedback/Previews/Draft/iphone.{scheme}.png",
+    "ios-email": "apps/ios/Snapshots/Feedback/Previews/Email/iphone.{scheme}.png",
     "ios-sent": "apps/ios/Snapshots/Feedback/Previews/Sent feedback/iphone.{scheme}.png",
     "studio": "storybook/Snapshots/studio{suffix}.png",
     "composer": "storybook/Snapshots/composer{suffix}.png",
