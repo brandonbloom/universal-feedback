@@ -231,6 +231,41 @@ A sink MAY support [resumable uploads](https://datatracker.ietf.org/doc/draft-ie
 
 A sink that accepts reports from pages on other sites MUST answer [CORS](https://fetch.spec.whatwg.org/#http-cors-protocol) preflight requests for them and allow the `Content-Type` header. A sender MUST NOT include cookies for a sink on another site.
 
+### 2.6 Sending by email
+
+A report can go to any email address. The person who gets it doesn't need UFB, or to have heard of it, so the report MUST be an ordinary email.
+
+| Part | Contents |
+| --- | --- |
+| Subject | `subject`, or the first words of the message |
+| Text | The message. Where it places a file, the file's name in square brackets |
+| After the message | The details the reporter chose to include, one to a line, such as `Version: 2.4`. Never `ufb`, `id` or `files`. |
+| Attachments | Every file in `attachments/` and `data/`, under its own name |
+| Last line | Optionally, one short line that mentions UFB, with a link |
+
+```text
+To: sam@example.org
+Subject: Captions freeze
+
+The captions freeze after I skip ahead.
+
+[Screenshot 12.png]
+
+It happens every time.
+
+App: Corkboard
+Version: 2.4
+
+Sent with UFB: https://www.brandonbloom.name/universal-feedback/
+```
+
+- The sender MUST NOT attach a `.ufb` file unless the reporter asks for one. Most people can't open it, and it would hide the pictures.
+- The line about UFB is part of what the reporter reviews, and they can remove it. Nothing else in the email mentions UFB.
+- A sender MAY add an HTML version of the text that shows pictures in their place.
+- The email comes from the reporter's own account. The composer MUST say that the recipient will see that address.
+- A composer that hands the email to a mail app MUST NOT say that it was sent, unless the mail app says so. If it can't hand over the files, it MUST name the ones the reporter still has to attach.
+- Mail services limit size, often to about 20 MB. The composer SHOULD warn about a larger report before the reporter sends it.
+
 ## 3. Finding a destination
 
 A site can describe where its feedback goes at `/.well-known/ufb.json`.
@@ -273,7 +308,9 @@ A sender looks only at the page's own origin, and only when the reporter opens f
 
 A standalone composer MUST show the audience before sending. If it is missing, the composer says that the site hasn't said who can read reports. These are the site's claims, and a sender can't verify them.
 
-To use `email`, a sender prepares a message with the bundle attached, and the reporter sends it.
+To use `email`, a sender follows section 2.6.
+
+**Destinations that haven't adopted UFB.** A standalone composer SHOULD accept a web address or an email address from the reporter. An email address always works. If a website has no description, the composer says so, and offers to send an email or save the report.
 
 ## 4. Asking for details
 

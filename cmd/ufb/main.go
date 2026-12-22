@@ -18,6 +18,7 @@ import (
 
 	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/brandonbloom/universal-feedback/receiver"
+	"github.com/brandonbloom/universal-feedback/sink"
 )
 
 const usage = `Write and read reports. Nothing is sent.
@@ -39,9 +40,9 @@ Receive reports on this computer.
   ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-form FILE] [-max-bytes N] [-any-origin]
   ufb mcp -receiver SITE
 
-Older format, for this project's own queue and inbox.
+For this project's own site, queue and tracker. The tracker uses the older format.
   ufb mcp -receiver ORIGIN -queue PRIVATE_DIRECTORY
-  ufb serve [-port 8787] [-db inbox.db] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
+  ufb serve [-port 8787] [-dir feedback] [-db inbox.db] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
   ufb tracker [-credentials FILE] list [AFTER_REVISION]
   ufb tracker [-credentials FILE] read ID REVISION
   ufb tracker [-credentials FILE] preview ID REVISION ARTIFACT [PNG_OUTPUT]
@@ -333,7 +334,8 @@ func scrub(args []string) error {
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	port := flags.Int("port", 8787, "loopback port")
-	db := flags.String("db", "inbox.db", "Go inbox database")
+	db := flags.String("db", "inbox.db", "database for reports in the older format")
+	dir := flags.String("dir", "", "private folder for reports (default feedback, beside the database)")
 	site := flags.String("site", "dist", "static site directory")
 	localSender := flags.String("local-sender-dir", "", "private approved directory for single-user dev docs and Studio")
 	docs := flags.Bool("docs-feedback", false, "allow docs dogfood form delivery on port 57704")
@@ -358,6 +360,17 @@ func serve(args []string) error {
 		return err
 	}
 	defer r.Close()
+	if *dir == "" {
+		*dir = filepath.Join(filepath.Dir(*db), "feedback")
+	}
+	store, err := sink.OpenStore(*dir)
+	if err != nil {
+		return err
+	}
+	r.Feedback = &sink.Handler{Store: store, Name: "Local receiver", Audience: "private", Tracker: true}
+	if *docs {
+		r.Feedback.Origins = receiver.DocsOrigins
+	}
 	if *localSender != "" {
 		if err := r.EnableLocalSender(*localSender); err != nil {
 			return err

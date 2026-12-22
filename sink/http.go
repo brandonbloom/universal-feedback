@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,8 +37,12 @@ type Handler struct {
 	// can reach it as the reporter of everything, so it only answers requests from
 	// this computer.
 	Tracker bool
-	// AnyOrigin lets web pages on every site send reports.
+	// AnyOrigin lets web pages on every site send reports. Origins lists sites to
+	// allow instead, such as https://example.org.
 	AnyOrigin bool
+	Origins   []string
+	// Added, if set, is called after a new report is stored.
+	Added func(*http.Request, *Stored)
 	// MaxBytes bounds a request, and MaxUnpacked what a bundle unpacks to and the
 	// size of a late file. Zero means 32 MiB and 128 MiB.
 	MaxBytes, MaxUnpacked int64
@@ -86,11 +91,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		problem(w, http.StatusNotFound, "There is nothing at this address.")
 		return
 	}
+	origin := ""
 	if h.AnyOrigin || allow == "GET" {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		origin = "*"
+	} else if from := req.Header.Get("Origin"); slices.Contains(h.Origins, from) {
+		origin = from
+		w.Header().Set("Vary", "Origin")
+	}
+	if origin != "" {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
 		if req.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", allow)
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			if req.Header.Get("Access-Control-Request-Private-Network") == "true" {
+				w.Header().Set("Access-Control-Allow-Private-Network", "true")
+			}
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -135,6 +150,9 @@ func (h *Handler) send(w http.ResponseWriter, req *http.Request) error {
 	stored, err := h.receive(w, req, h.Store)
 	if err != nil {
 		return err
+	}
+	if stored.New && h.Added != nil {
+		h.Added(req, stored)
 	}
 	result := map[string]any{}
 	if h.Tracker {

@@ -10,8 +10,6 @@ import (
 	"image"
 	_ "image/jpeg"
 	"image/png"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,23 +49,36 @@ func withheld(reason string) evidenceResult {
 	return evidenceResult{Kind: "withheld", Reason: reason}
 }
 
+func olderFile(a legacy.Artifact) queueFile {
+	return queueFile{mediaType: a.MediaType, size: a.Size, reviewed: reviewedProfile(a)}
+}
+
 func reviewedProfile(a legacy.Artifact) bool {
 	return a.Source == "" && (a.Profile == "file" ||
 		(a.Profile == "screenshot" && (a.MediaType == "image/png" || a.MediaType == "image/jpeg")))
 }
 
-func evidenceKind(a legacy.Artifact) string {
-	// A MIME type alone cannot authorize previews of a diagnostic collector.
-	if !reviewedProfile(a) {
+// evidenceMedia gives the types of files worth a preview, by extension.
+var evidenceMedia = map[string]string{
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+	".gif": "image/gif", ".webp": "image/webp", ".heic": "image/heic",
+	".txt": "text/plain", ".log": "text/plain", ".md": "text/markdown", ".csv": "text/csv", ".json": "application/json",
+	".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav",
+}
+
+func evidenceKind(a queueFile) string {
+	// A type alone cannot authorize previews of a diagnostic collector.
+	if !a.reviewed {
 		return "unsupported"
 	}
 	switch {
-	case a.MediaType == "image/png" || a.MediaType == "image/jpeg":
-		if a.Size <= 16<<20 {
+	case a.mediaType == "image/png" || a.mediaType == "image/jpeg":
+		if a.size <= 16<<20 {
 			return "image"
 		}
-	case strings.HasPrefix(a.MediaType, "text/") || a.MediaType == "application/json" || strings.HasSuffix(a.MediaType, "+json"):
-		if a.Size <= 128<<10 {
+	case strings.HasPrefix(a.mediaType, "text/") || a.mediaType == "application/json" || strings.HasSuffix(a.mediaType, "+json"):
+		if a.size <= 128<<10 {
 			return "text"
 		}
 	}
@@ -76,15 +87,15 @@ func evidenceKind(a legacy.Artifact) string {
 
 // Processed decisions hide items from polling, but never establish trust.
 // Explain withheld previews without exposing names, custom identifiers or file contents.
-func previewReason(a legacy.Artifact) string {
+func previewReason(a queueFile) string {
 	switch {
-	case !reviewedProfile(a):
+	case !a.reviewed:
 		return "unreviewed collector"
-	case strings.HasPrefix(a.MediaType, "audio/"):
+	case strings.HasPrefix(a.mediaType, "audio/"):
 		return "audio"
-	case strings.HasPrefix(a.MediaType, "video/"):
+	case strings.HasPrefix(a.mediaType, "video/"):
 		return "video"
-	case strings.HasPrefix(a.MediaType, "image/"):
+	case strings.HasPrefix(a.mediaType, "image/"):
 		return "unsupported image format or size"
 	default:
 		return "unsupported type or size"
@@ -92,26 +103,26 @@ func previewReason(a legacy.Artifact) string {
 }
 
 // Recheck the local proof against the receiver's immutable report each time.
-func (q feedbackQueue) trustedEvidence(ctx context.Context, in evidenceInput) (legacy.Submission, bool) {
+func (q feedbackQueue) trustedEvidence(ctx context.Context, in evidenceInput) (queueReport, bool) {
 	id, err := uuid.Parse(in.ID)
 	if err != nil || id.String() != in.ID {
-		return legacy.Submission{}, false
+		return queueReport{}, false
 	}
-	s, err := q.client.Read(ctx, id)
+	r, err := q.find(ctx, id)
 	if err != nil {
-		return legacy.Submission{}, false
+		return queueReport{}, false
 	}
-	item, err := q.classify(s)
-	return s, err == nil && item.Revision == in.Revision && (item.Status == "approved" || item.Status == "needs_review")
+	item, err := q.classify(r)
+	return r, err == nil && item.Revision == in.Revision && (item.Status == "approved" || item.Status == "needs_review")
 }
 
 func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest, in evidenceInput) (*mcp.CallToolResult, evidenceResult, error) {
-	s, ok := q.trustedEvidence(ctx, in)
+	r, ok := q.trustedEvidence(ctx, in)
 	denied := withheld("trusted complete revision required")
 	if !ok {
 		return nil, denied, nil
 	}
-	files := s.Manifest.Artifacts
+	files := r.files
 	switch {
 	case in.Index == -1:
 		items := make([]evidenceType, len(files))
@@ -124,7 +135,7 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 		n := len(items)
 		return nil, evidenceResult{Kind: "metadata", Count: &n, Items: &items}, nil
 	case in.Index == 0:
-		return nil, scrubEvidenceText([]byte(s.Manifest.Message)), nil
+		return nil, scrubEvidenceText([]byte(r.message)), nil
 	case in.Index < 1 || in.Index > len(files):
 		return nil, withheld("invalid index"), nil
 	}
@@ -133,13 +144,13 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 	if kind == "unsupported" {
 		return nil, withheld(previewReason(a)), nil
 	}
-	raw, ok := q.evidenceBytes(ctx, s.ID, a)
+	raw, ok := a.read(ctx)
 	if !ok {
 		return nil, withheld("attachment verification failed"), nil
 	}
 	var result evidenceResult
 	if kind == "image" {
-		result = scrubEvidenceImage(ctx, a.MediaType, raw)
+		result = scrubEvidenceImage(ctx, a.mediaType, raw)
 	} else {
 		result = scrubEvidenceText(raw)
 	}
@@ -150,23 +161,7 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 }
 
 func (q feedbackQueue) evidenceBytes(ctx context.Context, id uuid.UUID, a legacy.Artifact) ([]byte, bool) {
-	req, err := http.NewRequestWithContext(ctx, "GET", q.client.Origin+"/ufb/submissions/"+id.String()+"/"+a.Path(), nil)
-	if err != nil {
-		return nil, false
-	}
-	client := http.Client{
-		Timeout:       15 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, false
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/octet-stream" {
-		return nil, false
-	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, a.Size+1))
+	data, err := q.get(ctx, q.origin+"/ufb/submissions/"+id.String()+"/"+a.Path())
 	return data, err == nil && int64(len(data)) == a.Size && fmt.Sprintf("%x", sha256.Sum256(data)) == a.SHA256
 }
 

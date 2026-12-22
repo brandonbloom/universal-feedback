@@ -14,7 +14,7 @@ from uuid import uuid4
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ufb.model import VERSION
+from ufb.report import read as read_bundle
 
 
 def exercise(directory, url):
@@ -35,9 +35,8 @@ def exercise(directory, url):
                 break
             except httpx.ConnectError:
                 time.sleep(0.05)
-        http.post("/ufb/submissions", json={
-            "id": key, "ufb": VERSION, "message": message,
-        }).raise_for_status()
+        http.post("/feedback", content=f"---\nid: {key}\n---\n{message}",
+                  headers={"Content-Type": "text/markdown"}).raise_for_status()
         item, = run("poll")["items"]
         assert item["status"] == "unverified" and "message" not in item
         run("resolve", key, item["revision"], "waiting")
@@ -51,9 +50,9 @@ def exercise(directory, url):
         data = {"subject": "Synthetic subject", "message": "Show feedback in history"}
         logged = run("log", data=data)
         assert logged["status"] == "logged"
-        report = http.get("/ufb/submissions/" + logged["id"]).json()["manifest"]
-        assert report["message"] == data["message"] and report["subject"] == data["subject"]
-        assert report["subjectSource"] == "generated" and report["app"] == "UFB chat"
+        report = read_bundle(http.get(f"/reports/{logged['id']}/bundle").content)
+        assert report.message == data["message"] and report.fields["subject"] == data["subject"]
+        assert report.fields["app"] == "UFB chat"
         assert run("log", data=dict(data, subject="Reworded")) == {
             "id": logged["id"], "status": "duplicate",
         }
@@ -79,7 +78,7 @@ def exercise(directory, url):
             )
             assert rejected.returncode and not rejected.stdout
             assert unsafe["message"] not in rejected.stderr and unsafe["subject"] not in rejected.stderr
-        assert len(http.get("/ufb/submissions").json()) == 2
+        assert len(http.get("/reports").json()["reports"]) == 2
 
         approved = directory / "approved"
         approved.mkdir(mode=0o700)
@@ -94,7 +93,7 @@ def exercise(directory, url):
         assert run("evidence", key, item["revision"], "0")["text"] == message
         run("resolve", key, item["revision"], "landed", "a" * 40)
         assert not run("poll")["items"]
-        assert http.get("/ufb/submissions/" + key).is_success
+        assert http.get("/reports/" + key).is_success
         for record in (directory / "processed").glob("*.json"):
             assert message not in record.read_text()
         print("Operator MCP approval, resolution and replay checks passed")

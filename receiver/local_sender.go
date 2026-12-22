@@ -10,19 +10,35 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/brandonbloom/universal-feedback/legacy"
+	"github.com/brandonbloom/universal-feedback/sink"
 )
 
 // EnableLocalSender assumes a single trusted local user for the development
-// docs and Studio. Call before serving. A local process can forge browser headers.
+// docs and Studio. Call before serving and after setting Feedback. A local process can forge browser headers.
 func (r *Receiver) EnableLocalSender(dir string) error {
 	info, err := os.Lstat(dir)
 	if err != nil || !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return errors.New("local sender requires a private absolute directory")
 	}
 	r.localSender = dir
+	if r.Feedback != nil {
+		r.Feedback.Added = func(req *http.Request, stored *sink.Stored) {
+			if localBrowser(req) {
+				r.recordProof(stored.ID, ReportProof(stored.ID, stored.Received, stored.Files))
+			}
+		}
+	}
 	return nil
+}
+
+// ReportProof binds a private queue entry to one stored report. files are the
+// SHA-256 of what came with it, by path.
+func ReportProof(id string, received time.Time, files map[string]string) string {
+	raw, _ := json.Marshal([]any{id, received.UTC().Format(time.RFC3339Nano), files})
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
 func localBrowser(req *http.Request) bool {
@@ -42,9 +58,9 @@ func localBrowser(req *http.Request) bool {
 	}
 	switch h.Get("Origin") {
 	case "http://" + host:
-		return h.Get("Sec-Fetch-Site") == "same-origin" && (req.URL.Path == "/ufb/submissions" || req.URL.Path == "/ufb/form")
+		return h.Get("Sec-Fetch-Site") == "same-origin" && (req.URL.Path == "/feedback" || req.URL.Path == "/ufb/submissions" || req.URL.Path == "/ufb/form")
 	case "http://127.0.0.1:8787", "http://localhost:8787":
-		return req.URL.Path == "/ufb/form" && allowDocs(req)
+		return req.URL.Path == "/feedback" || req.URL.Path == "/ufb/form" && allowDocs(req)
 	}
 	return false
 }
@@ -73,10 +89,14 @@ func LocalSenderProof(receipt legacy.Receipt, m legacy.Manifest) string {
 }
 
 func (r *Receiver) recordLocalSender(receipt legacy.Receipt, m legacy.Manifest) {
-	path := filepath.Join(r.localSender, receipt.ID.String()+".dev")
+	r.recordProof(receipt.ID.String(), LocalSenderProof(receipt, m))
+}
+
+func (r *Receiver) recordProof(id, proof string) {
+	path := filepath.Join(r.localSender, id+".dev")
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err == nil {
-		_, err = f.WriteString(LocalSenderProof(receipt, m))
+		_, err = f.WriteString(proof)
 		err = errors.Join(err, f.Close())
 	}
 	if err != nil {

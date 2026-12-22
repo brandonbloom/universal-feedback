@@ -10,13 +10,10 @@ import json
 import os
 from pathlib import Path
 import sys
-import urllib.request
 from uuid import UUID
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-
-SCHEMA = "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
 
 
 @asynccontextmanager
@@ -62,33 +59,22 @@ def summary(raw):
         if any(not c.isprintable() and not (field == "message" and c == "\n") for c in value):
             raise ValueError("Invalid summary")
         data[field] = value.strip()
-    return dict(data, subjectSource="generated", app="UFB chat")
+    return dict(data, app="UFB chat")
 
 
-async def send_log(data, origin, pending):
-    # The local queue still takes the older format, so the producer only screens
-    # the summary and picks its ID.
+async def send_log(data, pending):
     async with connect(operator=False) as producer:
-        draft = await invoke(producer, "draft_feedback", {
-            k: data[k] for k in ("subject", "message", "app")
-        })
-    if draft["reviewFlags"] or draft["message"] != data["message"]:
-        raise ValueError("Unsafe draft")
-    key = str(UUID(draft["draft_id"]))
-    # Reserve the ID before the first network write, even if the receipt gets lost.
-    with pending.open("x") as record:
-        record.write(key)
-        record.flush()
-        os.fsync(record.fileno())
-    request = urllib.request.Request(
-        origin.rstrip("/") + "/ufb/submissions",
-        data=json.dumps(dict(data, id=key, artifacts=[], **{"$schema": SCHEMA})).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    # The operator server has checked that this is a loopback origin.
-    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with direct.open(request, timeout=30) as response:
-        if json.load(response)["id"] != key:
+        draft = await invoke(producer, "draft_feedback", data)
+        if draft["reviewFlags"] or draft["message"] != data["message"] or not draft["destination"]["send"]:
+            raise ValueError("Unsafe draft")
+        key = str(UUID(draft["draft_id"]))
+        # Reserve the ID before the first network write, even if the receipt gets lost.
+        with pending.open("x") as record:
+            record.write(key)
+            record.flush()
+            os.fsync(record.fileno())
+        sent = await invoke(producer, "send_feedback", {"draft_id": key})
+        if sent["id"] != key:
             raise ValueError("Unexpected receipt")
 
 
@@ -110,7 +96,7 @@ async def log(data):
             if done.exists():
                 return {"id": str(UUID(done.read_text())), "status": "duplicate"}
             if not pending.exists():
-                await send_log(data, origin, pending)
+                await send_log(data, pending)
             key = str(UUID(pending.read_text()))
             page = await invoke(operator, "poll_feedback", {})
             item = next((row for row in page["items"] if row["id"] == key), None)
