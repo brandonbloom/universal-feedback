@@ -134,11 +134,19 @@ def encode(case):
 
 
 def main():
-    for name in ("feedback.schema.json", "destination.schema.json"):
+    for name in ("feedback.schema.json", "destination.schema.json", "report.schema.json"):
         Draft202012Validator.check_schema(load(name))
     spec = (HERE / "sink.md").read_text()
     description = spec.split("```json\n")[-1].split("```")[0]
     Draft202012Validator(load("destination.schema.json")).validate(json.loads(description))
+    # The examples in the tracker spec, in order: answer, site description, report.
+    answer, site, report = (json.loads(part.split("```")[0])
+                            for part in (HERE / "tracker.md").read_text().split("```json\n")[1:])
+    Draft202012Validator(load("report.schema.json")).validate(report)
+    destination = json.loads(description) | site
+    Draft202012Validator(load("destination.schema.json")).validate(destination)
+    if not answer.keys() <= report.keys():
+        raise ValueError("The answer to a report uses fields the report doesn't have")
     failed = 0
     cases = load("examples/cases.json")
     for case in cases:

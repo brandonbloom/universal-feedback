@@ -43,4 +43,10 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Can a site name a sink on another domain? | Yes, over HTTPS, with the domain shown. | 2 | It is abused |
 | Can a site add its own message checks? | No. That is a composer feature. | 5 | Two sites ask for it |
 | Are `component`, `traceId` and `subjectSource` fields? | No. Unknown fields are kept, so an app can still add them. | 5 | Two receivers need one |
-| How does a sink ask for sign-in? | 401 and nothing more for now. | 5 | We write the tracker spec |
+| How does a receiver ask for sign-in? | 401, pointing to OAuth metadata where software needs it. | 4 | |
+| What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
+| Is there a fixed list of statuses? | No. `status` is a few words, plus `needsReply`. Brandon's notes rule out a required workflow. | 5 | Clients need to sort by status |
+| What is a reply? | Another report, sent to the first one's address. | 4, 5 | |
+| Does each question get its own ID? | No. The hosted tracker has them today. | 5 | People answer the wrong question |
+| Can a guest follow a report? | Yes, by a private link given once. A repeat never reveals it. | 1 | Guests often lose the link |
+| Are drafts sent by whichever device is last? | No. Send must match the version the reporter saw. | 1 | |

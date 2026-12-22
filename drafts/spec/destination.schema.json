@@ -20,6 +20,14 @@
       }
     },
     "email": {"type": "string", "pattern": "^[^\\s@<>,;:]+@[^\\s@<>,;:]+$", "description": "A mailbox, used only if send is missing."},
-    "tracker": {"type": "string", "format": "uri-reference", "description": "Where a reporter can follow reports."}
+    "tracker": {
+      "type": "object",
+      "description": "Where a reporter can follow reports.",
+      "properties": {
+        "page": {"type": "string", "format": "uri-reference", "description": "A web page listing the reporter's own reports."},
+        "reports": {"type": "string", "format": "uri-reference", "description": "The API address for the same list."},
+        "drafts": {"type": "string", "format": "uri-reference", "description": "The API address for saved drafts."}
+      }
+    }
   }
 }
