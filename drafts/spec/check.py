@@ -2,14 +2,17 @@
 
 import io
 import json
+import re
 import unicodedata
 import warnings
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import yaml
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 HERE = Path(__file__).parent
 LIMIT = 32 << 20
@@ -20,6 +23,12 @@ def load(name):
 
 
 FIELDS = Draft202012Validator(load("feedback.schema.json"))
+FORM = Draft202012Validator(load("form.schema.json"))
+SITE = Draft202012Validator(
+    load("destination.schema.json"),
+    registry=Registry().with_resource("form.schema.json", Resource.from_contents(FORM.schema)),
+)
+PLACED = re.compile(r"!?\[((?:\\.|[^\\\[\]])*)\]\((?:<([^<>]*)>|([^\s()<>]+))\)\s*")
 
 
 class Text(yaml.BaseLoader):
@@ -53,7 +62,7 @@ def read_markdown(data):
     end = next((i for i, x in enumerate(lines) if i and x.removesuffix("\r") == "---"), None)
     if end is None:
         raise ValueError("unclosed front matter")
-    fields = yaml.load("\n".join(lines[1:end]), Loader=Text) or {}
+    fields = yaml.load("\n".join(lines[1:end]) + "\n", Loader=Text) or {}
     if not isinstance(fields, dict):
         raise ValueError("front matter is not a list of fields")
     fields = without_empty(fields)
@@ -62,6 +71,58 @@ def read_markdown(data):
         if error.absolute_path and error.absolute_path[0] in ("id", "files"):
             raise error
     return fields, "\n".join(lines[end + 1:])
+
+
+def blocks(message, paths):
+    """Split a message into text and the files it places, in order."""
+    out, text, fence, placed = [], [], "", set()
+    lines = message.splitlines()
+
+    def flush():
+        if any(line.strip() for line in text):
+            out.append({"text": "\n".join(text).strip("\n")})
+        text.clear()
+
+    for i, line in enumerate(lines):
+        mark = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence:
+            if mark and mark[1].startswith(fence) and not mark[2].strip():
+                fence = ""
+        elif mark:
+            fence = mark[1]
+        elif (match := PLACED.fullmatch(line)) and not any(x.strip() for x in lines[max(i - 1, 0):i] + lines[i + 1:i + 2]):
+            path = unquote(match[2] or match[3] or "")
+            if path in paths and path not in placed:
+                placed.add(path)
+                flush()
+                out.append({"file": path, "label": re.sub(r"\\(.)", r"\1", match[1])})
+                continue
+        text.append(line)
+    flush()
+    return out
+
+
+def shown(form, known):
+    """Return the names of the fields a form shows, given the answers so far."""
+    asked = {field["name"] for group in form for field in group["fields"]}
+    answers = {name: value for name, value in known.items() if name not in asked}
+    names = []
+
+    def applies(part):
+        return all(answers.get(name) in values for name, values in part.get("when", {}).items())
+
+    for group in form:
+        if not applies(group):
+            continue
+        for field in group["fields"]:
+            name = field["name"]
+            if name in names or not applies(field):
+                continue
+            names.append(name)
+            answer = known.get(name, field.get("value"))
+            if answer and "file" not in field:
+                answers[name] = answer
+    return names
 
 
 def check_path(path):
@@ -141,17 +202,17 @@ def encode(case):
 
 
 def main():
-    for name in ("feedback.schema.json", "destination.schema.json", "report.schema.json"):
+    for name in ("feedback.schema.json", "destination.schema.json", "form.schema.json", "report.schema.json"):
         Draft202012Validator.check_schema(load(name))
     spec = (HERE / "sink.md").read_text()
-    description = spec.split("```json\n")[-1].split("```")[0]
-    Draft202012Validator(load("destination.schema.json")).validate(json.loads(description))
+    description, form = (json.loads(part.split("```")[0]) for part in spec.split("```json\n")[-2:])
+    SITE.validate(description)
+    FORM.validate(form)
     # The examples in the tracker spec, in order: answer, site description, report.
     answer, site, report = (json.loads(part.split("```")[0])
                             for part in (HERE / "tracker.md").read_text().split("```json\n")[1:])
     Draft202012Validator(load("report.schema.json")).validate(report)
-    destination = json.loads(description) | site
-    Draft202012Validator(load("destination.schema.json")).validate(destination)
+    SITE.validate(description | site)
     if not answer.keys() <= report.keys():
         raise ValueError("The answer to a report uses fields the report doesn't have")
     failed = 0
@@ -171,6 +232,19 @@ def main():
             print(f"FAIL {case['name']}: {reason or 'accepted'}")
         elif not case["accept"]:
             print(f"ok   {case['name']} (rejected: {reason})")
+    composer = load("examples/composer.json")
+    for case in composer["blocks"]:
+        got = blocks(case["message"], case["files"])
+        if got != case["blocks"]:
+            failed += 1
+            print(f"FAIL {case['name']}: {got}")
+    for case in composer["forms"]:
+        FORM.validate(case["form"])
+        got = shown(case["form"], case["answers"])
+        if got != case["shown"]:
+            failed += 1
+            print(f"FAIL {case['name']}: {got}")
+    cases = [*cases, *composer["blocks"], *composer["forms"]]
     print(f"{len(cases) - failed} of {len(cases)} examples behave as the spec says")
     return bool(failed)
 

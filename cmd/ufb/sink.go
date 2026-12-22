@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/brandonbloom/universal-feedback/sink"
@@ -17,6 +19,7 @@ func serveSink(args []string) error {
 	dir := flags.String("dir", "feedback", "private folder for reports")
 	name := flags.String("name", "", "who receives the feedback")
 	audience := flags.String("audience", "", "public or private")
+	formPath := flags.String("form", "", "JSON file listing details to ask for")
 	anyOrigin := flags.Bool("any-origin", false, "let web pages on every site send reports")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -27,13 +30,25 @@ func serveSink(args []string) error {
 	if *audience != "" && *audience != "public" && *audience != "private" {
 		return errors.New("-audience must be public or private")
 	}
+	var form json.RawMessage
+	if *formPath != "" {
+		data, err := os.ReadFile(*formPath)
+		if err != nil {
+			return err
+		}
+		var groups []json.RawMessage
+		if err := json.Unmarshal(data, &groups); err != nil {
+			return fmt.Errorf("-form must be a JSON list: %w", err)
+		}
+		form = data
+	}
 	store, err := sink.OpenStore(*dir)
 	if err != nil {
 		return err
 	}
 	server := http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", *port),
-		Handler:           &sink.Handler{Store: store, Name: *name, Audience: *audience, AnyOrigin: *anyOrigin},
+		Handler:           &sink.Handler{Store: store, Name: *name, Audience: *audience, Form: form, AnyOrigin: *anyOrigin},
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 	}

@@ -12,6 +12,10 @@
     "version": {"$ref": "#/$defs/line", "description": "The version of that product."},
     "url": {"type": "string", "pattern": "^https?://\\S+$", "description": "The page the feedback is about."},
     "reply": {"type": "string", "pattern": "^[^\\s@<>,;:]+@[^\\s@<>,;:]+$", "description": "An email address the reporter agreed to share for replies."},
+    "platform": {"$ref": "#/$defs/line", "description": "Where the product was running, such as web or ios."},
+    "os": {"$ref": "#/$defs/line", "description": "The reporter's operating system and its version."},
+    "browser": {"$ref": "#/$defs/line", "description": "The reporter's browser and its version."},
+    "device": {"$ref": "#/$defs/line", "description": "The reporter's device."},
     "via": {"$ref": "#/$defs/line", "description": "The tool that made the report, with its version."},
     "files": {"type": "array", "items": {"$ref": "#/$defs/file"}, "description": "Extra details about files."}
   },
@@ -24,7 +28,7 @@
       "properties": {
         "path": {"type": "string", "minLength": 1, "description": "The file's path in the bundle."},
         "type": {"type": "string", "pattern": "^[^\\s/]+/[^\\s/]+$", "description": "Media type, when the extension isn't enough."},
-        "profile": {"$ref": "#/$defs/line", "description": "The format of a file in data/."},
+        "profile": {"$ref": "#/$defs/line", "description": "The format of a file in data/, when neither its name nor the form says."},
         "size": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$", "description": "Length in bytes."},
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the contents."},
         "later": {"const": "true", "description": "The file will follow the report."}

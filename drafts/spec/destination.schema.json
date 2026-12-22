@@ -19,6 +19,7 @@
         "later": {"type": "boolean", "description": "Whether files can arrive later."}
       }
     },
+    "form": {"$ref": "form.schema.json", "description": "What the receiver would like to know."},
     "email": {"type": "string", "pattern": "^[^\\s@<>,;:]+@[^\\s@<>,;:]+$", "description": "A mailbox, used only if send is missing."},
     "tracker": {
       "type": "object",
