@@ -1,16 +1,16 @@
 # Delivery
 
-**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the SDKs, apps and receivers use until they move to it.
+**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the Swift and Android SDKs, the native apps and the hosted tracker use until they move to it.
 
 A **destination** tells the sender where to send feedback. It might be a single URL that accepts a POST and offers no way back. A **tracker** lets the reporter check on a submission later. Delivery can work without one.
 
-An app normally uses a [report builder](builder.html). The app supplies text and files, shows them in one editable draft and delivers them when the reporter chooses **Send**. The delivery method determines what crosses the wire. The [bundle format](bundle.html) describes a report at rest.
+The app supplies text and files, shows them in one editable draft and delivers them when the reporter chooses **Send**. The delivery method determines what crosses the wire. The [bundle format](bundle.html) describes a report at rest.
 
 ## Choose a delivery method
 
 | Starting point | How to send |
 |---|---|
-| An app with an interactive UI | Use the builder. The Web composer uses resumable HTTP and handles the individual requests. |
+| An app with an interactive UI | Use an SDK's draft or builder, which handles the individual requests. |
 | A script or an HTML form with ordinary files | Use a single [multipart POST](#form). The receiver builds the inventory. |
 | Large files or unreliable connectivity | Use [resumable HTTP](#resumable). The sender declares the files and retries missing bytes. |
 | A site with only a feedback mailbox | Prepare an [email draft](#email-delivery) with the bundle attached. |

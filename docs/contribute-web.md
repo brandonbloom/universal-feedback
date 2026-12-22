@@ -14,16 +14,14 @@ python -m playwright install chromium
 make serve
 ```
 
-Open the [local site](http://127.0.0.1:8787/) or [Bundle studio](http://127.0.0.1:8787/app/). The Go receiver writes `inbox.db` in the working directory. To exercise the Python prototype separately, stop the Go receiver and use `python -m ufb serve` with its own SQLite `feedback.db`.
+Open the [local site](http://127.0.0.1:8787/) or [Bundle studio](http://127.0.0.1:8787/app/). The receiver keeps each report as a folder in `feedback`, in the working directory.
 
-In a second shell, use the Python CLI to generate a sample for **Open .ufb**. Studio reads the [older bundle](bundle.html), so the [Go CLI](cli.html) can't make one for it. Add `--file` for attachments.
+In a second shell, use the [Go CLI](cli.html) to generate a sample for **Open a report**.
 
 ```sh
-python -m ufb pack --message 'Please add sorting' example.ufb
-python -m ufb inspect example.ufb
-python -m ufb screen example.ufb
-python -m ufb send example.ufb
-python -m ufb history
+bin/ufb pack -message 'Please add sorting' example.ufb
+bin/ufb inspect example.ufb
+UFB_URL=http://127.0.0.1:8787 bin/ufb send example.ufb
 ```
 
 ## Search the documentation
@@ -44,9 +42,9 @@ node --test web/tests/*.test.js
 python web/tests/composer.py
 ```
 
-Studio’s test starts a temporary local receiver. It covers capture denial, bundle integrity, read-only imports, subject edits, resumable delivery after interruption, restoring receipts, recent report details and form submission. The composer test intercepts requests and uses synthetic attachments to verify local scrubbing and export. Use [Storybook](storybook.html) to inspect the screens and refresh snapshots.
+Studio’s test starts a temporary local receiver. It covers capture denial, damaged files, read-only imports, subject edits, retrying after a lost answer, restoring drafts, recent reports and email. The composer test intercepts requests and uses synthetic attachments to verify local scrubbing and export. Use [Storybook](storybook.html) to inspect the screens and refresh snapshots.
 
-Studio accepts contiguous stored ZIP32 entries in directory order. It validates `feedback.yaml`, member names, lengths and SHA-256 digests. Compressed entries, archive comments, ZIP64 and legacy JSON manifests are unsupported. Check that text previews stop at 4 KiB and PNG, JPEG, WebP and GIF previews use local blob URLs. Other files display metadata only.
+Studio opens what `web/report.js` reads: `feedback.md` alone, or a ZIP with it. Check that text previews stop at 4 KiB and PNG, JPEG, WebP and GIF previews use local blob URLs. Other files show their name and size.
 
 ## Build and test Chromium
 
@@ -57,9 +55,9 @@ python tests/extension.py
 
 Load `extension-build` as an unpacked extension in a disposable Chromium developer profile. Open a sample page and choose **Save feedback** from the extensions menu. No receiver is required for local export.
 
-The offline test simulates capture and denial, downloads bundles, verifies hashes and checks masked pixels. Add `--installed` to the Python command for a real toolbar capture in a temporary profile. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed.
+The offline test simulates capture and denial, saves reports and checks masked pixels. Add `--installed` to the Python command for a real toolbar capture in a temporary profile. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed.
 
-The [hosted docs](extension.html) advertise a local test receiver at `http://127.0.0.1:57704/ufb`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
+The hosted docs send to a local test receiver at `http://127.0.0.1:57704/feedback`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
 
 ## Build the Safari host
 
@@ -83,10 +81,10 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 
 ## Verify Safari on each platform
 
-1. Invoke the extension on a sample page. Enter a note and subject, save a bundle and verify the download before closing.
-2. Choose **Find destination**. Check advertised methods against the [site description](discovery.html) and confirm lookup sends no draft data.
+1. Invoke the extension on a sample page. Enter a note and subject, save a copy and verify the download before closing.
+2. Choose **Change**. Look up a website, then an email address. Confirm that a lookup sends no draft data and that **Write email** opens the mail app.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
-4. Inspect the file and masked pixels in [Studio](web-app.html). Check archive integrity with `python -m ufb inspect feedback.ufb`.
+4. Inspect the file and masked pixels in [Studio](web-app.html). Check the file with `bin/ufb inspect feedback.ufb`.
 5. Opt into history, save again and inspect **Open…**. Check that clearing history preserves the download.
 
 Verify toolbar invocation, permission prompts, screenshot support and downloads on each platform. The shared Chromium tests cannot establish Safari behavior.

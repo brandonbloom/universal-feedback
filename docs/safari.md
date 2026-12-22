@@ -10,8 +10,8 @@ Safari uses the same popup as Chromium. See the [browser extension guide](extens
 
 - Select a passage before opening the popup to have it offered, where Safari permits access.
 - If Safari can’t capture the tab, take a screenshot yourself and choose **Add** and then **Attach**.
-- If Safari blocks delivery, choose the arrow beside **Send** and then **Save bundle**. Open the file in the [web app](web-app.html) to send it.
+- If Safari blocks delivery, choose the arrow beside **Send** and then **Save a copy**. Open the file in the [web app](web-app.html) to send it.
 
 ## Drafts and history
 
-Safari keeps saved drafts and history separate from the native app. The popup can’t read drafts or credentials saved there. A saved bundle is unencrypted.
+Safari keeps saved drafts and history separate from the native app. The popup can’t read drafts or credentials saved there. A saved copy is unencrypted.

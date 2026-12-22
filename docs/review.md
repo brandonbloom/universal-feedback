@@ -17,7 +17,7 @@ Review one batch at a time. Accept the defaults together or flag individual rows
 
 - **Name.** Universal Feedback Bus is the ecosystem. A Universal Feedback Bundle is the portable file. Both use UFB.
 - **Version.** Use one CalVer draft per day (`YYYY.MM.DD`). Changes accumulate under that date. Intermediate builds are unstable and can be incompatible within the day. Pin a commit to reproduce an exact build.
-- **Archive.** Start with [feedback.md](bundle.html#markdown) for a standalone note. Pack it into a ZIP with a shallow `feedback.yaml` at the root for existing clients. Store collector output in files. JSON Schema describes the decoded data model. Interactive senders use a [builder](builder.html) independently of this storage format.
+- **Archive.** Start with [feedback.md](bundle.html#markdown) for a standalone note. Pack it into a ZIP with a shallow `feedback.yaml` at the root for existing clients. Store collector output in files. JSON Schema describes the decoded data model. Interactive senders use a [builder](web.html#custom) independently of this storage format.
 
 <h2 id="batch-delivery">1. Delivery and compatibility</h2>
 
@@ -25,7 +25,7 @@ Review one batch at a time. Accept the defaults together or flag individual rows
 |---|---|---|
 | 1. What counts as sent? | Accept an empty success response for a complete write to a send-only destination. Show pending files separately for staged transfers. | A simple form can finish in one request. A reporter can tell whether a video is still uploading. |
 | 2. How do apps find a destination? | Allow an exact address and known method. For a domain, look up [site metadata](discovery.html). Keep trackers optional and authorize them separately. | A webhook can receive feedback without storing it or serving reads. |
-| 3. Who builds the report? | Let the [builder](builder.html) send fields and files directly. Use forms for small reports and resumable delivery for finished large files. Explore remote drafts for live recording. | The simplest client can skip archive creation, hashing and inventory management. Remote drafts need expiry and cancellation. |
+| 3. Who builds the report? | Let the [builder](web.html#custom) send fields and files directly. Use forms for small reports and resumable delivery for finished large files. Explore remote drafts for live recording. | The simplest client can skip archive creation, hashing and inventory management. Remote drafts need expiry and cancellation. |
 | 4. Where do limits belong? | Specify limits per method. Test small forms, interrupted transfers and offline archives separately. Preserve unknown collector profiles in formats that support them. | A limit on one HTTP request need not restrict an offline report. |
 
 ### Retry policy to revisit before shared hosting

@@ -95,7 +95,7 @@ def docs_feedback(browser):
             route.abort()
 
     page.route("**/*", fixture)
-    page.goto(pages + "builder.html?private=yes#fragment")
+    page.goto(pages + "web.html?private=yes#fragment")
     page.evaluate("sessionStorage.setItem('ufb.sentCount', '44')")
     button = page.get_by_role("button", name="Feedback", exact=True)
     for width in (1280, 621, 480, 416, 390, 371, 320):
@@ -122,7 +122,7 @@ def docs_feedback(browser):
     details = page.get_by_role("checkbox", name="Include app details", exact=True)
     assert details.is_checked()
     context = page.locator("#app-details").inner_text()
-    assert "Report builder" in context and "UFB Docs 0.1.0" in context
+    assert "Web SDK" in context and "UFB Docs 0.1.0" in context
     assert page.locator("#where, #notice").count() == 0
     assert not posts
     page.get_by_role("button", name="Send", exact=True).click()

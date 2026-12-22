@@ -2,7 +2,7 @@
 
 The name **Universal Feedback Bus** is a nod to USB. The B also stands for **Universal Feedback Bundle**, the portable file you can inspect offline or send to a receiver using the **UFB Protocol**.
 
-An unstable, local-first reference implementation for capturing and delivering feedback. Apps can use a [report builder](docs/builder.md), [discover a destination](docs/discovery.md) from a domain and send text or files without creating a bundle. The [Go MCP server](docs/mcp.md) ships in the CLI. A receiver can acknowledge a manifest before all its evidence arrives.
+An unstable, local-first reference implementation for capturing and delivering feedback. Send feedback to a website that takes it, or to anyone's email address. A report is [one Markdown file](spec/sink.md), alone or in a ZIP with its files. The [Go MCP server](docs/mcp.md) ships in the CLI.
 
 **Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** No API stability, compatibility, publication or licensing commitment has been made.
 
@@ -25,9 +25,9 @@ python -m pip install -r requirements-dev.txt
 make serve
 ```
 
-Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save bundle or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
+Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save a copy or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
 
-The default Go receiver stores reports in inbox.db. To run the Python prototype instead, use `python -m ufb serve` with its own feedback.db. Never point both receivers at the same database. The project is moving to a [simpler format](spec/README.md): one `feedback.md`, alone or in a ZIP with its files. The Go SDK, CLI, MCP server and `ufb sink` use it, and the web and Python SDKs have modules for it. The Swift and Android SDKs, the apps, Studio and `ufb serve` still use the older one with `feedback.yaml`.
+`ufb serve` keeps each report as a folder in `feedback`. The project is moving to a [simpler format](spec/README.md). The web, Go and Python SDKs, Studio, the browser extension, the CLI and the MCP server use it. The Swift and Android SDKs and the native apps still use the older one with `feedback.yaml`, which `ufb serve` also takes and keeps in inbox.db.
 
 ## SDK documentation
 
@@ -47,7 +47,7 @@ The static site is built from an explicit set of public sources. Only distribute
 
 ## Maintaining contracts
 
-The wire types in ufb/model.py and the routes in ufb/server.py are the editable source. Run make contracts to export OpenAPI and JSON Schema and generate the route constants used by Swift, Python and JavaScript. Client types and transport logic are handwritten. Review the generated diff. The SDKs do not embed a full JSON Schema validator. The receiver validates submissions.
+The wire types in ufb/model.py and the routes in ufb/server.py are the editable source. Run make contracts to export OpenAPI and JSON Schema and generate the route constants used by Swift and Python. Client types and transport logic are handwritten. Review the generated diff. The SDKs do not embed a full JSON Schema validator. The receiver validates submissions.
 
 The archive and privacy modules do not depend on HTTP. The Python Store protocol and create factory separate persistence from the web binding. The browser composer loads separately from the sender. The Swift Receiver and Transport interfaces allow custom UI and network adapters. SDK package publication is intentionally disabled.
 

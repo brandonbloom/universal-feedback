@@ -223,7 +223,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         if slug == "web":
             content = content.replace("<!-- embed-sizes -->", embed_sizes())
         body = markdown.markdown(
-            content, extensions=["tables", "fenced_code", "codehilite"],
+            content, extensions=["tables", "fenced_code", "codehilite"] + (["toc"] if slug in spec else []),
             extension_configs={"codehilite": {"guess_lang": False}},
         )
         body = re.sub(r'<img class="screen" src="screens/([a-z-]+)\.png"[^>]*>', picture, body)

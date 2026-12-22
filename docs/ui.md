@@ -13,7 +13,7 @@ The message is a run of blocks: text, a picture, more text. People can write bef
 - Attaching, pasting or capturing one picture puts it in the message at the cursor. Adding several at once puts them in the gallery.
 - Every block can move up, move down, or leave the message for the gallery. Offer this in a menu that works by pointer, keyboard and touch. Dragging is a shortcut.
 - Removing a picture joins the text around it. Nobody should lose words by removing a picture.
-- Save the order inside the message itself. Each placed picture is a [Markdown image](bundle.html#placed-media) in its own paragraph, and each placed video is a link.
+- Save the order inside the message itself. Each placed picture is a Markdown image in its own paragraph, and each placed video is a link.
 
 Pictures and videos outside the message share a **Media** gallery. Everything else goes under **Files** with a generic icon and a quiet size. Long groups collapse.
 
@@ -37,7 +37,7 @@ Include a screenshot from the start only when the person began by asking for one
 
 ### Ask only for wanted details
 
-Show detail fields such as steps, build or browser only when the app or site asks for them. An app asks through its SDK, and a site through its [description](discovery.html).
+Show detail fields such as steps, build or browser only when the app or site asks for them. An app asks through its SDK, and a site through its [description](sink.html).
 
 - Every field is optional for the person writing.
 - A field or group can depend on another answer. If **Platform** is Web, **Browser** can appear. Leave out the answers to fields that are no longer shown.

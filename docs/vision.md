@@ -10,7 +10,7 @@ Accept a single image, a suggestion or an automated error report without requiri
 
 ## Make the bundle useful by itself
 
-A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](builder.html). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A destination may only accept writes. A tracker can provide follow-up separately. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
+A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](web.html#custom). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A destination may only accept writes. A tracker can provide follow-up separately. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
 
 **Interoperability test.** Give two teams only the specification and fixtures. Can one build a producer for an unfamiliar platform and the other a viewer and receiver? Can a developer switch receivers by changing a destination and still convey the same note, screenshot and diagnostic evidence? Test this before calling the draft portable across vendors.
 
@@ -47,7 +47,7 @@ Privacy is the deliberate exception to preservation. If a screenshot exposed som
 
 <h2 id="trust-and-audience">Who will see my feedback?</h2>
 
-**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. The [discovery draft](discovery.html) describes how to send feedback. It does not yet describe who can read it or how it will be used.
+**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. A [site description](sink.html#3-finding-a-destination) can say whether reports are public or private. It does not yet say how they will be used.
 
 Show two independent facts beside **Send**.
 

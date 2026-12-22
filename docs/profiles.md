@@ -2,7 +2,7 @@
 
 A collector supplies one or more artifacts. Each artifact identifies its format with a `profile` and a `mediaType`. The profile tells a reader what the bytes mean. The media type tells it how they are encoded.
 
-For example, the web SDK can attach a page outline and a Go service can supply a goroutine dump. Store each under its own `artifacts/<uuid>` path. The files can share a bundle without either collector owning the root manifest.
+For example, an app can attach its logs and a separate tool a device summary. Store each under its own `artifacts/<uuid>` path. The files can share a bundle without either collector owning the root manifest.
 
 A collector can serve [both kinds of composer](model.html#feedback-entry). For example, a browser extension can attach a screenshot to its standalone draft or share it with the page’s embedded composer after you confirm.
 

@@ -36,8 +36,8 @@ class Contract(TestCase):
         self.assertNotIn("<!-- embed-sizes -->", page)
         for label, names in (
             ("Page load", ["embed", "selection"]),
-            ("First open", ["composer", "draft-fields", "draft-media", "suggestions", "client", "message",
-                            "message-editor", "routes", "send-checks"]),
+            ("First open", ["composer", "draft", "draft-fields", "draft-media", "suggestions", "report", "message",
+                            "message-editor"]),
             ("Screenshot or recording", ["collect"]),
             ("Preview scrub", ["privacy"]),
             ("Annotate page", ["visual-feedback"]),
@@ -47,7 +47,8 @@ class Contract(TestCase):
             ("Design suggestions", ["design-feedback"]),
             ("Prepare annotations", ["annotations"]),
             ("Extension check", ["bridge"]),
-            ("Save bundle", ["archive"]),
+            ("Send", ["sink"]),
+            ("Send by email", ["mail"]),
         ):
             with self.subTest(label=label):
                 modules = [Path(f"dist/web/{name}.js").read_bytes() for name in names]
@@ -67,7 +68,6 @@ class Contract(TestCase):
             f"spec/{VERSION}/feedback.schema.json",
             "ufb/routes.py",
             "swift/Sources/UFB/Routes.swift",
-            "web/routes.js",
         ]
         with tempfile.TemporaryDirectory() as temp:
             for path in paths:
@@ -176,23 +176,8 @@ class Contract(TestCase):
             validate(dict(doc, sendChecks=[rule] * 17))
 
     def test_docs_destination(self):
-        site = Path("dist")
-        static = "<body data-static>" in (site / "index.html").read_text()
-        description = site / ".well-known/ufb.json"
-        self.assertEqual(description.exists(), static)
-        for page in [*site.glob("*.html"), site / "app/index.html"]:
-            prefix = "../" if page.parent != site else ""
-            link = f'<link rel="ufb" type="application/json" href="{prefix}.well-known/ufb.json">'
-            self.assertEqual(page.read_text().count(link), int(static), page)
-        if static:
-            doc = json.loads(description.read_text())
-            schema = json.loads((site / "spec" / VERSION / "destination.schema.json").read_text())
-            jsonschema.validate(doc, schema)
-            self.assertEqual(doc, {"$schema": DESTINATION_SCHEMA, "organization": "Universal Feedback Bus",
-                                   "name": "Local docs feedback", "delivery": [{
-                "url": "http://127.0.0.1:57704/ufb", "method": "resumable",
-                "auth": "none", "accepts": ["text", "files"],
-            }]})
+        # The docs send to a collector on the reader's own computer, so they publish no address.
+        self.assertFalse(Path("dist/.well-known/ufb.json").exists())
 
     def test_profiles(self):
         catalog = json.loads(Path("spec/profiles.json").read_text())
@@ -208,8 +193,8 @@ class Contract(TestCase):
 
     def test_annotation_targets(self):
         schema = json.loads(Path("spec", VERSION, "annotations.schema.json").read_text())
-        doc = Path("docs/annotations.md").read_text()
-        example = json.loads(doc.split("```json")[1].split("```")[0])
+        catalog = json.loads(Path("spec/profiles.json").read_text())
+        example = next(row["example"] for row in catalog["profiles"] if row["id"] == "annotations")
         jsonschema.validate(example, schema)
         comment = example["comments"][0]
         for field, value in [
@@ -267,7 +252,7 @@ class Contract(TestCase):
                 self.assertTrue(target.is_file(), (page, url))
 
     def test_highlighted_examples(self):
-        for name in ("swift", "builder", "bundle", "profiles", "delivery", "handbook"):
+        for name in ("swift", "web", "bundle", "profiles", "delivery", "handbook"):
             page = Path("dist", name + ".html").read_text()
             self.assertIn('class="codehilite"', page, name)
             self.assertIn('<span class=', page, name)
