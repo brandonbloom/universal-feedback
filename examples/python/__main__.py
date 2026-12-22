@@ -1,27 +1,20 @@
 """Demonstrate embedded feedback in Little List without a receiver."""
 
 from pathlib import Path
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import mkdtemp
 
-from ufb.archive import compose, pack, review, unpack
+from ufb.report import Report, read
 
-with TemporaryDirectory() as directory:
-    # Record actions without copying task text.
-    activity = Path(directory) / "activity.txt"
-    activity.write_text("Add task\nToggle task\n", encoding="utf-8")
-    draft, evidence = compose(
-        "Can I drag a task to the top of the list?",
-        files=[activity],
-        subject="Reorder tasks",
-        app="Little List",
-        reporting_app="Little List",
-        reporting_app_version="0.1.0",
-    )
+draft = Report.new(
+    "Can I drag a task to the top of the list?",
+    subject="Reorder tasks", app="Little List", version="0.1.0",
+)
+# Record actions without copying task text.
+draft.attach("activity.txt", b"Add task\nToggle task\n")
 
 path = Path(mkdtemp(prefix="little-list-")) / "reorder-tasks.ufb"
-pack(path, draft, evidence)
-report, parts = unpack(path)
-print(report.subject, "—", report.message)
-print("Attachment:", report.artifacts[0].name)
-print("Privacy checks:", review(report, parts)["checks"])
+draft.save(path)
+report = read(path)
+print(report.fields["subject"], "—", report.message)
+print("Files:", list(report.files))
 print("Saved:", path)

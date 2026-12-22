@@ -16,9 +16,47 @@ Run the [Little List example](https://github.com/brandonbloom/universal-feedback
 python -m examples.python
 ```
 
-Little List creates a draft about reordering tasks and attaches a synthetic activity log. It records actions without task text. The example saves a bundle in a temporary directory, reopens it and prints the privacy checks and file path. Open the file in [Bundle Studio](web-app.html) to inspect it. Nothing is sent.
+Little List writes a report about reordering tasks and attaches a synthetic activity log. It records actions without task text. The example saves a bundle in a temporary directory, reads it back and prints its path. Nothing is sent. A bundle is an ordinary ZIP file, so any unzip tool opens it.
 
-## Save one sentence offline
+## Write a report
+
+`ufb.report` and `ufb.sink` follow the [sink](sink.html) and [tracker](tracker.html) specs.
+
+```python
+from ufb.report import Report, place, read
+
+report = Report.new("The board went blank.", subject="Blank board", app="Corkboard")
+path = report.attach("Screenshot 12.png", pixels)
+report.message += "\n\n" + place(path) + "\n\nReloading helps."
+report.save("blank-board.ufb")
+```
+
+`attach` keeps the file's own name and changes only what some systems can't store. Show the returned path to the reporter. `fields` takes any name. `add_data` adds a file that answers a named request, such as `system.json`.
+
+`read` takes a path or bytes, for a .ufb file or a single Markdown file. It checks everything and raises `InvalidReport` or `ReportTooLarge`. Treat what it returns as untrusted.
+
+## Send a report
+
+```python
+from ufb.sink import Client
+
+with Client() as client:
+    site = client.find("https://example.org/some/page")
+    # Show the message, the files, site["name"], site["send"]["url"] and site["audience"] first.
+    answer = client.send(site, report)
+```
+
+`find` reads the site's own description of where feedback goes. It sends no credentials, follows no redirects, and refuses a public site that points into the reporter's own network. A site without a sink may have an `email` instead.
+
+If the report is larger than the site accepts and the site takes files later, the message goes first and the files follow. Sending the same report again is safe and finishes an interrupted one. An answer other than success raises `Refused` with its `status`. On an `httpx.TransportError` the report may have arrived, so keep it and retry.
+
+A tracker's answer has a `report` address. Use it with `read`, `reply` and `remove`. `client.reports(site["tracker"]["reports"])` lists the reporter's own reports. To sign in, pass your own `httpx.Client`.
+
+<h2 id="older">The older format</h2>
+
+The rest of this page covers the [older bundle](bundle.html), which `python -m ufb` and the Python receiver still use.
+
+### Save one sentence in the older format
 
 ```python
 from ufb.archive import compose, pack, review, unpack
@@ -33,7 +71,7 @@ The optional [subject](bundle.html#subjects) is screened locally by `review`. Pa
 
 No receiver is involved. Keep the file private. A [bundle](bundle.html) contains the subject, message and evidence in an unencrypted stored ZIP. Pick a new path for each export. Calls to `pack` refuse to overwrite existing files.
 
-## Select and review evidence
+### Select and review evidence
 
 For a file-only report, pass `files=[path]` to `compose`. The following example makes a disposable synthetic log and keeps the selected bytes in memory after the file disappears.
 
@@ -55,7 +93,7 @@ The attachment check flags a credential. Local screening reports categories and 
 
 `verify(manifest, parts)` checks the declaration and exact inventory, byte lengths and SHA-256 digests. Both archive operations verify automatically. The reader reads `feedback.yaml`, rejects duplicate keys and unexpected entries, and never extracts display names as paths. Budget memory for the whole bundle, up to 16 files totaling 128 MiB plus processing overhead. A matching digest establishes consistency with the declaration. Anyone can create a matching pair.
 
-## Optional Send checks
+### Optional Send checks
 
 Only on explicit lookup, call `discover_send_checks(origin)` for the selected destination. This contacts the site without report data, cookies, credentials or a referrer. It accepts HTTPS and loopback HTTP, strips page details and rejects redirects. If you already have the [descriptor](discovery.html), use `parse_send_checks(descriptor_bytes)` instead. Both return a list of rule dictionaries. An unknown schema, invalid JSON or response over 32 KiB yields an empty list. On a lookup error (`httpx.HTTPError`, `httpx.InvalidURL` or `ValueError`), keep the draft and offer retry. Discard discovered rules when changing destinations.
 
@@ -80,7 +118,7 @@ Call `check_send` offline on edits and before Send. Each source accepts up to 16
 
 Both text fields must be nonblank single lines without ASCII controls or DEL. Findings expose `source` (local first, then destination), `id`, `if_missing` and `message`. Render messages as plain text and identify the site for destination findings. Let the reporter cancel to edit or continue. Keep privacy review, verification and consent in place. Delivery methods do not run these optional checks automatically.
 
-## Send
+### Send
 
 Choose a trusted receiver in the host application. Show the destination, editable subject, message, files and warnings together. Call the delivery function when the reporter chooses **Send**. The SDK has no consent UI. A user can keep the file offline indefinitely. Use synthetic data with the single-user demo.
 
@@ -99,7 +137,7 @@ def deliver(receiver, path):
 
 Text takes one POST, even with a write-only receiver. Discovery contacts the receiver without submitting content. Passing the result explicitly checks the draft version, evidence budget and upload support before submission and honors smaller chunk limits. Without discovery the client uses the draft defaults. If a required feature is missing, keep the bundle or let the reporter choose a different receiver.
 
-## Recover after interruption
+### Recover after interruption
 
 To show a receipt immediately, split delivery into two steps. Save the complete reviewed bundle first. The declaration itself includes the subject, message, context, filenames and digests.
 
@@ -118,7 +156,7 @@ If the POST response was lost, retry `send` with the exact saved pair. If accept
 
 Transport failures raise `httpx.RequestError`. For `httpx.HTTPStatusError`, inspect `exc.response.status_code`. A 409 during upload calls for fresh offsets via `resume`. A 409 on submission means conflicting content. Stop on 410 (excised), 422 (invalid input or digest), or a local validation failure such as `ValueError`. Check the source and [protocol](delivery.html) before retrying. The SDK schedules no background work.
 
-## Optional receiver operations
+### Optional receiver operations
 
 Use the feature names in `client.capabilities().features`. Reports and follow-ups can contain sensitive, untrusted text. The demo shares one history across callers.
 

@@ -7,7 +7,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
 - The [Go SDK](go.html), [CLI](cli.html) and [MCP server](mcp.html) write and send the new [report format](sink.html): one Markdown file, alone or in a ZIP with its files. They no longer read the older bundle. Studio, the apps and the other SDKs move next.
-- The [web SDK](web.html#new-format) can write, read and send the new format with its `report` and `sink` modules.
+- The [web](web.html#new-format) and [Python](python.html) SDKs can write, read and send the new format with their `report` and `sink` modules.
 - `ufb sink -tracker` runs a [receiver](receiver.html) on your own computer where you can follow, answer and remove reports.
 - The [browser extension](extension.html) uses the redesigned composer. Write between pictures, answer what the site asks for, and choose **Change** to send to another site. The tab screenshot is now a suggestion that stays out until you add it.
 - Choose **Cover details…** in a picture’s menu to black out private parts, in the web composer and the extension. If delivery fails, choose **Edit** to change the report before trying again.

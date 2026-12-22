@@ -103,7 +103,7 @@ def affected(path):
         return {"live"}
     if path.startswith("ufb/"):
         return {"python", "docs"} if p.name in {"model.py", "server.py", "routes.py"} else {"python"}
-    if path in {"tests/test_python_sdk.py", "tests/test_protocol.py"}:
+    if path in {"tests/test_python_report.py", "tests/test_python_sdk.py", "tests/test_protocol.py"}:
         return {"python"}
     if path.startswith(("docs/", "site/", "examples/")) or path in {
         "site_sections.py", "handbook.py", "api_reference.py", "references.py",
