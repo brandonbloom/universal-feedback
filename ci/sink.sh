@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run the draft spec's Hurl suite against a disposable Go sink.
+# The Hurl download needs libxml2.so.2. Where that is missing, set HURL.
 set -euo pipefail
 work=$(mktemp -d)
 trap 'kill "${sink:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
