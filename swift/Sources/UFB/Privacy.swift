@@ -24,7 +24,7 @@ extension Manifest {
             fields += [artifact.name, artifact.mediaType, artifact.profile, artifact.source].compactMap { $0 }
         }
         var checks = [PrivacyCheck(location: "manifest", index: nil, status: "screened",
-                                   flags: findings(fields.joined(separator: "\n")))]
+                                   flags: privateDetails(fields.joined(separator: "\n")))]
         for (i, artifact) in artifacts.enumerated() {
             var status = "pending"
             var flags: [String] = []
@@ -35,24 +35,11 @@ extension Manifest {
                 if type.hasPrefix("text/") || type == "application/json" || type.hasSuffix("+json"),
                    bytes.count <= 1 << 20, !bytes.contains(0), let text = String(data: bytes, encoding: .utf8) {
                     status = "screened"
-                    flags = findings(text)
+                    flags = privateDetails(text)
                 }
             }
             checks.append(PrivacyCheck(location: "attachment", index: i + 1, status: status, flags: flags))
         }
         return checks
-    }
-}
-
-private func findings(_ text: String) -> [String] {
-    let rules = [
-        ("authorization", #"(?i)\b(bearer|basic)\s+[\w.+/=-]{6,}"#),
-        ("credential", #"(?i)\b(password|token|secret|api[_-]?key)\b["'\s]*[:=]\s*[^\s,}]+"#),
-        ("email", #"[\w.+-]@[\w.-]+\.[a-zA-Z]{2,}"#),
-        ("known-token", #"(gh[pousr]_|github_pat_|sk-)[a-zA-Z0-9_-]{10,}"#),
-        ("private-key", #"-----BEGIN [A-Z ]*PRIVATE KEY-----"#),
-    ]
-    return rules.compactMap { name, pattern in
-        text.range(of: pattern, options: .regularExpression) == nil ? nil : name
     }
 }

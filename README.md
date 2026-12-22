@@ -29,7 +29,7 @@ make serve
 
 Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save a copy or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
 
-`ufb serve` keeps each report as a folder in `feedback`. The project is moving to a [simpler format](spec/README.md). The web, Go and Python SDKs, Studio, the browser extension, the CLI and the MCP server use it. The Swift and Android SDKs and the native apps still use the older one with `feedback.yaml`, which `ufb serve` also takes and keeps in inbox.db.
+`ufb serve` keeps each report as a folder in `feedback`. The project is moving to a [simpler format](spec/README.md). The web, Go, Python and Swift SDKs, Studio, the browser extension, the CLI and the MCP server use it. The Android SDK and the native apps still use the older one with `feedback.yaml`, which `ufb serve` also takes and keeps in inbox.db.
 
 ## SDK documentation
 
@@ -51,7 +51,7 @@ The static site is built from an explicit set of public sources. Only distribute
 
 The wire types in ufb/model.py and the routes in ufb/server.py are the editable source. Run make contracts to export OpenAPI and JSON Schema and generate the route constants used by Swift and Python. Client types and transport logic are handwritten. Review the generated diff. The SDKs do not embed a full JSON Schema validator. The receiver validates submissions.
 
-The archive and privacy modules do not depend on HTTP. The Python Store protocol and create factory separate persistence from the web binding. The browser composer loads separately from the sender. The Swift Receiver and Transport interfaces allow custom UI and network adapters. SDK package publication is intentionally disabled.
+The archive and privacy modules do not depend on HTTP. The Python Store protocol and create factory separate persistence from the web binding. The browser composer loads separately from the sender. A Swift Connection allows custom networking. SDK package publication is intentionally disabled.
 
 ## Verification
 
