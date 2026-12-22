@@ -59,7 +59,7 @@ def read_markdown(data):
     fields = without_empty(fields)
     # Other details that don't match are shown as text, not refused.
     for error in FIELDS.iter_errors(fields):
-        if error.absolute_path and error.absolute_path[0] in ("ufb", "id", "files"):
+        if error.absolute_path and error.absolute_path[0] in ("id", "files"):
             raise error
     return fields, "".join(lines[end + 1:])
 

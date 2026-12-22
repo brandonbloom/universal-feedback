@@ -4,7 +4,7 @@
   "description": "Front matter of feedback.md, after reading every value as text and dropping empty ones.",
   "type": "object",
   "properties": {
-    "ufb": {"const": "1", "description": "Format version. Missing means 1."},
+    "ufb": {"type": "string", "pattern": "^\\d{4}\\.\\d{2}\\.\\d{2}$", "description": "The edition of the spec the sender followed. For information only."},
     "id": {"$ref": "#/$defs/uuid", "description": "Random ID for this report. Needed for safe retries."},
     "time": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?([Zz]|[+-]\\d{2}:\\d{2})$", "description": "When it happened, with an offset."},
     "subject": {"$ref": "#/$defs/line", "description": "One line."},

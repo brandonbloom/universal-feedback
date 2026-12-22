@@ -1,8 +1,15 @@
-# UFB sink spec, version 1 (draft)
+# UFB sink spec, 2026.12.22 (draft)
 
 A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has its own spec. Sending is the same for both.
 
 MUST, SHOULD and MAY have their [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) meanings.
+
+**Compatibility.** Each edition of this spec is named by its date. Until the spec is declared stable, any edition may break an earlier one. After that, none ever will:
+
+- New editions only add. They never remove a field, change its meaning, make it required, or refuse something that used to be valid.
+- A reader MUST NOT refuse a report or a site description because of its edition, including one newer than the reader.
+- A new feature that needs the receiver's cooperation is announced in the site description, as `later` is. A sender uses it only when it sees the announcement.
+- Anything that can't be done by adding gets a new name, and the old one keeps working.
 
 ## 1. The bundle
 
@@ -36,7 +43,7 @@ Details go in front matter, between a first line of exactly `---` and the next l
 
 ```markdown
 ---
-ufb: 1
+ufb: 2026.12.22
 id: 192e61c0-5fc0-482a-a038-e660781455f2
 time: 2026-12-21T19:04:00-08:00
 subject: Captions freeze
@@ -54,7 +61,7 @@ Every field is optional.
 
 | Field | Meaning |
 | --- | --- |
-| `ufb` | Format version. Missing means `1`. |
+| `ufb` | The edition of this spec the sender followed. For information only. |
 | `id` | A random lowercase UUID for this report. Needed for safe retries. |
 | `time` | When it happened, in [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) form with an offset. |
 | `subject` | One line. |
@@ -69,9 +76,7 @@ A report MUST have a message with some visible text, or at least one file in `at
 
 Front matter is YAML, read with the [failsafe schema](https://yaml.org/spec/1.2.2/#101-failsafe-schema): every value is text, so `2.4` and `no` stay as written. A field with an empty value is treated as missing. Tags, anchors, aliases and repeated keys are invalid. Software writing front matter SHOULD put values in double quotes.
 
-A reader MUST accept fields it doesn't know, keep them, and show them to whoever reads the report. It MUST do the same with a value it can't use, such as `time: yesterday`, and never lose a report over it. Only a bad `ufb`, `id` or `files` makes a report invalid. Senders MUST write values that match the [field schema](feedback.schema.json).
-
-A reader MUST reject a `ufb` version it doesn't support. The version changes only when an older reader would misread a report.
+A reader MUST accept fields it doesn't know, keep them, and show them to whoever reads the report. It MUST do the same with a value it can't use, such as `time: yesterday`, and never lose a report over it. Only a bad `id` or `files` makes a report invalid. Senders MUST write values that match the [field schema](feedback.schema.json).
 
 ### 1.2 File names
 
@@ -202,7 +207,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 
 ```json
 {
-  "ufb": 1,
+  "ufb": "2026.12.22",
   "name": "Example Labs",
   "audience": "private",
   "privacy": "https://example.org/privacy",
@@ -217,7 +222,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 
 | Field | Meaning |
 | --- | --- |
-| `ufb` | Format version. Required. |
+| `ufb` | The edition of this spec the site followed. For information only. |
 | `name` | Who receives the feedback, for display. |
 | `audience` | `public` if anyone may read reports, `private` if only a limited group can. |
 | `privacy` | Link to the privacy policy. |
