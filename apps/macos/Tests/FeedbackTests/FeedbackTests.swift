@@ -75,19 +75,6 @@ final class FeedbackTests: XCTestCase {
         XCTAssertThrowsError(try model.draft.review())
     }
 
-    @MainActor
-    func testAttachmentNoticeTracksSelection() throws {
-        let model = Composer()
-        XCTAssertNil(model.attachmentNotice)
-        let file = try sample(Data([1]))
-        try model.draft.add([file])
-        XCTAssertEqual(model.attachmentNotice, "1 file · Filenames and full contents are included unchanged.")
-        try model.draft.add([file])
-        XCTAssertEqual(model.attachmentNotice, "2 files · Filenames and full contents are included unchanged.")
-        for file in model.draft.files { model.draft.remove(file.id) }
-        XCTAssertNil(model.attachmentNotice)
-    }
-
     func testFileOnlySnapshot() throws {
         let original = Data("synthetic".utf8)
         let url = try sample(original)

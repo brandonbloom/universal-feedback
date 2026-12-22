@@ -24,12 +24,21 @@ final class CaptureDirectory {
 
 struct RecordingPreview: View {
     let file: Evidence
+    @Environment(\.dismiss) private var dismiss
     @State private var directory: CaptureDirectory?
     @State private var player: AVPlayer?
     @State private var failed = false
 
     var body: some View {
-        Button("Preview Recording") {
+        VStack(alignment: .trailing) {
+            Group {
+                if failed { Text("Could not open the recording.") }
+                else { VideoPlayer(player: player) }
+            }.frame(width: 560, height: 340)
+            Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+        .padding()
+        .onAppear {
             do {
                 let storage = try CaptureDirectory()
                 let url = storage.url.appendingPathComponent("preview.mp4")
@@ -38,18 +47,10 @@ struct RecordingPreview: View {
                 player = AVPlayer(url: url)
             } catch { failed = true }
         }
-        .alert("Could not open the recording.", isPresented: $failed) {}
-        .sheet(isPresented: Binding(get: { player != nil }, set: { if !$0 { close() } })) {
-            VStack(alignment: .trailing) {
-                VideoPlayer(player: player).frame(width: 560, height: 340)
-                Button("Done") { close() }.keyboardShortcut(.cancelAction)
-            }.padding()
+        .onDisappear {
+            player?.pause()
+            player = nil
+            directory = nil
         }
-    }
-
-    private func close() {
-        player?.pause()
-        player = nil
-        directory = nil
     }
 }

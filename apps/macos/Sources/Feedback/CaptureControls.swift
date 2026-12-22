@@ -117,6 +117,7 @@ final class CaptureSession {
                 try Task.checkCancellation()
                 guard model.report == nil else { return }
                 try model.draft.addCaptured(files)
+                model.place(files)
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 model.status = (error as? Problem)?.localizedDescription ??

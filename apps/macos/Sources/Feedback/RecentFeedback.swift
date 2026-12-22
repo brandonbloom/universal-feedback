@@ -20,7 +20,8 @@ struct SentFeedback: Codable, Identifiable {
     }
 
     var title: String {
-        let text = (subject ?? (message.isEmpty ? files.first ?? "Files only" : message))
+        let words = MessageDocument.words(message)
+        let text = (subject ?? (words.isEmpty ? files.first ?? "Files only" : words))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
     }
@@ -384,7 +385,7 @@ struct SentFeedbackView: View {
                 if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
                 ReportReference(id: entry.id)
-                Text(verbatim: entry.message.isEmpty ? "Files only" : entry.message)
+                Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
                 if let endpoint = entry.endpoint(approval: approval) {
                     ReportInspection(entry: entry, endpoint: endpoint).id(endpoint)
                 } else if !entry.files.isEmpty {

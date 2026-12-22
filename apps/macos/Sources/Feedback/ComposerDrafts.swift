@@ -175,6 +175,7 @@ extension Composer {
             try Task.checkCancellation()
             var fresh = Draft()
             try fresh.addCaptured(images)
+            if images.count == 1 { fresh.place(images[0], at: nil) }
             guard await flushDraft() else {
                 draftError = "Couldn’t save your existing draft. It remains open. Check local storage and try again."
                 return !Task.isCancelled

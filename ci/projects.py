@@ -63,6 +63,8 @@ def affected(path):
         "apps/macos/Sources/Feedback/FeedbackBrand.swift",
         "apps/macos/Sources/Feedback/FeedbackTitle.swift",
         "apps/macos/Sources/Feedback/MediaCommentEditor.swift",
+        "apps/macos/Sources/Feedback/MessageDocument.swift",
+        "apps/macos/Sources/Feedback/MessageViews.swift",
         "apps/macos/Sources/Feedback/MissingAttachment.swift",
         "apps/macos/Sources/Feedback/ComposeFeedbackIntent.swift",
         "apps/macos/Sources/Feedback/ReportReference.swift",

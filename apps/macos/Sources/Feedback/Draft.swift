@@ -80,7 +80,7 @@ struct ReportingApp: Codable, Sendable, Equatable {
     }()
 }
 
-struct Draft: Sendable {
+struct Draft: MessageDraft, Sendable {
     // An unchanged submission keeps its original producer across upgrades,
     // including the absence of these fields in older drafts.
     private(set) var id = UUID() { didSet { producer = .current } }
@@ -90,7 +90,7 @@ struct Draft: Sendable {
     var title: FeedbackTitle? { didSet { id = UUID() } }
     var message = "" {
         didSet {
-            if message != oldValue && title?.generated == true { title = nil }
+            if title?.generated == true, MessageDocument.words(message) != MessageDocument.words(oldValue) { title = nil }
             id = UUID()
         }
     }
@@ -139,7 +139,10 @@ struct Draft: Sendable {
         files += additions
     }
 
-    mutating func remove(_ id: UUID) { files.removeAll { $0.id == id } }
+    mutating func remove(_ id: UUID) {
+        unplace(id)
+        files.removeAll { $0.id == id }
+    }
 
     func review() throws -> Report {
         guard message.unicodeScalars.count <= 16384, (app?.unicodeScalars.count ?? 0) <= 128 else {
@@ -210,7 +213,6 @@ final class LocalTransport: NSObject, Transport, URLSessionTaskDelegate {
 
 extension Evidence: CommentFile {
     var info: Artifact { artifact }
-    var isMedia: Bool { info.mediaType.hasPrefix("image/") || info.mediaType.hasPrefix("video/") }
 
     init(info: Artifact, bytes: Data) {
         self.artifact = info
@@ -225,6 +227,8 @@ extension Draft {
     }
 
     mutating func removeWithComments(_ file: Evidence) throws {
-        files = try files.removing(file, limit: 128 << 20)
+        let kept = try files.removing(file, limit: 128 << 20)
+        unplace(file.id)
+        files = kept
     }
 }

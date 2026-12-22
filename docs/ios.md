@@ -4,15 +4,18 @@
 
 ## Start a draft
 
-1. Tap **New feedback**. Write a message, use **Add** to choose a photo or file, or tap **Paste** to add an image.
-2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, clear it to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
-3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and tap **Remove** to exclude a file.
+1. Tap **New feedback**. Write a message, use **Add** to choose photos or files, or tap **Paste** to add an image. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
+2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, tap **×** to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
+3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
+4. Tap **To** to choose or check the destination.
+
+Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
 Choose **Annotate…** from a media item’s menu to comment on an image, video or audio file. Pick a point on an image or enter a time in seconds for a recording. Add an end time for a range. You can edit or remove comments before sending. Removing the file removes its comments.
 
 Check filenames, contents and embedded metadata such as photo locations. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
 
-<img class="screen" src="screens/ios-draft.png" alt="iPhone draft with a message, photo and file choices, a custom destination and Send in the toolbar">
+<img class="screen" src="screens/ios-draft.png" alt="iPhone draft with a picture between two paragraphs, a custom destination and Send in the toolbar">
 
 ## Share from another app
 
@@ -36,11 +39,11 @@ Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits an
 
 **Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Saving a draft or exporting a bundle works offline.
 
-For the private household test, tap **Use Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
+For the private household test, tap **To**, choose **Use Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
 
 The household tracker stores your feedback and a stable account identifier in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
-For a custom destination, enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Check the displayed address. A custom address stays with this report. The app never switches destinations or follows redirects during delivery. Tap **Send** at the top right and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
+For a custom destination, tap **To** and enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Check the displayed address. A custom address stays with this report. The app never switches destinations or follows redirects during delivery. Tap **Send** at the top right and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
 
 After **Feedback sent** appears, tap **Details** to keep the receipt open or **Done** to return to the list. The confirmation closes after three seconds while the app is active. With VoiceOver on, it waits for your choice. Reopen a sent report from **Feedback** at any time.
 
@@ -62,6 +65,6 @@ Tap **Open tracker to view and reply** in the report. The browser has its own si
 
 Open a **Sent** row to see the receipt, destination, message and attachments. Tap an image to open it full screen. Pinch to zoom or use the zoom buttons, drag to pan and tap **Fit** to reset. Tap **Done** to return to the report.
 
-Tap **Save file…** under any attachment to save its original bytes to Files. Image viewing and file export also work in drafts and interrupted reports. Both use the local copy and work offline. A saved file includes its original metadata and may sync through your chosen Files provider.
+Choose **Save file…** from any attachment’s menu to save its original bytes to Files. Image viewing and file export also work in drafts and interrupted reports. Both use the local copy and work offline. A saved file includes its original metadata and may sync through your chosen Files provider.
 
 The app keeps local copies, including attachments, in protected storage excluded from backup. Swipe a report and tap **Delete** to remove the local copy and its retry information. Copies at the receiver and bundles you exported to Files remain intact.

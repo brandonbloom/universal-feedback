@@ -68,6 +68,7 @@ struct Entry: Identifiable {
                     for file in shared.files {
                         try report.attach(inbox.bytes(file, in: id), name: file.name, type: file.type)
                     }
+                    if report.files.count == 1 { report.place(report.files[0], at: nil) }
                     try save(report)
                 }
                 newest = id

@@ -36,7 +36,8 @@ struct LocalSendChecks: Equatable {
     let endpoint: URL
     let missing: MissingAttachment?
     let screenshotID: UUID?
-    var pendingScreenshot: Bool { screenshotID != nil }
+    // Set when the message mentions a screenshot and the suggested one is still undecided.
+    var offersScreenshot: Bool { screenshotID != nil }
     let message: String
 
     init?(report: Report, endpoint: URL, name: String, draftID: UUID, screenshotID: UUID?,
@@ -46,8 +47,9 @@ struct LocalSendChecks: Equatable {
                                      mediaTypes: manifest.artifacts.map(\.mediaType))
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
-        if screenshotID != nil {
-            warnings.append("The suggested screenshot of your display will be attached and saved for retries. Check for private details. To leave it out, cancel and choose Exclude.")
+        let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
+        if offered != nil {
+            warnings.append("You can add the suggested screenshot and check it for private details, or send without it.")
         }
         if checkEvidence {
             let parts = Dictionary(uniqueKeysWithValues: report.files.map { ($0.id, $0.bytes) })
@@ -67,7 +69,7 @@ struct LocalSendChecks: Equatable {
         id = draftID
         self.endpoint = endpoint
         missing = attachments?.missing
-        self.screenshotID = screenshotID
+        self.screenshotID = offered
         message = (["Send to \(name) at \(endpoint.absoluteString)?"] + warnings).joined(separator: "\n\n")
     }
 }

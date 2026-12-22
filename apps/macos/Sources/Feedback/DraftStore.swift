@@ -47,7 +47,7 @@ struct DraftStore: Sendable {
         let files: [Part]
 
         func entry(_ id: UUID) -> DraftEntry {
-            let text = title?.value ?? message.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = title?.value ?? MessageDocument.words(message).trimmingCharacters(in: .whitespacesAndNewlines)
             let label = text.isEmpty ? files.first?.artifact.name ?? "No subject" : text
             return DraftEntry(id: id, title: String(label.prefix(100)).split(whereSeparator: \.isWhitespace)
                 .joined(separator: " "), modified: modified, retry: retry, fileCount: files.count,

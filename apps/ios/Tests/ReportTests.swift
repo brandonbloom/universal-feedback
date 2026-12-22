@@ -337,6 +337,23 @@ final class ShortcutTests: XCTestCase {
 }
 
 final class MediaAttachmentTests: XCTestCase {
+    func testPictureKeepsItsPlaceThroughSavingAndRemoval() throws {
+        var report = Report(message: "First. Then.")
+        try report.attach(sampleScreenshot(), name: "screenshot.png", type: "image/png")
+        try report.attach(Data([1]), name: "notes.txt", type: "text/plain")
+        let picture = report.files[0]
+        XCTAssertEqual(report.place(picture, at: MessagePosition(offset: 6)), MessagePosition(after: picture.id))
+        XCTAssertNil(report.place(report.files[1], at: nil), "Other files stay in the list")
+        let copy = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
+        XCTAssertEqual(copy.document, report.document)
+        XCTAssertEqual(try copy.declaration().message,
+                       "First.\n\n![screenshot.png](artifacts/\(picture.id.uuidString.lowercased()))\n\nThen.")
+        XCTAssertEqual(copy.title, "First.\n\nThen.")
+        try report.remove(picture)
+        XCTAssertEqual(report.message, "First.\n\nThen.")
+        XCTAssertEqual(report.files.map(\.info.name), ["notes.txt"])
+    }
+
     func testAnnotationRoundTripAndRemoval() throws {
         var report = Report()
         try report.attach(Data([1]), name: "clip.mp4", type: "video/mp4")

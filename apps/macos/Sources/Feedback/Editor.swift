@@ -1,5 +1,4 @@
 import SwiftUI
-import ImageIO
 import UFB
 
 @MainActor
@@ -20,11 +19,19 @@ final class Composer: ObservableObject {
         set { draft.app = newValue ? suggestion : nil }
     }
 
-    var attachmentNotice: String? {
-        let count = draft.files.count
-        guard count > 0 else { return nil }
-        let quantity = count == 1 ? "1 file" : "\(count) files"
-        return "\(quantity) · Filenames and full contents are included unchanged."
+    let cursor = MessageCursor()
+
+    // One picture continues the story where the person is writing. Several at once make a gallery.
+    func place(_ files: [Evidence]) {
+        guard files.count == 1 else { return }
+        cursor.focus = draft.place(files[0], at: cursor.position)
+    }
+
+    func remove(_ file: Evidence) {
+        do {
+            try draft.removeWithComments(file)
+            if file.id == capture.suggestion?.id { capture.dismissSuggestion() }
+        } catch { status = error.localizedDescription }
     }
 
     @Published var report: Report?
@@ -59,7 +66,7 @@ final class Composer: ObservableObject {
         let id = localID
         let message = draft.message
         guard (!busy || whileBusy), draft.title == nil, report == nil,
-              let title = await titles.suggestion(for: message),
+              let title = await titles.suggestion(for: MessageDocument.words(message)),
               !Task.isCancelled, (!busy || whileBusy), id == localID, draft.title == nil, report == nil, draft.message == message else { return }
         draft.title = title
     }
@@ -75,6 +82,8 @@ final class Composer: ObservableObject {
         capture.reset()
         titles.clear()
         draft = Draft()
+        cursor.position = nil
+        cursor.focus = MessagePosition()
         if let presetPort { port = presetPort }
         suggestion = nil
         edit()
@@ -124,6 +133,7 @@ final class Composer: ObservableObject {
             do {
                 let additions = try await Task.detached { try files.map(Evidence.init) }.value
                 draft.append(additions)
+                place(additions)
                 status = ""
             } catch let error as Problem { status = error.localizedDescription }
             catch { status = "Could not read the selection. No files added." }
@@ -131,22 +141,14 @@ final class Composer: ObservableObject {
         return true
     }
 
-    func exportDraft(confirming screenshotID: UUID?) throws -> Draft {
-        guard screenshotID == capture.automatic?.id else {
-            throw Problem("Screenshot changed. Check the draft and try again.")
-        }
-        var copy = draft
-        if let image = capture.automatic { try copy.addCaptured([image]) }
-        return copy
-    }
-
-    func exportBundle(confirming screenshotID: UUID? = nil) async {
+    // Undecided suggestions stay out of exports and deliveries.
+    func exportBundle() async {
         guard !busy, !capture.active, !capture.preparing else { return }
         if let report { save(report); return }
         busy = true
         await suggestTitle(whileBusy: true)
         busy = false
-        do { save(try exportDraft(confirming: screenshotID).review()) } catch { status = error.localizedDescription }
+        do { save(try draft.review()) } catch { status = error.localizedDescription }
     }
 
     func save(_ report: Report) {
@@ -173,8 +175,7 @@ final class Composer: ObservableObject {
             do {
                 let draftID = draft.id
                 let screenshotID = capture.automatic?.id
-                let candidate = try exportDraft(confirming: screenshotID)
-                let snapshot = try candidate.review()
+                let snapshot = try draft.review()
                 let custom = url.port.map(String.init) != presetPort
                 let changed = draft.originalPort.map { $0 != port } ?? false
                 let name = receiverName
@@ -196,7 +197,6 @@ final class Composer: ObservableObject {
                     status = "The report or destination changed. Check it and send again."
                     return
                 }
-                if screenshotID != nil { draft = candidate }
                 capture.dismissSuggestion()
                 report = snapshot
                 status = ""
@@ -257,158 +257,31 @@ struct Editor: View {
     @ObservedObject var model: Composer
     let dismiss: () -> Void
     @State private var inspection: Evidence?
-    @State private var exportScreenshot: UUID?
-
-    @State private var showingSubject = false
-    @State private var mediaOpen = true
-    @State private var filesOpen = true
-    @State private var appOpen = true
+    @State private var recording: Evidence?
     @State private var annotating: Evidence?
-    @State private var resolving = false
-    @State private var includeScreenshot = false
-    @State private var includeApp = false
+    @State private var showingSubject = false
+    @State private var hidingSubject = false
+    @State private var appOpen = false
+    @FocusState private var editingSubject: Bool
 
     private var suggestedApp: String? { model.includesAppDetails ? nil : model.suggestion }
-    private var pending: Bool { suggestedApp != nil || model.capture.automatic != nil }
+    private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Image(nsImage: .feedbackMark).accessibilityHidden(true)
-                Text(model.report == nil ? "Compose feedback" : "Delivery details")
-                    .font(.title2.bold()).foregroundStyle(colors.feedbackForeground)
-                Spacer()
-                Button { Task { await model.newDraft() } } label: {
-                    Label("New Draft", systemImage: "square.and.pencil")
-                }
-                .keyboardShortcut("n")
-                .disabled(model.capture.active)
-            }
-            DestinationControl(model: model)
-            if let report = model.report {
-                if let title = report.manifest.subject { Text(verbatim: title).font(.title3.bold()) }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(verbatim: report.manifest.message ?? "No message")
-                        Divider()
-                        LabeledContent("App", value: report.manifest.app ?? "Excluded")
-                        ReportReference(id: report.manifest.id)
-                        attachments
-                    }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                }
-                .padding(16)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
-                if let receipt = model.receipt {
-                    Text("Report received · \(receipt.received)").textSelection(.enabled)
-                }
-                Button("Edit") { model.edit() }
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        messageCard
-                        if !model.draft.files.isEmpty { attachments }
-                        contextSection
-                    }.padding(2)
-                }
-                if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
-            }
+        VStack(spacing: 0) {
+            header.padding(.horizontal, 18).padding(.vertical, 10)
             Divider()
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    if model.approvesMessage {
-                        Text("Codex can act on your message. Attachments are context only.")
-                            .font(.callout).fixedSize(horizontal: false, vertical: true)
-                    } else if let endpoint = model.receiver, model.port != model.presetPort {
-                        Text(verbatim: endpoint.absoluteString).monospaced().textSelection(.enabled)
-                    } else if model.receiver == nil {
-                        Text("Choose a destination to send, or save offline.")
-                    }
-                    if let producer = model.draft.producer {
-                        Text("Reporting app · \(producer.name) \(producer.version)").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 0)
-                HStack(spacing: 0) {
-                    Button {
-                        if model.report == nil && pending {
-                            includeScreenshot = false
-                            includeApp = false
-                            resolving = true
-                        } else { send() }
-                    } label: {
-                        Label(model.destination == nil ? "Send" : "Retry",
-                              systemImage: model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
-                            .fontWeight(.semibold)
-                            .padding(.horizontal, 14)
-                    }
-                    .buttonStyle(SendSegmentStyle())
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(model.sent || model.draft.title?.valid == false ||
-                              model.receiver == nil || model.capture.preparing)
-                    Rectangle().fill(colors.feedbackBackground.opacity(0.45)).frame(width: 1, height: 18)
-                    Menu {
-                        Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
-                            .keyboardShortcut("s")
-                            .disabled(!model.hasDraft || model.sent)
-                        Button("Save Bundle…") {
-                            if let image = model.capture.automatic { exportScreenshot = image.id }
-                            else { Task { await model.exportBundle() } }
-                        }
-                        .disabled(model.capture.preparing || model.draft.title?.valid == false ||
-                                  (!model.hasDraft && model.capture.automatic == nil))
-                    } label: {
-                        Label("Save options", systemImage: "chevron.down")
-                            .labelStyle(.iconOnly)
-                            .font(.system(size: 11, weight: .bold))
-                            .frame(width: 32, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(SendSegmentStyle())
-                    .menuIndicator(.hidden)
-                    .help("Save options")
-                }
-                .foregroundStyle(colors.feedbackBackground)
-                .background(colors.feedbackForeground)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .opacity(model.busy || model.capture.active ? 0.55 : 1)
-                .fixedSize()
-                .disabled(model.capture.active)
-                .alert("Send checks", isPresented: Binding(
-                    get: { model.sendChecks != nil },
-                    set: { if !$0 { model.sendChecks = nil } }
-                ), presenting: model.sendChecks) { checks in
-                    Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
-                    Button(checks.pendingScreenshot ? "Send with Screenshot" : "Send Anyway") { Task { await model.sendDraft(confirmed: checks, dismiss: dismiss) } }
-                } message: { checks in Text(checks.message) }
-            }
-            if let error = model.draftError {
-                Text(error).foregroundStyle(.red)
-            }
-            if !model.status.isEmpty {
-                HStack {
-                    if model.busy { ProgressView().controlSize(.small) }
-                    Text(model.status)
-                }
-            }
+            if let report = model.report { delivery(report) } else { draft }
+            Divider()
+            footer.padding(.horizontal, 18).padding(.vertical, 11)
         }
-        .padding(20).frame(minWidth: 480, minHeight: 480)
-        .background(colors.feedbackBackground)
+        .frame(minWidth: 480, minHeight: 480)
+        .background(Color(nsColor: .textBackgroundColor))
         .disabled(model.busy)
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             await model.suggestTitle()
         }
-        .alert("Save bundle with screenshot?", isPresented: Binding(
-            get: { exportScreenshot != nil }, set: { if !$0 { exportScreenshot = nil } }
-        ), presenting: exportScreenshot) { id in
-            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
-            Button("Save with Screenshot…") { Task { await model.exportBundle(confirming: id) } }
-        } message: { _ in
-            Text("The bundle will include the suggested screenshot of your display. To leave it out, cancel and dismiss the suggestion.")
-        }
-        .sheet(isPresented: $resolving) { sendChoices }
         .sheet(item: $annotating) { file in
             MediaCommentEditor(target: file, files: model.draft.files) { notes in
                 guard model.report == nil, !model.busy, model.draft.files.contains(where: { $0.id == file.id }) else {
@@ -420,207 +293,239 @@ struct Editor: View {
         .sheet(item: $inspection) { file in
             AttachmentInspection(artifact: file.artifact) { file.bytes }
         }
+        .sheet(item: $recording) { RecordingPreview(file: $0) }
         .id(model.localID)
     }
 
-    private var messageCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if showingSubject || model.draft.title != nil {
-                FeedbackTitleField(title: $model.draft.title)
-                    .textFieldStyle(.plain).font(.title3.weight(.semibold))
-                Divider()
+    private var header: some View {
+        HStack(spacing: 12) {
+            DestinationControl(model: model)
+            if model.report == nil && !hasSubject {
+                Button("Subject", systemImage: "plus") {
+                    showingSubject = true
+                    hidingSubject = false
+                    editingSubject = true
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
             }
-            MessageEditor(model: model)
-                .accessibilityLabel("Feedback message")
-                .frame(height: 110)
-                .overlay(alignment: .topLeading) {
-                    if model.draft.message.isEmpty {
-                        Text("What happened?").foregroundStyle(.secondary).allowsHitTesting(false)
+            Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                .keyboardShortcut("n")
+                .help("New Draft")
+                .disabled(model.capture.active)
+        }
+    }
+
+    private var draft: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if hasSubject {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading) {
+                            FeedbackTitleField(title: $model.draft.title)
+                                .textFieldStyle(.plain).font(.title3.weight(.semibold))
+                                .focused($editingSubject)
+                        }
+                        RemoveButton(name: "subject") {
+                            // An explicitly cleared subject never gets another suggestion.
+                            model.draft.title = FeedbackTitle(text: "")
+                            hidingSubject = true
+                        }
                     }
+                    Divider()
                 }
-            HStack {
-                Menu("Add", systemImage: "plus") {
-                    Button("Choose Files…", systemImage: "paperclip") { model.choose() }
-                    CaptureMenu(model: model)
-                }.fixedSize()
-                if !showingSubject && model.draft.title == nil {
-                    Button("Subject", systemImage: "plus") { showingSubject = true }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                }
-                Spacer()
+                let comments = model.draft.files.commentCounts
+                MessageBlocks(draft: $model.draft, comments: comments, open: { opener($0) }) { after, _ in
+                    MessageEditor(model: model, after: after, minimumHeight: model.draft.document.blocks.isEmpty ? 110 : 0)
+                } actions: { actions($0) }
+                .font(.title3)
+                AttachmentShelves(files: model.draft.files, placed: model.draft.document, comments: comments,
+                                  open: { opener($0) }, remove: { model.remove($0) },
+                                  actions: { actions($0) }, detail: { _ in EmptyView() })
                 if !model.draft.files.isEmpty {
-                    Label("\(model.draft.files.count)", systemImage: "doc.on.doc")
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel("Attachments: \(model.draft.files.count)")
+                    Text("Filenames and full contents are included unchanged.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-            }.disabled(model.capture.active)
+                if let app = model.draft.app {
+                    Divider()
+                    Shelf(title: "App details", count: 1, open: $appOpen) {
+                        Text(verbatim: app).font(.callout).textSelection(.enabled)
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        RemoveButton(name: "app details") { model.includesAppDetails = false }
+                    }
+                }
+                suggestions
+            }
+            .disabled(model.capture.active)
+            .padding(18)
         }
-        .padding(14)
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
     }
 
-    private func send() { Task { await model.sendDraft(dismiss: dismiss) } }
-
-    private var sendChoices: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Send checks").font(.title2.bold())
-                Spacer()
-                Button("Add all") { includeScreenshot = true; includeApp = true }
-            }
-            Text("Add any suggestions before sending?")
-            if let file = model.capture.automatic, let image = NSImage(data: file.bytes) {
-                HStack {
-                    Toggle("Screenshot", isOn: $includeScreenshot)
-                    Spacer()
-                    Image(nsImage: image).resizable().scaledToFit().frame(width: 165, height: 90)
-                }
-            }
-            if let context = suggestedApp {
-                Toggle(isOn: $includeApp) { Text(verbatim: context) }
-            }
-            HStack {
-                Spacer()
-                Button("Cancel") { resolving = false }.keyboardShortcut(.cancelAction)
-                Button("Send") {
-                    resolving = false
-                    guard !model.busy, model.report == nil else { return }
-                    if model.capture.automatic != nil {
-                        if includeScreenshot {
-                            model.capture.addSuggestion(to: model)
-                            guard model.capture.choice == .included else { return }
-                        } else { model.capture.excludeSuggestion(from: model) }
-                    }
-                    if suggestedApp != nil {
-                        if includeApp { model.includesAppDetails = true }
-                        else { model.suggestion = nil }
-                    }
-                    send()
-                }.buttonStyle(.borderedProminent)
-            }
-        }.padding(20).frame(width: 400)
+    private func opener(_ file: Evidence) -> (() -> Void)? {
+        { if file.isRecording { recording = file } else { inspection = file } }
     }
 
-    @ViewBuilder private var contextSection: some View {
-        if let app = model.draft.app {
-            DisclosureGroup("App details", isExpanded: $appOpen) {
-                HStack {
-                    Text(verbatim: app)
-                    Spacer()
-                    Button("Remove app details", systemImage: "xmark") { model.includesAppDetails = false }
-                        .labelStyle(.iconOnly).help("Remove app details")
-                }
-            }
-        }
+    @ViewBuilder private func actions(_ file: Evidence) -> some View {
+        Button("Preview…", systemImage: "eye") { opener(file)?() }
+        FileActions(draft: $model.draft, file: file, cursor: model.cursor,
+                    annotate: { annotating = file }, remove: { model.remove(file) })
+    }
+
+    @ViewBuilder private var suggestions: some View {
+        let screenshot = model.capture.automatic
+        let pending = suggestedApp != nil || screenshot != nil
         if !model.capture.active, pending || model.capture.preparing || model.capture.notice != nil {
             VStack(alignment: .leading, spacing: 8) {
                 if pending {
                     HStack {
-                        Text("Suggestions").font(.headline)
+                        Text("Suggested").font(.callout.weight(.medium)).foregroundStyle(.secondary)
                         Spacer()
-                        if suggestedApp != nil && model.capture.automatic != nil {
+                        if suggestedApp != nil && screenshot != nil {
                             Button("Add all") {
                                 model.capture.addSuggestion(to: model)
                                 if model.capture.choice == .included { model.includesAppDetails = true }
-                            }
+                            }.buttonStyle(.link)
                         }
                     }
                 }
                 CaptureControls(model: model) { inspection = $0 }
                 if let app = suggestedApp {
                     HStack {
-                        Text(verbatim: app).foregroundStyle(.secondary)
+                        Text(verbatim: app).font(.callout)
                         Spacer()
                         Button("Add app details", systemImage: "plus") { model.includesAppDetails = true }
                             .help("Add app details")
                         Button("Dismiss app details", systemImage: "xmark") { model.suggestion = nil }
                             .help("Dismiss app details")
-                    }.labelStyle(.iconOnly)
+                    }.labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
             }
-            .padding(10)
+            .padding(12)
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
         }
     }
 
-    private var attachments: some View {
-        let media = model.draft.files.filter(\.isMedia)
-        let files = model.draft.files.filter { !$0.isMedia }
-        return VStack(alignment: .leading, spacing: 10) {
-            if !media.isEmpty {
-                DisclosureGroup("Media (\(media.count))", isExpanded: $mediaOpen) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: media.count == 1 ? 320 : 185))], spacing: 12) {
-                        ForEach(media) { file in
-                            VStack(alignment: .leading) {
-                                preview(file)
-                                fileRow(file)
-                            }
-                        }
-                    }
+    private func delivery(_ report: Report) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let title = report.manifest.subject { Text(verbatim: title).font(.title3.bold()) }
+                let message = report.manifest.message ?? ""
+                if !message.isEmpty {
+                    MessageReading(message: message, files: report.files, open: { opener($0) }) { preview($0) }
                 }
+                AttachmentShelves(files: report.files, placed: MessageDocument(message),
+                                  comments: report.files.commentCounts, open: { opener($0) }, remove: nil,
+                                  actions: { preview($0) }, detail: { _ in EmptyView() })
+                Divider()
+                LabeledContent("App", value: report.manifest.app ?? "Excluded")
+                ReportReference(id: report.manifest.id)
+                if let receipt = model.receipt { Text("Report received · \(receipt.received)") }
+                Button("Edit") { model.edit() }
             }
-            if !files.isEmpty {
-                DisclosureGroup("Files (\(files.count))", isExpanded: $filesOpen) {
-                    ForEach(files) { file in fileRow(file) }
-                }
-            }
-            if let notice = model.attachmentNotice {
-                Text(notice).font(.caption).foregroundStyle(.secondary)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(18)
         }
     }
 
-    private func fileRow(_ file: Evidence) -> some View {
-        HStack {
-            if !file.isMedia { Image(systemName: "doc").foregroundStyle(.secondary) }
-            Button { inspection = file } label: {
-                Text(verbatim: file.info.name).lineLimit(1).truncationMode(.middle)
-            }.buttonStyle(.plain)
-            Spacer(minLength: 0)
-            Text(file.bytes.count.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
-            Menu {
-                Button("Inspect…") { inspection = file }
+    private func preview(_ file: Evidence) -> some View {
+        Button("Preview…", systemImage: "eye") { opener(file)?() }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
+            notes
+            HStack(spacing: 14) {
                 if model.report == nil {
-                    if file.isMedia || file.info.mediaType.hasPrefix("audio/") {
-                        Button("Annotate…", systemImage: "pencil.tip") { annotating = file }
+                    Menu("Add", systemImage: "plus") {
+                        Button("Choose Files…", systemImage: "paperclip") { model.choose() }
+                        CaptureMenu(model: model)
                     }
-                    Button("Remove", role: .destructive) {
-                        do {
-                            try model.draft.removeWithComments(file)
-                            if file.id == model.capture.suggestion?.id { model.capture.dismissSuggestion() }
-                        } catch { model.status = error.localizedDescription }
-                    }
+                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden)
+                    .fixedSize()
+                    .disabled(model.capture.active)
                 }
-            } label: { Label("Actions for \(file.info.name)", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        }.disabled(model.capture.active)
-    }
-
-    @ViewBuilder private func preview(_ file: Evidence) -> some View {
-        if file.isRecording { RecordingPreview(file: file) }
-        else if file.info.mediaType.hasPrefix("image/"),
-                let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
-                let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 960
-                ] as CFDictionary) {
-            Button { inspection = file } label: {
-                Image(thumbnail, scale: 2, label: Text(verbatim: file.info.name))
-                    .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 230)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                if let producer = model.draft.producer {
+                    Text("Sent with \(producer.name) \(producer.version)").font(.caption).foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                sendControl
             }
-            .buttonStyle(.plain)
-            .help("Enlarge image")
-            .disabled(model.capture.active)
-        } else {
-            Image(systemName: file.info.mediaType.hasPrefix("video/") ? "video" : "photo")
-                .font(.title).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 85)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
         }
     }
+
+    @ViewBuilder private var notes: some View {
+        if model.approvesMessage {
+            Text("Codex can act on your message. Attachments are context only.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } else if let endpoint = model.receiver, model.port != model.presetPort {
+            Text(verbatim: endpoint.absoluteString).font(.caption).monospaced().textSelection(.enabled)
+        } else if model.receiver == nil {
+            Text("Choose a destination to send, or save offline.").font(.caption).foregroundStyle(.secondary)
+        }
+        if let error = model.draftError { Text(error).foregroundStyle(.red) }
+        if !model.status.isEmpty {
+            HStack {
+                if model.busy { ProgressView().controlSize(.small) }
+                Text(model.status)
+            }
+        }
+    }
+
+    private var sendControl: some View {
+        HStack(spacing: 0) {
+            Button { send() } label: {
+                Label(model.destination == nil ? "Send" : "Retry",
+                      systemImage: model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
+                    .fontWeight(.semibold)
+                    .padding(.horizontal, 14)
+            }
+            .buttonStyle(SendSegmentStyle())
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(model.sent || model.draft.title?.valid == false ||
+                      model.receiver == nil || model.capture.preparing)
+            Rectangle().fill(colors.feedbackBackground.opacity(0.45)).frame(width: 1, height: 18)
+            Menu {
+                Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
+                    .keyboardShortcut("s")
+                    .disabled(!model.hasDraft || model.sent)
+                Button("Save Bundle…") { Task { await model.exportBundle() } }
+                    .disabled(model.capture.preparing || model.draft.title?.valid == false || !model.hasDraft)
+            } label: {
+                Label("Save options", systemImage: "chevron.down")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(SendSegmentStyle())
+            .menuIndicator(.hidden)
+            .help("Save options")
+        }
+        .foregroundStyle(colors.feedbackBackground)
+        .background(colors.feedbackForeground)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .opacity(model.busy || model.capture.active ? 0.55 : 1)
+        .fixedSize()
+        .disabled(model.capture.active)
+        .alert("Send checks", isPresented: Binding(
+            get: { model.sendChecks != nil },
+            set: { if !$0 { model.sendChecks = nil } }
+        ), presenting: model.sendChecks) { checks in
+            // Adding returns to the draft, so the person sees the picture before it goes anywhere.
+            if checks.offersScreenshot {
+                Button("Add Screenshot") { model.capture.addSuggestion(to: model) }
+            }
+            Button(checks.offersScreenshot ? "Send Without It" : "Send Anyway") {
+                Task { await model.sendDraft(confirmed: checks, dismiss: dismiss) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { checks in Text(checks.message) }
+    }
+
+    private func send() { Task { await model.sendDraft(dismiss: dismiss) } }
 }
 
 private struct SendSegmentStyle: ButtonStyle {
