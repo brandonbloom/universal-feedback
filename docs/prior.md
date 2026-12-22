@@ -2,6 +2,8 @@
 
 A documented interface can make a client portable even when the service is commercial. Check the behavior that actually crosses the boundary.
 
+**Being discoverable isn’t enough.** [`security.txt`](https://www.rfc-editor.org/rfc/rfc9116) is a close relative of `ufb.json`: a small file at a known address that says where to send one kind of report. In a [January 2025 survey](https://www.uriports.com/blog/security-txt-in-2025/), about 1.25% of the top million domains had one. That is why UFB aims to [work for people who haven’t adopted it](vision.html).
+
 | Reference | What to take from it |
 |---|---|
 | [ReproPack](https://github.com/yeegz/repropack/blob/main/spec/SPEC.md) | A local ZIP, manifest, hashes and redaction record are useful precedents. Its draft centers on bug reproduction. UFB should also handle informal suggestions and delayed transfer. |
