@@ -46,7 +46,7 @@ python web/tests/composer.py
 
 Studio’s test starts a temporary local receiver. It covers capture denial, bundle integrity, read-only imports, subject edits, resumable delivery after interruption, restoring receipts, recent report details and form submission. The composer test intercepts requests and uses synthetic attachments to verify local scrubbing and export. Use [Storybook](storybook.html) to inspect the screens and refresh snapshots.
 
-Studio accepts contiguous stored ZIP32 entries in directory order. It validates `feedback.yaml`, member names, lengths and SHA-256 digests. Compressed entries, archive comments, ZIP64 and legacy JSON manifests are unsupported. Check that text previews stop at 8 KiB and PNG, JPEG, WebP and GIF previews use local blob URLs. Other files display metadata only.
+Studio accepts contiguous stored ZIP32 entries in directory order. It validates `feedback.yaml`, member names, lengths and SHA-256 digests. Compressed entries, archive comments, ZIP64 and legacy JSON manifests are unsupported. Check that text previews stop at 4 KiB and PNG, JPEG, WebP and GIF previews use local blob URLs. Other files display metadata only.
 
 ## Build and test Chromium
 

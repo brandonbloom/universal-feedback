@@ -229,6 +229,8 @@ export function openComposer({
     shelves: $("#items"),
     changed: edited,
     rendered() {
+      syncPrivacy();
+      prepared = undefined;
       renderContext();
       suggested.render();
     },

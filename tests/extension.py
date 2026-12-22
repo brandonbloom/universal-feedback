@@ -276,7 +276,7 @@ def writing(browser):
     editor = page.get_by_role("dialog", name="Cover details in screenshot.png")
     drag(page, editor.locator(".stage"), (.2, .2), (.8, .8))
     popup.button("Done").click()
-    expect(editor).to_have_count(0)
+    expect(page.locator(".attachment .handle")).to_be_focused()
     assert picture.evaluate(RED) == [1200, 600, 0]
     # Taking it out and back never brings the uncovered picture back.
     page.locator(".attachment .handle").click()

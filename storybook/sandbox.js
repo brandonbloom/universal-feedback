@@ -41,6 +41,14 @@
           { name: "steps", label: "What did you do just before?", multiline: true },
         ] }],
         delivery: [{ url: "/feedback", method: "form", accepts: ["text", "files"], auth: "none" }],
+        ...(location.search === "?details" && {
+          audience: "private",
+          form: [{ label: "Where it happened", fields: [
+            { name: "platform", label: "Platform", options: ["web", "ios"] },
+            { name: "browser", label: "Browser", when: { platform: ["web"] } },
+            { name: "steps", label: "What did you do just before?", multiline: true },
+          ] }],
+        }),
       });
     }
     if (path === "/feedback" && url.method === "POST") return new Response(null, { status: 204 });
@@ -101,10 +109,23 @@
     const field = document.querySelector("textarea");
     field.value = note;
     field.dispatchEvent(new Event("input", { bubbles: true }));
+    if (location.pathname.includes("/app/")) {
+      const picture = await new Promise(resolve => canvas.toBlob(resolve));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([picture], "No matches.png", { type: "image/png" }));
+      const input = document.querySelector("#files");
+      input.files = transfer.files;
+      input.onchange();
+      while (!document.querySelector(".continuation")) await new Promise(requestAnimationFrame);
+      const rest = document.querySelector(".continuation");
+      rest.value = "I expected my three matches in a new order.";
+      rest.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     if (location.search === "?details") {
-      document.querySelector("#report-subject").value = "Sorting clears search";
-      document.querySelector("#context").open = true;
-      document.querySelector("#app").value = "Reading list";
+      document.querySelector("#add-subject").click();
+      document.querySelector("#subject").value = "Sorting clears search";
+      document.querySelector("#domain").value = "books.example";
+      document.querySelector("#route").requestSubmit();
     }
   });
 })();

@@ -54,7 +54,7 @@ export function mountSuggestions({
       media.add(item);
     }
     offer.state = "in";
-    media.render();
+    media.update();
   }
   function exclude(offer) {
     if (offer.state === "in") {
@@ -63,7 +63,7 @@ export function mountSuggestions({
       if (offer.answer) details.set(offer.field.name, "");
     }
     offer.state = "out";
-    media.render();
+    media.update();
   }
 
   function render() {
@@ -195,7 +195,7 @@ export function mountSuggestions({
           input.onchange = async () => {
             for (const item of await attach([...input.files])) item.source = item.field = field.name;
             details.attach(field.name, answered(field.name));
-            media.render();
+            media.update();
           };
           input.click();
         },

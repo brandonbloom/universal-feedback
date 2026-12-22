@@ -12,6 +12,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 - The [browser extension](extension.html) uses the redesigned composer. Write between pictures, answer what the site asks for, and choose **Change** to send to another site. The tab screenshot is now a suggestion that stays out until you add it.
 - Choose **Cover details…** in a picture’s menu to black out private parts, in the web composer and the extension. If delivery fails, choose **Edit** to change the report before trying again.
 - Sites can publish a form, who can read reports and a privacy link in their [description](discovery.html).
+- [Bundle Studio](web-app.html) has the new composer. Write between pictures, check the **To** line, and answer the details a site asks for. The app, component and trace ID fields are gone. Details in a bundle you open are kept.
 - In the [web composer](web.html#narrative), write before, between and after pictures. The order is saved in the message. Undecided suggestions are left out without a prompt, unless the app marks one as important.
 - Apps can [ask for details](web.html#form) in the web composer, with fields that depend on earlier answers.
 - **Subject** replaces **Title**. Update SDK calls, manifest fields and MCP inputs from `title` and `titleSource` to `subject` and `subjectSource`. Use `-subject` with the Go CLI. Upgrade receivers before sending the new fields.

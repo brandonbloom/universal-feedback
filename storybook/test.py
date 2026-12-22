@@ -49,6 +49,7 @@ with sync_playwright() as p:
         group = "composer" if "composer" in story else "studio" if "studio" in story else "popup"
         if options.only and options.only != group:
             continue
+        page.set_viewport_size({"width": 1000, "height": 960} if group == "studio" else {"width": 1180, "height": 1200})
         page.goto(f"{origin}/iframe.html?viewMode=story&id={story}")
         frame = page.frame_locator("iframe[title]")
         expect(frame.locator("textarea").first).to_have_value("Changing the sort order clears my search.")
@@ -59,6 +60,7 @@ with sync_playwright() as p:
         elif group == "studio":
             expect(frame.locator("html")).to_have_css(
                 "background-color", "rgb(22, 35, 53)" if dark else "rgb(243, 241, 235)")
+            expect(frame.locator(".continuation")).to_have_value("I expected my three matches in a new order.")
         if record and story in screens:
             if "capture" in story:
                 expect(frame.locator(".placed img")).to_be_visible()
@@ -73,9 +75,14 @@ with sync_playwright() as p:
             expect(frame.locator("#remember")).to_be_disabled()
             frame.get_by_role("button", name="More actions").click()
             expect(frame.locator("#save-draft")).to_be_disabled()
-            expect(frame.get_by_role("button", name="Download bundle")).to_be_enabled()
+            expect(frame.get_by_role("button", name="Save bundle")).to_be_enabled()
             page.keyboard.press("Escape")
+            if "details" in story:
+                expect(frame.locator("#target")).to_contain_text("Reading list · Private")
+                expect(frame.locator("#form summary")).to_contain_text("web, Chrom")
             frame.locator("#send").click()
+            if "details" in story:
+                frame.get_by_role("button", name="Send anyway").click()
             expect(frame.locator("#status")).to_have_text(re.compile(r"Feedback #\d+ sent"), use_inner_text=True)
             frame.locator("#open").click()
             frame.locator("#history button").click()
