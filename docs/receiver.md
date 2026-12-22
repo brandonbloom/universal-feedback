@@ -17,6 +17,7 @@ curl -H 'Content-Type: text/markdown' -d 'Captions stop after the ad.' http://12
 | `-tracker` | Lets people on this computer follow, answer and remove reports, as in the [tracker spec](tracker.html). Open [the list](http://127.0.0.1:8788/) in a browser. |
 | `-form FILE` | Asks for the details in a [form](sink.html), such as `spec/examples` shows. |
 | `-name`, `-audience` | Tell reporters who receives their report and who can read it. |
+| `-max-bytes N` | Limits one request, 32 MiB by default. Files over the limit follow the message. |
 | `-any-origin` | Lets web pages on every site send reports. They still can't read any. |
 
 A report's folder holds `report/` as it was sent, `receipt.json` and `replies/`. The receipt holds upload addresses, so keep the folder private and out of any website. Removing a report deletes its contents and replies. The ID stays, so sending it again gets 410.

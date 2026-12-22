@@ -333,3 +333,27 @@ feedbackButton.onclick = () => present({ client, app: "Reader" });
 The host supplies the token. The SDK reads it on each write, sends it in `X-CSRF-Token` and refuses redirects and cross-origin requests. If the session expires, sign in again before retrying. Keep anonymous delivery separate. A discovered destination never inherits this session.
 
 For a personal development machine, the [Go receiver](receiver.html) can assume a local browser belongs to the operator without requiring sign-in. This explicit development setting lets the agent process the screened message. It does not verify a real account. Leave it off for shared or public sites.
+
+<h2 id="new-format">The new report format</h2>
+
+Two modules write and send reports as the [sink spec](sink.html) describes. The composer, Studio and the extension still use the older bundle and `client.js`, and move over next. Use these modules for new code.
+
+```js
+import { findSite, sendReport } from "@fulbloom/ufb/sink";
+import { writeReport } from "@fulbloom/ufb/report";
+
+const report = await writeReport({
+  message: ["The board went blank.", { file: screenshot }, "Reloading helps."],
+  fields: { subject: "Blank board", app: "Corkboard", version: "2.4" },
+  files: [screenshot, log],
+});
+const site = await findSite(location.origin);
+// Show the message, the paths in report.files, site.name, site.send.url and site.audience first.
+const { ref, page } = await sendReport(site, report);
+```
+
+- `writeReport` keeps each file's own name and returns the path it got in `report.files`. `data` holds files that answer a named request, such as `{"system.json": blob}`.
+- `packReport(report)` returns the file to save: Markdown alone, or a ZIP if there are other files. `readReport(blob)` opens either one and checks it. It loads a YAML parser only then.
+- `sendReport` sends no cookies. Pass `transport`, a function like `fetch`, to use your own site's session. If the report is larger than the site accepts and the site takes files later, they follow the message. Sending the same report again finishes an interrupted one.
+- A refusal throws `RefusedReport` with the `status` and the receiver's own `detail`. Show that as plain text.
+- For a [tracker](tracker.html), `readTracked`, `listTracked`, `replyTracked` and `removeTracked` follow up on a report.
