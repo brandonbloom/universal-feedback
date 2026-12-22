@@ -67,7 +67,6 @@ class Contract(TestCase):
             f"spec/{VERSION}/manifest.schema.json",
             f"spec/{VERSION}/feedback.schema.json",
             "ufb/routes.py",
-            "swift/Sources/UFB/Routes.swift",
         ]
         with tempfile.TemporaryDirectory() as temp:
             for path in paths:

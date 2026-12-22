@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UFB
 
 /// The mail app has the email. Nothing here means that it was sent.
 struct EmailHandoff: Equatable {
@@ -43,19 +42,18 @@ struct DefaultMailApp: MailApp {
 }
 
 extension LocalSendChecks {
-    init?(email: EmailMessage, report: Report, draftID: UUID, screenshotID: UUID?) throws {
-        let manifest = report.manifest
-        let attachments = SendChecks(message: manifest.message ?? "", mediaTypes: manifest.artifacts.map(\.mediaType))
+    init?(email: EmailMessage, reviewed: ReviewedDraft, screenshotID: UUID?) {
+        let draft = reviewed.draft
+        let attachments = SendChecks(message: draft.message, mediaTypes: draft.files.map(\.info.mediaType))
         let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
         if offered != nil {
             warnings.append("You can add the suggested screenshot and check it for private details, or continue without it.")
         }
-        let parts = Dictionary(uniqueKeysWithValues: report.files.map { ($0.id, $0.bytes) })
-        warnings += try email.warnings(for: manifest, parts: parts)
+        warnings += email.warnings(for: reviewed.report)
         guard !warnings.isEmpty, let link = URL(string: "mailto:" + email.to) else { return nil }
-        id = draftID
+        id = draft.id
         endpoint = link
         missing = attachments?.missing
         self.screenshotID = offered
@@ -80,10 +78,9 @@ extension Composer {
             let screenshotID = capture.automatic?.id
             let snapshot = try draft.review()
             let mention = mentionsUFB
-            let (message, checks) = try await Task.detached {
-                let message = EmailMessage(to: address, manifest: snapshot.manifest, files: snapshot.files, mention: mention)
-                return (message, try LocalSendChecks(email: message, report: snapshot,
-                                                     draftID: draftID, screenshotID: screenshotID))
+            let (message, checks) = await Task.detached {
+                let message = EmailMessage(to: address, draft: snapshot.draft, fields: snapshot.report.fields, mention: mention)
+                return (message, LocalSendChecks(email: message, reviewed: snapshot, screenshotID: screenshotID))
             }.value
             guard email == address, draftID == draft.id, capture.automatic?.id == screenshotID else {
                 status = "Draft or screenshot changed. Check it and try again."
@@ -100,15 +97,13 @@ extension Composer {
             }
             status = ""
             emailed = try mailApp.open(message)
-        } catch FeedbackError.invalid {
-            status = "Write a message or choose a file."
-        } catch { status = (error as? Problem)?.localizedDescription ?? "Couldn’t open the email. Your draft is still here." }
+        } catch { status = explain(error) ?? "Couldn’t open the email. Your draft is still here." }
     }
 
     /// Only the person knows whether the mail app sent it.
     func finishEmail(dismiss: () -> Void) async {
-        guard !busy, emailed != nil, email != nil, let manifest = try? draft.review().manifest else { return }
-        didSend?(manifest)
+        guard !busy, emailed != nil, email != nil, let reviewed = try? draft.review() else { return }
+        didSend?(reviewed, nil)
         if library != nil {
             guard await deleteDraft(localID) else { return }
         } else { reset() }

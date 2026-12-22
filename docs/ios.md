@@ -5,7 +5,7 @@
 ## Start a draft
 
 1. Tap **New feedback**. Write a message, use **Add** to choose photos or files, or tap **Paste** to add an image. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
-2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, tap **×** to leave the subject out or send it as shown. Unchanged suggestions are marked as generated in the report.
+2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, tap **×** to leave the subject out or send it as shown.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
 4. Tap **To** to enter an email address, or to choose or check another destination.
 
@@ -52,13 +52,15 @@ The app saves a recovery copy on this device after a short pause in editing and 
 
 Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits and close the editor. **Cancel** offers **Save Draft**, **Discard Changes** or **Keep Editing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. Discarding a new draft removes its recovery copy. You can swipe down to close an unchanged draft.
 
-**Save bundle…** exports an unencrypted [bundle](bundle.html) to Files. Saving a draft or exporting a bundle works offline.
+**Save bundle…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving a draft or exporting a bundle works offline.
 
 For the private household test, tap **To**, choose **Use Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
 
 The household tracker stores your feedback and a stable account identifier in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
-For a custom destination, tap **To** and enter a trusted test receiver’s HTTPS address, such as `https://feedback.example`. Leave out credentials, paths and queries. Check the displayed address. A custom address stays with this report. The app never switches destinations or follows redirects during delivery. Tap **Send** at the top right and keep the app open during transfer. The app saves the report and locks its contents and destination before it contacts the receiver. **Sent** means the receiver confirmed the report and every file.
+To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). When you tap **Send**, the app reads that description. It asks you to confirm if the feedback goes to another domain, if anyone can read it, or if the site doesn’t say who can. If the site takes feedback by email, the app tells you the address.
+
+Keep the app open during transfer. The app saves the report and locks its contents and destination before it sends anything. It never follows redirects. **Sent** means the receiver confirmed the report and every file.
 
 After **Feedback sent** appears, tap **Details** to keep the receipt open or **Done** to return to the list. The confirmation closes after three seconds while the app is active. With VoiceOver on, it waits for your choice. Reopen a sent report from **Feedback** at any time.
 
@@ -66,15 +68,15 @@ After **Feedback sent** appears, tap **Details** to keep the receipt open or **D
 
 ## Find and retry reports
 
-Search **Feedback** by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, tap the eight-character **Reference** to reveal the full report ID for copying. Check the status for any pending files. If delivery was interrupted, tap **Retry** to recover the receipt or resume unfinished files. Retries use the same report. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
+Search **Feedback** by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Under **Receipt**, tap the eight-character **Reference** to reveal the full report ID for copying. If delivery was interrupted, tap **Retry**. It sends the same report to the same address, so it counts once. **Copy to new draft** gives you an editable copy with a new ID and a blank receiver.
 
 <img class="screen" src="screens/ios-sent.png" alt="Sent report with the destination, receipt, short reference and Copy to new draft">
 
 ## Answer a question
 
-Open a **Sent** household report and tap **Sign In to check for questions** if needed. Use the account that sent the feedback. When signed in, the app checks visible reports for unanswered questions when you return to the app. A count appears next to **Sent** when a reply is needed.
+Open a **Sent** household report and tap **Sign In to check for questions** if needed. Use the account that sent the feedback. When signed in, the app checks visible reports for unanswered questions when you return to the app. A note appears next to **Sent** when a reply is needed.
 
-Tap **Open tracker to view and reply** in the report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the count. Custom receivers and incomplete uploads do not show these badges.
+Tap **Open tracker to view and reply** in the report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the note. Other destinations don’t show it.
 
 ## Inspect a sent report
 

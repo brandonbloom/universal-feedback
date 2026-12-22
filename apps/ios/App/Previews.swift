@@ -1,6 +1,5 @@
 #if DEBUG
 import SwiftUI
-import UFB
 
 @MainActor
 private func editorPreview(delivered: Bool) -> some View {
@@ -18,9 +17,8 @@ private func editorPreview(delivered: Bool) -> some View {
         report.subject = FeedbackTitle(text: "Search filters reset on return")
     }
     if delivered {
-        report.frozen = try! report.declaration()
-        let data = Data(#"{"id":"82d1c1e9-217a-431e-980f-f1e16f534135","received":"2026-12-20T12:00:00Z"}"#.utf8)
-        report.receipt = try! JSONDecoder().decode(Receipt.self, from: data)
+        report.frozen = try! report.sentCopy()
+        report.receipt = Receipt(received: "2026-12-20T12:00:00Z")
         report.delivered = true
     }
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))

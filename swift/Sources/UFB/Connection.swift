@@ -7,7 +7,8 @@ import FoundationNetworking
 ///
 /// A connection must refuse redirects, because a report goes only where the person agreed.
 public struct Connection: Sendable {
-    let perform: @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
+    /// Performs one request. Wrap ``direct`` with it to add your app's sign-in.
+    public let perform: @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
 
     /// Perform requests yourself. Return every answer, whatever its status.
     public init(_ perform: @escaping @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)) {

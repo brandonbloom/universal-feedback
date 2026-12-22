@@ -112,7 +112,7 @@ extension Composer {
         suggestion = saved.draft.app
         if let snapshot {
             report = snapshot
-            destination = LocalTransport.endpoint(port: port)
+            destination = LocalReceiver.endpoint(port: port)
             status = "Delivery unconfirmed. Retry to check the receiver."
         }
     }

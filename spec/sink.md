@@ -1,6 +1,6 @@
 # Sink spec
 
-Edition 2026.12.22, unstable. The SDKs, apps and receivers still use the [older format](bundle.md) and are moving to this one.
+Edition 2026.12.22, unstable. The SDKs, apps and receivers in this project use it. Nothing outside does yet, so it can still change.
 
 A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has [its own spec](tracker.md). Sending is the same for both.
 
@@ -303,6 +303,8 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | `tracker` | Where a reporter can follow reports. See the [tracker spec](tracker.md). |
 
 A sender looks only at the page's own origin, and only when the reporter opens feedback or asks for a destination. It sends no cookies, doesn't follow redirects, and stops reading at 32 KiB. It ignores fields it doesn't know.
+
+A site SHOULD send `Access-Control-Allow-Origin: *` with this file. Without it, a composer that runs in a web page can't read the description.
 
 `send.url` may be on another domain. A standalone composer MUST show that domain. The address MUST use HTTPS, except when testing on the same machine. A public site MUST NOT be able to direct a report to the reporter's own machine or private network.
 

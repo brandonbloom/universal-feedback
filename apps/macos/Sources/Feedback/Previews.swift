@@ -1,6 +1,5 @@
 #if DEBUG
 import SwiftUI
-import UFB
 
 @MainActor
 private func composerPreview(failed: Bool = false) -> some View {
@@ -11,7 +10,7 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.draft.message = failed ? "Search loses my filters when I go back to the results."
         : "I filtered the list and opened a result."
     model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
-    model.suggestion = "Sample Catalog · com.example.catalog · 2.1.0"
+    model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
     if !failed {
         try! model.draft.addImage(sampleScreenshot(rows: 2))
         model.draft.place(model.draft.files[0], at: nil)
@@ -22,12 +21,9 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.cursor.focus = nil
     if failed {
         model.includesAppDetails = true
-        let manifest = try! Manifest(
-            id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-            message: model.draft.message, subject: model.draft.title?.value, subjectSource: "generated", app: model.draft.app,
-            reportingApp: model.draft.producer?.name, reportingAppVersion: model.draft.producer?.version)
-        model.report = Report(manifest: manifest, files: [])
-        model.destination = LocalTransport.endpoint(port: model.port)
+        model.report = try! Draft(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
+                                  title: model.draft.title, message: model.draft.message, app: model.draft.app).review()
+        model.destination = LocalReceiver.endpoint(port: model.port)
         model.status = "Delivery unconfirmed. Check the receiver and retry."
     }
     return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
@@ -48,12 +44,17 @@ private func composerPreview(failed: Bool = false) -> some View {
 #Preview("Draft") { composerPreview() }
 #Preview("Retry") { composerPreview(failed: true) }
 
+private func sent(_ id: String, at time: TimeInterval, subject: String, _ message: String,
+                  files: [Evidence] = []) -> SentFeedback {
+    let draft = Draft(id: UUID(uuidString: id)!, title: FeedbackTitle(text: subject), message: message, files: files)
+    return SentFeedback(try! draft.review(), at: Date(timeIntervalSince1970: time))
+}
+
 #Preview("Sent feedback") {
-    let file = Artifact(name: "results.png", mediaType: "image/png", data: Data([1]))
-    let manifest = try! Manifest(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-                                 message: "The results list scrolls back to the top.", subject: "Results scroll position", artifacts: [file])
+    let file = Evidence(info: FileInfo(name: "results.png", mediaType: "image/png", data: Data([1])), bytes: Data([1]))
     let history = HistorySelection()
-    history.entries = [SentFeedback(manifest, at: Date(timeIntervalSince1970: 1700000000))]
+    history.entries = [sent("82d1c1e9-217a-431e-980f-f1e16f534135", at: 1700000000,
+                            subject: "Results scroll position", "The results list scrolls back to the top.", files: [file])]
     return HistoryView(history: history, composer: Composer(), openDraft: {})
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
@@ -62,14 +63,11 @@ private func composerPreview(failed: Bool = false) -> some View {
 
 #Preview("Recent feedback") {
     let history = HistorySelection()
-    let newest = try! Manifest(id: UUID(uuidString: "5ae975d1-9e07-4f9d-8b8f-76d58307443a")!,
-                               message: "Search loses my filters when I go back to the results.",
-                               subject: "Search filters reset on return")
-    let prior = try! Manifest(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
-                              message: "The results list scrolls back to the top.", subject: "Results scroll position")
     history.entries = [
-        SentFeedback(newest, at: Date(timeIntervalSince1970: 1700000000)),
-        SentFeedback(prior, at: Date(timeIntervalSince1970: 1699900000))
+        sent("5ae975d1-9e07-4f9d-8b8f-76d58307443a", at: 1700000000,
+             subject: "Search filters reset on return", "Search loses my filters when I go back to the results."),
+        sent("82d1c1e9-217a-431e-980f-f1e16f534135", at: 1699900000,
+             subject: "Results scroll position", "The results list scrolls back to the top.")
     ]
     let composer = Composer()
     composer.draft.message = "Search results appear twice"

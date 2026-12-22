@@ -19,7 +19,6 @@ from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ufb.client import Client
 from ufb.report import Report, read as read_report
 from ufb.sink import Client as NewClient
 from ufb.model import VERSION
@@ -432,12 +431,6 @@ def run(tmp, use_go=False):
             else:
                 raise RuntimeError("Receiver startup failed")
             assert http.get(base + "/ufb/submissions", headers={"Origin": "https://example.test"}).status_code == 403
-        subprocess.run(
-            ["swift", "test", "--disable-sandbox"], cwd="swift", env=env, check=True
-        )
-        assert any(
-            i["manifest"]["app"] == "Swift" for i in Client(base).request("history")
-        )
         if use_go:
             web(base)
     finally:

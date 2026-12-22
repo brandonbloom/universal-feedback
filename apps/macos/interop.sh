@@ -11,7 +11,7 @@ with socket.socket() as s:
     print(s.getsockname()[1])')
 export FEEDBACK_TEST_PORT
 [[ "$FEEDBACK_TEST_PORT" -ge 49152 ]]
-"$FEEDBACK_TEST_CLI" serve -site "" -db "$tmp/test.db" -port "$FEEDBACK_TEST_PORT" &
+"$FEEDBACK_TEST_CLI" serve -site "" -dir "$tmp/feedback" -db "$tmp/test.db" -port "$FEEDBACK_TEST_PORT" &
 server=$!
 for attempt in {1..50}; do
     [[ -f "$tmp/test.db" ]] && break

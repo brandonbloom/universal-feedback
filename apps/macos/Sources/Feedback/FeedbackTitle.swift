@@ -12,7 +12,6 @@ struct FeedbackTitle: Codable, Sendable {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
-    var source: String? { generated && value != nil ? "generated" : nil }
 
     // Suggest a portable leaf name without using the message or attachment names.
     static func bundleFilename(_ title: String?, id: UUID? = nil) -> String {

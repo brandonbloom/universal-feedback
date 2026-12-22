@@ -1,5 +1,4 @@
 import XCTest
-import UFB
 @testable import Feedback
 
 final class DraftStoreTests: XCTestCase {
@@ -44,10 +43,11 @@ final class DraftStoreTests: XCTestCase {
         let id = UUID()
         var draft = Draft()
         draft.message = "One"
-        draft.app = "Demo"
+        draft.app = SelectedApp(name: "Demo", version: "2")
         try draft.add([source])
         let capture = try Evidence(SelectedFile(url: source, remaining: 100), isRecording: true)
         draft.append([capture])
+        draft.notes = [FileNote(file: capture.id, comment: "Freezes", startMS: 10)]
         try FileManager.default.removeItem(at: source)
         let first = try store.save(draft, id: id, port: "1234")
         XCTAssertEqual(first.fileCount, 2)
@@ -76,9 +76,7 @@ final class DraftStoreTests: XCTestCase {
         XCTAssertEqual(loaded.draft.files.map(\.id), draft.files.map(\.id))
         XCTAssertEqual(loaded.draft.files.map(\.isRecording), [false, true])
         XCTAssertEqual(loaded.draft.files.map(\.bytes), [bytes, bytes])
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        XCTAssertEqual(try encoder.encode(loaded.draft.review().manifest), try encoder.encode(draft.review().manifest))
+        XCTAssertEqual(try loaded.draft.review().report, try draft.review().report)
         draft.remove(capture.id)
         try store.save(draft, id: id, port: "1234")
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -86,22 +84,19 @@ final class DraftStoreTests: XCTestCase {
     }
 
     func testReportingAppIsIndependentOfOptionalAppAndFrozenForRetry() throws {
-        let current = try Draft(message: "Report").review().manifest
-        XCTAssertEqual(current.reportingApp, "Feedback for macOS")
-        XCTAssertEqual(current.reportingAppVersion, ReportingApp.current.version)
-        XCTAssertNil(current.app)
+        let current = try Draft(message: "Report").review().report
+        XCTAssertEqual(current.fields, ["via": "Feedback for macOS \(ReportingApp.current.version)"])
 
         let previous = ReportingApp(name: "Earlier client", version: "0.0.4")
         for producer in [previous, nil] {
             let id = UUID()
-            let draft = Draft(producer: producer, message: "Report", app: "Example app")
+            let draft = Draft(producer: producer, message: "Report", app: SelectedApp(name: "Example app"))
             try store.save(draft, id: id, port: "1234", retry: true)
             var restored = try store.load(id).draft
-            let retry = try restored.review().manifest
+            let retry = try restored.review().report
             XCTAssertEqual(retry.id, draft.id)
-            XCTAssertEqual(retry.app, "Example app")
-            XCTAssertEqual(retry.reportingApp, producer?.name)
-            XCTAssertEqual(retry.reportingAppVersion, producer?.version)
+            XCTAssertEqual(retry.fields["app"], "Example app")
+            XCTAssertEqual(retry.fields["via"], producer?.via)
             restored.message = "Revised report"
             XCTAssertNotEqual(restored.id, draft.id)
             XCTAssertEqual(restored.producer, .current)

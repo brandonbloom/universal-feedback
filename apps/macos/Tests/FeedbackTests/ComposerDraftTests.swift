@@ -17,7 +17,7 @@ final class ComposerDraftTests: XCTestCase {
         let id = model.localID
         model.port = "57704"
         model.draft.message = "First"
-        model.suggestion = "Private app name"
+        model.suggestion = SelectedApp(name: "Private app name")
         model.draft.title = FeedbackTitle(text: "First title")
         let created = await model.newDraft()
         XCTAssertTrue(created)
@@ -84,15 +84,15 @@ final class ComposerDraftTests: XCTestCase {
         model.draft.title = FeedbackTitle(text: "Title", generated: true)
         let retry = model.localID
         let submission = model.draft.id
-        await model.sendDraft(transport: DraftReceiver(offline: true)) { XCTFail("No receipt") }
+        await model.sendDraft(connection: .offline) { XCTFail("No receipt") }
         XCTAssertTrue(try store.load(retry).retry)
         let restarted = Composer()
         await restarted.restoreDrafts(from: store)
-        XCTAssertEqual(restarted.destination, LocalTransport.endpoint(port: "57704"))
-        XCTAssertEqual(restarted.report?.manifest.id, submission)
-        XCTAssertEqual(restarted.report?.manifest.subjectSource, "generated")
+        XCTAssertEqual(restarted.destination, LocalReceiver.endpoint(port: "57704"))
+        XCTAssertEqual(restarted.report?.report.id, submission)
+        XCTAssertEqual(restarted.report?.draft.title?.generated, true)
         var closed = false
-        await restarted.sendDraft(transport: DraftReceiver(offline: false)) { closed = true }
+        await restarted.sendDraft(connection: .working) { closed = true }
         XCTAssertTrue(closed)
         XCTAssertNil(try store.selected())
         XCTAssertEqual(try store.entries().map(\.id), [first])
@@ -113,25 +113,10 @@ final class ComposerDraftTests: XCTestCase {
         XCTAssertNotNil(model.draftError)
         let created = await model.newDraft()
         XCTAssertFalse(created)
-        await model.sendDraft(transport: DraftReceiver(offline: false)) { XCTFail("No durable retry copy") }
+        await model.sendDraft(connection: .working) { XCTFail("No durable retry copy") }
         XCTAssertEqual(model.draft.message, "Keep these edits")
         XCTAssertTrue(model.needsSave)
         XCTAssertFalse(model.sent)
-    }
-}
-
-private struct DraftReceiver: Transport {
-    let offline: Bool
-
-    func perform(_ request: URLRequest) async throws -> Data {
-        if offline { throw URLError(.notConnectedToInternet) }
-        if request.httpMethod == "POST" {
-            let manifest = try JSONDecoder().decode(Manifest.self, from: XCTUnwrap(request.httpBody))
-            return try JSONSerialization.data(withJSONObject: ["id": manifest.id.uuidString, "received": "now"])
-        }
-        return try JSONSerialization.data(withJSONObject: [
-            "ufb": Wire.version, "maxBytes": 1024, "chunkBytes": 1024, "features": []
-        ])
     }
 }
 

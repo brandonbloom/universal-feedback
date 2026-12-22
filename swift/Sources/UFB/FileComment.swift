@@ -32,7 +32,8 @@ public struct FileComment: Encodable, Sendable, Equatable {
     ///   - start: Milliseconds from the beginning. Omit it for a picture or the whole recording.
     ///   - end: Just after the last commented millisecond. Omit it for a single moment.
     public init(file: String, comment: String, point: Point? = nil, start: Int? = nil, end: Int? = nil) throws {
-        guard validText(comment, limit: 4096) else {
+        guard comment.unicodeScalars.count <= 4096,
+              !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw InvalidReport("Write a comment of up to 4,096 characters.")
         }
         if let point, !(0..<1).contains(point.x) || !(0..<1).contains(point.y) {

@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import XCTest
-import UFB
 @testable import Feedback
 
 final class MessageDocumentTests: XCTestCase {
@@ -89,8 +88,9 @@ final class MessageDocumentTests: XCTestCase {
         XCTAssertNotNil(draft.title, "Placing a picture keeps the suggested subject")
         XCTAssertNil(SendChecks(message: draft.message, mediaTypes: []))
         XCTAssertTrue(MessageDocument.summary(draft.message).contains("[Screenshot-"))
-        XCTAssertEqual(try draft.review().manifest.message, draft.message)
-        try draft.removeWithComments(draft.files[0])
+        let name = draft.files[0].info.name
+        XCTAssertEqual(try draft.review().report.message, "Look here.\n\n![\(name)](<attachments/\(name)>)")
+        draft.remove(draft.files[0].id)
         XCTAssertEqual(draft.message, "Look here.")
         XCTAssertTrue(draft.files.isEmpty)
     }

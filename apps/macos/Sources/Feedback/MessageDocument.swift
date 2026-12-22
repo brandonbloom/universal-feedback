@@ -16,7 +16,8 @@ struct MessagePosition: Equatable {
 /// The message as text with pictures between paragraphs.
 ///
 /// The message string is the only record of the order. A placed picture is a Markdown image alone in its
-/// own paragraph, as described in docs/bundle.md. A video is a link, so it reads well elsewhere. Reading and writing keep typed text exact.
+/// own paragraph, and a video is a link. Drafts name the file by its ID, so renaming or adding another
+/// never breaks it. Reports name its path, as spec/sink.md describes. Reading and writing keep typed text exact.
 struct MessageDocument: Equatable {
     struct Block: Equatable, Identifiable {
         let id: UUID
@@ -77,10 +78,21 @@ struct MessageDocument: Equatable {
     }
 
     var message: String {
+        write { block in
+            let label = block.label.replacingOccurrences(of: #"[\\\[\]]"#, with: #"\\$0"#, options: .regularExpression)
+            return "\(block.picture ? "!" : "")[\(label)](artifacts/\(block.id.uuidString.lowercased()))"
+        }
+    }
+
+    /// The message for a report, where each placed file has a path.
+    func written(paths: [UUID: String]) -> String {
+        write { UFB.Report.place(paths[$0.id]!, label: $0.label) }
+    }
+
+    private func write(_ place: (Block) -> String) -> String {
         var parts = opening.isEmpty ? [] : [opening]
         for block in blocks {
-            let label = block.label.replacingOccurrences(of: #"[\\\[\]]"#, with: #"\\$0"#, options: .regularExpression)
-            parts.append("\(block.picture ? "!" : "")[\(label)](artifacts/\(block.id.uuidString.lowercased()))")
+            parts.append(place(block))
             if !block.text.isEmpty { parts.append(block.text) }
         }
         return parts.joined(separator: "\n\n")
@@ -173,17 +185,6 @@ struct MessageDocument: Equatable {
     }
 }
 
-extension CommentFile {
-    var isMedia: Bool { info.mediaType.hasPrefix("image/") || info.mediaType.hasPrefix("video/") }
-}
-
-/// A draft whose message can place its own files.
-protocol MessageDraft {
-    associatedtype File: CommentFile
-    var message: String { get set }
-    var files: [File] { get }
-}
-
 extension MessageDraft {
     var document: MessageDocument {
         let known = Set(files.map(\.id))
@@ -217,5 +218,10 @@ extension MessageDraft {
         document.remove(id)
         message = document.message
         return MessagePosition(after: previous, offset: offset)
+    }
+    /// Removing a file takes its comments and its place in the message with it.
+    mutating func forget(_ file: UUID) {
+        unplace(file)
+        if notes.contains(where: { $0.file == file }) { notes.removeAll { $0.file == file } }
     }
 }

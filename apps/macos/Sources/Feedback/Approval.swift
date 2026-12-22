@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import UFB
 
@@ -9,14 +8,14 @@ struct Approval {
 
     init?(arguments: [String: Any]) {
         guard let port = arguments["UFBPort"] as? String,
-              let url = LocalTransport.endpoint(port: port),
+              let url = LocalReceiver.endpoint(port: port),
               let path = arguments["UFBApprovalDirectory"] as? String, path.hasPrefix("/")
         else { return nil }
         endpoint = url
         directory = URL(fileURLWithPath: path, isDirectory: true)
     }
 
-    func record(_ manifest: Manifest) throws {
+    func record(_ report: Report) throws {
         let failure = Problem("Sent, but Codex could not pick up the message. Check directory permissions and retry.")
         guard mkdir(directory.path, 0o700) == 0 || errno == EEXIST else { throw failure }
         let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
@@ -26,9 +25,8 @@ struct Approval {
         guard fstat(folder, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o7777 == 0o700
         else { throw failure }
 
-        let digest = SHA256.hash(data: Data((manifest.message ?? "").utf8))
-            .map { String(format: "%02x", $0) }.joined()
-        let name = manifest.id.uuidString.lowercased() + ".sha256"
+        let digest = Data(report.message.utf8).sha256
+        let name = report.id.uuidString.lowercased() + ".sha256"
         // Publish a complete digest atomically, including when replaying a delivery.
         let temp = "." + UUID().uuidString
         let fd = openat(folder, temp, O_WRONLY | O_CREAT | O_EXCL, 0o600)

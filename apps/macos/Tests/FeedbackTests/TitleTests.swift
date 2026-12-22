@@ -21,21 +21,20 @@ final class TitleTests: XCTestCase {
         }
         model.draft.message = " Loses filters "
         await model.suggestTitle()
-        let first = try model.draft.review().manifest
-        XCTAssertEqual(first.subjectSource, "generated")
+        let first = try model.draft.review()
+        XCTAssertEqual(first.report.fields["subject"], "Filters reset")
         XCTAssertEqual(SentFeedback(first).title, "Filters reset")
         model.draft.message = "Edited"
         XCTAssertNil(model.draft.title)
         model.draft.title = FeedbackTitle(text: "Search")
         model.draft.message = "Edited again"
         await model.suggestTitle()
-        let second = try model.draft.review().manifest
-        XCTAssertNotEqual(first.id, second.id)
-        XCTAssertEqual(second.subject, "Search")
-        XCTAssertNil(second.subjectSource)
+        let second = try model.draft.review().report
+        XCTAssertNotEqual(first.report.id, second.id)
+        XCTAssertEqual(second.fields["subject"], "Search")
         model.draft.title = FeedbackTitle(text: "")
         await model.suggestTitle()
-        XCTAssertNil(try model.draft.review().manifest.subject)
+        XCTAssertNil(try model.draft.review().report.fields["subject"])
     }
 
     @MainActor

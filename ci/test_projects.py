@@ -17,7 +17,8 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("extension/build.py"), {"extension"})
         self.assertEqual(affected("extension/popup.js"), {"extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("README.md"), set())
-        self.assertEqual(affected("apps/macos/Sources/Feedback/FeedbackBrand.swift"), {"ios", "macos"})
+        for name in ("DraftFile", "EmailMessage", "FeedbackBrand"):
+            self.assertEqual(affected(f"apps/macos/Sources/Feedback/{name}.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/FeedbackTitle.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/MediaCommentEditor.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/MessageViews.swift"), {"ios", "macos"})
@@ -27,7 +28,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/ios/App/View.swift"), {"ios"})
         self.assertEqual(affected("apps/macos/project.yml"), {"macos"})
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
-        self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
+        self.assertEqual(affected("swift/Sources/UFB/Report.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
         self.assertEqual(affected("web/vendor/js-yaml.js"), {"docs", "web", "studio", "storybook", "relay"})
         for name in ("annotations", "mail", "sink"):

@@ -1,5 +1,4 @@
 import XCTest
-import UFB
 @testable import Feedback
 
 final class EmailTests: XCTestCase {
@@ -22,7 +21,7 @@ final class EmailTests: XCTestCase {
 
     private func email(_ draft: Draft, mention: Bool = false) throws -> EmailMessage {
         let report = try draft.review()
-        return EmailMessage(to: "sam@example.org", manifest: report.manifest, files: report.files, mention: mention)
+        return EmailMessage(to: "sam@example.org", draft: report.draft, fields: report.report.fields, mention: mention)
     }
 
     func testAddresses() {
@@ -40,12 +39,9 @@ final class EmailTests: XCTestCase {
         try draft.add([file("Before.png"), file("before.png"), file("notes.txt")])
         draft.place(draft.files[0], at: nil)
         draft.setText("Then it went blank.", after: draft.files[0].id)
-        draft.app = "Corkboard"
-        try draft.setComments([
-            MediaComment(artifactID: draft.files[0].id, comment: "Cut off", x: 0.1, y: 0.1),
-            MediaComment(artifactID: draft.files[1].id, comment: "Fine here", x: 0.5, y: 0.5)
-        ])
-        XCTAssertEqual(draft.files.count, 4)
+        draft.app = SelectedApp(name: "Corkboard", version: "2.1")
+        draft.notes = [FileNote(file: draft.files[0].id, comment: "Cut off", x: 0.1, y: 0.1),
+                       FileNote(file: draft.files[1].id, comment: "Fine here", x: 0.5, y: 0.5)]
         let message = try email(draft, mention: true)
         XCTAssertEqual(message.body, """
             I opened the board.
@@ -55,13 +51,14 @@ final class EmailTests: XCTestCase {
             Then it went blank.
 
             Before.png, near the top left: Cut off
-            before 2.png, near the middle: Fine here
+            before (2).png, near the middle: Fine here
 
             App: Corkboard
+            Version: 2.1
 
             Sent with UFB: https://ufb.brandonbloom.name/
             """)
-        XCTAssertEqual(message.files.map(\.name), ["Before.png", "before 2.png", "notes.txt"])
+        XCTAssertEqual(message.files.map(\.name), ["Before.png", "before (2).png", "notes.txt"])
         XCTAssertEqual(message.subject, "I opened the board.")
         let plain = try email(draft)
         XCTAssertFalse((plain.body + plain.subject).localizedCaseInsensitiveContains("ufb"))
@@ -85,8 +82,8 @@ final class EmailTests: XCTestCase {
         var draft = Draft()
         try draft.add([file("clip.mov")])
         let id = draft.files[0].id
-        try draft.setComments([MediaComment(artifactID: id, comment: "Freezes", startMS: 72_500),
-                               MediaComment(artifactID: id, comment: "Silent", startMS: 1000, endMS: 65_000)])
+        draft.notes = [FileNote(file: id, comment: "Freezes", startMS: 72_500),
+                       FileNote(file: id, comment: "Silent", startMS: 1000, endMS: 65_000)]
         XCTAssertEqual(try email(draft).body, "clip.mov, at 1:12.500: Freezes\nclip.mov, 0:01 to 1:05: Silent")
     }
 
@@ -120,9 +117,9 @@ final class EmailTests: XCTestCase {
         model.mailApp = mail
         model.configureReceiver(port: "50123", approval: nil)
         await model.restoreDrafts(from: store)
-        var sent = [Manifest]()
+        var sent = [ReviewedDraft]()
         var address: String?
-        model.didSend = { [weak model] in sent.append($0); address = model?.email }
+        model.didSend = { [weak model] reviewed, _ in sent.append(reviewed); address = model?.email }
         model.draft.title = FeedbackTitle(text: "Filters")
         model.draft.message = "Search loses filters"
         model.useEmail("not an address")
@@ -153,7 +150,7 @@ final class EmailTests: XCTestCase {
         var closed = false
         await model.finishEmail { closed = true }
         XCTAssertTrue(closed)
-        XCTAssertEqual(sent.map(\.message), ["Search loses filters again"])
+        XCTAssertEqual(sent.map(\.draft.message), ["Search loses filters again"])
         XCTAssertEqual(address, "sam@example.org")
         XCTAssertTrue(try store.entries().isEmpty)
     }

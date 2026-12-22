@@ -107,9 +107,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
         // A local demo opens the composer without sampling the foreground app.
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        if let port = arguments["UFBPort"] as? String, LocalTransport.endpoint(port: port) != nil {
+        if let port = arguments["UFBPort"] as? String, LocalReceiver.endpoint(port: port) != nil {
             model.configureReceiver(port: port, approval: Approval(arguments: arguments))
-            recent.restore(from: model.approval)
             if let path = arguments["UFBManagedBuild"] as? String {
                 monitorBuild(URL(fileURLWithPath: path))
             } else {
@@ -157,8 +156,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
            app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             let version = app.bundleURL.flatMap { Bundle(url: $0) }?
                 .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            model.suggestion = [app.localizedName, app.bundleIdentifier, version]
-                .compactMap { $0 }.joined(separator: " · ")
+            model.suggestion = (app.localizedName ?? app.bundleIdentifier).map { SelectedApp(name: $0, version: version) }
         }
         presentComposer()
     }

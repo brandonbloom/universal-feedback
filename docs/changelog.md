@@ -6,6 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- The [Mac](macos.html) and [iPhone](ios.html) apps save and send the new [report format](sink.html). On iPhone, enter a website to send feedback where the site asks for it. Sent reports on the Mac show the receiver's status and replies. Update the receiver with the app: `ufb serve` on the Mac, or the household tracker for the iPhone.
+- The older types are gone from the [Swift SDK](swift.html).
 - The private tracker in `relay/` follows the [sink](sink.html) and [tracker](tracker.html) specs. A message is safe before its files arrive, reporters can write or remove a report at any time, and `ufb tracker` names files by number. It works once the new version is deployed.
 - The [Android SDK](android.html) writes and sends the new [report format](sink.html) with `Report` and `Client`. It can follow, answer and remove tracked reports. `Draft`, `SendChecks` and the older bundle are gone.
 - The [Mac](macos.html#email) and [iPhone](ios.html#email) apps can email anyone too. Your mail app opens an ordinary email with your files attached, and sends it from you.

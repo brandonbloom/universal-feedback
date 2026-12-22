@@ -1,4 +1,3 @@
-import CryptoKit
 import SwiftUI
 import UFB
 
@@ -8,17 +7,18 @@ struct SentFeedback: Codable, Identifiable {
     let subject: String?
     let message: String
     let files: [String]
-    let port: String?
     let email: String?
+    /// Where the receiver keeps the report, if it can show it again.
+    let report: URL?
 
-    init(_ manifest: Manifest, at date: Date = Date(), destination: URL? = nil, email: String? = nil) {
-        port = destination?.port.map(String.init)
-        self.email = email
-        id = manifest.id
+    init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil) {
+        id = reviewed.report.id
         self.date = date
-        subject = manifest.subject
-        message = manifest.message ?? ""
-        files = manifest.artifacts.map(\.name)
+        subject = reviewed.draft.title?.value
+        message = reviewed.draft.message
+        files = reviewed.draft.files.map(\.info.name)
+        report = delivery?.report
+        self.email = email
     }
 
     var title: String {
@@ -26,19 +26,6 @@ struct SentFeedback: Codable, Identifiable {
         let text = (subject ?? (words.isEmpty ? files.first ?? "Files only" : words))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
-    }
-
-    // Only import a local send whose exact message matches the Mac's delivery record.
-    init?(verified manifest: Manifest, directory: URL, destination: URL? = nil) {
-        let marker = directory.appendingPathComponent(manifest.id.uuidString.lowercased() + ".sha256")
-        let expected = SHA256.hash(data: Data((manifest.message ?? "").utf8))
-            .map { String(format: "%02x", $0) }.joined()
-        guard let info = try? marker.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
-                                                               .fileSizeKey, .contentModificationDateKey]),
-              info.isRegularFile == true, info.isSymbolicLink != true, info.fileSize == 64,
-              let date = info.contentModificationDate, (try? Data(contentsOf: marker)) == Data(expected.utf8)
-        else { return nil }
-        self.init(manifest, at: date, destination: destination)
     }
 }
 
@@ -92,23 +79,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         content = HistoryView(history: history, composer: composer, openDraft: openDraft)
         parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
-        composer.didSend = { [weak self, weak composer] manifest in
-            self?.record(SentFeedback(manifest, destination: composer?.destination, email: composer?.email))
-        }
-    }
-
-    func restore(from approval: Approval?) {
-        guard let approval, !FileManager.default.fileExists(atPath: file.path),
-              FileManager.default.fileExists(atPath: approval.directory.path) else { return }
-        Task {
-            let client = Client(base: approval.endpoint, transport: LocalTransport())
-            guard let history = try? await client.history(),
-                  !FileManager.default.fileExists(atPath: file.path) else { return }
-            entries = Array(history.compactMap { report -> SentFeedback? in
-                guard report.id == report.manifest.id, report.transfers.allSatisfy(\.complete) else { return nil }
-                return SentFeedback(verified: report.manifest, directory: approval.directory, destination: approval.endpoint)
-            }.sorted { $0.date > $1.date }.prefix(10))
-            persist()
+        composer.didSend = { [weak self, weak composer] reviewed, delivery in
+            self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
         }
     }
 
@@ -370,7 +342,7 @@ struct HistoryView: View {
                                    description: Text("Up to ten recent reports appear here on this Mac."))
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry, approval: composer.approval).id(entry.id)
+            SentFeedbackView(entry: entry).id(entry.id)
         } else {
             Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
@@ -379,7 +351,6 @@ struct HistoryView: View {
 
 struct SentFeedbackView: View {
     let entry: SentFeedback
-    let approval: Approval?
 
     var body: some View {
         ScrollView {
@@ -388,13 +359,12 @@ struct SentFeedbackView: View {
                 Text(entry.date.formatted()).foregroundStyle(.secondary)
                 if let email = entry.email { Text(verbatim: "To \(email)") } else { ReportReference(id: entry.id) }
                 Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
-                if let endpoint = entry.endpoint(approval: approval) {
-                    ReportInspection(entry: entry, endpoint: endpoint).id(endpoint)
-                } else if !entry.files.isEmpty {
+                if !entry.files.isEmpty {
                     Divider()
                     Text("Attachments").bold()
                     Text(verbatim: entry.files.joined(separator: "\n"))
                 }
+                if let report = entry.report { ReportStatus(address: report).id(report) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
         }.frame(minWidth: 320, minHeight: 200)
     }

@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import XCTest
 import UFB
 @testable import Feedback
@@ -51,24 +50,26 @@ final class FeedbackTests: XCTestCase {
     @MainActor
     func testConsentAndReset() throws {
         let model = Composer()
-        model.suggestion = "Example · org.example · 1"
+        let app = SelectedApp(name: "Example", version: "1")
+        model.suggestion = app
         model.draft.message = "  A suggestion  "
         model.review()
-        let first = try XCTUnwrap(model.report?.manifest)
-        XCTAssertNil(first.app)
+        let first = try XCTUnwrap(model.report?.report)
+        XCTAssertNil(first.fields["app"])
         XCTAssertEqual(first.message, "A suggestion")
         model.edit()
         model.review()
-        XCTAssertEqual(first.id, model.report?.manifest.id)
+        XCTAssertEqual(first.id, model.report?.report.id)
         model.edit()
         model.includesAppDetails = true
         model.review()
-        XCTAssertNotEqual(first.id, model.report?.manifest.id)
-        XCTAssertEqual(model.report?.manifest.app, model.suggestion)
+        XCTAssertNotEqual(first.id, model.report?.report.id)
+        XCTAssertEqual(model.report?.report.fields["app"], "Example")
+        XCTAssertEqual(model.report?.report.fields["version"], "1")
         model.edit()
         model.includesAppDetails = false
-        XCTAssertNil(try model.draft.review().manifest.app)
-        XCTAssertEqual(model.suggestion, "Example · org.example · 1")
+        XCTAssertNil(try model.draft.review().report.fields["app"])
+        XCTAssertEqual(model.suggestion, app)
         model.reset()
         XCTAssertNil(model.draft.app)
         XCTAssertNil(model.suggestion)
@@ -82,16 +83,15 @@ final class FeedbackTests: XCTestCase {
         try draft.add([url])
         let report = try draft.review()
         try Data("changed".utf8).write(to: url)
-        XCTAssertEqual(report.files[0].bytes, original)
-        XCTAssertEqual(report.manifest.artifacts[0].name, "demo.txt")
-        XCTAssertNil(report.manifest.message)
-        draft.remove(report.files[0].id)
+        XCTAssertEqual(report.report.files, ["attachments/demo.txt": original])
+        XCTAssertEqual(report.report.message, "")
+        draft.remove(report.draft.files[0].id)
         XCTAssertThrowsError(try draft.review())
-        XCTAssertNotEqual(report.manifest.id, draft.id)
-        let archive = try report.archive()
+        XCTAssertNotEqual(report.report.id, draft.id)
+        let archive = try report.report.archive()
         XCTAssertTrue(archive.contains(original))
         XCTAssertFalse(archive.contains(Data(url.path.utf8)))
-        XCTAssertTrue(archive.contains(Data("artifacts/\(report.files[0].id.uuidString.lowercased())".utf8)))
+        XCTAssertTrue(archive.contains(Data("attachments/demo.txt".utf8)))
     }
 
     func testLimitsAndAtomicSelection() throws {
@@ -103,7 +103,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertThrowsError(try draft.add(Array(repeating: url, count: 17)))
         draft.message = String(repeating: "a", count: 16385)
         XCTAssertThrowsError(try draft.review())
-        for port in ["", "65536", "0", "8@host", "80/path"] { XCTAssertNil(LocalTransport.endpoint(port: port)) }
+        for port in ["", "65536", "0", "8@host", "80/path"] { XCTAssertNil(LocalReceiver.endpoint(port: port)) }
     }
 
     func testApprovalRequiresExplicitLaunchOptions() throws {
@@ -115,23 +115,22 @@ final class FeedbackTests: XCTestCase {
         let approval = try XCTUnwrap(Approval(arguments: ["UFBPort": "50001", "UFBApprovalDirectory": folder.path]))
         var draft = Draft()
         try draft.add([file])
-        let report = try draft.review()
-        try approval.record(report.manifest)
-        let url = folder.appendingPathComponent(report.manifest.id.uuidString.lowercased() + ".sha256")
+        let report = try draft.review().report
+        try approval.record(report)
+        let url = folder.appendingPathComponent(report.id.uuidString.lowercased() + ".sha256")
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8),
                        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
-        XCTAssertThrowsError(try approval.record(report.manifest))
+        XCTAssertThrowsError(try approval.record(report))
     }
 
     @MainActor
     func testGoInterop() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard let port = env["FEEDBACK_TEST_PORT"], let url = LocalTransport.endpoint(port: port),
+        guard let port = env["FEEDBACK_TEST_PORT"], let url = LocalReceiver.endpoint(port: port),
               Int(port)! >= 49152, let cli = env["FEEDBACK_TEST_CLI"] else {
             throw XCTSkip("Requires disposable Go receiver and verifier")
         }
-        let client = Client(base: url, transport: LocalTransport())
         let file = try sample(Data(repeating: 65, count: (1 << 20) + 5))
         let folder = file.deletingLastPathComponent().appendingPathComponent("approved")
         let model = Composer()
@@ -154,7 +153,7 @@ final class FeedbackTests: XCTestCase {
         try draft.add([file])
         let report = try draft.review()
         let bundle = file.appendingPathExtension("ufb")
-        try report.archive().write(to: bundle)
+        try report.report.archive().write(to: bundle)
         let verify = Process()
         verify.executableURL = URL(fileURLWithPath: cli)
         verify.arguments = ["verify", bundle.path]
@@ -164,72 +163,69 @@ final class FeedbackTests: XCTestCase {
         let index = folder.deletingLastPathComponent().appendingPathComponent("history")
         let recent = RecentFeedback(directory: index)
         recent.install(in: NSMenu(), composer: model) {}
-        await model.send(report, to: url, transport: LostUploadResponse())
+        let lost = Connection { request in
+            let answer = try await Connection.direct.perform(request)
+            if request.httpMethod == "POST" { throw URLError(.networkConnectionLost) }
+            return answer
+        }
+        await model.send(report, to: url, connection: lost)
         XCTAssertTrue(recent.entries.isEmpty)
-        XCTAssertEqual(model.receipt?.id, report.manifest.id)
+        XCTAssertNil(model.receipt)
         XCTAssertFalse(model.sent)
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
-        let partial = try await client.read(report.manifest.id)
-        XCTAssertEqual(partial.transfers.first?.offset, 1 << 20)
-        XCTAssertEqual(partial.transfers.first?.complete, false)
         for _ in 0..<2 {
             await model.send(report, to: url)
             XCTAssertTrue(model.sent, model.status)
             model.edit()
         }
         let fm = FileManager.default
-        let name = report.manifest.id.uuidString.lowercased() + ".sha256"
+        let name = report.report.id.uuidString.lowercased() + ".sha256"
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), [name])
         let proof = folder.appendingPathComponent(name)
-        let expected = SHA256.hash(data: Data("Sample e\u{301} 🧪\nsecond line".utf8))
-            .map { String(format: "%02x", $0) }.joined()
-        XCTAssertEqual(try Data(contentsOf: proof), Data(expected.utf8))
+        XCTAssertEqual(try String(contentsOf: proof, encoding: .utf8), Data("Sample e\u{301} 🧪\nsecond line".utf8).sha256)
         XCTAssertEqual(try fm.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int, 0o700)
         XCTAssertEqual(try fm.attributesOfItem(atPath: proof.path)[.posixPermissions] as? Int, 0o600)
-        model.port = "12345"
         let entry = try XCTUnwrap(RecentFeedback(directory: index).entries.first)
-        let destination = try XCTUnwrap(entry.endpoint(approval: nil))
-        XCTAssertEqual(destination, url)
-        let reader = Client(base: destination, transport: LocalTransport())
-        let snapshot = try await entry.read(using: reader)
-        let attachment = try XCTUnwrap(snapshot.manifest.artifacts.first)
-        let downloaded = try await reader.download(attachment, from: entry.id)
-        XCTAssertEqual(downloaded, report.files[0].bytes)
-        let mismatch = SentFeedback(try Manifest(id: entry.id, message: "Other"))
-        do {
-            _ = try await mismatch.read(using: reader)
-            XCTFail("Expected a mismatched local entry to fail verification")
-        } catch FeedbackError.integrity {}
-        let history = try await client.history()
-        XCTAssertEqual(history.count, 2)
-        XCTAssertEqual(history.first?.transfers.first?.offset, report.files[0].bytes.count)
-    }
-}
-
-private struct LostUploadResponse: Transport {
-    func perform(_ request: URLRequest) async throws -> Data {
-        let response = try await LocalTransport().perform(request)
-        if request.httpMethod == "PUT" { throw URLError(.networkConnectionLost) }
-        return response
+        let stored = try await Connection.direct.report(XCTUnwrap(entry.report))
+        XCTAssertEqual(stored.id, report.report.id.uuidString.lowercased())
+        XCTAssertEqual(stored.missing ?? [], [])
+        let page = try XCTUnwrap(stored.page.flatMap(URL.init(string:)))
+        XCTAssertTrue(LocalReceiver.owns(page, at: url))
+        let site = try await Site.find(url.absoluteString)
+        let history = try await Connection.direct.reports(XCTUnwrap(site.reports))
+        XCTAssertEqual(history.reports.count, 2)
     }
 }
 
 final class MediaAttachmentTests: XCTestCase {
     func testRemovingTargetPreservesOtherComments() throws {
         var draft = Draft()
-        let files = ["image/png", "video/mp4"].map { type in
-            let bytes = Data(type.utf8)
-            return Evidence(info: Artifact(name: "example", mediaType: type, data: bytes), bytes: bytes)
-        }
+        let files = [Evidence(name: "a.png", mediaType: "image/png"), Evidence(name: "b.mp4", mediaType: "video/mp4")]
         draft.append(files)
-        try draft.setComments([
-            MediaComment(artifactID: files[0].id, comment: "Here", x: 0.2, y: 0.4),
-            MediaComment(artifactID: files[1].id, comment: "Pause", startMS: 10)
-        ])
-        XCTAssertFalse(try draft.review().archive().isEmpty)
-        try draft.removeWithComments(files[0])
-        XCTAssertEqual(try draft.files.comments().map(\.artifactID), [files[1].id])
-        try draft.removeWithComments(files[1])
-        XCTAssertTrue(draft.files.isEmpty)
+        draft.notes = [FileNote(file: files[0].id, comment: "Here", x: 0.2, y: 0.4),
+                       FileNote(file: files[1].id, comment: "Pause", startMS: 10)]
+        XCTAssertNotNil(try draft.review().report.files[FileComment.path])
+        draft.remove(files[0].id)
+        XCTAssertEqual(draft.notes.map(\.file), [files[1].id])
+        draft.remove(files[1].id)
+        XCTAssertTrue(draft.files.isEmpty && draft.notes.isEmpty)
+    }
+
+    func testReportNamesFilesAndDetails() throws {
+        var draft = Draft()
+        let files = [Evidence(name: "Photo.png", mediaType: "image/png", "one"), Evidence(name: "photo.png", mediaType: "image/png", "two")]
+        draft.append(files)
+        draft.title = FeedbackTitle(text: "Order")
+        draft.app = SelectedApp(name: "Corkboard", version: "2.1")
+        draft.message = " Before\n"
+        draft.place(files[1], at: nil)
+        draft.notes = [FileNote(file: files[1].id, comment: "Here", x: 0.25, y: 0.5)]
+        let report = try draft.review().report
+        XCTAssertEqual(report.message, "Before\n\n![photo.png](<attachments/photo (2).png>)")
+        XCTAssertEqual(report.files["attachments/photo (2).png"], Data("two".utf8))
+        XCTAssertEqual(report.fields, ["subject": "Order", "app": "Corkboard", "version": "2.1",
+                                       "via": ReportingApp.current.via])
+        let comments = try XCTUnwrap(report.files[FileComment.path])
+        XCTAssertTrue(String(decoding: comments, as: UTF8.self).contains(#""file" : "attachments/photo (2).png""#))
     }
 }

@@ -3,15 +3,17 @@ import UFB
 
 enum Issue: String, LocalizedError {
     case file = "Choose up to 16 nonempty files totaling at most 16 MiB, with names up to 128 characters."
-    case endpoint = "Enter an HTTPS origin or use HTTP on localhost or 127.0.0.1. Leave out credentials, paths and queries."
+    case endpoint = "Enter a web address such as example.org. Leave out credentials, paths and queries."
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
     case account = "Sign in with the Fulbloom account that started this delivery, or copy it to a new draft."
+    case signedOut = "Sign in to Fulbloom again to send. Your report is saved."
+    case moved = "This site now sends feedback somewhere else. Copy this to a new draft to send it there."
     case incomplete = "The receiver has not confirmed all files. Retry to check again."
     var errorDescription: String? { rawValue }
 }
 
-struct Attachment: Codable, CommentFile {
-    let info: Artifact
+struct Attachment: Codable, DraftFile {
+    let info: FileInfo
     let bytes: Data
     var id: UUID { info.id }
 }
@@ -19,6 +21,7 @@ struct Attachment: Codable, CommentFile {
 struct ReportingApp: Codable {
     let name: String
     let version: String
+    var via: String { "\(name) \(version)" }
 
     static var current: Self? {
         let bundle = Bundle.main
@@ -29,6 +32,21 @@ struct ReportingApp: Codable {
     }
 }
 
+/// What a send started with. Its content no longer changes, so a retry sends the same report.
+struct SentCopy: Codable, Equatable {
+    let id: UUID
+    let message, subject: String?
+}
+
+/// The receiver’s answer. Older ones have only a time.
+struct Receipt: Codable {
+    var received: String?
+    var ref: String?
+    /// Private, because an address like this may work for anyone.
+    var report: URL?
+}
+
+/// A draft, and what became of it. The report that leaves this device is a `UFB.Report`.
 struct Report: Codable, Identifiable, MessageDraft {
     var id = UUID()
     // Keep the library key stable when editing a previously exported draft.
@@ -48,10 +66,18 @@ struct Report: Codable, Identifiable, MessageDraft {
     }
     var destination = ""
     var files: [Attachment] = [] { didSet { edited() } }
-    // A local retry binding only. Never add it to the manifest or exported bundle.
+    // Drafts from older versions of the app have none.
+    private(set) var comments: [FileNote]?
+    var notes: [FileNote] {
+        get { comments ?? [] }
+        set { comments = newValue; edited() }
+    }
+    // A local retry binding only. Never add it to the report or exported bundle.
     private(set) var householdReporter: String?
     private(set) var frozenOrigin: URL?
-    var frozen: Manifest?
+    // Where the site asked for this report to go.
+    private(set) var frozenAddress: URL?
+    var frozen: SentCopy?
     var receipt: Receipt?
     var delivered = false
     var modified = Date()
@@ -71,26 +97,35 @@ struct Report: Codable, Identifiable, MessageDraft {
         return SendChecks(message: message, mediaTypes: files.map { $0.info.mediaType })
     }
 
-    func sendWarning() throws -> String? {
+    /// What to confirm before sending to a site.
+    func sendWarning(for site: Site) throws -> String? {
         let url = try origin()
         guard frozen == nil else { return nil }
         var warnings = [String]()
         if let missing = sendChecks { warnings.append(missing.message) }
         if !Household.matches(url) {
-            let manifest = try declaration()
-            let checks = try manifest.review(parts: Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0.bytes) }))
+            let screening = try written().screened()
+            if let host = site.send?.url.host, host != url.host {
+                warnings.append("This site’s feedback goes to \(host).")
+            }
+            switch site.audience {
+            case .public: warnings.append("The site says anyone can read what you send.")
+            case .private: break
+            case nil: warnings.append("The site doesn’t say who can read what you send.")
+            }
             if !files.isEmpty {
                 warnings.append("This destination will receive \(files.count == 1 ? "the attached file" : "all \(files.count) attached files"), including filenames and metadata.")
             }
-            if checks.contains(where: { !$0.flags.isEmpty }) {
+            if !screening.findings.isEmpty {
                 warnings.append("Your report may contain a private address or credential. Check it before sharing.")
             }
-            if checks.contains(where: { $0.status != "screened" }) {
+            if !screening.unchecked.isEmpty {
                 warnings.append("Some file contents couldn’t be checked on this device.")
             }
         }
         guard !warnings.isEmpty else { return nil }
-        return (["Send to \(url.absoluteString)?"] + warnings).joined(separator: "\n\n")
+        let place = [site.name, url.absoluteString].compactMap { $0 }.joined(separator: " at ")
+        return (["Send to \(place)?"] + warnings).joined(separator: "\n\n")
     }
 
     var remaining: Int { (16 << 20) - files.reduce(0) { $0 + $1.bytes.count } }
@@ -99,19 +134,21 @@ struct Report: Codable, Identifiable, MessageDraft {
         guard frozen == nil, files.count < 16, !bytes.isEmpty, bytes.count <= remaining,
               !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               name.unicodeScalars.count <= 128 else { throw Issue.file }
-        files.append(Attachment(info: Artifact(name: name, mediaType: type, data: bytes), bytes: bytes))
+        files.append(Attachment(info: FileInfo(name: name, mediaType: type, data: bytes), bytes: bytes))
     }
 
-    // Removing a file takes its comments and its place in the message with it.
-    mutating func remove(_ file: Attachment) throws {
-        let kept = try files.removing(file, limit: 16 << 20)
-        unplace(file.id)
-        files = kept
+    mutating func remove(_ file: Attachment) {
+        forget(file.id)
+        files.removeAll { $0.id == file.id }
     }
 
+    /// The site to look up. A bare domain means HTTPS.
     func origin() throws -> URL {
-        guard let parts = URLComponents(string: destination), let host = parts.host, !host.isEmpty,
-              parts.scheme == "https" || (parts.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)),
+        let text = destination.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let parts = URLComponents(string: text.contains("://") ? text : "https://" + text),
+              let host = parts.host, !host.isEmpty,
+              parts.scheme == "https" && host.contains(".") ||
+                  parts.scheme == "http" && ["127.0.0.1", "localhost"].contains(host),
               parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
               ["", "/"].contains(parts.path), (1...65535).contains(parts.port ?? 443),
               let url = parts.url, frozenOrigin == nil || frozenOrigin == url else { throw Issue.endpoint }
@@ -126,27 +163,32 @@ struct Report: Codable, Identifiable, MessageDraft {
     }
 
     mutating func archive() throws -> Data {
-        let manifest = try declaration()
-        let bytes = try manifest.archive(parts: Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0.bytes) }))
+        let bytes = try written().archive()
         exported = true
         return bytes
     }
 
-    func declaration() throws -> Manifest {
-        if let frozen { return frozen }
-        guard message.unicodeScalars.count <= 16384,
-              let value = try? Manifest(id: submissionID ?? id, message: message, subject: subject?.value,
-                                        subjectSource: subject?.source, reportingApp: producer?.name,
-                                        reportingAppVersion: producer?.version, artifacts: files.map(\.info))
-        else { throw Issue.content }
-        return value
+    /// The report as it leaves this device.
+    func written() throws -> UFB.Report {
+        guard message.unicodeScalars.count <= 16384 else { throw Issue.content }
+        var fields = [String: String]()
+        fields["subject"] = frozen == nil ? subject?.value : frozen?.subject
+        fields["via"] = producer?.via
+        do { return try written(id: frozen?.id ?? submissionID ?? id, fields: fields) }
+        catch is InvalidReport { throw Issue.content }
     }
 
-    @MainActor func send(transport: any Transport = DirectTransport(), reporter: String? = nil,
-              checkpoint: (Report) throws -> Void,
-              progress: @escaping @Sendable (String, Int) -> Void) async throws {
+    func sentCopy() throws -> SentCopy {
+        let report = try written()
+        return SentCopy(id: report.id, message: message, subject: report.fields["subject"])
+    }
+
+    /// Send to the site from ``origin()``. Sending again after a failure is safe.
+    @MainActor func send(to site: Site, using connection: Connection, reporter: String? = nil,
+                         checkpoint: (Report) throws -> Void) async throws {
         let url = try origin()
-        let client = Client(base: url, transport: transport)
+        guard let destination = site.send else { throw Issue.endpoint }
+        guard frozenAddress == nil || frozenAddress == destination.url else { throw Issue.moved }
         var copy = self
         if Household.matches(url) {
             guard let reporter, Household.validReporter(reporter),
@@ -155,49 +197,16 @@ struct Report: Codable, Identifiable, MessageDraft {
         } else if householdReporter != nil || reporter != nil {
             throw Issue.endpoint
         }
-        let manifest = try declaration()
+        let report = try written()
         copy.frozenOrigin = url
-        copy.frozen = manifest
+        copy.frozenAddress = destination.url
+        copy.frozen = try sentCopy()
         try checkpoint(copy)
-        if copy.receipt == nil {
-            copy.receipt = try await client.submit(manifest)
-            try checkpoint(copy)
-        }
-        for file in files {
-            try await client.upload(file.bytes, artifact: file.info, to: manifest.id) { progress(file.info.name, $0) }
-        }
-        if !files.isEmpty {
-            let snapshot = try await client.read(manifest.id)
-            guard snapshot.id == manifest.id, files.allSatisfy({ file in
-                snapshot.transfers.contains { $0.id == file.id && $0.complete && $0.offset == file.bytes.count }
-            }) else { throw Issue.incomplete }
-        }
+        let delivery = try await connection.send(report, to: destination)
+        guard delivery.missing.isEmpty else { throw Issue.incomplete }
+        copy.receipt = Receipt(ref: delivery.ref, report: delivery.report)
         copy.delivered = true
         try checkpoint(copy)
-    }
-}
-
-// A redirect must never move reviewed content to another origin.
-final class DirectTransport: NSObject, Transport, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest) async -> URLRequest? { nil }
-
-    func perform(_ request: URLRequest) async throws -> Data {
-        try await response(request).0
-    }
-
-    func response(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.urlCache = nil
-        config.urlCredentialStorage = nil
-        let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw FeedbackError.invalid }
-        guard (200..<300).contains(http.statusCode) else { throw FeedbackError.response(http.statusCode) }
-        return (data, http)
     }
 }
 
@@ -208,6 +217,7 @@ struct DraftSnapshot: Equatable {
     private let generated: Bool
     private let destination: String
     private let files: [UUID]
+    private let notes: [FileNote]
 
     init(_ report: Report) {
         message = report.message
@@ -215,11 +225,13 @@ struct DraftSnapshot: Equatable {
         generated = report.subject?.generated == true
         destination = report.destination
         files = report.files.map(\.id)
+        notes = report.notes
     }
 
     func risksLosingEdits(in report: Report) -> Bool {
         guard report.frozen == nil else { return false }
-        if message != report.message || destination != report.destination || files != report.files.map(\.id) {
+        if message != report.message || destination != report.destination || files != report.files.map(\.id) ||
+            notes != report.notes {
             return true
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.

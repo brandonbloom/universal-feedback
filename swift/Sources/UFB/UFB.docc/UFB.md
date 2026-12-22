@@ -45,11 +45,3 @@ Keep the same report across retries.
 ### Follow
 
 - ``TrackedReport``
-
-### Older format
-
-- ``Manifest``
-- ``Artifact``
-- ``MediaComment``
-- ``PrivacyCheck``
-- ``Client``
