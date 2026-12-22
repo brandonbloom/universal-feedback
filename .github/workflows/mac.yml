@@ -1,0 +1,23 @@
+# Test a branch on our own Mac, for example:
+# gh api repos/brandonbloom/universal-feedback/actions/workflows/mac.yml/dispatches \
+#   -f ref=my-branch -f 'inputs[command]=swift test --package-path apps/macos'
+name: Mac
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Shell command to run from the repository root
+        required: true
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: mac-vm
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - run: bash -euo pipefail -c "$COMMAND"
+        env:
+          COMMAND: ${{ inputs.command }}

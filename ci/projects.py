@@ -137,6 +137,9 @@ def changes():
 
 
 def runner(job):
+    if job in APPLE:
+        # Paid macOS runners cost ten times Linux ones, so use our own.
+        return "mac-vm"
     if job == "quick":
         return "ubuntu-slim"
     # Hurl's Linux build needs libxml2.so.2, which Ubuntu 26.04 dropped.
@@ -150,8 +153,7 @@ def plan(event, paths=()):
         jobs |= {"quick": projects & QUICK, "apple": projects & APPLE}
         suite = "basic"
     elif event in {"schedule", "workflow_dispatch"}:
-        # Paid macOS runners cost ten times Linux ones. Apple app builds run elsewhere.
-        jobs = {name: {name} for name in ALL - APPLE}
+        jobs = {name: {name} for name in ALL}
         suite = "full"
     else:
         raise ValueError(f"Unexpected CI event {event}")

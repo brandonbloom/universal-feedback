@@ -62,7 +62,18 @@ Open `.build/swiftbook/review/index.html` to inspect differences. To accept a de
 
 ### Local CI trust boundary
 
-GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. Paid macOS runners cost ten times as much, so run app builds and tests on a Mac. The local machine has no GitHub Actions runner for this repository, because a runner would execute workflows from any pushed branch. The updater pulls from main instead.
+GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. The nightly and manual full runs build them on our own Mac, because a hosted one costs ten times as much as Linux. Workflows must never ask for a hosted Mac.
+
+Jobs with the `mac-vm` label run there, each in a new virtual machine that is deleted afterward. The machine can't see the Mac's files, keychain or GitHub login. The private [Mac CI guide](https://github.com/brandonbloom/fulbloom-cloud/blob/main/mac-ci/README.md) covers setup and isolation.
+
+Never put signing keys or other secrets in these jobs. While the Mac sleeps, jobs wait. To test a branch, use the **Mac** workflow.
+
+```sh
+gh api repos/brandonbloom/universal-feedback/actions/workflows/mac.yml/dispatches \
+  -f ref=my-branch -f 'inputs[command]=swift test --package-path apps/macos'
+```
+
+The app updater doesn't use a runner. It pulls from main instead.
 
 Before each update, the installed copy of `apps/macos/trusted_build.py` checks the official branch tip and each first-parent merge since the last verified commit against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop updates. After reviewing a direct push yourself, run the installer again to accept it. Installing by hand vouches for that revision and its history.
 
