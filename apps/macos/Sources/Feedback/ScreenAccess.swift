@@ -6,6 +6,9 @@ enum ScreenAccess {
 
     static var granted: Bool { CGPreflightScreenCaptureAccess() || windowTitlesVisible() == true }
 
+    /// Access is on, but this process started without it and can't capture yet.
+    static var needsRelaunch: Bool { granted && !CGPreflightScreenCaptureAccess() }
+
     /// The preflight answer can stay false until the app restarts. macOS also
     /// hides other apps' window titles without access, and that updates live.
     /// Returns nil when no other app has a window to judge by.

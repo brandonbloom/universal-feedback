@@ -127,7 +127,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             await model.restoreDrafts(from: DraftStore())
             guard ScreenAccess.requestedRecently(), ScreenAccess.granted else { return }
             model.capture.accessGranted()
-            returnFromSettings(granted: true)
+            returnFromSettings(granted: true, relaunching: false)
         }
         MenuAgent.running = self
     }
@@ -192,7 +192,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc private func captureDisplay() {
         guard ScreenAccess.granted else {
             AccessGuide.shared.present(from: item.button?.window?.frame) { [weak self] granted in
-                if granted { self?.takeScreenshot(hidingSettings: true) }
+                guard granted, let self else { return }
+                if ScreenAccess.needsRelaunch, self.relaunch() { return }
+                self.takeScreenshot(hidingSettings: true)
             }
             return
         }
@@ -244,9 +246,36 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     func applicationWillTerminate(_ notification: Notification) { model.capture.reset() }
 
+    /// Restarts the app so new access applies. The draft is saved on the way
+    /// out and the next launch reopens it. Returns false if work is in progress.
+    private func relaunch() -> Bool {
+        guard !model.busy, !model.capture.active, quickCapture == nil else { return false }
+        ScreenAccess.rememberRequest()
+        // The login job restarts its own copy.
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        if arguments["UFBManagedBuild"] == nil {
+            guard Bundle.main.bundleURL.pathExtension == "app" else { return false }
+            let opener = Process()
+            opener.executableURL = URL(fileURLWithPath: "/bin/sh")
+            // Wait for this copy to finish saving. Give up if it stays open.
+            opener.arguments = ["-c", """
+                pid=$1; app=$2; shift 2
+                for i in $(seq 100); do
+                  kill -0 "$pid" 2>/dev/null || exec /usr/bin/open -n "$app" --args "$@"
+                  sleep 0.1
+                done
+                """, "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+                + CommandLine.arguments.dropFirst()
+            guard (try? opener.run()) != nil else { return false }
+        }
+        NSApp.terminate(nil)
+        return true
+    }
+
     /// Brings the composer back after a trip to System Settings. With access
     /// newly on, suggest the screenshot that wasn't possible before.
-    func returnFromSettings(granted: Bool = false) {
+    func returnFromSettings(granted: Bool = false, relaunching: Bool = true) {
+        if granted, relaunching, ScreenAccess.needsRelaunch, relaunch() { return }
         if granted, !model.busy, model.report == nil { model.capture.suggest(target: .currentDisplay()) }
         window.presentFeedbackWindow()
     }

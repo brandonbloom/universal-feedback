@@ -39,9 +39,9 @@ With screen recording access, a new draft can suggest a screenshot of the displa
 
 <h3 id="screen-access">Turn on screen access</h3>
 
-Choose **Allow** beside **Screen Recording** in a draft. System Settings opens with a small panel at the bottom of its window. Drag **Feedback** from the panel into the list above and confirm with your password or Touch ID. The composer comes back with a screenshot suggestion, leaving System Settings out of the picture.
+Choose **Allow** beside **Screen Recording** in a draft. System Settings opens with a small panel at the bottom of its window. Drag **Feedback** from the panel into the list above and confirm with your password or Touch ID. The app restarts itself if macOS needs that for the change to apply. Your draft comes back with a screenshot suggestion, leaving System Settings out of the picture.
 
-- If macOS asks to quit and reopen Feedback, either answer works. Your draft reopens by itself.
+- If macOS asks to quit and reopen Feedback, either answer works.
 - Choose the back arrow to return without changing anything, or **×** in the draft to skip screenshots for now.
 - To avoid dragging, use the add button under the list and choose Feedback in Finder.
 - macOS can ignore an old permission after an update, even though its switch looks on. **Allow** clears Feedback’s old entry first. Other apps keep theirs.
