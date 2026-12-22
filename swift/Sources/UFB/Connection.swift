@@ -115,13 +115,14 @@ public struct RefusedReport: LocalizedError, Equatable {
 }
 
 extension Connection {
-    func request(_ method: String, _ url: URL, type: String? = nil, body: Data? = nil) async throws -> Data {
+    func request(_ method: String, _ url: URL, type: String? = nil, body: Data? = nil,
+                 timeout: TimeInterval = 60) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
         if let type { request.setValue(type, forHTTPHeaderField: "Content-Type") }
         // Uploads can be slow. This limits only how long nothing moves.
-        request.timeoutInterval = 60
+        request.timeoutInterval = timeout
         let (data, response) = try await perform(request)
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -139,6 +140,12 @@ func checkAddress(_ url: URL?) throws -> URL {
         throw InvalidReport("Use an HTTPS address.")
     }
     return url
+}
+
+/// Read a domain or the address of a page, as a person types it.
+func pageAddress(_ page: String) throws -> URL {
+    let text = page.trimmingCharacters(in: .whitespacesAndNewlines)
+    return try checkAddress(URL(string: text.contains("://") ? text : "https://" + text))
 }
 
 /// Read an address from a site. A public one can't point into the person's own network.

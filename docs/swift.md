@@ -66,6 +66,14 @@ if let destination = site.send {
 
 `find` reads the site's own description of where feedback goes. It contacts only that origin, and drops the page address you give it. It refuses a public site that points into the person's own network. A site without an address for reports has an `email` instead. An embedded form that always sends to your own service can skip `find` and use `Site.Destination(url:)`.
 
+When a person says that a report is about a [security problem](security.html), add the field `security: yes` and look for a private contact instead:
+
+```swift
+let contact = try await SecurityContact.find("example.org", site: site)
+```
+
+It reads the site's `security.txt`, and falls back to `site.security`. For a GitHub repository it gives the project's security page. `way` is an email address, a page to open or a phone number. Show it to the person before sending. If there is none, use the site's own address only if `audience` is `private`.
+
 If the report is larger than the site accepts and the site takes files later, the message goes first and the files follow. `stored` is called once the message itself is safe.
 
 Keep the report until `send` returns with nothing in `missing`. Sending the same one again is safe and finishes an interrupted delivery. An answer other than success throws `RefusedReport` with its `status`. On a `URLError` the report may have arrived, so keep it and retry.

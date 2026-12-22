@@ -71,6 +71,9 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
+    /// What a site answered, and the text it was asked about.
+    @Published var foundSecurity: FoundSecurity?
+    @Published var searchingSecurity = false
     var recentAddresses: () -> [String] = { [] }
     /// Set after the mail app opened this exact draft.
     @Published var emailed: EmailHandoff?
@@ -113,6 +116,7 @@ final class Composer: ObservableObject {
         draft = Draft()
         email = nil
         unfinished = nil
+        foundSecurity = nil
         cursor.position = nil
         cursor.focus = MessagePosition()
         if let presetPort { port = presetPort }
@@ -360,6 +364,10 @@ struct Editor: View {
 
     private func choose(_ suggestion: DestinationSuggestion?) {
         if let suggestion { model.enterDestination(suggestion.title) }
+        if model.canFindSecurity {
+            Task { await model.findSecurity() }
+            return
+        }
         guard model.unfinished == nil else { return }
         addressing = false
         model.cursor.focus = model.cursor.position ?? MessagePosition()
@@ -369,6 +377,10 @@ struct Editor: View {
     private var draft: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if model.draft.security {
+                    SecurityPanel(route: model.securityRoute, searching: model.searchingSecurity,
+                                  copy: { model.copyMessage() }, undo: { model.markSecurity(false) })
+                }
                 if hasSubject {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading) {
@@ -538,7 +550,7 @@ struct Editor: View {
             .buttonStyle(SendSegmentStyle())
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(model.sent || model.draft.title?.valid == false ||
-                      (model.receiver == nil && model.email == nil) || model.capture.preparing)
+                      model.searchingSecurity || (model.receiver == nil && model.email == nil) || model.capture.preparing)
             Rectangle().fill(colors.feedbackBackground.opacity(0.45)).frame(width: 1, height: 18)
             Menu {
                 Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
@@ -546,8 +558,12 @@ struct Editor: View {
                     .disabled(!model.hasDraft || model.sent)
                 Button("Save Bundle…") { Task { await model.exportBundle() } }
                     .disabled(model.capture.preparing || model.draft.title?.valid == false || !model.hasDraft)
+                Divider()
+                Toggle("This Is a Security Problem", isOn: Binding(
+                    get: { model.draft.security }, set: { model.markSecurity($0) }))
+                    .disabled(model.report != nil)
             } label: {
-                Label("Save options", systemImage: "chevron.down")
+                Label("More options", systemImage: "chevron.down")
                     .labelStyle(.iconOnly)
                     .font(.system(size: 11, weight: .bold))
                     .frame(width: 32, height: 32)
@@ -556,7 +572,7 @@ struct Editor: View {
             .menuStyle(.button)
             .buttonStyle(SendSegmentStyle())
             .menuIndicator(.hidden)
-            .help("Save options")
+            .help("More options")
         }
         .foregroundStyle(colors.feedbackBackground)
         .background(colors.feedbackForeground)

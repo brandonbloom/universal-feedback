@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import UFB
 
 @MainActor
 private func composerPreview(failed: Bool = false) -> some View {
@@ -39,6 +40,16 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.cursor.focus = nil
     model.email = "sam@example.org"
     model.emailed = EmailHandoff()
+    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+}
+#Preview("Security problem") {
+    let model = Composer()
+    model.draft.message = "Anyone with a link to my list can also delete it."
+    model.draft.security = true
+    model.unfinished = "example.org"
+    model.cursor.focus = nil
+    let contact = SecurityContact("https://example.org/security")!
+    model.foundSecurity = FoundSecurity(place: model.unfinished!, route: .contact(contact))
     return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
 }
 #Preview("Screen access") {

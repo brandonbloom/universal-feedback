@@ -5,8 +5,9 @@ extension Report {
     /// The address when this goes out as an ordinary email.
     var email: String? { EmailMessage.address(destination) }
 
-    func emailMessage(mention: Bool) throws -> EmailMessage? {
-        guard let email else { return nil }
+    /// - Parameter contact: Where the site wants security problems, if that isn’t the address the person typed.
+    func emailMessage(mention: Bool, contact: String? = nil) throws -> EmailMessage? {
+        guard let email = email ?? contact else { return nil }
         return EmailMessage(to: email, draft: self, fields: try written().fields, mention: mention)
     }
 
@@ -18,8 +19,8 @@ extension Report {
     }
 
     /// Mail or the person said it was sent. An email has no receipt.
-    mutating func markEmailed() throws {
-        guard email != nil, frozen == nil else { throw Issue.endpoint }
+    mutating func markEmailed(contact: String? = nil) throws {
+        guard email != nil || contact != nil, frozen == nil else { throw Issue.endpoint }
         frozen = try sentCopy()
         delivered = true
     }

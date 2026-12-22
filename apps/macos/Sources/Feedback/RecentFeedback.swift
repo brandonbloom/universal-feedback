@@ -81,6 +81,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         composer.recentAddresses = { [weak self] in self?.entries.compactMap(\.email) ?? [] }
         composer.didSend = { [weak self, weak composer] reviewed, delivery in
+            // History would keep an unfixed problem in the open.
+            guard !reviewed.draft.security else { return }
             self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
         }
     }

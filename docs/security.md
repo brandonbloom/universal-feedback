@@ -4,8 +4,8 @@ Found a hole that could hurt people if everyone knew about it? Report it private
 
 <h2 id="report">Report one privately</h2>
 
-1. Write your feedback as usual in the [browser extension](extension.html) or [Bundle Studio](web-app.html).
-2. Choose **Security problem?** beside the destination. If you’re about to send a public report, the last check offers this too.
+1. Write your feedback as usual in the [browser extension](extension.html), [Bundle Studio](web-app.html), or the [Mac](macos.html#security) or [iPhone](ios.html#security) app.
+2. Choose **Security problem?** beside the destination. In the Mac and iPhone apps, it is in the menu beside **Send**. If you’re about to send a public report, the last check offers this too.
 3. UFB looks for the site’s private contact and shows what it found. Nothing is sent yet.
 4. Check the address, then send. Choose **Not a security problem** to go back to the usual destination.
 
@@ -20,7 +20,7 @@ Say what you did, what happened and what someone could do with it. Leave out oth
 
 The report carries one extra detail, `security: yes`, so whoever opens it can take care. That doesn’t keep it secret: email isn’t private from mail providers, and UFB doesn’t encrypt. If a site offers an encryption key, UFB links to it for use with another tool.
 
-The extension leaves these reports out of its history. Studio doesn’t save them with your receipts. A draft you save yourself stays until you delete it.
+The extension leaves these reports out of its history. Studio doesn’t save them with your receipts. The Mac and iPhone apps don’t keep them once they are sent. A draft you save yourself stays until you delete it.
 
 <h2 id="contact">Tell people where to report</h2>
 

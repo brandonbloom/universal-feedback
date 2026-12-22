@@ -31,6 +31,9 @@ public struct Site: Sendable, Equatable {
     public var send: Destination?
     /// Where to email feedback. Nil if the site has an address for reports.
     public var email: String?
+    /// Where to report a security problem privately. ``SecurityContact/find(_:site:using:)``
+    /// also looks for a `security.txt` file.
+    public var security: SecurityContact?
     /// The reporter's own reports as a web page, and for ``Connection/reports(_:)``.
     public var trackerPage, reports: URL?
 
@@ -39,8 +42,7 @@ public struct Site: Sendable, Equatable {
     ///
     /// - Parameter page: A domain, or the address of a page on the site.
     public static func find(_ page: String, using connection: Connection = .direct) async throws -> Site {
-        let text = page.trimmingCharacters(in: .whitespacesAndNewlines)
-        let address = try checkAddress(URL(string: text.contains("://") ? text : "https://" + text))
+        let address = try pageAddress(page)
         guard let base = URL(string: "/.well-known/ufb.json", relativeTo: address)?.absoluteURL else {
             throw InvalidReport("Use an HTTPS address.")
         }
@@ -72,6 +74,7 @@ public struct Site: Sendable, Equatable {
         }
         audience = text(site["audience"]).flatMap(Audience.init)
         privacy = link(site["privacy"])
+        security = text(site["security"]).flatMap { SecurityContact($0) }
         let tracker = site["tracker"] as? [String: Any]
         trackerPage = link(tracker?["page"])
         reports = link(tracker?["reports"])

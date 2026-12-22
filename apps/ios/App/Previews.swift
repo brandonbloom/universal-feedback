@@ -43,6 +43,18 @@ private func editorPreview(delivered: Bool) -> some View {
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
 }
+#Preview("Security problem") {
+    var report = Report(
+        id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
+        producer: ReportingApp(name: "Feedback", version: "0.1.0"),
+        message: "Anyone with a link to my list can also delete it.",
+        destination: "security@example.org")
+    report.security = true
+    let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    return Editor(report: report, library: library, session: HouseholdSession())
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+}
 #Preview("Draft") { editorPreview(delivered: false) }
 #Preview("Sent feedback") { editorPreview(delivered: true) }
 #endif

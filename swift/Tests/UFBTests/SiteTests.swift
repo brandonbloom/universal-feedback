@@ -62,6 +62,55 @@ final class SiteTests: XCTestCase {
         }
     }
 
+    func testSecurityText() throws {
+        struct Case: Decodable {
+            struct Contact: Decodable {
+                let email, page, phone, policy, encryption: String?
+                let expired: Bool?
+            }
+            let name, text: String
+            let contact: Contact?
+        }
+        let root = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../spec/examples/security.json")
+        for example in try JSONDecoder().decode([Case].self, from: Data(contentsOf: root.standardized)) {
+            let contact = SecurityContact(file: example.text)
+            let way: SecurityContact.Way? = example.contact.flatMap { expected in
+                expected.email.map { .email($0) } ?? expected.phone.map { .phone($0) }
+                    ?? expected.page.flatMap(URL.init).map { .page($0) }
+            }
+            XCTAssertEqual(contact?.way, way, example.name)
+            XCTAssertEqual(contact?.policy?.absoluteString, example.contact?.policy, example.name)
+            XCTAssertEqual(contact?.encryption?.absoluteString, example.contact?.encryption, example.name)
+            XCTAssertEqual(contact?.expired ?? false, example.contact?.expired ?? false, example.name)
+        }
+    }
+
+    func testSecurityContact() async throws {
+        let described = try site(#"{"email": "sam@example.org", "security": "https://example.org/report"}"#)
+        XCTAssertEqual(described.security?.way, .page(URL(string: "https://example.org/report")!))
+        XCTAssertNil(try site(#"{"email": "sam@example.org", "security": "http://example.org"}"#).security)
+
+        let listed = Script([(200, "Contact: mailto:security@example.org")])
+        let first = try await SecurityContact.find("example.org/board", site: described, using: listed.connection)
+        XCTAssertEqual(first?.way, .email("security@example.org"))
+        XCTAssertEqual(first?.source, .securityText)
+        let requests = await listed.requests
+        XCTAssertEqual(requests.map(\.url?.absoluteString), ["https://example.org/.well-known/security.txt"])
+
+        for answer in [(404, ""), (302, "Contact: mailto:other@example.org"), (200, "Contact: tel:+1-201-555-0123")] {
+            let contact = try await SecurityContact.find("example.org", site: described, using: Script([answer]).connection)
+            XCTAssertEqual(contact, described.security)
+        }
+        let phone = try await SecurityContact.find("example.org", using: Script([(200, "Contact: tel:+1-201-555-0123")]).connection)
+        XCTAssertEqual(phone?.way, .phone("+1-201-555-0123"))
+        let missing = try await SecurityContact.find("example.org", using: Script([(404, "")]).connection)
+        XCTAssertNil(missing)
+
+        // GitHub has its own page, so nothing is fetched.
+        let repository = try await SecurityContact.find("github.com/example/board.git", using: Script([]).connection)
+        XCTAssertEqual(repository?.way, .page(URL(string: "https://github.com/example/board/security")!))
+    }
+
     func testSend() async throws {
         let script = Script([(202, "Thanks!")])
         let result = try await script.connection.send(Report(message: "Hi"), to: .init(url: send))

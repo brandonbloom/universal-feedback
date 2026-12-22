@@ -69,6 +69,7 @@ def affected(path):
         "apps/macos/Sources/Feedback/MissingAttachment.swift",
         "apps/macos/Sources/Feedback/ComposeFeedbackIntent.swift",
         "apps/macos/Sources/Feedback/ReportReference.swift",
+        "apps/macos/Sources/Feedback/SecurityRoute.swift",
     }:
         return APPLE
     if path.startswith(("apps/ios/", "apps/macos/")):

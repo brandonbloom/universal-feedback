@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import UFB
 
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }
@@ -75,10 +76,68 @@ extension Composer {
         guard let text = unfinished?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             return "Enter an email address to send, or save offline."
         }
+        if draft.security, !text.contains("@"), text.contains(".") {
+            return securityRoute == nil ? "Press Return to look for this site’s private contact."
+                : "To send from this app, enter an email address you trust."
+        }
         if !text.contains("@"), text.contains(".") {
             return "This app can’t look up websites yet. Enter an email address instead."
         }
         return "Finish the email address to send, or save offline."
+    }
+}
+
+struct FoundSecurity: Equatable {
+    let place: String
+    let route: SecurityRoute
+}
+
+extension Composer {
+    /// Marking a draft only changes what it says and where it can go. It never sends anything.
+    func markSecurity(_ on: Bool) {
+        guard !busy, report == nil, draft.security != on else { return }
+        // An address found for this report isn’t the usual one.
+        if !on, let foundSecurity, foundSecurity.route.email != nil, foundSecurity.route.email == email {
+            email = nil
+            unfinished = foundSecurity.place
+        }
+        foundSecurity = nil
+        draft.security = on
+    }
+
+    var securityRoute: SecurityRoute? {
+        guard draft.security else { return nil }
+        if let foundSecurity, unfinished == foundSecurity.place || foundSecurity.route.email != nil && foundSecurity.route.email == email {
+            return foundSecurity.route
+        }
+        if let email { return .chosen(email) }
+        return receiver == nil ? nil : .chosen(receiverName == "Custom local receiver" ? "a receiver on this Mac" : receiverName)
+    }
+
+    var canFindSecurity: Bool {
+        guard draft.security, !searchingSecurity, let text = unfinished else { return false }
+        return !text.contains("@") && text.contains(".")
+    }
+
+    /// Ask the site in “To” for its private contact. An email address replaces the site there.
+    func findSecurity(using connection: Connection = .direct) async {
+        guard canFindSecurity, !busy, let place = unfinished else { return }
+        searchingSecurity = true
+        defer { searchingSecurity = false }
+        let draftID = localID
+        var route: SecurityRoute
+        do { route = try await SecurityRoute.find(place, using: connection) }
+        catch { route = .none }
+        // This app sends to websites only by email.
+        if route == .usual { route = .none }
+        guard localID == draftID, draft.security, unfinished == place else { return }
+        if let address = route.email { useEmail(address) }
+        foundSecurity = FoundSecurity(place: place, route: route)
+    }
+
+    func copyMessage() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(MessageDocument.words(draft.message), forType: .string)
     }
 }
 

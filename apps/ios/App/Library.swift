@@ -87,6 +87,12 @@ struct Entry: Identifiable {
         return newest
     }
 
+    /// Keep what was sent, except a security problem. It could stay unfixed for a while.
+    func finish(_ report: Report) throws {
+        guard report.security else { return try save(report) }
+        if entries.contains(where: { $0.id == report.id }) { try delete(report.id) }
+    }
+
     func delete(_ id: UUID) throws {
         try FileManager.default.removeItem(at: folder.appending(path: id.uuidString))
         entries.removeAll { $0.id == id }

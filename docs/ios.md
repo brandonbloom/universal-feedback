@@ -32,6 +32,16 @@ If you don’t have an account in Apple’s Mail app, UFB opens your default mai
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
+<h2 id="security">Report a security problem</h2>
+
+Tap the ellipsis beside **Send** and choose **This Is a Security Problem**. The warning before a public report offers this too. Nothing is sent. If **To** holds a website, the app looks for the site’s private contact in its `security.txt` and `ufb.json`, and shows what it found.
+
+- **An email address:** tap **Next** to write the email.
+- **A web page:** tap **Copy Message**, open the page and paste. For a GitHub repository, such as `github.com/example/board`, that is the project’s security page.
+- **Nothing private:** type an email address you trust in **To**, or save a bundle.
+
+The app deletes its copy of these reports once they are sent. Read more about [security problems](security.html).
+
 ## Share from another app
 
 1. Take a screenshot, or open a photo, video, file or web page. Tap **Share** and choose **UFB**. If it isn’t shown, tap **More**.

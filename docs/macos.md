@@ -87,6 +87,17 @@ Apple Mail receives the files directly. Other mail apps don’t accept files thi
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
+<h2 id="security">Report a security problem</h2>
+
+Open the menu beside **Send** and choose **This Is a Security Problem**. Nothing is sent. The composer then says where your report goes.
+
+- To find a site’s private contact, type the site in **To**, such as `example.org`, and press Return. The app looks for the site’s `security.txt` and `ufb.json`, and shows what it found.
+- If the contact is an email address, it replaces the site in **To**. Check it, then choose **Open Email**.
+- If the contact is a web page, choose **Copy Message**, open the page and paste. For a GitHub repository, that is the project’s security page.
+- You can always type an address you trust.
+
+These reports stay out of **Sent feedback**. A saved draft stays until you send or delete it. Read more about [security problems](security.html).
+
 ## Drafts and sent feedback
 
 Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.

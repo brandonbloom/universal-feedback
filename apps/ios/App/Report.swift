@@ -72,6 +72,13 @@ struct Report: Codable, Identifiable, MessageDraft {
         get { comments ?? [] }
         set { comments = newValue; edited() }
     }
+    // Drafts from older versions of the app have none.
+    private(set) var securityProblem: Bool?
+    /// The person says that this is about a security problem.
+    var security: Bool {
+        get { securityProblem ?? false }
+        set { securityProblem = newValue; edited() }
+    }
     // A local retry binding only. Never add it to the report or exported bundle.
     private(set) var householdReporter: String?
     private(set) var frozenOrigin: URL?
@@ -185,6 +192,7 @@ struct Report: Codable, Identifiable, MessageDraft {
         var fields = [String: String]()
         fields["subject"] = frozen == nil ? subject?.value : frozen?.subject
         fields["via"] = producer?.via
+        if security { fields["security"] = "yes" }
         do { return try written(id: frozen?.id ?? submissionID ?? id, fields: fields) }
         catch is InvalidReport { throw Issue.content }
     }
@@ -229,6 +237,7 @@ struct DraftSnapshot: Equatable {
     private let destination: String
     private let files: [UUID]
     private let notes: [FileNote]
+    private let security: Bool
 
     init(_ report: Report) {
         message = report.message
@@ -237,12 +246,13 @@ struct DraftSnapshot: Equatable {
         destination = report.destination
         files = report.files.map(\.id)
         notes = report.notes
+        security = report.security
     }
 
     func risksLosingEdits(in report: Report) -> Bool {
         guard report.frozen == nil else { return false }
         if message != report.message || destination != report.destination || files != report.files.map(\.id) ||
-            notes != report.notes {
+            notes != report.notes || security != report.security {
             return true
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.

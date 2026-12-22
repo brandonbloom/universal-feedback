@@ -192,6 +192,8 @@ struct Editor: View {
         let warning: String
     }
     @State private var pendingSend: PendingSend?
+    /// What a site answered, and the text it was asked about.
+    @State private var foundSecurity: (place: String, route: SecurityRoute)?
     @State private var cursor = MessageCursor()
     @State private var showingSubject = false
     @State private var hidingSubject = false
@@ -263,6 +265,24 @@ struct Editor: View {
         return host + (origin.port.map { ":\($0)" } ?? "")
     }
 
+    /// The site to ask for its private contact. It may be a repository page.
+    private var securitySite: String? {
+        guard report.security, !locked, !household, report.email == nil else { return nil }
+        let text = report.destination.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.contains(".") && !text.contains("@") ? text : nil
+    }
+
+    private var securityRoute: SecurityRoute? {
+        guard report.security else { return nil }
+        if household { return .chosen(Household.name) }
+        if let email = report.email { return .chosen(email) }
+        guard let securitySite, let foundSecurity, foundSecurity.place == securitySite else { return nil }
+        return foundSecurity.route
+    }
+
+    /// Who gets an ordinary email, if this goes out as one.
+    private var emailTo: String? { report.email ?? securityRoute?.email }
+
     private var hasSubject: Bool { !hidingSubject && (showingSubject || report.subject != nil) }
 
     private var draft: some View {
@@ -302,10 +322,14 @@ struct Editor: View {
                 }
                 .zIndex(1) // The suggestions float over the message.
                 .padding(.bottom, -10)
-                if placeName == nil, !addressing, !report.destination.isEmpty {
+                if report.security {
+                    SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
+                                  copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
+                                  undo: { report.security = false })
+                } else if placeName == nil, !addressing, !report.destination.isEmpty {
                     Text("Finish the email address or website to send this.").font(.caption).foregroundStyle(.secondary)
                 }
-                if report.email != nil {
+                if emailTo != nil {
                     Text(EmailMessage.addressNote).font(.caption).foregroundStyle(.secondary)
                 }
                 Divider()
@@ -335,7 +359,7 @@ struct Editor: View {
                     Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if report.email != nil {
+                if emailTo != nil {
                     Divider()
                     Toggle(isOn: $mentionsUFB) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -399,7 +423,7 @@ struct Editor: View {
     }
 
     private func finishAddress() {
-        guard placeName != nil else {
+        guard placeName != nil || securitySite != nil else {
             addressing = true
             return
         }
@@ -461,6 +485,11 @@ struct Editor: View {
                 }
                 autosave()
             }
+            .task(id: addressing ? nil : securitySite) {
+                guard !addressing, let place = securitySite, foundSecurity?.place != place else { return }
+                let route = (try? await SecurityRoute.find(place)) ?? .none
+                if !Task.isCancelled { foundSecurity = (place, route) }
+            }
             .onChange(of: phase) { _, phase in
                 if phase == .inactive { autosave() }
             }
@@ -485,7 +514,7 @@ struct Editor: View {
                 }
                 if !report.delivered {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu("Save options", systemImage: "ellipsis.circle") {
+                        Menu("More options", systemImage: "ellipsis.circle") {
                             if !locked {
                                 Button("Save Draft", systemImage: "tray.and.arrow.down") {
                                     perform { try save(report); closing = true; dismiss() }
@@ -494,17 +523,21 @@ struct Editor: View {
                                 .keyboardShortcut("s")
                             }
                             saveBundle
+                            if !locked {
+                                Divider()
+                                Toggle("This Is a Security Problem", systemImage: "lock.shield", isOn: $report.security)
+                            }
                         }
                         .disabled(busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(needsLogin ? "Sign In" : locked ? "Retry" : report.email == nil ? "Send" : "Next") {
+                        Button(needsLogin ? "Sign In" : locked ? "Retry" : emailTo == nil ? "Send" : "Next") {
                             if needsLogin {
                                 perform {
                                     try save(report)
                                     signingIn = true
                                 }
-                            } else if !locked && placeName == nil {
+                            } else if !locked && placeName == nil && securitySite == nil {
                                 addressing = true
                             } else {
                                 Task { await send() }
@@ -518,6 +551,9 @@ struct Editor: View {
             .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
                 Button("Continue") { Task { await send(confirmed: pending) } }
+                if let site = pending.site, site.audience != .private, !pending.draft.security {
+                    Button("It’s a Security Problem") { report.security = true }
+                }
             } message: { pending in
                 Text(verbatim: pending.warning)
             }
@@ -655,7 +691,7 @@ struct Editor: View {
                 Button("Copy to new draft", systemImage: "doc.on.doc") {
                     perform {
                         let draft = Report(subject: report.subject, message: report.message, files: report.files,
-                                           comments: report.comments)
+                                           comments: report.comments, securityProblem: report.securityProblem)
                         try save(draft)
                         titles.clear()
                         report = draft
@@ -756,6 +792,12 @@ struct Editor: View {
         saved = DraftSnapshot(value)
     }
 
+    private func finish(_ value: Report) throws {
+        try library.finish(value)
+        recovery = DraftRecovery()
+        saved = DraftSnapshot(value)
+    }
+
     private func perform(_ action: () throws -> Void) {
         do { try action() } catch { self.error = error.localizedDescription }
     }
@@ -763,8 +805,8 @@ struct Editor: View {
     private func finishEmail() {
         perform {
             var copy = report
-            try copy.markEmailed()
-            try save(copy)
+            try copy.markEmailed(contact: securityRoute?.email)
+            try finish(copy)
             report = copy
             confirmation.show(afterSaving: copy)
         }
@@ -793,13 +835,19 @@ struct Editor: View {
 
     private func send(confirmed: PendingSend? = nil) async {
         guard !busy, !report.delivered else { return }
+        let route = securityRoute
+        if report.security, !locked, route?.sends != true {
+            error = route.map { $0.page == nil ? $0.message : "Open their page to report this. Your draft stays here." }
+                ?? "Still looking for a private contact. Try again in a moment."
+            return
+        }
         busy = true
         status = "Preparing feedback"
         defer { busy = false }
         do {
             if confirmed == nil { await suggestTitle() }
             let draft = confirmed?.draft ?? report
-            if let message = try draft.emailMessage(mention: mentionsUFB) {
+            if let message = try draft.emailMessage(mention: mentionsUFB, contact: route?.email) {
                 if confirmed == nil, let warning = try draft.emailWarning(message) {
                     pendingSend = PendingSend(draft: draft, site: nil, warning: warning)
                 } else { emailing = message }
@@ -817,6 +865,11 @@ struct Editor: View {
             let site: Site
             if let found = confirmed?.site { site = found }
             else { site = try await Site.find(origin.absoluteString, using: connection) }
+            if route == .usual, site.audience != .private {
+                foundSecurity = securitySite.map { ($0, .none) }
+                error = "This site no longer says that feedback is private. Type an email address you trust, or save a copy."
+                return
+            }
             if site.send == nil, let email = site.email {
                 error = "This site takes feedback by email. Change the destination to \(email)."
                 return
@@ -826,7 +879,7 @@ struct Editor: View {
                 return
             }
             try await draft.send(to: site, using: connection, reporter: account?.reporter) { update in
-                try save(update)
+                if update.delivered { try finish(update) } else { try save(update) }
                 report = update
             }
             if !Task.isCancelled { confirmation.show(afterSaving: report) }
