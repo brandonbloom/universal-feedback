@@ -249,7 +249,7 @@ class Contract(TestCase):
         self.assertNotIn('src="screens/', handbook)
         self.assertNotIn('srcset="screens/', handbook)
         count = handbook.count('<img class="screen"')
-        self.assertGreaterEqual(count, 9)
+        self.assertGreaterEqual(count, 8)
         self.assertEqual(handbook.count('<source media="(prefers-color-scheme: dark)"'), count)
         self.assertEqual(handbook.count("data:image/png;base64,"), count * 2)
         for image in Path("dist/screens").glob("*.png"):

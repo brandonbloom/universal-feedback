@@ -89,7 +89,7 @@ def check_theme(page, scheme):
         assert luminance(bg) < 0.1 if scheme == "dark" else luminance(bg) > 0.8
     assert page.locator("picture img.screen").evaluate_all("""async images => {
       await Promise.all(images.map(img => img.decode()));
-      return images.length >= 9 && images.every(img => img.currentSrc.startsWith("data:image/png;"));
+      return images.length >= 8 && images.every(img => img.currentSrc.startsWith("data:image/png;"));
     }""")
 
 

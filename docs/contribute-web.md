@@ -1,4 +1,4 @@
-# Work on the web app and browser extensions
+# Work on the web app and browser extension
 
 Run commands from the repository root. Use synthetic data in a disposable browser profile. The demo receiver allows anyone with access to read or delete reports.
 

@@ -8,12 +8,12 @@ The extension provides a [standalone composer](model.html#feedback-entry), even 
 
 Every browser runs the same extension.
 
-| Browser | Works from | Status | How to get it |
+| Browser | Needs | Status | How to get it |
 | --- | --- | --- | --- |
-| Chrome and Chromium on a computer | 114 | Tested in Chromium | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
+| Chrome and Chromium on a computer | Version 114 | Tested in Chromium | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
 | Edge, Brave and other Chromium browsers on a computer | Chromium 114 | Expected to work, not tested | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
-| Safari on Mac | 17, on macOS 14 | Builds, not fully tested | Comes with the [macOS app](macos.html) |
-| Safari on iPhone and iPad | 17, on iOS 17 | Builds, not fully tested | Comes with the [iOS app](ios.html) |
+| Safari on Mac | Safari 17, macOS 14 | Builds, not tested yet | Comes with the [macOS app](macos.html) |
+| Safari on iPhone and iPad | iOS or iPadOS 17 | Builds, not tested yet | Comes with the [iOS app](ios.html) |
 | Firefox | | Not supported yet | |
 
 In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safari’s extension settings. A few things can differ there:
