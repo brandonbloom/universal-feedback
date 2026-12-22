@@ -16,7 +16,7 @@ Today the web app and extension can only prepare an email draft for a site that 
 
 An email can end with a line such as “Sent with UFB” and a link. You see it before sending, and turning it off once keeps it off. The link is the same for everyone and doesn’t track who sent or opened the message.
 
-Links in sent emails can’t be changed later, so this waits for a permanent web address.
+The link uses `brandonbloom.name` for now. UFB moves to a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
 
 ## 3. Welcome the person who received it
 
@@ -47,5 +47,7 @@ Send ten real pieces of feedback by email to people who have never heard of UFB.
 - **Connect a signed-in sender to a tracker.** Show which identity the receiver verified, and let the reporter choose whether an agent may act. A name in a report can’t establish identity or grant permission. See [reporter identity](privacy.html).
 - Invite another device to [add evidence](review.html#batch-capture) to an existing report. Keep the original intact and let the other person decline.
 - Check that independent apps and receivers can exchange reports before opening the [registry](registry.html) to third parties.
+
+Before UFB is published as stable, move the site and schemas to a permanent domain and redirect the old addresses.
 
 Before public distribution, the documentation site needs a public destination or offline export alone. The [release checklist](review.html#release-checklist) covers removing the local test route and checking delivery from a clean browser.
