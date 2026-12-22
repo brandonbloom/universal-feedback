@@ -22,7 +22,7 @@ A **suggestion** gives the sender a choice. The browser extension offers the tab
 | --- | --- | --- |
 | [Embedded web composer](web.html) | Drop files, preview images, video and text, capture a screen or short recording where available | Image points and video times or ranges. Sites can also enable page comments and design suggestions. |
 | [Bundle Studio](web-app.html) | Paste images, drop files, capture media and inspect bundles | Add image points and video times or ranges to a draft. Open an imported report for inspection. |
-| [Chromium](extension.html) and [Safari](safari.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas and comment on images and video. |
+| [Browser extension](extension.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas and comment on images and video. |
 | [Mac](macos.html) | Place pictures between paragraphs, capture a screen or window, drop files, inspect images and text | Choose an image point or type a time or range for audio or video. |
 | [iPhone and iPad](ios.html) | Place pictures between paragraphs, choose photos and files, paste images and preview text | Use the media menu for image points and typed audio or video times and ranges. |
 

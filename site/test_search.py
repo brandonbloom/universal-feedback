@@ -65,7 +65,7 @@ def check_theme(page, scheme):
     page.locator(".docs-toggle").click()
     ui = page.locator("body, #site-feedback, #docs-menu a, .copy a, .codehilite span")
     assert len(check_contrast(ui, scheme)) >= 7
-    for slug in ("macos", "ios", "web", "web-app", "extension", "safari"):
+    for slug in ("macos", "ios", "web", "web-app", "extension"):
         page.goto(origin + base + slug + ".html")
         images = page.locator("picture img.screen")
         assert images.count(), slug
@@ -123,13 +123,12 @@ def check_screenshots(page):
     page.keyboard.press("Escape")
     expect(trigger).to_be_focused()
     page.set_viewport_size({"width": 1200, "height": 800})
-    for slug in ("extension", "safari"):
-        page.goto(origin + base + slug + ".html")
-        page.get_by_role("button", name="Enlarge screenshot").first.click()
-        expect(image).to_be_visible()
-        assert image.evaluate("img => img.width === img.naturalWidth && img.height === img.naturalHeight")
-        page.mouse.click(40, 350)
-        expect(viewer).to_be_hidden()
+    page.goto(origin + base + "extension.html")
+    page.get_by_role("button", name="Enlarge screenshot").first.click()
+    expect(image).to_be_visible()
+    assert image.evaluate("img => img.width === img.naturalWidth && img.height === img.naturalHeight")
+    page.mouse.click(40, 350)
+    expect(viewer).to_be_hidden()
 
 
 def check_floating_feedback(page):

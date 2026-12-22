@@ -1,6 +1,6 @@
 # iOS app
 
-**Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](safari.html).
+**Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](extension.html#browsers).
 
 ## Start a draft
 

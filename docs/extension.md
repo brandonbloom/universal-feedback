@@ -1,8 +1,27 @@
 # Browser extension
 
-The extension provides a [standalone composer](model.html#feedback-entry), even on sites without a feedback form. Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. The popup works in Chromium browsers and [Safari](safari.html).
+The extension provides a [standalone composer](model.html#feedback-entry), even on sites without a feedback form. Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. It works in Chrome, Safari and other [browsers](#browsers).
 
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
+
+<h2 id="browsers">Browser compatibility</h2>
+
+Every browser runs the same extension.
+
+| Browser | Works from | Status | How to get it |
+| --- | --- | --- | --- |
+| Chrome and Chromium on a computer | 114 | Tested in Chromium | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
+| Edge, Brave and other Chromium browsers on a computer | Chromium 114 | Expected to work, not tested | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
+| Safari on Mac | 17, on macOS 14 | Builds, not fully tested | Comes with the [macOS app](macos.html) |
+| Safari on iPhone and iPad | 17, on iOS 17 | Builds, not fully tested | Comes with the [iOS app](ios.html) |
+| Firefox | | Not supported yet | |
+
+In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safari’s extension settings. A few things can differ there:
+
+- **Screenshots.** If Safari can’t capture the tab, take a screenshot yourself, choose **Add** and then **Attach**.
+- **Sending.** If Safari blocks delivery, save a bundle and send it from the [web app](web-app.html).
+- **Saving a bundle.** Older versions, such as Safari 17, have a [bug](https://bugs.webkit.org/show_bug.cgi?id=226440) that can stop the popup from saving files. Update Safari if nothing downloads.
+- **Drafts and history.** These stay in the extension. The UFB app can’t see them, and the popup can’t read the app’s drafts or credentials.
 
 ## Send a report
 
