@@ -50,7 +50,6 @@ export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
 // Keep text entry, file picking and the capture toolbar identical in the SDK
 // dialog and Bundle Studio. The host owns capture lifetimes and draft storage.
 export function mountDraftFields(container, { onFiles, embed = false }) {
-  const subject = embed ? "subject" : "report-subject";
   container.innerHTML = `
     <div id="message-box">
       <textarea id="message" ${embed ? "autofocus" : ""} rows="4" autocomplete="off"
@@ -66,12 +65,12 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
         <button type="button" id="capture">Screenshot</button>
         <button type="button" id="record">Record screen</button>
         ${embed ? `<button type="button" id="tab" hidden>Add tab screenshot</button>
-          <button type="button" id="annotate" hidden>Annotate page</button>
-          <div id="extra"></div>` : ""}
+          <button type="button" id="annotate" hidden>Annotate page</button>` : ""}
+        <div id="extra"></div>
       </div>
     </div>
-    <label for="${subject}">Subject (optional) <span id="generated" hidden>· Generated</span></label>
-    <input id="${subject}" autocomplete="off" placeholder="Summarize the issue">`;
+    <label for="subject">Subject (optional) <span id="generated" hidden>· Generated</span></label>
+    <input id="subject" autocomplete="off" placeholder="Summarize the issue">`;
 
   // Detect availability without requesting access. The picker runs only
   // when a person chooses capture, and Attach remains available on denial.
@@ -89,21 +88,88 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
   // Use a scoped sheet so Studio can retain its no-inline-styles policy.
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
-    #message-box{border:1px solid var(--edge);border-radius:12px}
-    #message-box:focus-within{border-color:var(--brand);box-shadow:0 0 0 2px var(--tint)}
-    #message-box[data-file-drag]{outline:3px dashed var(--brand);outline-offset:3px}
-    #message-box textarea{width:100%;display:block;resize:vertical;border:0;outline:none!important;padding:14px;min-height:90px;margin:0}
-    #tools{display:flex;align-items:center;flex-wrap:wrap;border-top:1px solid var(--edge);padding:5px;gap:2px}
-    #tools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--brand);border:0;background:transparent;padding:7px 9px;font-size:13px}
-    #tools button[hidden]{display:none}
+    #message-box textarea{width:100%;display:block;border:0;outline:none!important;margin:0}
+    #tools[popover]{position:fixed;inset:auto;margin:0;background:var(--paper);color:var(--ink);box-shadow:0 6px 30px #16233533;border:1px solid var(--edge);border-radius:12px;padding:5px;gap:2px;max-height:65dvh;overflow:auto}
+    #tools[popover]:not(:popover-open),#tools button[hidden]{display:none}
+    #tools[popover]:popover-open{display:grid}
+    #tools button{display:inline-flex;align-items:center;justify-content:start;gap:6px;color:var(--ink);border:0;background:transparent;padding:7px 9px;font-size:13px}
     #tools button:hover{background:var(--tint)}
     #extra{display:contents}
-    #draft-fields label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin:16px 0 6px}
     #generated{font-size:12px;color:var(--brand)}
-    #draft-fields input:not([hidden]){width:100%;margin:0}
+    #subject-row{display:flex;align-items:center;border-bottom:1px solid var(--edge)}
+    #subject-row>div{flex:1;min-width:0}
+    #subject-row label{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:12px;font-weight:400;color:var(--muted)}
+    #subject-row input{width:100%;margin:0;border-radius:0;border:0;padding:3px 0 8px}
+    @media(max-width:520px){#subject-row input{font-size:16px}}
   `);
   const root = container.getRootNode();
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+}
+
+/**
+ * Keep the subject out of the way until someone adds one.
+ * @param {object} options
+ * @param {HTMLInputElement} options.field The subject field from mountDraftFields.
+ * @param {HTMLButtonElement} options.add Button that shows the field.
+ * @param {Function} options.changed Called after an edit or removal.
+ */
+export function mountSubject({ field, add, changed }) {
+  const container = field.parentNode;
+  const label = container.querySelector(`label[for="${field.id}"]`);
+  const generated = label.querySelector("#generated");
+  const row = document.createElement("div");
+  row.id = "subject-row";
+  const text = document.createElement("div");
+  text.append(label, field);
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "plain";
+  remove.textContent = "×";
+  remove.setAttribute("aria-label", "Remove subject");
+  row.append(text, remove);
+  container.prepend(row);
+  let source;
+  function show(visible) {
+    row.hidden = !visible;
+    add.hidden = visible || field.readOnly;
+    remove.hidden = field.readOnly;
+  }
+  function mark(value) {
+    source = value;
+    generated.hidden = !value;
+  }
+  add.onclick = () => {
+    show(true);
+    field.focus();
+  };
+  remove.onclick = () => {
+    api.fill();
+    changed();
+    add.focus();
+  };
+  field.oninput = () => {
+    mark(undefined);
+    changed();
+  };
+  field.onkeydown = event => {
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
+  };
+  const api = {
+    /** "generated" until the person edits a suggested subject. */
+    get source() { return source; },
+    fill(value, from) {
+      field.value = value ?? "";
+      show(Boolean(value));
+      mark(from);
+    },
+    /** Show a subject without letting anyone change it. */
+    set readOnly(value) {
+      field.readOnly = value;
+      show(Boolean(field.value));
+    },
+  };
+  api.fill();
+  return api;
 }
 
 // Remove only this confirmation. A later error or another send owns its own UI.

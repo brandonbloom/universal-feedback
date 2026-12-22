@@ -67,7 +67,7 @@ with sync_playwright() as playwright:
         await present({exportOnly: true});
     }""")
     assert set(requests) == {
-        "embed.js", "selection.js", "composer.js", "draft-fields.js", "client.js",
+        "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "client.js",
         "send-checks.js", "routes.js", "message.js", "message-editor.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.

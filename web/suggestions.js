@@ -1,0 +1,313 @@
+import { isText } from "./client.js";
+import { action, adoptStyles, excerpt } from "./draft-media.js";
+
+/**
+ * Show suggestions below a draft, and load the details an app or site asks for.
+ * An offer has a label and one of file, collect or answer. An undecided offer
+ * is left out. Its state becomes "in" or "out" once the person decides.
+ * @param {object} options
+ * @param {HTMLElement} options.section Container for the suggestions.
+ * @param {HTMLElement} options.form Container for the detail fields.
+ * @param {HTMLElement} options.menu Where a dismissed suggestion stays in reach.
+ * @param {HTMLElement} options.trigger Button that opens that menu.
+ * @param {object} options.media The draft's files, from mountMedia.
+ * @param {Function} options.gather Runs a collector. Resolves to nothing if it fails.
+ * @param {Function} options.attach Attaches files the person chose. Returns the new items.
+ * @param {Function} options.changed Called after a detail changes.
+ * @param {Function} options.report Shows a problem.
+ */
+export function mountSuggestions({
+  section, form, menu, trigger, media, gather, attach, changed, report,
+}) {
+  let offers = [], details, loading = 0;
+  section.id = "suggestions";
+  section.setAttribute("aria-label", "Suggestions");
+  section.innerHTML = `<div class="line end"><strong></strong>
+    <button type="button" class="plain" id="include-all">Add all</button></div><div id="offers"></div>`;
+  const list = section.querySelector("#offers"), all = section.querySelector("#include-all");
+  adoptStyles(section.getRootNode(), styles);
+
+  // Hide the request for a file while a file or a suggestion already covers it.
+  const answered = name => media.files.some(item => item.field === name) ||
+    offers.some(offer => offer.field?.name === name);
+  const relevant = offer => !offer.field || details.shown().some(field => field.name === offer.field.name);
+  const usable = () => offers.filter(offer => (offer.answer || offer.file || offer.collect) && relevant(offer));
+  const undecided = () => usable().filter(offer => !offer.state);
+
+  async function include(offer) {
+    if (offer.state === "in" || offer.pending) return;
+    if (offer.answer) details.set(offer.field.name, offer.answer);
+    else {
+      offer.pending = true;
+      const item = offer.file ? { file: offer.file, profile: offer.profile, source: offer.source }
+        : await gather(offer.collect);
+      offer.pending = false;
+      if (!item) return;
+      if (media.files.length >= 16) {
+        report("Remove a file to make room for this one.");
+        return;
+      }
+      item.suggestion = offer;
+      if (offer.field) item.source = item.field = offer.field.name;
+      media.add(item);
+    }
+    offer.state = "in";
+    media.render();
+  }
+  function exclude(offer) {
+    if (offer.state === "in") {
+      const item = media.files.find(item => item.suggestion === offer);
+      if (item) media.detach(item);
+      if (offer.answer) details.set(offer.field.name, "");
+    }
+    offer.state = "out";
+    media.render();
+  }
+
+  function render() {
+    const open = undecided();
+    section.hidden = !open.length;
+    section.querySelector("strong").textContent = "Suggested · " + open.length;
+    all.hidden = open.length < 2;
+    list.replaceChildren(...open.map(offer => {
+      const row = document.createElement("div");
+      row.className = "suggestion";
+      const text = document.createElement("div");
+      const name = document.createElement("bdi");
+      name.dir = "auto";
+      name.textContent = offer.label;
+      text.append(name);
+      if (offer.quote) {
+        const quote = document.createElement("bdi");
+        quote.className = "quote";
+        quote.dir = "auto";
+        quote.textContent = offer.quote;
+        const line = document.createElement("small");
+        line.append(quote);
+        text.append(line);
+      }
+      if (offer.why) {
+        const why = document.createElement("small");
+        why.textContent = offer.why;
+        text.append(why);
+      }
+      const settle = run => async () => {
+        await run(offer);
+        (list.querySelector("button") ?? trigger).focus();
+      };
+      row.append(text, action("Include " + offer.label, "＋", settle(include)),
+        action("Leave out " + offer.label, "×", settle(exclude)));
+      return row;
+    }));
+    // A dismissed suggestion stays within reach in the Add menu.
+    for (const button of menu.querySelectorAll(".offer")) button.remove();
+    for (const offer of usable().filter(offer => offer.state === "out")) {
+      const button = action(offer.label, "+ " + offer.label, () => include(offer));
+      button.classList.add("offer");
+      menu.append(button);
+    }
+  }
+  all.onclick = async () => {
+    for (const offer of undecided()) await include(offer);
+    trigger.focus();
+  };
+
+  const api = {
+    /** The answers on show, or undefined before a form loads. See mountForm. */
+    get details() { return details; },
+    /** Offer something without adding it to the draft. */
+    offer(...added) {
+      offers.push(...added);
+      render();
+    },
+    /** Update the draft's records after an item leaves it. */
+    detached(item) {
+      if (item.suggestion) item.suggestion.state = "out";
+      if (item.field) details?.attach(item.field, answered(item.field));
+    },
+    /** Withdraw every offer. */
+    clear() {
+      const settled = offers;
+      offers = [];
+      for (const { field } of settled) if (field?.file) details.attach(field.name, answered(field.name));
+      render();
+    },
+    render,
+    /**
+     * Ask for details, replacing any earlier form.
+     * @param {object[]} fields Groups of fields from an app or site.
+     * @param {object} [known] Details already in the report, by name.
+     */
+    async ask(fields, known = {}) {
+      const turn = ++loading;
+      const tools = await import("./form.js");
+      if (turn !== loading || !section.isConnected) return;
+      const wanted = tools.validateForm(fields).flatMap(group => group.fields);
+      offers = offers.filter(offer => !offer.answer);
+      for (const offer of offers) {
+        const field = wanted.find(field => field.name === offer.name && field.file);
+        if (!field) continue;
+        offer.field = field;
+        offer.label ||= field.label;
+        offer.why ||= field.why;
+        offer.important ??= field.important;
+      }
+      form.replaceChildren();
+      form.hidden = true;
+      details = tools.mountForm(form, fields, {
+        known,
+        changed() {
+          changed();
+          render();
+        },
+        chooseFile(field) {
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = field.file.join();
+          input.onchange = async () => {
+            for (const item of await attach([...input.files])) item.source = item.field = field.name;
+            details.attach(field.name, answered(field.name));
+            media.render();
+          };
+          input.click();
+        },
+      });
+      details.fits = tools.fitsField;
+      for (const field of details.offers())
+        offers.push({ label: field.label, why: field.why, quote: field.value, important: true, field, answer: field.value });
+      for (const field of wanted) if (field.file) details.attach(field.name, answered(field.name));
+      render();
+    },
+    /** Important offers and fields that still need a yes or no. */
+    choices() {
+      const values = details?.values() ?? {};
+      const unanswered = (details?.shown() ?? []).filter(field => field.important &&
+        !offers.some(offer => offer.field?.name === field.name) &&
+        (field.file ? !media.files.some(({ file }) => details.fits(field, file.type)) : !values[field.name]));
+      return [...undecided().filter(offer => offer.important),
+        ...unanswered.map(field => ({ label: field.label, why: field.why, ask: field }))];
+    },
+    showChoices,
+  };
+
+  /** Ask about each choice inside a confirmation. The verb is Send or Save. */
+  function showChoices(panel, choices, verb) {
+    const proceed = [...panel.querySelectorAll("button")].at(-1);
+    const relabel = () => {
+      proceed.textContent = choices.every(({ state, ask }) => state && !ask) ? verb
+        : verb + (choices.length === 1 ? " without it" : " as is");
+    };
+    const rows = choices.map(choice => {
+      const row = document.createElement("div");
+      row.className = "choice";
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", choice.label);
+      const name = document.createElement("bdi");
+      name.textContent = choice.label;
+      row.append(name);
+      if (choice.why) {
+        const why = document.createElement("small");
+        why.textContent = choice.why;
+        row.append(why);
+      }
+      const line = document.createElement("div");
+      line.className = "line";
+      if (choice.ask) {
+        line.append(action("Add " + choice.label, "Add it", () => {
+          panel.close();
+          details.focus(choice.ask.name);
+        }));
+        line.firstChild.className = "";
+      } else {
+        const look = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "See what would be sent";
+        look.append(summary);
+        look.ontoggle = async () => {
+          if (!look.open || look.childElementCount > 1) return;
+          let body;
+          if (choice.answer) {
+            body = document.createElement("pre");
+            body.textContent = choice.answer;
+          } else {
+            // Show and send the same bytes.
+            if (!choice.file) {
+              const item = await gather(choice.collect);
+              if (item) Object.assign(choice, item);
+            }
+            if (!choice.file) return;
+            body = isText(choice.file.type) ? excerpt(choice.file) : document.createElement("small");
+            if (body.tagName === "SMALL") body.textContent = choice.file.name + " · " + choice.file.size.toLocaleString() + " B";
+          }
+          look.append(body);
+        };
+        const yes = action("Include " + choice.label, "Include", async () => {
+          await include(choice);
+          problem.textContent = choice.state ? "" : "Couldn’t add this. You can still send without it.";
+          mark();
+        });
+        const no = action("Leave out " + choice.label, "Leave out", () => {
+          exclude(choice);
+          mark();
+        });
+        const mark = () => {
+          yes.setAttribute("aria-pressed", String(choice.state === "in"));
+          no.setAttribute("aria-pressed", String(choice.state === "out"));
+          relabel();
+        };
+        const problem = document.createElement("small");
+        problem.setAttribute("role", "status");
+        yes.className = no.className = "";
+        mark();
+        line.append(yes, no, problem);
+        row.append(look);
+      }
+      row.append(line);
+      return row;
+    });
+    panel.querySelector("p").after(...rows);
+    relabel();
+  }
+  render();
+  return api;
+}
+
+const styles = `
+  #form{border-top:1px solid var(--edge);font-size:14px}
+  .details-group{position:relative;padding:8px 0}
+  .details-group+.details-group{border-top:1px solid var(--edge)}
+  .details-group>strong{display:block;font-weight:600;padding:3px 0}
+  .detail label{display:grid;grid-template-columns:minmax(96px,30%) minmax(0,1fr);align-items:baseline;gap:8px}
+  .detail label span{color:var(--muted)}
+  .detail :is(input,textarea,select){width:100%;background:transparent;border-color:transparent;border-radius:6px;padding:5px 6px;field-sizing:content;resize:none}
+  .detail :is(input,textarea,select):is(:hover,:focus){background:var(--soft)}
+  .detail small{margin:0 0 4px calc(max(96px,30%) + 14px);font-size:12px}
+  .detail>button+small{margin-left:6px}
+  .omit{position:absolute;right:0;bottom:auto;min-height:32px}
+  .details-group>details{padding-right:36px}
+  .details-group>details~.omit{top:4px}
+  .details-group>strong~.omit{top:auto;bottom:6px}
+  .details-group summary small{display:inline;margin:0 0 0 8px;font-weight:400}
+  .details-group details[open]>summary small{display:none}
+
+  #suggestions{margin:0 -20px;padding:8px 20px;background:var(--soft);border-block:1px solid var(--edge);font-size:14px}
+  #suggestions>.line{margin:0;min-height:32px}
+  #suggestions>.line strong{font-weight:600;font-size:13px}
+  .suggestion{display:flex;align-items:center;gap:6px;padding:3px 0}
+  .suggestion>div{flex:1;min-width:0}
+  .suggestion bdi{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .suggestion small{margin:0;font-size:12px}
+  .suggestion button{min-width:36px;min-height:34px;padding:4px 9px;font-size:16px}
+  .suggestion .plain{color:var(--brand)}
+  .choice{border-bottom:1px solid var(--edge);padding:10px 0;margin-bottom:12px}
+  .choice .line{margin-top:8px}
+  .choice small{margin-top:2px}
+  .choice details summary{font-size:13px;padding:4px 0}
+
+  .choice pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
+  @media(max-width:520px){
+    .detail :is(input,textarea,select){font-size:16px}
+    #suggestions{margin-inline:-14px;padding-inline:14px}
+    .suggestion button{min-width:42px;min-height:42px}
+  }
+`;
