@@ -1,4 +1,4 @@
-# Work on the web app and browser extensions
+# Work on the web app and browser extension
 
 Run commands from the repository root. Use synthetic data in a disposable browser profile. The demo receiver allows anyone with access to read or delete reports.
 
@@ -63,7 +63,7 @@ The [hosted docs](extension.html) advertise a local test receiver at `http://127
 
 ## Build the Safari host
 
-The iOS and macOS Xcode projects embed the same Safari Web Extension. XcodeGen reads `apps/safari/extension.yml`. The build copies the shared popup and [Web SDK](web.html) modules directly from source. Both browsers use `@fulbloom/ufb/extension` for capture, masking and export.
+The iOS and macOS Xcode projects embed the same Safari Web Extension. XcodeGen reads `apps/safari/extension.yml`. Safari and Chromium run the same files: everything in `extension` and every module at the top of `web`. A new file there reaches both without a list to update. Keep browser differences to feature checks in the shared code, and note them in the [compatibility table](extension.html#browsers).
 
 For iOS, run
 
@@ -84,9 +84,9 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 ## Verify Safari on each platform
 
 1. Invoke the extension on a sample page. Enter a note and subject, save a bundle and verify the download before closing.
-2. Choose **Find destination**. Check advertised methods against the [site description](discovery.html) and confirm lookup sends no draft data.
+2. Choose **Change** beside **To**. Check the address against the [site description](discovery.html) and confirm lookup sends no draft data.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
 4. Inspect the file and masked pixels in [Studio](web-app.html). Check archive integrity with `python -m ufb inspect feedback.ufb`.
-5. Opt into history, save again and inspect **Open…**. Check that clearing history preserves the download.
+5. Turn on **Remember what I send**, save again and inspect **Open…**. Check that clearing history preserves the download.
 
 Verify toolbar invocation, permission prompts, screenshot support and downloads on each platform. The shared Chromium tests cannot establish Safari behavior.

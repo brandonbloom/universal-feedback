@@ -1,6 +1,6 @@
 # macOS app
 
-**Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](safari.html) or save your feedback offline.
+**Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 

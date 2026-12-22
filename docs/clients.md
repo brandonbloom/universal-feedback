@@ -35,4 +35,4 @@ The SDKs are alpha under [StableVer](https://github.com/brandonbloom/StableVer).
 
 Use the [command line](cli.html) for terminal workflows or the [MCP server](mcp.html) to integrate with an MCP host.
 
-Explore the [web app](web-app.html), [iOS app](ios.html), [macOS app](macos.html) and [browser extensions](extension.html) for Chromium and [Safari](safari.html).
+Explore the [web app](web-app.html), [iOS app](ios.html), [macOS app](macos.html) and [browser extension](extension.html).

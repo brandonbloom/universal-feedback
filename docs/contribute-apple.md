@@ -1,6 +1,6 @@
 # Contributing to the Apple apps
 
-The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [Safari extension](safari.html). They share the subject field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
+The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [browser extension](extension.html#browsers) for Safari. They share the subject field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
 
 ## macOS
 

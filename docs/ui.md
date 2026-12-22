@@ -86,6 +86,6 @@ A native app can return directly to **Sent**. Never let a timer erase an error o
 
 ## Check the same task across clients
 
-Try the embedded form, Studio, browser extensions and Apple apps. Keep the outcome and vocabulary consistent. Use native controls where they fit. Explain intentional differences in the pull request.
+Try the embedded form, Studio, browser extension and Apple apps. Keep the outcome and vocabulary consistent. Use native controls where they fit. Explain intentional differences in the pull request.
 
 Check keyboard access, touch, screen readers, reduced motion and both system appearances. Use synthetic drafts in [SwiftBook](contribute-apple.html) and [Storybook](storybook.html). Show matching light and dark screenshots in the guides.
