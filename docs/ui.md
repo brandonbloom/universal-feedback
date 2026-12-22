@@ -2,6 +2,14 @@
 
 People open Feedback in the middle of doing something else. Help them say what happened, see what they’re sharing and get back to work.
 
+## Composer anatomy
+
+Keep the message and [content](content.html) prominent. In standalone tools, start with **To**. In embedded forms, show a warning if the destination needs attention. Offer **+ Subject** above the message.
+
+Give a single image room for detail. Group photos and videos in a gallery, then list other files with a generic file icon and a quiet size. Keep related details together and collapse long groups. Put actions in a menu reachable by pointer, keyboard and touch.
+
+Keep suggestions visible and distinct from attachments. Offer **+**, **×** and **Add all** with accessible action names. Revisit undecided items at **Send checks**. Keep **Add** and **Send** within reach while the draft scrolls. Open menus over the draft so the message stays put.
+
 ## Write for the next action
 
 Before adding an explanation, try removing the decision that needs explaining. Use words people recognize.

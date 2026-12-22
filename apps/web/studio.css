@@ -361,3 +361,67 @@ dialog::backdrop {
 #context summary {
   color: var(--brand);
 }
+
+#draft-fields label:has(#generated[hidden]) { display: none }
+#draft-fields #report-subject {
+  background: transparent; padding: 7px 0; border: 0; font-size: 14px;
+  margin: 4px 0 8px;
+}
+#draft-fields #message-box textarea { min-height: 72px; field-sizing: content }
+#draft-fields #add-tool { anchor-name: --add; margin: 6px; background: transparent; border: 0 }
+#draft-fields #tools[popover]:not(:popover-open) { display: none }
+#draft-fields #tools[popover] {
+  flex-direction: column; align-items: stretch; background: var(--paper);
+  border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 6px 22px #16233524;
+}
+#draft-fields #tools button { justify-content: flex-start; padding: 10px 14px }
+@supports (position-area: bottom) {
+  #draft-fields #tools[popover] {
+    position-anchor: --add; inset: auto; margin: 4px 0;
+    position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+#inventory { margin-top: 18px; color: var(--muted); font-size: 13px }
+.file-group { border-top: 1px solid var(--line); padding: 10px 0; margin: 6px 0 }
+.gallery { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)) }
+.file-group article { min-width: 0; border: 0; padding: 0; margin: 8px 0; font-size: 14px }
+.file-group .row { flex-wrap: nowrap; gap: 6px }
+.file-group bdi { flex: 1; overflow-wrap: anywhere }
+.file-group article > .row button { padding: 4px 9px; border: 0; background: none }
+.file-group article > small { font-size: 12px; color: var(--muted) }
+.file-group article details { margin-top: 3px }
+.file-group article details summary { font-weight: 400; font-size: 12px }
+.file-group article details pre { margin-block: 4px }
+.file-group > div:not(.gallery) article > .row::before {
+  content: ""; width: 13px; height: 17px; flex: none; border: 1.5px solid var(--muted);
+  border-radius: 2px; background: linear-gradient(var(--muted),var(--muted)) center / 60% 1px no-repeat;
+}
+.gallery :is(img, video, .enlarge) { width: 100%; aspect-ratio: 16/10; object-fit: contain; background: var(--soft); display: block; padding: 0; border-radius: 8px }
+.gallery .enlarge { cursor: zoom-in }
+dialog.viewer { padding: 0; border: none; width: fit-content; cursor: zoom-out }
+.viewer img { display: block; max-height: 88dvh }
+
+.gallery article { position: relative }
+.gallery .annotate {
+  position: absolute; top: 6px; right: 6px; padding: 5px 10px;
+  font-size: 13px; background: var(--paper); box-shadow: 0 1px 6px #16233522;
+}
+.gallery ol { margin: 6px 0; padding-inline-start: 22px; overflow-wrap: anywhere }
+@media (hover: hover) {
+  .gallery article:not(:hover,:focus-within):not(:has(ol)) .annotate { opacity: 0 }
+}
+.media-editor { width: min(800px, 96vw); overflow: auto }
+.media-editor header { margin-bottom: 12px }
+.media-editor .stage { position: relative; width: fit-content; margin: auto }
+.media-editor .stage :is(img, video) { display: block; max-height: 50dvh }
+.media-editor .stage img { cursor: crosshair }
+.media-editor .stage button {
+  position: absolute; transform: translate(-50%, -50%); border-radius: 50%;
+  padding: 0; width: 30px; height: 30px; background: var(--brand); color: var(--on-accent);
+}
+.media-editor :is(.tools, footer) { display: flex; margin-top: 12px; gap: 8px }
+.media-editor footer { justify-content: flex-end }
+.media-editor .send { background: var(--brand); color: var(--on-accent) }
+.media-editor ol { padding-inline-start: 24px }
+.media-editor li { margin-top: 8px }
+.media-editor textarea { min-height: 54px; width: calc(100% - 52px); vertical-align: middle }

@@ -2,6 +2,8 @@
 
 An annotation pairs a comment with the thing it refers to. A reporter can point at a label in a screenshot, mark the moment a video freezes, or highlight an echo in a recording. A browser can also preserve which element the reporter selected so an agent can work with the same evidence.
 
+See [Content types](content.html) for editor support and SDK helpers.
+
 ## Storage and delivery
 
 Store comments in a UTF-8 JSON artifact with profile `annotations` and media type `application/json`. A suggested display name is `annotations.json`. Use the [versioned schema](spec/2026.12.20/annotations.schema.json) and the [profile catalog](spec/profiles.json). The usual manifest entry covers its length, digest and ID. No nested fields are added to `feedback.yaml`.

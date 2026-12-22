@@ -233,7 +233,7 @@ function update() {
   $("#contents").textContent = items.join(" + ") || "Add a note or attachment";
   capture.setAttribute("aria-expanded", String(!review.hidden));
   capture.disabled = busy || !!start || suggesting;
-  $("#suggestions").hidden = review.hidden || snippet.hidden;
+  $("#suggestions").hidden = review.hidden && snippet.hidden;
   for (const button of document.querySelectorAll(".choices button")) {
     button.disabled = busy || !!start || suggesting;
   }
@@ -243,10 +243,10 @@ function update() {
   }
   review.classList.toggle("suggestion", !confirmedImage());
   $("#instructions").textContent = suggested()
-    ? "Selected by default. Confirm at Send or Save bundle. Choose Include to mask or keep it in a saved draft."
+    ? "Selected by default. Choose ＋ to mask or keep in drafts."
     : included()
     ? "Drag to black out private details. Remove and recapture to undo."
-    : "Not attached. Include to mask private details.";
+    : "Excluded. Choose ＋ to add and mask.";
   $("#video").textContent = clip ? "Remove video" : "Add video";
   $("#video").disabled = busy || !!start;
   $("#capture span").textContent = review.hidden ? "Capture visible tab" : "Remove screenshot";
@@ -336,42 +336,104 @@ function filesChanged() {
   update();
 }
 
+function fileSize(bytes) {
+  if (bytes < 1000) return bytes + " B";
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(
+    bytes / (bytes < 1e6 ? 1000 : 1e6)
+  ) + (bytes < 1e6 ? " KB" : " MB");
+}
+
+function fileShelf(label, list) {
+  if (!list.childElementCount) return;
+  const group = document.createElement("details");
+  group.open = true;
+  const summary = document.createElement("summary");
+  summary.textContent = label + " · " + list.childElementCount;
+  group.append(summary, list);
+  fileList.append(group);
+}
+
+function imagePreview(file) {
+  const zoom = document.createElement("button");
+  zoom.className = "zoom";
+  zoom.setAttribute("aria-label", "Preview " + file.name);
+  const image = document.createElement("img");
+  image.alt = file.name;
+  // The popup permits data: images and blob: video. Keep its policy intact.
+  const reader = new FileReader();
+  image.onerror = reader.onerror = () => zoom.replaceWith("Preview unavailable.");
+  reader.onload = () => {
+    if (image.isConnected) image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  zoom.append(image);
+  zoom.onclick = () => {
+    const viewer = document.createElement("dialog");
+    viewer.className = "viewer";
+    viewer.setAttribute("aria-label", file.name);
+    viewer.append(image.cloneNode());
+    viewer.onclick = () => viewer.close();
+    viewer.onclose = () => viewer.remove();
+    document.body.append(viewer);
+    viewer.showModal();
+  };
+  return zoom;
+}
+
 function renderFiles() {
-  for (const img of fileList.querySelectorAll("img")) URL.revokeObjectURL(img.src);
+  for (const item of fileList.querySelectorAll("video")) URL.revokeObjectURL(item.src);
   fileList.replaceChildren();
   $("#attachments").hidden = !attachments.length;
+  const media = document.createElement("div");
+  media.className = "media";
+  const files = document.createElement("div");
+  files.className = "files";
   attachments.forEach((file, index) => {
     const row = document.createElement("article");
     const heading = document.createElement("header");
     const name = document.createElement("bdi");
     name.textContent = file.name;
+    const size = document.createElement("small");
+    size.textContent = fileSize(file.size);
     const remove = document.createElement("button");
-    remove.textContent = "Remove";
+    remove.className = "remove-file";
+    remove.textContent = "×";
     remove.setAttribute("aria-label", "Remove " + file.name);
     remove.onclick = () => {
+      const position = Array.from(fileList.querySelectorAll(".remove-file")).indexOf(remove);
       attachments.splice(index, 1);
       filesChanged();
-      (fileList.querySelectorAll("button")[index] ?? $("#attach")).focus();
+      (fileList.querySelectorAll(".remove-file")[position] ?? $("#attach")).focus();
     };
-    heading.append(name, file.size.toLocaleString() + " bytes", remove);
+    heading.append(name, size, remove);
     row.append(heading);
     if (/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
-      const image = document.createElement("img");
-      image.alt = "Preview of " + file.name;
-      image.src = URL.createObjectURL(file);
-      row.append(image);
-    } else if (["text/plain", "application/json"].includes(file.type)) {
+      row.prepend(imagePreview(file));
+      media.append(row);
+      return;
+    }
+    if (/^video\/(mp4|webm|quicktime)$/.test(file.type)) {
+      const player = document.createElement("video");
+      player.controls = player.playsInline = true;
+      player.setAttribute("aria-label", file.name);
+      player.preload = "metadata";
+      player.src = URL.createObjectURL(file);
+      row.prepend(player);
+      media.append(row);
+      return;
+    }
+    if (["text/plain", "application/json"].includes(file.type)) {
       const preview = document.createElement("pre");
       preview.tabIndex = 0;
       file.slice(0, 2048).text().then(text => {
         preview.textContent = text + (file.size > 2048 ? "…" : "");
       }).catch(() => { preview.textContent = "Preview unavailable"; });
       row.append(preview);
-    } else {
-      row.append("Check the original file before sending. No preview available.");
     }
-    fileList.append(row);
+    files.append(row);
   });
+  fileShelf("Media", media);
+  fileShelf("Files", files);
 }
 
 function setClip(file) {
@@ -382,7 +444,7 @@ function setClip(file) {
   videoCopy = undefined;
   clip = file;
   if (!file) return;
-  $("#filename").textContent = file.name + " · " + file.size.toLocaleString() + " bytes";
+  $("#filename").textContent = file.name + " · " + fileSize(file.size);
   video.onerror = () => {
     if (clip) status.textContent = "Preview unavailable. Check the video before saving.";
   };
@@ -626,6 +688,25 @@ async function finish(sending) {
   if (busy || (sending && !destination)) return;
   const target = discovered;
   const email = sending && destination.email;
+  let revision;
+  function suggestionActions(dialog) {
+    if (!pendingSuggestions().length && !suggested()) return;
+    const actions = document.createElement("div");
+    actions.className = "choices";
+    function offer(label, keys, include) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => {
+        revision = () => decide(keys, include);
+        dialog.close();
+      };
+      actions.append(button);
+    }
+    if (pendingSuggestions().length) offer("Add selection", ["text"], true);
+    if (suggested()) offer("Exclude screenshot", ["image"], false);
+    if (suggested() && pendingSuggestions().length) offer("Add all", ["image", "text"], true);
+    dialog.append(actions);
+  }
   busy = true;
   update();
   try {
@@ -658,7 +739,7 @@ async function finish(sending) {
         notices.push("Check these items for private details before sharing with " + recipient + " · " + evidence.join(", ") + ".");
       }
     }
-    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], discovered?.sendChecks, notices, action))) return;
+    if (!(await confirmEvidence(message.value, types, document.body, pendingSuggestions(), [], discovered?.sendChecks, notices, action, suggestionActions))) return;
     status.textContent = sending && !email ? "Sending feedback…" : "Preparing download…";
     prepared ??= await prepareTabReport({
       message: message.value,
@@ -701,6 +782,8 @@ async function finish(sending) {
   } finally {
     busy = false;
     update();
+    // Recompute routing, sensitivity checks and draft bytes before another send.
+    revision?.();
   }
 }
 

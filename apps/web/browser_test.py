@@ -2,6 +2,7 @@
 
 from email import policy
 from email.parser import BytesParser
+import json
 import os
 import socket
 import sys
@@ -52,6 +53,7 @@ def exercise(browser, base, folder):
     expect(ui("#message")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(ui("#delivery-info")).to_contain_text("read or delete")
     expect(ui("#delivery-info")).to_be_visible()
+    ui("#add-tool").click()
     expect(ui("#tools")).to_be_visible()
     with page.expect_file_chooser() as chooser:
         page.get_by_role("button", name="Attach", exact=True).click()
@@ -64,7 +66,7 @@ def exercise(browser, base, folder):
         }));
     }""")
     expect(ui("#list bdi")).to_have_text("paste.png")
-    ui("#list button").first.click()
+    ui("#list button[aria-label^=Remove]").first.click()
     def drop():
         assert ui("#message").evaluate("""el => {
             const transfer = new DataTransfer();
@@ -77,9 +79,12 @@ def exercise(browser, base, folder):
 
     drop()
     expect(ui("#list bdi")).to_have_text(["one.txt", "two.txt"])
+    expect(ui("#list summary").first).to_have_text("Files · 2")
+    expect(ui("#list small").first).to_have_text("7 B")
     for _ in range(2):
-        ui("#list button").first.click()
+        ui("#list button[aria-label^=Remove]").first.click()
     expect(ui("#total")).to_have_text("0 / 16 files")
+    ui("#add-tool").click()
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
@@ -91,6 +96,7 @@ def exercise(browser, base, folder):
     ui("#save").click()
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#message")).to_have_value("See attached screenshot")
+    ui("#add-tool").click()
     ui("#record").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     page.evaluate("""() => {
@@ -113,10 +119,12 @@ def exercise(browser, base, folder):
         return stream;
       };
     }""")
+    ui("#add-tool").click()
     ui("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
     expect(ui("#list video")).to_have_count(0)
     assert page.evaluate("track.readyState") == "ended"
+    ui("#add-tool").click()
     ui("#record").click()
     page.evaluate("window.sampleFrames")
     page.get_by_text("Stop recording").click()
@@ -129,6 +137,11 @@ def exercise(browser, base, folder):
     recorded, clips = unpack(recording.value.path())
     assert len(clips) == 1 and recorded.artifacts[0].mediaType.startswith("video/")
     # One-time saves are independent from continuous autosave and delivery.
+    ui("#list .annotate").click()
+    ui(".media-editor").get_by_text("Comment here").click()
+    ui(".media-editor textarea").fill("Keep this note")
+    ui(".media-editor").get_by_text("Done").click()
+    expect(ui("#list ol li")).to_contain_text("Keep this note")
     page.get_by_label("Subject (optional)").fill("Video draft")
     ui("#more").click()
     page.keyboard.press("Escape")
@@ -157,7 +170,7 @@ def exercise(browser, base, folder):
         };
       };
     })""")
-    page.get_by_role("button", name="Remove", exact=True).click()
+    ui("#list button[aria-label^=Remove]").click()
     page.reload()
     expect(ui("#message")).to_have_value("")
     ui("#open").click()
@@ -165,6 +178,11 @@ def exercise(browser, base, folder):
     ui("#resume").click()
     expect(ui("#message")).to_have_value("See attached screen recording")
     expect(ui("#report-subject")).to_have_value("Video draft")
+    expect(ui("#list ol li")).to_contain_text("Keep this note")
+    ui("#list .annotate").click()
+    ui(".media-editor").get_by_label("Remove comment 1").click()
+    ui(".media-editor").get_by_text("Done").click()
+    expect(ui("#list ol")).to_have_count(0)
     expect(ui("#list video")).to_have_js_property("videoWidth", 80)
     expect(ui("#remember")).not_to_be_checked()
     assert not requests
@@ -305,6 +323,33 @@ def exercise(browser, base, folder):
         dict(name="recording.webm", mimeType=recorded.artifacts[0].mediaType, buffer=next(iter(clips.values()))),
     ])
     expect(ui("#list img")).to_be_visible()
+    expect(ui("#list summary").first).to_have_text("Media · 2")
+    ui("#list .enlarge").click()
+    expect(ui(".viewer img")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(ui(".viewer")).to_have_count(0)
+    editor = ui(".media-editor")
+    page.get_by_role("button", name="Annotate sample.png").click()
+    editor.get_by_text("Add center pin").click()
+    editor.get_by_label("Comment 1", exact=True).fill("Center")
+    editor.get_by_text("Done").click()
+    page.get_by_role("button", name="Annotate recording.webm").click()
+    editor.get_by_text("Comment here").click()
+    editor.get_by_label("Comment 1", exact=True).fill("First frame")
+    editor.get_by_text("Done").click()
+    page.get_by_role("button", name="Annotate sample.png").click()
+    editor.get_by_label("Remove comment 1").click()
+    editor.get_by_text("Cancel").click()
+    expect(ui("#list ol li")).to_have_text(["Center", "0s · First frame"])
+    with page.expect_download() as annotated:
+        ui("#more").click()
+        ui("#save").click()
+    manifest, files = unpack(annotated.value.path())
+    image, movie, notes = manifest.artifacts
+    assert notes.profile == "annotations"
+    pin, instant = json.loads(files[notes.id])["comments"]
+    assert pin["artifactId"] == str(image.id) and pin["region"] == {"x": 0.5, "y": 0.5}
+    assert instant["artifactId"] == str(movie.id) and instant["time"] == {"start": "0s"}
     ui("#send").click()
     expect(ui("#status")).to_have_text("Feedback #2 sent", use_inner_text=True)
     ui("#open").click()
@@ -414,7 +459,7 @@ def exercise(browser, base, folder):
     expect(warning).not_to_contain_text("sample-value")
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#message")).to_have_value("token: sample-value")
-    page.get_by_role("button", name="Remove", exact=True).click()
+    ui("#list button[aria-label^=Remove]").click()
     ui("#message").fill("Test destination")
     ui("#report-subject").fill("Form subject")
     ui("#send").click()

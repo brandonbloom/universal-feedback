@@ -114,6 +114,41 @@ export function openComposer({
     #items small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left;text-wrap:balance}
     button,#suggestions .plain{min-height:42px}
   }
+  dialog:not(.sent)>header{margin-bottom:6px}
+  dialog:not(.sent)>header h2{font-size:18px}
+  form footer{position:sticky;bottom:0;z-index:2;background:var(--paper);padding-block:8px;gap:6px}
+  #split,form footer>#export{margin-left:auto}
+  #message-box #message{min-height:80px;font-size:16px;field-sizing:content}
+  #draft-fields #message-box{border:0;box-shadow:none}
+  #message-box textarea#message{padding:10px 0}
+  #message-box textarea#message:focus-visible{box-shadow:inset 0 -1px var(--edge)}
+  #draft-fields label[for=subject]{margin:0}
+  #draft-fields #subject{border-radius:0;border:0;border-bottom:1px solid var(--edge);padding:7px 0}
+  #suggestions{border:0;background:var(--soft);padding:8px 12px}
+  #suggestions pre{margin:0;padding:6px 0}
+  #suggestions button{min-height:32px}
+  #items .attachment{position:relative;min-width:0;margin-top:8px}
+  #items .attachment bdi{flex:1}
+  #items .attachment small{flex:none;margin:0;font-size:12px}
+  #items .attachment .line{font-size:13px;gap:5px}
+  #items summary{padding:6px 0}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+  .attachment .thumbnail,.attachment video{width:100%;background:var(--soft)}
+  .gallery .thumbnail,.gallery video{aspect-ratio:16/10}
+  .gallery img{height:100%;object-fit:contain}
+  .handle{position:absolute;top:4px;right:4px;cursor:grab;min-width:38px;background:var(--paper);font-size:18px;box-shadow:0 2px 5px #0002}
+  @media(hover:hover){.attachment:not(:hover,:focus-within) .handle{opacity:0}}
+  .tool-menu,#tools[popover]{position:fixed;inset:auto;margin:0;background:var(--paper);color:var(--ink);box-shadow:0 6px 30px #16233533;border:1px solid var(--edge);border-radius:12px;padding:5px;max-height:65dvh}
+  #tools[popover]:not(:popover-open){display:none}
+  #tools[popover]:popover-open,.tool-menu:popover-open{display:grid}
+  .tool-menu button,#tools[popover] button{justify-content:start}
+  .moving #items,.moving #message-box{outline:1px dashed var(--brand)}
+  .media-editor{width:min(800px,96vw)}
+  .media-editor .stage{position:relative;width:fit-content;margin:auto}
+  .media-editor img{cursor:crosshair}
+  .stage button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;min-width:30px;min-height:30px;background:var(--brand);color:var(--on-brand)}
+  .media-editor textarea{width:80%;vertical-align:middle}
+  .media-editor li{margin-top:8px}
   </style><dialog aria-label="Send feedback">
   <svg id="success-icon" aria-hidden="true" width="50" height="50" viewBox="0 0 24 24" fill="none">
     <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -125,24 +160,25 @@ export function openComposer({
     <small>annotations.json · Check comments and page locations for private details. No automatic redaction.</small>
     <ol></ol>
   </section>
+  <div id="items"></div>
   <section id="suggestions" hidden aria-label="Suggestions">
     <div class="line end"><strong>Suggestions</strong><div class="line">
-      <button type="button" class="plain" id="include-all">Include all</button>
+      <button type="button" class="plain" id="include-all">Add all</button>
       <button type="button" class="plain" id="exclude-all">Exclude all</button>
     </div></div>
     <small>Selected text · selection.txt</small>
     <pre dir="auto" tabindex="0"></pre>
-    <div class="line"><button type="button" id="include" aria-pressed="false">Include</button>
-    <button type="button" id="exclude" aria-pressed="false">Exclude</button>
+    <div class="line"><button type="button" id="include" aria-pressed="false" aria-label="Include">＋</button>
+    <button type="button" id="exclude" aria-pressed="false" aria-label="Exclude">×</button>
     <span aria-live="polite">Undecided</span></div>
   </section>
-  <div id="items"></div>
   <details id="privacy" hidden><summary>Privacy controls</summary>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
   <small>Preview whole, case-sensitive matches in the subject, note, filenames and text files. Applying clears page and reporting details and file sources. Text and JSON only, up to 4 MiB each.</small>
   </details></fieldset>
-  <footer><div id="split">
+  <footer><button type="button" id="add-tool" class="plain">＋ Add</button>
+  <button type="button" id="add-subject" class="plain">＋ Subject</button><div id="split">
   <button class="send" id="send">Send</button>
   <button type="button" id="retry" class="send" hidden>Retry delivery</button>
   <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">
@@ -169,7 +205,7 @@ export function openComposer({
       status.textContent = "Choose nonempty files with names up to 128 characters.";
       return;
     }
-    files.push(...chosen.map(file => ({ file })));
+    files.push(...chosen.map(file => ({ file, inline: chosen.length === 1 })));
     render();
     status.textContent = chosen.length === 1 ? "File attached." : chosen.length + " files attached.";
   }
@@ -186,19 +222,19 @@ export function openComposer({
   const files = [],
     previews = new Set();
   const suggestions = $("#suggestions");
-  let selection, included;
+  let selection, included, choose;
   if (selectedText.length <= 16384 && selectedText.trim()) {
     selection = { file: new File([selectedText], "selection.txt", { type: "text/plain" }) };
     suggestions.hidden = false;
     $("#suggestions pre").textContent = selectedText;
-    function choose(value) {
+    choose = value => {
       included = value;
       syncPrivacy();
       prepared = undefined;
       $("#include").setAttribute("aria-pressed", String(value));
       $("#exclude").setAttribute("aria-pressed", String(!value));
       $("#suggestions span").textContent = value ? "Included" : "Excluded";
-    }
+    };
     $("#include").onclick = $("#include-all").onclick = () => choose(true);
     $("#exclude").onclick = $("#exclude-all").onclick = () => choose(false);
   }
@@ -209,7 +245,57 @@ export function openComposer({
     prepared,
     busy = false;
   const heading = $("#subject");
+  const headingLabel = $("#draft-fields label");
+  $("#draft-fields").prepend(headingLabel, heading);
+  function subjectVisible(value) {
+    heading.hidden = headingLabel.hidden = !value;
+    $("#add-subject").hidden = value;
+  }
+  $("#add-subject").onclick = () => {
+    subjectVisible(true);
+    heading.focus();
+  };
+  function bindMenu(trigger, menu) {
+    menu.addEventListener("beforetoggle", event => {
+      if (event.newState !== "open") return;
+      if ($("fieldset").disabled) return event.preventDefault();
+      requestAnimationFrame(() => {
+        if (!menu.matches(":popover-open")) return;
+        const box = trigger.getBoundingClientRect();
+        menu.style.left = Math.max(6, Math.min(innerWidth - menu.offsetWidth - 6, box.left)) + "px";
+        menu.style.top = Math.max(6, box.bottom + menu.offsetHeight < innerHeight
+          ? box.bottom : box.top - menu.offsetHeight) + "px";
+      });
+    });
+    menu.addEventListener("click", event => {
+      if (event.target.closest("button")) menu.hidePopover();
+    });
+  }
+  const menu = $("#tools");
+  menu.popover = "auto";
+  $("#add-tool").popoverTargetElement = menu;
+  $("footer").insertBefore($("#annotate"), $("#add-subject"));
+  bindMenu($("#add-tool"), menu);
+  let moving;
+  const clearMove = () => {
+    moving = undefined;
+    dialog.classList.remove("moving");
+  };
+  dialog.addEventListener("dragend", clearMove);
+  for (const [target, inline] of [[$("#message-box"), true], [$("#items"), false]]) {
+    target.addEventListener("dragover", event => {
+      if (moving) event.preventDefault();
+    });
+    target.addEventListener("drop", event => {
+      if (!moving || $("fieldset").disabled) return;
+      event.preventDefault();
+      moving.inline = inline;
+      clearMove();
+      render();
+    });
+  }
   function fillSubject(text, source) {
+    subjectVisible(Boolean(text));
     heading.value = text ?? "";
     subjectSource = source;
     $("#generated").hidden = !source;
@@ -374,8 +460,9 @@ export function openComposer({
     prepared = undefined;
     clear();
     const items = $("#items");
+    const collapsed = new Set([...items.querySelectorAll("details:not([open])")].map(section => section.id));
     items.replaceChildren();
-    if (files.length) items.append("Check files and media metadata for private details. No automatic redaction.");
+
     function context(id, caption, value, enabled, change) {
       const label = document.createElement("label"),
         check = document.createElement("input"),
@@ -412,68 +499,140 @@ export function openComposer({
           includeReporter = checked && Boolean(reporter);
         });
     }
-    files.forEach(({ file, profile = "file", source }, index) => {
-      const row = document.createElement("div"),
-        remove = document.createElement("button");
-      row.className = "line";
-      remove.type = "button";
-      remove.textContent = "Remove";
-      remove.onclick = () => {
+    const media = document.createElement("details");
+    const docs = document.createElement("details");
+    const gallery = document.createElement("div");
+    gallery.className = "gallery";
+    const inline = document.createElement("div");
+    function action(label, caption, click) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "plain";
+      button.setAttribute("aria-label", label);
+      button.textContent = caption;
+      button.onclick = click;
+      return button;
+    }
+    files.forEach((item, index) => {
+      const { file, profile, source } = item;
+      const row = document.createElement("div");
+      const label = document.createElement("bdi");
+      label.textContent = file.name;
+      const size = document.createElement("small");
+      const unit = file.size >= 1e6 ? 2 : file.size >= 1000 ? 1 : 0;
+      size.textContent = (file.size / 1000 ** unit).toLocaleString(undefined,
+        { maximumFractionDigits: 1 }) + [" B", " KB", " MB"][unit];
+      size.title = file.size.toLocaleString() + " B";
+      const remove = action("Remove " + file.name, "×", () => {
         files.splice(index, 1);
         render();
-      };
-      remove.setAttribute("aria-label", "Remove " + file.name);
-      row.append(
-        [
-          file.name,
-          file.size.toLocaleString() + " B",
-          file.type || "unknown type",
-          profile,
-          source,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        remove,
-      );
-      items.append(row);
+      });
+      row.className = "line";
+      row.append(label, size, remove);
+      const block = document.createElement("div");
+      block.className = "attachment";
       if (/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime))$/.test(file.type)) {
-        const el = document.createElement(
-          file.type.startsWith("image") ? "img" : "video",
-        );
+        const el = document.createElement(file.type.startsWith("image") ? "img" : "video");
         el.controls = true;
-        el.alt = "Attachment preview";
+        el.alt = file.name;
         el.src = URL.createObjectURL(file);
         previews.add(el.src);
-        const open = document.createElement("button");
-        open.type = "button";
-        open.setAttribute("aria-label", "Enlarge " + file.name);
-        open.onclick = () => preview(el, file.name);
+        const enlarge = () => preview(el, file.name);
         if (el.tagName === "IMG") {
+          const open = action("Enlarge " + file.name, "", enlarge);
           open.className = "thumbnail";
           open.append(el);
-          items.append(open);
-        } else {
-          open.textContent = "Enlarge video";
-          items.append(el, open);
+          block.append(open);
+        } else block.append(el);
+        const popup = document.createElement("div");
+        popup.popover = "auto";
+        popup.className = "tool-menu";
+        const handle = action("Actions for " + file.name, "⠿", null);
+        handle.className = "handle";
+        handle.title = "Actions · Drag to move";
+        handle.popoverTargetElement = popup;
+        handle.draggable = true;
+        handle.ondragstart = event => {
+          event.dataTransfer.setData("application/x-ufb-move", String(index));
+          event.dataTransfer.effectAllowed = "move";
+          moving = item;
+          dialog.classList.add("moving");
+        };
+        const move = item.inline ? "Move to gallery" : "Insert inline";
+        const edit = async () => {
+          if (busy || frozen || proposal) return;
+          generation++;
+          busy = true;
+          lockDraft();
+          try {
+            const { editMedia } = await import("./media-editor.js");
+            if (!dialog.open) return;
+            const notes = await editMedia(root, el, file.name, item.notes || []);
+            if (notes) {
+              item.notes = notes;
+              render();
+            }
+          } catch {
+            status.textContent = "Couldn’t open annotations. Your draft is unchanged.";
+          } finally {
+            busy = false;
+            lockDraft();
+          }
+        };
+        popup.append(action("Annotate", "Annotate…", edit),
+          action("Preview", "Preview…", enlarge),
+          action(move, move, () => { item.inline = !item.inline; render(); }));
+        bindMenu(handle, popup);
+        block.append(handle, popup, row);
+        if (item.notes?.length) {
+          const notes = document.createElement("ol");
+          for (const note of item.notes) {
+            const li = document.createElement("li");
+            li.textContent = (note.time ? [note.time.start, note.time.end].filter(Boolean).join(" – ") + " · " : "") + note.comment;
+            notes.append(li);
+          }
+          block.append(notes);
         }
-      } else if (isText(file.type)) {
-        const pre = document.createElement("pre");
-        file
-          .slice(0, 4096)
-          .text()
-          .then(
-            (t) =>
-              (pre.textContent =
-                t + (file.size > 4096 ? "… (preview truncated)" : "")),
-            () => (pre.textContent = "Preview unavailable."),
-          );
-        items.append(pre);
-      } else items.append("No preview available. Review this file separately.");
+        (item.inline ? inline : gallery).append(block);
+      } else {
+        row.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor"><path d="M2 1h9l5 5v15H2zM11 1v6h5M5 11h8M5 15h6"/></svg>');
+        block.append(row);
+        if (isText(file.type)) {
+          const pre = document.createElement("pre");
+          file.slice(0, 4096).text().then(
+            t => pre.textContent = t + (file.size > 4096 ? "… (preview truncated)" : ""),
+            () => pre.textContent = "Preview unavailable.");
+          block.append(pre);
+        }
+        docs.append(block);
+      }
+      if (profile || source) {
+        const metadata = document.createElement("small");
+        metadata.textContent = [profile, source].filter(Boolean).join(" · ");
+        block.append(metadata);
+      }
     });
+    inline.id = "inline-media";
+    if (inline.childElementCount) items.prepend(inline);
+    for (const [section, title, contents] of [[media, "Media", gallery], [docs, "Files", docs]]) {
+      if (!contents.childElementCount) continue;
+      section.id = "shelf-" + title.toLowerCase();
+      section.open = !collapsed.has(section.id);
+      const summary = document.createElement("summary");
+      summary.textContent = title + " · " + contents.childElementCount;
+      section.prepend(summary);
+      if (section !== contents) section.append(contents);
+      items.append(section);
+    }
+    if (files.length) {
+      const warning = document.createElement("small");
+      warning.textContent = "Check files and media metadata for private details. No automatic redaction.";
+      items.append(warning);
+    }
   }
   const add = (item) => {
     if (dialog.open && !busy && !frozen && !proposal) {
-      files.push(item);
+      files.push({ ...item, inline: true });
       render();
     }
   };
@@ -548,8 +707,8 @@ export function openComposer({
   };
   $("#scrub").onclick = async () => {
     if (busy || frozen || proposal) return;
-    if (annotations.length) {
-      status.textContent = "Remove page annotations before scrubbing. Their comments and locations aren’t scrubbed.";
+    if (annotations.length || files.some(item => item.notes?.length)) {
+      status.textContent = "Remove page annotations and media comments before scrubbing. Their comments and locations aren’t scrubbed.";
       return;
     }
     generation++;
@@ -604,7 +763,11 @@ export function openComposer({
   };
   function lockDraft() {
     $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
-    $("#send").disabled = $("fieldset").disabled;
+    $("#send").disabled = $("#add-tool").disabled = $("#add-subject").disabled = $("fieldset").disabled;
+    annotate.disabled = $("fieldset").disabled;
+    if ($("fieldset").disabled) {
+      for (const popup of root.querySelectorAll(":popover-open")) popup.hidePopover();
+    }
     more.disabled = $("#export").disabled = busy || Boolean(proposal);
     if (busy) showActions(false);
   }
@@ -688,14 +851,17 @@ export function openComposer({
     // Only the reviewed protocol fields leave the editor. Never include
     // local marker state or references to page nodes.
     for (const { comment, page } of annotations) builder.annotate({ comment, page });
+    for (const { file, notes = [] } of files)
+      for (const note of notes) builder.annotate({ ...note, file });
     prepared = await builder.prepare();
     return prepared;
   }
-  const checkEvidence = (sending = false) => {
+  const checkEvidence = async (sending = false) => {
     let notices = [];
     const types = attachments().map(({ file }) => file.type);
-    if (annotations.length) types.push("application/json");
-    const message = [$("textarea").value, ...annotations.map(entry => entry.comment)].join("\n");
+    const comments = files.flatMap(item => item.notes || []);
+    if (annotations.length || comments.length) types.push("application/json");
+    const message = [$("textarea").value, ...[...annotations, ...comments].map(entry => entry.comment)].join("\n");
     if (sending) {
       const url = new URL(delivery?.url || client.base, location.origin);
       const docsCollector = url.href === "http://127.0.0.1:57704/ufb/form";
@@ -705,8 +871,25 @@ export function openComposer({
           metadata: includeApp || includeReporter,
         });
     }
-    return confirmEvidence(message, types,
-      root, selection && included === undefined ? ["Selected text"] : [], sendChecks, [], notices);
+    const pending = selection && included === undefined;
+    let resolveSelection = false;
+    const proceed = await confirmEvidence(message, types,
+      root, pending ? ["Selected text"] : [], sendChecks, [], notices, "Continue", panel => {
+        if (!pending) return;
+        const include = document.createElement("button");
+        include.type = "button";
+        include.textContent = "Add selected text";
+        include.onclick = () => {
+          resolveSelection = true;
+          panel.close();
+        };
+        panel.append(include);
+      });
+    if (resolveSelection) {
+      choose(true);
+      return false;
+    }
+    return proceed;
   };
   $("#export").onclick = async () => {
     showActions(false);

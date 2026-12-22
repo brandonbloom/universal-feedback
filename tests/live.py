@@ -114,6 +114,7 @@ def docs_feedback(browser):
     ]})
     page.get_by_role("button", name="Remove remove.txt", exact=True).click()
     assert message.input_value() == "Synthetic docs feedback"
+    page.locator("#add-subject").click()
     page.get_by_label("Subject (optional)").fill("Clarify the example")
     details = page.get_by_role("checkbox", name="Include page details", exact=True)
     assert details.is_checked()
@@ -169,6 +170,8 @@ def docs_feedback(browser):
         }""")
         button.click()
         assert page.evaluate("shares") == 0
+        page.locator("#tab:not([hidden])").wait_for(state="attached")
+        page.locator("#add-tool").click()
         page.get_by_role("button", name="Add tab screenshot").click()
         page.get_by_role("button", name="Remove screenshot.png").wait_for()
         assert page.evaluate("shares") == 1
@@ -308,7 +311,9 @@ def web(base, tmp):
         )
         page.get_by_text("Send feedback", exact=True).click()
         page.get_by_label("Message", exact=True).fill("Browser note sam sample")
+        page.locator("#add-tool").click()
         page.get_by_text("+ Activity log").click()
+        page.locator("#add-tool").click()
         page.get_by_text("+ Page outline").click()
         page.locator("input[type=file]").set_input_files(
             {

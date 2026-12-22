@@ -43,7 +43,7 @@
           </div>
           <div id="draft-fields"></div>
           <details id="context">
-            <summary>App details (optional)</summary>
+            <summary>App details</summary>
             <p id="reporting" hidden></p>
             <label
               >App<input id="app" maxlength="128" autocomplete="off"
@@ -58,9 +58,8 @@
               >Trace ID<input id="traceId" maxlength="32" autocomplete="off"
             /></label>
           </details>
-          <hr />
-          <div class="row">
-            <h2>Evidence</h2>
+          <div class="row" id="inventory" hidden>
+            <span>Attachments</span>
             <small id="total"></small>
           </div>
           <div id="list"></div>

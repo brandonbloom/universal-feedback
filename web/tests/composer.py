@@ -48,6 +48,7 @@ with sync_playwright() as playwright:
       navigator.mediaDevices.getDisplayMedia = () => { window.requested = true };
       await (await import("./embed.js")).present({message:"Keep this draft"});
     }""")
+    failed.locator("#add-tool").click()
     failed.locator("#record").click()
     failed.get_by_text("Capture unavailable.", exact=False).wait_for()
     expect(failed.locator("#message")).to_have_value("Keep this draft")
@@ -85,6 +86,17 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Enlarge paste.png").click()
     expect(page.get_by_role("dialog", name="paste.png")).to_be_visible()
     page.keyboard.press("Escape")
+    page.locator("#items .handle").click()
+    page.get_by_role("button", name="Move to gallery").click()
+    page.locator("#items .handle").click()
+    page.get_by_role("button", name="Insert inline").click()
+    page.locator("#items .handle").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
+    editor = page.locator(".media-editor")
+    editor.get_by_text("Add center pin").click()
+    editor.get_by_label("Comment 1", exact=True).fill("Discard this change")
+    editor.get_by_text("Cancel").click()
+    expect(page.locator("#items ol")).to_have_count(0)
     page.get_by_role("button", name="Remove paste.png").click()
     page.evaluate("""() => {
       navigator.mediaDevices.getDisplayMedia = async options => {
@@ -106,17 +118,37 @@ with sync_playwright() as playwright:
       };
     }""")
     assert "collect.js" not in requests
+    page.locator("#add-tool").click()
     page.locator("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
     assert requests.count("collect.js") == 1
     expect(page.locator("#items video")).to_have_count(0)
+    page.locator("#add-tool").click()
     page.locator("#record").click()
     page.get_by_text("Stop recording").wait_for()
     page.evaluate("framesReady")
     page.get_by_text("Stop recording").click()
     expect(page.locator("#items video")).to_have_js_property("videoWidth", 80)
     assert page.evaluate("track.readyState") == "ended"
-    page.locator("#items button").first.click()
+    page.locator("#items .handle").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
+    editor.get_by_text("Comment here").click()
+    editor.get_by_label("Comment 1", exact=True).fill("First frame")
+    editor.get_by_text("Done").click()
+    expect(page.locator("#items ol")).to_have_text("0s · First frame")
+    page.locator("#message").fill("Playback test")
+    with page.expect_download() as download:
+        save_bundle(page)
+    with ZipFile(download.value.path()) as archive:
+        sent = yaml.safe_load(archive.read("feedback.yaml"))
+        video, notes = sent["artifacts"]
+        assert notes["name"] == "annotations.json"
+        comment, = json.loads(archive.read("artifacts/" + notes["id"]))["comments"]
+        assert comment["artifactId"] == video["id"]
+        assert comment["time"] == {"start": "0s"}
+        assert comment["comment"] == "First frame"
+    page.locator("#message").fill("")
+    page.locator("#items button[aria-label^=Remove]").first.click()
     composer = page.get_by_role("dialog", name="Create feedback")
     expect(page.locator("#where, #notice, #more:visible")).to_have_count(0)
     box = composer.bounding_box()
@@ -204,6 +236,7 @@ with sync_playwright() as playwright:
     assert context.is_checked()
     warning = page.get_by_text("Check files and media metadata", exact=False)
     assert not warning.is_visible()
+    page.locator("#add-tool").click()
     page.get_by_text("+ Outline").click()
     warning.wait_for()
     page.locator("input[type=file]").set_input_files(
@@ -262,6 +295,7 @@ with sync_playwright() as playwright:
     identifier.fill("canary")
     save_bundle(page)
     page.get_by_text("Preview the scrub or clear", exact=False).wait_for()
+    page.locator("#add-tool").click()
     page.get_by_text("+ Slow").click()
     page.get_by_text("Preview scrub").click()
     page.get_by_text("Apply changes").click()
@@ -430,6 +464,10 @@ with sync_playwright() as playwright:
     with ZipFile(download.value.path()) as archive:
         assert archive.namelist() == ["feedback.yaml"]
         assert b"secret" not in archive.read("feedback.yaml")
+    save_bundle(page)
+    warn.get_by_text("Add selected text").click()
+    expect(page.locator("#include")).to_have_attribute("aria-pressed", "true")
+    page.locator("#exclude").click()
     page.locator("#include-all").click()
     expect(page.locator("#include")).to_have_attribute("aria-pressed", "true")
     page.locator("#exclude").click()

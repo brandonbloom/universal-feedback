@@ -14,6 +14,7 @@ groups = {
         "delivery": "Delivery",
         "discovery": "Destinations",
         "bundle": "Bundle format",
+        "content": "Content types",
         "profiles": "Collector profiles",
         "annotations": "Annotations",
         "privacy": "Privacy",

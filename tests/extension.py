@@ -544,7 +544,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     message.fill("Sample")
     save.click()
     assert "Selected text" in checks.inner_text() and "Screenshot" in checks.inner_text()
-    page.keyboard.press("Escape")
+    checks.get_by_text("Add all", exact=True).click()
+    page.locator("#include-text[aria-pressed=true]").wait_for()
     page.locator("#exclude-all").click()
     assert not download(page, tmp)[1]
     page.locator("#include-all").click()
@@ -620,6 +621,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         }));
     }""")
     page.get_by_role("button", name="Remove paste.png").click()
+    page.locator("#files").set_input_files(dict(name="photo.png", mimeType="image/png", buffer=png))
+    assert page.locator("#file-list summary").inner_text() == "Media · 1"
+    page.get_by_role("button", name="Preview photo.png").click()
+    page.locator(".viewer img").wait_for()
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Remove photo.png").click()
     # Drop and picker share file review, routing and the same prepared report.
     page.locator("#exclude-all").click()
     page.evaluate("""() => {
@@ -636,6 +643,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page.locator("#file-list pre").wait_for()
     assert page.locator("#file-list pre").inner_text() == "drop payload"
     assert not page.locator("#file-list b").count()
+    assert page.locator("#file-list summary").inner_text() == "Files · 2"
+    assert page.locator("#file-list small").first.inner_text() == "12 B"
     page.get_by_role("button", name="Remove sample.html").click()
     page.locator("#files").set_input_files(dict(name="empty", mimeType="", buffer=b""))
     page.get_by_text("Choose nonempty files", exact=False).wait_for()
