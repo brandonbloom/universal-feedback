@@ -102,6 +102,7 @@ for folder, pattern in [("spec", "**/*.json"), ("web", "*.js"), ("web/vendor", "
             raise ValueError(f"Refusing to publish symlink {asset}")
         (out / asset).parent.mkdir(exist_ok=True, parents=True)
         shutil.copy(asset, out / asset)
+shutil.copy("LICENSE", out / "LICENSE.txt")
 (out / "brand").mkdir(exist_ok=True)
 for name in ("icon", "ufb", "gus"):
     artwork = Path(f"site/brand/{name}.svg").read_text()
@@ -272,7 +273,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 <main class="wrap">{content}</main>
 {search_dialog}{viewer}
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {EDITION}</span>
-<a href="spec/openapi.json">OpenAPI 3.1 →</a><a href="spec/feedback.schema.json">JSON Schema →</a></div></footer></body></html>""")
+<a href="spec/openapi.json">OpenAPI 3.1 →</a><a href="spec/feedback.schema.json">JSON Schema →</a><a href="LICENSE.txt">MIT license →</a></div></footer></body></html>""")
 
 # Index only the documentation we rendered, excluding navigation, apps, the
 # duplicate handbook and any unrelated HTML left in a development build.

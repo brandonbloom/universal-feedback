@@ -6,7 +6,7 @@ UFB is one way to give feedback on any app or website, whether or not its makers
 
 This is an unstable, local-first reference implementation for capturing and delivering feedback. A report is [one Markdown file](spec/sink.md), alone or in a ZIP with its files. The [Go MCP server](docs/mcp.md) ships in the CLI.
 
-**Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** No API stability, compatibility, publication or licensing commitment has been made.
+**Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** There is no commitment yet to API stability, compatibility or publication.
 
 **Continuing this project?** Start with the [project handoff and next-pass plan](HANDOFF.md), [design goals](docs/vision.md) and [operator adoption plan](ADOPTION.md). The handoff and adoption plan are private. The website and offline handbook include the general vision.
 
@@ -66,4 +66,8 @@ The live suite starts separate disposable Go and Python receivers on loopback. I
 
 ## Before release
 
-Follow the [release checklist](docs/review.md#release-checklist), including removal of the documentation site’s local collector settings. Review licensing, security, identity, size limits and version negotiation. No credentials, package registry account, vendor service or GitHub remote are needed for local use.
+Follow the [release checklist](docs/review.md#release-checklist), including removal of the documentation site’s local collector settings. Review security, identity, size limits and version negotiation. No credentials, package registry account, vendor service or GitHub remote are needed for local use.
+
+## License
+
+[MIT](LICENSE). It covers the code, spec, docs and artwork. The bundled `web/vendor/js-yaml.js` is also MIT and keeps its own notice.

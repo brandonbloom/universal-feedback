@@ -2,6 +2,7 @@
   "name": "@fulbloom/ufb",
   "version": "0.1.0",
   "description": "Universal Feedback Bus · alpha web SDK",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./embed.js",

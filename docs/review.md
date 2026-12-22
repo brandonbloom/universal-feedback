@@ -74,7 +74,7 @@ For decisions 5 and 7, test the [trust and audience proposal](vision.html#trust-
 | Decision | Recommended default | Why |
 |---|---|---|
 | 12. Who can list a component? | Keep the registry first-party until there is a publisher verification process, signed metadata and a shared conformance suite. | A listing should make ownership and compatibility clear. |
-| 13. When do packages ship? | Keep using source builds until licensing, package names and release ownership are reviewed. Version SDKs independently of daily drafts. | A protocol edit need not force every package to ship. |
+| 13. When do packages ship? | Keep using source builds until package names and release ownership are reviewed. The license is MIT. Version SDKs independently of daily drafts. | A protocol edit need not force every package to ship. |
 
 ## Destination roadmap
 

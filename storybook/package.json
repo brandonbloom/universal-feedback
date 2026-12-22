@@ -1,6 +1,7 @@
 {
   "name": "ufb-stories",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "storybook dev --host 127.0.0.1 --port 6006 --disable-telemetry",
