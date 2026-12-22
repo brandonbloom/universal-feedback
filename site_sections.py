@@ -45,7 +45,7 @@ groups = {
     },
 }
 
-# These pages live in spec/. The decision log names people, so only a private preview includes it.
+# These pages live in spec/. The decision log is a working document, so only a preview includes it.
 spec = {"sink", "tracker"}
 preview = os.getenv("UFB_PREVIEW") == "1"
 if preview:

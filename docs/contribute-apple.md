@@ -64,7 +64,7 @@ Open `.build/swiftbook/review/index.html` to inspect differences. To accept a de
 
 GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. The nightly and manual full runs build them on our own Mac, because a hosted one costs ten times as much as Linux. Workflows must never ask for a hosted Mac.
 
-Jobs with the `mac-vm` label run there, each in a new virtual machine that is deleted afterward. The machine can't see the Mac's files, keychain or GitHub login. The private [Mac CI guide](https://github.com/brandonbloom/fulbloom-cloud/blob/main/mac-ci/README.md) covers setup and isolation.
+Jobs with the `mac-vm` label run there, each in a new virtual machine that is deleted afterward. The machine can't see the Mac's files, keychain or GitHub login. They only run for the owner's own branches while the repository is private, never for a fork.
 
 Never put signing keys or other secrets in these jobs. While the Mac sleeps, jobs wait. To test a branch, use the **Mac** workflow.
 
