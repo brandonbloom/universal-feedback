@@ -1,6 +1,6 @@
 # UFB sink spec, 2026.12.22 (draft)
 
-A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has its own spec. Sending is the same for both.
+A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has [its own spec](tracker.md). Sending is the same for both.
 
 MUST, SHOULD and MAY have their [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) meanings.
 
@@ -231,7 +231,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | `send.maxBytes` | Largest request body. |
 | `send.later` | Whether files can arrive later. |
 | `email` | A mailbox, for a site with no sink. Used only if `send` is missing. |
-| `tracker` | Where a reporter can follow reports, if anywhere. |
+| `tracker` | Where a reporter can follow reports. See the [tracker spec](tracker.md). |
 
 A sender looks only at the page's own origin, and only when the reporter opens feedback or asks for a destination. It sends no cookies, doesn't follow redirects, and stops reading at 32 KiB. It ignores fields it doesn't know.
 

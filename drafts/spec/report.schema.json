@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UFB tracked report",
+  "description": "What a tracker returns to the reporter for one report.",
+  "type": "object",
+  "required": [
+    "report",
+    "received"
+  ],
+  "properties": {
+    "report": {
+      "type": "string",
+      "description": "The report's address in the API.",
+      "format": "uri"
+    },
+    "id": {
+      "type": "string",
+      "description": "The ID the sender chose, if any."
+    },
+    "ref": {
+      "type": "string",
+      "description": "A short name people can say to each other. Never grants access."
+    },
+    "page": {
+      "type": "string",
+      "description": "A web page where the reporter can follow the report.",
+      "format": "uri"
+    },
+    "subject": {
+      "type": "string",
+      "description": "One line."
+    },
+    "received": {
+      "type": "string",
+      "description": "When the report was stored.",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "description": "A few words for the reporter to read."
+    },
+    "needsReply": {
+      "type": "boolean",
+      "description": "Whether the team is waiting for the reporter."
+    },
+    "missing": {
+      "type": "array",
+      "description": "Files marked later that haven't arrived.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "bundle": {
+      "type": "string",
+      "description": "Where to download the report as it was sent.",
+      "format": "uri"
+    },
+    "messages": {
+      "type": "array",
+      "description": "The conversation, oldest first.",
+      "items": {
+        "type": "object",
+        "required": [
+          "time",
+          "from",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "enum": [
+              "reporter",
+              "team"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
