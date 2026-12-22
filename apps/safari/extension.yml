@@ -23,29 +23,45 @@ targetTemplates:
     postBuildScripts:
       - name: Copy Web SDK modules
         inputFiles:
+          - $(SRCROOT)/../../web/annotations.js
           - $(SRCROOT)/../../web/archive.js
           - $(SRCROOT)/../../web/client.js
-          - $(SRCROOT)/../../web/message.js
+          - $(SRCROOT)/../../web/composer.js
           - $(SRCROOT)/../../web/discovery.js
-          - $(SRCROOT)/../../web/routes.js
-          - $(SRCROOT)/../../web/annotations.js
-          - $(SRCROOT)/../../web/extension.js
-          - $(SRCROOT)/../../web/send-checks.js
-          - $(SRCROOT)/../../web/selection.js
           - $(SRCROOT)/../../web/draft-fields.js
+          - $(SRCROOT)/../../web/draft-media.js
+          - $(SRCROOT)/../../web/extension.js
+          - $(SRCROOT)/../../web/form.js
           - $(SRCROOT)/../../web/mail.js
+          - $(SRCROOT)/../../web/mask-editor.js
+          - $(SRCROOT)/../../web/media-editor.js
+          - $(SRCROOT)/../../web/message.js
+          - $(SRCROOT)/../../web/message-editor.js
+          - $(SRCROOT)/../../web/privacy.js
+          - $(SRCROOT)/../../web/routes.js
+          - $(SRCROOT)/../../web/selection.js
+          - $(SRCROOT)/../../web/send-checks.js
+          - $(SRCROOT)/../../web/suggestions.js
         outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/annotations.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/archive.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/client.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/message.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/composer.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/discovery.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/routes.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/annotations.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/extension.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/send-checks.js
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/selection.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/draft-fields.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/draft-media.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/extension.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/form.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/mail.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/mask-editor.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/media-editor.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/message.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/message-editor.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/privacy.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/routes.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/selection.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/send-checks.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/suggestions.js
         script: |
           set -eu
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
@@ -60,3 +76,11 @@ targetTemplates:
           cp "$SCRIPT_INPUT_FILE_8" "$SCRIPT_OUTPUT_FILE_8"
           cp "$SCRIPT_INPUT_FILE_9" "$SCRIPT_OUTPUT_FILE_9"
           cp "$SCRIPT_INPUT_FILE_10" "$SCRIPT_OUTPUT_FILE_10"
+          cp "$SCRIPT_INPUT_FILE_11" "$SCRIPT_OUTPUT_FILE_11"
+          cp "$SCRIPT_INPUT_FILE_12" "$SCRIPT_OUTPUT_FILE_12"
+          cp "$SCRIPT_INPUT_FILE_13" "$SCRIPT_OUTPUT_FILE_13"
+          cp "$SCRIPT_INPUT_FILE_14" "$SCRIPT_OUTPUT_FILE_14"
+          cp "$SCRIPT_INPUT_FILE_15" "$SCRIPT_OUTPUT_FILE_15"
+          cp "$SCRIPT_INPUT_FILE_16" "$SCRIPT_OUTPUT_FILE_16"
+          cp "$SCRIPT_INPUT_FILE_17" "$SCRIPT_OUTPUT_FILE_17"
+          cp "$SCRIPT_INPUT_FILE_18" "$SCRIPT_OUTPUT_FILE_18"

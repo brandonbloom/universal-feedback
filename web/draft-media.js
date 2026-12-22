@@ -123,6 +123,9 @@ export function mountMedia({
       api.render();
     },
     render,
+    /** The picture or video element for an item or offer. */
+    picture: mediaElement,
+    preview,
     /** Release previews once the draft is gone. */
     clear() {
       for (const url of urls) URL.revokeObjectURL(url);
@@ -260,12 +263,27 @@ export function mountMedia({
       changed();
       render();
     }, "Couldn’t open annotations. Your draft is unchanged.");
+    // The covered copy replaces the original everywhere the draft could offer it.
+    const cover = () => hold(async () => {
+      const { coverDetails } = await import("./mask-editor.js");
+      if (!surface.isConnected) return;
+      const covered = await coverDetails(overlay, item.file);
+      if (!covered) return;
+      item.file = covered;
+      if (item.suggestion) {
+        release(item.suggestion);
+        item.suggestion.file = covered;
+      }
+      api.refresh(item);
+    }, "Couldn’t open this picture to cover details. Your draft is unchanged.");
     const change = (caption, run) => action(caption, caption, () => {
       run();
       render();
       item.handle.focus();
     });
     popup.append(action("Annotate", "Annotate…", edit), action("Preview", "Preview…", enlarge));
+    if (/^image\/(png|jpeg|webp)/.test(file.type))
+      popup.append(action("Cover details", "Cover details…", cover));
     if (placed) {
       const up = change("Move up", () => editor.move(item, -1));
       const down = change("Move down", () => editor.move(item, 1));

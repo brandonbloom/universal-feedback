@@ -93,7 +93,8 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
   const offered = field => field.important && field.value;
   const answers = { ...known };
   for (const { fields } of form)
-    for (const field of fields) if (offered(field)) answers[field.name] = "";
+    for (const field of fields)
+      if (offered(field) && !Object.hasOwn(known, field.name)) answers[field.name] = "";
   const attached = new Set();
   const answer = field => Object.hasOwn(answers, field.name) ? answers[field.name] : field.value ?? "";
   const shown = () => shownFields(form, answers);
@@ -220,15 +221,19 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
     get edited() {
       return shown().some(field => !field.file && !offered(field) && answer(field) !== (field.value ?? ""));
     },
-    /** What the person typed, changed or cleared, including on hidden fields. */
+    /**
+     * What the person typed, changed, cleared or accepted, to carry into another
+     * form. Each has the field, the value and whether the field is on show.
+     */
     given() {
+      const visible = new Set(shown());
       return form.flatMap(group => group.fields).filter(field => !field.file &&
-        Object.hasOwn(answers, field.name) && answers[field.name] !== (field.value ?? "") &&
-        !(offered(field) && !answers[field.name]))
-        .map(field => ({ field, value: answers[field.name] }));
+        Object.hasOwn(answers, field.name) &&
+        (offered(field) ? answers[field.name] : answers[field.name] !== (field.value ?? "")))
+        .map(field => ({ field, value: answers[field.name], shown: visible.has(field) }));
     },
     shown,
-    offers: () => form.flatMap(group => group.fields).filter(offered),
+    offers: () => form.flatMap(group => group.fields).filter(field => offered(field) && !answers[field.name]),
     label: key => form.flatMap(group => group.fields).find(field => field.name === key)?.label ?? key,
     set(key, value) {
       answers[key] = value;
