@@ -1,0 +1,27 @@
+name: Temporary Mac check
+on: {push: {branches: ["claude/to-field-mac-check-*"]}}
+permissions: {contents: read}
+jobs:
+  tests:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: swift test --package-path apps/macos 2>&1 | grep -v "passed (" | tail -120
+        shell: bash -eo pipefail {0}
+      - if: always()
+        run: for f in /tmp/shots/*.png; do echo "FILE $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo ENDFILE; done
+  snapshots:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false, lfs: true}
+      - run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics ci/tmp-display.m -o /tmp/display
+          /tmp/display & sleep 4
+          cd apps/macos; cp PreviewTests/Package.resolved Package.resolved
+          UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=emulated SWIFTBOOK_RECORD=all swift test --disable-automatic-resolution --filter SwiftBookSnapshots 2>&1 | tail -30 || true
+          git status --short
+          for f in Snapshots/Feedback/Previews/Email/*.png; do sips -g pixelWidth -g pixelHeight "$f"; echo "FILE $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo ENDFILE; done
