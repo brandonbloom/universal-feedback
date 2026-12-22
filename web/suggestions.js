@@ -134,17 +134,24 @@ export function mountSuggestions({
     },
     render,
     /**
-     * Ask for details, replacing any earlier form.
+     * Ask for details, replacing any earlier form. Answers the person gave carry
+     * over, in a group of their own if the new form doesn't ask for them.
      * @param {object[]} fields Groups of fields from an app or site.
      * @param {object} [known] Details already in the report, by name.
+     * @param {object[]} [given] Answers to restore instead, from details.given().
      */
-    async ask(fields, known = {}) {
+    async ask(fields, known = {}, given) {
       const turn = ++loading;
       const tools = await import("./form.js");
       if (turn !== loading || !section.isConnected) return;
+      given ??= details?.given() ?? [];
+      const extra = given.filter(({ value }) => value)
+        .map(({ field: { name, label, multiline } }) => ({ name, label, multiline }));
+      fields = [...fields, ...(extra.length ? [{ label: "Also in this draft", fields: extra }] : [])];
       const wanted = tools.validateForm(fields).flatMap(group => group.fields);
       offers = offers.filter(offer => !offer.answer);
       for (const offer of offers) {
+        offer.field = undefined;
         const field = wanted.find(field => field.name === offer.name && field.file);
         if (!field) continue;
         offer.field = field;
@@ -173,7 +180,8 @@ export function mountSuggestions({
         },
       });
       details.fits = tools.fitsField;
-      for (const field of details.offers())
+      for (const { field, value } of given) details.set(field.name, value);
+      for (const field of details.offers()) if (!details.values()[field.name])
         offers.push({ label: field.label, why: field.why, quote: field.value, important: true, field, answer: field.value });
       for (const field of wanted) if (field.file) details.attach(field.name, answered(field.name));
       render();

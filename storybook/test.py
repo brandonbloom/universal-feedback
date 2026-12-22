@@ -59,12 +59,13 @@ with sync_playwright() as p:
         elif group == "studio":
             expect(frame.locator("html")).to_have_css(
                 "background-color", "rgb(22, 35, 53)" if dark else "rgb(243, 241, 235)")
+            expect(frame.locator(".continuation")).to_have_value("I expected my three matches in a new order.")
         if record and story in screens:
             if "capture" in story:
                 expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
             elif "popup" in story:
                 expect(frame.locator("#snippet")).to_have_text("Sort by title")
-            selector = "dialog[open]" if "composer" in story else "body"
+            selector = "dialog[open]" if "composer" in story else "main" if group == "studio" else "body"
             frame.locator(selector).screenshot(
                 path=snapshots / (story.removeprefix("feedback--") + ".png"),
                 animations="disabled", caret="hide",
@@ -73,9 +74,14 @@ with sync_playwright() as p:
             expect(frame.locator("#remember")).to_be_disabled()
             frame.get_by_role("button", name="More actions").click()
             expect(frame.locator("#save-draft")).to_be_disabled()
-            expect(frame.get_by_role("button", name="Download bundle")).to_be_enabled()
+            expect(frame.get_by_role("button", name="Save bundle")).to_be_enabled()
             page.keyboard.press("Escape")
+            if "details" in story:
+                expect(frame.locator("#target")).to_contain_text("Reading list · Private")
+                expect(frame.locator("#form summary")).to_contain_text("web, Chrom")
             frame.locator("#send").click()
+            if "details" in story:
+                frame.get_by_role("button", name="Send anyway").click()
             expect(frame.locator("#status")).to_have_text(re.compile(r"Feedback #\d+ sent"), use_inner_text=True)
             frame.locator("#open").click()
             frame.locator("#history button").click()

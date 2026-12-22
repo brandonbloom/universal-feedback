@@ -4,6 +4,7 @@ from email import policy
 from email.parser import BytesParser
 import json
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -47,12 +48,27 @@ def exercise(browser, base, folder):
             throw Error("Reporting metadata changed during import");
     }""")
     ui = page.locator
+
+    def actions(name):
+        return page.get_by_role("button", name="Actions for " + name)
+
+    def add_subject(text):
+        if ui("#add-subject").is_visible():
+            ui("#add-subject").click()
+        ui("#subject").fill(text)
+
+    def route(domain):
+        if not ui("#route").is_visible():
+            ui("#change").click()
+        ui("#domain").fill(domain)
+
     page.emulate_media(color_scheme="dark")
-    expect(ui("#message")).to_have_css("background-color", "rgb(33, 49, 69)")
+    expect(ui("#composer")).to_have_css("background-color", "rgb(33, 49, 69)")
     page.emulate_media(color_scheme="light")
-    expect(ui("#message")).to_have_css("background-color", "rgb(255, 255, 255)")
-    expect(ui("#delivery-info")).to_contain_text("read or delete")
-    expect(ui("#delivery-info")).to_be_visible()
+    expect(ui("#composer")).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(ui("#target")).to_contain_text("To Local demo")
+    expect(ui("#notice")).to_contain_text("read or delete")
+    expect(ui("#subject")).to_be_hidden()
     ui("#add-tool").click()
     expect(ui("#tools")).to_be_visible()
     with page.expect_file_chooser() as chooser:
@@ -65,8 +81,11 @@ def exercise(browser, base, folder):
             clipboardData, bubbles:true, cancelable:true,
         }));
     }""")
-    expect(ui("#list bdi")).to_have_text("paste.png")
-    ui("#list button[aria-label^=Remove]").first.click()
+    # One pasted picture goes where the person is writing.
+    expect(ui("#story .placed img")).to_have_attribute("alt", "paste.png")
+    actions("paste.png").click()
+    page.get_by_role("button", name="Remove paste.png").click()
+    expect(ui(".placed")).to_have_count(0)
     def drop():
         assert ui("#message").evaluate("""el => {
             const transfer = new DataTransfer();
@@ -78,12 +97,12 @@ def exercise(browser, base, folder):
         }""")
 
     drop()
-    expect(ui("#list bdi")).to_have_text(["one.txt", "two.txt"])
-    expect(ui("#list summary").first).to_have_text("Files · 2")
-    expect(ui("#list small").first).to_have_text("7 B")
+    expect(ui("#items bdi")).to_have_text(["one.txt", "two.txt"])
+    expect(ui("#items summary").first).to_have_text("Files · 2")
+    expect(ui("#items .line small").first).to_have_text("7 B")
     for _ in range(2):
-        ui("#list button[aria-label^=Remove]").first.click()
-    expect(ui("#total")).to_have_text("0 / 16 files")
+        ui("#items button[aria-label^=Remove]").first.click()
+    expect(ui("#items")).to_be_empty()
     ui("#add-tool").click()
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
@@ -122,13 +141,13 @@ def exercise(browser, base, folder):
     ui("#add-tool").click()
     ui("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
-    expect(ui("#list video")).to_have_count(0)
+    expect(ui("#story video")).to_have_count(0)
     assert page.evaluate("track.readyState") == "ended"
     ui("#add-tool").click()
     ui("#record").click()
     page.evaluate("window.sampleFrames")
     page.get_by_text("Stop recording").click()
-    expect(ui("#list video")).to_have_js_property("videoWidth", 80)
+    expect(ui("#story video")).to_have_js_property("videoWidth", 80)
     assert page.evaluate("track.readyState") == "ended"
     ui("#message").fill("See attached screen recording")
     with page.expect_download() as recording:
@@ -137,12 +156,13 @@ def exercise(browser, base, folder):
     recorded, clips = unpack(recording.value.path())
     assert len(clips) == 1 and recorded.artifacts[0].mediaType.startswith("video/")
     # One-time saves are independent from continuous autosave and delivery.
-    ui("#list .annotate").click()
+    actions("recording").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
     ui(".media-editor").get_by_text("Comment here").click()
     ui(".media-editor textarea").fill("Keep this note")
     ui(".media-editor").get_by_text("Done").click()
-    expect(ui("#list ol li")).to_contain_text("Keep this note")
-    page.get_by_label("Subject (optional)").fill("Video draft")
+    expect(ui("#composer .attachment ol li")).to_contain_text("Keep this note")
+    add_subject("Video draft")
     ui("#more").click()
     page.keyboard.press("Escape")
     expect(ui("#more")).to_be_focused()
@@ -166,24 +186,29 @@ def exercise(browser, base, folder):
           const draft = read.result.values;
           draft.title = draft.subject;
           delete draft.subject;
+          // Before pictures could be placed, a draft held only its text.
+          delete read.result.blocks;
+          delete read.result.answers;
           store.put(read.result, "session");
         };
       };
     })""")
-    ui("#list button[aria-label^=Remove]").click()
+    actions("recording").click()
+    page.get_by_role("button", name=re.compile("^Remove .*recording")).click()
     page.reload()
     expect(ui("#message")).to_have_value("")
     ui("#open").click()
     expect(ui("#resume")).to_have_text("Resume saved draft")
     ui("#resume").click()
     expect(ui("#message")).to_have_value("See attached screen recording")
-    expect(ui("#report-subject")).to_have_value("Video draft")
-    expect(ui("#list ol li")).to_contain_text("Keep this note")
-    ui("#list .annotate").click()
+    expect(ui("#subject")).to_have_value("Video draft")
+    expect(ui("#composer .attachment ol li")).to_contain_text("Keep this note")
+    actions("recording").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
     ui(".media-editor").get_by_label("Remove comment 1").click()
     ui(".media-editor").get_by_text("Done").click()
-    expect(ui("#list ol")).to_have_count(0)
-    expect(ui("#list video")).to_have_js_property("videoWidth", 80)
+    expect(ui("#composer .attachment ol")).to_have_count(0)
+    expect(ui("#items video")).to_have_js_property("videoWidth", 80)
     expect(ui("#remember")).not_to_be_checked()
     assert not requests
     page.once("dialog", lambda dialog: dialog.accept())
@@ -192,7 +217,7 @@ def exercise(browser, base, folder):
     ui("#message").fill("temporary")
     page.reload()
     expect(ui("#message")).to_have_value("")
-    ui("#report-subject").fill("Example")
+    add_subject("Example")
     ui("#message").fill("Synthetic <script>alert(1)</script>")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"x" * 1048580))
     ui("#remember").check()
@@ -215,12 +240,12 @@ def exercise(browser, base, folder):
     page.once("dialog", lambda dialog: dialog.accept())
     ui("#bundle").set_input_files(path)
     expect(ui("#title")).to_have_text("Imported bundle")
-    expect(ui("#tools")).to_be_hidden()
-    expect(ui("#report-subject")).to_have_value("Example")
-    expect(ui("#report-subject")).not_to_be_editable()
+    expect(ui("#add-tool")).to_be_hidden()
+    expect(ui("#subject")).to_have_value("Example")
+    expect(ui("#subject")).not_to_be_editable()
     drop()
     expect(ui("#status")).to_contain_text("Edit as new draft")
-    expect(ui("#list bdi")).to_have_text(["sample.txt"])
+    expect(ui("#items bdi")).to_have_text(["sample.txt"])
     assert not requests
     page.route("**/artifacts/*?offset=1048576", lambda route: route.abort(), times=1)
     ui("#send").click()
@@ -236,9 +261,9 @@ def exercise(browser, base, folder):
     expect(ui("#status code")).to_have_text(str(manifest.id)[:8])
     assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
     ui("#message").fill("Next report")
-    ui("#report-subject").fill("Next subject")
+    add_subject("Next subject")
     ui("#files").set_input_files(dict(name="next.txt", mimeType="text/plain", buffer=b"next"))
-    expect(ui("#list")).to_contain_text("next.txt")
+    expect(ui("#items")).to_contain_text("next.txt")
     ui("#open").click()
     expect(ui("#history")).to_contain_text("Example · " + str(manifest.id)[:8])
     expect(ui("#resume")).to_contain_text("Next subject")
@@ -289,8 +314,8 @@ def exercise(browser, base, folder):
     back_to_draft.click()
     expect(ui("#message")).to_be_focused()
     expect(ui("#message")).to_have_value("Next report")
-    expect(ui("#report-subject")).to_have_value("Next subject")
-    expect(ui("#list")).to_contain_text("next.txt")
+    expect(ui("#subject")).to_have_value("Next subject")
+    expect(ui("#items")).to_contain_text("next.txt")
     expect(ui("#storage")).to_have_text("Saved in this browser")
     page.goto(base + "/app/#recent")
     page.reload()
@@ -300,8 +325,8 @@ def exercise(browser, base, folder):
     back_to_draft.click()
     expect(ui("#message")).to_be_focused()
     expect(ui("#message")).to_have_value("Next report")
-    expect(ui("#report-subject")).to_have_value("Next subject")
-    expect(ui("#list")).to_contain_text("next.txt")
+    expect(ui("#subject")).to_have_value("Next subject")
+    expect(ui("#items")).to_contain_text("next.txt")
     page.wait_for_url(base + "/app/")
     ui("#remember").uncheck()
     expect(ui("#storage")).to_contain_text("Temporary")
@@ -322,25 +347,28 @@ def exercise(browser, base, folder):
         dict(name="sample.png", mimeType="image/png", buffer=png),
         dict(name="recording.webm", mimeType=recorded.artifacts[0].mediaType, buffer=next(iter(clips.values()))),
     ])
-    expect(ui("#list img")).to_be_visible()
-    expect(ui("#list summary").first).to_have_text("Media · 2")
-    ui("#list .enlarge").click()
-    expect(ui(".viewer img")).to_be_visible()
+    expect(ui("#items img")).to_be_visible()
+    expect(ui("#items summary").first).to_have_text("Media · 2")
+    ui("#items .thumbnail").click()
+    expect(ui(".lightbox img")).to_be_visible()
     page.keyboard.press("Escape")
-    expect(ui(".viewer")).to_have_count(0)
+    expect(ui(".lightbox")).to_have_count(0)
     editor = ui(".media-editor")
-    page.get_by_role("button", name="Annotate sample.png").click()
+    actions("sample.png").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
     editor.get_by_text("Add center pin").click()
     editor.get_by_label("Comment 1", exact=True).fill("Center")
     editor.get_by_text("Done").click()
-    page.get_by_role("button", name="Annotate recording.webm").click()
+    actions("recording.webm").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
     editor.get_by_text("Comment here").click()
     editor.get_by_label("Comment 1", exact=True).fill("First frame")
     editor.get_by_text("Done").click()
-    page.get_by_role("button", name="Annotate sample.png").click()
+    actions("sample.png").click()
+    page.get_by_role("button", name="Annotate", exact=True).click()
     editor.get_by_label("Remove comment 1").click()
     editor.get_by_text("Cancel").click()
-    expect(ui("#list ol li")).to_have_text(["Center", "0s · First frame"])
+    expect(ui("#composer .attachment ol li")).to_have_text(["Center", "0s · First frame"])
     with page.expect_download() as annotated:
         ui("#more").click()
         ui("#save").click()
@@ -378,11 +406,11 @@ def exercise(browser, base, folder):
         headers={"Access-Control-Allow-Origin": "*"},
         json={"$schema": DESTINATION_SCHEMA, "email": "feedback@example.org"},
     ))
-    ui("#domain").fill("mail.test")
+    route("mail.test")
     ui("#discover").click()
-    expect(ui("#target")).to_have_text("feedback@example.org")
+    expect(ui("#target")).to_contain_text("To feedback@example.org")
     subject = "Playback 🌐 " * 7 + "issue"
-    ui("#report-subject").fill(subject)
+    add_subject(subject)
     ui("#message").fill("Test email")
     expect(ui("#send")).to_have_text("Save email draft")
     with page.expect_download() as event:
@@ -399,7 +427,7 @@ def exercise(browser, base, folder):
     assert report.message == "Test email" and report.subject == subject
     expect(ui("#message")).to_have_value("Test email")
     expect(ui("#status")).to_contain_text("Nothing sent")
-    ui("#report-subject").fill("")
+    ui("#subject").fill("")
     ui("#message").fill("")
     page.reload()
     posts = []
@@ -436,20 +464,20 @@ def exercise(browser, base, folder):
                 route.fulfill(status=204, headers=headers)
     ui_auth = [True]
     page.route("https://sample.test/**", destination)
-    ui("#domain").fill("sample.test")
-    expect(ui("#delivery-info")).to_be_hidden()
+    route("sample.test")
+    expect(ui("#target")).to_contain_text("Not checked yet")
     ui("#local").click()
-    expect(ui("#delivery-info")).to_be_visible()
-    ui("#domain").fill("sample.test")
+    expect(ui("#notice")).to_contain_text("read or delete")
+    route("sample.test")
     ui("#discover").click()
-    expect(ui("#lookup")).to_contain_text("Sign-in required")
+    expect(ui("#lookup")).to_contain_text("needs sign-in")
     expect(ui("#send")).to_be_disabled()
     ui_auth[0] = False
     ui("#discover").click()
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
-    expect(ui("#target bdi")).to_have_text(["Example Labs", "<b>Reports</b>"])
+    expect(ui("#target bdi")).to_have_text(["Example Labs", "<b>Reports</b>", "https://sample.test/submit"])
     expect(ui("#target b")).to_have_count(0)
-    expect(ui("#delivery-info")).to_be_hidden()
+    expect(ui("#notice")).to_contain_text("hasn’t said who can read reports")
     ui("#message").fill("token: sample-value")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"abc"))
     ui("#send").click()
@@ -459,9 +487,9 @@ def exercise(browser, base, folder):
     expect(warning).not_to_contain_text("sample-value")
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#message")).to_have_value("token: sample-value")
-    ui("#list button[aria-label^=Remove]").click()
+    ui("#items button[aria-label^=Remove]").click()
     ui("#message").fill("Test destination")
-    ui("#report-subject").fill("Form subject")
+    add_subject("Form subject")
     ui("#send").click()
     expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
     expect(warning.locator("b")).to_have_count(0)
@@ -471,18 +499,18 @@ def exercise(browser, base, folder):
     expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("main")).to_have_js_property("inert", False)
-    ui("#domain").fill("other.test")
-    expect(ui("#target")).to_have_text("")
+    route("other.test")
+    expect(ui("#target")).to_contain_text("Not checked yet")
     expect(ui("#send")).to_be_disabled()
     with page.expect_download():
         ui("#more").click()
         ui("#save").click()
-    ui("#domain").fill("sample.test")
+    route("sample.test")
     ui("#discover").click()
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
     assert not posts
     ui("#send").click()
-    warning.get_by_text("Continue", exact=True).click()
+    warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_have_text("Feedback #3 sent", use_inner_text=True)
     ui("#status button").first.click()
     assert posts == ["https://sample.test/submit"]
@@ -496,10 +524,10 @@ def exercise(browser, base, folder):
     ui("#close").click()
     bundle = note_archive(folder)
     ui("#bundle").set_input_files(dict(name="note.ufb", mimeType="application/zip", buffer=bundle))
-    expect(ui("#reporting")).to_contain_text("Example reporter 2.3.4")
+    expect(ui("#context")).to_contain_text("Example reporter 2.3.4")
     ui("#send").click()
     expect(warning).to_contain_text("app or trace details")
-    warning.get_by_text("Continue", exact=True).click()
+    warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_have_text("Feedback #4 sent", use_inner_text=True)
     ui("#status button").first.click()
     expect(ui("#status")).to_contain_text("Reference " + NOTE_ID[:8] + " (from your draft)")
@@ -516,7 +544,7 @@ def exercise(browser, base, folder):
         document.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
     }""", list(bundle))
     expect(ui("#message")).to_have_value("Local note")
-    expect(ui("#report-subject")).to_have_value("Local subject")
+    expect(ui("#subject")).to_have_value("Local subject")
     expect(ui("#generated")).to_be_visible()
     ui("#more").click()
     ui("#save-draft").click()
@@ -528,15 +556,16 @@ def exercise(browser, base, folder):
     expect(ui("#title")).to_have_text("Imported bundle")
     expect(ui("#send")).to_be_disabled()
     expect(ui("#domain")).to_have_value("https://sample.test")
+    ui("#change").click()
     ui("#local").click()
     ui("#send").click()
     expect(warning).to_contain_text("started for https://sample.test")
     expect(warning).to_contain_text(base)
     warning.get_by_text("Cancel", exact=True).click()
-    expect(ui("#report-subject")).not_to_be_editable()
+    expect(ui("#subject")).not_to_be_editable()
     expect(ui("#generated")).to_be_visible()
     ui("#edit").click()
-    ui("#report-subject").fill("Edited subject")
+    ui("#subject").fill("Edited subject")
     expect(ui("#generated")).to_be_hidden()
     ui("#message").fill("Changed offline")
     with page.expect_download() as download:
@@ -587,6 +616,140 @@ def exercise(browser, base, folder):
     assert not errors, errors
 
 
+def narrate(browser, base, folder):
+    """Tell a story with pictures and answer what a site asks for."""
+    from ufb.model import DESTINATION_SCHEMA
+
+    page = browser.new_page()
+    page.set_default_timeout(4000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    ui = page.locator
+    warning = page.get_by_role("dialog", name="Send checks")
+    posts = []
+    sites = {
+        "list.test": {"name": "Little List", "audience": "public", "form": [
+            {"label": "Where it happened", "fields": [
+                {"name": "platform", "label": "Platform", "options": ["web", "ios"]},
+                {"name": "browser", "label": "Browser", "when": {"platform": ["web"]}},
+                {"name": "steps", "label": "Steps", "multiline": True},
+                {"name": "log", "label": "App log", "file": ["text/plain"], "important": True},
+            ]},
+        ]},
+        "other.test": {"name": "Other", "audience": "private", "privacy": "/privacy"},
+    }
+
+    def serve(request):
+        host = request.request.url.split("/")[2]
+        headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key"}
+        if request.request.method == "POST":
+            posts.append(request.request.post_data_buffer)
+        if request.request.method == "GET":
+            request.fulfill(headers=headers, json={"$schema": DESTINATION_SCHEMA, "delivery": [
+                {"method": "form", "accepts": ["text", "files"], "url": "/submit", "auth": "none"},
+            ], **sites[host]})
+        else:
+            request.fulfill(status=204, headers=headers)
+
+    def send_to(domain):
+        ui("#change").click()
+        ui("#domain").fill(domain)
+        page.keyboard.press("Enter")
+        expect(ui("#route")).to_be_hidden()
+
+    def story():
+        return ui("#story > *").evaluate_all(
+            "els => els.map(el => el.matches('textarea') ? el.value : el.querySelector('img').alt)")
+
+    page.route("https://*.test/**", serve)
+    page.goto(base + "/app/")
+    png = bytes(page.evaluate("""async () => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 8;
+        c.getContext("2d").fillRect(0, 0, 8, 8);
+        const blob = await new Promise(resolve => c.toBlob(resolve));
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    }"""))
+    ui("#message").fill("Before")
+    ui("#files").set_input_files(dict(name="one.png", mimeType="image/png", buffer=png))
+    page.get_by_label("Message after one.png").fill("After")
+    assert story() == ["Before", "one.png", "After"]
+    page.get_by_role("button", name="Actions for one.png").click()
+    page.get_by_role("button", name="Move up").click()
+    assert story() == ["", "one.png", "Before\n\nAfter"]
+    page.get_by_role("button", name="Actions for one.png").click()
+    page.get_by_role("button", name="Move down").click()
+    assert story() == ["Before", "one.png", "After"]
+    expect(ui("#form")).to_be_hidden()
+
+    send_to("list.test")
+    expect(ui("#target")).to_contain_text("Little List · Public")
+    expect(ui("#notice")).to_have_text("Anyone can read this report.")
+    expect(ui("#form summary")).to_contain_text("web, Chrom")
+    page.get_by_label("Steps").fill("Sorted by title")
+    # Changing the destination keeps an answer the new site didn't ask for.
+    send_to("other.test")
+    expect(ui("#form strong")).to_have_text("Also in this draft")
+    expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
+    expect(page.get_by_label("Browser")).to_have_count(0)
+    expect(page.get_by_role("link", name="Privacy policy")).to_have_attribute("href", "https://other.test/privacy")
+    send_to("list.test")
+    expect(ui("#form strong")).to_have_text("Where it happened")
+    expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
+
+    # A saved draft keeps the order and the answers without contacting the site.
+    ui("#more").click()
+    ui("#save-draft").click()
+    expect(ui("#storage")).to_contain_text("saved once")
+    page.reload()
+    ui("#restore").click()
+    assert story() == ["Before", "one.png", "After"]
+    expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
+    expect(ui("#send")).to_be_disabled()
+    send_to("list.test")
+
+    # An important field asks once. A public report also asks.
+    ui("#send").click()
+    expect(warning).to_contain_text("App log")
+    expect(warning).to_contain_text("Anyone will be able to read this report.")
+    warning.get_by_text("Cancel", exact=True).click()
+    ui("#more").click()
+    with page.expect_download() as download:
+        ui("#save").click()
+        warning.get_by_text("Save without it").click()
+    path = folder / "story.ufb"
+    download.value.save_as(path)
+    report, parts = unpack(path)
+    image, details = report.artifacts
+    assert report.message == f"Before\n\n![one.png](artifacts/{image.id})\n\nAfter"
+    answers = json.loads(parts[details.id])
+    assert answers.pop("browser").startswith("Chrom")
+    assert details.profile == "details" and answers == {"platform": "web", "steps": "Sorted by title"}
+    ui("#send").click()
+    warning.get_by_text("Send without it").click()
+    expect(ui("#status")).to_contain_text("sent")
+    assert b"Before\n\none.png\n\nAfter" in posts[0].replace(b"\r\n", b"\n")
+    assert b'filename="details.json"' in posts[0] and b"artifacts/" not in posts[0]
+    ui("#open").click()
+    ui("#history button").click()
+    expect(ui("#content pre").first).to_have_text("Before\n\none.png\n\nAfter")
+    ui("#close").click()
+
+    # An opened bundle shows the same story, read-only.
+    ui("#bundle").set_input_files(path)
+    expect(ui("#title")).to_have_text("Imported bundle")
+    assert story() == ["Before", "one.png", "After"]
+    expect(ui("#message")).not_to_be_editable()
+    expect(ui(".handle")).to_have_count(0)
+    expect(ui("#form")).to_be_hidden()
+    ui("#edit").click()
+    expect(ui("#message")).to_be_editable()
+    expect(ui(".handle")).to_have_count(1)
+    page.set_viewport_size(dict(width=360, height=740))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors, errors
+
+
 NOTE_ID = "94939d95-4cd7-4099-8ea0-6b7cfbf0483e"
 
 
@@ -622,6 +785,7 @@ def main():
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"))
                 exercise(browser, f"http://127.0.0.1:{sock.getsockname()[1]}", folder)
+                narrate(browser, f"http://127.0.0.1:{sock.getsockname()[1]}", folder)
                 browser.close()
         finally:
             server.should_exit = True

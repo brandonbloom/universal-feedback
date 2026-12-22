@@ -424,5 +424,6 @@ const styles = `
   .media-editor li{margin-top:8px}
   .tool-menu{position:fixed;inset:auto;margin:0;background:var(--paper);color:var(--ink);box-shadow:0 6px 30px #16233533;border:1px solid var(--edge);border-radius:12px;padding:5px;max-height:65dvh;overflow:auto}
   .tool-menu:popover-open{display:grid}
-  .tool-menu button{justify-content:start;color:var(--ink)}
+  .tool-menu button{justify-content:start;color:var(--ink);background:none}
+  .tool-menu button:hover:enabled{background:var(--tint)}
 `;

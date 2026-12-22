@@ -503,9 +503,13 @@ function replaceable() {
 function reset() {
   imported = false;
   fill({}, [""], []);
-  askDetails([]);
   changed();
   render();
+  // Forget the last draft's answers before saving over it.
+  askDetails([]).then(() => {
+    if (!hasContent()) draftRecipient = undefined;
+    persist();
+  });
 }
 $("clear").onclick = () => {
   if (replaceable()) reset();
@@ -554,6 +558,7 @@ async function load(file) {
   });
   fill(draft.manifest, splitMessage(message, [...placed.keys()])
     .map(block => block.file ? placed.get(block.file) : block.text), items);
+  await askDetails([]);
   render();
   persist();
   $("status").textContent = "Bundle checked locally. Nothing sent.";
