@@ -62,7 +62,7 @@ def docs_feedback(browser):
     """Use local fixtures for both the hosted docs and the collector."""
     page = browser.new_page()
     page.set_default_timeout(5000)
-    pages = "https://www.brandonbloom.name/universal-feedback/"
+    pages = "https://ufb.brandonbloom.name/"
     collector = "http://127.0.0.1:57704/ufb/form"
     dist = Path("dist").resolve()
     posts = []
@@ -74,7 +74,7 @@ def docs_feedback(browser):
         if urlparse(request.url).netloc == "127.0.0.1:57704":
             assert request.url == collector
             headers = {
-                "Access-Control-Allow-Origin": "https://www.brandonbloom.name",
+                "Access-Control-Allow-Origin": pages.rstrip("/"),
                 "Access-Control-Allow-Headers": "Idempotency-Key",
                 "Access-Control-Allow-Methods": "POST",
             }
@@ -88,7 +88,7 @@ def docs_feedback(browser):
                 route.fulfill(status=503 if len(posts) == 1 else 204, headers=headers)
             return
         path = urlparse(request.url).path.removeprefix("/universal-feedback/")
-        file = (dist / path.removeprefix("/universal-feedback-other/")).resolve()
+        file = (dist / path.removeprefix("/universal-feedback-other/").lstrip("/")).resolve()
         if file.is_relative_to(dist) and file.is_file():
             route.fulfill(path=file)
         else:
@@ -354,6 +354,8 @@ def web(base, tmp):
             json.loads(Path("spec/page-outline.schema.json").read_text()),
         )
         client = Client(base)
+        # MCP uses its own sink. Count only the report added by this browser.
+        before = len(client.request("history"))
 
         page.get_by_role("button", name="Send", exact=True).click()
         try:
@@ -372,7 +374,7 @@ def web(base, tmp):
         subprocess.run(
             [sys.executable, "-m", "ufb", "send", path], env=dict(os.environ, UFB_URL=base), check=True
         )
-        assert len(client.request("history")) == 3
+        assert len(client.request("history")) == before + 1
         assert all(
             t["complete"] for r in client.request("history") for t in r["transfers"]
         )
@@ -383,7 +385,7 @@ def web(base, tmp):
         page.once("dialog", lambda dialog: dialog.accept())
         card.get_by_role("button", name="Remove entire submission").click()
         page.get_by_text("Removed from the local inbox.", exact=False).wait_for()
-        assert len(client.request("history")) == 2
+        assert len(client.request("history")) == before
         assert not errors, errors
         browser.close()
         print(

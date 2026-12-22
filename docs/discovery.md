@@ -37,7 +37,7 @@ Serve `GET https://example.org/.well-known/ufb.json` as `application/json`. This
 }
 ```
 
-The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). The GitHub Pages address is provisional. The versioned schema is also included in the offline handbook. Clients compare the full URL locally without fetching it.
+The `$schema` URL identifies the exact draft and points editors to its [JSON Schema](spec/2026.12.20/destination.schema.json). Keep the exact `github.io` identifier for this draft even when serving the schema from another domain. The versioned schema is also included in the offline handbook. Clients compare the full URL locally without fetching it.
 
 This draft uses the [well-known URI convention](https://www.rfc-editor.org/rfc/rfc8615.html). The suffix is a project proposal. Review registration before public standardization.
 
@@ -109,11 +109,11 @@ For `form`, the URL is the exact POST target and `maxBodyBytes` bounds the entir
 
 ## UFB documentation trial
 
-The [UFB documentation site](https://www.brandonbloom.name/universal-feedback/) shares its host with other projects. It advertises a [project description](https://www.brandonbloom.name/universal-feedback/.well-known/ufb.json) using a relative `<link rel="ufb" type="application/json">` in the page head. The advertised resumable delivery address is `http://127.0.0.1:57704/ufb`. That points to the **reader's own machine**. A visitor without the local collector can still save a bundle. Sending to a local collector does not send anything to the site owner.
+The [UFB documentation site](https://ufb.brandonbloom.name/) publishes its [destination](https://ufb.brandonbloom.name/.well-known/ufb.json) at the origin root. The advertised resumable delivery address is `http://127.0.0.1:57704/ufb`. That points to the **reader's own machine**. A visitor without the local collector can still save a bundle. Sending to a local collector does not send anything to the site owner.
 
 For a direct send, the [docs composer](start.html) and browser extension use a separate write-only form at `http://127.0.0.1:57704/ufb/form`. The [local collector](receiver.html) must opt in with `-docs-feedback`. Only **Send** contacts the collector. The form allows up to 8 MiB including encoding. Save a bundle for larger files or to preserve collector profiles.
 
-This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. A client testing the exception must restrict it to the exact documentation site, project path and local endpoint. The documentation is moving to `https://ufb.brandonbloom.name/`, so UFB’s own tools accept both addresses. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
+This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. Restrict the hosted trial to `https://ufb.brandonbloom.name/` and the exact local endpoints above. UFB tools also recognize the legacy path `https://www.brandonbloom.name/universal-feedback/` for compatibility. Discovery still rejects redirects. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
 
 ## Authorization and tracking
 

@@ -94,7 +94,7 @@ def picture(match):
 description = out / ".well-known/ufb.json"
 discovery_link = '<link rel="ufb" type="application/json" href="{}.well-known/ufb.json">' if static else ""
 if static:
-    # GitHub Pages serves this project under /universal-feedback/. Keep this
+    # The docs domain serves its own discovery document. Keep this
     # temporary destination independent of the origin-wide Go receiver route.
     description.parent.mkdir(exist_ok=True)
     description.write_text(json.dumps({

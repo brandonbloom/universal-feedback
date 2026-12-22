@@ -35,7 +35,7 @@ export async function discover(input, transport = fetch) {
 /** Temporary project-scoped lookup for the UFB documentation popup only. */
 export async function discoverDogfood(input, transport = fetch) {
   const page = new URL(input);
-  // The second address is where the documentation is moving.
+  // Keep the legacy project URL scoped to its path on the shared host.
   const project = ["https://www.brandonbloom.name/universal-feedback/", "https://ufb.brandonbloom.name/"]
     .find(address => page.href.startsWith(address));
   if (page.username || page.password || !project)

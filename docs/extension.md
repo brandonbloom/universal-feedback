@@ -70,7 +70,7 @@ Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…
 
 ### When giving feedback on the UFB docs
 
-On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/), the popup checks the project’s published destination. On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
+On the [hosted documentation](https://ufb.brandonbloom.name/), the popup checks the [published destination](https://ufb.brandonbloom.name/.well-known/ufb.json). On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
 
 To see reports in the local receiver, choose **Open…** and **Open local Studio**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
