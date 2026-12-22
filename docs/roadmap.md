@@ -14,9 +14,9 @@ Today the web app and extension can only prepare an email draft for a site that 
 
 ## 2. Mention UFB in one small line
 
-An email can end with a line such as “Sent with UFB” and a link. You see it before sending, and turning it off once keeps it off. The link is the same for everyone and doesn’t track who sent or opened the message.
+UFB leaves the footer off. The plan is to offer a line such as “Sent with UFB” at the end of an email. You’ll see it before sending, and turning it off once will keep it off. Everyone will get the same link, with no tracking of who sent or opened the message.
 
-The link will be `https://ufb.brandonbloom.name/`, the address of this site. UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
+The proposed link points to [the UFB site](https://ufb.brandonbloom.name/). UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
 
 ## 3. Welcome the person who received it
 

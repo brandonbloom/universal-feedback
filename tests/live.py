@@ -354,6 +354,8 @@ def web(base, tmp):
             json.loads(Path("spec/page-outline.schema.json").read_text()),
         )
         client = Client(base)
+        # MCP uses its own sink. Count only the report added by this browser.
+        before = len(client.request("history"))
 
         page.get_by_role("button", name="Send", exact=True).click()
         try:
@@ -372,7 +374,7 @@ def web(base, tmp):
         subprocess.run(
             [sys.executable, "-m", "ufb", "send", path], env=dict(os.environ, UFB_URL=base), check=True
         )
-        assert len(client.request("history")) == 3
+        assert len(client.request("history")) == before + 1
         assert all(
             t["complete"] for r in client.request("history") for t in r["transfers"]
         )
@@ -383,7 +385,7 @@ def web(base, tmp):
         page.once("dialog", lambda dialog: dialog.accept())
         card.get_by_role("button", name="Remove entire submission").click()
         page.get_by_text("Removed from the local inbox.", exact=False).wait_for()
-        assert len(client.request("history")) == 2
+        assert len(client.request("history")) == before
         assert not errors, errors
         browser.close()
         print(
