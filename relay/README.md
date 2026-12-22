@@ -2,7 +2,29 @@
 
 The Worker is the private tracker at `https://feedback.fulbloom.com`. It follows the [sink](../spec/sink.md) and [tracker](../spec/tracker.md) specs, for people who sign in with Cloudflare Access.
 
-Fulbloom Cloud owns deployment, Access policy, bindings, credential rotation and recovery. From a pinned checkout, run `npm --prefix relay ci --ignore-scripts` and `npm --prefix relay test` on Node 24. Then apply the migrations in `relay/migrations` and deploy `relay/worker.mjs` with Node compatibility, private D1 binding `DB`, private R2 binding `FILES` and hourly cleanup. The Worker imports `web/report.js`, so bundle it from the whole checkout. Disable previews and workers.dev.
+Fulbloom Cloud owns Access policy, bindings, credential rotation and recovery. The Worker imports `web/report.js`, so deploy from the whole checkout, on Node 24. Disable previews and workers.dev.
+
+## Deploying
+
+Once Cloudflare's [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) is connected to this repository, a merge to main that touches the tracker deploys it. Set the Worker's build settings to:
+
+| Setting | Value |
+| --- | --- |
+| Branch | `main`, with preview builds off |
+| Root directory | `relay` |
+| Build command | `npm test` |
+| Deploy command | `npm run deploy` |
+| Watch paths | `relay/*`, `web/report.js`, `web/message.js`, `web/vendor/*` |
+| API token | The one Cloudflare creates, plus Account > D1 > Edit |
+
+Failing tests stop the deploy. [deploy.mjs](deploy.mjs) then:
+
+1. Copies the live Worker's variables and bindings, so none are kept here. Secrets, the domain and Access stay as they are. It stops if anything is missing or would be dropped.
+2. Bundles the Worker.
+3. Checks migrations that have not run. One that contains `DROP`, `DELETE`, `UPDATE`, `REPLACE` or `RENAME` stops the deploy, because it could lose reports. Review it, set the build variable `APPROVED_MIGRATIONS` to its file name and run the build again.
+4. Prints a D1 recovery point, applies the migrations and deploys. The version is tagged with the commit.
+
+The old Worker runs briefly against the new schema, so add columns in one release and stop using old ones in a later one. After two quick merges, check that the newest commit is live. To deploy by hand, run `npm ci`, `npm test` and `npm run deploy` in `relay` with `CLOUDFLARE_API_TOKEN` set. The first deployment needs its Worker, database, bucket and Access set up first.
 
 ## Upgrading from the older format
 

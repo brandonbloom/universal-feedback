@@ -12,3 +12,6 @@ extension-build/
 .ruff_cache/
 
 bin/
+
+relay/wrangler.json
+.wrangler/
