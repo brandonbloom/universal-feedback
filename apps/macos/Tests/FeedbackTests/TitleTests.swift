@@ -46,4 +46,20 @@ final class TitleTests: XCTestCase {
         }
         XCTAssertTrue(FeedbackTitle(text: String(repeating: "🎁", count: 120)).valid)
     }
+
+    @MainActor
+    func testRejectsAnotherLanguage() async {
+        for (message, title, accepted) in [
+            ("testing an example payload via email", "Verificación de un ejemplo de carga mediante correo electrónico", false),
+            ("testing an example payload via email", "Testing Email Payload", true),
+            ("Loses filters", "Perdons les filtres", false),
+            ("Loses filters", "Filters Lost", true),
+            ("Die Suche verliert die Filter", "La recherche perd les filtres", false),
+            ("Die Suche verliert die Filter", "Die Suche verliert die Filter", true),
+            ("La búsqueda no guarda los filtros", "La búsqueda no guarda los filtros", true)
+        ] {
+            let suggestion = await TitleSuggestions { _ in title }.suggestion(for: message)
+            XCTAssertEqual(suggestion?.text, accepted ? title : nil, title)
+        }
+    }
 }

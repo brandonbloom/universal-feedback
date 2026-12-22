@@ -39,6 +39,10 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var quickCapture: Task<Void, Never>?
     private lazy var screenshot = NSMenuItem(title: "New Feedback with Screenshot…",
                                              action: #selector(captureDisplay), keyEquivalent: "")
+    #if DEBUG
+    private lazy var replay = NSMenuItem(title: "Replay Screen Access Setup",
+                                         action: #selector(replayScreenAccess), keyEquivalent: "")
+    #endif
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) { [weak self] in
@@ -96,6 +100,10 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         }
         recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
         menu.addItem(.separator())
+        #if DEBUG
+        replay.target = self
+        menu.addItem(replay)
+        #endif
         menu.addItem(withTitle: "Quit Universal Feedback", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
 
@@ -110,7 +118,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
            RegisterEventHotKey(UInt32(kVK_ANSI_F), UInt32(cmdKey | optionKey | shiftKey),
                                EventHotKeyID(signature: 0x55464231, id: 1),
                                GetApplicationEventTarget(), 0, &shortcut) == noErr {
-            capture.title += "    ⌥⇧⌘F"
+            capture.keyEquivalent = "f"
+            capture.keyEquivalentModifierMask = [.command, .option, .shift]
         }
 
         // A local demo opens the composer without sampling the foreground app.
@@ -125,6 +134,10 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         }
         restoration = Task {
             await model.restoreDrafts(from: DraftStore())
+            #if DEBUG
+            // Open the composer the way someone without access first sees it.
+            if ScreenAccess.takeReplay() { return returnFromSettings(granted: true, relaunching: false) }
+            #endif
             guard ScreenAccess.requestedRecently(), ScreenAccess.granted else { return }
             model.capture.accessGranted()
             returnFromSettings(granted: true, relaunching: false)
@@ -181,7 +194,21 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         stopRecording.isHidden = model.capture.seconds == nil || model.capture.finishing
         cancelRecording.isHidden = !model.capture.active && quickCapture == nil
         screenshot.isHidden = quickCapture != nil || model.library == nil || model.busy || model.capture.active || window.attachedSheet != nil
+        #if DEBUG
+        replay.isHidden = screenshot.isHidden || AccessGuide.shared.active
+        #endif
     }
+
+    #if DEBUG
+    /// Runs the real setup again: access goes off, the app restarts and a draft offers to turn it on.
+    @objc private func replayScreenAccess() {
+        guard quickCapture == nil, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
+        Task {
+            await ScreenAccess.startReplay()
+            if !relaunch() { _ = ScreenAccess.takeReplay() }
+        }
+    }
+    #endif
 
     @objc private func stopCapture() { model.capture.stop() }
     @objc private func cancelCapture() {
