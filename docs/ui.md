@@ -4,11 +4,43 @@ People open Feedback in the middle of doing something else. Help them say what h
 
 ## Composer anatomy
 
-Keep the message and [content](content.html) prominent. In standalone tools, start with **To**. In embedded forms, show a warning if the destination needs attention. Offer **+ Subject** above the message.
+A draft reads from top to bottom: **To** in a standalone composer, an optional subject, the message, details, media, files and suggestions. **Add** and **Send** stay in reach while the rest scrolls. Open menus over the draft so the message stays put.
 
-Give a single image room for detail. Group photos and videos in a gallery, then list other files with a generic file icon and a quiet size. Keep related details together and collapse long groups. Put actions in a menu reachable by pointer, keyboard and touch.
+### Tell the story with pictures
 
-Keep suggestions visible and distinct from attachments. Offer **+**, **×** and **Add all** with accessible action names. Revisit undecided items at **Send checks**. Keep **Add** and **Send** within reach while the draft scrolls. Open menus over the draft so the message stays put.
+The message is a run of blocks: text, a picture, more text. People can write before, between and after pictures. A picture or video is always a whole block, never part of a line of text.
+
+- Attaching, pasting or capturing one picture puts it in the message at the cursor. Adding several at once puts them in the gallery.
+- Every block can move up, move down, or leave the message for the gallery. Offer this in a menu that works by pointer, keyboard and touch. Dragging is a shortcut.
+- Removing a picture joins the text around it. Nobody should lose words by removing a picture.
+- Save the order inside the message itself. Each placed picture is a [Markdown image](bundle.html#placed-media) in its own paragraph.
+
+Pictures and videos outside the message share a **Media** gallery. Everything else goes under **Files** with a generic icon and a quiet size. Long groups collapse.
+
+### Suggestions are easy to ignore
+
+Keep suggestions visible and distinct from attachments. Offer **+**, **×** and **Add all** with accessible names. An undecided suggestion is left out, and **Send** doesn’t stop to mention it.
+
+An app can mark a suggestion as **important**, such as a log that would help but might hold private details. It is never included on its own. If it is still undecided, **Send** asks once, with the choice to include it or send without it. The question slows the person down. It never prevents sending.
+
+**Send** also stops when something looks wrong: the message mentions a screenshot that isn’t there, or the report will be public.
+
+Include a screenshot from the start only when the person began by asking for one, as in **New Feedback with Screenshot**. Otherwise suggest it.
+
+### Who chooses the destination
+
+| | Embedded form | Standalone composer |
+| --- | --- | --- |
+| Who decides where it goes | The app or site that owns the form | The person, through their own tool |
+| What the draft shows | No **To** line. A notice when the owner supplies one, such as “This creates a public issue.” | **To**, with the destination and who can read reports |
+
+### Ask only for wanted details
+
+Show detail fields such as steps, build or browser only when the app or site asks for them. An app asks through its SDK, and a site through its [description](discovery.html).
+
+- Every field is optional for the person writing.
+- A field or group can depend on another answer. If **Platform** is Web, **Browser** can appear. Leave out the answers to fields that are no longer shown.
+- When software has already filled in a group, collapse it and show its values in the heading. The person can open, correct or remove it.
 
 ## Write for the next action
 
@@ -41,7 +73,7 @@ Keep the result in the draft. Opening a tool should never send anything. In embe
 
 ## The draft is the review
 
-Show the destination, message, generated subject and included evidence together. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
+Show the message, generated subject and included evidence together, with the destination in a standalone composer. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
 
 Keep **Send**, **Save Draft** and **Save Bundle** distinct. Confirm delivery only when the destination accepts the report and its files.
 

@@ -34,6 +34,24 @@ A link is a reference. Opening or receiving a bundle never authorizes reading a 
 
 A Markdown file with an explicit inventory needs the declared bytes to be complete. A text-only file needs no companion directory. The ZIP and HTTP representations carry the same report fields.
 
+<h2 id="placed-media">Pictures inside the message</h2>
+
+A reporter can tell a story in steps, with a picture after each one. The message holds the order. Each placed picture or video is a Markdown image in its own paragraph.
+
+```markdown
+I searched for “garden” and got one task.
+
+![Before.png](artifacts/ad5c44ec-39ed-422d-811d-cdd884676870)
+
+Then I sorted by title and the search was gone.
+```
+
+- The target is `artifacts/` and the lowercase UUID of an attachment in the same report. The description is its filename, with `\`, `[` and `]` escaped by a backslash.
+- Place each attachment at most once. List attachments that the message doesn’t place after it.
+- Show a reference to an unknown attachment as text. Never fetch it.
+
+A reader that shows the message as plain text still keeps the words and filenames in order.
+
 ## Minimal ZIP manifest
 
 ```yaml
