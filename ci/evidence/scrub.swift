@@ -50,11 +50,23 @@ private func matches(_ text: String, _ pattern: String) -> Bool {
     text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
 }
 
+// Vision can return Cyrillic or Greek letters for Latin ones that look the same.
+// macOS 27.3 reads "API key" that way. These are escaped because they look identical.
+private let lookalikes: [Character: Character] = [
+    "\u{0430}": "a", "\u{0432}": "b", "\u{0441}": "c", "\u{0501}": "d", "\u{0435}": "e", "\u{0451}": "e",
+    "\u{04BB}": "h", "\u{043D}": "h", "\u{0456}": "i", "\u{0457}": "i", "\u{0458}": "j", "\u{043A}": "k",
+    "\u{04CF}": "l", "\u{043C}": "m", "\u{043E}": "o", "\u{0440}": "p", "\u{051B}": "q", "\u{0455}": "s",
+    "\u{0442}": "t", "\u{0475}": "v", "\u{051D}": "w", "\u{0445}": "x", "\u{0443}": "y", "\u{04AF}": "y",
+    "\u{03B1}": "a", "\u{03B2}": "b", "\u{03B5}": "e", "\u{03B7}": "h", "\u{03B9}": "i", "\u{03BA}": "k",
+    "\u{03BC}": "m", "\u{03BD}": "n", "\u{03BF}": "o", "\u{03C1}": "p", "\u{03C4}": "t", "\u{03C5}": "y",
+    "\u{03C7}": "x", "\u{03B6}": "z"
+]
+
 // Return the number of extra rows to hide. Labels and values often appear
 // in separate controls or wrap, and Vision may split a row into many boxes.
 private func spill(_ value: String) -> Int? {
-    let text = value.precomposedStringWithCompatibilityMapping
-    let compact = text.lowercased().filter { $0.isLetter || $0.isNumber }
+    let text = String(value.precomposedStringWithCompatibilityMapping.lowercased().map { lookalikes[$0] ?? $0 })
+    let compact = text.filter { $0.isLetter || $0.isNumber }
     if compact.contains("privatekey") || compact.contains("seedphrase") ||
         compact.contains("recoveryphrase") || compact.contains("recoverycodes") { withhold() }
     let labels = ["pwd", "password", "passwd", "passphrase", "passcode", "secret", "apikey", "accesskey",
