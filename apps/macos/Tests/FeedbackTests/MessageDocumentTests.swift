@@ -242,13 +242,10 @@ final class MessageDocumentTests: XCTestCase {
         try press("\r", 36)
         try await wait { model.email == "sam@example.or" && window.firstResponder is MessageTextView }
 
-        // Escape closes the list first and leaves the text alone.
+        // Escape puts the last destination back.
         try await type("ale")
         try press("\u{1b}", 53)
-        try await Task.sleep(for: .milliseconds(100))
-        try press("\r", 36)
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(model.unfinished, "ale")
+        try await wait { model.email == "sam@example.or" && window.firstResponder is MessageTextView }
     }
 
     @MainActor

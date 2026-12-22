@@ -26,39 +26,35 @@ struct DefaultMailApp: MailApp {
             service.recipients = [email.to]
             service.subject = email.subject
             if service.canPerform(withItems: items) {
-                guard await SharingOutcome().perform(service, with: items) else { throw Self.failure }
+                guard await MailSharing().perform(service, with: items) else { throw Self.failure }
                 return
             }
+            if !files.isEmpty { throw Problem("Mail couldn’t take the files. Your draft is still here.") }
         }
         if !files.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(files) }
-        guard NSWorkspace.shared.open(link) else { throw Self.failure }
+        do { _ = try await NSWorkspace.shared.open(link, configuration: NSWorkspace.OpenConfiguration()) }
+        catch { throw Self.failure }
     }
 }
 
-/// Waits briefly for macOS to say that it couldn’t hand over the email, while the draft is still here.
-/// It doesn’t promise to report success, so no answer counts as one.
-@MainActor private final class SharingOutcome: NSObject, NSSharingServiceDelegate {
-    private var continuation: CheckedContinuation<Bool, Never>?
+/// Waits for Mail to come forward, so closing the composer can’t pull the focus back or hide a failure.
+@MainActor private final class MailSharing: NSObject, @preconcurrency NSSharingServiceDelegate {
+    private var finished = false
+    private var failed = false
 
+    /// Returns false if macOS says that Mail didn’t get the email. It doesn’t always report back.
     func perform(_ service: NSSharingService, with items: [Any]) async -> Bool {
         service.delegate = self
-        return await withCheckedContinuation {
-            continuation = $0
-            service.perform(withItems: items)
-            Task {
-                try? await Task.sleep(for: .seconds(2))
-                finish(true)
-            }
-        }
+        service.perform(withItems: items)
+        for _ in 0..<30 where !finished && NSApp.isActive { try? await Task.sleep(for: .milliseconds(100)) }
+        return !failed
     }
 
-    private func finish(_ opened: Bool) {
-        continuation?.resume(returning: opened)
-        continuation = nil
+    func sharingService(_ service: NSSharingService, didShareItems items: [Any]) { finished = true }
+    func sharingService(_ service: NSSharingService, didFailToShareItems items: [Any], error: Error) {
+        finished = true
+        failed = true
     }
-
-    func sharingService(_ service: NSSharingService, didShareItems items: [Any]) { finish(true) }
-    func sharingService(_ service: NSSharingService, didFailToShareItems items: [Any], error: Error) { finish(false) }
 }
 
 extension LocalSendChecks {

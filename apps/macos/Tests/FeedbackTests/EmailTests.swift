@@ -161,7 +161,9 @@ final class EmailTests: XCTestCase {
         model.mailApp = mail
         model.draft.title = FeedbackTitle(text: "Sample")
         model.draft.message = "The list is empty"
-        model.draft.files = [Evidence(name: "log.txt", mediaType: "text/plain", "line")]
+        let log = scratch.appendingPathComponent("log.txt")
+        try Data("line".utf8).write(to: log)
+        try model.draft.add([log])
         model.useEmail("sam@example.org")
         await model.openEmail { XCTFail() }
         let checks = try XCTUnwrap(model.sendChecks)

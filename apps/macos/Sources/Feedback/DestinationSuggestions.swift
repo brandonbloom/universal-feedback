@@ -54,25 +54,32 @@ struct DestinationSuggestions: View {
 
         #if os(macOS)
         private let height: CGFloat = 28
+        private static let selection = Color(nsColor: .selectedContentBackgroundColor)
+        private static let selectedText = Color(nsColor: .alternateSelectedControlTextColor)
         #else
         private let height: CGFloat = 44
+        private static let selection = Color.accentColor
+        private static let selectedText = Color.white
         #endif
 
         var body: some View {
             Button(action: choose) {
                 HStack(spacing: 8) {
-                    Image(systemName: suggestion.icon).frame(width: 20).foregroundStyle(.secondary)
+                    Image(systemName: suggestion.icon).frame(width: 20)
+                        .foregroundStyle(highlighted ? .primary : .secondary)
                         .accessibilityHidden(true)
                     Text(verbatim: suggestion.title).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 12)
                     if suggestion.chosen { Image(systemName: "checkmark").accessibilityHidden(true) }
                 }
+                .foregroundStyle(highlighted ? Self.selectedText : .primary)
                 .padding(.horizontal, 8)
                 .frame(minHeight: height)
-                .background(.primary.opacity(highlighted ? 0.12 : hovering ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 6))
+                .background(highlighted ? Self.selection : .primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // The pointer may just be resting here, so it never changes what Return picks.
             .onHover { hovering = $0 }
             .accessibilityAddTraits(suggestion.chosen ? .isSelected : [])
         }
