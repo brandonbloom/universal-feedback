@@ -2,7 +2,9 @@
 
 The name **Universal Feedback Bus** is a nod to USB. The B also stands for **Universal Feedback Bundle**, the portable file you can inspect offline or send to a receiver using the **UFB Protocol**.
 
-An unstable, local-first reference implementation for capturing and delivering feedback. Apps can use a [report builder](docs/builder.md), [discover a destination](docs/discovery.md) from a domain and send text or files without creating a bundle. The [Go MCP server](docs/mcp.md) ships in the CLI. A receiver can acknowledge a manifest before all its evidence arrives.
+UFB is one way to give feedback on any app or website, whether or not its makers have adopted it. The long-term goal is for every product to have a feedback address that people and software can find. The next step is ordinary email to any address. See the [design goals](docs/vision.md) and [roadmap](docs/roadmap.md).
+
+This is an unstable, local-first reference implementation for capturing and delivering feedback. Apps can use a [report builder](docs/builder.md), [discover a destination](docs/discovery.md) from a domain and send text or files without creating a bundle. The [Go MCP server](docs/mcp.md) ships in the CLI. A receiver can acknowledge a manifest before all its evidence arrives.
 
 **Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** No API stability, compatibility, publication or licensing commitment has been made.
 

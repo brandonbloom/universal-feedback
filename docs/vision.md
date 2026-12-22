@@ -1,8 +1,43 @@
 # Design goals
 
-These goals extend beyond the prototype. See the [design review](review.html) for tested behavior and open questions.
+Every product should have a feedback address that people and software can find. Today each one invents its own form, or has none. UFB aims to make feedback channels easy to discover and open to any tool, the way email addresses are.
 
-For app behavior and wording, see [UI principles](ui.html).
+These goals extend beyond the prototype. The [roadmap](roadmap.html) says what comes first, and the [design review](review.html) covers tested behavior and open questions. For app behavior and wording, see [UI principles](ui.html).
+
+## Work for people who haven’t adopted it
+
+A standard that needs both sides to join before it does anything rarely gets started. So UFB has to be worth using when only the sender has it.
+
+**Goal.** Type any email address, write your feedback and send it. The other person gets an ordinary email from you. Your words are the body, your screenshots are normal attachments, and a reply comes back to you. They need no account, app or special file.
+
+UFB should show only in small ways. One optional line at the end can say “Sent with UFB” with a link. The sender sees it before sending and can turn it off for good. The link is the same for everyone and tracks nobody.
+
+That line is also how the standard spreads. Someone who gets a clear, well-illustrated report has a reason to wonder how to get more like it.
+
+<h2 id="adoption">Let receivers start small</h2>
+
+Each step should be useful alone, with no need to take the next one.
+
+| Step | What a team does | What it gets |
+|---|---|---|
+| 0 · Nothing | Reads its email. | Clear reports with screenshots, from anyone using UFB. |
+| 1 · Be findable | Publishes a [`ufb.json`](sink.html) file with an email address. | UFB tools send feedback to the right place. |
+| 2 · Ask in the product | Adds a [feedback form](web.html). | Reports with context the app already knows, such as its version. |
+| 3 · Receive directly | Runs a [sink](sink.html). | Reports that software can file, sort or forward. |
+| 4 · Follow up | Runs a [tracker](tracker.html). | Questions, replies and progress people can check. |
+
+Step 0 is planned. Step 1 works today with the [current file format](discovery.html#email), for sites that people look up in the web app or extension. Those attach the report as a `.ufb` file for now. Steps 3 and 4 have a local reference [receiver](receiver.html), which isn’t ready for a public site.
+
+Few sites will publish `ufb.json` at first. When there is none, a tool should offer a contact address it finds on the page, or let the person type one. It should never leave someone with feedback and nowhere to send it.
+
+## Belong to whoever runs it
+
+UFB should be an easy choice for a hobby project and for a business. Good feedback tools often charge a monthly fee that a hobby can’t justify, and any vendor can close.
+
+- Anyone should be able to host every part, with no required vendor, account or fee per person.
+- Reports should open without UFB software, so leaving is easy.
+- Small projects shouldn’t need a server at all. An email address is enough.
+- Teams should be able to add accounts, access rules and their own issue tracker without changing how people send feedback.
 
 ## Keep submission simple
 
@@ -10,7 +45,7 @@ Accept a single image, a suggestion or an automated error report without requiri
 
 ## Make the bundle useful by itself
 
-A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](builder.html). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A destination may only accept writes. A tracker can provide follow-up separately. Richer deployments can offer history, progress, replies and additional evidence. The [current HTTP draft](delivery.html) still assumes a receipt and uses reads for resumable uploads. The minimum write-only contract is open.
+A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](builder.html). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A [sink](sink.html) only accepts reports. A [tracker](tracker.html) also lets people follow them.
 
 **Interoperability test.** Give two teams only the specification and fixtures. Can one build a producer for an unfamiliar platform and the other a viewer and receiver? Can a developer switch receivers by changing a destination and still convey the same note, screenshot and diagnostic evidence? Test this before calling the draft portable across vendors.
 
@@ -20,7 +55,7 @@ A [standalone composer](model.html#feedback-entry) works without product integra
 
 | Level | What the reporter does | What the host provides |
 |---|---|---|
-| 0 · Standalone | Share an existing photo or video from a phone, capture a tab, or open a standalone app. | Nothing. The reporter chooses what to include and where to send it. |
+| 0 · Standalone | Share a photo or video from a phone, capture a tab, or open a standalone app. | Nothing. The reporter chooses what to include and where to send it. |
 | 1 · Embedded | Choose Send feedback from a menu, shortcut or button. | A tiny entry point and a configured destination. Load the composer only when invoked. |
 | 2 · Contextual | Report a problem with this card, page or player. | Optional app, component, view, object reference and diagnostic collectors. |
 | 3 · Error-aware | Report from an error state or accept a quiet invitation after a crash. | A sanitized exception, request or trace hint. A backend can contribute its own report. |
@@ -47,7 +82,7 @@ Privacy is the deliberate exception to preservation. If a screenshot exposed som
 
 <h2 id="trust-and-audience">Who will see my feedback?</h2>
 
-**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. The [discovery draft](discovery.html) describes how to send feedback. It does not yet describe who can read it or how it will be used.
+**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. A [site description](sink.html) can say whether reports are public or private. It does not yet say how they will be used or who they are forwarded to.
 
 Show two independent facts beside **Send**.
 
