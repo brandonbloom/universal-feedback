@@ -11,11 +11,12 @@ fail() { echo "testflight: $*" >&2; exit 1; }
 candidate="$(git rev-parse HEAD)"
 repo=brandonbloom/universal-feedback
 verify_candidate() {
-  local status main conclusion
+  local status position conclusion
   status="$(git status --porcelain)"
   [[ -z "$status" ]] || fail "commit changes or use a clean checkout"
-  main="$(gh api "repos/$repo/commits/main" --jq .sha)"
-  [[ "$main" == "$candidate" ]] || fail "check out the latest main"
+  # Main may move on while the full CI run finishes.
+  position="$(gh api "repos/$repo/compare/main...$candidate" --jq .status)"
+  [[ "$position" == identical || "$position" == behind ]] || fail "check out a commit from main"
   if [[ "$mode" == export ]]; then return 0; fi
   conclusion="$(gh run list --repo "$repo" --workflow ci.yml --branch main --commit "$candidate" \
     --event workflow_dispatch --limit 1 --json conclusion --jq '.[0].conclusion')"
