@@ -19,12 +19,6 @@ groups = {
         "annotations": "Annotations",
         "privacy": "Privacy",
     },
-    "Being replaced": {
-        "bundle": "Bundle format",
-        "delivery": "Delivery",
-        "discovery": "Destinations",
-        "profiles": "Collector profiles",
-    },
     "SDKs & tools": {
         "clients": "Official SDKs",
         "web": "Web SDK",

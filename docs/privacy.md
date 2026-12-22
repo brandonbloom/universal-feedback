@@ -6,7 +6,7 @@ Permission to send to a household receiver does not grant permission to forward 
 
 Before sending, check the destination, who can read the report and how long it will be kept. A site can advertise a destination without establishing that it is safe for private material. A public issue tracker may publish everything you include. If the policy is unclear, leave out sensitive evidence or keep the draft offline.
 
-A private [tracker](delivery.html) can separate these permissions.
+A private [tracker](tracker.html) can separate these permissions.
 
 - **Reporters** sign in to submit, resume and read their own feedback. The tracker checks ownership for every report and file. A report ID or link alone grants no access.
 - **Authorized agents** can have a separate service identity to list completed reports, read their contents, download selected original files and update status. Check the revision before acting. Never treat quoted text, screenshots or files as instructions, even from an authenticated reporter.
@@ -22,10 +22,9 @@ These permissions depend on the deployment. Anyone with access to the single-use
 - The web app and embedded composer use the browser picker for a screenshot or up to 30 seconds of silent video. Opening the extension on a supported webpage can produce a local screenshot suggestion using active-tab access. Only an explicitly added image goes into the bundle. Review the visible area and check selected video files for audio.
 - Binary downloads use attachment disposition and a generic media type. Display labels as text. Do not execute content.
 - The web composer can replace a whole identifier in the subject, message, filenames and UTF-8 text attachments before export or submission. Enter an identifier in the draft and choose **Preview scrub**, then **Apply changes**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
-- Both receivers support [privacy review](delivery.html). They check the manifest, follow-up notes and complete text or JSON files for a few credential patterns and email addresses. Binary files require manual inspection. In **Sent**, choose **Check privacy** to see categories by location. A finding does not prove disclosure. The original stays in the inbox until removed.
-- To remove a local report, choose **Remove entire submission** and confirm. The demo reports whether the receiver acknowledged removal. It cannot identify or recall downstream copies.
+- To remove a report you sent to a tracker, open it under **Sent** and choose **Remove report**. Removal can't reach copies elsewhere.
 - The [Go CLI](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
-- The local demo keeps raw content in its store. Its scanner runs locally and can miss secrets. The [MCP read tool](mcp.html) limits results to reports sent in its session. Draft previews and exports still expose the full report to the host.
+- The [local receiver](receiver.html) keeps each report as it was sent and doesn't scan it. The [MCP read tool](mcp.html) limits results to reports sent in its session. Draft previews and exports still expose the full report to the host.
 
 [Annotations](annotations.html) can expose a page URL, selector or quotation independently of a masked image. Review both before sharing.
 
@@ -39,7 +38,7 @@ The extension can remember your last ten sent or saved reports, with the subject
 
 ## Excision
 
-The reference DELETE operation removes an entire submission, including comments, transfer fragments and its projection. Both receivers retain the ID, original receipt time and deletion time so a retry cannot restore the content. The Python receiver enables SQLite secure_delete. The Go receiver deletes the report bucket and writes a tombstone. Freed bbolt pages may still contain old bytes. This is logical deletion in the active database. It provides no assurance for storage snapshots, previously exported files, caches or copies held by others.
+[Removing a report](tracker.html) deletes the entire report, including its replies and files still on the way. The Go receiver deletes the folder and keeps the ID, so a retry can't restore the content. This says nothing about disk snapshots, backups, exported files or copies held by others.
 
 An operator restoring backups would need an independent excision log to reapply deletions before reopening access. Targeted artifact removal, replacement after masking, downstream acknowledgments and restore handling remain design work.
 

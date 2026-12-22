@@ -82,5 +82,3 @@ for _, path := range report.Paths() {
 ## Receive reports
 
 The `sink` package is an HTTP handler that stores each report as a folder. Set `Tracker` to let people on the same computer follow what they sent. See [the receiver guide](receiver.html).
-
-The `legacy` package reads the older bundle format for this project's own queue. New code shouldn't use it.

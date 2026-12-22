@@ -132,7 +132,7 @@ def check_screenshots(page):
 
 
 def check_floating_feedback(page):
-    page.goto(origin + base + "delivery.html")
+    page.goto(origin + base + "sink.html")
     button = page.get_by_role("button", name="Feedback", exact=True)
     for width in (1200, 390, 320):
         page.set_viewport_size({"width": width, "height": 700})

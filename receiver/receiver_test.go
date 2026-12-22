@@ -1,134 +1,102 @@
 package receiver
 
 import (
-	"bytes"
-	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"strings"
 	"testing"
 
-	"github.com/brandonbloom/universal-feedback/legacy"
-	"github.com/google/uuid"
-	bolt "go.etcd.io/bbolt"
+	"github.com/brandonbloom/universal-feedback/sink"
 )
 
-func TestDelivery(t *testing.T) {
-	dir := t.TempDir()
-	start := func() (*Receiver, *httptest.Server) {
-		r, err := Open(filepath.Join(dir, "test.db"), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r, httptest.NewServer(r)
-	}
-	r, s := start()
-	ctx := context.Background()
-	c := legacy.Client{Origin: s.URL}
-	caps, err := c.Capabilities(ctx)
-	if err != nil || caps.Version != legacy.Version || caps.ChunkBytes != legacy.ChunkSize {
-		t.Fatal(caps, err)
-	}
-	d := legacy.NewDraft("report")
-	data := bytes.Repeat([]byte("!"), legacy.ChunkSize+2)
-	copy(data, "token=synthetic ")
-	if err := d.Attach("sample.txt", "text/plain", "file", data); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "test.ufb")
-	f, err := os.Create(path)
+func openTest(t *testing.T) *Receiver {
+	t.Helper()
+	store, err := sink.OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = d.WriteToZIP(f); err != nil {
-		t.Fatal(err)
+	return &Receiver{
+		Feedback: &sink.Handler{Store: store, Tracker: true, Origins: DocsOrigins},
+		Site:     http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("page")) }),
 	}
-	f.Close()
-	b, err := legacy.OpenBundle(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer b.Close()
-	m := b.Manifest()
-	receipt, err := c.Submit(ctx, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	route := "/ufb/submissions/" + m.ID.String()
-	part := route + "/" + m.Artifacts[0].Path()
-	request := func(method string, path string, data []byte, want int) []byte {
-		t.Helper()
-		req, err := http.NewRequest(method, s.URL+path, bytes.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
-		res, err := s.Client().Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		if res.StatusCode != want {
-			t.Fatalf("%s %s: got %d, want %d", method, path, res.StatusCode, want)
-		}
-		raw, err := io.ReadAll(res.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
-	}
-	request("PUT", part+"?offset=0", data, 413)
-	request("PUT", part+"?offset=0", data[:3], 200)
-	request("GET", part, nil, 409)
-	request("PUT", part+"?offset=0", data[:3], 409)
-	request("PUT", part+"?offset=3", data[:len(data)-3], 422)
-	request("PUT", part+"?offset=0", data[:3], 200)
-	s.Close()
-	r.Close()
-	r, s = start()
-	defer r.Close()
-	defer s.Close()
-	c.Origin = s.URL
-	if got, err := c.Submit(ctx, m); err != nil || got != receipt {
-		t.Fatal(got, err)
-	}
-	if err = c.Resume(ctx, b); err != nil {
-		t.Fatal(err)
-	}
-	if err = c.Resume(ctx, b); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(request("GET", part, nil, 200), data) {
-		t.Fatal("download mismatch")
-	}
-	n := legacy.Note{ID: uuid.New(), Message: "update"}
-	for range 2 {
-		if err = c.Append(ctx, m.ID, n); err != nil {
-			t.Fatal(err)
+}
+
+func TestAccessBoundary(t *testing.T) {
+	r := openTest(t)
+	for _, tc := range []struct {
+		peer, host, origin, site string
+		page, feedback, read     int
+	}{
+		{"[::1]:1", "[::1]:80", "", "none", 200, 200, 200},
+		{"127.0.0.1:1", "localhost", "http://localhost", "same-origin", 200, 200, 200},
+		{"192.0.2.1:1", "localhost", "", "", 403, 403, 403},
+		{"127.0.0.1:1", "example.invalid", "", "", 403, 403, 403},
+		{"127.0.0.1:1", "localhost", "null", "", 403, 200, 403},
+		{"127.0.0.1:1", "localhost", "http://localhost:1234", "", 403, 200, 403},
+		{"127.0.0.1:1", "localhost", "", "same-site", 403, 200, 403},
+		{"127.0.0.1:1", "localhost", "", "cross-site", 403, 200, 403},
+	} {
+		// Any page may read the site description, but not the reports.
+		for path, want := range map[string]int{"/": tc.page, "/.well-known/ufb.json": tc.feedback, "/reports": tc.read} {
+			req := httptest.NewRequest("GET", path, nil)
+			req.RemoteAddr = tc.peer
+			req.Host = tc.host
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			if tc.site != "" {
+				req.Header.Set("Sec-Fetch-Site", tc.site)
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != want {
+				t.Error(tc, path, w.Code)
+			}
 		}
 	}
-	items, err := c.History(ctx)
-	if err != nil || len(items) != 1 || len(items[0].Notes) != 1 {
-		t.Fatal(items, err)
-	}
-	if err = r.db.View(func(tx *bolt.Tx) error {
-		v, err := load(tx.Bucket(m.ID[:]))
-		if len(v.Review.Flags) != 1 || v.Review.Flags[0] != "credential" {
-			t.Error(v.Review)
+}
+
+func TestPagePolicy(t *testing.T) {
+	r := openTest(t)
+	for _, host := range []string{"localhost:8787", "127.0.0.1:8787", "127.0.0.1:57704"} {
+		for _, path := range []string{"/", "/builder.html", "/demo.html", "/app/", "/api/go.html"} {
+			req := httptest.NewRequest("GET", "http://"+host+path, nil)
+			req.RemoteAddr = "127.0.0.1:1234"
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			policy := w.Header().Get("Content-Security-Policy")
+			want := host != "127.0.0.1:57704" && (path == "/" || path == "/builder.html")
+			if strings.Contains(policy, "http://127.0.0.1:57704/feedback http://127.0.0.1:57704/up/;") != want {
+				t.Errorf("%s%s unexpected policy: %s", host, path, policy)
+			}
+			if !strings.Contains(policy, "media-src 'self' blob:;") {
+				t.Errorf("%s missing local media policy: %s", path, policy)
+			}
 		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
 	}
-	m.Message = "different"
-	if _, err = c.Submit(ctx, m); err == nil {
-		t.Fatal("accepted changed content")
+}
+
+func TestDocsOrigins(t *testing.T) {
+	r := openTest(t)
+	send := func(method, origin string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "http://127.0.0.1:57704/feedback", strings.NewReader("Synthetic"))
+		req.RemoteAddr = "127.0.0.1:30000"
+		req.Header.Set("Content-Type", "text/markdown")
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
 	}
-	request("DELETE", route, nil, 204)
-	request("GET", route, nil, 410)
-	request("GET", part, nil, 410)
-	if _, err = c.Submit(ctx, m); err == nil {
-		t.Fatal("restored erased report")
+	for _, origin := range DocsOrigins {
+		for method, status := range map[string]int{"OPTIONS": 204, "POST": 200} {
+			w := send(method, origin)
+			if w.Code != status || w.Header().Get("Access-Control-Allow-Origin") != origin || w.Header().Get("Access-Control-Allow-Credentials") != "" {
+				t.Fatal(method, origin, w.Code, w.Header())
+			}
+		}
+	}
+	if w := send("OPTIONS", DocsOrigins[0]+".invalid"); w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("allowed another site", w.Header())
 	}
 }

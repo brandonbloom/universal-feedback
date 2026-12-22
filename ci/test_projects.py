@@ -39,9 +39,8 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("android/build.gradle"), {"android"})
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
         self.assertEqual(affected(".agents/skills/dogfood-loop/SKILL.md"), {"dogfood"})
-        self.assertEqual(affected("receiver/form.go"), {"receiver", "cli"})
+        self.assertEqual(affected("receiver/receiver.go"), {"receiver", "cli"})
         self.assertEqual(affected("draft.go"), {"go", "sink", "cli"})
-        self.assertEqual(affected("legacy/client.go"), {"go", "receiver", "cli", "dogfood"})
 
     def test_sink(self):
         self.assertEqual(affected("sink/store.go"), {"sink", "cli"})
@@ -57,7 +56,6 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("examples/python/__main__.py"), {"python"})
         self.assertEqual(affected("swift/Examples/LittleList/Package.swift"), {"swift"})
         self.assertEqual(affected("android/examples/little-list/build.gradle"), {"android"})
-        self.assertEqual(affected("examples/note.json"), {"docs"})
 
     def test_storybook_dependencies(self):
         self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})

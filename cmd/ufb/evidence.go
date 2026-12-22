@@ -3,10 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"image"
 	_ "image/jpeg"
 	"image/png"
@@ -19,7 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/brandonbloom/universal-feedback/legacy"
+	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -47,15 +45,6 @@ type evidenceResult struct {
 
 func withheld(reason string) evidenceResult {
 	return evidenceResult{Kind: "withheld", Reason: reason}
-}
-
-func olderFile(a legacy.Artifact) queueFile {
-	return queueFile{mediaType: a.MediaType, size: a.Size, reviewed: reviewedProfile(a)}
-}
-
-func reviewedProfile(a legacy.Artifact) bool {
-	return a.Source == "" && (a.Profile == "file" ||
-		(a.Profile == "screenshot" && (a.MediaType == "image/png" || a.MediaType == "image/jpeg")))
 }
 
 // evidenceMedia gives the types of files worth a preview, by extension.
@@ -108,7 +97,7 @@ func (q feedbackQueue) trustedEvidence(ctx context.Context, in evidenceInput) (q
 	if err != nil || id.String() != in.ID {
 		return queueReport{}, false
 	}
-	r, err := q.find(ctx, id)
+	r, err := q.find(ctx, q.address(id.String()))
 	if err != nil {
 		return queueReport{}, false
 	}
@@ -144,25 +133,16 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 	if kind == "unsupported" {
 		return nil, withheld(previewReason(a)), nil
 	}
-	raw, ok := a.read(ctx)
-	if !ok {
-		return nil, withheld("attachment verification failed"), nil
-	}
 	var result evidenceResult
 	if kind == "image" {
-		result = scrubEvidenceImage(ctx, a.mediaType, raw)
+		result = scrubEvidenceImage(ctx, a.mediaType, a.data)
 	} else {
-		result = scrubEvidenceText(raw)
+		result = scrubEvidenceText(a.data)
 	}
 	if _, ok := q.trustedEvidence(ctx, in); !ok {
 		return nil, denied, nil
 	}
 	return nil, result, nil
-}
-
-func (q feedbackQueue) evidenceBytes(ctx context.Context, id uuid.UUID, a legacy.Artifact) ([]byte, bool) {
-	data, err := q.get(ctx, q.origin+"/ufb/submissions/"+id.String()+"/"+a.Path())
-	return data, err == nil && int64(len(data)) == a.Size && fmt.Sprintf("%x", sha256.Sum256(data)) == a.SHA256
 }
 
 var evidenceSensitive = regexp.MustCompile(`(?i)(password|passwd|credential|secret|bearer|authorization|private[ _-]?key|token|cookie|@|key["'\s]*[:=]|[a-z0-9_+/=-]{40,})`)
@@ -177,9 +157,7 @@ func scrubEvidenceText(data []byte) evidenceResult {
 	const limit = 16 << 10
 	var result strings.Builder
 	for i, line := range strings.Split(string(data), "\n") {
-		var scan legacy.Screening
-		scan.ScanText([]byte(line))
-		if len(scan.Flags) > 0 || evidenceSensitive.MatchString(line) {
+		if len(ufb.ScanText([]byte(line))) > 0 || evidenceSensitive.MatchString(line) {
 			line = "[redacted]"
 		} else {
 			line = strings.Map(func(r rune) rune {

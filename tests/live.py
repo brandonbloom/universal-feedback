@@ -20,8 +20,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ufb.report import Report, read as read_report
-from ufb.sink import Client as NewClient
-from ufb.model import VERSION
+from ufb.sink import Client
 
 
 def save(page):
@@ -249,7 +248,7 @@ def web(base):
             menu = page.locator("#docs-menu")
             assert menu.is_visible()
             groups = menu.locator(".topic")
-            assert groups.count() == 6
+            assert groups.count() == 5
             assert groups.filter(has_text="Contributors").get_by_text("Storybook").count() == 1
             assert groups.filter(has_text="macOS app").get_by_text("Storybook").count() == 0
             assert menu.locator("[aria-current]").inner_text() == "macOS app"
@@ -265,19 +264,13 @@ def web(base):
         for guide, title, text in [
             ("swift", "DocC", "Prepare feedback in a Swift app"),
             ("web", "JSDoc", "client"),
-            ("go", "Go documentation", "func OpenBundle"),
+            ("go", "Go documentation", "func Open"),
         ]:
             page.goto(base + "/" + guide + ".html")
             link = page.get_by_role("link", name=title + " →")
             if link.count():
                 link.click()
                 page.get_by_text(text).first.wait_for()
-        page.goto(base + "/delivery.html")
-        page.locator("summary").filter(
-            has_text="POST /ufb/submissions · Submit"
-        ).click()
-        page.get_by_role("link", name="Manifest", exact=True).first.click()
-        assert page.url.endswith("#schema-Manifest")
         page.goto(base + "/registry.html")
         page.get_by_role("searchbox").fill("Swift SDK")
         assert page.locator("article:visible").count() == 1
@@ -331,7 +324,7 @@ def web(base):
         card.get_by_label("Add a note").fill("Another thought")
         card.get_by_text("Send note").click()
         page.get_by_text("Another thought").wait_for()
-        with NewClient() as client:
+        with Client() as client:
             site = client.find(base)
             again = client.send(site, report)
             (tracked,) = client.reports(site["tracker"]["reports"])
@@ -354,7 +347,7 @@ def local_address():
     return port, f"http://127.0.0.1:{port}"
 
 
-def new_format(tmp):
+def tools(tmp):
     """Run the CLI, the MCP server and the SDKs against the Go sink."""
     port, base = local_address()
     proc = subprocess.Popen(
@@ -378,7 +371,7 @@ def new_format(tmp):
         subprocess.run(["bin/ufb", "reply", sent["report"], "-"], input=b"More", check=True)
         assert [m["text"] for m in ufb("read", sent["report"])["messages"]] == ["More"]
         assert len(ufb("reports")) == 2
-        with NewClient() as client:
+        with Client() as client:
             site = client.find(base)
             report = Report.new("File from Python", subject="Interchange")
             report.attach("Größe #1.txt", b"abc")
@@ -396,43 +389,21 @@ def new_format(tmp):
             ["swift", "test", "--disable-sandbox", "--filter", "SiteTests.testLiveSink"],
             cwd="swift", env=dict(os.environ, UFB_TEST_SINK=base), check=True,
         )
-        print("Go CLI, MCP server, Python and Swift SDKs with the new format OK")
+        print("Go CLI, MCP server, Python and Swift SDKs OK")
     finally:
         proc.terminate()
         proc.wait(timeout=10)
 
 
-def run(tmp, use_go=False):
+def site(tmp):
+    """Run the browser against the receiver with the site."""
     port, base = local_address()
-    env = dict(os.environ, UFB_DB=str(tmp / "test.db"), UFB_TEST_URL=base)
-    proc = subprocess.Popen(
-        ["bin/ufb", "serve", "-port", str(port), "-db", str(tmp / "go.db"), "-dir", str(tmp / "reports")]
-        if use_go
-        else [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "ufb.server:local",
-            "--factory",
-            "--port",
-            str(port),
-            "--no-access-log",
-        ],
-        env=env,
-    )
+    proc = subprocess.Popen(["bin/ufb", "serve", "-port", str(port), "-dir", str(tmp / "reports")])
     try:
-        with httpx.Client(trust_env=False) as http:
-            for _ in range(100):
-                try:
-                    if http.get(base + "/ufb").is_success:
-                        break
-                except httpx.ConnectError:
-                    time.sleep(0.1)
-            else:
-                raise RuntimeError("Receiver startup failed")
-            assert http.get(base + "/ufb/submissions", headers={"Origin": "https://example.test"}).status_code == 403
-        if use_go:
-            web(base)
+        with httpx.Client(trust_env=False, transport=httpx.HTTPTransport(retries=8)) as http:
+            assert http.get(base + "/.well-known/ufb.json").is_success
+            assert http.get(base + "/reports", headers={"Origin": "https://example.test"}).status_code == 403
+        web(base)
     finally:
         proc.terminate()
         proc.wait(timeout=10)
@@ -440,6 +411,5 @@ def run(tmp, use_go=False):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as root:
-        new_format(Path(root))
-        run(Path(root))
-        run(Path(root), use_go=True)
+        tools(Path(root))
+        site(Path(root))

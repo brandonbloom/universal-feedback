@@ -24,8 +24,8 @@ It generates one request per example, then runs the HTTP rules in `hurl/`. `bash
 
 `ufb sink -form form.json` publishes a form, for trying a composer against it. `ufb sink -tracker` also serves the reporter's side of the tracker spec.
 
-## The older format
+## The format before this one
 
-`2026.12.20/` and `profiles.json` describe what the Swift and Android SDKs, the older parts of the web and Python SDKs, the apps and the other receivers still use. In Go, `legacy/` reads it. `contract.py` generates part of it. Delete each piece once nothing uses it.
+It is gone from the code. To read a report from before edition 2026.12.22, check out commit `78af30e`. Its Python SDK opens the older format and writes this one.
 
 Still to write: the tracker's API description, and the generators for SDK types and reference docs.

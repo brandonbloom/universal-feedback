@@ -59,7 +59,7 @@ case "$project" in
   planner) python3 -m unittest ci.test_projects ;;
   docs)
     make site
-    python -m openapi_spec_validator spec/openapi.json spec/2026.12.20/openapi.json
+    python -m openapi_spec_validator spec/openapi.json
     python -m unittest discover -s tests -p test_contract.py
     if [[ "$suite" == full ]]; then
       python -m playwright install chromium
@@ -68,11 +68,11 @@ case "$project" in
       python site/test_search.py
     fi ;;
   python)
-    python -m unittest discover -s tests -p 'test_p*.py'
+    python -m unittest discover -s tests -p 'test_python_*.py'
     python -m examples.python ;;
   go|cli|receiver)
     case "$project" in
-      go) package=". ./legacy" ;;
+      go) package=. ;;
       cli) package=./cmd/ufb ;;
       receiver) package=./receiver ;;
     esac

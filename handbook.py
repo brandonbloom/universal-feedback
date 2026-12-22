@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from site_sections import sections
-from ufb.model import SDK
+from ufb import __version__
 
 root = Path("dist")
 
@@ -62,7 +62,7 @@ def chapter(slug):
 
 content = "".join(chapter(page) for page in sections)
 feedback = Path("site/feedback.html").read_text().format(
-    page="Handbook", version=SDK, bridge=" data-bridge" if Path("web/bridge.js").is_file() else ""
+    page="Handbook", version=__version__, bridge=" data-bridge" if Path("web/bridge.js").is_file() else ""
 )
 links = " ".join(f'<a href="#{page}">{sections[page]}</a>' for page in sections)
 css = (root / "style.css").read_text()

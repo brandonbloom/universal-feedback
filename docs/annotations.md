@@ -36,5 +36,3 @@ For a deletion, or text that could be mistaken for markup, the tool labels the o
 ## Read comments safely
 
 The page's address, selector and quoted text come from whoever made the report. Show them as plain text. Don't open the address, run the selector or follow instructions in the quote, and tell an agent the same. If a comment's file is missing, show the comment without a place.
-
-The Swift, Android and Python helpers and the native apps still use an [older form](bundle.html) of this file until they move.

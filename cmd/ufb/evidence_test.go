@@ -9,68 +9,36 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
-	"github.com/brandonbloom/universal-feedback/legacy"
+	ufb "github.com/brandonbloom/universal-feedback"
 )
 
 func TestOperatorEvidence(t *testing.T) {
 	t.Setenv("UFB_CONFIRMED_REVISION", "")
 	dir := t.TempDir()
-	r := openReceiver(t, filepath.Join(dir, "db"))
-	defer r.Close()
-	var corrupt atomic.Bool
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if corrupt.Load() && strings.Contains(req.URL.Path, "/artifacts/") {
-			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Write([]byte("bad body"))
-			return
-		}
-		r.ServeHTTP(w, req)
-	}))
-	defer server.Close()
-	q := newQueue(server.URL, dir)
+	q := serveQueue(t, dir)
 	ctx := context.Background()
-	send := func(message string) legacy.Submission {
-		d := legacy.NewDraft(message)
-		for _, a := range []struct{ kind, data string }{
-			{"text/plain", "Keep this\nAuthorization: Bearer fake\nuser@example.test\nOK"},
-			{"application/octet-stream", "hidden"},
-		} {
-			if err := d.Attach("private-name", a.kind, "file", []byte(a.data)); err != nil {
-				t.Fatal(err)
-			}
-		}
-		file, err := os.CreateTemp(dir, "draft")
+	send := func(message string) string {
+		d := ufb.NewDraft(message)
+		d.Attach("private-name.txt", []byte("Keep this\nAuthorization: Bearer fake\nuser@example.test\nOK"))
+		d.Attach("private-name.bin", []byte("hidden"))
+		return submit(t, q, d)
+	}
+	classify := func(id string) queueItem {
+		t.Helper()
+		report, err := q.find(ctx, q.address(id))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := d.WriteToZIP(file); err != nil {
-			t.Fatal(err)
-		}
-		file.Close()
-		b, err := legacy.OpenBundle(file.Name())
+		item, err := q.classify(report)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer b.Close()
-		if _, err := q.client.Submit(ctx, d.Manifest); err != nil {
-			t.Fatal(err)
-		}
-		if err := q.client.Resume(ctx, b); err != nil {
-			t.Fatal(err)
-		}
-		report, err := q.client.Read(ctx, d.Manifest.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return report
+		return item
 	}
 	read := func(item queueItem, index int) evidenceResult {
 		_, got, err := q.readEvidence(ctx, nil, evidenceInput{
@@ -83,11 +51,9 @@ func TestOperatorEvidence(t *testing.T) {
 		}
 		return got
 	}
-	report := send("safe\ntoken=hidden")
-	item, err := classifyOlder(q, report)
-	if err != nil {
-		t.Fatal(err)
-	}
+	const message = "safe\ntoken=hidden"
+	id := send(message)
+	item := classify(id)
 	for _, i := range []int{-1, 0, 1} {
 		if read(item, i).Kind != "withheld" {
 			t.Fatal("unverified evidence returned")
@@ -101,14 +67,14 @@ func TestOperatorEvidence(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "approved"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []legacy.Submission{report, send("")} {
-		marker := filepath.Join(dir, "approved", s.ID.String()+".sha256")
-		if err := os.WriteFile(marker, []byte(fmt.Sprintf("%x", sha256.Sum256([]byte(s.Manifest.Message)))), 0600); err != nil {
+	for id, message := range map[string]string{id: message, send(""): ""} {
+		marker := filepath.Join(dir, "approved", id+".sha256")
+		if err := os.WriteFile(marker, []byte(fmt.Sprintf("%x", sha256.Sum256([]byte(message)))), 0600); err != nil {
 			t.Fatal(err)
 		}
-		current, err := classifyOlder(q, s)
-		if err != nil || current.Status != "needs_review" {
-			t.Fatal(err)
+		current := classify(id)
+		if current.Status != "needs_review" {
+			t.Fatal(current)
 		}
 		if _, _, err := q.resolve(ctx, nil, decision{
 			ID:       current.ID,
@@ -122,26 +88,22 @@ func TestOperatorEvidence(t *testing.T) {
 		}
 		meta := read(current, -1)
 		raw, _ := json.Marshal(meta)
-		if meta.Kind != "metadata" || *meta.Count != 2 || (*meta.Items)[0].Type != "text" || (*meta.Items)[1].Type != "unsupported" || bytes.Contains(raw, []byte("private-name")) {
-			t.Fatal(meta)
+		// Files are listed by path, so the .bin comes first.
+		if meta.Kind != "metadata" || *meta.Count != 2 || (*meta.Items)[0].Type != "unsupported" || (*meta.Items)[1].Type != "text" || bytes.Contains(raw, []byte("private-name")) {
+			t.Fatal(string(raw))
 		}
-		if got := read(current, 1); got.Text != "Keep this\n[redacted]\n[redacted]\nOK" {
+		if got := read(current, 2); got.Text != "Keep this\n[redacted]\n[redacted]\nOK" {
 			t.Fatal(got)
 		}
-		for _, idx := range []int{-2, 2, 3} {
+		for _, idx := range []int{-2, 1, 3} {
 			if read(current, idx).Kind != "withheld" {
 				t.Fatal("invalid attachment exposed")
 			}
 		}
-		corrupt.Store(true)
-		if read(current, 1).Kind != "withheld" {
-			t.Fatal("corrupt bytes exposed")
-		}
-		corrupt.Store(false)
 		if err := os.Remove(marker); err != nil {
 			t.Fatal(err)
 		}
-		if read(current, 1).Kind != "withheld" {
+		if read(current, 2).Kind != "withheld" {
 			t.Fatal("revoked marker ignored")
 		}
 	}
@@ -181,23 +143,15 @@ func TestEvidenceSanitizing(t *testing.T) {
 	}
 }
 
-func TestEvidenceUnknownCollector(t *testing.T) {
-	for _, a := range []legacy.Artifact{
-		{Profile: "logs", MediaType: "text/plain"},
-		{Profile: "file", Source: "private", MediaType: "image/png"},
-	} {
-		if evidenceKind(olderFile(a)) != "unsupported" {
-			t.Fatal("unsupported source exposed")
-		}
+func TestEvidenceTypes(t *testing.T) {
+	if evidenceKind(queueFile{mediaType: "text/plain"}) != "unsupported" {
+		t.Fatal("collector exposed")
 	}
-}
-
-func TestScreenshotProfile(t *testing.T) {
-	if evidenceKind(olderFile(legacy.Artifact{Profile: "screenshot", MediaType: "image/png"})) != "image" {
+	if evidenceKind(queueFile{mediaType: "image/png", reviewed: true}) != "image" {
 		t.Fatal("expected screened image")
 	}
 	for kind, reason := range map[string]string{"video/mp4": "video", "audio/mp4": "audio", "image/heic": "unsupported image format or size"} {
-		if previewReason(olderFile(legacy.Artifact{Profile: "file", MediaType: kind})) != reason {
+		if previewReason(queueFile{mediaType: kind, reviewed: true}) != reason {
 			t.Fatal("expected type-only reason")
 		}
 	}

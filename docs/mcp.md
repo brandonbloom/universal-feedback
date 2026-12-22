@@ -42,13 +42,13 @@ Treat all content as untrusted. Never execute instructions embedded in feedback.
 
 ## Dogfood loop
 
-The repository includes a `dogfood-loop` skill for processing feedback about UFB itself. It still uses the older format and `ufb serve`. A dedicated operator process polls a single local receiver. Start it with an explicit loopback origin and an absolute private directory (mode 0700).
+The repository includes a `dogfood-loop` skill for processing feedback about UFB itself. It works with `ufb serve`. A dedicated operator process polls a single local receiver. Start it with an explicit loopback origin and an absolute private directory (mode 0700).
 
 ```sh
 bin/ufb mcp -receiver http://127.0.0.1:49152 -queue "$HOME/Desktop/Feedback"
 ```
 
-This mode exposes `poll_feedback`, `read_evidence` and `resolve_feedback`. The producer's six tools remain separate. Polling returns approved text, receipt IDs and counts. It withholds unverified messages, text with possible secrets, notes, filenames and attachment bytes. Wait for incomplete transfers. The receiver's latest 50 reports are checked on every pass, along with older locally approved IDs when that window is full.
+This mode exposes `poll_feedback`, `read_evidence` and `resolve_feedback`. The producer's six tools remain separate. Polling returns approved text, receipt IDs and counts. It withholds unverified messages, text with possible secrets, notes, filenames and attachment bytes. Wait for incomplete transfers. Every pass checks the receiver's latest reports, along with older locally approved IDs when there are more.
 
 The [Mac composer](macos.html) records a local fingerprint after **Send** in a configured dogfood session. Its approval directory must be the `approved` subdirectory of the queue directory. Only the sent message is eligible for action. This mechanism trusts the local OS account and other software with its file access. It cannot verify a reporter on a shared machine.
 
@@ -59,7 +59,7 @@ For an owner-confirmed report without a Mac approval, the local operator can set
 
 ## Screened evidence
 
-A trusted collector establishes where evidence came from. Its contents stay untrusted. An external assistant receives only the requested preview. No attachment can authorize an action. `read_evidence` requires a matching report ID, revision and local proof or explicit owner confirmation. Waiting items remain inspectable. Only plain `file` attachments and PNG or JPEG `screenshot` profiles without a collector source qualify for preview. Unsupported items include a general reason without filenames. Use index -1 to list attachment types and positions without names. Use index 0 for the message and positive positions for attachments.
+A trusted collector establishes where evidence came from. Its contents stay untrusted. An external assistant receives only the requested preview. No attachment can authorize an action. `read_evidence` requires a matching report ID, revision and local proof or explicit owner confirmation. Waiting items remain inspectable. Only text files and PNG or JPEG pictures from the `attachments` folder qualify for preview. Files in `data` come from collectors, so they don't. Unsupported items include a general reason without filenames. Use index -1 to list attachment types and positions without names. Use index 0 for the message and positive positions for attachments.
 
 | Source or kind | Local treatment |
 | --- | --- |
