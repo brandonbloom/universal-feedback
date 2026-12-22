@@ -31,10 +31,6 @@ extension Report {
 }
 
 extension Attachment {
-    var isMedia: Bool {
-        info.mediaType.hasPrefix("image/") || info.mediaType.hasPrefix("video/")
-    }
-
     var previewImage: UIImage? {
         guard info.mediaType.hasPrefix("image/") else { return nil }
         return UIImage(data: bytes)
@@ -53,38 +49,21 @@ extension Attachment {
     }
 }
 
+// Text files show their first lines in place. Pictures have their own views.
 struct AttachmentPreview: View {
     let file: Attachment
-    @State private var expanded = false
 
     var body: some View {
-        if let image = file.previewImage {
-            Button { expanded = true } label: {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .padding(8).background(.regularMaterial, in: Circle()).padding(6)
-                    }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("View full image, \(file.info.name)")
-            .fullScreenCover(isPresented: $expanded) {
-                ImageViewer(image: image, name: file.info.name)
-            }
-        } else if file.isMedia {
-            Image(systemName: file.info.mediaType.hasPrefix("video/") ? "video" : "photo")
-                .font(.title2).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 80)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-        } else if let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
+        if !file.isMedia, let text = String(data: file.bytes.prefix(4096), encoding: .utf8), !text.contains("\0") {
             DisclosureGroup(file.bytes.count > 4096 ? "First 4 KiB" : "Preview") {
                 Text(verbatim: text).font(.caption.monospaced())
-            }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }.font(.caption)
         }
     }
 }
 
-private struct ImageViewer: View {
+struct ImageViewer: View {
     let image: UIImage
     let name: String
     @Environment(\.dismiss) private var dismiss

@@ -62,7 +62,7 @@ def docs_feedback(browser):
     """Use local fixtures for both the hosted docs and the collector."""
     page = browser.new_page()
     page.set_default_timeout(5000)
-    pages = "https://www.brandonbloom.name/universal-feedback/"
+    pages = "https://ufb.brandonbloom.name/"
     collector = "http://127.0.0.1:57704/feedback"
     dist = Path("dist").resolve()
     posts = []
@@ -74,7 +74,7 @@ def docs_feedback(browser):
         if urlparse(request.url).netloc == "127.0.0.1:57704":
             assert request.url == collector
             headers = {
-                "Access-Control-Allow-Origin": "https://www.brandonbloom.name",
+                "Access-Control-Allow-Origin": "https://ufb.brandonbloom.name",
                 "Access-Control-Allow-Headers": "Content-Type",
                 "Access-Control-Allow-Methods": "POST",
             }
@@ -88,7 +88,7 @@ def docs_feedback(browser):
                 route.fulfill(status=503 if len(posts) == 1 else 204, headers=headers)
             return
         path = urlparse(request.url).path.removeprefix("/universal-feedback/")
-        file = (dist / path.removeprefix("/universal-feedback-other/")).resolve()
+        file = (dist / path.lstrip("/")).resolve()
         if file.is_relative_to(dist) and file.is_file():
             route.fulfill(path=file)
         else:
@@ -202,7 +202,7 @@ def docs_feedback(browser):
     assert len(posts) == 3 and list(report.files) == ["data/annotations.json"]
     assert not {"app", "version", "page"}.intersection(report.fields)
 
-    page.goto("https://www.brandonbloom.name/universal-feedback-other/start.html")
+    page.goto("https://www.brandonbloom.name/universal-feedback/start.html")
     button.click()
     assert page.get_by_role("button", name="Send", exact=True).count() == 0
 

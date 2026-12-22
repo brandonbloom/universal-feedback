@@ -13,7 +13,7 @@ func (r *Receiver) ServeDocsFeedback(w http.ResponseWriter, req *http.Request) {
 }
 
 // DocsOrigins are the pages that ServeDocsFeedback takes reports from.
-var DocsOrigins = []string{"https://www.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787"}
+var DocsOrigins = []string{"https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787"}
 
 func allowDocs(req *http.Request) bool {
 	const host = "127.0.0.1:57704"

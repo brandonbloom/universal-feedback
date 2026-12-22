@@ -13,6 +13,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 - The [sink spec](sink.html) covers comments on pictures, videos and pages. It also says how to read an email as a report, which is optional.
 - The [Go SDK](go.html), [CLI](cli.html) and [MCP server](mcp.html) write and send the new [report format](sink.html): one Markdown file, alone or in a ZIP with its files. They no longer read the older bundle. The native apps and SDKs move next.
 - The [Python SDK](python.html) can write, read and send the new format with its `report` and `sink` modules.
+- The [browser extension](extension.html#browsers) has one guide for every browser, with a compatibility table.
 - `ufb sink -tracker` runs a [receiver](receiver.html) on your own computer where you can follow, answer and remove reports.
 - The [browser extension](extension.html) uses the redesigned composer. Write between pictures, answer what the site asks for, and choose **Change** to send to another site. The tab screenshot is now a suggestion that stays out until you add it.
 - Choose **Cover details…** in a picture’s menu to black out private parts, in the web composer and the extension. If delivery fails, choose **Edit** to change the report before trying again.

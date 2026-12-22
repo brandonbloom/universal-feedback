@@ -40,12 +40,11 @@ groups = {
         "ios": "iOS app",
         "macos": "macOS app",
         "extension": "Browser extension",
-        "safari": "Safari extension",
     },
     "Contributors": {
         "branding": "Brand & theme",
         "ui": "UI principles",
-        "contribute-web": "Web & extensions",
+        "contribute-web": "Web & extension",
         "contribute-apple": "Apple apps",
         "storybook": "Storybook",
     },

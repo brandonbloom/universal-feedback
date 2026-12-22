@@ -21,10 +21,10 @@ A **suggestion** gives the sender a choice. The browser extension offers the tab
 | Editor | Add and inspect | Mark up |
 | --- | --- | --- |
 | [Embedded web composer](web.html) | Drop files, preview images, video and text, capture a screen or short recording where available | Image points and video times or ranges. Sites can also enable page comments and design suggestions. |
-| [Bundle Studio](web-app.html) | Paste images, drop files, capture media and open saved reports | Add image points and video times or ranges to a draft.  |
-| [Chromium](extension.html) and [Safari](safari.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas and comment on images and video. |
-| [Mac](macos.html) | Capture a screen or window, drop files, inspect images and text | Choose an image point or type a time or range for audio or video. |
-| [iPhone and iPad](ios.html) | Choose photos and files, paste images and preview text | Use the media menu for image points and typed audio or video times and ranges. |
+| [Bundle Studio](web-app.html) | Paste images, drop files, capture media and open saved reports | Add image points and video times or ranges to a draft. |
+| [Browser extension](extension.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas and comment on images and video. |
+| [Mac](macos.html) | Place pictures between paragraphs, capture a screen or window, drop files, inspect images and text | Choose an image point or type a time or range for audio or video. |
+| [iPhone and iPad](ios.html) | Place pictures between paragraphs, choose photos and files, paste images and preview text | Use the media menu for image points and typed audio or video times and ranges. |
 
 Playback depends on device and codec support. If a preview fails, keep the file available by name and size so the sender can remove it. Readers should preserve unfamiliar attachments without executing them.
 

@@ -64,7 +64,7 @@ async function describeTab(tab) {
   if (!tab?.id || isPrivate(tab)) throw Error();
   const page = new URL(tab.url);
   if (page.username || page.password) throw Error();
-  if (page.origin === "https://www.brandonbloom.name" && page.pathname.startsWith("/universal-feedback/") ||
+  if (page.origin === "https://ufb.brandonbloom.name" ||
       ["http://localhost:8787", "http://127.0.0.1:8787"].includes(page.origin) && page.pathname !== "/demo.html")
     return docs;
   return findSite(publicOrigin(page));
@@ -189,7 +189,7 @@ function chooseDestination(suggested = "") {
 async function postDocs(expected, contentType, encoded) {
   if (location.href !== expected) return false;
   const host = location.origin;
-  if (!(host === "https://www.brandonbloom.name" && location.pathname.startsWith("/universal-feedback/")) &&
+  if (host !== "https://ufb.brandonbloom.name" &&
       !(["http://localhost:8787", "http://127.0.0.1:8787"].includes(host) && location.pathname !== "/demo.html"))
     return false;
   const body = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));

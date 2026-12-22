@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 enum MissingAttachment: String {
     case screenshot = "You mention a screenshot, but no image is attached."
@@ -7,6 +7,7 @@ enum MissingAttachment: String {
     case file = "You mention an attachment, but no files are attached."
 
     static func check(message: String, mediaTypes: [String]) -> Self? {
+        let message = MessageDocument.words(message)
         func mentions(_ pattern: String) -> Bool {
             message.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
         }
@@ -26,34 +27,12 @@ enum MissingAttachment: String {
 }
 
 struct SendChecks: Equatable {
-    let missing: MissingAttachment?
-    let pendingScreenshot: Bool
+    let missing: MissingAttachment
 
-    init?(message: String, mediaTypes: [String], pendingScreenshot: Bool = false) {
-        missing = MissingAttachment.check(message: message, mediaTypes: mediaTypes)
-        self.pendingScreenshot = pendingScreenshot
-        guard missing != nil || pendingScreenshot else { return nil }
+    init?(message: String, mediaTypes: [String]) {
+        guard let missing = MissingAttachment.check(message: message, mediaTypes: mediaTypes) else { return nil }
+        self.missing = missing
     }
 
-    var message: String {
-        var messages = [String]()
-        if let missing { messages.append(missing.rawValue) }
-        if pendingScreenshot {
-            messages.append("The suggested screenshot will be left out. To attach it, cancel and choose Include.")
-        }
-        return messages.joined(separator: "\n\n")
-    }
-}
-
-extension View {
-    func sendChecksAlert(_ checks: Binding<SendChecks?>, sendAnyway: @escaping () -> Void) -> some View {
-        let presented = Binding(get: { checks.wrappedValue != nil },
-                                set: { if !$0 { checks.wrappedValue = nil } })
-        return alert("Send checks", isPresented: presented, presenting: checks.wrappedValue) { _ in
-            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
-            Button("Send Anyway", action: sendAnyway)
-        } message: { result in
-            Text(result.message)
-        }
-    }
+    var message: String { missing.rawValue }
 }

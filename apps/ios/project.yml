@@ -27,6 +27,8 @@ targets:
       - ../macos/Sources/Feedback/FeedbackTitle.swift
       - ../macos/Sources/Feedback/MissingAttachment.swift
       - ../macos/Sources/Feedback/MediaCommentEditor.swift
+      - ../macos/Sources/Feedback/MessageDocument.swift
+      - ../macos/Sources/Feedback/MessageViews.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
       CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements

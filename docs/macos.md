@@ -1,21 +1,23 @@
 # macOS app
 
-**Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](safari.html) or save your feedback offline.
+**Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
-<img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with an editable generated subject, an optional app label and a local receiver">
+<img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
 The app appears in the Dock and Command-Tab switcher while the composer or feedback library is open. Close both windows to return to menu bar mode. Switching back to the app never starts a capture.
 
 ## Siri and Shortcuts
 
-Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. Leave **Message** blank or pass the result of **Dictate Text**. Include or exclude any pending screenshot first. The app saves the active draft before opening a new one. This shortcut skips automatic screenshot and app suggestions. Review the draft and choose **Send** to deliver.
+Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. Leave **Message** blank or pass the result of **Dictate Text**. The app saves the active draft before opening a new one. This shortcut skips automatic screenshot and app suggestions. Review the draft and choose **Send** to deliver.
 
 ## Compose feedback
 
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
-2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message field or choose **Add → Choose Files…**.
-3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, clear it to leave the subject out or send it as shown. An unchanged suggestion is marked as generated in the report.
-4. Under **Suggestions**, choose **+** to add the app name, identifier and version or **×** to dismiss them. Window titles and source paths stay out of the report.
+2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose **Add → Choose Files…**. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
+3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown. An unchanged suggestion is marked as generated in the report.
+4. Under **Suggested**, choose **+** to add the app name, identifier and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
+
+Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
 The reporting app name and version identify Feedback itself. They travel with new reports even if you omit the app you were using. Retries keep the original values.
 
@@ -32,7 +34,7 @@ Choose **New Feedback with Screenshot…** in the menu bar to capture the displa
 With screen recording access, a new draft can suggest a screenshot of the display under the pointer. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
 
 - Choose **+** to attach the screenshot or **×** to dismiss it. **Add all** includes all suggestions.
-- A pending screenshot stays in memory. **Send checks** lets you choose what to include. Closing or switching drafts discards the temporary preview.
+- A suggested screenshot stays in memory. Sending without choosing leaves it out. Closing or switching drafts discards it.
 - If screen access is unavailable, choose **Allow Screen Access…** to ask macOS for permission. **Retry** captures the current display and attaches the image. Check **System Settings → Privacy & Security → Screen & System Audio Recording** if needed. After an update, you may need to grant permission again. Use **Capture** to add a screenshot to the open draft.
 
 Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
@@ -56,7 +58,7 @@ Check **To** at the top of the draft. Click the info button to inspect the exact
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
-**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. It also asks you to confirm a screenshot selected automatically. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
+**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. If a suggested screenshot could be the missing one, choose **Add Screenshot** or **Send Without It**. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
 
 The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 

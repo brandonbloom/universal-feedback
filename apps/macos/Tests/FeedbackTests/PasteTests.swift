@@ -29,7 +29,8 @@ final class PasteTests: XCTestCase {
         XCTAssertTrue(text.readSelection(from: board))
         XCTAssertEqual(model.draft.files.map(\.bytes), [tiff, png])
         XCTAssertEqual(model.draft.files.map(\.artifact.mediaType), ["image/tiff", "image/png"])
-        XCTAssertEqual(model.draft.message, "A report")
+        XCTAssertEqual(MessageDocument.words(model.draft.message), "A report")
+        XCTAssertEqual(Set(model.draft.document.blocks.map(\.id)), Set(model.draft.files.map(\.id)))
         XCTAssertEqual(text.string, "A report")
         model.busy = true
         XCTAssertFalse(text.readSelection(from: board))

@@ -1,6 +1,8 @@
 # Introduction
 
-Universal Feedback Bus (UFB) gives you and your agents one way to report a problem or suggest a change across apps and websites. You choose what to share, where to send it and whether to save it for later.
+Universal Feedback Bus (UFB) gives you and your agents one way to report a problem or suggest a change on any app or website. You choose what to share, where to send it and whether to save it for later.
+
+It is meant to be useful even when the people you’re writing to have never heard of it. **Coming next:** type any email address and send them an ordinary email with your words and screenshots. See the [roadmap](roadmap.html).
 
 Say a video freezes when you turn on captions. You have [two ways to report it](model.html#feedback-entry).
 
@@ -28,6 +30,10 @@ Paste an image into the message, drop files onto the draft or choose **Attach**.
 Open [Little List](demo.html), the [Web SDK example](web.html#embedding), add a task and choose **Create feedback** on the hosted site or **Send feedback** on the local demo. Write a note and add an optional subject. Attach a sample file or choose **+** beside the suggested **Activity log**. Check everything in the draft and choose **Save a copy** to keep it. If you run the local receiver, you can also send it and open **Sent** to append a note.
 
 The demo is for a trusted local user. Anyone with access to this receiver can read and delete all submissions. Use synthetic data. The static site alone supports offline export.
+
+## Receive feedback
+
+If you make an app or site, you can start small and add more only when you need it. [Design goals](vision.html#adoption) describes each step, from listing an email address to running your own receiver.
 
 ## Before sending
 

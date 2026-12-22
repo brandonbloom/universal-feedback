@@ -16,7 +16,7 @@ test("an email reads like any other, with one optional line about UFB", async ()
     "App: Corkboard\nVersion: 2.4\n";
   assert.deepEqual(await emailText(report), {
     subject: "The captions freeze after I skip ahead.",
-    text: plain + "\nSent with UFB: https://www.brandonbloom.name/universal-feedback/\n",
+    text: plain + "\nSent with UFB: https://ufb.brandonbloom.name/\n",
   });
   assert.equal((await emailText(report, { mention: false })).text, plain);
   const titled = await writeReport({ message: "x", fields: { subject: "Captions" } });

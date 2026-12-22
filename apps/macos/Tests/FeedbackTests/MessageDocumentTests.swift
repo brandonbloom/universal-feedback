@@ -1,0 +1,155 @@
+import AppKit
+import SwiftUI
+import XCTest
+import UFB
+@testable import Feedback
+
+final class MessageDocumentTests: XCTestCase {
+    private let first = UUID(uuidString: "ad5c44ec-39ed-422d-811d-cdd884676870")!
+    private let second = UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!
+    private func reference(_ id: UUID, _ label: String = "a.png") -> String {
+        "![\(label)](artifacts/\(id.uuidString.lowercased()))"
+    }
+
+    func testTypedTextSurvivesExactly() {
+        let texts = ["", "One.", "\n", "One.\n", "\nOne.", "One.\n\nTwo.\n\n", "  spaced  ", "e\u{301} 🧪", "One.\r\nTwo.\r"]
+        for opening in texts {
+            for middle in texts {
+                for end in texts {
+                    var document = MessageDocument(reference(first) + "\n\n" + reference(second))
+                    document.opening = opening
+                    document.setText(middle, after: first)
+                    document.setText(end, after: second)
+                    let copy = MessageDocument(document.message)
+                    XCTAssertEqual(copy, document)
+                    XCTAssertEqual(Array(copy.opening.utf16), Array(opening.utf16))
+                    XCTAssertEqual(Array(copy.text(after: first).utf16), Array(middle.utf16))
+                    XCTAssertEqual(Array(copy.text(after: second).utf16), Array(end.utf16))
+                }
+            }
+        }
+    }
+
+    func testOnlyAReferenceInItsOwnParagraphIsPlaced() {
+        let line = reference(first)
+        for message in ["See \(line) here.", "See:\n\(line)", "\(line)\nmore", "```\n\n\(line)\n\n```", "    text",
+                        "~~~~\n\n~~~\n\n\(line)", "![a](https://example.org/a.png)"] {
+            let document = MessageDocument(message)
+            XCTAssertTrue(document.blocks.isEmpty, message)
+            XCTAssertEqual(document.message, message)
+        }
+        XCTAssertEqual(MessageDocument("```\ncode\n```\n\n\(line)").blocks.map(\.id), [first])
+        XCTAssertTrue(MessageDocument(line, knows: { _ in false }).blocks.isEmpty)
+        let repeated = "\(line)\n\nAgain:\n\n\(line)"
+        XCTAssertEqual(MessageDocument(repeated).blocks.count, 1)
+        XCTAssertEqual(MessageDocument(repeated).message, repeated)
+        let link = "[clip.mov](<artifacts/\(first.uuidString.lowercased())>)"
+        XCTAssertEqual(MessageDocument(link).blocks.first?.picture, false)
+        XCTAssertEqual(MessageDocument(link).blocks.first?.label, "clip.mov")
+    }
+
+    func testPlaceSplitsAtTheCaretAndRemoveJoins() {
+        var document = MessageDocument("Before. After.")
+        XCTAssertTrue(document.place(first, label: #"a [1]\b.png"#, at: MessagePosition(offset: 7)))
+        XCTAssertEqual(document.message, "Before.\n\n" + reference(first, #"a \[1\]\\b.png"#) + "\n\nAfter.")
+        XCTAssertEqual(MessageDocument(document.message).blocks.first?.label, #"a [1]\b.png"#)
+        XCTAssertFalse(document.place(first, label: "again", at: nil))
+        XCTAssertTrue(document.place(second, label: "end.mov", picture: false, at: nil))
+        XCTAssertEqual(document.blocks.map(\.id), [first, second])
+        XCTAssertTrue(document.message.hasSuffix("\n\n[end.mov](artifacts/\(second.uuidString.lowercased()))"))
+        document.remove(first)
+        XCTAssertEqual(document.opening, "Before.\n\nAfter.")
+        var emoji = MessageDocument("👩‍👩‍👧")
+        XCTAssertTrue(emoji.place(first, label: "a", at: MessagePosition(offset: 3)))
+        XCTAssertEqual(MessageDocument.words(emoji.message), "👩‍👩‍👧")
+        var code = MessageDocument("```\none\n\ntwo\n```")
+        XCTAssertFalse(code.place(first, label: "a", at: MessagePosition(offset: 7)))
+        XCTAssertEqual(code.message, "```\none\n\ntwo\n```")
+    }
+
+    func testMovePassesOneParagraphOrFileAtATime() throws {
+        let start = MessageDocument(["One.", "Two.", reference(first), reference(second), "Three."].joined(separator: "\n\n"))
+        XCTAssertNil(start.moving(UUID(), up: true))
+        let up = try XCTUnwrap(start.moving(first, up: true))
+        XCTAssertEqual(up.message, ["One.", reference(first), "Two.", reference(second), "Three."].joined(separator: "\n\n"))
+        XCTAssertEqual(up.moving(first, up: false), start)
+        XCTAssertNil(up.moving(first, up: true)?.moving(first, up: true))
+        XCTAssertEqual(start.moving(first, up: false)?.blocks.map(\.id), [second, first])
+        XCTAssertNil(start.moving(second, up: false)?.moving(second, up: false))
+        let code = MessageDocument("```\na\n\nb\n```\n\n" + reference(first))
+        XCTAssertEqual(code.moving(first, up: true)?.message, reference(first) + "\n\n```\na\n\nb\n```")
+    }
+
+    func testFilenamesAreNotTheReportersWords() throws {
+        var draft = Draft()
+        draft.message = "Look here."
+        draft.title = FeedbackTitle(text: "Look", generated: true)
+        try draft.addImage(sampleScreenshot())
+        XCTAssertNotNil(draft.place(draft.files[0], at: nil))
+        XCTAssertNotNil(draft.title, "Placing a picture keeps the suggested subject")
+        XCTAssertNil(SendChecks(message: draft.message, mediaTypes: []))
+        XCTAssertTrue(MessageDocument.summary(draft.message).contains("[Screenshot-"))
+        XCTAssertEqual(try draft.review().manifest.message, draft.message)
+        try draft.removeWithComments(draft.files[0])
+        XCTAssertEqual(draft.message, "Look here.")
+        XCTAssertTrue(draft.files.isEmpty)
+    }
+
+    @MainActor
+    func testOnePictureGoesToTheCaretAndSeveralGoToTheGallery() throws {
+        let model = Composer()
+        model.draft.message = "Before. After."
+        model.cursor.position = MessagePosition(offset: 7)
+        let files = try (1...3).map { try Evidence(image: sampleScreenshot(rows: $0), name: "Step \($0)") }
+        model.draft.append([files[0]])
+        model.place([files[0]])
+        XCTAssertEqual(model.draft.document.opening, "Before.")
+        XCTAssertEqual(model.draft.document.text(after: files[0].id), "After.")
+        XCTAssertEqual(model.cursor.focus, MessagePosition(after: files[0].id))
+        model.draft.append(Array(files[1...]))
+        model.place(Array(files[1...]))
+        XCTAssertEqual(model.draft.document.blocks.map(\.id), [files[0].id])
+    }
+
+    // Drive the real window: type, paste, keep typing and delete back into the text.
+    @MainActor
+    func testEditingAroundAPictureInTheComposer() async throws {
+        _ = NSApplication.shared
+        let model = Composer()
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) {}))
+        window.setContentSize(NSSize(width: 560, height: 640))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        func editors(_ view: NSView?) -> [MessageTextView] {
+            guard let view else { return [] }
+            return (view as? MessageTextView).map { [$0] } ?? view.subviews.flatMap { editors($0) }
+        }
+        func wait(_ predicate: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(5)
+            while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertTrue(predicate())
+        }
+        try await wait { window.firstResponder is MessageTextView }
+        let opening = try XCTUnwrap(window.firstResponder as? MessageTextView)
+        opening.insertText("First. Then.", replacementRange: NSRange(location: 0, length: 0))
+        XCTAssertEqual(model.draft.message, "First. Then.")
+        opening.setSelectedRange(NSRange(location: 6, length: 0))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setData(sampleScreenshot(), forType: .png)
+        XCTAssertTrue(opening.readSelection(from: board))
+        let id = try XCTUnwrap(model.draft.files.first?.id)
+        try await wait { (window.firstResponder as? MessageTextView)?.after == id }
+        let next = try XCTUnwrap(window.firstResponder as? MessageTextView)
+        next.insertText("Next. ", replacementRange: next.selectedRange())
+        XCTAssertEqual(MessageDocument.words(model.draft.message), "First.\n\nNext. Then.")
+        XCTAssertEqual(editors(window.contentView).count, 2)
+        try await wait { next.frame.height > 10 && next.frame.width > 300 }
+        next.setSelectedRange(NSRange(location: 0, length: 0))
+        next.deleteBackward(nil)
+        XCTAssertEqual(model.draft.message, "First.\n\nNext. Then.")
+        XCTAssertEqual(model.draft.files.map(\.id), [id])
+        try await wait { window.firstResponder === opening }
+        XCTAssertEqual(opening.selectedRange().location, 6)
+    }
+}

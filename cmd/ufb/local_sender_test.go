@@ -95,7 +95,7 @@ func TestLocalWebSender(t *testing.T) {
 	}
 	check(send(old, docs, "cors", false), "unverified")
 	hosted := uuid.New()
-	check(send(hosted, "https://www.brandonbloom.name", "cors", false), "unverified")
+	check(send(hosted, "https://ufb.brandonbloom.name", "cors", false), "unverified")
 	check(send(hosted, docs, "cors", false), "unverified")
 	check(send(uuid.New(), docs, "navigate", false), "unverified")
 	check(send(uuid.New(), "http://localhost:8787", "cors", false), "approved")
@@ -130,7 +130,7 @@ func TestLocalWebSender(t *testing.T) {
 		return string(proof)
 	}
 	first := ufb.NewID()
-	if sendReport(first, "https://www.brandonbloom.name", "cors") != "" || sendReport(first, docs, "cors") != "" || sendReport(ufb.NewID(), docs, "navigate") != "" {
+	if sendReport(first, "https://ufb.brandonbloom.name", "cors") != "" || sendReport(first, docs, "cors") != "" || sendReport(ufb.NewID(), docs, "navigate") != "" {
 		t.Fatal("untrusted report recorded as local")
 	}
 	for _, origin := range []string{docs, base} {

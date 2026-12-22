@@ -1,8 +1,27 @@
 # Browser extension
 
-The extension provides a [standalone composer](model.html#feedback-entry), even on sites without a feedback form. Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. The popup works in Chromium browsers and [Safari](safari.html).
+The extension provides a [standalone composer](model.html#feedback-entry), even on sites without a feedback form. Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. It works in Chrome, Safari and other [browsers](#browsers).
 
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
+
+<h2 id="browsers">Browser compatibility</h2>
+
+Every browser runs the same extension.
+
+| Browser | Needs | Status | How to get it |
+| --- | --- | --- | --- |
+| Chrome and Chromium on a computer | Version 114 | Tested in Chromium | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
+| Edge, Brave and other Chromium browsers on a computer | Chromium 114 | Expected to work, not tested | [Load it unpacked](contribute-web.html#build-and-test-chromium) |
+| Safari on Mac | Safari 17, macOS 14 | Builds, not tested yet | Comes with the [macOS app](macos.html) |
+| Safari on iPhone and iPad | iOS or iPadOS 17 | Builds, not tested yet | Comes with the [iOS app](ios.html) |
+| Firefox | | Not supported yet | |
+
+In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safari’s extension settings. A few things can differ there:
+
+- **Screenshots.** If Safari can’t capture the tab, take a screenshot yourself, choose **Add** and then **Attach**.
+- **Sending.** If Safari blocks delivery, save a copy and send it from the [web app](web-app.html).
+- **Saving a copy.** Older versions, such as Safari 17, have a [bug](https://bugs.webkit.org/show_bug.cgi?id=226440) that can stop the popup from saving files. Update Safari if nothing downloads.
+- **Drafts and history.** These stay in the extension. The UFB app can’t see them, and the popup can’t read the app’s drafts or credentials.
 
 ## Send a report
 
@@ -58,7 +77,7 @@ Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…
 
 ### When giving feedback on the UFB docs
 
-On the [hosted documentation](https://www.brandonbloom.name/universal-feedback/) and the local docs at `localhost:8787` or `127.0.0.1:8787`, **Send** goes to the collector at `127.0.0.1:57704/feedback` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save a copy** still works.
+On the [hosted documentation](https://ufb.brandonbloom.name/) and the local docs at `localhost:8787` or `127.0.0.1:8787`, **Send** goes to the collector at `127.0.0.1:57704/feedback` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save a copy** still works.
 
 To see reports in the local receiver, choose **Open…** and **Open local Studio**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
@@ -76,6 +95,6 @@ When the composer requests a screenshot, open **UFB · Save feedback** in the br
 
 All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, subject, video or feedback history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
-In addition to active tab access, the extension requests permission to run a content script on www.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the hosted /universal-feedback/ path over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a copy.
+In addition to active tab access, the extension requests permission to run a content script on ufb.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the documentation over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a copy.
 
 Composer integrations import `extensionAvailable()` and `requestScreenshot()` from `web/bridge.js`. The first resolves to a boolean within about 300 ms. Treat this as a hint because page scripts can imitate responses. The second resolves to a PNG File or rejects on cancellation, a competing request or timeout. Show toolbar instructions while waiting and keep manual attachment available.

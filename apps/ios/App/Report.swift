@@ -29,7 +29,7 @@ struct ReportingApp: Codable {
     }
 }
 
-struct Report: Codable, Identifiable {
+struct Report: Codable, Identifiable, MessageDraft {
     var id = UUID()
     // Keep the library key stable when editing a previously exported draft.
     var submissionID: UUID?
@@ -40,7 +40,9 @@ struct Report: Codable, Identifiable {
     var message = "" {
         didSet {
             guard message != oldValue else { return }
-            if subject?.generated == true { subject = nil }
+            if subject?.generated == true, MessageDocument.words(message) != MessageDocument.words(oldValue) {
+                subject = nil
+            }
             edited()
         }
     }
@@ -60,7 +62,7 @@ struct Report: Codable, Identifiable {
 
     var title: String {
         if let value = frozen?.subject ?? subject?.value { return value }
-        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = MessageDocument.words(message).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? files.first?.info.name ?? "No subject" : text
     }
 
@@ -98,6 +100,13 @@ struct Report: Codable, Identifiable {
               !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               name.unicodeScalars.count <= 128 else { throw Issue.file }
         files.append(Attachment(info: Artifact(name: name, mediaType: type, data: bytes), bytes: bytes))
+    }
+
+    // Removing a file takes its comments and its place in the message with it.
+    mutating func remove(_ file: Attachment) throws {
+        let kept = try files.removing(file, limit: 16 << 20)
+        unplace(file.id)
+        files = kept
     }
 
     func origin() throws -> URL {

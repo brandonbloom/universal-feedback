@@ -256,7 +256,7 @@ It happens every time.
 App: Corkboard
 Version: 2.4
 
-Sent with UFB: https://www.brandonbloom.name/universal-feedback/
+Sent with UFB: https://ufb.brandonbloom.name/
 ```
 
 - The sender MUST NOT attach a `.ufb` file unless the reporter asks for one. Most people can't open it, and it would hide the pictures.

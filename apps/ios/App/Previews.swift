@@ -10,6 +10,13 @@ private func editorPreview(delivered: Bool) -> some View {
         subject: FeedbackTitle(text: "Search filters reset on return"),
         message: "I select a filter and open a result. When I go back, the list shows every result again.",
         destination: "https://feedback.example")
+    if !delivered {
+        report.message = "I filtered the list and opened a result."
+        try! report.attach(sampleScreenshot(), name: "Results.png", type: "image/png")
+        report.place(report.files[0], at: nil)
+        report.setText("Then I went back, and every result was there again.", after: report.files[0].id)
+        report.subject = FeedbackTitle(text: "Search filters reset on return")
+    }
     if delivered {
         report.frozen = try! report.declaration()
         let data = Data(#"{"id":"82d1c1e9-217a-431e-980f-f1e16f534135","received":"2026-12-20T12:00:00Z"}"#.utf8)

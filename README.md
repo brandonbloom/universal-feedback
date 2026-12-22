@@ -2,7 +2,9 @@
 
 The name **Universal Feedback Bus** is a nod to USB. The B also stands for **Universal Feedback Bundle**, the portable file you can inspect offline or send to a receiver using the **UFB Protocol**.
 
-An unstable, local-first reference implementation for capturing and delivering feedback. Send feedback to a website that takes it, or to anyone's email address. A report is [one Markdown file](spec/sink.md), alone or in a ZIP with its files. The [Go MCP server](docs/mcp.md) ships in the CLI.
+UFB is one way to give feedback on any app or website, whether or not its makers have adopted it. The long-term goal is for every product to have a feedback address that people and software can find. You can send ordinary email to any address, or straight to a website that takes reports. See the [design goals](docs/vision.md) and [roadmap](docs/roadmap.md).
+
+This is an unstable, local-first reference implementation for capturing and delivering feedback. A report is [one Markdown file](spec/sink.md), alone or in a ZIP with its files. The [Go MCP server](docs/mcp.md) ships in the CLI.
 
 **Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** No API stability, compatibility, publication or licensing commitment has been made.
 
@@ -12,7 +14,7 @@ Run `git lfs install --local` and `git lfs pull` before building the site. The g
 
 ## Published site
 
-[Read the documentation](https://brandonbloom.github.io/universal-feedback/) or [browse the HTTP specification](https://brandonbloom.github.io/universal-feedback/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
+[Read the documentation](https://ufb.brandonbloom.name/) or [browse the HTTP specification](https://ufb.brandonbloom.name/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
 
 ## Start here
 
@@ -35,7 +37,7 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 
 ## Review map
 
-- [Brand & theme](https://www.brandonbloom.name/universal-feedback/branding.html) and [UI principles](docs/ui.md)
+- [Brand & theme](https://ufb.brandonbloom.name/branding.html) and [UI principles](docs/ui.md)
 - [Start guide](docs/start.md) and [SDK integration](docs/clients.md)
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
 - [Spec](spec/README.md): the [report format and sending](spec/sink.md), and [following reports](spec/tracker.md)

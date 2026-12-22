@@ -1,6 +1,6 @@
 # Contributing to the Apple apps
 
-The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [Safari extension](safari.html). They share the subject field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
+The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [browser extension](extension.html#browsers) for Safari. They share the subject field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
 
 ## macOS
 
@@ -37,7 +37,7 @@ To stop the managed composer, run `launchctl bootout gui/$(id -u)/com.fulbloom.u
 
 ### Review screens with SwiftBook
 
-The draft, retry, recent feedback and sent feedback views use synthetic fixtures in `Previews.swift`. Open them in Xcode or run [SwiftBook](https://www.brandonbloom.name/SwiftBook/) on macOS 27 with Xcode 27 and Git LFS. The snapshot configuration pins SwiftBook 0.9.2. The normal app still targets macOS 14.
+The draft, retry, recent feedback and sent feedback views use synthetic fixtures in `Previews.swift`. Open them in Xcode or run [SwiftBook](https://www.brandonbloom.name/SwiftBook/) on macOS 27 with Xcode 27 and Git LFS. The snapshot configuration pins SwiftBook 0.9.2. The normal app still targets macOS 14. Record on a Retina display, or a virtual one at 2x scale. A 1x display blurs the text and every comparison fails.
 
 ```sh
 git lfs pull
@@ -77,7 +77,7 @@ The composer uses ScreenCaptureKit. Screenshots require macOS 14 or later. Nativ
 For a manual check, use a test account with synthetic windows and no private content on any display.
 
 1. With screen access disabled, open the composer and verify that no permission prompt appears. Use the system picker to select a single window.
-2. With prior screen access, start a new draft. Save a bundle before choosing **Include** and verify that it contains no screenshot. Check that choosing **Exclude** or closing the window drops it.
+2. With prior screen access, start a new draft. Save a bundle before choosing **+** and verify that it contains no screenshot. Send without choosing and check that the report has none. Then mention a screenshot and check that **Send** offers it once.
 3. Try both display options, then select an app and multiple windows. Verify that direct display captures exclude the composer, filenames omit source names and each display has its own file.
 4. Check recording playback, the 30-second limit, cancellation in both the menu bar and composer, and closing the draft mid-recording. Confirm that the resulting MP4 files have no audio tracks. Verify that a failed or oversized batch adds no files.
 

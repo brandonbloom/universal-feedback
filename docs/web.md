@@ -205,11 +205,11 @@ Give an optional suggestion three states: undecided, included and left out. Unde
 
 The web SDK needs a secure context such as HTTPS or localhost. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
 
-## Browser extensions
+## Browser extension
 
 Starting a report in the extension popup is **standalone feedback**. Sharing a tab screenshot with the site’s embedded composer is still **embedded feedback**. The extension supplies evidence while the site keeps the draft.
 
-The [Safari](safari.html) and [Chromium](extension.html) popups import the same `@fulbloom/ufb/extension` module. See the [web contributor guide](contribute-web.html) for the source layout and build steps. The module reads no browser globals on import.
+The [extension](extension.html) popup imports the `@fulbloom/ufb/extension` module in every browser. See the [web contributor guide](contribute-web.html) for the source layout and build steps. The module reads no browser globals on import.
 
 ```javascript
 import { captureVisibleTab, maskScreenshot } from "@fulbloom/ufb/extension";

@@ -1,9 +1,8 @@
 // Top frame only. The page can register interest but cannot invoke any tabs API.
 (() => {
   const { runtime, extension } = globalThis.browser ?? globalThis.chrome;
-  const allowed = () => location.origin === "https://www.brandonbloom.name"
-    ? location.pathname.startsWith("/universal-feedback/")
-    : ["localhost", "127.0.0.1"].includes(location.hostname) &&
+  const allowed = () => location.origin === "https://ufb.brandonbloom.name" ||
+    ["localhost", "127.0.0.1"].includes(location.hostname) &&
       location.protocol === "http:" && location.port === "8787";
   if (extension?.inIncognitoContext || window !== window.top || !allowed()) return;
 

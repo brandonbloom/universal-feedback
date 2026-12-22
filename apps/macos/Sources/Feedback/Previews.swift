@@ -8,21 +8,18 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.configureReceiver(port: "57704", approval: Approval(arguments: [
         "UFBPort": "57704", "UFBApprovalDirectory": "/example/approved"
     ]))
-    model.draft.message = "Search loses my filters when I go back to the results."
+    model.draft.message = failed ? "Search loses my filters when I go back to the results."
+        : "I filtered the list and opened a result."
     model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
     model.suggestion = "Sample Catalog · com.example.catalog · 2.1.0"
     if !failed {
-        let image = NSImage(size: NSSize(width: 160, height: 90), flipped: false) { rect in
-            NSColor.systemIndigo.setFill()
-            rect.fill()
-            NSColor.white.setFill()
-            for width: CGFloat in [110, 75, 96] {
-                NSRect(x: 12, y: width - 55, width: width, height: 6).fill()
-            }
-            return true
-        }
-        model.capture.showPreview(try! Evidence(image: image.tiffRepresentation!, name: "Sample"))
+        try! model.draft.addImage(sampleScreenshot(rows: 2))
+        model.draft.place(model.draft.files[0], at: nil)
+        model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
+        model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
+        model.capture.showPreview(try! Evidence(image: sampleScreenshot(rows: 2), name: "Sample"))
     }
+    model.cursor.focus = nil
     if failed {
         model.includesAppDetails = true
         let manifest = try! Manifest(

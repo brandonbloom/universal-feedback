@@ -20,7 +20,7 @@ func TestDocsFeedback(t *testing.T) {
 	}
 	defer r.Close()
 	const host = "127.0.0.1:57704"
-	const origin = "https://www.brandonbloom.name"
+	const origin = "https://ufb.brandonbloom.name"
 	key := uuid.NewString()
 	request := func(method, message string) *http.Request {
 		t.Helper()

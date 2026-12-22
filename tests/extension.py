@@ -147,7 +147,7 @@ FORM = [{"label": "Where it happened", "fields": [
 ]}]
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type"}
 LOCAL = "http://127.0.0.1:57704"
-DOCS = "https://www.brandonbloom.name/universal-feedback/"
+DOCS = "https://ufb.brandonbloom.name/"
 
 
 def unpack(path):

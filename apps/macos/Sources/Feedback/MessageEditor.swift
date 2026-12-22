@@ -1,40 +1,102 @@
 import SwiftUI
 
+/// One run of text in the message. It grows with its contents and leaves scrolling to the draft.
 struct MessageEditor: NSViewRepresentable {
     @ObservedObject var model: Composer
+    var after: UUID?
+    var minimumHeight: CGFloat = 0
 
-    func makeNSView(context: Context) -> NSScrollView {
-        let scroll = MessageTextView.scrollableTextView()
-        let text = scroll.documentView as! MessageTextView
+    func makeNSView(context: Context) -> MessageTextView {
+        let text = MessageTextView(frame: .zero)
+        _ = text.layoutManager // Measure with TextKit 1.
         text.model = model
+        text.after = after
         text.isRichText = false
         text.textContainer?.lineFragmentPadding = 0
+        text.textContainerInset = NSSize(width: 0, height: 2)
+        text.isVerticallyResizable = false
         text.drawsBackground = false
-        scroll.drawsBackground = false
         text.allowsUndo = true
-        text.font = .preferredFont(forTextStyle: .body)
-        text.setAccessibilityLabel("Feedback message")
+        text.font = .preferredFont(forTextStyle: .title3)
         text.registerForDraggedTypes(text.registeredDraggedTypes + [.fileURL])
-        return scroll
+        return text
     }
 
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
-        let text = scroll.documentView as! MessageTextView
+    func updateNSView(_ text: MessageTextView, context: Context) {
         text.isEditable = context.environment.isEnabled
-        if text.string != model.draft.message {
-            text.string = model.draft.message
+        let value = model.draft.document.text(after: after)
+        if text.string != value {
+            let caret = min(text.selectedRange().location, (value as NSString).length)
+            text.string = value
+            text.setSelectedRange(NSRange(location: caret, length: 0))
             text.undoManager?.removeAllActions(withTarget: text)
         }
+        text.takeFocus()
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: MessageTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0, width.isFinite else { return nil }
+        return CGSize(width: width, height: max(minimumHeight, nsView.height(fitting: width)))
     }
 }
 
 // Intercept files before AppKit's plain-text editor inserts their paths.
 final class MessageTextView: NSTextView {
     weak var model: Composer?
+    var after: UUID?
+
+    func height(fitting width: CGFloat) -> CGFloat {
+        guard let container = textContainer, let layoutManager else { return 0 }
+        container.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+        layoutManager.ensureLayout(for: container)
+        let line = layoutManager.defaultLineHeight(for: font ?? .preferredFont(forTextStyle: .title3))
+        return ceil(max(line, layoutManager.usedRect(for: container).height)) + 2 * textContainerInset.height
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        takeFocus()
+    }
+
+    func takeFocus() {
+        guard let cursor = model?.cursor, let focus = cursor.focus, focus.after == after,
+              isEditable, let window else { return }
+        cursor.focus = nil
+        cursor.position = focus
+        // The view tree is still updating here.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.window === window else { return }
+            window.makeFirstResponder(self)
+            let range = NSRange(location: min(focus.offset, (string as NSString).length), length: 0)
+            setSelectedRange(range)
+            scrollRangeToVisible(range)
+        }
+    }
+
+    private func remember(_ offset: Int) { model?.cursor.position = MessagePosition(after: after, offset: offset) }
+
+    override func becomeFirstResponder() -> Bool {
+        remember(NSMaxRange(selectedRange()))
+        return super.becomeFirstResponder()
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if window?.firstResponder === self { remember(NSMaxRange(selectedRange())) }
+    }
+
+    // Backspace at the start of the text moves the picture above it to the gallery. Nothing is lost.
+    override func deleteBackward(_ sender: Any?) {
+        guard let model, let after, isEditable, selectedRange() == NSRange(location: 0, length: 0) else {
+            return super.deleteBackward(sender)
+        }
+        model.cursor.focus = model.draft.unplace(after)
+    }
 
     override func didChangeText() {
         super.didChangeText()
-        model?.draft.message = string
+        model?.draft.setText(string, after: after)
+        remember(NSMaxRange(selectedRange()))
     }
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
@@ -48,7 +110,9 @@ final class MessageTextView: NSTextView {
         guard let model, isEditable, !model.busy, model.report == nil else { return false }
         do {
             guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
+            remember(NSMaxRange(selectedRange()))
             try model.draft.addImage(data)
+            model.place(Array(model.draft.files.suffix(1)))
             model.status = ""
             return true
         } catch {
@@ -77,7 +141,9 @@ final class MessageTextView: NSTextView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let operation = fileOperation(sender) else { return super.performDragOperation(sender) }
-        return operation == .copy && attachFiles(from: sender.draggingPasteboard)
+        guard operation == .copy else { return false }
+        remember(characterIndexForInsertion(at: convert(sender.draggingLocation, from: nil)))
+        return attachFiles(from: sender.draggingPasteboard)
     }
 
     func attachFiles(from pasteboard: NSPasteboard) -> Bool {

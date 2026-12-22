@@ -29,10 +29,10 @@ function setup(url, privateWindow = false) {
   };
 }
 
-test("manifest restricts injection to the docs path and development port", () => {
+test("manifest restricts injection to the docs and development port", () => {
   const manifest = JSON.parse(readFileSync(new URL("../../extension/manifest.json", import.meta.url)));
   assert.deepEqual(manifest.content_scripts.map(script => script.include_globs), [[
-    "https://www.brandonbloom.name/universal-feedback/*",
+    "https://ufb.brandonbloom.name/*",
     "http://localhost:8787/*",
     "http://127.0.0.1:8787/*",
   ]]);
@@ -40,7 +40,8 @@ test("manifest restricts injection to the docs path and development port", () =>
 
 test("only approved docs pages respond", async () => {
   for (const [url, incognito] of [
-    ["https://www.brandonbloom.name/other/"],
+    ["https://www.brandonbloom.name/universal-feedback/"],
+    ["http://ufb.brandonbloom.name/"],
     ["http://localhost:9000/"],
     ["http://127.0.0.1:57704/"],
     ["http://127.0.0.1:8787/", true],
@@ -51,7 +52,7 @@ test("only approved docs pages respond", async () => {
 });
 
 test("one request, one popup reply, reviewed PNG only", async () => {
-  const popup = setup("https://www.brandonbloom.name/universal-feedback/");
+  const popup = setup("https://ufb.brandonbloom.name/start.html");
   assert.equal(await extensionAvailable(), true);
   assert.equal(popup(), undefined);
   const file = requestScreenshot();

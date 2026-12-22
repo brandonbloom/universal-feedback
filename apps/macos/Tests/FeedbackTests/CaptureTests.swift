@@ -56,11 +56,9 @@ final class CaptureTests: XCTestCase {
         XCTAssertNil(model.capture.suggestion)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
-        XCTAssertThrowsError(try model.exportDraft(confirming: nil))
-        XCTAssertEqual(try model.exportDraft(confirming: file.id).files.map(\.id), [file.id])
         XCTAssertTrue(model.draft.files.isEmpty)
         model.capture.excludeSuggestion(from: model)
-        XCTAssertTrue(try model.exportDraft(confirming: nil).files.isEmpty)
+        XCTAssertTrue(try model.draft.review().files.isEmpty)
         model.capture.addSuggestion(to: model)
         model.capture.addSuggestion(to: model)
         XCTAssertEqual(model.draft.files.count, 1)
@@ -148,16 +146,14 @@ final class CaptureTests: XCTestCase {
 
         model.capture.perform(model: model) { [selected] }
         try await waitFor { !model.capture.active }
-        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
-        XCTAssertEqual(model.sendChecks?.pendingScreenshot, true)
         XCTAssertEqual(model.draft.files.map(\.id), [selected.id])
-        model.sendChecks = nil
+        XCTAssertEqual(model.draft.document.blocks.map(\.id), [selected.id])
         model.capture.addSuggestion(to: model)
         XCTAssertEqual(model.draft.files.map(\.id), [selected.id, suggested.id])
     }
 
     @MainActor
-    func testPendingScreenshotCombinesChecksAndConfirmedSendIncludesIt() async throws {
+    func testUndecidedSuggestionsAreLeftOutWithoutStoppingSend() async throws {
         let model = Composer()
         model.configureReceiver(port: "57704", approval: nil)
         model.draft.message = "Search results repeat."
@@ -166,33 +162,36 @@ final class CaptureTests: XCTestCase {
         let file = try screenshot()
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
-
-        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
-        let pending = try XCTUnwrap(model.sendChecks)
-        XCTAssertNil(pending.missing)
-        XCTAssertTrue(pending.pendingScreenshot)
-        XCTAssertNil(model.report)
-        model.sendChecks = nil
-        XCTAssertEqual(model.capture.suggestion?.id, file.id)
-
-        model.draft.message = "See attached video."
-        model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
-        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
-        let combined = try XCTUnwrap(model.sendChecks)
-        XCTAssertEqual(combined.missing, .video)
-        XCTAssertTrue(combined.pendingScreenshot)
-        XCTAssertTrue(combined.message.contains(MissingAttachment.video.rawValue))
-        XCTAssertTrue(combined.message.contains("suggested screenshot"))
-        await model.sendDraft(transport: OfflineCaptureTransport(), confirmed: model.sendChecks) { XCTFail() }
-        XCTAssertNil(model.sendChecks)
-        XCTAssertNil(model.capture.suggestion)
-        let manifest = try XCTUnwrap(model.report?.manifest)
-        XCTAssertEqual(manifest.artifacts.map(\.id), [file.id])
-        XCTAssertNil(manifest.app)
-        XCTAssertEqual(manifest.subjectSource, "generated")
         await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
         XCTAssertNil(model.sendChecks)
-        XCTAssertEqual(model.report?.manifest.id, manifest.id)
+        let manifest = try XCTUnwrap(model.report?.manifest)
+        XCTAssertTrue(manifest.artifacts.isEmpty)
+        XCTAssertNil(manifest.app)
+        XCTAssertEqual(manifest.subjectSource, "generated")
+        XCTAssertNil(model.capture.suggestion)
+    }
+
+    @MainActor
+    func testMentionedScreenshotOffersTheSuggestionOnce() async throws {
+        for include in [true, false] {
+            let model = Composer()
+            model.configureReceiver(port: "57704", approval: nil)
+            model.draft.message = "See screenshot."
+            model.draft.title = FeedbackTitle(text: "Results")
+            let file = try screenshot()
+            model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
+            try await waitFor { model.capture.suggestion != nil }
+            await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+            let checks = try XCTUnwrap(model.sendChecks)
+            XCTAssertTrue(checks.offersScreenshot)
+            XCTAssertTrue(model.draft.files.isEmpty)
+            XCTAssertNil(model.report)
+            model.sendChecks = nil
+            if include { model.capture.addSuggestion(to: model) }
+            await model.sendDraft(transport: OfflineCaptureTransport(), confirmed: include ? nil : checks) { XCTFail() }
+            XCTAssertNil(model.sendChecks)
+            XCTAssertEqual(model.report?.manifest.artifacts.map(\.id), include ? [file.id] : [])
+        }
     }
 
     @MainActor
@@ -206,14 +205,13 @@ final class CaptureTests: XCTestCase {
         try await waitFor { model.capture.automatic != nil }
         await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
         let old = try XCTUnwrap(model.sendChecks)
-        XCTAssertNil(old.missing)
+        XCTAssertEqual(old.missing, .screenshot)
         XCTAssertTrue(model.draft.files.isEmpty)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in second }
         try await waitFor { model.capture.automatic != nil }
         await model.sendDraft(transport: NoCaptureTransport(), confirmed: old) { XCTFail() }
         XCTAssertNil(model.report)
         XCTAssertEqual(model.sendChecks?.screenshotID, second.id)
-        XCTAssertThrowsError(try model.exportDraft(confirming: first.id))
         model.capture.reset()
         XCTAssertNil(model.capture.suggestion)
     }
