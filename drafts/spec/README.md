@@ -10,6 +10,8 @@ A draft for review. It replaces nothing yet: the working spec is still in `spec/
 
 Run `python drafts/spec/check.py` to check the schemas and every example. The checker is a small reader written only from the spec.
 
+`UFB_DRAFTS=1 make site` adds the drafts to the docs site for review. The published site leaves them out.
+
 ## Test a sink
 
 `ufb sink` runs the Go sink on this computer. It keeps each report as a folder you can open. `conformance.py` tests any sink with [Hurl](https://hurl.dev) 8.1 or later:

@@ -302,10 +302,16 @@ article p,
   border-radius: 14px;
   box-shadow: 0 12px 38px #1623351a;
 }
-#docs-menu:popover-open {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 18px 4px;
+/* Balance groups of different lengths. The scrolling parent must stay separate:
+   a height limit on the columns themselves would overflow sideways. */
+.topics {
+  columns: 5 150px;
+  column-gap: 4px;
+  margin-bottom: -18px;
+}
+.topics .topic {
+  break-inside: avoid;
+  padding-bottom: 18px;
 }
 .copy {
   max-width: 800px;
@@ -449,9 +455,6 @@ article p {
   }
   aside {
     display: none;
-  }
-  #docs-menu:popover-open {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #docs-menu .topic a {
     padding: 9px 8px;

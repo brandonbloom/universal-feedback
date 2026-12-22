@@ -1,5 +1,7 @@
 """Documentation groups and reading order for the site and offline handbook."""
 
+import os
+
 groups = {
     "Overview": {
         "start": "Introduction",
@@ -45,6 +47,15 @@ groups = {
         "storybook": "Storybook",
     },
 }
+
+# Drafts are for review. They stay out of the published site, so building them is opt-in.
+drafts = {
+    "draft-sink": "Sink",
+    "draft-tracker": "Tracker",
+    "draft-decisions": "Decisions",
+} if os.getenv("UFB_DRAFTS") == "1" else {}
+if drafts:
+    groups = {"Next spec (draft)": drafts, **groups}
 
 destinations = {"registry": "Registry", "review": "Design review"}
 sections = {slug: title for pages in groups.values() for slug, title in pages.items()}
