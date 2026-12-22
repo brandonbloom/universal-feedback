@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.*
 import kotlin.concurrent.thread
-import org.ufb.Draft
+import org.ufb.Report
 
 class MainActivity : Activity() {
     private lateinit var task: CheckBox
@@ -23,7 +23,7 @@ class MainActivity : Activity() {
         }
         include = CheckBox(this).apply { id = 3; text = "Include task status" }
         save = Button(this).apply {
-            text = "Save bundle"
+            text = "Save a copy"
             setOnClickListener {
                 if (note.text.isBlank()) {
                     note.error = "Write a note"
@@ -55,21 +55,16 @@ class MainActivity : Activity() {
         super.onActivityResult(request, result, data)
         if (request != 1 || result != RESULT_OK) return
         val destination = data?.data ?: return
-        val draft = Draft(note.text.toString()).apply {
-            app = "Little List"
-            reportingApp = app
-            reportingAppVersion = "1.0"
-        }
-        val status = if (include.isChecked) "completed=${task.isChecked}\n" else null
+        val files = if (!include.isChecked) emptyMap() else
+            mapOf("attachments/status.txt" to "completed=${task.isChecked}\n".encodeToByteArray())
+        val report = Report(note.text.toString(), mapOf("app" to "Little List", "version" to "1.0"), files)
         save.isEnabled = false
         thread {
             val message = try {
-                status?.let { draft.attach("status.txt", "text/plain", it.toByteArray()) }
-                val report = draft.review()
                 report.writeTo(checkNotNull(contentResolver.openOutputStream(destination)))
-                "Bundle saved"
+                "Copy saved"
             } catch (error: Exception) {
-                "Couldn’t save bundle"
+                "Couldn’t save a copy"
             }
             runOnUiThread {
                 save.isEnabled = true

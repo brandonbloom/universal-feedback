@@ -36,7 +36,7 @@ For a freeze from 2.5 to 4.2 seconds, attach the video first. The end is exclusi
 | --- | --- |
 | [JavaScript](web.html) | Put comments in [data/annotations.json](annotations.html), naming the file by its path from `report.files`. |
 | [Swift](swift.html) | Build [`FileComment`](swift.html#comments) values that name files by path. Put `try FileComment.encode(comments)` in the report’s files under `FileComment.path`. |
-| [Android](android.html) | Pass a list of `MediaComment` values to `draft.review(comments)`. |
+| [Android](android.html) | Build [`FileComment`](android.html#comments) values that name files by path. Put `FileComment.encode(comments)` in the report’s files under `FileComment.PATH`. |
 | [Python](python.html) | Use the new manifest and files returned by `ufb.annotations.annotate(manifest, files, comments)`. |
 
 The Swift, Kotlin and Python helpers take millisecond offsets and optional point coordinates.

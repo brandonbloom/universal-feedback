@@ -17,10 +17,3 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     testImplementation 'junit:junit:4.13.2'
 }
-
-if (project.hasProperty('ufbCli')) {
-    tasks.withType(Test).configureEach {
-        systemProperty 'ufbCli', file(project.property('ufbCli')).absolutePath
-        outputs.upToDateWhen { false }
-    }
-}

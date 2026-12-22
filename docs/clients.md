@@ -8,7 +8,7 @@ See [Content types](content.html) for what you can attach, preview and annotate.
 - **[Swift](swift.html)** — Write reports, find where a site takes feedback and send from iOS, macOS and Linux.
 - **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.
 - **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
-- **[Android](android.html)** — Prepare, inspect and deliver reports from Kotlin or Java.
+- **[Android](android.html)** — Write, check and send reports from Kotlin or Java.
 
 ## Try Little List
 
@@ -28,7 +28,7 @@ See [Content types](content.html) for what you can attach, preview and annotate.
 2. **Send the selection.** The message is safe before the last large file finishes uploading.
 3. **Retry safely.** Keep the prepared report and send the same one again.
 
-The web, Go, Python and Swift SDKs use the [current format](sink.html). Android still uses the [older one](bundle.html) and moves next.
+Every SDK uses the [current format](sink.html).
 
 The SDKs are alpha under [StableVer](https://github.com/brandonbloom/StableVer). SDK versions and protocol drafts are independent. Check the receiver’s advertised draft before sending.
 
