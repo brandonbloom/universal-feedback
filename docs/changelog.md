@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- The [Android SDK](android.html) writes and sends the new [report format](sink.html) with `Report` and `Client`. It can follow, answer and remove tracked reports. `Draft`, `SendChecks` and the older bundle are gone.
 - The [Swift SDK](swift.html) writes and sends the new [report format](sink.html) with `Report`, `Site` and `Connection`. It can follow, answer and remove tracked reports. `SendCheck` is gone. The older types stay until the Mac and iPhone apps move.
 - **Send feedback to anyone.** In the [web composer](web.html#email), the [browser extension](extension.html#email) and [Bundle Studio](web-app.html), enter an email address and choose **Write email**. The recipient gets an ordinary email with your files attached. They don't need to know about UFB.
 - The [web SDK](web.html), the browser extension and Studio write, send and open the new [report format](sink.html). **Save a copy** replaces **Save bundle**, and a report without files is a Markdown file. They no longer open older bundles.

@@ -1,8 +1,8 @@
 # Android SDK
 
-**0.1.0 alpha** · UFB draft 2026.12.20 · Android API 21+ · Kotlin and Java
+**0.1.0 alpha** · Android API 21+ · Kotlin and Java
 
-The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. A host can prepare, review and export a report entirely offline. Run hashing, file operations, screening and blocking network calls on a worker thread. The app owns the consent flow, destination, lifetime and retry schedule.
+The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. An app can write, check and save a report entirely offline. The app asks for consent, shows the destination and decides when to retry. Write archives, check files and send on a worker thread.
 
 <h2 id="android-embedding">Embedding</h2>
 
@@ -12,79 +12,76 @@ Open `android/` in Android Studio and run the [Little List app](https://github.c
 gradle -p android :little-list:assembleDebug
 ```
 
-Mark the sample task complete and edit the suggested note. Choose **Include task status** to attach `status.txt` with the completion flag. Tap **Save bundle** and choose a local folder. The app needs no network permission. The unencrypted bundle includes the note, app details and any selected status file.
+Mark the sample task complete and edit the suggested note. Choose **Include task status** to attach `status.txt` with the completion flag. Tap **Save a copy** and choose a local folder. The app needs no network permission. The copy is an unencrypted ZIP with the note, app details and any selected status file.
 
-## Kotlin
+## Write a report
 
-Start with a sentence or call `Draft()` and attach a file. An app can offer additional diagnostics independently. Collect them only after opt-in.
+A report follows the [sink spec](sink.html). It needs a message or a file, and nothing else.
 
 ```kotlin
 import org.ufb.*
 
-fun prepare(includeLog: Boolean): Report {
-    val draft = Draft("Can I reorder tasks?")
-    draft.subject = "Task reordering"
-    if (includeLog) {
-        draft.attach("sample.txt", "text/plain", "Sample event".toByteArray())
-    }
-    return draft.review()
-}
+val paths = Report.attachmentPaths(listOf("Screenshot 12.png"))
+val report = Report(
+    "The board went blank.\n\n" + Report.place(paths[0]) + "\n\nReloading helps.",
+    mapOf("subject" to "Blank board", "app" to "Corkboard", "version" to "2.4"),
+    mapOf(paths[0] to pixels))
+report.writeTo(outputStream)
 ```
 
-Show the editable [subject](bundle.html#subjects), message, optional app, component and traceId, and the list of artifacts in one draft. For an unchanged AI suggestion set `draft.subjectSource = "generated"` after setting the subject. Changing the subject clears its source. Set the subject to null to remove it. Use `report.open(artifact.id)` for a preview and `report.manifest` for the full declaration. Treat labels and payloads as untrusted. Never render active content. To revise, change the draft, remove unwanted attachments with `draft.remove(id)` and call `draft.review()` again. This local call creates a snapshot with a fresh ID. Keep the same Report for every retry.
+`attachmentPaths` keeps each file's own name and changes only what some systems can't store. Show the paths to the person before sending. `place` is optional. Files that the message doesn't place come after it.
 
-`report.privacy()` screens metadata including the subject and UTF-8 text or JSON attachments up to 1 MiB each for possible credentials and email addresses. Binary, oversized, invalid UTF-8 and NUL-containing files are unchecked. Findings contain categories and positions. Screening can miss sensitive information. Nothing is redacted.
+The fields take any name. A file that answers a named request goes in `data/`, such as `data/system.json`.
 
-For a user-selected export, call `report.writeTo(outputStream)`. This closes the stream. Reopen a stored ZIP with `feedback.yaml` using `Report.read(file)`. The SDK checks the inventory, CRCs and SHA-256 before returning a report. Keep sensitive copies in app-private storage and handle retention explicitly. Evidence is copied into memory. Apply a device-appropriate budget well below the protocol's 128 MiB ceiling, especially on older TVs.
+`writeTo` writes an unencrypted ZIP and closes the stream. Files are held in memory, so set a limit that suits the device, especially on older TVs. A report without files can also be saved as text, from `report.markdown`.
 
-## Java
+In Java:
 
 ```java
-import org.ufb.*;
-import java.io.IOException;
-import java.io.OutputStream;
-
-class Feedback {
-    static Report export(OutputStream destination) throws IOException {
-        Draft draft = new Draft("Can I reorder tasks?");
-        draft.setSubject("Task reordering");
-        Report report = draft.review();
-        report.writeTo(destination);
-        return report;
-    }
-
-    static Receipt send(Client client, Report reviewed) throws IOException {
-        Receipt receipt = client.submit(reviewed);
-        client.resume(reviewed);
-        return receipt;
-    }
-}
+Report report = new Report("Can I reorder tasks?", Collections.singletonMap("app", "Little List"));
+report.writeTo(destination);
 ```
 
-## Optional Send checks
+## Check for private details
 
-On explicit lookup only, call blocking `SendChecks.discover(origin)` on a worker thread with the chosen HTTPS origin (HTTP for loopback). The anonymous GET to `/.well-known/ufb.json` reveals a visit. It follows no redirects. Alternatively pass descriptor bytes to `SendChecks.parseDescriptor(bytes)`. Both require the exact `SendChecks.SCHEMA` and at most 32 KiB. They read only the rules. Verify delivery separately. On IOException keep the draft and use local checks. Discard discovered rules when the destination changes.
+`report.screen()` returns `findings`, the kinds of private details by path without the matched text, and `unchecked`, the files that only a person can check. It reads the message, fields, file names and text files up to 1 MiB. It misses things and removes nothing. In Java, call `ScreeningKt.screen(report)`.
+
+<h2 id="comments">Comments on files</h2>
 
 ```kotlin
-fun checkBeforeSend(draft: Draft, discovered: List<SendCheck>): List<SendFinding> {
-    val local = listOf(SendCheck("screen", "image", "Include a screenshot?", "screenshot"))
-    return draft.sendFindings(local, discovered)
-}
+val comments = listOf(FileComment(paths[0], "This label is cut off.", x = 0.25, y = 0.6))
+files[FileComment.PATH] = FileComment.encode(comments)
 ```
 
-Run this offline after edits and before sending. The optional literal matches a message substring ignoring ASCII case. Omit it for an unconditional check. A blank message is missing. Any attachment counts as `file`. The declared MIME prefix determines `image` or `video`. Each list accepts up to 16 rules and ignores malformed entries and later duplicate IDs. An oversized list is ignored in full. Local findings come first and survive matching destination IDs.
+A point is a fraction of the picture as it is displayed, from the top left. For a recording, pass `startMs` and optionally `endMs`.
 
-Show `finding.rule.message` as plain text with no links or markup. For `SendCheckSource.DESTINATION`, label it with the chosen origin. Offer **Cancel** to return to editing and **Continue** to proceed with normal validation, privacy review and consent. The SDK has no UI and never invokes checks automatically.
+## Send a report
 
-## Optional delivery
+Declare `android.permission.INTERNET` in your app.
 
-For built-in HTTP, declare `android.permission.INTERNET` in the host app and use `Client("https://feedback.example.org")` with your own trusted origin. Only loopback allows HTTP, subject to Android network policy. Loopback means the device itself. Redirects are disabled. Supply `Client(transport)` for a custom `Transport`, including authentication. The transport receives the reviewed data and must enforce the destination and protect the response.
+```kotlin
+val client = Client()
+val site = client.find("example.org")
+// Show the message, the files, site.name, site.send?.url and site.audience first.
+val delivery = site.send?.let { client.send(report, it) }
+```
 
-- Use `client.capabilities()` for optional discovery. Check draft equality, features and size limits before relying on them. A text-only POST needs no discovery or history.
-- After the user chooses to send, call `client.submit(report)`. Persist the validated receipt immediately if needed. It acknowledges the declaration alone.
-- For evidence, call `client.resume(report, minOf(caps.chunkBytes, 1048576))` with discovered limits or use the default 1 MiB chunk. Resume checks the remote declaration and offsets and verifies each acknowledgment. After interruption or HTTP 409, retry resume with the original report. Recover a lost receipt by repeating submit. Handle `HttpError.status` and other IOExceptions in the app.
-- Where supported, use `client.read(report.id)`, `client.history()` and `client.privacy(report.id)` for progress, recent reports and receiver screening. History can expose other people's reports in a shared inbox.
-- Call `client.append(report.id, note)` with a reviewed `Note("Another detail")`. Retain the same note, including its UUID, for retries.
+`find` reads the site's own description of where feedback goes. It contacts only that origin, and drops the page address you give it. It refuses a public site that points into the person's own network. A site without an address for reports has an `email` instead. An embedded form that always sends to your own service can skip `find` and use `Destination(url)`.
+
+If the report is larger than the site accepts and the site takes files later, the message goes first and the files follow. The optional last argument is called once the message itself is safe.
+
+Keep the report until `send` returns with nothing in `missing`. Sending the same one again is safe and finishes an interrupted delivery. An answer other than success throws `RefusedReport` with its `status`. On another `IOException` the report may have arrived, so keep it and retry.
+
+The default connection uses no cookies, passwords or cache, and follows no redirects. Pass `DirectConnection { sent, total -> … }` to show progress. To add your app's sign-in, implement `Connection` and refuse redirects in it too.
+
+## Follow a report
+
+A [tracker](tracker.html) answers with a `report` address. Keep it private, because it may work for anyone who has it.
+
+- `client.read(address)` returns the `status`, whether the team `needsReply`, and the `messages`.
+- `client.reply(address, Report("Yes, it works now."))` answers the team.
+- `client.reports(site.reports)` lists the person's own reports, one page at a time.
+- `client.remove(address)` removes a report. Ask first.
 
 ## Build and reference
 
@@ -96,11 +93,4 @@ gradle -p android assembleRelease testDebugUnitTest lintDebug dokkaGenerate
 
 The local AAR is `android/build/outputs/aar/ufb-release.aar`. A host consuming the bare AAR must also include Kotlin stdlib 2.0.21, Gson 2.11.0 and OkHttp 4.12.0 with its transitive dependencies. The generated KDoc reference starts at `android/build/dokka/html/index.html`. No package is published.
 
-For the optional Go interoperability test, run these commands from the repository root. The test creates a temporary inbox and launches its own receiver on an ephemeral loopback port.
-
-```sh
-go build -o android/build/ufb ./cmd/ufb
-gradle -p android testDebugUnitTest -PufbCli=build/ufb
-```
-
-The JVM tests cover Kotlin and Java callers. Device behavior, background scheduling and Android TV interaction require separate host testing.
+To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address before running the tests. They run on the JVM and cover Kotlin and Java callers. Device behavior, background scheduling and Android TV need separate testing.
