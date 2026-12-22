@@ -129,10 +129,22 @@ Release uses `com.fulbloom.ufb`, `com.fulbloom.ufb.safari` and `com.fulbloom.ufb
 
 On a trusted Mac, set `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` in the shell environment or in a private `~/.config/ufb/testflight.env` shell file. Point the last variable at the team API key file. Keep both files outside the checkout. Use a key authorized for cloud signing and uploads.
 
-1. Start from a clean checkout of the latest main commit. Run `ci/ios/testflight export` to check automatic signing and the exported IPA without uploading.
+1. Start from a clean checkout of a main commit. Run `ci/ios/testflight export` to check automatic signing and the exported IPA without uploading.
 2. Run `gh workflow run ci.yml --ref main` and verify every job passes on the exact candidate.
 3. Run `ci/ios/testflight upload`. It rebuilds with a UTC build number, checks the signed app and extension, then uploads to Apple. Start separate builds in different minutes.
 4. Check processing and any compliance prompts in App Store Connect. Confirm the build reaches the intended internal testers. Test on a physical device with an HTTPS test receiver. Loopback on a phone points to that phone.
+
+### Automatic TestFlight builds
+
+A login job on the release Mac uploads main when the iPhone app changes. It needs the [Mac updater](#automatic-updates) and the TestFlight settings above, and ships only commits that the updater's trust gate accepted. From a checkout of main, give it the last commit that is already on TestFlight:
+
+```sh
+python3 ci/ios/ship.py --install COMMIT
+```
+
+Every ten minutes it looks for a change to the app. Once main has been quiet for 20 minutes it starts the full CI run on that commit, and uploads if every job passes. It leaves at least two hours between uploads, because testers hear about each build. If CI fails, or the upload fails three times, it shows a notification and waits for the next commit. Look in `testflight.log` under `~/Library/Application Support/UFB/Dogfood`.
+
+To pause it, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.testflight`. Move its file out of `~/Library/LaunchAgents` to keep it off after login. Changes to `ship.py` take effect after installing again.
 
 ### Remaining design checks
 
