@@ -1,9 +1,11 @@
 package org.ufb
 
-import com.sun.net.httpserver.HttpServer
+import java.io.IOException
 import java.net.InetAddress
-import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.util.Collections
 import java.util.UUID
+import kotlin.concurrent.thread
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -76,27 +78,30 @@ class ClientTest {
     }
 
     @Test fun redirectsAreRefused() {
-        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        val paths = mutableListOf<String>()
-        server.createContext("/") {
-            paths.add(it.requestURI.path)
-            it.requestBody.readBytes()
-            it.responseHeaders.add("Location", "/elsewhere")
-            it.sendResponseHeaders(307, -1)
-            it.close()
-        }
-        server.start()
-        try {
+        ServerSocket(0, 5, InetAddress.getLoopbackAddress()).use { server ->
+            val lines = Collections.synchronizedList(mutableListOf<String>())
+            thread(isDaemon = true) {
+                while (true) {
+                    val socket = try { server.accept() } catch (_: IOException) { break }
+                    socket.use {
+                        val input = it.getInputStream().bufferedReader()
+                        lines.add(input.readLine())
+                        val length = generateSequence { input.readLine().ifEmpty { null } }.toList()
+                            .first { line -> line.startsWith("Content-Length:") }.substringAfter(": ").toInt()
+                        repeat(length) { input.read() }
+                        it.getOutputStream().write(
+                            "HTTP/1.1 307 Moved\r\nLocation: /elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encodeToByteArray())
+                    }
+                }
+            }
             val sent = mutableListOf<Int>()
             val client = Client(DirectConnection { bytes, _ -> sent.add(bytes) })
             val refused = assertThrows(RefusedReport::class.java) {
-                client.send(Report("Hi"), Destination("http://127.0.0.1:${server.address.port}/feedback"))
+                client.send(Report("Hi"), Destination("http://127.0.0.1:${server.localPort}/feedback"))
             }
             assertEquals(307, refused.status)
-            assertEquals(listOf("/feedback"), paths)
+            assertEquals(listOf("POST /feedback HTTP/1.1"), lines)
             assertEquals(1, sent.size)
-        } finally {
-            server.stop(0)
         }
     }
 
