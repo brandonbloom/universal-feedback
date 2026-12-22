@@ -1,9 +1,7 @@
 """Offline popup tests. Pass --installed for a real Chromium toolbar capture."""
 
-import base64
 import json
 import os
-import re
 import shutil
 import struct
 import sys
@@ -11,10 +9,11 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ufb.archive import unpack
+from ufb.model import DESTINATION_SCHEMA
 
 root = Path("extension-build").resolve()
 manifest = json.loads((root / "manifest.json").read_text())
@@ -72,11 +71,16 @@ def installed(p, tmp, executable):
     expression = """(async () => {
       if (document.readyState !== 'complete')
         await new Promise(resolve => window.addEventListener('load', resolve));
-      for (let i = 0; i < 80 && document.querySelector('#capture').disabled; ++i)
+      const root = () => [...document.querySelectorAll('div')].find(el => el.shadowRoot)?.shadowRoot;
+      let image;
+      for (let i = 0; i < 80 && !(image = root()?.querySelector('.suggestion img')); ++i)
         await new Promise(resolve => setTimeout(resolve, 25));
-      if (!document.querySelector('#review.suggestion')) throw Error("Missing suggestion");
-      document.querySelector('#include-image').click();
-      const canvas = document.querySelector('canvas');
+      if (!image) throw Error("Missing suggestion");
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      canvas.getContext('2d').drawImage(image, 0, 0);
       return Array.from(canvas.getContext('2d').getImageData(100,100,1,1).data);
     })()"""
     browser.send("Target.sendMessageToTarget", {
@@ -96,701 +100,513 @@ def installed(p, tmp, executable):
     print("Installed toolbar action and activeTab capture OK")
 
 
-def download(page, tmp):
-    with page.expect_download() as event:
-        page.locator("#save").click()
-    path = Path(tmp) / "tab.ufb"
-    if page.locator("#report-subject").input_value() == "Example":
-        assert event.value.suggested_filename == "example.ufb"
-    elif not page.locator("#report-subject").input_value():
-        assert event.value.suggested_filename == "feedback.ufb"
-    event.value.save_as(path)
-    assert b"popup.test" not in path.read_bytes()
-    return unpack(path)
+FAKE_BROWSER = """
+  Object.defineProperty(window, "browser", {value: window.chrome ??= {}});
+  Object.assign(chrome, {scripting: {
+    executeScript: async ({target, func, args}) => {
+      if (target.tabId !== 1 || target.frameIds.join() !== "0") throw Error();
+      if (args) return [{result: await window.runInPage(func, args)}];
+      return [{result: window.selected}];
+    },
+  }, tabs: {
+    query: async () => [{id: 1, url: window.activePage}],
+    create: async options => { window.opened = options.url; },
+    sendMessage: async (id, message, {frameId}) => {
+      if (id !== 1 || frameId !== 0 || !window.pageAsks) throw Error();
+      if (message.type === "ufb:pending") return "request";
+      window.shared = message;
+      return true;
+    },
+    captureVisibleTab: async () => {
+      window.captures = (window.captures ?? 0) + 1;
+      if (window.denied) throw Error("Denied");
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 600;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, 1200, 600);
+      context.fillStyle = "red";
+      context.fillRect(400, 200, 400, 200);
+      return canvas.toDataURL();
+    },
+  }});
+  window.activePage ??= "https://site.test/private?q=secret";
+  window.selected ??= "<i>Selected words</i>";
+  window.close = () => { window.dismissed = true; };
+"""
+FORM = [{"label": "Where it happened", "fields": [
+    {"name": "platform", "label": "Platform", "options": ["web", "ios"]},
+    {"name": "browser", "label": "Browser", "when": {"platform": ["web"]}},
+    {"name": "steps", "label": "Steps", "multiline": True},
+]}]
+CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key, Content-Type"}
+LOCAL = "http://127.0.0.1:57704"
+DOCS = "https://www.brandonbloom.name/universal-feedback/"
 
 
-with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
-    executable = os.getenv("CHROMIUM") or shutil.which("chromium")
-    browser = p.chromium.launch(executable_path=executable)
-    page = browser.new_page()
-    page.set_default_timeout(10000)
-    page.route("**/*", asset)
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    page.add_init_script("""
-    window.chrome ??= {};
-    window.chrome.scripting ??= {};
-    Object.defineProperty(window, "browser", {value: window.chrome});
-    window.calls = 0;
-    window.denied = true;
-    window.opened = [];
-    window.activePage = "https://site.test/private?q=secret";
-    window.chrome.tabs = {
-      query: async () => [{id: 1, url: activePage}],
-      create: async options => opened.push(options),
-      captureVisibleTab: async () => {
-      calls++;
-      if (denied) throw Error("Denied");
-      const c = document.createElement("canvas");
-      c.width = 1200;
-      c.height = 600;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = "white";
-      ctx.fillRect(0,0,1200,600);
-      ctx.fillStyle = "red";
-      ctx.fillRect(400,200,400,200);
-      return c.toDataURL();
-    }};
-    """)
-    from ufb.model import DESTINATION_SCHEMA, MANIFEST_SCHEMA, VERSION
-    lookups, submitted = [], []
-    delivery = [{"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text"]}]
-    cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key, Content-Type"}
-    def accept(route):
-        req = route.request
-        assert "referer" not in req.headers and "cookie" not in req.headers
-        if req.method == "OPTIONS":
-            route.fulfill(status=204, headers=cors)
-        elif req.method == "GET":
-            assert req.url == "https://site.test/ufb"
-            route.fulfill(json={"ufb": VERSION, "features": ["offset-upload"], "maxBytes": 10000}, headers=cors)
-        elif req.url.endswith("/submissions"):
-            report = req.post_data_json
-            assert report["$schema"] == MANIFEST_SCHEMA and "ufb" not in report
-            submitted.append(report["message"])
-            route.fulfill(json={"id": report["id"]}, headers=cors)
-        else:
-            assert req.url == "https://site.test/feedback"
-            assert b"Standalone note" in req.post_data_buffer or b"drop payload" in req.post_data_buffer or (
-                b'selection.txt' in req.post_data_buffer and b"<i>Selected words</i>" in req.post_data_buffer)
-            assert b"secret" not in req.post_data_buffer
-            submitted.append(req.headers["idempotency-key"])
-            if b"selection.txt" in req.post_data_buffer:
-                route.fulfill(json={"id": "example-42", "url": "https://invalid.test"}, headers=cors)
-            else:
-                route.fulfill(status=204, headers=cors)
+def form_route(url="/feedback", accepts=("text", "files"), **extra):
+    return {"url": url, "auth": "none", "method": "form", "accepts": list(accepts), **extra}
 
-    def lookup(route):
-        lookups.append(route.request.url)
-        route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
-            "$schema": DESTINATION_SCHEMA,
-            "delivery": delivery,
-            "organization": "Example Library",
-            "name": "<b>Reader</b>",
-            "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image",
-                            "message": "<b>Add the layout</b>"}],
-        })
-    page.route("https://site.test/**", accept)
-    endpoint = "https://site.test/.well-known/ufb.json"
-    page.route(endpoint, lambda route: route.fulfill(headers=cors, json={
-        "$schema": DESTINATION_SCHEMA, "email": "feedback@example.org",
-    }))
-    page.goto(origin + "/" + manifest["action"]["default_popup"])
-    page.get_by_text("feedback@example.org", exact=True).wait_for()
-    page.get_by_label("Message").fill("Email example")
-    with page.expect_download() as event:
-        page.get_by_role("button", name="Save email draft").click()
+
+class Popup:
+    """One popup over a synthetic site. Sites map an origin to its description."""
+
+    def __init__(self, browser, sites, setup="", context=None, size=(540, 580)):
+        self.sites, self.lookups, self.posts, self.answers = sites, [], [], []
+        self.context = context or browser.new_context(viewport={"width": size[0], "height": size[1]})
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(8000)
+        self.errors = []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.route("**/*", self.serve)
+        self.page.add_init_script(setup + FAKE_BROWSER)
+        self.open()
+
+    def open(self):
+        self.page.goto(origin + "/" + manifest["action"]["default_popup"])
+        self.message = self.page.get_by_label("Message", exact=True)
+        expect(self.message).to_be_visible()
+        expect(self.page.locator("#where")).not_to_contain_text("Checking")
+
+    def serve(self, route):
+        request = route.request
+        url = urlparse(request.url)
+        site = self.sites.get(f"{url.scheme}://{url.netloc}")
+        if url.hostname == "popup.test":
+            return asset(route)
+        if request.url.endswith("/.well-known/ufb.json"):
+            assert request.method == "GET" and "cookie" not in request.headers and "referer" not in request.headers
+            self.lookups.append(request.url)
+            if site is None:
+                return route.fulfill(status=404, headers=CORS)
+            return route.fulfill(json={"$schema": DESTINATION_SCHEMA, **site}, headers=CORS)
+        if site is None:
+            return route.abort()
+        if request.method == "OPTIONS":
+            return route.fulfill(status=204, headers=CORS)
+        assert "referer" not in request.headers and "cookie" not in request.headers
+        assert b"q=secret" not in request.post_data_buffer
+        self.posts.append((request.url, request.headers["idempotency-key"], request.post_data_buffer))
+        route.fulfill(headers=CORS, **(self.answers.pop(0) if self.answers else {"status": 204}))
+
+    def button(self, name):
+        return self.page.get_by_role("button", name=name, exact=True)
+
+    def save(self):
+        """Save a bundle and read it back."""
+        with self.page.expect_download() as event:
+            if self.page.locator("#export").is_hidden():
+                self.page.locator("#more").click()
+            self.page.locator("#export").click()
+        note, parts = unpack(event.value.path())
+        self.filename = event.value.suggested_filename
+        return note, {item.name: parts[item.id] for item in note.artifacts}
+
+    def find(self, address):
+        self.page.locator("#change-destination").click()
+        self.page.get_by_label("Another site").fill(address)
+        self.button("Find").click()
+
+    def done(self):
+        assert not self.errors, self.errors
+        self.context.close()
+
+
+def drag(page, locator, start, end):
+    box = locator.bounding_box()
+    page.mouse.move(box["x"] + box["width"] * start[0], box["y"] + box["height"] * start[1])
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * end[0], box["y"] + box["height"] * end[1])
+    page.mouse.up()
+
+
+RED = """async image => {
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let red = 0;
+  for (let i = 0; i < pixels.length; i += 4) red += pixels[i] !== pixels[i + 1];
+  return [canvas.width, canvas.height, red];
+}"""
+
+
+def writing(browser):
+    site = {"organization": "Example Library", "name": "<b>Reader</b>", "audience": "private",
+            "privacy": "/privacy", "form": FORM, "delivery": [form_route()],
+            "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image", "message": "<b>Add it</b>"}]}
+    popup = Popup(browser, {"https://site.test": site})
+    page = popup.page
+    expect(popup.message).to_be_focused()
+    assert popup.lookups == ["https://site.test/.well-known/ufb.json"]
+    where = page.locator("#where")
+    expect(where).to_contain_text("Example Library · <b>Reader</b>")
+    expect(where).to_contain_text("Private")
+    expect(where).to_contain_text("https://site.test/feedback")
+    assert where.locator("b").count() == 0
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # Suggestions stay out until included, and Send doesn't ask about them.
+    expect(page.locator(".suggestion")).to_have_count(2)
+    expect(page.locator(".suggestion .quote")).to_have_text("<i>Selected words</i>")
+    assert page.locator(".suggestion i").count() == 0
+    popup.message.fill("The page went blank")
+    page.locator("#send").click()
+    expect(page.get_by_role("heading", name="Feedback #1 sent")).to_be_visible()
+    (url, _, body), = popup.posts
+    assert url == "https://site.test/feedback" and b"The page went blank" in body
+    assert b"screenshot.png" not in body and b"selection.txt" not in body
+    assert b"details.json" in body and b'"platform": "web"' in body
+    page.keyboard.press("Escape")
+    page.wait_for_function("window.dismissed")
+
+    # Pictures sit between paragraphs. Private parts can be covered.
+    popup.open()
+    popup.message.fill("Before")
+    popup.button("Include Screenshot of this tab").click()
+    page.get_by_label("Message after screenshot.png").fill("After")
+    picture = page.locator(".placed img")
+    assert picture.evaluate(RED) == [1200, 600, 80000]
+    page.locator(".attachment .handle").click()
+    popup.button("Cover details").click()
+    editor = page.get_by_role("dialog", name="Cover details in screenshot.png")
+    drag(page, editor.locator(".stage"), (.2, .2), (.8, .8))
+    popup.button("Done").click()
+    expect(page.locator(".attachment .handle")).to_be_focused()
+    assert picture.evaluate(RED) == [1200, 600, 0]
+    # Taking it out and back never brings the uncovered picture back.
+    page.locator(".attachment .handle").click()
+    popup.button("Remove screenshot.png").click()
+    page.locator("#add-tool").click()
+    page.locator("#capture").click()
+    assert picture.evaluate(RED) == [1200, 600, 0]
+    assert page.evaluate("captures") == 1
+    # The same with a keyboard.
+    page.locator(".attachment .handle").click()
+    popup.button("Cover details").click()
+    popup.button("Add a box").click()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Delete")
+    expect(popup.button("Done")).to_be_disabled()
+    page.keyboard.press("Escape")
+
+    page.get_by_label("Steps").fill("Opened a book")
+    note, files = popup.save()
+    assert note.message.startswith("Before") and "![screenshot.png](artifacts/" in note.message
+    assert popup.filename == "feedback.ufb"
+    assert json.loads(files["details.json"])["steps"] == "Opened a book"
+    assert set(files) == {"screenshot.png", "details.json"}
+    popup.button("Leave out Selected text").click()
+    popup.message.fill("The layout")
+    page.locator(".attachment .handle").click()
+    popup.button("Remove screenshot.png").click()
+    page.locator("#send").click()
+    checks = page.get_by_role("dialog", name="Send checks")
+    expect(checks).to_contain_text("Destination · <b>Add it</b>")
+    checks.get_by_text("Cancel", exact=True).click()
+
+    # Mentioning a screenshot offers the one at hand.
+    popup.open()
+    popup.message.fill("See the screenshot")
+    page.locator("#send").click()
+    expect(checks).to_contain_text("mentions a screenshot")
+    popup.button("Include Screenshot of this tab").last.click()
+    checks.get_by_role("button", name="Send", exact=True).click()
+    expect(page.get_by_role("heading", name="sent")).to_be_visible()
+    assert b"screenshot.png" in popup.posts[-1][2]
+    popup.done()
+
+
+def delivery(browser):
+    sites = {"https://site.test": {"form": FORM, "delivery": [form_route(maxBodyBytes=3000)]},
+             "https://other.test": {"name": "Other", "audience": "public", "delivery": [form_route("/in")],
+                                    "form": [{"fields": [{"name": "version", "label": "Version"}]}]},
+             "https://text.test": {"delivery": [form_route(accepts=["text"])], "form": FORM},
+             "https://signin.test": {"delivery": [{**form_route(), "auth": "oauth2", "resourceMetadata": "/m"}]}}
+    popup = Popup(browser, sites)
+    page = popup.page
+    send, status = page.locator("#send"), page.locator("dialog.composer > output")
+    expect(page.locator("#where")).to_contain_text("hasn’t said who can read reports")
+
+    # A retry keeps the report's ID. Editing starts a new one.
+    popup.message.fill("First")
+    popup.answers += [{"status": 503}, {"status": 503}]
+    send.click()
+    expect(status).to_contain_text("503")
+    with page.expect_response("https://site.test/feedback"):
+        popup.button("Retry delivery").click()
+    expect(popup.button("Edit")).to_be_visible()
+    expect(popup.button("Retry delivery")).to_be_enabled()
+    expect(status).to_contain_text("503")
+    assert len(popup.posts) == 2 and popup.posts[0][1] == popup.posts[1][1]
+    expect(page.locator("#change-destination")).to_be_disabled()
+    popup.button("Edit").click()
+    popup.message.fill("x" * 4000)
+    send.click()
+    expect(status).to_contain_text("too large")
+    assert len(popup.posts) == 2
+    popup.button("Edit").click()
+
+    # The reporter can send elsewhere. Their answers come along.
+    popup.message.fill("Second")
+    page.get_by_label("Steps").fill("Opened a book")
+    panel = page.get_by_role("dialog", name="Choose a destination")
+    for address, problem in (("signin.test", "sign in"), ("missing.test", "description"),
+                             ("127.0.0.1:57704", "public website"), ("printer.local", "public website")):
+        popup.find(address)
+        expect(panel.locator("[role=status]")).to_contain_text(problem)
+        popup.button("Close").click()
+        expect(page.locator("#where")).to_contain_text("https://site.test/feedback")
+    assert not any("127.0.0.1" in url or "printer" in url for url in popup.lookups)
+    popup.find("other.test")
+    expect(panel).to_have_count(0)
+    expect(page.locator("#where")).to_contain_text("Other · Public")
+    expect(page.get_by_label("Version")).to_be_visible()
+    expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
+    expect(page.locator("#notice")).to_contain_text("Anyone can read")
+    popup.answers.append({"json": {"id": "example-42", "url": "https://invalid.test"}})
+    send.click()
+    page.get_by_role("dialog", name="Send checks").get_by_text("Send anyway").click()
+    page.locator("#details").click()
+    expect(page.locator("#reference")).to_contain_text("example-42")
+    assert popup.posts[-1][0] == "https://other.test/in" and popup.posts[-1][1] != popup.posts[0][1]
+    assert b"Opened a book" in popup.posts[-1][2]
+
+    # A site that takes only text can't have files or answers.
+    popup.open()
+    popup.find("text.test")
+    expect(page.locator("#form")).to_be_hidden()
+    popup.message.fill("Words")
+    expect(send).to_be_enabled()
+    popup.button("Include Selected text").click()
+    expect(page.locator("#where")).to_contain_text("can’t take everything")
+    expect(send).to_be_hidden()
+    assert popup.save()[1] == {"selection.txt": b"<i>Selected words</i>"}
+    popup.button("Remove selection.txt").click()
+    expect(send).to_be_enabled()
+    page.locator("#change-destination").click()
+    popup.button("Save a file instead").click()
+    expect(page.locator("#where")).to_contain_text("Not sending")
+    expect(send).to_be_hidden()
+    expect(page.locator("#export")).to_be_visible()
+
+    # A page that changed under the popup never gets the report.
+    popup.open()
+    popup.message.fill("Late")
+    page.evaluate("activePage = 'https://site.test/elsewhere'")
+    count = len(popup.posts)
+    send.click()
+    expect(status).to_contain_text("The page changed")
+    assert len(popup.posts) == count
+    popup.done()
+
+    mail = Popup(browser, {"https://site.test": {"email": "feedback@example.org"}})
+    expect(mail.page.locator("#where")).to_contain_text("feedback@example.org")
+    mail.message.fill("Email example")
+    with mail.page.expect_download() as event:
+        mail.button("Save email draft").click()
     assert event.value.suggested_filename == "feedback.eml"
     assert b"To: feedback@example.org\r\n" in event.value.path().read_bytes()
-    assert not submitted and page.get_by_label("Message").input_value() == "Email example"
-    page.unroute(endpoint)
-    page.route(endpoint, lookup)
-    page.goto(origin + "/" + manifest["action"]["default_popup"])
-    message = page.get_by_label("Message")
-    capture = page.locator("#capture")
-    save = page.locator("#save")
-    page.locator("#capture:enabled").wait_for()
-    assert save.is_disabled() and page.evaluate("calls") == 1
-    assert message.evaluate("el => el === document.activeElement")
-    page.keyboard.press("Tab")
-    assert page.locator("#attach").evaluate("el => el.matches(':focus-visible')")
-    page.keyboard.press("Tab")
-    assert capture.evaluate("el => el.matches(':focus-visible')")
-    assert capture.get_attribute("aria-expanded") == "false"
-    subject = page.get_by_label("Subject (optional)")
-    subject.fill("Example")
-    assert save.is_disabled()
-    message.fill("Standalone note")
-    page.locator("#origin").wait_for()
-    assert page.locator("#origin").inner_text() == "https://site.test"
-    assert page.locator("#names bdi").all_text_contents() == ["Example Library", "<b>Reader</b>"]
-    assert page.locator("#names b").count() == 0
-    assert page.locator("#endpoint").is_hidden()
-    page.locator("#address summary").click()
-    assert page.locator("#endpoint").inner_text() == "https://site.test/feedback"
-    page.locator("#address summary").click()
-    assert message.bounding_box()["height"] >= 120
-    assert page.locator("body").bounding_box()["width"] == 520
-    page.set_viewport_size({"width": 320, "height": 580})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.set_viewport_size({"width": 1280, "height": 720})
-    checks = page.get_by_role("dialog", name="Send checks")
-    message.fill("The layout changed")
-    save.click()
-    assert "Destination · <b>Add the layout</b>" in checks.inner_text() and checks.locator("b").count() == 0
-    checks.get_by_text("Cancel").click()
-    assert message.input_value() == "The layout changed"
-    save.click()
-    with page.expect_download() as event:
-        checks.get_by_text("Continue").click()
-    note, parts = unpack(event.value.path())
-    assert note.message == "The layout changed" and not parts
-    message.fill("Standalone note")
-    assert lookups == ["https://site.test/.well-known/ufb.json"]
-    capture.click()
-    page.get_by_text("Capture failed.", exact=False).wait_for()
-    note, parts = download(page, tmp)
-    assert note.message == "Standalone note" and not parts
-    assert note.subject == "Example" and note.subjectSource is None
-    send = page.locator("#send")
-    assert submitted == []
-    send.click()
-    page.locator("output button[aria-expanded]").wait_for()
-    assert submitted == [str(note.id)]
-    assert page.locator("output button[aria-expanded]").inner_text() == "#1"
-    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
-    page.locator("output button[aria-expanded]").click()
-    assert "Reference" in page.locator("output").inner_text()
-    assert page.locator("output code").inner_text() == str(note.id)[:8]
-    assert "from your draft" in page.locator("output").inner_text()
-    page.get_by_role("button", name="Show full reference").click()
-    assert page.locator("output code").inner_text() == str(note.id)
-    page.get_by_role("button", name="Show short reference").click()
-    assert page.locator("output code").inner_text() == str(note.id)[:8]
-    delivery[0]["maxBodyBytes"] = 20
-    message.fill("Short")
-    page.locator("#discover").click()
-    page.locator("#discover:enabled").wait_for()
-    send.click()
-    page.get_by_text("cannot accept the full report", exact=False).wait_for()
-    assert submitted == [str(note.id)]
-    delivery[0] = {"url": "/ufb", "auth": "none", "method": "resumable", "accepts": ["text"]}
-    page.locator("#discover").click()
-    page.get_by_text("original destination is unavailable", exact=False).wait_for()
-    assert send.is_disabled()
-    message.fill("Contact reporter@example.test")
-    assert page.locator("#endpoint").text_content() == "https://site.test/ufb"
-    send.click()
-    warnings = checks.inner_text()
-    assert warnings.count("destination changed") == 1
-    assert warnings.count("potentially sensitive text") == 1
-    assert "reporter@example.test" not in warnings and "https://site.test/ufb" in warnings
-    checks.get_by_text("Cancel").click()
-    assert submitted == [str(note.id)]
-    message.fill("New draft")
-    send.click()
-    assert "destination changed" in checks.inner_text()
-    assert "potentially sensitive text" not in checks.inner_text()
-    checks.get_by_text("Continue").click()
-    page.locator("output button[aria-expanded]").wait_for()
-    assert submitted == [str(note.id), "New draft"]
-    assert page.locator("output button[aria-expanded]").inner_text() == "#2"
-    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
-    page.locator("output button[aria-expanded]").click()
-    assert "Reference" in page.locator("output").inner_text()
-    assert page.locator("output code").inner_text()
-    message.fill("Standalone note")
-    assert lookups == ["https://site.test/.well-known/ufb.json"] * 3
-    lookups.clear()
-    subject.fill("")
-    page.evaluate("denied = false")
+    expect(mail.page.locator("dialog.composer > output")).to_contain_text("Open it in your mail app")
+    expect(mail.message).to_have_value("Email example")
+    expect(mail.message).to_be_enabled()
+    assert not mail.posts
+    mail.done()
 
-    capture.click()
-    canvas = page.locator("canvas")
-    canvas.wait_for()
-    assert capture.get_attribute("aria-expanded") == "true"
-    assert capture.inner_text() == "Remove screenshot"
-    page.emulate_media(color_scheme="dark")
-    page.set_viewport_size({"width": 320, "height": 600})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert save.bounding_box()["y"] < 600
-    page.set_viewport_size({"width": 408, "height": 600})
-    canvas.evaluate("el => el.scrollIntoView({block:'center'})")
-    box = canvas.bounding_box()
-    mouse = page.mouse
-    mouse.move(box["x"] + box["width"] * .75, box["y"] + box["height"] * .75)
-    mouse.down()
-    mouse.move(box["x"] + box["width"] * .25, box["y"] + box["height"] * .25)
-    assert save.is_disabled()
-    mouse.up()
-    note, parts = download(page, tmp)
-    artifact, = note.artifacts
-    assert note.message == "Standalone note" and artifact.profile == "screenshot"
-    png = parts[artifact.id]
-    assert png.startswith(b"\x89PNG")
-    assert page.evaluate("""async data => {
-      const image = new Image();
-      image.src = "data:image/png;base64," + data;
-      await image.decode();
-      const c = document.createElement("canvas");
-      c.width = image.width;
-      c.height = image.height;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(image, 0, 0);
-      const pixels = ctx.getImageData(0,0,c.width,c.height).data;
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] !== pixels[i+1] || pixels[i+3] !== 255) return false;
-      }
-      return c.width === 1200 && c.height === 600 && pixels[0] === 255 &&
-        pixels[(300*1200+600)*4] === 0;
-    }""", base64.b64encode(png).decode())
-    message.fill("")
-    note, parts = download(page, tmp)
-    assert note.message is None and list(parts.values()) == [png]
-    capture.click()
-    assert save.is_disabled() and canvas.is_hidden()
-    message.fill("See attached screenshot")
-    save.click()
-    page.get_by_role("button", name="Cancel", exact=True).click()
-    assert message.input_value() == "See attached screenshot"
-    save.click()
-    with page.expect_download() as missing:
-        page.get_by_role("button", name="Continue").click()
-    note, parts = unpack(missing.value.path())
-    assert note.message == "See attached screenshot" and not parts
-    message.fill("See attached video")
-    page.locator("#pick-video").set_input_files(
-        dict(name="clip.webm", mimeType="video/webm", buffer=b"sample video")
-    )
-    note, parts = download(page, tmp)
-    assert note.artifacts[0].mediaType == "video/webm" and list(parts.values()) == [b"sample video"]
-    page.get_by_role("button", name="Remove video").click()
-    assert page.locator("video").is_hidden()
-    docs = "https://www.brandonbloom.name/universal-feedback/"
-    local = "http://127.0.0.1:57704"
-    destination = {"method": "resumable", "url": local + "/ufb", "auth": "none", "accepts": ["text", "files"]}
-    def dogfood(route):
-        lookups.append(route.request.url)
-        route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={
-            "$schema": DESTINATION_SCHEMA, "delivery": [destination],
-            "sendChecks": [{"id": "demo", "ifMissing": "video", "whenContains": "demo",
-                            "message": "Include a demonstration"}],
-        })
-    page.route("https://www.brandonbloom.name/**", dogfood)
-    page.route(local + "/**", lambda route: (lookups.append(route.request.url), route.abort()))
-    page.evaluate("url => activePage = url", docs + "index.html?q=secret#private")
-    message.fill("Check the local collector")
-    page.locator("#discover").click()
-    page.locator("#origin").wait_for()
-    assert page.locator("#origin").inner_text() == local
-    assert page.locator("#names").is_hidden()
-    assert page.locator("#endpoint").text_content() == local + "/ufb/form"
-    assert lookups == [docs + ".well-known/ufb.json"]
-    assert page.evaluate("opened") == []
-    message.fill("The layout changed in the demo")
-    send.click()
-    assert "Include a demonstration" in checks.inner_text()
-    assert "Add the layout" not in checks.inner_text()
-    checks.get_by_text("Cancel").click()
-    message.fill("Changed draft")
-    capture.click()
-    canvas.wait_for()
-    note, parts = download(page, tmp)
-    assert note.message == "Changed draft" and len(parts) == 1
-    assert len(lookups) == 1
-    # Simulate the isolated top frame with a pinned URL and intercepted fetch.
-    page.evaluate("""() => {
+
+def dogfood(browser):
+    sites = {"https://www.brandonbloom.name": {"delivery": [
+        {"method": "resumable", "url": LOCAL + "/ufb", "auth": "none", "accepts": ["text", "files"]}]}}
+    popup = Popup(browser, sites, f"window.activePage = {json.dumps(DOCS + 'index.html?q=secret#private')};" + """
       window.posts = [];
-      window.chrome.scripting.executeScript = async ({target, func, args}) => {
-        if (target.tabId !== 1 || target.frameIds.join() !== "0") throw Error();
-        const submit = Function("location", "fetch", "return (" + func.toString() + ")")(
-          new URL(activePage), async (url, options) => {
-            const req = new Request(url, options);
-            const form = await req.formData();
-            posts.push([url, req.method, req.credentials, req.redirect, req.referrerPolicy,
-              req.headers.get("Idempotency-Key"), form.get("message"), form.get("file").name]);
-            return {ok: posts.length > 1};
-          });
-        return [{result: await submit(...args)}];
-      };
-    }""")
-    send.click()
-    page.get_by_text("Draft kept", exact=False).wait_for()
-    assert len(page.evaluate("posts")) == 1, page.locator("output").inner_text()
-    assert message.input_value() == "Changed draft"
-    send.click()
-    page.locator("output button[aria-expanded]").wait_for()
-    assert send.is_disabled()
-    expected = [local + "/ufb/form", "POST", "omit", "error", "no-referrer",
-                str(note.id), "Changed draft", "screenshot.png"]
-    assert page.evaluate("posts") == [expected, expected]
-    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
-    page.locator("output button[aria-expanded]").click()
-    assert "Reference" in page.locator("output").inner_text()
-    assert page.locator("output code").inner_text() == str(note.id)[:8]
-    assert "from your draft" in page.locator("output").inner_text()
-    page.get_by_role("button", name="Show full reference").click()
-    assert page.locator("output code").inner_text() == str(note.id)
-    page.get_by_role("button", name="Show short reference").click()
-    assert page.locator("output code").inner_text() == str(note.id)[:8]
-    page.evaluate("activePage = 'http://localhost:8787/builder.html'")
-    message.fill("Local docs")
-    send.click()
-    page.get_by_text("The page changed", exact=False).first.wait_for()
-    assert len(page.evaluate("posts")) == 2 and send.is_disabled()
-    page.locator("#discover").click()
-    page.locator("#origin").wait_for()
-    assert page.locator("#origin").inner_text() == local
-    assert page.locator("#names").is_hidden()
-    assert page.locator("#endpoint").text_content() == local + "/ufb/form"
-    send.click()
-    page.locator("output button[aria-expanded]").wait_for()
-    assert len(page.evaluate("posts")) == 3 and len(lookups) == 1
-    page.evaluate("url => activePage = url", docs)
-    message.fill("Changed draft")
-    destination["url"] = "http://127.0.0.1:57705/ufb"
-    page.locator("#discover").click()
-    page.get_by_text("No supported destination", exact=False).wait_for()
-    assert send.is_disabled()
-    assert message.input_value() == "Changed draft" and save.is_enabled()
-    message.fill("The demo changed")
-    download(page, tmp)  # Failed rediscovery cleared the old suggestion.
-    page.evaluate("url => activePage = url", docs.rstrip("/") + "-other/index.html")
-    page.locator("#discover").click()
-    page.locator("#discover:enabled").wait_for()
-    assert lookups[-1] == "https://www.brandonbloom.name/.well-known/ufb.json"
-    assert send.is_disabled()
-    assert page.evaluate("localStorage.length") == 0
-    page.locator("#more").click()
-    page.locator("#remember").check()
-    page.keyboard.press("Escape")
-    subject.fill("Search failed")
-    message.fill("Pressing enter does nothing.")
-    download(page, tmp)
-    message.fill("Unfinished draft")
-    page.locator("#open").click()
-    assert page.locator("#exports summary").count() == 1
-    page.locator("#exports summary").focus()
-    page.keyboard.press("Enter")
-    assert page.locator("#exports article").inner_text() == "Pressing enter does nothing."
-    assert "screenshot.png" in page.locator("#exports").inner_text()
-    assert page.evaluate("opened") == []
-    back_to_draft = page.get_by_role("button", name="Back to draft")
-    back_to_draft.click()
-    assert message.evaluate("el => el === document.activeElement")
-    assert subject.input_value() == "Search failed"
-    assert message.input_value() == "Unfinished draft" and canvas.is_visible()
-    page.reload()
-    assert page.locator("#remember").is_checked()
-    page.locator("#open").click()
-    back_to_draft.click()
-    assert message.evaluate("el => el === document.activeElement")
-    assert message.input_value() == "" and subject.input_value() == ""
-    page.locator("#open").click()
-    assert "Search failed" in page.locator("#exports summary").inner_text()
-    assert "data:image" not in page.evaluate("JSON.stringify(localStorage)")
-    page.locator("#clear").click()
-    assert "No exports" in page.locator("#exports").inner_text()
-    page.locator("#studio").click()
-    assert page.evaluate("opened.at(-1).url") == local + "/app/#recent"
-    page.add_init_script("window.denied = false")
-    page.reload()
-    include_image = page.locator("#include-image")
-    include_image.wait_for()
-    assert save.is_enabled() and canvas.is_visible()
-    assert include_image.get_attribute("aria-pressed") == "true"
-    assert "Selected by default" in page.locator("#instructions").inner_text()
-    message.fill("Sample")
-    save.click()
-    assert "Screenshot" in checks.inner_text()
-    checks.get_by_text("Cancel").click()
-    assert message.input_value() == "Sample"
-    save.click()
-    with page.expect_download() as event:
-        checks.get_by_text("Save with screenshot").click()
-    note, parts = unpack(event.value.path())
-    assert len(parts) == 1 and page.evaluate("calls") == 1
-    page.locator("#exclude-image").click()
-    assert not download(page, tmp)[1]
-    include_image.click()
-    note, parts = download(page, tmp)
-    assert len(parts) == 1 and page.evaluate("calls") == 1
-    page.reload()
-    include_image.wait_for()
-    capture.click()
-    assert canvas.is_hidden() and canvas.evaluate("el => el.width") == 0
-
-    page.add_init_script("""
-      window.selectionCalls = 0;
-      chrome.scripting = {executeScript: async ({target, func}) => {
-        if (target.tabId !== 1 || target.frameIds.join() !== '0') throw Error();
-        selectionCalls++;
-        const sample = document.createElement("div");
-        sample.textContent = "<i>Selected words</i>";
-        document.body.append(sample);
-        const active = document.activeElement;
-        sample.tabIndex = -1;
-        sample.focus();
-        const selection = getSelection();
-        selection.selectAllChildren(sample);
-        const result = func();
-        selection.removeAllRanges();
-        sample.remove();
-        active.focus();
-        return [{result}];
-      }};
+      window.runInPage = (func, args) => Function("location", "fetch", "return (" + func + ")")(
+        new URL(activePage), async (url, options) => {
+          const request = new Request(url, options), form = await request.formData();
+          posts.push([url, request.method, request.credentials, request.redirect, request.referrerPolicy,
+            request.headers.get("Idempotency-Key"), form.get("message")]);
+          return {ok: posts.length > 1};
+        })(...args);
     """)
-    delivery[0] = {"url": "/feedback", "auth": "none", "method": "form", "accepts": ["text", "files"]}
-    page.reload()
-    page.locator("#snippet").wait_for()
-    assert page.locator("#snippet").inner_text() == "<i>Selected words</i>"
-    assert page.locator("#snippet i").count() == 0
-    assert page.evaluate("selectionCalls") == 1 and save.is_enabled()
-    send.click()
-    assert checks.get_by_text("Send with screenshot").is_visible()
-    assert "Screenshot selected by default" in checks.inner_text()
-    page.keyboard.press("Escape")
-    assert len(submitted) == 2
-    message.fill("Sample")
-    save.click()
-    assert "Selected text" in checks.inner_text() and "Screenshot" in checks.inner_text()
-    checks.get_by_text("Add all", exact=True).click()
-    page.locator("#include-text[aria-pressed=true]").wait_for()
-    page.locator("#exclude-all").click()
-    assert not download(page, tmp)[1]
-    page.locator("#include-all").click()
-    page.locator("#exclude-image").click()
-    message.fill("")
-    note, parts = download(page, tmp)
-    part, = note.artifacts
-    assert part.name == "selection.txt" and part.mediaType == "text/plain"
-    assert parts[part.id] == b"<i>Selected words</i>"
-    assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
-    send.click()
-    assert "https://site.test" in checks.inner_text() and "selected text" in checks.inner_text()
-    checks.get_by_text("Cancel").click()
-    assert len(submitted) == 2
-    send.click()
-    checks.get_by_text("Continue").click()
-    page.locator("output button[aria-expanded]").wait_for()
-    assert submitted[-1] == str(note.id)
-    assert re.fullmatch(r"Feedback #\d+ sent", page.locator("output").inner_text().strip())
-    page.locator("output button[aria-expanded]").click()
-    assert "Reference" in page.locator("output").inner_text()
-    assert page.locator("output code").inner_text() == "example-42"
-    assert "from your draft" not in page.locator("output").inner_text()
-    assert page.locator("output button").count() == 1
-    assert "invalid.test" not in page.locator("output").inner_text()
-    assert "example-42" not in page.evaluate("JSON.stringify(localStorage)")
-    page.locator("#open").click()
-    sent_row = page.locator("#exports details").first
-    assert "Sent to https://site.test" in sent_row.locator("summary").inner_text()
-    sent_row.locator("summary").click()
-    assert "selection.txt" in sent_row.inner_text()
-    assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
-    page.locator("#back").click()
-    include_image.click()
-    canvas.evaluate("el => el.scrollIntoView({block:'center'})")
-    box = canvas.bounding_box()
-    mouse.move(box["x"] + 10, box["y"] + 10)
-    mouse.down()
-    mouse.move(box["x"] + 100, box["y"] + 60)
-    mouse.up()
-    masked = canvas.evaluate("el => el.toDataURL()")
-    page.locator("#exclude-all").click()
-    assert save.is_disabled()
-    page.locator("#include-all").click()
-    assert canvas.evaluate("el => el.toDataURL()") == masked
-    assert len(download(page, tmp)[1]) == 2
-    page.locator("#exclude-text").click()
-    note, parts = download(page, tmp)
-    assert len(parts) == 1 and note.artifacts[0].profile == "screenshot"
-    assert page.evaluate("selectionCalls") == 1 and page.evaluate("calls") == 1
+    page = popup.page
+    assert popup.lookups == [DOCS + ".well-known/ufb.json"]
+    expect(page.locator("#where")).to_contain_text("Local collector · Private")
+    popup.message.fill("Local docs")
+    page.locator("#send").click()
+    expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t reach the collector")
+    popup.button("Retry delivery").click()
+    expect(page.get_by_role("heading", name="sent")).to_be_visible()
+    first, second = page.evaluate("posts")
+    assert first == second and first[:5] == [LOCAL + "/ufb/form", "POST", "omit", "error", "no-referrer"]
+    assert first[6] == "Local docs" and not popup.posts
+    popup.done()
+    sites["https://www.brandonbloom.name"]["delivery"][0]["url"] = "http://127.0.0.1:57705/ufb"
+    popup = Popup(browser, sites, f"window.activePage = {json.dumps(DOCS)};")
+    expect(popup.page.locator("#where")).to_contain_text("No destination found")
+    popup.done()
 
-    assert page.evaluate("""async () => {
-      const {selectedPageText} = await import("./web/selection.js");
-      const el = document.createElement("div");
-      document.body.append(el);
-      el.tabIndex = -1;
-      el.focus();
-      for (const markup of ["<div contenteditable>Private</div>", "<div data-ufb-private>Private</div>",
-                            "<div role=textbox>Private</div>", "<b>OK</b><input><span>OK</span>",
-                            "x".repeat(16385)]) {
-        el.innerHTML = markup;
-        getSelection().selectAllChildren(el);
-        if (selectedPageText()) return false;
-      }
-      el.remove();
-      return true;
-    }""")
-    assert page.locator("textarea").evaluate("""el => {
-        const clipboardData = new DataTransfer();
-        clipboardData.items.add(new File(["example"], "paste.png", {type:"image/png"}));
-        return !el.dispatchEvent(new ClipboardEvent("paste", {
-            clipboardData, bubbles:true, cancelable:true,
-        }));
-    }""")
-    page.get_by_role("button", name="Remove paste.png").click()
-    page.locator("#files").set_input_files(dict(name="photo.png", mimeType="image/png", buffer=png))
-    assert page.locator("#file-list summary").inner_text() == "Media · 1"
-    page.get_by_role("button", name="Preview photo.png").click()
-    page.locator(".viewer img").wait_for()
-    page.keyboard.press("Escape")
-    page.get_by_role("button", name="Remove photo.png").click()
-    # Drop and picker share file review, routing and the same prepared report.
-    page.locator("#exclude-all").click()
-    page.evaluate("""() => {
-      const transfer = new DataTransfer();
-      transfer.items.add(new File(["drop payload"], "sample.txt", {type:"text/plain"}));
-      transfer.items.add(new File(["<b>raw</b>"], "sample.html", {type:"text/html"}));
-      document.querySelector("textarea").dispatchEvent(new DragEvent("dragover", { dataTransfer: transfer }));
-      if (!document.querySelector(".editor[data-file-drag]")) throw Error("No hover feedback");
-      const event = new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true });
-      document.querySelector("textarea").dispatchEvent(event);
-      if (document.querySelector(".editor[data-file-drag]")) throw Error("Hover remained");
-      if (!event.defaultPrevented) throw Error("Drop not accepted");
-    }""")
-    page.locator("#file-list pre").wait_for()
-    assert page.locator("#file-list pre").inner_text() == "drop payload"
-    assert not page.locator("#file-list b").count()
-    assert page.locator("#file-list summary").inner_text() == "Files · 2"
-    assert page.locator("#file-list small").first.inner_text() == "12 B"
-    page.get_by_role("button", name="Remove sample.html").click()
-    page.locator("#files").set_input_files(dict(name="empty", mimeType="", buffer=b""))
-    page.get_by_text("Choose nonempty files", exact=False).wait_for()
-    assert page.locator("#file-list article").count() == 1
-    note, parts = download(page, tmp)
-    assert len(parts) == 1 and note.artifacts[0].name == "sample.txt"
-    assert b"drop payload" in parts.values()
-    send.click()
-    assert "one whole file" in checks.inner_text()
-    checks.get_by_text("Continue").click()
-    page.locator("output button[aria-expanded]").wait_for()
-    assert submitted[-1] == str(note.id)
-    assert "sample.txt" not in page.evaluate("JSON.stringify(localStorage)")
-    page.get_by_role("button", name="Remove sample.txt").click()
-    assert save.is_disabled()
 
-    # Draft persistence is independent from export history. Skip unresolved
-    # suggestions on save, and do not mix in a freshly captured tab on restore.
-    page.reload()
-    page.locator("#snippet").wait_for()
-    message.fill("Private draft")
-    subject.fill("Still working")
-    more = page.get_by_role("button", name="More actions")
+def drafts(browser):
+    context = browser.new_context(viewport={"width": 540, "height": 580})
+    popup = Popup(browser, {"https://site.test": {"form": FORM, "delivery": [form_route()]}}, context=context)
+    page = popup.page
+    page.on("dialog", lambda dialog: dialog.accept())
+    status = page.locator("dialog.composer > output")
+    resume, more = page.locator("#restore-draft"), page.locator("#more")
+    popup.message.fill("Before")
+    popup.button("Include Screenshot of this tab").click()
+    page.get_by_label("Message after screenshot.png").fill("After")
+    page.locator("input[type=file]").set_input_files(
+        dict(name="details.txt", mimeType="text/plain", buffer=b"saved details"))
+    page.get_by_label("Steps").fill("Opened a book")
     more.click()
-    page.evaluate("window.close = () => window.dismissed = true")
-    page.get_by_role("button", name="Save Draft").click()
-    page.get_by_text("Draft saved once", exact=False).wait_for()
-    assert page.evaluate("window.dismissed")
-    message.fill("Unsaved edit")
-    # Restore a draft written by a pre-subject client.
+    popup.button("Save draft").click()
+    page.wait_for_function("window.dismissed")
+    popup.open()
+    expect(status).to_contain_text("saved draft")
+    page.get_by_role("button", name="Open…").click()
+    expect(page.locator("#draft-label")).to_have_text("Before")
+    resume.click()
+    expect(popup.message).to_have_value("Before")
+    expect(page.get_by_label("Message after screenshot.png")).to_have_value("After")
+    # The destination is a new choice. Suggestions from this page stay away.
+    expect(page.locator("#where")).to_contain_text("Choose where to send")
+    expect(page.locator("#suggestions")).to_be_hidden()
+    expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
+    note, files = popup.save()
+    assert note.message.startswith("Before\n\n![") and note.message.endswith("After")
+    assert files["details.txt"] == b"saved details" and "selection.txt" not in files
+    page.locator("#change-destination").click()
+    popup.button("Use the open page’s site").click()
+    expect(page.get_by_label("Where it happened").get_by_label("Steps")).to_have_value("Opened a book")
+
+    more.click()
+    page.locator("#autosave").check()
+    page.keyboard.press("Escape")
+    expect(status).to_contain_text("autosaved")
+    popup.message.fill("Changed")
+    expect(status).to_contain_text("autosaved")
+    popup.open()
+    page.get_by_role("button", name="Open…").click()
+    resume.click()
+    expect(popup.message).to_have_value("Changed")
+    expect(page.locator("#autosave")).to_be_checked()
+    page.get_by_role("button", name="Open…").click()
+    page.locator("#delete-draft").click()
+    expect(resume).to_be_hidden()
+    # A draft from before pictures could sit in the message still opens.
     page.evaluate("""() => new Promise((resolve, reject) => {
       const open = indexedDB.open("ufb-popup");
       open.onerror = reject;
       open.onsuccess = () => {
-        const transaction = open.result.transaction("drafts", "readwrite");
-        transaction.oncomplete = () => { open.result.close(); resolve(); };
-        transaction.onabort = reject;
-        const store = transaction.objectStore("drafts");
-        const read = store.get("current");
-        read.onsuccess = () => {
-          const draft = read.result;
-          draft.title = draft.subject;
-          delete draft.subject;
-          store.put(read.result, "current");
-        };
+        const tx = open.result.transaction("drafts", "readwrite");
+        tx.objectStore("drafts").put({message: "Old draft", subject: "Older", text: "quote",
+          attachments: [], png: new Blob(["x"], {type: "image/png"})}, "current");
+        tx.oncomplete = resolve;
       };
     })""")
-    page.reload()
-    page.locator("#snippet").wait_for()
-    page.locator("#open").click()
-    resume = page.locator("#restore-draft")
+    popup.open()
+    page.get_by_role("button", name="Open…").click()
     resume.click()
-    assert message.input_value() == "Private draft" and subject.input_value() == "Still working"
-    assert message.evaluate("el => el === document.activeElement")
-    assert send.is_disabled()
-    page.locator("#discover").click()
-    send.click()
-    assert "saved copy" in checks.inner_text() and "https://site.test" in checks.inner_text()
-    checks.get_by_text("Cancel").click()
-    assert page.locator("#snippet").is_hidden() and canvas.is_hidden()
-    assert not download(page, tmp)[1]
-    page.reload()
-    page.locator("#snippet").wait_for()
-    page.locator("#include-all").click()
-    page.locator("#pick-video").set_input_files(
-        dict(name="clip.webm", mimeType="video/webm", buffer=b"saved movie")
-    )
-    with page.expect_file_chooser() as chooser:
-        page.get_by_role("button", name="Attach files").click()
-    chooser.value.set_files(dict(name="details.txt", mimeType="text/plain", buffer=b"saved details"))
-    page.locator("#file-list pre").wait_for()
-    more.click()
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.locator("#autosave").check()
-    page.keyboard.press("Escape")
-    page.get_by_text("Draft autosaved", exact=False).wait_for()
-    canvas.evaluate("el => el.scrollIntoView({block:'center'})")
-    box = canvas.bounding_box()
-    mouse.move(box["x"] + 10, box["y"] + 10)
-    mouse.down()
-    mouse.move(box["x"] + 100, box["y"] + 60)
-    mouse.up()
-    masked = canvas.evaluate("el => el.toDataURL()")
-    message.fill("Restore this")
-    page.get_by_text("Draft autosaved", exact=False).wait_for()
-    page.reload()
-    page.locator("#open").click()
-    resume.click()
-    page.get_by_text("Draft restored with autosave", exact=False).wait_for()
-    assert message.input_value() == "Restore this"
-    assert canvas.evaluate("el => el.toDataURL()") == masked
-    note, parts = download(page, tmp)
-    assert len(parts) == 4 and b"saved movie" in parts.values() and b"saved details" in parts.values()
-    page.get_by_role("button", name="Remove details.txt").click()
-    assert b"<i>Selected words</i>" in parts.values()
-    page.locator("#exclude-all").click()
-    page.get_by_role("button", name="Remove video").click()
-    page.get_by_text("Draft autosaved", exact=False).wait_for()
-    page.reload()
-    page.locator("#open").click()
-    resume.click()
-    assert not download(page, tmp)[1]
-    page.locator("#open").click()
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.locator("#delete-draft").click()
-    resume.wait_for(state="hidden")
-    page.reload()
-    page.locator("#open").click()
-    assert resume.is_hidden()
+    expect(popup.message).to_have_value("Old draft")
+    note, files = popup.save()
+    assert note.subject == "Older" and popup.filename == "older.ufb"
+    assert files["selection.txt"] == b"quote" and files["screenshot.png"] == b"x"
 
-    page.add_init_script("""
-      window.activePage = "http://localhost:8787/";
-      window.shared = [];
-      chrome.tabs.sendMessage = async (id, msg, options) => {
-        if (id !== 1 || options.frameId !== 0) throw Error();
-        if (msg.type === "ufb:pending") return "request";
-        shared.push(msg);
-        return true;
-      };
-    """)
-    page.reload()
-    assert page.locator("#sharing").is_hidden()
-    include_image.click()
-    page.locator("#share").click()
-    assert "localhost:8787" in page.locator("#recipient").inner_text()
-    assert page.evaluate("shared.length") == 0
+    # History is off until chosen, and never holds files or quoted text.
+    popup.open()
+    assert page.evaluate("localStorage.length") == 0
+    more.click()
+    page.locator("#remember").check()
+    page.keyboard.press("Escape")
+    popup.message.fill("Pressing enter does nothing.")
+    popup.button("Include Selected text").click()
+    popup.save()
+    page.locator("#send").click()
+    expect(page.get_by_role("heading", name="Feedback #1 sent")).to_be_visible()
+    popup.open()
+    expect(page.locator("#remember")).to_be_checked()
+    popup.message.fill("Unfinished")
+    page.get_by_role("button", name="Open…").click()
+    expect(page.locator("#exports summary")).to_have_count(2)
+    expect(page.locator("#exports summary").first).to_contain_text("Sent to https://site.test")
+    assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
+    page.locator("#clear").click()
+    expect(page.locator("#exports")).to_contain_text("Nothing here yet")
+    page.locator("#studio").click()
+    assert page.evaluate("opened") == LOCAL + "/app/#recent"
+    popup.button("Back to draft").click()
+    expect(popup.message).to_have_value("Unfinished")
+    popup.done()
+
+
+def limits(browser):
+    site = {"https://site.test": {"delivery": [form_route()]}}
+    # Without capture, a note and files still work.
+    popup = Popup(browser, site, "window.denied = true; window.selected = '';", size=(320, 600))
+    page = popup.page
+    expect(page.locator("#suggestions")).to_be_hidden()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator("#add-tool").click()
+    page.locator("#capture").click()
+    expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t capture")
+    page.evaluate("denied = false")
+    page.locator("#add-tool").click()
+    page.locator("#capture").click()
+    expect(page.locator(".placed img")).to_be_visible()
+    popup.done()
+
+    # A page gets a screenshot only after an explicit yes.
+    asks = "window.pageAsks = true;"
+    popup = Popup(browser, site, asks)
+    page = popup.page
+    panel = page.get_by_role("dialog", name="Share a screenshot with this page?")
+    expect(panel).to_contain_text("https://site.test asked")
+    expect(panel.locator("#cancel-share")).to_be_focused()
     page.keyboard.press("Enter")
-    assert page.evaluate("shared") == [{"type": "ufb:share", "token": "request", "png": False}]
-    page.reload()
-    include_image.click()
-    page.locator("#share").click()
-    page.locator("#confirm-share").click()
-    assert page.evaluate("shared[0].png === document.querySelector('canvas').toDataURL()")
-    assert page.locator("#sharing").is_hidden()
+    expect(panel).to_have_count(0)
+    assert page.evaluate("shared") == {"type": "ufb:share", "token": "request", "png": False}
+    popup.open()
+    panel.locator("#cover").click()
+    drag(page, page.locator(".media-editor .stage"), (.2, .2), (.8, .8))
+    popup.button("Done").click()
+    expect(page.locator(".media-editor")).to_have_count(0)
+    assert panel.locator("img").evaluate(RED) == [1200, 600, 0]
+    panel.locator("#share").click()
+    expect(panel).to_have_count(0)
+    assert page.evaluate("""async run => {
+      const image = new Image();
+      image.src = shared.png;
+      return (await Function("return " + run)()(image))[2];
+    }""", RED) == 0
     assert "Selected words" not in page.evaluate("JSON.stringify(shared)")
-    page.add_init_script("window.activePage = 'chrome://settings/'")
-    page.reload()
-    page.locator("#capture:enabled").wait_for()
-    assert canvas.is_hidden() and page.evaluate("calls") == 0 and page.evaluate("selectionCalls") == 0
-    page.add_init_script("window.activePage = 'https://example.test'; window.chrome.extension = {inIncognitoContext:true}")
-    page.reload()
-    assert page.locator("#remember").is_disabled()
-    assert page.locator("#save-draft").is_disabled() and page.locator("#autosave").is_disabled()
-    assert page.evaluate("selectionCalls") == 0 and page.evaluate("calls") == 0
-    assert not errors, errors
+    popup.done()
+
+    for setup in ("window.activePage = 'chrome://settings/';",
+                  "window.chrome = {extension: {inIncognitoContext: true}};"):
+        popup = Popup(browser, site, setup)
+        page = popup.page
+        expect(page.locator("#where")).to_contain_text("No destination")
+        assert not popup.lookups and not page.evaluate("window.captures")
+        popup.message.fill("Still works")
+        assert popup.save()[0].message == "Still works"
+        if "extension" in setup:
+            for control in ("#save-draft", "#autosave", "#remember"):
+                expect(page.locator(control)).to_be_disabled()
+        popup.done()
+
+
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
+    executable = os.getenv("CHROMIUM") or shutil.which("chromium")
+    chosen = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    browser = p.chromium.launch(executable_path=executable)
+    for check in (writing, delivery, dogfood, drafts, limits):
+        if not chosen or check.__name__ in chosen:
+            check(browser)
+            print(check.__name__, "OK")
     browser.close()
-    print("Popup checks, private selections, masks and offline exports OK")
     if "--installed" in sys.argv:
         installed(p, tmp, executable)

@@ -7,307 +7,67 @@
 <style>
 :root {
   color-scheme: light dark;
-  accent-color: var(--accent);
-  --paper: #f3f1eb;
-  --field: white;
+  --paper: white;
   --ink: #162335;
   --muted: #536170;
-  --rule: #cccfcf;
-  --accent: #162335;
-  --wash: #e4e8eb;
-  --on-accent: #f3f1eb;
+  --rule: #dadddd;
+  --wash: #e9ecee;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #162335;
-    --field: #213145;
+    --paper: #213145;
     --ink: #f3f1eb;
     --muted: #bcc5cf;
     --rule: #475566;
-    --accent: #f3f1eb;
     --wash: #334457;
-    --on-accent: #162335;
   }
 }
 * { box-sizing: border-box }
+/* The composer covers the popup. Give the browser a size to open at. */
 body {
-  width: 520px;
+  width: 540px;
+  height: 580px;
   min-width: 320px;
   max-width: 100vw;
   margin: 0;
+  overflow: hidden;
   background: var(--paper);
   color: var(--ink);
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 [hidden] { display: none !important }
-main, #recent { padding: 18px 20px }
-main { padding-bottom: 0 }
-#recent { overflow-wrap: anywhere }
-#recent header, #exports, #recent p { margin-bottom: 12px }
-#recent header { position: sticky; top: 0; background: var(--paper); padding-block: 4px }
-#recent #back { flex: none }
-#recent details { padding: 10px 0; border-bottom: 1px solid var(--rule) }
-#recent summary { cursor: pointer; font-weight: 600 }
-#recent time { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
-#recent article { white-space: pre-wrap; margin-top: 8px }
-#recent button { margin-bottom: 6px }
-#clear { margin-bottom: 16px }
-label { font-size: 12px; color: var(--muted); display: block }
-label input { vertical-align: middle; margin-left: 0 }
-header, .actions, .delivery { display: flex; align-items: center; justify-content: space-between; gap: 12px }
-h1, button { display: flex; align-items: center; gap: 7px }
-h1 { margin: 0; font-size: 21px; letter-spacing: -.04em }
-.logo { width: 24px; height: 24px; fill: var(--accent); stroke: none }
-svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
-p, #contents { margin: 0; color: var(--muted); font-size: 12px }
-.editor {
-  background: var(--field);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  margin: 14px 0;
-  padding: 12px;
+#recent {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  border: 0; margin: 0; padding: 0 20px 18px; background: var(--paper); color: inherit; overflow-wrap: anywhere;
 }
-.editor[data-file-drag] { outline: 2px dashed var(--accent); background: var(--wash) }
-.editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
-#report-subject { width: 100%; margin-bottom: 9px; padding: 4px 0 8px; background: transparent; font: inherit; color: inherit; border: none; border-bottom: 1px solid var(--rule) }
-textarea {
-  display: block;
-  width: 100%;
-  resize: vertical;
-  min-height: 120px;
-  font: inherit;
-  font-size: 16px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
+#recent > header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; top: 0; background: var(--paper); padding-block: 12px;
 }
-input::placeholder, textarea::placeholder { color: var(--muted) }
+h1 { margin: 0; font-size: 18px }
+p { margin: 0 0 12px; color: var(--muted); font-size: 13px }
+#recent details { padding: 10px 0; border-top: 1px solid var(--rule) }
+summary { cursor: pointer; font-weight: 600 }
+time { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
+article { white-space: pre-wrap; margin: 8px 0 }
+#exports { margin-bottom: 14px }
+#saved-draft { background: var(--wash); border-radius: 12px; padding: 12px; margin-bottom: 14px }
+#saved-draft button { background: var(--paper) }
+#draft-label { color: inherit; font-size: 14px }
 button {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-  border: none;
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: var(--wash);
-  color: var(--accent);
-  cursor: pointer;
+  font: 600 13px/1.25 inherit; font-family: inherit; min-height: 38px; padding: 8px 12px; margin: 0 4px 4px 0;
+  border: 0; border-radius: 9px; background: var(--wash); color: inherit; cursor: pointer;
 }
-button:hover:enabled { text-decoration: underline; text-underline-offset: 3px }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-.editor:has(textarea:focus) textarea { outline: none }
-button:disabled { cursor: default; opacity: .66 }
-#tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px }
-#attachments article { margin-top: 8px; overflow-wrap: anywhere; border-top: 1px solid var(--rule); padding-top: 8px }
-#attachments button { margin-left: auto; flex: none }
-#attachments header { gap: 8px; margin: 0; font-size: 13px }
-#attachments pre { white-space: pre-wrap; max-height: 7em; overflow-y: auto }
-#attachments { margin-bottom: 10px }
-#attachments summary { cursor: pointer; font-weight: 600; margin-top: 10px }
-#attachments small { color: var(--muted); white-space: nowrap }
-#attachments .files header::before {
-  content: ""; width: 12px; height: 16px; flex: none; border: 1.5px solid var(--muted);
-  border-radius: 2px; background: linear-gradient(var(--muted),var(--muted)) center / 60% 1px no-repeat;
-}
-#attachments .media { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(180px,100%),1fr)) }
-#attachments .media article { min-width: 0; border: none; padding: 0 }
-#attachments .media :is(img, video, .zoom) {
-  width: 100%; aspect-ratio: 16/10; display: block; padding: 0; background: var(--field);
-  object-fit: contain; border-radius: 8px; max-height: 240px;
-}
-#attachments .zoom { cursor: zoom-in }
-#attachments .remove-file { padding: 4px 8px; font-size: 18px; background: transparent }
-#attachments .media header { margin-top: 4px; gap: 4px }
-.viewer { border: 0; padding: 0; cursor: zoom-out; width: fit-content }
-.viewer img { display: block; max-width: 92vw; max-height: 90dvh }
-.viewer::backdrop { background: #101823b0 }
-#clip { margin-top: 8px; overflow-wrap: anywhere }
-video { display: block; max-height: 160px; max-width: 100% }
-#review.suggestion canvas { cursor: default; max-height: 88px; touch-action: auto }
-#evidence:has(#suggestions:not([hidden])) { background: var(--field); border-radius: 12px; padding: 6px 12px 12px }
-#suggestions .choices { margin-top: 0 }
-#suggestions { border-bottom: 1px solid var(--rule); padding-bottom: 5px }
-.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px }
-.choices strong { margin-right: auto; font-size: 12px }
-.choices button { min-width: 32px; justify-content: center; padding: 5px 8px; font-size: 16px }
-#include-all { font-size: 12px }
-.choices button[aria-pressed=true] { color: var(--on-accent); background: var(--accent) }
-#snippet { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow-y: auto;
-  font-size: 13px; border-inline-start: 2px solid var(--rule); padding-inline-start: 8px; margin: 6px 0 }
-#snippet-row, #review { border-top: 1px solid var(--rule); margin-top: 8px }
-.evidence-warning { max-width: 90%; background: var(--field); border: 1px solid var(--rule); border-radius: 12px }
-.evidence-warning p { margin-bottom: 12px; font-size: 14px }
-.evidence-warning button { display: inline-flex }
-#capture[aria-expanded=true] .camera, #capture[aria-expanded=false] .remove { display: none }
-#send { flex: none; justify-content: center; padding: 11px 14px; color: var(--on-accent); background: var(--accent); font-size: 14px }
-.split { display: flex; position: relative; gap: 1px; flex: none }
-#send { border-radius: 8px 0 0 8px }
-#more { border-radius: 0 8px 8px 0; color: var(--on-accent); background: var(--accent) }
-#draft-actions { position: absolute; right: 0; bottom: calc(100% + 4px); width: min(300px, calc(100vw - 32px)); z-index: 2; max-height: min(300px, 55vh); overflow-y: auto; box-shadow: 0 4px 20px #1623351a;
-  background: var(--field); border: 1px solid var(--rule); border-radius: 10px; padding: 10px }
-#draft-actions label { margin-block: 8px }
-#draft-actions button { width: 100%; justify-content: center }
-#draft-status, #saved-draft { overflow-wrap: anywhere }
-#saved-draft { border-bottom: 1px solid var(--rule); margin-bottom: 12px; padding-bottom: 6px }
-#saved-draft button { display: inline-flex }
-#send:disabled { color: var(--muted); background: var(--rule); opacity: 1 }
-#contents { flex: 1; font-size: 13px; overflow-wrap: anywhere }
-#review p { margin: 10px 0; display: flex; gap: 4px; align-items: center; justify-content: space-between }
-#preview { position: relative; width: fit-content; max-width: 100%; margin: auto }
-canvas { display: block; max-width: 100%; max-height: 160px; cursor: crosshair; touch-action: none }
-#selection { position: absolute; background: black; pointer-events: none }
-#evidence { margin-bottom: 12px }
-#review.suggestion:not([hidden]) { display: grid; grid-template-columns: 1fr auto; column-gap: 14px }
-#review.suggestion .choices { grid-column: 1 / -1 }
-#review.suggestion #preview { margin-top: 8px }
-#review.suggestion canvas { max-width: 144px }
-html { scroll-padding-bottom: 180px }
-footer { position: sticky; bottom: 0; border-top: 1px solid var(--rule); padding: 12px 20px;
-  background: var(--field); box-shadow: 0 -4px 16px #16233507 }
-.delivery { gap: 8px; margin: 8px 0 }
-.delivery > div { flex: 1; min-width: 0 }
-#discover { justify-content: center; background: transparent; min-width: 36px; padding: 8px; flex-shrink: 0 }
-#discover svg { width: 18px; height: 18px }
-output, #site, #endpoint { display: block; font-size: 13px; overflow-wrap: anywhere }
-#site, #endpoint { color: var(--muted) }
-#site:empty, #names:empty { display: none }
-#address summary { font-size: 14px; cursor: pointer; color: var(--muted); overflow-wrap: anywhere }
-#origin { font-weight: 650; color: var(--ink) }
-#names { max-height: 3.5em; overflow-y: auto; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; margin-top: 2px }
-#endpoint { max-height: 4em; overflow-y: auto; margin-top: 6px; user-select: all }
-output button { display: inline; background: transparent; text-decoration: underline; text-underline-offset: 3px; padding: 6px; min-height: 32px }
-output code { user-select: all }
-output:not(:empty) { margin-top: 8px; color: var(--accent) }
-#draft-status { margin-top: 6px }
-.actions { gap: 8px; flex-wrap: wrap }
-.actions button { min-height: 38px }
-#save { background: transparent; border: 1px solid var(--rule) }
-#send { padding-inline: 22px }
-#more { min-width: 36px; justify-content: center }
-@media (max-width: 440px) {
-  main, footer { padding: 12px }
-  main { padding-bottom: 0 }
-  #contents { flex-basis: 100% }
-  #save, .split, #send { flex: 1; justify-content: center }
-  #send { padding-inline: 10px }
-  #review.suggestion:not([hidden]) { display: block }
-  #review.suggestion canvas { max-width: 100% }
-  .choices button { padding-inline: 7px }
-}
-@media (max-height: 440px) { footer { position: static } }
-@media (forced-colors: active) {
-  button { border: 1px solid ButtonText }
-  .editor:has(textarea:focus) textarea { outline: 2px solid Highlight }
-}
+button:disabled { opacity: .6; cursor: default }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+@media (forced-colors: active) { button { border: 1px solid ButtonText } }
 </style>
 </head>
 <body>
-<main>
+<dialog id="recent" aria-labelledby="recent-heading">
   <header>
-    <h1><svg aria-hidden="true" class="logo" viewBox="0 0 240 240"><path fill-rule="evenodd" d="M85 17H155Q159 17 159 21V62Q159 66 155 66H85Q81 66 81 62V21Q81 17 85 17ZM95.84 34.5h14v14h-14ZM130.16 34.5h14v14h-14ZM61 74H179Q181 74 181 76V174Q181 196 159 196H126L88 229V196H81Q59 196 59 174V76Q59 74 61 74ZM86.5 115.5h67v12h-67ZM86.5 142.5h43v12h-43Z"/></svg>Feedback</h1>
-    <button id="open" aria-controls="recent">Open…</button>
-  </header>
-  <div class="delivery">
-    <div>
-      <p id="site" role="status"></p>
-      <details id="address" hidden>
-        <summary><span id="route-label">To</span> <bdi id="origin" dir="ltr"></bdi></summary>
-        <p id="endpoint" dir="ltr"></p>
-        <p id="method"></p>
-        <p id="lookup">Find destination checks this site without sending your draft.</p>
-      </details>
-      <p id="names"></p>
-    </div>
-    <button id="discover" aria-label="Find destination" title="Find destination" aria-describedby="lookup">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6"/></svg>
-    </button>
-  </div>
-  <div class="editor">
-    <input id="report-subject" autocomplete="off" aria-label="Subject (optional)" placeholder="＋ Subject">
-    <textarea rows="6" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
-    <div id="tools">
-      <button id="attach" title="Choose files or drop them here">Attach files</button>
-      <input id="files" type="file" multiple hidden>
-      <button id="capture" aria-expanded="false" aria-controls="review">
-      <svg class="camera" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
-      <svg class="remove" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      <span>Capture visible tab</span>
-    </button>
-      <button id="video">Add video</button>
-      <input id="pick-video" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
-    </div>
-  </div>
-  <section id="attachments" aria-label="Attached files" hidden>
-    <p>Original files and names included. Masks apply only to the captured tab.</p>
-    <div id="file-list"></div>
-  </section>
-  <div id="evidence">
-    <div id="suggestions" hidden>
-      <div class="choices">
-        <strong>Suggestions</strong>
-        <button id="include-all">Add all</button>
-        <button id="exclude-all" aria-label="Exclude all" title="Exclude all">×</button>
-      </div>
-    </div>
-    <section id="snippet-row" hidden>
-      <div class="choices" role="group" aria-label="Selected text">
-        <strong>Selected text</strong>
-        <button id="include-text" aria-label="Include selected text" title="Add">＋</button>
-        <button id="exclude-text" aria-label="Exclude selected text" title="Exclude">×</button>
-      </div>
-      <div id="snippet" dir="auto" tabindex="0" aria-label="Selected text preview" role="region"></div>
-    </section>
-    <section id="review" hidden>
-      <div class="choices" role="group" aria-label="Screenshot">
-        <strong>Screenshot</strong>
-        <button id="include-image" aria-label="Include screenshot" title="Add">＋</button>
-        <button id="exclude-image" aria-label="Exclude screenshot" title="Exclude">×</button>
-      </div>
-      <p id="instructions"></p>
-      <div id="preview">
-        <canvas aria-label="Visible tab screenshot" aria-describedby="instructions"></canvas>
-        <div id="selection" hidden></div>
-      </div>
-    </section>
-    <section id="sharing" hidden>
-      <p id="recipient"></p>
-      <button id="share" aria-describedby="recipient">Share screenshot with page</button>
-      <button id="cancel-share">Cancel</button>
-      <button id="confirm-share" hidden aria-describedby="recipient">Confirm sharing</button>
-    </section>
-    <section id="clip" hidden>
-      <p id="filename"></p>
-      <video controls playsinline preload="metadata"></video>
-      <p>Check the whole video, including audio, before sharing.</p>
-    </section>
-  </div>
-</main>
-<footer>
-  <div class="actions">
-    <span id="contents"></span>
-    <button id="save" disabled>Save bundle</button>
-    <div class="split">
-      <button id="send" disabled aria-describedby="site origin contents">Send</button>
-      <button id="more" aria-label="More actions" aria-expanded="false" aria-controls="draft-actions">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div id="draft-actions" hidden>
-        <p id="retention">Stores the note, subject and included files on this device until you replace or delete the draft in Open…</p>
-        <label><input id="autosave" type="checkbox" aria-describedby="retention" disabled> Autosave this draft</label>
-        <label><input id="remember" type="checkbox">Keep the last 10 sent and exported notes, subjects and recipient sites on this device</label>
-        <button id="save-draft" aria-describedby="retention" disabled>Save Draft</button>
-      </div>
-    </div>
-  </div>
-  <output role="status"></output>
-  <p class="warning" id="draft-status" role="status">Closing discards unsaved changes.</p>
-</footer>
-<section id="recent" hidden aria-labelledby="recent-heading">
-  <header>
-    <h1 id="recent-heading">Recent feedback</h1>
-    <button id="back">Back to draft</button>
+    <h1 id="recent-heading">Drafts and history</h1>
+    <button id="back" autofocus>Back to draft</button>
   </header>
   <section id="saved-draft" aria-label="Saved draft" hidden>
     <p id="draft-label"></p>
@@ -315,12 +75,11 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
     <button id="delete-draft">Delete draft</button>
   </section>
   <p id="restore-error" role="status"></p>
-  <p>Sent entries show where feedback went. Download requests save bundles without sending. Files are not kept in this history.</p>
   <div id="exports"></div>
-  <button id="clear">Clear feedback history</button>
-  <button id="studio">Open local Studio history</button>
-  <p id="studio-note" role="status">View sent reports on 127.0.0.1:57704. Opening Studio closes this draft.</p>
-</section>
+  <button id="clear">Clear history</button>
+  <button id="studio">Open local Studio</button>
+  <p id="studio-note" role="status">Studio shows reports sent to 127.0.0.1:57704. Opening it closes this draft.</p>
+</dialog>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

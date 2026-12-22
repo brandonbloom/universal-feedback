@@ -49,6 +49,7 @@ with sync_playwright() as p:
         group = "composer" if "composer" in story else "studio" if "studio" in story else "popup"
         if options.only and options.only != group:
             continue
+        page.set_viewport_size({"width": 1000, "height": 960} if group == "studio" else {"width": 1180, "height": 1200})
         page.goto(f"{origin}/iframe.html?viewMode=story&id={story}")
         frame = page.frame_locator("iframe[title]")
         expect(frame.locator("textarea").first).to_have_value("Changing the sort order clears my search.")
@@ -65,7 +66,7 @@ with sync_playwright() as p:
                 expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
             elif "popup" in story:
                 expect(frame.locator("#snippet")).to_have_text("Sort by title")
-            selector = "dialog[open]" if "composer" in story else "main" if group == "studio" else "body"
+            selector = "dialog[open]" if "composer" in story else "body"
             frame.locator(selector).screenshot(
                 path=snapshots / (story.removeprefix("feedback--") + ".png"),
                 animations="disabled", caret="hide",

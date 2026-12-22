@@ -2,7 +2,7 @@ import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./
 import { action, bindMenu, isMedia, mountMedia } from "./draft-media.js";
 import { mountSuggestions } from "./suggestions.js";
 import { recipientNotices } from "./send-checks.js";
-import { Client, feedbackReference, nextFeedbackNumber, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
+import { Client, feedbackReference, missingEvidence, nextFeedbackNumber, ReportBuilder, validateReportMetadata, confirmEvidence } from "./client.js";
 
 export function openComposer({
   app,
@@ -25,6 +25,9 @@ export function openComposer({
   subject,
   subjectSource,
   onSent,
+  // For our own standalone tools, such as the extension popup. Holds nodes and
+  // handlers from the tool, and gets a "draft" object to steer the composer.
+  tool,
 } = {}) {
   validateReportMetadata({ subject, subjectSource, reportingApp, reportingAppVersion });
   const host = document.createElement("div");
@@ -68,6 +71,8 @@ export function openComposer({
   #where{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;margin:0 20px;padding:4px 0 6px;border-bottom:1px solid var(--edge);flex:none}
   #where>div{flex:1 1 200px;min-width:0}
   #where span,#where .address{color:var(--muted);font-size:13px}
+  #where small{margin:0;font-size:12px}
+  #where button{align-self:center}
   #where bdi{unicode-bidi:isolate}
   #where strong{font-weight:600}
   #notice{margin:8px 20px;font-size:14px;border-left:3px solid #cc9142;padding-left:10px;flex:none}
@@ -122,6 +127,24 @@ export function openComposer({
   #success-icon{display:none}
   .sent #success-icon{display:block;margin:auto;background:var(--tint);color:var(--brand);border-radius:50%;padding:11px}
 
+  .composer.tool{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;overscroll-behavior:none}
+  .tool #message-box #message:last-child{min-height:120px}
+  .tool.sent[open]{display:flex;align-items:center;justify-content:center}
+  .tool.sent #success-icon{margin:0}
+  .tool>form,.tool>form>#scroll{flex:1}
+  .tool #actions{width:280px;max-width:92vw}
+  .tool #actions button{justify-content:start}
+  .tool #actions label{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:14px;cursor:pointer}
+  .tool #actions small{padding:2px 12px 8px;font-size:12px}
+  .destination,.sharing{width:min(460px,96vw)}
+  .destination .choice{padding:4px 0 12px}
+  .destination label{display:block;margin-top:8px;font-size:14px;font-weight:600}
+  .destination .line{margin-top:6px}
+  .destination .line input{flex:1}
+  .destination a{color:var(--brand);font-size:13px}
+  .sharing p{margin:10px 0}
+  .sharing .stage img{display:block;max-width:100%;max-height:46dvh;border-radius:9px;border:1px solid var(--edge)}
+  .sharing .send{margin-left:auto}
   @media(max-width:520px){
     dialog{padding:16px;border-radius:16px}
     .composer>header,.composer>output:not(:empty),#proposal,form>footer{padding-inline:14px}
@@ -157,6 +180,7 @@ export function openComposer({
   <footer><button type="button" id="add-tool" class="plain">＋ Add</button>
   <button type="button" id="add-subject" class="plain">＋ Subject</button><div id="split">
   <button class="send" id="send">Send</button>
+  <button type="button" id="edit" class="plain" hidden>Edit</button>
   <button type="button" id="retry" class="send" hidden>Retry delivery</button>
   <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
@@ -188,6 +212,11 @@ export function openComposer({
     status.textContent = chosen.length === 1 ? "File attached." : chosen.length + " files attached.";
     return items;
   }
+  function edited() {
+    syncPrivacy();
+    prepared = undefined;
+    tool?.changed?.();
+  }
   mountDraftFields($("#draft-fields"), { embed: true, onFiles: attach });
   let generation = 0,
     proposal,
@@ -198,10 +227,7 @@ export function openComposer({
     surface: dialog,
     first: $("#message"),
     shelves: $("#items"),
-    changed() {
-      syncPrivacy();
-      prepared = undefined;
-    },
+    changed: edited,
     rendered() {
       syncPrivacy();
       prepared = undefined;
@@ -241,10 +267,7 @@ export function openComposer({
   const title = mountSubject({
     field: heading,
     add: $("#add-subject"),
-    changed() {
-      syncPrivacy();
-      prepared = undefined;
-    },
+    changed: edited,
   });
   const menu = $("#tools");
   $("footer").insertBefore($("#annotate"), $("#add-subject"));
@@ -276,9 +299,22 @@ export function openComposer({
     dialog.setAttribute("aria-label", "Create feedback");
     $("#send").hidden = true;
     $("#export").className = "send";
-  } else {
+  } else if (!tool) showDestination();
+  function showDestination({ missing, checking } = {}) {
+    const focused = root.activeElement?.id === "change-destination";
+    for (const old of root.querySelectorAll("#where, #notice")) old.remove();
     const endpoint = new URL(delivery?.url || client.base, location.origin);
     const form = $("form");
+    const nowhere = tool && !delivery;
+    if (tool) {
+      // Without a destination, saving is the main thing left to do.
+      const save = nowhere && !checking;
+      $("#send").hidden = save || Boolean(frozen);
+      if (save) $("#send").before($("#export"));
+      else actions.prepend($("#export"));
+      $("#export").className = save ? "send" : "";
+      $("#send").textContent = delivery?.email ? "Save email draft" : "Send";
+    }
     const audience = { public: "Public", private: "Private" }[delivery?.audience];
     if (standalone) {
       const row = document.createElement("div");
@@ -301,10 +337,22 @@ export function openComposer({
       const address = document.createElement("bdi");
       address.dir = "ltr";
       if (names.length) address.className = "address";
-      address.textContent = endpoint.origin + (endpoint.pathname === "/" ? "" : endpoint.pathname);
-      if (audience) to.append(...(names.length ? ["· " + audience + " ", address] : [address, " · " + audience]));
-      else to.append(address);
-      row.append(to, $("#add-subject"));
+      address.textContent = delivery?.email ?? endpoint.origin + (endpoint.pathname === "/" ? "" : endpoint.pathname);
+      if (nowhere) caption.textContent = missing;
+      else if (audience) to.append(...(names.length ? ["· " + audience + " ", address] : [address, " · " + audience]));
+      else {
+        const unstated = document.createElement("small");
+        unstated.textContent = "It hasn’t said who can read reports.";
+        to.append(address, unstated);
+      }
+      row.append(to);
+      if (tool) {
+        const change = action(nowhere ? "Choose destination" : "Change destination",
+          nowhere ? "Choose…" : "Change", () => tool.chooseDestination());
+        change.id = "change-destination";
+        row.append(change);
+        if (focused) queueMicrotask(() => change.focus());
+      } else row.append($("#add-subject"));
       form.insertBefore(row, $("#scroll"));
     }
     const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.");
@@ -314,6 +362,7 @@ export function openComposer({
       notice.textContent = warning;
       form.insertBefore(notice, $("#scroll"));
     }
+    if (tool) lockDraft();
   }
   let annotations = [];
   const annotate = $("#annotate");
@@ -474,7 +523,7 @@ export function openComposer({
     media,
     gather,
     attach,
-    changed() { prepared = undefined; },
+    changed: edited,
     report(text) { status.textContent = text; },
   });
   if (selectedText.length <= 16384 && selectedText.trim()) suggested.offer({
@@ -484,7 +533,7 @@ export function openComposer({
   for (const { label, why, name, file, collect, important, profile, source } of suggestions)
     if (label || name) suggested.offer({ label, why, name, file, collect, important, profile, source });
 
-  const formReady = form?.length ? suggested.ask(form, app ? { app } : {}).catch(() => {
+  let formReady = form?.length ? suggested.ask(form, app ? { app } : {}).catch(() => {
     status.textContent = "Couldn’t load the extra questions. You can still send feedback.";
   }) : undefined;
 
@@ -584,6 +633,11 @@ export function openComposer({
   function lockDraft() {
     $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
     $("#send").disabled = $("#add-tool").disabled = $("#add-subject").disabled = $("fieldset").disabled;
+    if (tool) {
+      $("#send").disabled ||= !delivery;
+      const change = $("#change-destination");
+      if (change) change.disabled = $("fieldset").disabled;
+    }
     annotate.disabled = $("fieldset").disabled;
     if ($("fieldset").disabled) {
       for (const popup of root.querySelectorAll(":popover-open")) popup.hidePopover();
@@ -618,8 +672,24 @@ export function openComposer({
     }
     return true;
   }
+  if (tool?.capture) {
+    $("#capture").textContent = tool.captureLabel;
+    $("#capture").hidden = false;
+    $("#record").hidden = true;
+  }
   $("#capture").onclick = async () => {
     const pending = generation;
+    if (tool?.capture) {
+      try {
+        // A screenshot that is already on offer beats taking a second one.
+        if (await suggested.take("screenshot")) return;
+        const item = await tool.capture();
+        if (pending === generation) add(item);
+      } catch {
+        status.textContent = "Couldn’t capture this tab. Attach a screenshot instead.";
+      }
+      return;
+    }
     try {
       if (!tools && !(await loadCaptureTools())) return;
       if (pending !== generation || !dialog.open) return;
@@ -679,6 +749,7 @@ export function openComposer({
     prepared = await builder.prepare();
     return prepared;
   }
+  let siteChecks = [];
   const checkEvidence = async (sending = false) => {
     await formReady;
     const notices = [];
@@ -692,18 +763,21 @@ export function openComposer({
       const docsCollector = url.href === "http://127.0.0.1:57704/ufb/form";
       if (url.origin !== location.origin && !docsCollector)
         notices.push(...recipientNotices({
-          recipient: url.origin, ...textFields(), message, files: types.length,
-          metadata: includeApp || includeReporter || answers.length > 0,
+          recipient: delivery?.email ?? url.origin, ...textFields(), message,
+          // A standalone draft always shows where it goes and what it holds.
+          files: standalone ? 0 : types.length,
+          metadata: !standalone && (includeApp || includeReporter || answers.length > 0),
         }));
       if (delivery?.audience === "public") notices.push("Anyone will be able to read this report.");
     }
     // Ordinary suggestions are easy to ignore. Important ones ask for a choice
     // once, and leaving them out never prevents sending.
-    const open = suggested.choices();
+    const open = suggested.choices(
+      missingEvidence(message, types).includes("a screenshot") ? "screenshot" : undefined);
     if (open.length) notices.unshift(open.length === 1
       ? "Your call: this could help, but it won’t be included unless you say so."
       : "Your call: these could help, but they won’t be included unless you say so.");
-    return confirmEvidence(message, types, root, [], sendChecks, [], notices,
+    return confirmEvidence(message, types, root, [], sendChecks, siteChecks, notices,
       sending ? "Send anyway" : "Save anyway", panel => {
         if (open.length) suggested.showChoices(panel, open, sending ? "Send" : "Save");
       });
@@ -722,6 +796,7 @@ export function openComposer({
       link.download = bundleFilename(report.subject);
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      tool?.exported?.(report);
     } catch (err) {
       status.textContent = err.message;
     } finally {
@@ -734,12 +809,13 @@ export function openComposer({
     dialog.setAttribute("aria-label", "Feedback sent");
     status.textContent = "Feedback sent";
     const done = $("#close");
+    tool?.header?.remove();
     done.hidden = true;
     done.textContent = "Done";
     done.className = "send";
     const details = document.createElement("button");
     details.id = "details";
-    details.textContent = "#" + nextFeedbackNumber();
+    details.textContent = "#" + nextFeedbackNumber(tool?.counter?.());
     details.title = "Show feedback and reference";
     $("h2").replaceChildren("Feedback ", details, " sent");
     details.focus();
@@ -817,7 +893,7 @@ export function openComposer({
       status.textContent = err.message;
       if (frozen) {
         $("#send").hidden = true;
-        retry.hidden = false;
+        retry.hidden = $("#edit").hidden = false;
       }
       return;
     } finally {
@@ -826,6 +902,12 @@ export function openComposer({
       retry.disabled = false;
       $("#close").disabled = false;
     }
+    if (delivery?.handoff) {
+      // The person still has to send it, so the draft stays open.
+      reopen();
+      status.textContent = delivery.handoff;
+      return;
+    }
     generation++;
     media.clear();
     $("form").hidden = retry.hidden = true;
@@ -833,7 +915,20 @@ export function openComposer({
     if (dialog.open) confirmDelivery(receipt, frozen);
     onSent?.(receipt);
   }
+  // Editing makes a new report. The unsent one keeps its ID only for a retry.
+  function reopen() {
+    frozen = prepared = undefined;
+    retry.hidden = $("#edit").hidden = true;
+    $("#send").hidden = false;
+    lockDraft();
+  }
   retry.onclick = send;
+  $("#edit").onclick = () => {
+    if (busy) return;
+    reopen();
+    status.textContent = "";
+    editor.focus();
+  };
   $("form").onsubmit = (e) => {
     e.preventDefault();
     send();
@@ -894,6 +989,66 @@ export function openComposer({
     host.remove();
   };
   document.body.append(host);
+  if (tool) {
+    dialog.classList.add("tool");
+    if (tool.header) {
+      $("#close").before(tool.header);
+      $("#close").hidden = true;
+    }
+    if (tool.menu) actions.append(...tool.menu.childNodes);
+    let asked;
+    tool.draft = {
+      root,
+      status(text) { status.textContent = text; },
+      focus: () => editor.focus(),
+      suggest: added => suggested.offer(...added),
+      get contents() {
+        return {
+          text: Boolean(editor.text.trim() || heading.value.trim()),
+          files: files.length > 0 || Object.keys(suggested.details?.values() ?? {}).length > 0,
+        };
+      },
+      get empty() {
+        return !(heading.value || editor.text || files.length || suggested.given().length);
+      },
+      /**
+       * Send somewhere else, and ask what that place wants to know. Pass no
+       * delivery to say why there isn't one, or that a lookup is under way.
+       */
+      setDestination(next, { form, sendChecks = [], missing, checking } = {}) {
+        delivery = next;
+        siteChecks = sendChecks;
+        showDestination({ missing, checking });
+        if (form === asked) return;
+        asked = form;
+        prepared = undefined;
+        formReady = suggested.ask(form).catch(() => {
+          status.textContent = "Couldn’t load the site’s questions. You can still send feedback.";
+        });
+      },
+      /** The draft as plain data. A number in blocks is a position in files. */
+      snapshot() {
+        return {
+          subject: heading.value, subjectSource: title.source,
+          blocks: editor.blocks().map(block => typeof block === "string" ? block
+            : files.findIndex(item => item.file === block.file)),
+          files: files.map(({ file, profile, source, notes }) => ({ file, profile, source, notes })),
+          answers: suggested.given(),
+        };
+      },
+      restore({ subject, subjectSource, blocks, files: saved, answers = [] }) {
+        if (frozen) reopen();
+        generation++;
+        const items = saved.map(item => ({ ...item }));
+        suggested.clear();
+        title.fill(subject || undefined, subjectSource);
+        media.set(blocks.map(block => typeof block === "string" ? block : items[block]), items);
+        asked = undefined;
+        formReady = suggested.ask(undefined, {}, answers);
+      },
+    };
+    showDestination({ missing: "", checking: true });
+  }
   media.set(opening.filter(block => typeof block === "string" || isMedia(block)),
     opening.filter(block => typeof block !== "string"));
   dialog.showModal();

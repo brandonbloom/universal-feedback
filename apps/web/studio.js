@@ -155,7 +155,7 @@ function selectDestination(destination) {
 // Ask what the new destination wants. Keep the answers so far, even any that it
 // didn't ask for, so changing the destination never loses someone's words.
 function askDetails(given) {
-  formReady = suggested.ask(selected?.form ?? [], context.app ? { app: context.app } : {}, given)
+  formReady = suggested.ask(selected?.form, context.app ? { app: context.app } : {}, given)
     .catch(() => {
       $("status").textContent = "Couldn’t load the extra questions. You can still send feedback.";
     });
@@ -332,7 +332,7 @@ function snapshot(manual) {
     // Text, or the position of a placed file in the list below.
     blocks: editor.blocks().map(block => typeof block === "string" ? block
       : files.findIndex(item => item.file === block.file)),
-    answers: suggested.details?.given(),
+    answers: suggested.given(),
     includeContext,
     recipient: recipient(),
     originalRecipient: draftRecipient,

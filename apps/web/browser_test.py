@@ -689,7 +689,7 @@ def narrate(browser, base, folder):
     page.get_by_label("Steps").fill("Sorted by title")
     # Changing the destination keeps an answer the new site didn't ask for.
     send_to("other.test")
-    expect(ui("#form strong")).to_have_text("Also in this draft")
+    expect(ui("#form strong")).to_have_text("From your draft")
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
     expect(page.get_by_label("Browser")).to_have_count(0)
     expect(page.get_by_role("link", name="Privacy policy")).to_have_attribute("href", "https://other.test/privacy")

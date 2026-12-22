@@ -1,6 +1,8 @@
 import { isText } from "./client.js";
 import { action, adoptStyles, excerpt } from "./draft-media.js";
 
+const isPicture = ({ file }) => /^image\/(png|jpeg|webp|gif)$/.test(file?.type);
+
 /**
  * Show suggestions below a draft, and load the details an app or site asks for.
  * An offer has a label and one of file, collect or answer. An undecided offer
@@ -31,7 +33,7 @@ export function mountSuggestions({
   const answered = name => media.files.some(item => item.field === name) ||
     offers.some(offer => offer.field?.name === name);
   const relevant = offer => !offer.field || details.shown().some(field => field.name === offer.field.name);
-  const usable = () => offers.filter(offer => (offer.answer || offer.file || offer.collect) && relevant(offer));
+  const usable = () => offers.filter(offer => offer.label && (offer.answer || offer.file || offer.collect) && relevant(offer));
   const undecided = () => usable().filter(offer => !offer.state);
 
   async function include(offer) {
@@ -72,6 +74,13 @@ export function mountSuggestions({
     list.replaceChildren(...open.map(offer => {
       const row = document.createElement("div");
       row.className = "suggestion";
+      if (isPicture(offer)) {
+        const look = action("Enlarge " + offer.label, "", () => media.preview(picture, offer.label));
+        const picture = media.picture(offer);
+        look.className = "thumbnail";
+        look.append(picture);
+        row.append(look);
+      }
       const text = document.createElement("div");
       const name = document.createElement("bdi");
       name.dir = "auto";
@@ -115,6 +124,8 @@ export function mountSuggestions({
   const api = {
     /** The answers on show, or undefined before a form loads. See mountForm. */
     get details() { return details; },
+    /** Answers to carry into another form or a saved draft. See mountForm. */
+    given: () => details?.given() ?? [],
     /** Offer something without adding it to the draft. */
     offer(...added) {
       offers.push(...added);
@@ -134,24 +145,34 @@ export function mountSuggestions({
     },
     render,
     /**
-     * Ask for details, replacing any earlier form. Answers the person gave carry
-     * over, in a group of their own if the new form doesn't ask for them.
-     * @param {object[]} fields Groups of fields from an app or site.
+     * Ask for details, replacing any earlier form. Answers the person gave stay.
+     * One that the new form doesn't ask for moves to a group of its own.
+     * @param {object[]} [fields] Groups of fields from an app or site.
      * @param {object} [known] Details already in the report, by name.
-     * @param {object[]} [given] Answers to restore instead, from details.given().
+     * @param {object[]} [answers] Answers from given(), such as a saved draft's.
      */
-    async ask(fields, known = {}, given) {
+    async ask(fields, known = {}, answers) {
       const turn = ++loading;
       const tools = await import("./form.js");
       if (turn !== loading || !section.isConnected) return;
-      given ??= details?.given() ?? [];
-      const extra = given.filter(({ value }) => value)
-        .map(({ field: { name, label, multiline } }) => ({ name, label, multiline }));
-      fields = [...fields, ...(extra.length ? [{ label: "Also in this draft", fields: extra }] : [])];
-      const wanted = tools.validateForm(fields).flatMap(group => group.fields);
+      const groups = tools.validateForm(fields).slice(0, 31);
+      const wanted = groups.flatMap(group => group.fields);
+      const asked = new Set(wanted.map(field => field.name));
+      const carried = (answers ?? api.given()).filter(answer =>
+        asked.has(answer.field.name) || answer.shown && answer.value);
+      const others = carried.filter(answer => !asked.has(answer.field.name))
+        .map(({ field: { name, label, multiline, options } }) => ({ name, label, multiline, options }));
+      if (others.length) groups.push({ label: "From your draft", fields: others });
+      known = { ...known, ...Object.fromEntries(carried.map(answer => [answer.field.name, answer.value])) };
       offers = offers.filter(offer => !offer.answer);
+      for (const item of media.files) {
+        if (!item.field || wanted.some(field => field.name === item.field && field.file)) continue;
+        item.source = item.field = undefined;
+      }
       for (const offer of offers) {
-        offer.field = undefined;
+        // Forget what an earlier form said about this offer.
+        offer.own ??= { label: offer.label, why: offer.why, important: offer.important };
+        Object.assign(offer, offer.own, { field: undefined });
         const field = wanted.find(field => field.name === offer.name && field.file);
         if (!field) continue;
         offer.field = field;
@@ -161,7 +182,7 @@ export function mountSuggestions({
       }
       form.replaceChildren();
       form.hidden = true;
-      details = tools.mountForm(form, fields, {
+      details = tools.mountForm(form, groups, {
         known,
         changed() {
           changed();
@@ -180,19 +201,27 @@ export function mountSuggestions({
         },
       });
       details.fits = tools.fitsField;
-      for (const { field, value } of given) details.set(field.name, value);
-      for (const field of details.offers()) if (!details.values()[field.name])
+      for (const field of details.offers())
         offers.push({ label: field.label, why: field.why, quote: field.value, important: true, field, answer: field.value });
       for (const field of wanted) if (field.file) details.attach(field.name, answered(field.name));
       render();
     },
-    /** Important offers and fields that still need a yes or no. */
-    choices() {
+    /** Include an offer by name, if there is one that isn't in the draft. */
+    async take(name) {
+      const offer = usable().find(offer => offer.name === name && offer.state !== "in");
+      if (offer) await include(offer);
+      return offer?.state === "in";
+    },
+    /**
+     * Important offers and fields that still need a yes or no.
+     * @param {string} [wanted] Name of an offer the message mentions.
+     */
+    choices(wanted) {
       const values = details?.values() ?? {};
       const unanswered = (details?.shown() ?? []).filter(field => field.important &&
         !offers.some(offer => offer.field?.name === field.name) &&
         (field.file ? !media.files.some(({ file }) => details.fits(field, file.type)) : !values[field.name]));
-      return [...undecided().filter(offer => offer.important),
+      return [...undecided().filter(offer => offer.important || wanted && offer.name === wanted),
         ...unanswered.map(field => ({ label: field.label, why: field.why, ask: field }))];
     },
     showChoices,
@@ -244,7 +273,8 @@ export function mountSuggestions({
               if (item) Object.assign(choice, item);
             }
             if (!choice.file) return;
-            body = isText(choice.file.type) ? excerpt(choice.file) : document.createElement("small");
+            if (isPicture(choice)) body = media.picture(choice).cloneNode();
+            else body = isText(choice.file.type) ? excerpt(choice.file) : document.createElement("small");
             if (body.tagName === "SMALL") body.textContent = choice.file.name + " · " + choice.file.size.toLocaleString() + " B";
           }
           look.append(body);
@@ -307,6 +337,9 @@ const styles = `
   .suggestion small{margin:0;font-size:12px}
   .suggestion button{min-width:36px;min-height:34px;padding:4px 9px;font-size:16px}
   .suggestion .plain{color:var(--brand)}
+  .suggestion .thumbnail{flex:none;width:72px;height:46px;min-height:0;padding:0;border:1px solid var(--edge);border-radius:7px;overflow:hidden}
+  .suggestion img{width:100%;height:100%;object-fit:cover;display:block}
+  .choice details img{display:block;max-width:100%;max-height:30dvh;border-radius:9px}
   .choice{border-bottom:1px solid var(--edge);padding:10px 0;margin-bottom:12px}
   .choice .line{margin-top:8px}
   .choice small{margin-top:2px}
