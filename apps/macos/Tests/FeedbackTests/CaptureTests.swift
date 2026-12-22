@@ -25,10 +25,16 @@ final class CaptureTests: XCTestCase {
         model.suggestForFreshDraft { false }
         XCTAssertTrue(model.capture.needsPermission)
         XCTAssertFalse(model.capture.preparing)
-        model.capture.requestAccess { false }
+        let button = CGRect(x: 1, y: 2, width: 3, height: 4)
+        var results: [Bool] = []
+        model.capture.requestAccess(from: button, guide: { source, done in
+            XCTAssertEqual(source, button)
+            done(false)
+        }) { results.append($0) }
         XCTAssertTrue(model.capture.needsPermission)
-        model.capture.requestAccess { true }
+        model.capture.requestAccess(guide: { $1(true) }) { results.append($0) }
         XCTAssertFalse(model.capture.needsPermission)
+        XCTAssertEqual(results, [false, true])
         XCTAssertNil(model.capture.suggestion)
         model.draft.message = "Saved"
         model.suggestForFreshDraft { XCTFail("Never check permission on resume"); return false }
@@ -48,7 +54,7 @@ final class CaptureTests: XCTestCase {
         }
         await Task.yield()
         XCTAssertNil(model.capture.suggestion)
-        XCTAssertNotNil(model.capture.notice)
+        XCTAssertTrue(model.capture.needsPermission)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
         XCTAssertTrue(try model.draft.review().draft.files.isEmpty)

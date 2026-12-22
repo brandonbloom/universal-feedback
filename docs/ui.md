@@ -51,6 +51,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | --- | --- |
 | Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Never **Sent** until the mail app or the person says so. |
 | Sharing a page name and web app version | **Include page details** |
+| A system permission would help | Say what it’s for, beside **Allow**. Stay with the person through System Settings and bring them back to the draft. |
 | A screenshot seems to be missing | **Send without a screenshot?** · **Add Screenshot** · **Send Anyway** |
 | Delivery succeeds | **Feedback #45 sent** |
 | Retrying could fix a failure | **Couldn’t send** · **Retry** |

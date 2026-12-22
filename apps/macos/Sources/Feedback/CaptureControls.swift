@@ -13,21 +13,26 @@ final class CaptureSession {
     private(set) var seconds: Int?
     private(set) var finishing = false
     private var stopRequested = false
+    // System Settings covers the display right after someone allows access.
+    private var settingsInFront = false
     private var preview: Task<Void, Never>?
     private var work: Task<Void, Never>?
 
     // Automatic capture stays in memory until explicitly attached or confirmed.
     // Only preflight permission while opening a fresh draft.
-    func suggest(target: CaptureTarget, permitted: () -> Bool = CGPreflightScreenCaptureAccess,
-                 screenshot: @escaping (CaptureTarget) async throws -> Evidence? = { target in
-                     try await ScreenCapture.screenshots(target.filters(), limit: ScreenCapture.maxBytes).first
-                 }) {
+    func suggest(target: CaptureTarget, permitted: () -> Bool = { ScreenAccess.granted },
+                 screenshot: ((CaptureTarget) async throws -> Evidence?)? = nil) {
         dismissSuggestion()
         guard !active else { return }
         guard permitted() else {
             needsPermission = true
-            notice = "Screen access unavailable. macOS may need permission again after an update."
             return
+        }
+        let hidingSettings = settingsInFront
+        settingsInFront = false
+        let screenshot = screenshot ?? { target in
+            try await ScreenCapture.screenshots(target.filters(hidingSettings: hidingSettings),
+                                                limit: ScreenCapture.maxBytes).first
         }
         preparing = true
         preview = Task {
@@ -36,19 +41,28 @@ final class CaptureSession {
             guard !Task.isCancelled else { return }
             preparing = false
             guard let image else {
-                notice = "Screenshot unavailable. Choose Capture to try again."
+                notice = CGPreflightScreenCaptureAccess() ? "Screenshot unavailable. Choose Capture to try again."
+                    : "Quit and reopen Feedback to finish turning on screenshots."
                 return
             }
             suggestion = image
         }
     }
 
-    func requestAccess(request: () -> Bool = CGRequestScreenCaptureAccess) {
-        guard needsPermission else { return }
-        needsPermission = !request()
-        notice = needsPermission
-            ? "Check Screen Recording in System Settings → Privacy & Security. Reopen Feedback if needed."
-            : "Use Capture to take a screenshot. Future drafts will suggest one automatically."
+    /// Walks the person through System Settings, then calls `finish` with the result.
+    func requestAccess(from source: CGRect? = nil,
+                       guide: (CGRect?, @escaping (Bool) -> Void) -> Void = AccessGuide.shared.present,
+                       finish: @escaping @MainActor (Bool) -> Void) {
+        guide(source) { [weak self] granted in
+            guard let self else { return }
+            if granted { self.accessGranted() }
+            finish(granted)
+        }
+    }
+
+    func accessGranted() {
+        needsPermission = false
+        settingsInFront = true
     }
 
     #if DEBUG
@@ -82,9 +96,20 @@ final class CaptureSession {
     }
 
     func begin(_ target: CaptureTarget, video: Bool, model: Composer) {
+        guard !active, !model.busy, model.report == nil else { return }
         notice = nil
+        // The system picker needs no permission.
+        if case .selection = target {} else if !ScreenAccess.granted {
+            requestAccess { granted in
+                MenuAgent.running?.returnFromSettings()
+                if granted { self.begin(target, video: video, model: model) }
+            }
+            return
+        }
+        let hidingSettings = settingsInFront
+        settingsInFront = false
         perform(model: model) {
-            let filters = try await target.filters()
+            let filters = try await target.filters(hidingSettings: hidingSettings)
             try Task.checkCancellation()
             let limit = try model.draft.captureLimit(count: filters.count)
             if !video { return try await ScreenCapture.screenshots(filters, limit: limit) }
@@ -132,6 +157,8 @@ final class CaptureSession {
 
     func reset() {
         dismissSuggestion()
+        AccessGuide.shared.cancel()
+        settingsInFront = false
         cancel()
     }
 }
@@ -161,6 +188,7 @@ struct CaptureMenu: View {
 struct CaptureControls: View {
     @ObservedObject var model: Composer
     let inspect: (Evidence) -> Void
+    @State private var allow = NSView()
 
     var body: some View {
         let capture = model.capture
@@ -181,15 +209,31 @@ struct CaptureControls: View {
             }
         } else if capture.preparing {
             ProgressView("Preparing screenshot…").controlSize(.small)
+        } else if capture.needsPermission {
+            HStack(spacing: 12) {
+                Image(systemName: "camera.viewfinder").font(.system(size: 26)).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Screen Recording").font(.callout.weight(.semibold))
+                    Text("Let Feedback suggest a screenshot of what you’re reporting.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button("Allow") {
+                    capture.requestAccess(from: allow.screenFrame) { MenuAgent.running?.returnFromSettings(granted: $0) }
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.blue)
+                .background { ScreenAnchor(view: allow) }
+                .help("Open System Settings to allow Screen Recording")
+                Button("Not now", systemImage: "xmark") { capture.dismissSuggestion() }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Not now")
+            }
         } else if let notice = capture.notice {
             HStack {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Retry") { capture.begin(.currentDisplay(), video: false, model: model) }
                     .help("Capture and attach a screenshot of the current display")
-                if capture.needsPermission {
-                    Button("Allow Screen Access…") { capture.requestAccess() }
-                }
             }
         }
         if !capture.active, let file = capture.automatic, let image = NSImage(data: file.bytes) {

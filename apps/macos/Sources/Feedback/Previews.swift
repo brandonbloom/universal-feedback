@@ -41,6 +41,28 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.emailed = EmailHandoff()
     return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
 }
+#Preview("Screen access") {
+    let model = Composer()
+    model.configureReceiver(port: "57704", approval: nil)
+    model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
+    model.capture.suggest(target: .current(1), permitted: { false })
+    model.cursor.focus = nil
+    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+}
+
+#Preview("Screen access guide") {
+    let app = GuideApp(url: URL(fileURLWithPath: "/Applications/Feedback.app"), name: "Feedback",
+                       icon: .feedbackMark)
+    return VStack {
+        ForEach([GuideState.Step.drag, .turnOn, .done], id: \.self) { step in
+            let state = GuideState()
+            let _ = state.step = step
+            AccessGuideView(state: state, app: app) {}.frame(width: 512, height: GuideLayout.height)
+        }
+    }
+    .padding(20)
+    .environment(\.accessibilityReduceMotion, true)
+}
 #Preview("Draft") { composerPreview() }
 #Preview("Retry") { composerPreview(failed: true) }
 
