@@ -1,5 +1,7 @@
 # Universal Feedback Bundle
 
+**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the SDKs, apps and receivers use until they move to it.
+
 This is the format at rest. A [report builder](builder.html) can [send fields and files directly](delivery.html) without ever writing a bundle. The [manifest schema](spec/2026.12.20/manifest.schema.json) and the constraints below apply together. Try a [one-sentence example](note.json) or a [video declaration](video.json) with an illustrative digest.
 
 A suggested filename can come from the subject. For example, “Video freezes!” becomes `video-freezes.ufb`. With no usable subject, the exporter falls back to its default name. Renaming the file leaves the report ID unchanged. Check the filename before sharing a sensitive subject.

@@ -6,6 +6,8 @@ from pathlib import Path
 
 from markdown.extensions.codehilite import CodeHilite
 
+from ufb.model import VERSION
+
 
 def json_example(data):
     return CodeHilite(json.dumps(data, indent=2, ensure_ascii=False), lang="json").hilite()
@@ -30,7 +32,7 @@ def formats(item):
 
 
 def api_reference():
-    spec = json.loads(Path("spec/openapi.json").read_text())
+    spec = json.loads(Path("spec", VERSION, "openapi.json").read_text())
     rows = []
     for path, methods in spec["paths"].items():
         for method, op in methods.items():

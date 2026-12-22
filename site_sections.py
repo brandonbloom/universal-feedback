@@ -12,17 +12,21 @@ groups = {
         "prior": "Prior art",
     },
     "Specification": {
-        "builder": "Report builder",
-        "delivery": "Delivery",
-        "discovery": "Destinations",
-        "bundle": "Bundle format",
+        "sink": "Sink",
+        "tracker": "Tracker",
         "content": "Content types",
-        "profiles": "Collector profiles",
         "annotations": "Annotations",
         "privacy": "Privacy",
     },
+    "Being replaced": {
+        "bundle": "Bundle format",
+        "delivery": "Delivery",
+        "discovery": "Destinations",
+        "profiles": "Collector profiles",
+    },
     "SDKs & tools": {
         "clients": "Official SDKs",
+        "builder": "Report builder",
         "web": "Web SDK",
         "go": "Go SDK",
         "swift": "Swift SDK",
@@ -48,14 +52,12 @@ groups = {
     },
 }
 
-# Drafts are for review. They stay out of the published site, so building them is opt-in.
-drafts = {
-    "draft-sink": "Sink",
-    "draft-tracker": "Tracker",
-    "draft-decisions": "Decisions",
-} if os.getenv("UFB_DRAFTS") == "1" else {}
-if drafts:
-    groups = {"Next spec (draft)": drafts, **groups}
+# These pages live in spec/. The decision log names people, so only a private preview includes it.
+spec = {"sink", "tracker"}
+preview = os.getenv("UFB_PREVIEW") == "1"
+if preview:
+    spec.add("decisions")
+    groups["Specification"]["decisions"] = "Decision log"
 
 destinations = {"registry": "Registry", "review": "Design review"}
 sections = {slug: title for pages in groups.values() for slug, title in pages.items()}

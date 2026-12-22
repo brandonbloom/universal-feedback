@@ -41,7 +41,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("sink/store.go"), {"sink", "cli"})
         self.assertEqual(affected("sink/sink_test.go"), {"sink"})
         self.assertEqual(affected("cmd/ufb/sink.go"), {"sink", "cli"})
-        self.assertEqual(affected("drafts/spec/hurl/sending.hurl"), {"sink"})
+        self.assertEqual(affected("spec/hurl/sending.hurl"), {"docs", "sink"})
         self.assertEqual(affected("ci/sink.sh"), {"sink"})
         self.assertEqual(affected("go.mod"), {"go", "receiver", "cli", "sink"})
 

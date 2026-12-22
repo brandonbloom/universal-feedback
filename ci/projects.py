@@ -19,8 +19,12 @@ def affected(path):
         return GO | {"sink"}
     if path.startswith("sink/"):
         return {"sink"} if path.endswith("_test.go") else {"sink", "cli"}
-    if path.startswith("drafts/spec/") or path == "ci/sink.sh":
+    if path == "ci/sink.sh":
         return {"sink"}
+    if path.startswith("spec/2026.12.20/") or path == "spec/profiles.json":
+        return {"docs"}
+    if path.startswith("spec/"):
+        return {"docs", "sink"}
     if path == "cmd/ufb/sink.go":
         return {"sink", "cli"}
     if len(p.parts) == 1 and p.suffix == ".go":
@@ -94,7 +98,7 @@ def affected(path):
         return {"python", "docs"} if p.name in {"model.py", "server.py", "routes.py"} else {"python"}
     if path in {"tests/test_python_sdk.py", "tests/test_protocol.py"}:
         return {"python"}
-    if path.startswith(("docs/", "site/", "examples/", "spec/")) or path in {
+    if path.startswith(("docs/", "site/", "examples/")) or path in {
         "site_sections.py", "handbook.py", "api_reference.py", "references.py",
         "registry.json", "tests/test_contract.py", "ADOPTION.md", "HANDOFF.md",
     }:

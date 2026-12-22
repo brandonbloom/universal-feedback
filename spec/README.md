@@ -1,17 +1,15 @@
-# Draft: the next UFB spec
+# The UFB spec
 
-A draft for review. It replaces nothing yet: the working spec is still in `spec/`. Only the draft Go receiver in `sink/` uses these files. They live here because the site publishes every JSON file under `spec/`.
-
-- [Sink spec](sink.md): the bundle, sending it, and finding where to send it, and asking for details
+- [Sink spec](sink.md): the bundle, sending it, finding where to send it, and asking for details
 - [Tracker spec](tracker.md): following a report, replying, removing it, and saved drafts
-- [Decisions](decisions.md): what was decided, why, and what would reopen it
+- [Decision log](decisions.md): what was decided, why, and what would reopen it. It names people, so it stays off the public site.
 - [Report fields](feedback.schema.json), [site description](destination.schema.json), [form](form.schema.json), [sink API](openapi.json) and [tracker report](report.schema.json)
 - [Examples](examples/cases.json): good and bad reports with the expected result
 - [Composer examples](examples/composer.json): how a message splits into text and files, and which form fields show
 
-Run `python drafts/spec/check.py` to check the schemas and every example. The checker is a small reader written only from the spec.
+Every JSON file here is published with the site, along with the sink and tracker specs.
 
-`UFB_DRAFTS=1 make site` adds the drafts to the docs site for review. The published site leaves them out.
+Run `python spec/check.py` to check the schemas and every example. The checker is a small reader written only from the spec.
 
 ## Test a sink
 
@@ -19,11 +17,15 @@ Run `python drafts/spec/check.py` to check the schemas and every example. The ch
 
 ```sh
 go run ./cmd/ufb sink -dir "$(mktemp -d)" &
-python drafts/spec/conformance.py http://127.0.0.1:8788
+python spec/conformance.py http://127.0.0.1:8788
 ```
 
 It generates one request per example, then runs the HTTP rules in `hurl/`. `bash ci/sink.sh` does all of this on Linux, including fetching Hurl.
 
 `ufb sink -form form.json` publishes a form, for trying a composer against it.
+
+## The older format
+
+`2026.12.20/` and `profiles.json` describe what the SDKs, apps and other receivers still use. `contract.py` generates part of it. Delete each piece once nothing uses it.
 
 Still to write: the tracker's API description, annotations, and the generators for SDK types and reference docs.

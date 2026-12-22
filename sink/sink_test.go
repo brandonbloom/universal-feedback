@@ -40,7 +40,7 @@ func bundle(t *testing.T, method uint16, entries [][2]string) []byte {
 }
 
 func TestSpecExamples(t *testing.T) {
-	data, err := os.ReadFile("../drafts/spec/examples/cases.json")
+	data, err := os.ReadFile("../spec/examples/cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

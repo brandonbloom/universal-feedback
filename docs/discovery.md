@@ -1,5 +1,7 @@
 # Destination discovery
 
+**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the SDKs, apps and receivers use until they move to it.
+
 A **destination** is an address for feedback. A **tracker** is an optional way to check a submission later. A site can accept feedback without exposing a tracker, history, or any details of what happens after delivery.
 
 Discovery does not establish trust or promise a private audience. See the [proposal for audience and forwarding disclosures](vision.html#trust-and-audience).

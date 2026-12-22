@@ -98,7 +98,7 @@ The experiment keeps each manifest under a distinct layer path and rejects confl
 1. Use the [demo](demo.html) to submit one sentence without picking a category. Try an attachment without text.
 2. Add the activity log, remove context and export locally. Inspect the resulting archive with the CLI.
 3. Send that file twice. Find one receipt. Append a note in Sent.
-4. Compare [the entity model](model.html) with the [HTTP contract](spec/openapi.json). Discuss which features a minimal receiver must have.
+4. Compare [the entity model](model.html) with the [HTTP contract](spec/2026.12.20/openapi.json). Discuss which features a minimal receiver must have.
 
 ## Adoption scenarios
 

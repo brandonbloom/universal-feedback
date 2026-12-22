@@ -69,7 +69,6 @@ api["paths"]["/ufb/form"] = {
         },
     },
 }
-write("spec/openapi.json", api)
 schema = Manifest.model_json_schema()
 schema.update(
     {
@@ -78,9 +77,9 @@ schema.update(
         "title": "Universal Feedback Bundle · " + VERSION + " · unstable",
     }
 )
-write("spec/manifest.schema.json", schema)
 versioned = Path("spec", VERSION)
 versioned.mkdir(parents=True, exist_ok=True)
+write(versioned / "openapi.json", api)
 write(versioned / "manifest.schema.json", schema)
 # A front matter validator cannot inspect the Markdown body. Validate the
 # complete report after combining the header and body in the reader.
@@ -91,7 +90,7 @@ del schema["properties"]["message"]
 del schema["anyOf"]
 write(versioned / "feedback.schema.json", schema)
 # Bind from the published artifact so a contract diff includes all generated surfaces.
-api = json.loads(Path("spec/openapi.json").read_text())
+api = json.loads((versioned / "openapi.json").read_text())
 routes = {
     item["operationId"]: path
     for path, verbs in api["paths"].items()

@@ -1,6 +1,6 @@
 """Test any UFB sink with Hurl.
 
-    python drafts/spec/conformance.py http://127.0.0.1:8788
+    python spec/conformance.py http://127.0.0.1:8788
 
 Sends every example report and checks the HTTP rules. It leaves test reports
 behind, so point it at a disposable sink. Extra arguments go to Hurl, such as
