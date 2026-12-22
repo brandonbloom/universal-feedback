@@ -7,6 +7,8 @@ struct DestinationSearch: Equatable {
     var typed: String?
     var highlighted: Int?
     var closed = false
+    /// What “To” said before they typed. Escape puts it back.
+    var original: String?
 }
 
 /// “To”, as in a mail app: type an address, or pick a suggestion from the list under it.
@@ -16,6 +18,8 @@ struct DestinationField: View {
     @Binding var search: DestinationSearch
     /// Pass nil to keep what is typed and go on to the message.
     let choose: (DestinationSuggestion?) -> Void
+    /// Go to the message, whatever “To” says.
+    let leave: () -> Void
     @State private var inspecting = false
 
     private var suggestions: [DestinationSuggestion] {
@@ -40,7 +44,8 @@ struct DestinationField: View {
             } else {
                 TextField("Email address", text: Binding(get: { model.destinationText }, set: { enter($0) }))
                     .textFieldStyle(.plain).fontWeight(.semibold)
-                    .textContentType(.emailAddress).autocorrectionDisabled()
+                    // No email content type. macOS would offer the person’s own address over this list.
+                    .autocorrectionDisabled()
                     .overlay(alignment: .leading) {
                         if let completion {
                             HStack(spacing: 0) {
@@ -62,11 +67,8 @@ struct DestinationField: View {
                     .onKeyPress(.rightArrow) { completion != nil && cursorAtEnd ? accept() : .ignored }
                     .onKeyPress(.escape) {
                         guard focused else { return .ignored }
-                        if search.typed != nil, !suggestions.isEmpty {
-                            search.closed = true
-                        } else if model.unfinished == nil {
-                            choose(nil)
-                        } else { return .ignored }
+                        if let original = search.original, !original.isEmpty { model.enterDestination(original) }
+                        leave()
                         return .handled
                     }
                     .onChange(of: focused) {
@@ -104,17 +106,15 @@ struct DestinationField: View {
 
     private func enter(_ text: String) {
         guard text != model.destinationText else { return }
+        let original = search.original ?? model.destinationText
         model.enterDestination(text)
-        search = DestinationSearch(typed: model.destinationText)
-        // Return keeps a finished address, even if a longer one starts the same way.
-        if let unfinished = model.unfinished, !unfinished.isEmpty, !suggestions.isEmpty { search.highlighted = 0 }
+        search = DestinationSearch(typed: model.destinationText, original: original)
+        // Return keeps a finished address or site, even if a longer one starts the same way.
+        if !(model.unfinished ?? "").isEmpty, !model.canFindSecurity, !suggestions.isEmpty { search.highlighted = 0 }
     }
 
     private func move(_ step: Int) -> KeyPress.Result {
-        if search.closed {
-            search.closed = false
-            return .handled
-        }
+        search.closed = false
         let all = suggestions
         guard !all.isEmpty else { return .ignored }
         let next = ((search.highlighted ?? (step > 0 ? -1 : 0)) + step + all.count) % all.count

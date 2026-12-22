@@ -73,7 +73,7 @@ The window closes and the local draft is removed once delivery and any local han
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type, with the rest of the best match in gray. Press Tab or Return to take it, or pick another with the mouse or the arrow keys.
+1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type, with the rest of the best match in gray. Press Tab or Return to take it, or pick another with the mouse or the arrow keys. Escape puts the last destination back.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
 
 The composer then closes and lists the report under **Sent feedback**. It can’t see whether you sent the email, so it assumes you did. If your mail app doesn’t open, the draft stays.

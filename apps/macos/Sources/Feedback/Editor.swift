@@ -304,7 +304,7 @@ struct Editor: View {
                     if addressing, !search.closed {
                         DestinationSuggestions(suggestions: model.destinationSuggestions(for: search.typed),
                                                highlighted: search.highlighted, choose: choose)
-                            .padding(.leading, 34).padding(.top, 4)
+                            .padding(.leading, 27).padding(.top, 4)
                     }
                 }
             Divider()
@@ -334,7 +334,8 @@ struct Editor: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            DestinationField(model: model, focused: $addressing, search: $search, choose: choose)
+            DestinationField(model: model, focused: $addressing, search: $search,
+                             choose: choose, leave: leaveDestination)
             if model.report == nil && !hasSubject {
                 Button("Subject", systemImage: "plus") {
                     showingSubject = true
@@ -359,6 +360,10 @@ struct Editor: View {
             return
         }
         guard model.unfinished == nil else { return }
+        leaveDestination()
+    }
+
+    private func leaveDestination() {
         addressing = false
         model.cursor.focus = model.cursor.position ?? MessagePosition()
         model.objectWillChange.send() // The message takes the focus when it updates.

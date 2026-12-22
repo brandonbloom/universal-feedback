@@ -414,7 +414,7 @@ struct Editor: View {
         }
         let all = [DestinationSuggestion(title: Household.name, icon: "house", chosen: household)] + recent
         // The destination that was there is something to change, not something to search for.
-        return DestinationSuggestion.matching(report.destination == previousDestination ? "" : report.destination, in: all)
+        return DestinationSuggestion.matching(report.destination == previousDestination ? "" : report.destinationText, in: all)
     }
 
     private func choose(_ suggestion: DestinationSuggestion) {
