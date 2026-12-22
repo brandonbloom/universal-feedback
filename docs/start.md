@@ -2,7 +2,7 @@
 
 Universal Feedback Bus (UFB) gives you and your agents one way to report a problem or suggest a change on any app or website. You choose what to share, where to send it and whether to save it for later.
 
-It is meant to be useful even when the people you’re writing to have never heard of it. **Coming next:** type any email address and send them an ordinary email with your words and screenshots. See the [roadmap](roadmap.html).
+It is meant to be useful even when the people you’re writing to have never heard of it. Type any email address in the [Mac](macos.html#email) or [iPhone](ios.html#email) app, the [browser extension](extension.html#email) or the [web app](web-app.html), and they get an ordinary email with your words and screenshots.
 
 Say a video freezes when you turn on captions. You have [two ways to report it](model.html#feedback-entry).
 
@@ -33,7 +33,7 @@ The demo is for a trusted local user. Anyone with access to this receiver can re
 
 ## Receive feedback
 
-If you make an app or site, you can start small and add more only when you need it. [Design goals](vision.html#adoption) describes each step, from listing an email address to running your own receiver.
+If you make an app or site, you can start small and add more only when you need it. [Tell people where to send feedback](received.html#address) with one small file. [Design goals](vision.html#adoption) describes each step after that.
 
 ## Before sending
 
