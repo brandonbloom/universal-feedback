@@ -192,14 +192,14 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc private func captureDisplay() {
         guard ScreenAccess.granted else {
             AccessGuide.shared.present(from: item.button?.window?.frame) { [weak self] granted in
-                if granted { self?.captureDisplay(hidingSettings: true) }
+                if granted { self?.takeScreenshot(hidingSettings: true) }
             }
             return
         }
-        captureDisplay(hidingSettings: false)
+        takeScreenshot(hidingSettings: false)
     }
 
-    private func captureDisplay(hidingSettings: Bool) {
+    private func takeScreenshot(hidingSettings: Bool) {
         guard quickCapture == nil, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
         let target = CaptureTarget.currentDisplay()
         // Default mode resumes after the menu stops tracking. Give its fade-out

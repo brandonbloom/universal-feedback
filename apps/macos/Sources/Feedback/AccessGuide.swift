@@ -40,9 +40,11 @@ enum GuideLayout {
 @MainActor @Observable
 final class GuideState {
     enum Step { case drag, turnOn, done }
-    var step = Step.drag
+    var step: Step
     var dragging = false
     var progress: CGFloat = 1
+
+    init(step: Step = .drag) { self.step = step }
 }
 
 /// Opens Screen Recording in System Settings and docks a small panel to the
@@ -189,6 +191,7 @@ final class AccessGuide {
 struct AccessGuideView: View {
     let state: GuideState
     var app = GuideApp.current
+    var animatesArrow = true
     let back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -198,7 +201,7 @@ struct AccessGuideView: View {
                 marker.frame(width: 24, height: 28)
                 message.font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.leading, 48)
+            .padding(.leading, 46)
             HStack(spacing: 14) {
                 Button(action: back) {
                     Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
@@ -239,7 +242,7 @@ struct AccessGuideView: View {
         if state.step == .done {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(.green)
                 .transition(.scale)
-        } else if reduceMotion {
+        } else if reduceMotion || !animatesArrow {
             arrow
         } else {
             arrow.phaseAnimator([0, -5]) { view, offset in view.offset(y: offset) } animation: { _ in

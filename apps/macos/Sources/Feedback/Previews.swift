@@ -53,15 +53,13 @@ private func composerPreview(failed: Bool = false) -> some View {
 #Preview("Screen access guide") {
     let app = GuideApp(url: URL(fileURLWithPath: "/Applications/Feedback.app"), name: "Feedback",
                        icon: .feedbackMark)
-    return VStack {
+    return VStack(spacing: 32) {
         ForEach([GuideState.Step.drag, .turnOn, .done], id: \.self) { step in
-            let state = GuideState()
-            let _ = state.step = step
-            AccessGuideView(state: state, app: app) {}.frame(width: 512, height: GuideLayout.height)
+            AccessGuideView(state: GuideState(step: step), app: app, animatesArrow: false) {}
+                .frame(width: 512, height: GuideLayout.height)
         }
     }
     .padding(20)
-    .environment(\.accessibilityReduceMotion, true)
 }
 #Preview("Draft") { composerPreview() }
 #Preview("Retry") { composerPreview(failed: true) }

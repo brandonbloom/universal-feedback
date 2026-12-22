@@ -51,7 +51,9 @@ final class CaptureSession {
 
     /// Walks the person through System Settings, then calls `finish` with the result.
     func requestAccess(from source: CGRect? = nil,
-                       guide: (CGRect?, @escaping (Bool) -> Void) -> Void = AccessGuide.shared.present,
+                       guide: @MainActor (CGRect?, @escaping (Bool) -> Void) -> Void = {
+                           AccessGuide.shared.present(from: $0, completion: $1)
+                       },
                        finish: @escaping @MainActor (Bool) -> Void) {
         guide(source) { [weak self] granted in
             guard let self else { return }
