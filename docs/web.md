@@ -6,7 +6,7 @@ The Web SDK supports both [embedded and standalone feedback](model.html#feedback
 
 <h2 id="embedding">Embedding</h2>
 
-Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Choose **Add → + Activity log** to include the action without the task text. The hosted example saves bundles offline. Run the example locally to send a report and check **Sent**.
+Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Under **Suggested**, choose **+** beside **Activity log** to include the action without the task text. The hosted example saves bundles offline. Run the example locally to send a report and check **Sent**.
 
 The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or use the [report builder](builder.html) for a custom UI. Preparing the report is local.
 
@@ -30,7 +30,7 @@ Set `app` and `component` to identify what the report concerns. Set `reportingAp
 
 A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This also shows a **To:** line with the destination. Use `standalone: true` to show that line independently of the page details controls.
 
-The embedded composer shows the subject, note, context and attachments. Use `delivery.notice` for a privacy warning such as “This creates a public issue.” Send checks still flag potentially sensitive information for other origins. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
+The embedded composer shows the subject, note, context and attachments. Set `delivery.audience` to `"public"` or `"private"`. A public one shows a warning and asks for confirmation. Use `delivery.notice` to word the warning yourself, such as “This creates a public issue.” Send checks still flag potentially sensitive information for other origins. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
 
 <h2 id="sizes">What loads when</h2>
 
@@ -85,7 +85,7 @@ import { emailDraft } from "./web/mail.js";
 const file = await emailDraft({
   email: destination.email,
   subject: report.subject,
-  message: report.message,
+  message: report.text,
   bundle: await report.export()
 });
 ```
@@ -111,7 +111,55 @@ Comments travel in [annotations.json](annotations.html#page-annotations). Saving
 
 `present()` checks the page selection before loading the dialog. To capture a selection that the button would clear on focus, call `selectedPageText()` from the embed module on pointer down and pass the result as `selectedText` when opening the draft. Use an empty string to disable the suggestion. The helper skips form fields, editable regions, hidden or private containers marked with `hidden`, `aria-hidden="true"` or `data-ufb-private`, and selections longer than 16,384 UTF-16 code units. It never reads the clipboard.
 
-Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. **Add all** and **Exclude all** affect suggestions only. Before sending or exporting, **Send checks** groups undecided suggestions and missing attachments in one prompt. **Cancel** returns to editing. **Continue** omits undecided suggestions. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
+Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. An undecided suggestion stays out, and **Send** doesn’t stop to ask. A dismissed one moves to the **Add** menu. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
+
+<h2 id="suggestions">Suggest your own files</h2>
+
+```javascript
+await present({
+  suggestions: [{
+    label: "Player log",
+    why: "Shows why playback stopped. It lists the titles you watched.",
+    important: true,
+    collect: () => ({ file: new File([log], "player.log", { type: "text/plain" }) })
+  }]
+});
+```
+
+`collect` runs only when the person includes the file or asks to see it. Use `file` instead if you already have it. With `important: true`, **Send** asks once if the person hasn’t decided. They can look at the file, include it or send without it. Use this for something that would help a lot but might be private.
+
+<h2 id="narrative">Pictures between paragraphs</h2>
+
+People can write before, between and after pictures. Pasting or attaching one picture puts it after the line with the cursor. Use its menu to move it up, down or to the gallery, or drag it. To open a draft with a screenshot the person just asked for, place it in the message.
+
+```javascript
+await present({ message: ["", { file: screenshot }] });
+```
+
+`ReportBuilder` accepts the same list. Attach the files too. The prepared `message` [refers to them by ID](bundle.html#placed-media), and `text` has filenames instead, for forms and email.
+
+<h2 id="form">Ask for details</h2>
+
+Ask only for what you need. Every answer is optional.
+
+```javascript
+await present({
+  form: [{
+    label: "Where it happened",
+    fields: [
+      { name: "platform", label: "Platform", options: ["web", "ios"] },
+      { name: "browser", label: "Browser", when: { platform: ["web"] } },
+      { name: "version", label: "Version", value: "2.4" }
+    ]
+  }]
+});
+```
+
+- `when` shows a field or group only for the listed answers. It can use `app` and fields earlier in the form.
+- `value` supplies an answer you already know. The composer also fills in `platform` and `browser` if you ask for them. These known answers collapse into one line that people can open, change or leave out.
+- `multiline`, `options`, `why` and `important` work as their names suggest. `file` lists media types and asks for a file. Offer one by giving a suggestion the same `name`.
+
+Answers travel in a `details.json` attachment with the profile `details`. It holds one flat object of names and text.
 
 ## Add Send checks
 

@@ -30,6 +30,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
         self.assertEqual(affected("web/mail.js"), affected("web/client.js"))
         self.assertEqual(affected("web/send-checks.js"), affected("web/client.js"))
+        self.assertEqual(affected("web/message.js"), affected("web/client.js"))
         self.assertEqual(affected("web/client.js"), {"docs", "web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})

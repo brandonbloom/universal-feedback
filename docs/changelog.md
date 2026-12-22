@@ -6,6 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- In the [web composer](web.html#narrative), write before, between and after pictures. The order is saved in the message. Undecided suggestions are left out without a prompt, unless the app marks one as important.
+- Apps can [ask for details](web.html#form) in the web composer, with fields that depend on earlier answers.
 - **Subject** replaces **Title**. Update SDK calls, manifest fields and MCP inputs from `title` and `titleSource` to `subject` and `subjectSource`. Use `-subject` with the Go CLI. Upgrade receivers before sending the new fields.
 - [Email destinations](discovery.html#email) let Studio and the extension save an email draft with the bundle attached.
 - The docs and screenshots follow your system appearance. See the [iOS guide](ios.html) for draft and sent previews.

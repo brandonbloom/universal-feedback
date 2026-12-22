@@ -14,7 +14,9 @@ async function send(report) {
   const fields = ["message", "subject", "subjectSource", "app", "component", "reportingApp", "reportingAppVersion"];
   const data = new FormData();
   for (const field of fields) {
-    if (report[field] !== undefined) data.append(field, report[field]);
+    // A form gives files new IDs, so send filenames in place of references.
+    const value = field === "message" ? report.text : report[field];
+    if (value !== undefined) data.append(field, value);
   }
   for (const { file } of report.files) data.append("file", file);
   const request = new Request(local, {
