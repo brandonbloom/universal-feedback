@@ -103,8 +103,9 @@ final class CaptureSession {
         // The system picker needs no permission.
         if case .selection = target {} else if !ScreenAccess.granted {
             requestAccess { granted in
-                MenuAgent.running?.returnFromSettings()
-                if granted { self.begin(target, video: video, model: model) }
+                let relaunching = granted && ScreenAccess.needsRelaunch
+                MenuAgent.running?.returnFromSettings(granted: relaunching)
+                if granted, !relaunching { self.begin(target, video: video, model: model) }
             }
             return
         }
