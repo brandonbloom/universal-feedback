@@ -304,7 +304,7 @@ A receiver can ask for details with a **form**: a list of groups of fields. A si
 ]
 ```
 
-A group has `fields`, and optionally `label` and `when`. A field has:
+A form MUST match the [form schema](form.schema.json). A group has `fields`, and optionally `label` and `when`. A field has:
 
 | Field | Meaning |
 | --- | --- |
