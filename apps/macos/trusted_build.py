@@ -19,9 +19,12 @@ def api(path):
 def verify_merge(sha, parent, fetch=api):
     commit = fetch("commits/" + sha)
     prs = fetch(f"commits/{sha}/pulls")
-    if (not commit["commit"]["verification"]["verified"]
-            or len(commit["parents"]) != 2 or commit["parents"][0]["sha"] != parent):
-        raise ValueError("Expected a signed merge on the trusted first-parent chain")
+    parents = [row["sha"] for row in commit["parents"]]
+    # GitHub signs a squash as web-flow. It has one parent, so it can't name the PR's head.
+    squashed = len(parents) == 1 and (commit["committer"] or {}).get("login") == "web-flow"
+    if (not commit["commit"]["verification"]["verified"] or parents[:1] != [parent]
+            or not (squashed or len(parents) == 2)):
+        raise ValueError(f"Commit {sha} is not a signed merge on the trusted first-parent chain")
     matches = [pr for pr in prs if pr["merge_commit_sha"] == sha]
     if len(matches) != 1:
         raise ValueError("Expected one merged pull request")
@@ -29,7 +32,7 @@ def verify_merge(sha, parent, fetch=api):
     if not (pr["merged"] and pr["merge_commit_sha"] == sha and
             pr["merged_by"]["login"] == pr["user"]["login"] == OWNER and
             pr["base"]["repo"]["full_name"] == pr["head"]["repo"]["full_name"] == REPO and
-            pr["base"]["ref"] == "main" and pr["head"]["sha"] == commit["parents"][1]["sha"]):
+            pr["base"]["ref"] == "main" and (squashed or pr["head"]["sha"] == parents[1])):
         raise ValueError("Refusing an untrusted pull request")
 
 

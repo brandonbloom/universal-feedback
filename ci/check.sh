@@ -25,7 +25,7 @@ if [[ "$suite" == basic ]]; then
     macos|ios)
       if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; else
         swiftc -frontend -parse ci/evidence/scrub.swift
-        python3 apps/macos/Tests/test_update.py
+        python3 -m unittest discover -s apps/macos/Tests
       fi
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
         xargs -0 swiftc -frontend -parse
@@ -113,7 +113,7 @@ case "$project" in
     xcodegen generate --spec "apps/$project/project.yml"
     if [[ "$project" == macos ]]; then
       UFB_TEST_CPU=1 bash ci/evidence/test.sh
-      python3 apps/macos/Tests/test_update.py
+      python3 -m unittest discover -s apps/macos/Tests
       swift test --package-path apps/macos
       destination='platform=macOS'
     else

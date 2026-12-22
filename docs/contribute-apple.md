@@ -75,7 +75,7 @@ gh api repos/brandonbloom/universal-feedback/actions/workflows/mac.yml/dispatche
 
 The app updater doesn't use a runner. It pulls from main instead.
 
-Before each update, the installed copy of `apps/macos/trusted_build.py` checks the official branch tip and each first-parent merge since the last verified commit against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop updates. After reviewing a direct push yourself, run the installer again to accept it. Installing by hand vouches for that revision and its history.
+Before each update, the installed copy of `apps/macos/trusted_build.py` checks the official branch tip and each first-parent merge since the last verified commit against GitHub. Only merge commits and squash merges that GitHub signed qualify, for same-repository PRs opened and merged by the owner. Rebase merges don't. Direct pushes, divergent history and unverified changes stop updates. After reviewing a direct push yourself, run the installer again to accept it. Installing by hand vouches for that revision and its history.
 
 The installer never replaces an existing copy of the trust gate. Review changes to it, then replace it manually. To check for an update right now, including the screenshot comparison, run it from the repository root.
 
