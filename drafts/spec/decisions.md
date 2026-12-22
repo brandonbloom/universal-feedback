@@ -1,0 +1,46 @@
+# Decisions
+
+When goals conflict, the higher one wins. Brandon approved this order on 2026-12-22.
+
+1. **The reporter comes first.** Less effort, and control over what leaves their device.
+2. **The simplest receiver must work.** Anything that needs a smarter one is optional.
+3. **A person can read it without our software.**
+4. **Borrow before inventing.**
+5. **Leave it out.** Adding later is easy. Removing isn't.
+
+If none applies, try the options on four reports: a screenshot from a phone, one sentence from the old TV on a bad connection, a bundle emailed to a friend with no UFB software, and a stranger writing a sender from the spec alone. If every option passes, leave it out or copy the nearest standard.
+
+## Decided by Brandon
+
+| Question | Decision | Reopen if |
+| --- | --- | --- |
+| Can a receiver accept the bundle itself? | Yes. It is the main way to send. | |
+| Must the SDK builder match the network API? | No. Standalone drafts stay local. Late files and saved drafts are supported on the network. | |
+| How are attachments stored? | `attachments/ORIGINAL-NAME`, apart from structured files. | |
+| Is there one kind of receiver? | No. A sink only takes reports. A tracker also lets people follow them. | |
+| Where do rules live? | In one place, with other files generated from it. | |
+| What happens to unknown fields? | Kept and shown, never refused. | They are used to hide data |
+| How does the format change? | Editions are named by date. Once stable, they only add and never break compatibility. | |
+
+## Proposed in this draft
+
+| Question | Proposal | Settled by | Reopen if |
+| --- | --- | --- | --- |
+| Where do structured files go? | `data/` | Brandon's split. The name is ours. | A clearer name turns up |
+| What does a reader do with the edition? | Nothing. It never refuses a report over it. New features are announced in the site description. | Brandon's compatibility rule | |
+| Is front matter required? | No. A plain sentence is a report. | 1 | Files can't be told apart from other Markdown |
+| Is an ID required? | No, but there are no automatic retries without one. | 1 | Duplicates become a problem |
+| How are YAML values typed? | All text, with YAML's failsafe schema. | 4 | A common YAML library can't do it |
+| Is `"subject": null` valid? | The question goes away, because there is no JSON manifest. An empty value means missing. | 3 | |
+| Does a bad detail, such as `time: yesterday`, reject a report? | No. It is kept and shown as text. Only the ID and file list must be right. | 1 | |
+| Can a bundle be zipped again by hand? | Yes, including with a wrapping folder, as Finder does. | 3 | |
+| Who rejects bad file names? | Senders fix them. Readers reject only dangerous or repeated paths. | 1, 2 | |
+| How is a late file shown? | `later: true` with a size and SHA-256, so what arrives is what was approved. | 1 | Live recording needs an unknown size |
+| How does a sender resume late files? | Repeat the POST. It returns addresses for what is missing. | 2 | |
+| How do interrupted uploads resume? | The IETF draft, optional. | 4 | It stalls or browsers can't use it |
+| Is the multipart form in the spec? | No. A Markdown POST is as simple. | 5 | A site needs feedback without JavaScript |
+| What does `reply` hold? | A plain email address, always shown. **Needs Brandon's yes**, because it shares more about the reporter. | The phone report, 1 | Someone needs another channel |
+| Can a site name a sink on another domain? | Yes, over HTTPS, with the domain shown. | 2 | It is abused |
+| Can a site add its own message checks? | No. That is a composer feature. | 5 | Two sites ask for it |
+| Are `component`, `traceId` and `subjectSource` fields? | No. Unknown fields are kept, so an app can still add them. | 5 | Two receivers need one |
+| How does a sink ask for sign-in? | 401 and nothing more for now. | 5 | We write the tracker spec |
