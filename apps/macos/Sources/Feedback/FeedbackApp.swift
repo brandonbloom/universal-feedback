@@ -110,7 +110,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
            RegisterEventHotKey(UInt32(kVK_ANSI_F), UInt32(cmdKey | optionKey | shiftKey),
                                EventHotKeyID(signature: 0x55464231, id: 1),
                                GetApplicationEventTarget(), 0, &shortcut) == noErr {
-            capture.title += "    ⌥⇧⌘F"
+            capture.keyEquivalent = "f"
+            capture.keyEquivalentModifierMask = [.command, .option, .shift]
         }
 
         // A local demo opens the composer without sampling the foreground app.
