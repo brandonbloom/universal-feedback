@@ -40,13 +40,13 @@ Receive reports on this computer.
   ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-form FILE] [-max-bytes N] [-any-origin]
   ufb mcp -receiver SITE
 
-For this project's own site, queue and tracker. The tracker uses the older format.
+For this project's own site, queue and tracker.
   ufb mcp -receiver ORIGIN -queue PRIVATE_DIRECTORY
   ufb serve [-port 8787] [-dir feedback] [-db inbox.db] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
   ufb tracker [-credentials FILE] list [AFTER_REVISION]
   ufb tracker [-credentials FILE] read ID REVISION
-  ufb tracker [-credentials FILE] preview ID REVISION ARTIFACT [PNG_OUTPUT]
-  ufb tracker [-credentials FILE] download ID REVISION ARTIFACT OUTPUT
+  ufb tracker [-credentials FILE] preview ID REVISION FILE_NUMBER [PNG_OUTPUT]
+  ufb tracker [-credentials FILE] download ID REVISION FILE_NUMBER OUTPUT
   ufb tracker [-credentials FILE] ask ID REVISION < QUESTION_FILE
   ufb tracker [-credentials FILE] status ID REVISION STATUS`
 

@@ -11,52 +11,30 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/brandonbloom/universal-feedback/legacy"
+	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/google/uuid"
 )
 
 const relayOrigin = "https://feedback.fulbloom.com"
 
-type syncRevision struct{}
-
-// Keep the service token on the relay connection only. Translate the SDK
-// path to the private API before adding credentials.
-type relayTransport struct {
+// relay talks to the tracker's private API with the service token.
+type relay struct {
 	origin string
 	id     string
 	secret string
 }
 
-func (r relayTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.URL.Scheme+"://"+req.URL.Host != r.origin || !strings.HasPrefix(req.URL.Path, "/ufb/") {
-		return nil, errors.New("unexpected relay request")
-	}
-	req = req.Clone(req.Context())
-	req.URL.Path = "/sync/" + strings.TrimPrefix(req.URL.Path, "/ufb/")
-	if revision, ok := req.Context().Value(syncRevision{}).(uuid.UUID); ok {
-		req.Header.Set("If-Match", `"`+revision.String()+`"`)
-	}
-	req.Header.Set("CF-Access-Client-Id", r.id)
-	req.Header.Set("CF-Access-Client-Secret", r.secret)
-	return http.DefaultTransport.RoundTrip(req)
-}
-
-func syncHTTP() *http.Client {
-	return &http.Client{
-		Timeout:       60 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
-
 // Read only literal assignments. Never execute a credentials file.
-func loadRelayCredentials(path string) (relayTransport, error) {
-	var t relayTransport
+func loadRelayCredentials(path string) (relay, error) {
+	var t relay
 	if path == "" {
 		t.id = os.Getenv("CF_ACCESS_CLIENT_ID")
 		t.secret = os.Getenv("CF_ACCESS_CLIENT_SECRET")
@@ -112,21 +90,38 @@ func loadRelayCredentials(path string) (relayTransport, error) {
 	return t, nil
 }
 
-func syncRequest(ctx context.Context, c legacy.Client, method, path string, body io.Reader, limit int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.Origin+"/ufb"+path, body)
+func (r relay) request(ctx context.Context, method, path, revision string, body any, limit int64) ([]byte, error) {
+	var content io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		content = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, r.origin+"/sync/"+path, content)
 	if err != nil {
 		return nil, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	res, err := c.HTTP.Do(req)
+	if revision != "" {
+		req.Header.Set("If-Match", `"`+revision+`"`)
+	}
+	req.Header.Set("CF-Access-Client-Id", r.id)
+	req.Header.Set("CF-Access-Client-Secret", r.secret)
+	client := http.Client{
+		Timeout:       60 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return nil, legacy.StatusError(res.StatusCode)
+		return nil, fmt.Errorf("the tracker answered %d", res.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
@@ -144,14 +139,12 @@ func runTracker(ctx context.Context, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	transport, err := loadRelayCredentials(*credentials)
+	r, err := loadRelayCredentials(*credentials)
 	if err != nil {
 		return err
 	}
-	transport.origin = relayOrigin
-	c := legacy.Client{Origin: relayOrigin, HTTP: syncHTTP()}
-	c.HTTP.Transport = transport
-	return trackerCommand(ctx, c, flags.Args(), os.Stdin, os.Stdout)
+	r.origin = relayOrigin
+	return r.command(ctx, flags.Args(), os.Stdin, os.Stdout)
 }
 
 type trackerStatus struct {
@@ -161,14 +154,28 @@ type trackerStatus struct {
 
 type trackerItem struct {
 	trackerStatus
-	ID          uuid.UUID `json:"id"`
-	Outstanding int       `json:"outstanding"`
-	Received    time.Time `json:"received"`
+	ID       uuid.UUID `json:"id"`
+	Ref      string    `json:"ref"`
+	Received time.Time `json:"received"`
+	// Missing counts files that haven't arrived.
+	Missing int `json:"missing"`
 }
 
 type trackerPage struct {
 	Items []trackerItem `json:"items"`
 	Next  *uuid.UUID    `json:"next,omitempty"`
+}
+
+type trackerFile struct {
+	Path    string `json:"path"`
+	Size    int64  `json:"size"`
+	SHA256  string `json:"sha256"`
+	Missing bool   `json:"missing"`
+}
+
+func (f trackerFile) evidence() queueFile {
+	return queueFile{mediaType: evidenceMedia[strings.ToLower(filepath.Ext(f.Path))], size: f.Size,
+		reviewed: strings.HasPrefix(f.Path, "attachments/")}
 }
 
 func validStatus(status string) bool {
@@ -180,18 +187,26 @@ func validStatus(status string) bool {
 	}
 }
 
-func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.Reader, out io.Writer) error {
+func parseTrackerID(text string) (string, error) {
+	id, err := uuid.Parse(text)
+	if err != nil || id == uuid.Nil {
+		return "", errors.New("expected an ID or revision from the list")
+	}
+	return id.String(), nil
+}
+
+func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	if len(args) > 0 && args[0] == "list" && len(args) <= 2 {
-		path := "/reports"
+		path := "reports"
 		if len(args) == 2 {
-			after, err := uuid.Parse(args[1])
-			if err != nil || after == uuid.Nil {
-				return errors.New("invalid cursor")
+			after, err := parseTrackerID(args[1])
+			if err != nil {
+				return err
 			}
-			path += "?after=" + after.String()
+			path += "?after=" + after
 		}
-		data, err := syncRequest(ctx, c, "GET", path, nil, 1<<20)
+		data, err := r.request(ctx, "GET", path, "", nil, 1<<20)
 		if err != nil {
 			return err
 		}
@@ -209,174 +224,135 @@ func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.R
 	if len(args) < 3 {
 		return errors.New(usage)
 	}
-	id, err := uuid.Parse(args[1])
-	if err != nil || id == uuid.Nil {
-		return errors.New("invalid report ID")
+	id, err := parseTrackerID(args[1])
+	if err != nil {
+		return err
 	}
-	rev, err := uuid.Parse(args[2])
-	if err != nil || rev == uuid.Nil {
-		return errors.New("invalid revision")
+	rev, err := parseTrackerID(args[2])
+	if err != nil {
+		return err
 	}
-	ctx = context.WithValue(ctx, syncRevision{}, rev)
-	path := "/submissions/" + id.String()
-	switch args[0] {
-	case "ask":
-		if len(args) != 3 {
-			return errors.New(usage)
+	path := "reports/" + id
+	change := func(name, want string, body any) error {
+		data, err := r.request(ctx, "POST", path+"/"+name, rev, body, 4096)
+		if err != nil {
+			return err
 		}
+		var result trackerStatus
+		if json.Unmarshal(data, &result) != nil || result.Revision == uuid.Nil || result.Status != want {
+			return errors.New("invalid tracker response")
+		}
+		return enc.Encode(result)
+	}
+	switch {
+	case args[0] == "ask" && len(args) == 3:
 		raw, err := io.ReadAll(io.LimitReader(in, 16385))
 		question := strings.TrimSpace(string(raw))
 		if err != nil || len(raw) > 16384 || question == "" || !utf8.Valid(raw) || utf8.RuneCountInString(question) > 4096 || scrubEvidenceText([]byte(question)).Text != question {
 			return errors.New("expected a short plain question without sensitive information on stdin")
 		}
-		body, _ := json.Marshal(map[string]string{"question": question})
-		data, err := syncRequest(ctx, c, "POST", path+"/requests", bytes.NewReader(body), 4096)
-		if err != nil {
-			return err
-		}
-		var result struct {
-			trackerStatus
-			RequestID uuid.UUID `json:"requestId"`
-		}
-		if json.Unmarshal(data, &result) != nil || result.RequestID == uuid.Nil || result.Revision == uuid.Nil || result.Status != "needs_info" {
-			return errors.New("invalid request response")
-		}
-		return enc.Encode(result)
-	case "status":
-		if len(args) != 4 || !validStatus(args[3]) {
-			return errors.New("expected received, in_progress, needs_info, resolved or closed")
-		}
-		body, _ := json.Marshal(map[string]string{"status": args[3]})
-		data, err := syncRequest(ctx, c, "POST", path+"/status", bytes.NewReader(body), 4096)
-		if err != nil {
-			return err
-		}
-		var result trackerStatus
-		if json.Unmarshal(data, &result) != nil || result.Revision == uuid.Nil || result.Status != args[3] {
-			return errors.New("invalid tracker response")
-		}
-		return enc.Encode(result)
-	case "read":
-		if len(args) != 3 {
-			return errors.New(usage)
-		}
-	case "preview":
-		if len(args) != 4 && len(args) != 5 {
-			return errors.New(usage)
-		}
-	case "download":
-		if len(args) != 5 {
-			return errors.New(usage)
-		}
+		return change("messages", "needs_info", map[string]string{"text": question})
+	case args[0] == "status" && len(args) == 4 && validStatus(args[3]):
+		return change("status", args[3], map[string]string{"status": args[3]})
+	case args[0] == "status":
+		return errors.New("expected received, in_progress, needs_info, resolved or closed")
+	case args[0] == "read" && len(args) == 3,
+		args[0] == "preview" && (len(args) == 4 || len(args) == 5),
+		args[0] == "download" && len(args) == 5:
 	default:
 		return errors.New(usage)
 	}
-	raw, err := syncRequest(ctx, c, "GET", path, nil, 32<<20)
+
+	raw, err := r.request(ctx, "GET", path, rev, nil, 8<<20)
 	if err != nil {
 		return err
 	}
 	var s struct {
 		trackerStatus
-		ID        uuid.UUID         `json:"id"`
-		Manifest  json.RawMessage   `json:"manifest"`
-		Transfers []legacy.Transfer `json:"transfers"`
-		Requests  []struct {
-			ID       uuid.UUID `json:"id"`
-			Question string    `json:"question"`
-			Reply    *string   `json:"reply"`
-		} `json:"requests"`
+		ID       string        `json:"id"`
+		Markdown string        `json:"markdown"`
+		Files    []trackerFile `json:"files"`
+		Messages []ufb.Message `json:"messages"`
 	}
-	if json.Unmarshal(raw, &s) != nil || s.ID != id || s.Revision != rev || !validStatus(s.Status) {
+	if json.Unmarshal(raw, &s) != nil || s.ID != id || s.Revision.String() != rev || !validStatus(s.Status) {
 		return errors.New("invalid snapshot")
 	}
-	m, err := legacy.ParseManifest(s.Manifest)
-	if err != nil || m.ID != id || len(s.Transfers) != len(m.Artifacts) {
-		return errors.New("invalid tracker manifest")
-	}
-	sizes := make(map[uuid.UUID]int64)
-	for _, a := range m.Artifacts {
-		sizes[a.ID] = a.Size
-	}
-	for _, t := range s.Transfers {
-		if size, ok := sizes[t.ID]; !ok || size != t.Offset || !t.Complete {
-			return errors.New("incomplete transfer")
-		}
-		delete(sizes, t.ID)
+	report, err := ufb.ReadMarkdown([]byte(s.Markdown))
+	if err != nil {
+		return errors.New("invalid report")
 	}
 	if args[0] == "read" {
-		type attachment struct {
-			ID   uuid.UUID `json:"id"`
-			Kind string    `json:"kind"`
-			Size int64     `json:"size"`
+		type file struct {
+			Index   int    `json:"index"`
+			Kind    string `json:"kind"`
+			Size    int64  `json:"size"`
+			Missing bool   `json:"missing,omitempty"`
 		}
-		type request struct {
-			ID       uuid.UUID       `json:"id"`
-			Question evidenceResult  `json:"question"`
-			Reply    *evidenceResult `json:"reply,omitempty"`
+		type message struct {
+			From string         `json:"from"`
+			Text evidenceResult `json:"text"`
 		}
 		result := struct {
 			trackerStatus
-			Requests []request      `json:"requests,omitempty"`
 			Message  evidenceResult `json:"message"`
-			Files    []attachment   `json:"files"`
-		}{trackerStatus: s.trackerStatus, Message: scrubEvidenceText([]byte(m.Message)), Files: []attachment{}}
-		for _, a := range m.Artifacts {
-			result.Files = append(result.Files, attachment{ID: a.ID, Kind: evidenceKind(olderFile(a)), Size: a.Size})
+			Files    []file         `json:"files"`
+			Messages []message      `json:"messages,omitempty"`
+		}{trackerStatus: s.trackerStatus, Message: scrubEvidenceText([]byte(report.Message)), Files: []file{}}
+		// Names can hold private details, so files go by number.
+		for i, f := range s.Files {
+			result.Files = append(result.Files, file{i + 1, evidenceKind(f.evidence()), f.Size, f.Missing})
 		}
-		for _, r := range s.Requests {
-			v := request{ID: r.ID, Question: scrubEvidenceText([]byte(r.Question))}
-			if r.Reply != nil {
-				resp := scrubEvidenceText([]byte(*r.Reply))
-				v.Reply = &resp
+		for _, m := range s.Messages {
+			from := "reporter"
+			if m.From == "team" {
+				from = "team"
 			}
-			result.Requests = append(result.Requests, v)
+			result.Messages = append(result.Messages, message{from, scrubEvidenceText([]byte(m.Text))})
 		}
 		return enc.Encode(result)
 	}
-	for _, a := range m.Artifacts {
-		if a.ID.String() != args[3] {
-			continue
-		}
-		if args[0] == "preview" {
-			switch evidenceKind(olderFile(a)) {
-			case "image":
-				if len(args) != 5 {
-					return errors.New("expected private PNG output path")
-				}
-			case "text":
-				if len(args) != 4 {
-					return errors.New("text previews use stdout")
-				}
-			default:
-				return enc.Encode(withheld(previewReason(olderFile(a))))
-			}
-		}
-		if a.Size < 0 || a.Size > 32<<20 {
-			return errors.New("invalid size")
-		}
-		data, err := syncRequest(ctx, c, "GET", path+"/"+a.Path(), nil, a.Size)
-		if err != nil {
-			return err
-		}
-		if int64(len(data)) != a.Size || fmt.Sprintf("%x", sha256.Sum256(data)) != a.SHA256 {
-			return errors.New("attachment mismatch")
-		}
-		if args[0] == "preview" {
-			if evidenceKind(olderFile(a)) == "text" {
-				return enc.Encode(scrubEvidenceText(data))
-			}
-			preview := scrubEvidenceImage(ctx, a.MediaType, data)
-			if preview.Kind != "image" {
-				return enc.Encode(preview)
-			}
-			data, err = base64.StdEncoding.DecodeString(preview.PNG)
-			if err != nil {
-				return errors.New("invalid image preview")
-			}
-		}
-		return writeTrackerFile(args[4], data)
+	index, err := strconv.Atoi(args[3])
+	if err != nil || index < 1 || index > len(s.Files) {
+		return errors.New("unknown file")
 	}
-	return errors.New("unknown attachment")
+	f := s.Files[index-1]
+	if f.Missing {
+		return errors.New("the file hasn't arrived")
+	}
+	kind := evidenceKind(f.evidence())
+	if args[0] == "preview" {
+		switch {
+		case kind == "unsupported":
+			return enc.Encode(withheld(previewReason(f.evidence())))
+		case kind == "image" && len(args) != 5:
+			return errors.New("expected private PNG output path")
+		case kind == "text" && len(args) != 4:
+			return errors.New("text previews use stdout")
+		}
+	}
+	if f.Size < 0 || f.Size > 32<<20 {
+		return errors.New("invalid size")
+	}
+	data, err := r.request(ctx, "GET", path+"/files/"+url.PathEscape(f.Path), rev, nil, f.Size)
+	if err != nil {
+		return err
+	}
+	if int64(len(data)) != f.Size || fmt.Sprintf("%x", sha256.Sum256(data)) != f.SHA256 {
+		return errors.New("attachment mismatch")
+	}
+	if args[0] == "preview" {
+		if kind == "text" {
+			return enc.Encode(scrubEvidenceText(data))
+		}
+		preview := scrubEvidenceImage(ctx, f.evidence().mediaType, data)
+		if preview.Kind != "image" {
+			return enc.Encode(preview)
+		}
+		if data, err = base64.StdEncoding.DecodeString(preview.PNG); err != nil {
+			return errors.New("invalid image preview")
+		}
+	}
+	return writeTrackerFile(args[4], data)
 }
 
 func writeTrackerFile(path string, data []byte) error {

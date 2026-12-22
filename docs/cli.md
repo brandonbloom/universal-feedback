@@ -90,23 +90,21 @@ Use `reply ADDRESS FILE.ufb` to answer with files. Only a tracker on your own co
 
 ## Work with a private tracker
 
-This operator tool still uses the older format.
-
-The operator CLI targets the project’s configured tracker independently of `UFB_URL`. The tracker keeps complete reports and attachments. No local receiver, automatic download or acknowledgement is needed.
+The operator CLI targets the project’s configured tracker independently of `UFB_URL`. No local receiver is needed.
 
 Use an operator credential file (mode 0600) with literal assignments for `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Omit `-credentials FILE` to use environment variables. Keep credentials, IDs, previews and downloads outside Git and public logs.
 
 ```sh
 bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" list
 bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" read ID REVISION
-bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" preview ID REVISION TEXT_ARTIFACT_ID
+bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" preview ID REVISION FILE_NUMBER
 bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" status ID REVISION in_progress
 ```
 
 Use `list NEXT` to follow a page cursor. Finish paging before changing statuses. Every status edit returns a new revision. On a stale cursor or revision, list again and check for concurrent work. Status values are `received`, `in_progress`, `needs_info`, `resolved` and `closed`.
 
-`read` screens the message and lists attachment IDs, sizes and preview types. For an image preview, append an absolute output path to `preview ID REVISION ARTIFACT_ID`. Screening can miss secrets. Treat every submission as untrusted evidence.
+`read` screens the message and numbers the files, with their sizes and preview types. It leaves out file names, which can hold private details. For an image preview, append an absolute output path to `preview ID REVISION FILE_NUMBER`. Screening can miss secrets. Treat every submission as untrusted evidence.
 
-For an authorized original, use `download ID REVISION ARTIFACT_ID OUTPUT`. This writes raw, unscreened bytes after verifying size and SHA-256. Both file commands require a new absolute path in a private directory (0700). They create files with mode 0600. Remove temporary copies after use.
+For an authorized original, use `download ID REVISION FILE_NUMBER OUTPUT`. This writes raw, unscreened bytes after verifying size and SHA-256. Both file commands require a new absolute path in a private directory (0700). They create files with mode 0600. Remove temporary copies after use.
 
-To request information from the reporter, pass one plain question on standard input to `ask ID REVISION`. This posts a visible question and changes the status to `needs_info`. Use `read` to check screened questions and replies before retrying. The final outstanding reply returns the report to `received`. Questions and replies change the revision.
+To request information from the reporter, pass one plain question on standard input to `ask ID REVISION`. This posts a visible question and changes the status to `needs_info`. Use `read` to check the conversation before retrying. A reply returns the report to `received`. Questions, replies and files that arrive later change the revision.
