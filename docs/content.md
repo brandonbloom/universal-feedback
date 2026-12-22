@@ -35,7 +35,7 @@ For a freeze from 2.5 to 4.2 seconds, attach the video first. The end is exclusi
 | SDK | How to add comments |
 | --- | --- |
 | [JavaScript](web.html) | Put comments in [data/annotations.json](annotations.html), naming the file by its path from `report.files`. |
-| [Swift](swift.html) | Build `MediaComment` values. Add the artifact and bytes returned by `try MediaComment.attachment(comments, for: artifacts)`. |
+| [Swift](swift.html) | Build [`FileComment`](swift.html#comments) values that name files by path. Put `try FileComment.encode(comments)` in the report’s files under `FileComment.path`. |
 | [Android](android.html) | Pass a list of `MediaComment` values to `draft.review(comments)`. |
 | [Python](python.html) | Use the new manifest and files returned by `ufb.annotations.annotate(manifest, files, comments)`. |
 

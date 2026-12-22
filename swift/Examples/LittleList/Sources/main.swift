@@ -8,18 +8,13 @@ let completed = readLine()?.lowercased() == "y"
 print("Feedback [Can I repeat this task every week?]")
 let note = readLine() ?? ""
 print("Include task status? [y/N]")
-var files: [Artifact] = []
-var parts: [UUID: Data] = [:]
+var files: [String: Data] = [:]
 if readLine()?.lowercased() == "y" {
-    let data = Data("completed=\(completed)\n".utf8)
-    let status = Artifact(name: "status.txt", mediaType: "text/plain", data: data)
-    files.append(status)
-    parts[status.id] = data
+    files["attachments/status.txt"] = Data("completed=\(completed)\n".utf8)
 }
-let report = try Manifest(
+let report = try Report(
     message: note.isEmpty ? "Can I repeat this task every week?" : note,
-    app: "Little List", reportingApp: "Little List", reportingAppVersion: "1.0",
-    artifacts: files)
-let destination = URL(fileURLWithPath: "little-list-\(report.id).ufb")
-try report.archive(parts: parts).write(to: destination, options: .withoutOverwriting)
+    fields: ["app": "Little List", "version": "1.0"], files: files)
+let destination = URL(fileURLWithPath: "little-list-\(report.id.uuidString.lowercased()).ufb")
+try report.archive().write(to: destination, options: .withoutOverwriting)
 print("Saved \(destination.lastPathComponent)")

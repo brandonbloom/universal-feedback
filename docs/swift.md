@@ -2,7 +2,7 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+ or macOS 12+. Apple builds use CryptoKit and system zlib. Linux builds require OpenSSL and zlib development headers and libraries (libssl-dev and zlib1g-dev on Debian).
+Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+ or macOS 12+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
 
 <h2 id="swift-embedding">Embedding</h2>
 
@@ -12,65 +12,84 @@ Run the [Little List command-line example](https://github.com/brandonbloom/unive
 swift run --package-path swift/Examples/LittleList LittleList
 ```
 
-Mark the sample task complete, enter a note or accept the suggestion, then choose whether to include the completion status. The example saves an unencrypted `little-list-<UUID>.ufb` in the working directory. Open it in [Bundle Studio](web-app.html) to inspect the note and optional `status.txt`. Nothing is sent.
+Mark the sample task complete, enter a note or accept the suggestion, then choose whether to include the completion status. The example saves an unencrypted `little-list-<UUID>.ufb` in the working directory. Open it in [Bundle Studio](web-app.html), or with any unzip tool. Nothing is sent.
 
-## Save offline
+## Write a report
 
-A note needs no account, endpoint or app metadata.
+A report follows the [sink spec](sink.html). It needs a message or a file, and nothing else.
 
 ```swift
-import Foundation
 import UFB
 
-func saveNote(to destination: URL) throws {
-    let draft = try Manifest(message: "Playback paused", subject: "Playback issue")
-    try draft.archive().write(to: destination, options: .atomic)
+let paths = Report.attachmentPaths(["Screenshot 12.png"])
+let report = try Report(
+    message: "The board went blank.\n\n" + Report.place(paths[0]) + "\n\nReloading helps.",
+    fields: ["subject": "Blank board", "app": "Corkboard", "version": "2.4"],
+    files: [paths[0]: pixels])
+try report.archive().write(to: destination, options: .withoutOverwriting)
+```
+
+`attachmentPaths` keeps each file's own name and changes only what some systems can't store. Show the paths to the person before sending. `place` is optional. Files that the message doesn't place come after it.
+
+`fields` takes any name. A file that answers a named request goes in `data/`, such as `data/system.json`.
+
+The archive is a ZIP, unencrypted and assembled in memory. Allow memory for the files and the archive, and keep large ones off the main actor. A report without files can also be saved as text, from `report.markdown`.
+
+## Check for private details
+
+```swift
+let result = report.screened()
+```
+
+`findings` has the kinds of private details found, by path, without the matched text. `unchecked` lists the files that only a person can check, such as pictures. The check reads the message, fields, file names and text files up to 1 MiB. It misses things and removes nothing.
+
+<h2 id="comments">Comments on files</h2>
+
+```swift
+let comments = [
+    try FileComment(file: paths[0], comment: "This label is cut off.", point: .init(x: 0.25, y: 0.6)),
+]
+files[FileComment.path] = try FileComment.encode(comments)
+```
+
+A point is a fraction of the picture as it is displayed, from the top left. For a recording, pass `start` and optionally `end` in milliseconds.
+
+## Send a report
+
+```swift
+let site = try await Site.find("example.org")
+// Show the message, the files, site.name, site.send?.url and site.audience first.
+if let destination = site.send {
+    let delivery = try await Connection.direct.send(report, to: destination)
 }
 ```
 
-Use a user-selected .ufb destination. The [stored ZIP](bundle.html) is unencrypted and assembled in memory. Keep hashing and export off the main actor for large files. Allow memory for the original data and archive. The SDK exports archives with `feedback.yaml` and leaves archive reading to the Go and Python tools.
+`find` reads the site's own description of where feedback goes. It contacts only that origin, and drops the page address you give it. It refuses a public site that points into the person's own network. A site without an address for reports has an `email` instead. An embedded form that always sends to your own service can skip `find` and use `Site.Destination(url:)`.
 
-## Edit the draft
+If the report is larger than the site accepts and the site takes files later, the message goes first and the files follow. `stored` is called once the message itself is safe.
 
-Collect optional evidence only with permission. Show the destination, editable subject, note, context and removable files together. Create a new manifest when content changes. For an unchanged AI suggestion pass `subjectSource: "generated"` after `subject:`. Leave the source nil for typed or edited subjects. Set both values to nil to clear the [subject](bundle.html#subjects).
+Keep the report until `send` returns with nothing in `missing`. Sending the same one again is safe and finishes an interrupted delivery. An answer other than success throws `RefusedReport` with its `status`. On a `URLError` the report may have arrived, so keep it and retry.
 
-```swift
-let bytes = Data("Paused at 00:12".utf8)
-let log = Artifact(name: "event.txt", mediaType: "text/plain", data: bytes)
-let draft = try Manifest(artifacts: [log])
-let parts = [log.id: bytes]
-let checks = try draft.review(parts: parts)
-```
+`Connection.direct` uses no cookies, saved passwords or cache, and follows no redirects. Use `.direct { sent, total in … }` to show progress. To add your app's sign-in, make your own `Connection` and refuse redirects in it too.
 
-Local review returns categories without matched values. It screens metadata including the subject and up to 1 MiB per UTF-8 text or JSON attachment. Missing bytes are pending. Larger files, unsupported formats, invalid UTF-8 and NUL-containing data are unchecked. Review can miss secrets and does no redaction. Call `try draft.archive(parts: parts)` to save locally. Export requires exactly the declared bytes, keyed by UUID, with matching lengths and SHA-256 digests.
+## Follow a report
 
-## Send checks
-
-Only after an explicit [destination lookup](discovery.html), call `let discovered = try await SendCheck.discover(at: endpoint)` with an absolute HTTPS URL (HTTP for loopback testing). The GET reveals a visit to that origin. It drops the path, query and fragment, rejects redirects and limits the descriptor to 32 KiB. If you already have the descriptor bytes, use `try SendCheck.parseDescriptor(bytes)`. Both APIs check the schema URL and extract only the Send checks. Keep results scoped to that origin. Clear them on destination changes or lookup failure and preserve the draft.
+A [tracker](tracker.html) answers with a `report` address. Keep it private, because it may work for anyone who has it.
 
 ```swift
-let local = [SendCheck(id: "screenshot", ifMissing: .image,
-                       message: "Include a screenshot?", whenContains: "layout")].compactMap { $0 }
-let findings = sendFindings(message: draft.message, mediaTypes: draft.artifacts.map(\.mediaType),
-                           local: local, discovered: discovered)
+if let address = delivery.report {
+    let tracked = try await Connection.direct.report(address)
+    // tracked.status, tracked.needsReply and tracked.messages
+    _ = try await Connection.direct.reply(Report(message: "Yes, it works now."), to: address)
+}
 ```
 
-Evaluation runs offline and also accepts raw inputs before manifest creation. Each source allows up to 16 rules. Oversized lists are ignored. The first valid rule per ID wins within each source. Local findings precede destination findings, even for matching IDs. Omit `whenContains` for an unconditional check or supply a literal substring with ASCII case-insensitive matching. Check for missing text with `.message`, any attachment with `.file`, or a MIME type prefix with `.image` or `.video`.
+`reports` lists the person's own reports, one page at a time, from `site.reports`. `remove` deletes one. Ask first.
 
-Display each `finding.check.message` as plain text. For `finding.source == .destination`, identify the destination that supplied it. Offer Cancel to edit or Continue to proceed through the usual safeguards. Keep privacy review and validation independent. Submission never looks up or runs these optional checks automatically.
+## The older format
 
-## Send
-
-```swift
-let client = Client(base: endpoint)
-let receipt = try await client.submit(draft)
-try await client.upload(bytes, artifact: log, to: receipt.id)
-```
-
-Run this code when the reporter chooses **Send**. Use a trusted receiver origin. A receipt confirms acceptance of the declaration. Keep the manifest, IDs and bytes for retries. Upload reads the acknowledged offset and verifies the local bytes before transferring. A note-only submission needs just submit.
-
-Check capabilities before using optional operations. Use read and history for snapshots, privacy for receiver screening results, download for verified evidence and append for follow-up notes. Confirm before calling excise. Deletion affects the receiver's copy only. Inject a Transport to customize networking or a Receiver for application tests.
+`Manifest`, `Artifact`, `MediaComment` and `Client` write and send the [older bundle](bundle.html). They stay until the Mac and iPhone apps move to the new format. Don't use them in new code.
 
 ## Verify locally
 
-From the repository root, run `swift test --package-path swift` and `python -m swift.interop` with the Python SDK dependencies installed. The second command checks Swift exports with the Python archive reader. The live test requires UFB_TEST_URL pointing to a disposable test receiver and exercises deletion of a synthetic report.
+From the repository root, run `swift test --package-path swift` and `python -m swift.interop` with the Python SDK dependencies installed. The second command reads Swift's reports with the Python SDK. To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address.

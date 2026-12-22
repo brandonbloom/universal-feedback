@@ -5,7 +5,7 @@ The UFB project maintains these SDKs for applications that produce and deliver f
 See [Content types](content.html) for what you can attach, preview and annotate.
 
 - **[Web](web.html)** — Add a feedback dialog to a page or [build your own](web.html#custom).
-- **[Swift](swift.html)** — Submit reports and resume transfers from iOS and macOS with Foundation.
+- **[Swift](swift.html)** — Write reports, find where a site takes feedback and send from iOS, macOS and Linux.
 - **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.
 - **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
 - **[Android](android.html)** — Prepare, inspect and deliver reports from Kotlin or Java.
@@ -28,7 +28,7 @@ See [Content types](content.html) for what you can attach, preview and annotate.
 2. **Send the selection.** The message is safe before the last large file finishes uploading.
 3. **Retry safely.** Keep the prepared report and send the same one again.
 
-The web, Go and Python SDKs use the [current format](sink.html). Swift and Android still use the [older one](bundle.html) and move next.
+The web, Go, Python and Swift SDKs use the [current format](sink.html). Android still uses the [older one](bundle.html) and moves next.
 
 The SDKs are alpha under [StableVer](https://github.com/brandonbloom/StableVer). SDK versions and protocol drafts are independent. Check the receiver’s advertised draft before sending.
 

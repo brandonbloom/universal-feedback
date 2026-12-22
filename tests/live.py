@@ -356,7 +356,7 @@ def local_address():
 
 
 def new_format(tmp):
-    """Run the Go CLI and MCP server against the Go sink."""
+    """Run the CLI, the MCP server and the SDKs against the Go sink."""
     port, base = local_address()
     proc = subprocess.Popen(
         ["bin/ufb", "sink", "-tracker", "-port", str(port), "-dir", str(tmp / "feedback")]
@@ -393,7 +393,11 @@ def new_format(tmp):
                 copy = read_report(http.get(tracked["bundle"]).content)
             assert copy.files == report.files and copy.dumps() == report.dumps()
             client.remove(answer["report"])
-        print("Go CLI, MCP server and Python SDK with the new format OK")
+        subprocess.run(
+            ["swift", "test", "--disable-sandbox", "--filter", "SiteTests.testLiveSink"],
+            cwd="swift", env=dict(os.environ, UFB_TEST_SINK=base), check=True,
+        )
+        print("Go CLI, MCP server, Python and Swift SDKs with the new format OK")
     finally:
         proc.terminate()
         proc.wait(timeout=10)
