@@ -120,7 +120,7 @@ public struct Report: Sendable, Equatable {
         if !later.isEmpty { lines.append("files:") }
         for (path, data) in later.sorted(by: { $0.key < $1.key }) {
             lines += ["  - path: \(quote(path))", "    later: \"true\"",
-                      "    sha256: \(quote(Artifact.digest(data)))", "    size: \"\(data.count)\""]
+                      "    sha256: \(quote(digest(data)))", "    size: \"\(data.count)\""]
         }
         return lines.joined(separator: "\n") + "\n---\n"
     }

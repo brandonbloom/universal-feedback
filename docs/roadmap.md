@@ -38,7 +38,7 @@ Send ten real pieces of feedback by email to people who have never heard of UFB.
 
 ## Also in progress
 
-- **Use one report format everywhere.** The Go, web and Python SDKs can use the [new format](sink.html). The apps, the extension and the Swift and Android SDKs still need to move.
+- **Use one report format everywhere.** The SDKs and apps use the [new format](sink.html). The household tracker needs its new version, and the older code needs to go.
 - **Show who can read a report.** Show the audience and privacy policy before sending, and let the reporter leave private logs out. See [trust and audience](vision.html#trust-and-audience).
 - **Catch sensitive details.** Check attachments as well as the message. If a receiver removes a secret, tell the reporter which file changed without repeating the secret. See the [privacy plan](privacy.html).
 

@@ -14,8 +14,8 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 
 1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose **Add → Choose Files…**. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
-3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown. An unchanged suggestion is marked as generated in the report.
-4. Under **Suggested**, choose **+** to add the app name, identifier and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
+3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
+4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -50,7 +50,7 @@ Edits and selected attachments save automatically on this Mac. Closing the windo
 Open the arrow beside **Send** or **Retry** for two ways to save.
 
 - **Save Draft** (Command-S) saves immediately and closes the composer.
-- **Save Bundle…** exports an unencrypted [bundle](bundle.html) for [inspection or delivery](cli.html) and leaves the draft open.
+- **Save Bundle…** saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
@@ -60,7 +60,7 @@ Check **To** at the top of the draft. Click the info button to inspect the exact
 
 **Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. If a suggested screenshot could be the missing one, choose **Add Screenshot** or **Send Without It**. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
 
-The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** uses the same report and destination and resumes unfinished files. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
+The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** sends the same report to the same destination, so it counts once. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
 <h2 id="email">Email your feedback to anyone</h2>
 
@@ -90,10 +90,8 @@ Under **Sent feedback**, select a report to read its subject, message, date and 
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and attachment filename">
 
-Selecting a report automatically loads details and follow-up notes from its saved local receiver. Older entries without a saved port use the local receiver configured for dogfooding, if available. Changing the draft’s port does not redirect history. If the receiver is unavailable or the details don’t match, the local summary remains readable. Choose **Retry** to check again.
+Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there, where you can also answer. If the receiver is unavailable, the local summary remains readable. Choose **Retry** to check again. Reports sent by earlier versions show only the local summary.
 
-Completed images download automatically for thumbnail previews. Click a thumbnail to enlarge it or choose **Inspect…** beside any completed file. The app verifies each download’s length and SHA-256 against the receiver’s declaration. **Full Size** lets you scroll through an image. Text previews show the first 64 KB of UTF-8 text. **Save As…** writes the complete verified file, including files without previews. **Done** closes the preview.
+The local history stores subjects, messages, report IDs, dates, email addresses, receiver addresses and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents.
 
-The local history stores subjects, messages, report IDs, dates, email addresses, receiver ports and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents. On first use with the local collector, the app can recover completed sends whose messages match this Mac’s delivery records.
-
-Choose **Recent Feedback → Clear Local History…** to clear the list and prevent another import. Reports at the receiver and local automation records remain intact.
+Choose **Recent Feedback → Clear Local History…** to clear the list. Reports at the receiver and local automation records remain intact.

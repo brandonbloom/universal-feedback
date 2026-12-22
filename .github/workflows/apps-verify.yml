@@ -1,0 +1,23 @@
+name: Verify apps
+on: { push: { branches: [claude/project-thread-dbl4yz] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: |
+          set -o pipefail
+          bash apps/macos/interop.sh 2>&1 | grep -E "error|failed|Executed|skipped" | tail -40
+  ios:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          cd apps/ios && xcodegen generate -q
+          name=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+[^(]*" | head -1 | sed 's/ *$//')
+          set -o pipefail
+          xcodebuild test -scheme Feedback -destination "platform=iOS Simulator,name=$name" 2>&1 | grep -E "error:|' failed|Executed|\*\*" | grep -v hapi | tail -40

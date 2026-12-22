@@ -86,10 +86,6 @@ if let address = delivery.report {
 
 `reports` lists the person's own reports, one page at a time, from `site.reports`. `remove` deletes one. Ask first.
 
-## The older format
-
-`Manifest`, `Artifact`, `MediaComment` and `Client` write and send the [older bundle](bundle.html). They stay until the Mac and iPhone apps move to the new format. Don't use them in new code.
-
 ## Verify locally
 
 From the repository root, run `swift test --package-path swift` and `python -m swift.interop` with the Python SDK dependencies installed. The second command reads Swift's reports with the Python SDK. To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address.

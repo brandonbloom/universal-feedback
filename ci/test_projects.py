@@ -28,7 +28,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/ios/App/View.swift"), {"ios"})
         self.assertEqual(affected("apps/macos/project.yml"), {"macos"})
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
-        self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
+        self.assertEqual(affected("swift/Sources/UFB/Report.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
         self.assertEqual(affected("web/vendor/js-yaml.js"), {"docs", "web", "studio", "storybook", "relay"})
         for name in ("annotations", "mail", "sink"):
