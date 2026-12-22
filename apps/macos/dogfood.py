@@ -22,6 +22,7 @@ RECEIVER_JOB = "com.fulbloom.ufb.receiver"
 UPDATER_JOB = "com.fulbloom.ufb.updater"
 APP_INPUTS = ["apps/macos", "apps/safari", "swift", "extension", "web"]
 GO_INPUTS = {"go.mod", "go.sum", "cmd", "receiver", "sink"}
+STUDIO_INPUTS = ["apps/web", "web"]
 # macOS ties Screen Recording and folder permissions to the signature. An
 # ad-hoc one changes with every build, so each update would ask again.
 IDENTITY = os.getenv("UFB_SIGN_IDENTITY", "-")
@@ -67,10 +68,18 @@ def build_app(work):
 
 
 def build_receiver(work):
-    binary = work / "ufb"
+    """Pair the receiver with Bundle Studio, which it serves at /app/."""
+    product = work / "receiver.build"
+    site = product / "site"
+    for source, target, pattern in [("apps/web", "app", "*.*"), ("web", "web", "*.js"), ("web/vendor", "web/vendor", "*.js")]:
+        (site / target).mkdir(parents=True)
+        for asset in (work / source).glob(pattern):
+            if asset.suffix in {".html", ".css", ".js"}:
+                shutil.copy(asset, site / target, follow_symlinks=False)
+    binary = product / "ufb"
     run("go", "-C", work, "build", "-o", binary, "./cmd/ufb")
     sign(binary, "--identifier=" + RECEIVER_JOB)
-    return binary
+    return product
 
 
 def prepare(revision, inputs, suffix, build):
@@ -101,7 +110,7 @@ def stage(revision=None):
     root = output("git", "ls-tree", "--name-only", revision).splitlines()
     go = [name for name in root if name in GO_INPUTS or name.endswith(".go")]
     # The app watches its link, so finish both builds before moving either one.
-    receiver = prepare(revision, go, ".ufb", build_receiver)
+    receiver = prepare(revision, go + STUDIO_INPUTS, ".ufb", build_receiver)
     app = prepare(revision, APP_INPUTS, ".app", build_app)
     point(RECEIVER, receiver)
     point(APP, app)
@@ -154,7 +163,7 @@ def register(label, args, **options):
 
 def install(revision, port, directory, local_sender):
     approved = directory / "approved"
-    serve = [str(RECEIVER), "serve", "-site", "", "-port", str(port), "-dir", str(directory / "feedback")]
+    serve = [str(RECEIVER / "ufb"), "serve", "-site", str(RECEIVER / "site"), "-port", str(port), "-dir", str(directory / "feedback")]
     if port == 57704:
         serve.append("-docs-feedback")
     if local_sender:

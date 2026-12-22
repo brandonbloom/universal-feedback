@@ -22,7 +22,7 @@ After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file con
 
 ### Keep a local build running
 
-On a trusted Mac, one command installs the app and `ufb serve`, starts both at login and keeps them updated from main. It needs Xcode, XcodeGen, Go and a signed-in GitHub CLI on PATH, plus a private feedback directory. Save any open draft, quit a manually launched copy and stop a receiver on the same port first.
+On a trusted Mac, one command installs the app and `ufb serve`, starts both at login and keeps them updated from main. It needs Xcode, XcodeGen, Go and a signed-in GitHub CLI on PATH, plus a private feedback directory. Save any open draft, quit a manually launched copy and stop a receiver on the same port first. If a login job runs that receiver, move its plist out of `~/Library/LaunchAgents` too.
 
 ```sh
 git fetch origin main
@@ -31,7 +31,7 @@ python3 /tmp/ufb-install.py --verified-tree origin/main --install \
   --port 57704 --directory "$HOME/Desktop/Feedback"
 ```
 
-Add `--local-sender` to treat messages from local docs and Studio as your own. Read [what that trusts](receiver.html#single-user-browser-development) first. The receiver keeps reports in `feedback/` inside the directory. Set `XCODEGEN` to an absolute executable path if needed.
+Add `--local-sender` to treat messages from local docs and Studio as your own. Read [what that trusts](receiver.html#single-user-browser-development) first. The receiver keeps reports in `feedback/` inside the directory and serves Bundle Studio at `/app/` on the same port. Set `XCODEGEN` to an absolute executable path if needed.
 
 The installer signs builds with your Apple Development certificate if you have one. Choose **Always Allow** if macOS asks about the key. Without a certificate, macOS may ask for Screen Recording and folder access after every update. Set `UFB_SIGN_IDENTITY` to pick a specific certificate.
 
@@ -39,7 +39,7 @@ The installer signs builds with your Apple Development certificate if you have o
 
 Every minute a login job compares main with the installed version. When main moves, it runs the trusted builder below at low priority in its own clone, so your checkout stays untouched. It skips the screenshot comparison.
 
-The app switches after 30 seconds with no open or minimized window, no unsaved draft and no transfer in progress. Saved drafts come back afterward. The receiver restarts right after the app, so both speak the same format, and it finishes open requests first. A change to only the receiver doesn't restart the app. An `ufb mcp` or event watcher process keeps its own version until you restart it.
+The app switches after 30 seconds with no open or minimized window, no unsaved draft and no transfer in progress. Saved drafts come back afterward. The receiver restarts right after the app, so both speak the same format, and it finishes open requests first. A change to only the receiver or Studio doesn't restart the app. An `ufb mcp` or event watcher process keeps its own version until you restart it.
 
 A failed build leaves the running version in place. The updater retries twice, shows one notification and then waits for the next commit. Look in `update.log` and `receiver.log` under `~/Library/Application Support/UFB/Dogfood`. To retry the same commit, delete `update-failure.json` there.
 
