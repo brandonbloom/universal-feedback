@@ -8,6 +8,8 @@ from pathlib import Path
 APPLE = {"ios", "macos"}
 GO = {"go", "receiver", "cli", "sink"}
 WEB = {"docs", "web", "studio", "extension", "storybook", *APPLE}
+# Light pull request checks that share one job, because GitHub bills whole minutes per job.
+QUICK = {"extension", "live", "planner", "python", "relay", "storybook", "studio", "web"}
 ALL = GO | WEB | {"relay", "android", "docs", "dogfood", "live", "planner", "python", "sink", "swift"}
 
 
@@ -133,25 +135,28 @@ def changes():
     return git("diff", "--no-renames", "--name-only", "-z", base, head).split("\0")
 
 
-def runner(project):
-    if project in APPLE | {"swift", "live"}:
-        return "macos-latest"
+def runner(job):
+    if job == "quick":
+        return "ubuntu-slim"
     # Hurl's Linux build needs libxml2.so.2, which Ubuntu 26.04 dropped.
-    return "ubuntu-24.04" if project == "sink" else "ubuntu-latest"
+    return "ubuntu-24.04" if job == "sink" else "ubuntu-latest"
 
 
 def plan(event, paths=()):
     if event == "pull_request":
         projects = set().union(*(affected(path) for path in paths if path))
+        jobs = {name: {name} for name in projects - QUICK - APPLE}
+        jobs |= {"quick": projects & QUICK, "apple": projects & APPLE}
         suite = "basic"
     elif event in {"schedule", "workflow_dispatch"}:
-        projects = ALL
+        # Paid macOS runners cost ten times Linux ones. Apple app builds run elsewhere.
+        jobs = {name: {name} for name in ALL - APPLE}
         suite = "full"
     else:
         raise ValueError(f"Unexpected CI event {event}")
     return [
-        {"project": name, "suite": suite, "runner": runner(name)}
-        for name in sorted(projects)
+        {"job": job, "projects": sorted(jobs[job]), "suite": suite, "runner": runner(job)}
+        for job in sorted(jobs) if jobs[job]
     ]
 
 
