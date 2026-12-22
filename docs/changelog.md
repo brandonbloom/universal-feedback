@@ -7,6 +7,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
 - The [Go SDK](go.html), [CLI](cli.html) and [MCP server](mcp.html) write and send the new [report format](sink.html): one Markdown file, alone or in a ZIP with its files. They no longer read the older bundle. Studio, the apps and the other SDKs move next.
+- The [web SDK](web.html#new-format) can write, read and send the new format with its `report` and `sink` modules.
 - `ufb sink -tracker` runs a [receiver](receiver.html) on your own computer where you can follow, answer and remove reports.
 - [Bundle Studio](web-app.html) has the new composer. Write between pictures, check the **To** line, and answer the details a site asks for. The app, component and trace ID fields are gone. Details in a bundle you open are kept.
 - In the [web composer](web.html#narrative), write before, between and after pictures. The order is saved in the message. Undecided suggestions are left out without a prompt, unless the app marks one as important.

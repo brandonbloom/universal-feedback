@@ -89,6 +89,7 @@ case "$project" in
   web)
     node --test web/tests/*.test.js
     python web/tests/composer.py
+    python web/tests/sink.py
     python web/tests/visual_feedback.py ;;
   storybook) python storybook/test.py ;;
   studio) python apps/web/browser_test.py ;;

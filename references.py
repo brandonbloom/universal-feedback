@@ -22,8 +22,8 @@ python_docs = "\n".join(
 <body><main class="wrap copy"><a href="/python.html">← Python SDK</a>
 <h1>Python API</h1><pre>{escape(python_docs)}</pre></main></body></html>""")
 
-for package, name in [(".", "go"), ("./receiver", "receiver")]:
-    package_name = "ufb" if name == "go" else "receiver"
+for package, name in [(".", "go"), ("./sink", "sink"), ("./receiver", "receiver")]:
+    package_name = "ufb" if name == "go" else name
     docs = check_output(["go", "doc", "-all", package], text=True)
     (out / f"{name}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>UFB · Go {name}</title>
@@ -37,6 +37,8 @@ run(
         "web/node_modules/.bin/jsdoc",
         "-d",
         str(out / "web"),
+        "web/report.js",
+        "web/sink.js",
         "web/client.js",
         "web/discovery.js",
         "web/mail.js",
