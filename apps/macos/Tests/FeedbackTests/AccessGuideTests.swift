@@ -1,0 +1,50 @@
+import AppKit
+import XCTest
+@testable import Feedback
+
+final class AccessGuideTests: XCTestCase {
+    private func window(_ pid: Int32, layer: Int = 0, name: String? = nil) -> [String: Any] {
+        var window: [String: Any] = [kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer]
+        window[kCGWindowName as String] = name
+        return window
+    }
+
+    func testOtherAppsWindowTitlesRevealAccess() {
+        XCTAssertNil(ScreenAccess.windowTitlesVisible(in: [], pid: 1))
+        XCTAssertNil(ScreenAccess.windowTitlesVisible(in: [window(1, name: "Mine"), window(2, layer: 25, name: "Menubar")], pid: 1))
+        XCTAssertEqual(ScreenAccess.windowTitlesVisible(in: [window(1, name: "Mine"), window(2)], pid: 1), false)
+        XCTAssertEqual(ScreenAccess.windowTitlesVisible(in: [window(2), window(3, name: "Notes")], pid: 1), true)
+    }
+
+    func testRequestIsRememberedForTheReopenedApp() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let now = Date()
+        XCTAssertFalse(ScreenAccess.requestedRecently(now: now, in: defaults))
+        ScreenAccess.rememberRequest(at: now, in: defaults)
+        XCTAssertTrue(ScreenAccess.requestedRecently(now: now + 60, in: defaults))
+        XCTAssertFalse(ScreenAccess.requestedRecently(now: now + 3600, in: defaults))
+        ScreenAccess.forgetRequest(in: defaults)
+        XCTAssertFalse(ScreenAccess.requestedRecently(now: now, in: defaults))
+    }
+
+    func testGuideDocksInsideSettingsAndStaysOnScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 944)
+        let settings = CGRect(x: 400, y: 200, width: 715, height: 600)
+        let dock = GuideLayout.dock(in: settings, visible: screen)
+        XCTAssertTrue(settings.contains(dock))
+        XCTAssertEqual(dock.maxX, settings.maxX - 8)
+        XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: 700, dy: -400), visible: screen)))
+        XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: -700, dy: 0), visible: screen)))
+    }
+
+    func testGuideFliesFromTheButtonToTheDock() {
+        let button = CGRect(x: 100, y: 700, width: 60, height: 24), dock = CGRect(x: 600, y: 200, width: 520, height: 104)
+        XCTAssertEqual(GuideLayout.progress(after: 0), 0)
+        XCTAssertEqual(GuideLayout.progress(after: GuideLayout.flight), 1)
+        XCTAssertLessThan(GuideLayout.progress(after: 0.1), GuideLayout.progress(after: 0.2))
+        XCTAssertEqual(GuideLayout.center(from: button, to: dock, progress: 0), CGPoint(x: button.midX, y: button.midY))
+        XCTAssertEqual(GuideLayout.center(from: button, to: dock, progress: 1), CGPoint(x: dock.midX, y: dock.midY))
+    }
+}

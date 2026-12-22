@@ -399,7 +399,8 @@ struct Editor: View {
     @ViewBuilder private var suggestions: some View {
         let screenshot = model.capture.automatic
         let pending = suggestedApp != nil || screenshot != nil
-        if !model.capture.active, pending || model.capture.preparing || model.capture.notice != nil {
+        if !model.capture.active, pending || model.capture.preparing || model.capture.needsPermission
+            || model.capture.notice != nil {
             VStack(alignment: .leading, spacing: 8) {
                 if pending {
                     HStack {
