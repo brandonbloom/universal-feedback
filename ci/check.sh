@@ -27,6 +27,7 @@ if [[ "$suite" == basic ]]; then
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
         xargs -0 swiftc -frontend -parse
       plutil -lint apps/safari/Info.plist
+      if [[ "$project" == ios ]]; then plutil -lint apps/ios/Share/Info.plist apps/ios/AppGroup.entitlements; fi
       exit ;;
   esac
 elif [[ "$suite" != full ]]; then

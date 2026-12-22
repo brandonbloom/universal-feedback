@@ -51,6 +51,33 @@ struct Entry: Identifiable {
         entries.insert(Entry(copy), at: 0)
     }
 
+    // Keep a share until its draft is saved. A repeated import must not replace later edits.
+    @discardableResult func receive(_ inbox: SharedInbox, useHousehold: Bool) throws -> UUID? {
+        let pending = try inbox.pending()
+        guard !pending.isEmpty else { return nil }
+        try reload()
+        var newest: UUID?
+        var failure: Error?
+        for id in pending {
+            do {
+                if !entries.contains(where: { $0.id == id }) {
+                    let shared = try inbox.load(id)
+                    var report = Report.newDraft(useHousehold: useHousehold)
+                    report.id = id
+                    report.message = shared.message
+                    for file in shared.files {
+                        try report.attach(inbox.bytes(file, in: id), name: file.name, type: file.type)
+                    }
+                    try save(report)
+                }
+                newest = id
+                try inbox.remove(id)
+            } catch { failure = error }
+        }
+        if let failure { throw failure }
+        return newest
+    }
+
     func delete(_ id: UUID) throws {
         try FileManager.default.removeItem(at: folder.appending(path: id.uuidString))
         entries.removeAll { $0.id == id }

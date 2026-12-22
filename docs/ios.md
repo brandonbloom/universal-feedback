@@ -14,6 +14,16 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 <img class="screen" src="screens/ios-draft.png" alt="iPhone draft with a message, photo and file choices, a custom destination and Send in the toolbar">
 
+## Share from another app
+
+1. Take a screenshot, or open a photo, video, file or web page. Tap **Share** and choose **UFB**. If it isn’t shown, tap **More**.
+2. Say what happened. Remove any files you don’t want to include.
+3. Tap **Save Draft** to return to the app you were using.
+
+Open UFB when you’re ready. Your draft opens with the message and files in place. Check the destination and tap **Send**. Nothing leaves your device before then. If you were already editing a report, the shared draft waits in **Feedback**.
+
+UFB receives only the items you share. A shared link or text selection goes into the message. The same limits apply: 16 files totaling at most 16 MiB.
+
 ## Siri and Shortcuts
 
 Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave **Message** blank for a fresh draft or pass the result of **Dictate Text**. UFB saves supplied text on the device and opens it for editing. Close an open report before starting another. Check your destination and tap **Send** to deliver.

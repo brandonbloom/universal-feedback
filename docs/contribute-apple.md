@@ -95,9 +95,9 @@ Before adopting an editor, verify keyboard navigation, VoiceOver, input methods,
 
 <h3 id="testflight">Build and ship to TestFlight</h3>
 
-From the repository root, run `ci/ios/testflight archive` with Xcode and XcodeGen on the path. Set `XCODEGEN` to the executable path if needed. This builds an unsigned iOS device archive under `.build/testflight/` and checks the app and embedded Safari extension identifiers, marketing versions and build numbers. Pull requests check script syntax. Full CI exercises the unsigned archive. Signing stays on the release Mac.
+From the repository root, run `ci/ios/testflight archive` with Xcode and XcodeGen on the path. Set `XCODEGEN` to the executable path if needed. This builds an unsigned iOS device archive under `.build/testflight/` and checks the app and embedded Safari and share extension identifiers, marketing versions and build numbers. Pull requests check script syntax. Full CI exercises the unsigned archive. Signing stays on the release Mac.
 
-Release uses `com.fulbloom.ufb` and `com.fulbloom.ufb.safari`. Debug uses the prototype IDs so it can coexist with TestFlight. Register both release IDs on the same team and [create one iOS app record](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/) for the parent ID. The extension travels inside the app.
+Release uses `com.fulbloom.ufb`, `com.fulbloom.ufb.safari` and `com.fulbloom.ufb.share`. Debug uses the prototype IDs so it can coexist with TestFlight. Register all three release IDs on the same team. Add the App Groups capability with `group.com.fulbloom.ufb` to the app and share IDs. Then [create one iOS app record](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/) for the parent ID. Both extensions travel inside the app.
 
 On a trusted Mac, set `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` in the shell environment or in a private `~/.config/ufb/testflight.env` shell file. Point the last variable at the team API key file. Keep both files outside the checkout. Use a key authorized for cloud signing and uploads.
 
@@ -131,6 +131,12 @@ Run the Feedback scheme in Simulator. The tests inject a synthetic transport and
 
 For a local test in Simulator, enter `http://127.0.0.1:57704` with your disposable receiver’s port. The app also accepts HTTP on `localhost`. It rejects redirects. A message alone takes one POST. Files require the receiver’s read and offset-upload operations. Photos loads the selected representation into memory before checking its size.
 
+### Share extension
+
+`FeedbackShare` accepts only explicitly shared items, saves offline and returns to the source app. It copies files into the app group without decoding them because share extensions have a small memory limit. The app moves each share into its private library when it becomes active, applies the destination preference and opens the newest one if no report is open. The extension never contacts a receiver and has no access to the originating app’s diagnostics.
+
+To check it by hand, share a screenshot from the screenshot editor and from Photos, a file from Files and a page from Safari. Debug builds on a device need the prototype app group on your team.
+
 ### Review iPhone screens with SwiftBook
 
 The [iOS guide](ios.html) uses light and dark images of the synthetic drafts and receipts in `App/Previews.swift`. The preview package pins SwiftBook 0.9.2 and requires Xcode 27 with an iOS 27 simulator. Verify all four images from the repository root.
@@ -152,7 +158,7 @@ Inspect both appearances in `.build/swiftbook/review/index.html` before committi
 
 ### Remaining design checks
 
-Planned work includes larger streaming transfers, background progress and flattened screenshot masks. A share extension should accept only explicitly shared items, save offline and return to the source app without waiting for upload. It cannot assume access to the originating app’s diagnostics.
+Planned work includes larger streaming transfers, background progress and flattened screenshot masks.
 
 ## Checking subjects on both platforms
 

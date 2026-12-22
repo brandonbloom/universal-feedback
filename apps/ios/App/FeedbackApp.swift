@@ -25,9 +25,20 @@ import UFB
         }
         selected = draft
     }
+
+    // Open what was just shared unless the person is already doing something.
+    func receive(_ inbox: SharedInbox?, useHousehold: Bool) {
+        guard let inbox else { return }
+        do {
+            let shared = try library.receive(inbox, useHousehold: useHousehold)
+            guard let shared, selected == nil, deleting == nil, error == nil else { return }
+            selected = try library.load(shared)
+        } catch { self.error = "Couldn’t add some shared items. \(error.localizedDescription)" }
+    }
 }
 
 @main struct FeedbackApp: App {
+    @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var colors
     @AppStorage("householdDestination") private var useHousehold = false
     @State private var session = HouseholdSession()
@@ -104,6 +115,10 @@ import UFB
                 .task {
                     do { try library.reload() }
                     catch { presentation.error = error.localizedDescription }
+                }
+                .task(id: phase) {
+                    guard phase == .active else { return }
+                    presentation.receive(SharedInbox(), useHousehold: useHousehold)
                 }
                 .sheet(item: $presentation.selected) { report in
                     Editor(report: report, library: library, session: session)
