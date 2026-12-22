@@ -35,10 +35,11 @@ final class MessageEditorTests: XCTestCase {
         func editors(_ view: UIView) -> [MessageTextView] {
             (view as? MessageTextView).map { [$0] } ?? view.subviews.flatMap { editors($0) }
         }
-        func wait(_ predicate: () -> Bool) async throws {
-            let deadline = ContinuousClock.now + .seconds(5)
+        // A fresh simulator can take over 30 seconds to load its keyboard.
+        func wait(line: UInt = #line, _ predicate: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(90)
             while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
-            XCTAssertTrue(predicate())
+            XCTAssertTrue(predicate(), line: line)
         }
         try await wait { editors(window).count == 1 }
         let opening = editors(window)[0]
