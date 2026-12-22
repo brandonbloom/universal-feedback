@@ -1,5 +1,8 @@
 import { emailDraft } from "../web/mail.js";
-import { bindFileDrop, bindImagePaste, mountDraftFields, showSuccessfulSend } from "../web/draft-fields.js";
+import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
+import { bindMenu, bindPopover, isMedia, mountMedia } from "../web/draft-media.js";
+import { mountSuggestions } from "../web/suggestions.js";
+import { joinMessage, splitMessage } from "../web/message.js";
 import { recipientNotices } from "../web/send-checks.js";
 import { discover } from "../web/discovery.js";
 import { version } from "../web/routes.js";
@@ -9,115 +12,206 @@ import { screenshot, screenRecording } from "../web/collect.js";
 import { inspect, validate, verifiedFile } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
-const attach = chosen => run(() => add(chosen.map(file => ({ file }))));
-mountDraftFields($("draft-fields"), { onFiles: attach });
 const client = new Client();
-const fields = ["message", "subject", "app", "component", "traceId"];
-const field = (key) => $(key === "subject" ? "report-subject" : key);
-const subject = field("subject");
-subject.placeholder = "＋ Subject";
-const subjectLabel = document.querySelector("label[for=report-subject]");
-subjectLabel.replaceChildren($("generated"));
-subject.setAttribute("aria-label", "Subject (optional)");
-$("message-box").before(subjectLabel, subject);
-const tools = $("tools");
-tools.popover = "auto";
-const addTool = document.createElement("button");
-addTool.textContent = "＋ Add";
-addTool.id = "add-tool";
-addTool.popoverTargetElement = tools;
-tools.before(addTool);
-tools.addEventListener("click", e => {
-  if (e.target.closest("button")) tools.hidePopover();
-}, true);
-let subjectSource;
-function setSubjectSource(source) {
-  subjectSource = source;
-  $("generated").hidden = !source;
+const hosted = document.body.hasAttribute("data-static");
+let receipts = [],
+  draft,
+  imported = false,
+  busy = false;
+let database,
+  saved,
+  revealed = false,
+  revision = 0,
+  activeId,
+  pendingNote;
+
+async function attach(chosen) {
+  let items = [];
+  await run(async () => { items = await add(chosen.map(file => ({ file }))); });
+  return items;
 }
+mountDraftFields($("draft-fields"), { onFiles: attach });
+const subject = $("subject");
+const title = mountSubject({ field: subject, add: $("add-subject"), changed });
+const media = mountMedia({
+  surface: $("composer"),
+  first: $("message"),
+  shelves: $("items"),
+  changed,
+  rendered: () => suggested.render(),
+  hold: (edit, failure) => run(() => edit().catch(() => { throw Error(failure); })),
+  locked: () => busy,
+  readOnly: () => imported,
+  detached: item => suggested.detached(item),
+  prepareField: field => bindImagePaste(field, () => !busy && !$("modal").open, attach),
+});
+const { editor, files } = media;
+const suggested = mountSuggestions({
+  section: $("suggestions"),
+  form: $("form"),
+  menu: $("extra"),
+  trigger: $("add-tool"),
+  media,
+  gather: async () => {},
+  attach,
+  changed,
+  report: text => { $("status").textContent = text; },
+});
+bindMenu($("add-tool"), $("tools"), () => busy);
+bindMenu($("more"), $("actions"), () => busy, true);
+bindPopover($("change"), $("route"), () => busy, true);
+
+// App details arrive with a report. Nobody is asked to type them.
+let context = {}, includeContext = true;
+function renderContext() {
+  const section = $("context");
+  section.replaceChildren();
+  const target = [context.app, context.component, context.traceId].filter(Boolean).join(" / ");
+  function line(caption, value, input) {
+    const label = element(input ? "label" : "div", "");
+    if (input) label.append(input);
+    label.append(caption, element("small", value));
+    section.append(label);
+  }
+  if (target && imported) line("App details", target);
+  else if (target) {
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = includeContext;
+    check.onchange = () => {
+      includeContext = check.checked;
+      changed();
+    };
+    line("Include app details", target, check);
+  }
+  const source = reporter(draft?.manifest);
+  if (source) line("Reporting app", source);
+  section.hidden = !section.childElementCount;
+}
+
 const local = {
   url: location.origin + "/ufb",
+  name: "Local demo",
   method: "resumable",
   accepts: ["text", "files"],
 };
-let selected = local, draftRecipient;
+let selected, draftRecipient, formReady;
 // Only a built-in demo can be restored without a fresh discovery.
 function recipient() {
   return selected === local ? "local" : selected ? selected.email ?? new URL(selected.url).origin : null;
 }
 
+function showDestination() {
+  const target = $("target");
+  target.replaceChildren(element("span", "To "));
+  const address = element("bdi", selected ? selected.email ?? selected.url : $("domain").value.trim());
+  address.dir = "ltr";
+  const names = [selected?.organization, selected?.name].filter(Boolean);
+  if (names.length) {
+    const strong = element("strong", "");
+    for (const label of names) {
+      if (strong.childNodes.length) strong.append(" · ");
+      strong.append(element("bdi", label));
+    }
+    target.append(strong, " ");
+    address.className = "address";
+  }
+  const audience = { public: "Public", private: "Private" }[selected?.audience];
+  if (audience) target.append(names.length ? "· " : "", audience, " · ");
+  if (selected) target.append(address);
+  else if (address.textContent) target.append(address, " · Not checked yet");
+  else target.append(element("strong", "Nobody yet"));
+  if (selected?.privacy) {
+    const link = element("a", "Privacy policy");
+    link.href = selected.privacy;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    target.append(" · ", link);
+  }
+  $("change").textContent = selected ? "Change" : "Choose…";
+
+  let notice = "";
+  if (!selected) notice = "Choose a destination to send this, or save a bundle.";
+  else if (selected === local) notice = "Anyone with access to this demo receiver can read or delete your feedback.";
+  else {
+    if (selected.audience === "public") notice = "Anyone can read this report.";
+    else if (!audience) notice = "This site hasn’t said who can read reports.";
+    if (!selected.accepts.includes("files")) notice += " It takes text only, without files.";
+    if (selected.email) notice += " You’ll get an email draft to send from your mail app.";
+  }
+  $("notice").textContent = notice;
+  $("notice").hidden = !notice;
+  $("notice").classList.toggle("caution", selected === local || selected?.audience === "public");
+}
+
 function selectDestination(destination) {
   selected = destination;
   if (!destination || destination === local) $("methods").hidden = true;
-  const target = $("target");
-  target.replaceChildren();
-  if (destination) {
-    target.append(destination.email ?? destination.url + " · " + destination.method);
-    for (const label of [destination.organization, destination.name]) {
-      if (!label) continue;
-      const isolated = document.createElement("bdi");
-      isolated.textContent = label;
-      target.append(" · ", isolated);
-    }
-  }
-  $("delivery-info").hidden = hosted ? !!destination : destination?.url !== local.url;
-  $("send").textContent = destination?.email ? "Save email draft" : "Send feedback";
+  showDestination();
+  $("send").textContent = destination?.email ? "Save email draft" : "Send";
   $("send").disabled = !destination;
 }
-const hosted = document.body.hasAttribute("data-static");
-if (hosted) {
-  $("local").hidden = true;
-  $("delivery-info").textContent = "Download a bundle locally or find a destination. This site has no receiver.";
+
+// Ask what the new destination wants. Keep the answers so far, even any that it
+// didn't ask for, so changing the destination never loses someone's words.
+function askDetails(given) {
+  formReady = suggested.ask(selected?.form ?? [], context.app ? { app: context.app } : {}, given)
+    .catch(() => {
+      $("status").textContent = "Couldn’t load the extra questions. You can still send feedback.";
+    });
+  return formReady;
 }
+
 function routeDraft(destination) {
   selectDestination(destination);
-  if (draft || files.length || Object.values(values()).some(Boolean)) {
-    draftRecipient ??= recipient();
-    persist();
-  }
+  // A prepared draft holds answers to the last destination's questions.
+  if (!imported) draft = undefined;
+  if (hasContent()) draftRecipient ??= recipient();
+  return askDetails().then(persist);
 }
-selectDestination(hosted ? null : local);
+if (hosted) $("local").hidden = true;
 $("domain").oninput = () => {
   $("lookup").textContent = "";
-  routeDraft(null);
+  if (selected) routeDraft(null);
+  else showDestination();
 };
 $("local").onclick = () => {
   $("domain").value = "";
   $("lookup").textContent = "";
+  $("route").hidePopover();
   routeDraft(local);
 };
-$("discover").onclick = () =>
+$("route").onsubmit = event => {
+  event.preventDefault();
   run(async () => {
     selectDestination(null);
     $("lookup").textContent = "Checking site…";
+    let site;
     try {
-      const { delivery, tracker, sendChecks, name, organization } = await discover($("domain").value);
-      const options = delivery.filter((d) => d.auth === "none");
-      if (!options.length) {
-        $("lookup").textContent =
-          "Sign-in required. OAuth is unavailable in this build.";
-        return;
-      }
-      $("method").replaceChildren(
-        ...options.map((d) => new Option(d.method + " · " + d.url)),
-      );
-      $("methods").hidden = options.length < 2;
-      $("method").onchange = () => {
-        const destination = options[$("method").selectedIndex];
-        routeDraft({ ...destination, sendChecks, name, organization });
-        $("lookup").textContent = destination.email ? "Open the .eml file in your mail app to send." :
-          "Accepts " +
-          destination.accepts.join(" and ") +
-          (tracker
-            ? ". Tracking offered separately."
-            : ". No tracker advertised.");
-      };
-      $("method").onchange();
+      site = await discover($("domain").value);
     } catch {
-      $("lookup").textContent =
-        "No compatible destination found. Check the domain or save locally.";
+      $("lookup").textContent = "No feedback destination found. Check the domain, or save a bundle.";
+      return;
     }
+    const options = site.delivery.filter((d) => d.auth === "none");
+    if (!options.length) {
+      $("lookup").textContent = "This site needs sign-in, which Studio doesn’t support yet. Save a bundle instead.";
+      return;
+    }
+    $("lookup").textContent = "";
+    $("method").replaceChildren(
+      ...options.map((d) => new Option(d.method + " · " + d.url)),
+    );
+    const { sendChecks, name, organization, audience, privacy, form } = site;
+    const choose = () => routeDraft({
+      ...options[$("method").selectedIndex], sendChecks, name, organization, audience, privacy, form,
+    });
+    $("method").onchange = choose;
+    await choose();
+    $("methods").hidden = options.length < 2;
+    if (options.length < 2) $("route").hidePopover();
   });
+};
 
 function checkSelection() {
   if (!selected) throw Error("Choose a destination.");
@@ -127,23 +221,28 @@ function checkSelection() {
     (files.length && !accepts.includes("files"))
   )
     throw Error("This destination does not accept the full selection.");
-  if (
-    method === "form" &&
-    draft.manifest.artifacts.some(
-      (a) => a.source || (a.profile && a.profile !== "file"),
-    )
-  )
-    throw Error(
-      "A simple form cannot preserve collector metadata. Choose resumable delivery.",
-    );
+  if (method !== "form") return;
+  if (mediaNotes().length)
+    throw Error("This destination can’t keep comments on pictures and videos. Save a bundle to share them.");
+  if (imported && draft.manifest.artifacts.some(
+    (a) => a.source || (a.profile && !["file", "details"].includes(a.profile)),
+  ))
+    throw Error("This destination can’t keep the report’s details about its files. Save a bundle to share them.");
+}
+
+// Outside a bundle, a picture's place in the message is marked by its name.
+function plainMessage() {
+  return joinMessage(editor.blocks(), file => file.name) || draft.manifest.message;
 }
 
 async function sendForm() {
   const body = new FormData();
-  for (const key of [...fields, "subjectSource", "reportingApp", "reportingAppVersion"]) {
-    if (draft.manifest[key]) body.append(key, draft.manifest[key]);
+  for (const key of ["message", "subject", "subjectSource", "app", "component", "traceId",
+    "reportingApp", "reportingAppVersion"]) {
+    const value = key === "message" ? plainMessage() : draft.manifest[key];
+    if (value) body.append(key, value);
   }
-  for (const { file } of files) body.append("file", file);
+  for (const { id } of draft.manifest.artifacts) body.append("file", draft.parts.get(id));
   const request = new Request(selected.url, {
     method: "POST",
     body,
@@ -186,21 +285,12 @@ async function sendForm() {
   }
 }
 
-let files = [],
-  receipts = [],
-  draft,
-  imported = false,
-  busy = false;
-let database,
-  saved,
-  revealed = false,
-  revision = 0,
-  activeId,
-  pendingNote;
-const previews = [];
-
 function values() {
-  return { ...Object.fromEntries(fields.map((key) => [key, field(key).value])), subjectSource };
+  return { message: editor.text, subject: subject.value, subjectSource: title.source, ...context };
+}
+
+function hasContent() {
+  return Boolean(draft || files.length || editor.text || subject.value || suggested.details?.edited);
 }
 
 function write(state) {
@@ -239,9 +329,14 @@ function write(state) {
 function snapshot(manual) {
   return {
     values: values(),
+    // Text, or the position of a placed file in the list below.
+    blocks: editor.blocks().map(block => typeof block === "string" ? block
+      : files.findIndex(item => item.file === block.file)),
+    answers: suggested.details?.given(),
+    includeContext,
     recipient: recipient(),
     originalRecipient: draftRecipient,
-    files: [...files],
+    files: files.map(({ file, profile, source, field, notes }) => ({ file, profile, source, field, notes })),
     draft,
     imported,
     manual,
@@ -307,15 +402,18 @@ $("forget").onclick = () => {
 };
 function restore() {
   if (!saved || !replaceable()) return false;
+  const { answers, manual } = saved;
   ({ draft, imported } = saved);
-  files = [...saved.files];
   draftRecipient = saved.originalRecipient ?? saved.recipient ?? null;
   const demo = saved.recipient === "local" && !hosted;
-  selectDestination(demo ? local : null);
   $("domain").value = saved.recipient && saved.recipient !== "local" ? saved.recipient : "";
-  $("lookup").textContent = demo ? "" : "Choose a destination for the restored draft.";
-  fill(saved.values);
-  if (saved.manual) {
+  selectDestination(demo ? local : null);
+  $("lookup").textContent = demo ? "" : "Check the destination for the restored draft.";
+  const items = saved.files.map(item => ({ ...item }));
+  fill(saved.values, (saved.blocks ?? [saved.values.message ?? ""])
+    .map(block => typeof block === "number" ? items[block] : block), items);
+  includeContext = saved.includeContext ?? true;
+  if (manual) {
     revealed = true;
     $("storage").textContent = "Draft restored · further edits are temporary";
   } else {
@@ -328,7 +426,7 @@ function restore() {
   $("remember").disabled = $("save-draft").disabled = false;
   $("status").textContent = "";
   render();
-  persist();
+  askDetails(answers ?? []).then(persist);
   return true;
 }
 $("restore").onclick = restore;
@@ -360,136 +458,14 @@ function mediaPreview(file) {
   return media;
 }
 
-function groupFiles(container, name, count) {
-  const section = element("details", "");
-  section.open = true;
-  section.className = "file-group";
-  const summary = element("summary", name + " · " + count);
-  const list = element("div", "");
-  if (name === "Media") list.className = "gallery";
-  section.append(summary, list);
-  if (count) container.append(section);
-  return list;
-}
-
-function sizeLabel(bytes) {
-  if (bytes < 1000) return bytes + " B";
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(
-    bytes / (bytes < 1e6 ? 1000 : 1e6)
-  ) + (bytes < 1e6 ? " KB" : " MB");
-}
-
-function commentControls(row, item, media) {
-  const { file, notes = [] } = item;
-  const button = element("button", notes.length ? "Comments · " + notes.length : "Annotate");
-  button.className = "annotate";
-  button.setAttribute("aria-label", "Annotate " + file.name);
-  button.setAttribute("aria-haspopup", "dialog");
-  button.onclick = async () => {
-    const position = Array.from($("list").querySelectorAll(".annotate")).indexOf(button);
-    await run(async () => {
-      const { editMedia } = await import("../web/media-editor.js");
-      const edited = await editMedia(document.body, media, file.name, notes);
-      if (!edited || JSON.stringify(edited) === JSON.stringify(notes)) return;
-      // Replace the entry so a manually saved snapshot retains its original notes.
-      files = files.map(entry => entry === item ? { ...entry, notes: edited } : entry);
-      changed();
-      render();
-    });
-    $("list").querySelectorAll(".annotate")[position]?.focus();
-  };
-  row.append(button);
-  if (notes.length) {
-    const list = element("ol", "");
-    for (const { comment, time } of notes) {
-      const prefix = time ? [time.start, time.end].filter(Boolean).join(" – ") + " · " : "";
-      list.append(element("li", prefix + comment));
-    }
-    row.append(list);
-  }
-}
-
-function evidence(container, items, editable) {
-  container.replaceChildren();
-  const count = items.filter(({ file }) => previewKind(file.type)).length;
-  const gallery = groupFiles(container, "Media", count);
-  const other = groupFiles(container, "Files", items.length - count);
-  items.forEach(({ file, profile, source }, index) => {
-    const shelf = previewKind(file.type) ? gallery : other;
-    const row = element("article", "");
-    const head = element("div", "");
-    head.className = "row";
-    head.append(element("bdi", file.name));
-    if (editable) {
-      const remove = element("button", "×");
-      remove.setAttribute("aria-label", "Remove " + file.name);
-      remove.onclick = () => {
-        files.splice(index, 1);
-        changed();
-        render();
-      };
-      head.append(remove);
-    }
-    row.append(
-      head,
-      element(
-        "small",
-        [sizeLabel(file.size), profile, source]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-    );
-    const preview = element("details", "");
-    preview.open = true;
-    preview.append(element("summary", "Preview"));
-    if (previewKind(file.type)) {
-      const media = mediaPreview(file);
-      previews.push(media.src);
-      if (media.tagName === "IMG") {
-        const enlarge = element("button", "");
-        enlarge.setAttribute("aria-label", "Preview " + file.name);
-        enlarge.className = "enlarge";
-        enlarge.append(media);
-        media.onerror = () => enlarge.replaceWith(element("p", "Preview unavailable."));
-        enlarge.onclick = () => {
-          const viewer = document.createElement("dialog");
-          viewer.className = "viewer";
-          viewer.setAttribute("aria-label", file.name);
-          viewer.append(media.cloneNode());
-          viewer.onclick = () => viewer.close();
-          viewer.onclose = () => viewer.remove();
-          document.body.append(viewer);
-          viewer.showModal();
-        };
-        row.prepend(enlarge);
-      } else row.prepend(media);
-      if (editable) commentControls(row, items[index], media);
-      shelf.append(row);
-      return;
-    } else if (/^(text\/|application\/json$)/.test(file.type)) {
-      const body = element("pre", "");
-      file
-        .slice(0, 8192)
-        .text()
-        .then((text) => {
-          body.textContent =
-            text + (file.size > 8192 ? "\n… Preview limited to 8 KiB" : "");
-        })
-        .catch(() => (body.textContent = "Preview unavailable"));
-      preview.append(body);
-    } else {
-      shelf.append(row);
-      return;
-    }
-    row.append(preview);
-    shelf.append(row);
-  });
-}
-
-function fill(data) {
-  for (const key of fields) field(key).value = data[key] ?? "";
-  $("context").open = Boolean(data.app || data.component || data.traceId);
-  setSubjectSource(data.subjectSource);
+function fill(data, blocks, items) {
+  context = {};
+  for (const key of ["app", "component", "traceId"])
+    if (data[key] && (key !== "traceId" || /^[a-f0-9]{32}$/.test(data[key]))) context[key] = data[key];
+  includeContext = true;
+  subject.readOnly = imported;
+  title.fill(data.subject, data.subjectSource);
+  media.set(blocks, items);
 }
 
 function reporter(manifest) {
@@ -498,48 +474,36 @@ function reporter(manifest) {
 }
 
 function render() {
-  while (previews.length) URL.revokeObjectURL(previews.pop());
   $("title").textContent = imported ? "Imported bundle" : "New feedback";
-  for (const key of fields) field(key).readOnly = imported;
-  $("drop").hidden = addTool.hidden = tools.hidden = imported;
-  subject.hidden = imported && !subject.value;
+  $("composer").classList.toggle("imported", imported);
+  title.readOnly = imported;
+  $("add-tool").hidden = imported;
   $("edit").hidden = !imported;
-  const source = reporter(draft?.manifest);
-  if (source) $("context").open = true;
-  $("reporting").hidden = !source;
-  $("reporting").textContent = source ? "Reporting app · " + source : "";
   $("metadata").hidden = !draft;
   $("json").textContent = draft ? JSON.stringify(draft.manifest, null, 2) : "";
-  $("inventory").hidden = !files.length;
-  const withNotes = files.some(item => item.notes?.length);
-  $("total").textContent = (files.length + Number(withNotes)) + " / 16 files";
-  evidence($("list"), files, !imported);
+  renderContext();
+  media.render();
 }
 
 function changed() {
-  if (files.length || Object.values(values()).some(Boolean)) draftRecipient ??= recipient();
-  else draftRecipient = undefined;
   draft = undefined;
+  draftRecipient = hasContent() ? draftRecipient ?? recipient() : undefined;
   $("metadata").hidden = true;
   $("json").textContent = $("status").textContent = "";
   persist();
 }
-for (const key of fields) field(key).oninput = () => {
-  if (key === "subject") setSubjectSource(undefined);
-  changed();
-};
 
 function replaceable() {
   return (
-    !(draft || files.length || Object.values(values()).some(Boolean)) ||
+    !hasContent() ||
     confirm("Replace this draft? Download it first if you want to keep a copy.")
   );
 }
 
 function reset() {
-  files = [];
   imported = false;
-  fill({});
+  fill({}, [""], []);
+  askDetails([]);
   changed();
   render();
 }
@@ -559,6 +523,7 @@ $("edit").onclick = () => {
 async function run(action) {
   if (busy) return;
   busy = true;
+  const focused = document.activeElement;
   $("status").textContent = $("progress").textContent = "";
   document.querySelector("main").inert = true;
   $("modal").inert = $("modal").open;
@@ -570,6 +535,7 @@ async function run(action) {
     busy = false;
     document.querySelector("main").inert = $("modal").inert = false;
     if ($("modal").open && !$("back").hidden && !$("progress").textContent) $("heading").focus();
+    else if (document.activeElement === document.body) focused?.focus({ preventScroll: true });
   }
 }
 
@@ -579,12 +545,15 @@ async function load(file) {
   draft = result;
   draftRecipient = recipient();
   imported = true;
-  fill(draft.manifest);
-  files = draft.manifest.artifacts.map(({ id, source, profile }) => ({
-    file: draft.parts.get(id),
-    source,
-    profile,
-  }));
+  const { artifacts, message = "" } = draft.manifest;
+  const placed = new Map();
+  const items = artifacts.map(({ id, source, profile }) => {
+    const item = { file: draft.parts.get(id), source, profile: profile === "file" ? undefined : profile };
+    if (isMedia(item)) placed.set("artifacts/" + id, item);
+    return item;
+  });
+  fill(draft.manifest, splitMessage(message, [...placed.keys()])
+    .map(block => block.file ? placed.get(block.file) : block.text), items);
   render();
   persist();
   $("status").textContent = "Bundle checked locally. Nothing sent.";
@@ -611,9 +580,10 @@ async function add(items) {
     });
     snapshots.push({ ...item, file: copy });
   }
-  files.push(...snapshots);
-  changed();
-  render();
+  // One picture belongs where someone is writing. Several start in the gallery.
+  for (const item of snapshots) media.add(item, snapshots.length === 1);
+  media.update();
+  return snapshots;
 }
 $("record").onclick = () => run(async () => {
   const item = await screenRecording();
@@ -626,9 +596,8 @@ $("bundle").onchange = (event) => {
   event.target.value = "";
   if (bundle) run(() => load(bundle));
 };
-bindImagePaste($("message"), () => !busy && !$("modal").open, attach);
 bindFileDrop(document, {
-  highlight: $("message-box"),
+  highlight: $("composer"),
   enabled: () => !busy && !$("modal").open,
   onFiles: chosen => chosen.length === 1 && /\.ufb$/i.test(chosen[0].name)
     ? run(() => load(chosen[0]))
@@ -644,24 +613,28 @@ function mediaNotes() {
 
 async function prepare() {
   if (draft) return;
-  const options = values();
-  for (const key of fields) {
-    if (key === "subject" && options.subjectSource) continue;
-    options[key] = options[key].trim() || undefined;
-  }
-  if (options.traceId && !/^[a-f0-9]{32}$/.test(options.traceId))
-    throw Error("Trace ID must be 32 lowercase hexadecimal digits.");
-  const result = await compose({ ...options, files, annotations: mediaNotes() });
+  await formReady;
+  const result = await compose({
+    ...(includeContext && context),
+    message: editor.blocks(),
+    subject: title.source ? subject.value : subject.value.trim() || undefined,
+    subjectSource: title.source,
+    files: media.items,
+    annotations: mediaNotes(),
+    details: suggested.details?.values(),
+  });
   validate(result.manifest);
   draft = result;
   persist();
   render();
 }
 
-function checkEvidence(sending = false) {
+async function checkEvidence(sending = false) {
+  await formReady;
   const notices = [];
   const comments = mediaNotes();
-  const message = [$("message").value, ...comments.map(note => note.comment)].join("\n");
+  const answers = Object.values(imported ? {} : suggested.details?.values() ?? {});
+  const message = [editor.text, ...answers, ...comments.map(note => note.comment)].join("\n");
   const types = files.map(({ file }) => file.type);
   if (comments.length) types.push("application/json");
   if (sending && selected) {
@@ -671,39 +644,30 @@ function checkEvidence(sending = false) {
       notices.push("This draft was started for " + previous + ". Send it to " + origin + " instead?");
     }
     if (selected !== local) {
-      const details = values();
       notices.push(...recipientNotices({
-        recipient: origin, message, subject: details.subject,
+        recipient: origin, message, subject: subject.value,
         files: types.length,
-        metadata: !!(details.app || details.component || details.traceId || draft?.manifest.reportingApp),
+        metadata: Boolean((includeContext && Object.keys(context).length) || answers.length ||
+          draft?.manifest.reportingApp),
       }));
     }
+    if (selected.audience === "public") notices.push("Anyone will be able to read this report.");
   }
+  const open = imported ? [] : suggested.choices();
+  if (open.length) notices.unshift(open.length === 1
+    ? "Your call: this could help, but it won’t be included unless you say so."
+    : "Your call: these could help, but they won’t be included unless you say so.");
+  const email = sending && selected?.email;
   return confirmEvidence(
     message, types, document.body, [], [], selected?.sendChecks, notices,
-    sending && selected?.email ? "Save email draft" : undefined,
+    email ? "Save email draft" : sending ? "Send anyway" : "Save anyway", panel => {
+      if (open.length) suggested.showChoices(panel, open, email ? "Save email draft" : sending ? "Send" : "Save");
+    },
   );
 }
 
-function toggleActions(open) {
-  $("actions").hidden = !open;
-  $("more").setAttribute("aria-expanded", String(open));
-  if (open) $("actions").querySelector("button:enabled").focus();
-}
-$("more").onclick = () => toggleActions($("actions").hidden);
-document.addEventListener("click", (event) => {
-  if (!event.target.closest(".split")) toggleActions(false);
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("actions").hidden) {
-    toggleActions(false);
-    $("more").focus();
-  }
-});
 $("save-draft").onclick = () => {
-  toggleActions(false);
-  $("more").focus();
-  if (!files.length && !Object.values(values()).some(Boolean)) {
+  if (!hasContent()) {
     $("status").textContent = "Add a note, subject or file to save a draft.";
     return;
   }
@@ -713,7 +677,6 @@ $("save-draft").onclick = () => {
 
 $("save").onclick = () =>
   run(async () => {
-    toggleActions(false);
     if (!(await checkEvidence())) return;
     await prepare();
     const link = document.createElement("a");
@@ -735,11 +698,11 @@ function rememberRemote(id, localReference = false) {
 
 function showDraftEntry() {
   const manual = saved?.manual;
-  const active = $("remember").checked && (files.length || Object.values(values()).some(Boolean));
+  const active = $("remember").checked && hasContent();
   $("restore-recent").hidden = !saved || manual;
   $("resume").hidden = !manual && !active;
-  const subject = manual ? (revealed && saved.values.subject) : field("subject").value;
-  $("resume").textContent = subject ? "Resume draft · " + subject : "Resume saved draft";
+  const name = manual ? (revealed && saved.values.subject) : subject.value;
+  $("resume").textContent = name ? "Resume draft · " + name : "Resume saved draft";
 }
 
 function recent() {
@@ -787,14 +750,13 @@ $("modal").onclose = () => {
 };
 $("send").onclick = () =>
   run(async () => {
-    toggleActions(false);
     if (!(await checkEvidence(true))) return;
     await prepare();
     checkSelection();
     if (selected.method === "email") {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await emailDraft({
-        email: selected.email, subject: draft.manifest.subject, message: draft.manifest.message,
+        email: selected.email, subject: draft.manifest.subject, message: plainMessage(),
         bundle: await archive(draft),
       }));
       link.download = "feedback.eml";
@@ -962,7 +924,9 @@ async function receiptView(receipt) {
   }
   const { manifest } = result;
   $("heading").textContent = manifest.subject || "Feedback details";
-  $("content").append(element("pre", manifest.message || "Files only"));
+  const names = new Map((manifest.artifacts ?? []).map(({ id, name }) => ["artifacts/" + id, name]));
+  $("content").append(element("pre", splitMessage(manifest.message ?? "", [...names.keys()])
+    .map(block => block.text ?? names.get(block.file)).join("\n\n") || "Files only"));
   if (manifest.subjectSource) $("content").prepend(element("small", "Generated subject"));
   for (const [label, value] of [
     ["App", manifest.app], ["Reporting app", reporter(manifest)],
@@ -998,5 +962,6 @@ $("post").onclick = () =>
     $("progress").textContent = "Note sent.";
   });
 
+selectDestination(hosted ? null : local);
 reset();
 if (location.hash === "#recent") recent();

@@ -20,7 +20,7 @@
             <path fill-rule="evenodd" d="M4 0H30V59Q30 79 46.0 79Q62 79 62 59V0H88V60Q88 102 46.0 102Q4 102 4 60ZM105 0H177V22H131V41H170V63H131V87C131 104.33 105 104.33 105 87ZM190 0H234C256 0 268 10 268 26Q268 42 254 48Q272 53 272 72C272 91 258 100 236 100H203C195.82 100 190 94.18 190 87Z M215 20V40H231Q243 40 243 30Q243 20 231 20Z M215 59V80H233Q246 80 246 69.5Q246 59 233 59Z"/>
           </g>
         </svg>
-        <small>WEB / ALPHA</small>
+        <small class="tag">WEB / ALPHA</small>
       </header>
       <div class="row intro">
         <h1>Bundle studio</h1>
@@ -30,92 +30,72 @@
         </div>
         <input hidden id="bundle" type="file" accept=".ufb" />
       </div>
-      <section id="recover" hidden>
+      <section class="card" id="recover" hidden>
         A draft or receipts are saved in this browser.
         <button id="restore">Restore</button>
         <button id="forget">Forget saved data</button>
       </section>
-      <div class="grid">
-        <section>
+      <section class="card" id="composer" aria-labelledby="title">
+        <div class="row">
+          <h2 id="title">New feedback</h2>
+          <button id="clear" class="plain">Start over</button>
+        </div>
+        <div id="where">
+          <div id="target"></div>
+          <button id="change" class="plain">Change</button>
+        </div>
+        <form id="route" aria-label="Choose a destination">
+          <label for="domain">Site or domain</label>
           <div class="row">
-            <h2 id="title">New feedback</h2>
-            <button id="clear">Start over</button>
+            <input id="domain" placeholder="example.org" autocomplete="off" spellcheck="false" />
+            <button class="send" id="discover">Find</button>
           </div>
-          <div id="draft-fields"></div>
-          <details id="context">
-            <summary>App details</summary>
-            <p id="reporting" hidden></p>
-            <label
-              >App<input id="app" maxlength="128" autocomplete="off"
-            /></label>
-            <label
-              >Component<input
-                id="component"
-                maxlength="128"
-                autocomplete="off"
-            /></label>
-            <label
-              >Trace ID<input id="traceId" maxlength="32" autocomplete="off"
-            /></label>
-          </details>
-          <div class="row" id="inventory" hidden>
-            <span>Attachments</span>
-            <small id="total"></small>
-          </div>
-          <div id="list"></div>
-          <div id="drop">
-            <p>Drop files here or open one .ufb to inspect it.</p>
-          </div>
+          <p id="lookup" role="status"></p>
+          <label id="methods" hidden
+            >Delivery method
+            <select id="method"></select>
+          </label>
+          <button type="button" id="local" class="plain">Use local demo</button>
+        </form>
+        <p id="notice" hidden></p>
+        <div id="draft-fields"></div>
+        <div id="form" hidden></div>
+        <div id="context" hidden></div>
+        <div id="items"></div>
+        <section id="suggestions" hidden></section>
+        <details id="metadata" hidden>
+          <summary>Manifest</summary>
+          <pre id="json"></pre>
+        </details>
+        <footer>
+          <button id="add-tool" class="plain">＋ Add</button>
+          <button id="add-subject" class="plain">＋ Subject</button>
           <button hidden id="edit">Edit as new draft</button>
-          <details id="metadata" hidden>
-            <summary>Manifest</summary>
-            <pre id="json"></pre>
-          </details>
-        </section>
-        <aside>
-          <section>
-            <h2>On this device</h2>
-            <label class="choice"
-              ><input type="checkbox" id="remember" /> Remember draft &amp;
-              receipts</label
-            >
-            <p>
-              Only on a trusted device. Anyone with this browser profile can
-              read saved data.
-            </p>
-            <small id="storage" role="status">Temporary · lost on reload</small>
-          </section>
-          <section>
-            <h2>Delivery</h2>
-            <p id="delivery-info">
-              Anyone with access to this demo receiver can read or delete your feedback.
-            </p>
-            <label
-              >Site or domain
-              <input id="domain" placeholder="example.org" autocomplete="off" />
-            </label>
-            <button id="discover">Find destination</button>
-            <button id="local">Use local demo</button>
-            <p id="lookup" role="status"></p>
-            <label id="methods" hidden
-              >Delivery method
-              <select id="method"></select>
-            </label>
-            <code id="target"></code>
-            <div class="split">
-              <button class="primary" id="send">Send feedback</button>
-              <button class="primary" id="more" aria-label="More actions"
-                aria-expanded="false" aria-controls="actions">▾</button>
-              <div id="actions" hidden>
-                <button id="save-draft" disabled>Save Draft</button>
-                <button id="save">Download bundle</button>
-              </div>
-            </div>
-          </section>
-        </aside>
+          <div class="split">
+            <button class="send" id="send">Send</button>
+            <button class="send" id="more" aria-label="More actions">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            </button>
+          </div>
+          <div id="actions" class="tool-menu">
+            <button id="save-draft" disabled>Save Draft</button>
+            <button id="save">Save bundle</button>
+          </div>
+        </footer>
+      </section>
+      <div id="device">
+        <label
+          ><input type="checkbox" id="remember" /> Remember draft &amp;
+          receipts</label
+        >
+        <small id="storage" role="status">Temporary · lost on reload</small>
+        <small>
+          Only on a trusted device. Anyone with this browser profile can read
+          saved data.
+        </small>
       </div>
-      <p id="status" role="status"></p>
     </main>
+    <p id="status" role="status"></p>
     <dialog id="modal" aria-labelledby="heading">
       <div class="row">
         <h2 id="heading" tabindex="-1">Recent feedback</h2>
@@ -132,10 +112,11 @@
           >Follow-up<textarea
             id="note"
             maxlength="16384"
+            rows="3"
             autocomplete="off"
           ></textarea>
         </label>
-        <button class="primary" id="post">Send note</button>
+        <button class="send" id="post">Send note</button>
       </div>
       <p role="status" id="progress"></p>
     </dialog>

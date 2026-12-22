@@ -203,6 +203,8 @@ export function openComposer({
       prepared = undefined;
     },
     rendered() {
+      syncPrivacy();
+      prepared = undefined;
       renderContext();
       suggested.render();
     },

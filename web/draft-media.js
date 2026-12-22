@@ -17,20 +17,26 @@ export function action(label, caption, click) {
 }
 
 /** Open a popover beside its button, over the draft. */
-export function bindMenu(trigger, menu, locked = () => false) {
-  menu.popover = "auto";
-  trigger.popoverTargetElement = menu;
-  menu.addEventListener("beforetoggle", event => {
+export function bindPopover(trigger, popup, locked = () => false, end = false) {
+  popup.popover = "auto";
+  trigger.popoverTargetElement = popup;
+  popup.addEventListener("beforetoggle", event => {
     if (event.newState !== "open") return;
     if (locked()) return event.preventDefault();
     requestAnimationFrame(() => {
-      if (!menu.matches(":popover-open")) return;
+      if (!popup.matches(":popover-open")) return;
       const box = trigger.getBoundingClientRect();
-      menu.style.left = Math.max(6, Math.min(innerWidth - menu.offsetWidth - 6, box.left)) + "px";
-      menu.style.top = Math.max(6, box.bottom + menu.offsetHeight < innerHeight
-        ? box.bottom : box.top - menu.offsetHeight) + "px";
+      const left = end ? box.right - popup.offsetWidth : box.left;
+      popup.style.left = Math.max(6, Math.min(innerWidth - popup.offsetWidth - 6, left)) + "px";
+      popup.style.top = Math.max(6, box.bottom + popup.offsetHeight < innerHeight
+        ? box.bottom : box.top - popup.offsetHeight) + "px";
     });
   });
+}
+
+/** Open a menu that closes once someone picks from it. */
+export function bindMenu(trigger, menu, locked, end) {
+  bindPopover(trigger, menu, locked, end);
   menu.addEventListener("click", event => {
     if (event.target.closest("button")) menu.hidePopover();
   });
@@ -62,8 +68,8 @@ export function adoptStyles(root, css) {
  * @param {HTMLElement} options.surface The draft. It gets the wide and moving classes.
  * @param {HTMLTextAreaElement} options.first The first message field.
  * @param {HTMLElement} options.shelves Container for the gallery and files.
- * @param {Function} options.changed Called after any edit to the draft.
- * @param {Function} options.rendered Called after the shelves are drawn again.
+ * @param {Function} options.changed Called after any edit to the message or files.
+ * @param {Function} options.rendered Called after the draft is drawn again.
  * @param {Function} options.hold Runs an async edit with the draft locked. Takes
  * the edit and the text to show if it fails.
  * @param {Function} [options.locked] Whether edits are paused.
@@ -108,7 +114,7 @@ export function mountMedia({
       if (editor.has(item)) editor.remove(item);
       release(item);
       detached(item);
-      api.render();
+      update();
     },
     /** Replace the whole draft. Blocks are text and items from the list. */
     set(blocks, items) {
@@ -120,9 +126,12 @@ export function mountMedia({
     /** Show an item again after its file changed. */
     refresh(item) {
       release(item);
-      api.render();
+      update();
     },
+    /** Draw the draft again without counting it as an edit. */
     render,
+    /** Record an edit and draw the draft again. */
+    update,
     /** Release previews once the draft is gone. */
     clear() {
       for (const url of urls) URL.revokeObjectURL(url);
@@ -161,14 +170,14 @@ export function mountMedia({
     event.preventDefault();
     if (movingTo) editor.drop(moving, movingTo.block, movingTo.after);
     clearMove();
-    render();
+    update();
   });
   shelves.addEventListener("drop", event => {
     if (!moving || locked()) return;
     event.preventDefault();
     if (editor.has(moving)) editor.remove(moving);
     clearMove();
-    render();
+    update();
   });
 
   function preview(el, name) {
@@ -251,18 +260,21 @@ export function mountMedia({
       // Changing the page during dragstart cancels the drag in Chromium.
       requestAnimationFrame(() => { if (moving) surface.classList.add("moving"); });
     };
-    const edit = () => hold(async () => {
+    const edit = async () => {
+      await hold(annotate, "Couldn’t open annotations. Your draft is unchanged.");
+      item.handle.focus();
+    };
+    const annotate = async () => {
       const { editMedia } = await import("./media-editor.js");
       if (!surface.isConnected) return;
       const notes = await editMedia(overlay, el, file.name, item.notes || []);
       if (!notes) return;
       item.notes = notes;
-      changed();
-      render();
-    }, "Couldn’t open annotations. Your draft is unchanged.");
+      update();
+    };
     const change = (caption, run) => action(caption, caption, () => {
       run();
-      render();
+      update();
       item.handle.focus();
     });
     popup.append(action("Annotate", "Annotate…", edit), action("Preview", "Preview…", enlarge));
@@ -318,8 +330,12 @@ export function mountMedia({
     return block;
   }
 
-  function render() {
+  function update() {
     changed();
+    render();
+  }
+
+  function render() {
     const collapsed = new Set([...shelves.querySelectorAll("details:not([open])")].map(section => section.id));
     shelves.replaceChildren();
     editor.refresh();
