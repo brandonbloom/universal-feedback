@@ -140,7 +140,8 @@ def changes():
 def runner(job):
     if job in APPLE:
         # GitHub's standard runners are free in public repositories. Never use a self-hosted one here.
-        return "xcode-27"
+        # Accurate text recognition, which the masking test needs, fails on the hosted macOS 27.0.1 image.
+        return "macos-latest" if job == "macos" else "xcode-27"
     if job == "quick":
         return "ubuntu-slim"
     # Hurl's Linux build needs libxml2.so.2, which Ubuntu 26.04 dropped.

@@ -96,7 +96,7 @@ class Projects(unittest.TestCase):
         rows = plan("pull_request", ["swift/Sources/UFB/Report.swift", "tests/live.py"])
         self.assertTrue(all(row["runner"].startswith("ubuntu") for row in rows))
         self.assertEqual({row["job"]: row["runner"] for row in plan("schedule") if not row["runner"].startswith("ubuntu")},
-                         {"ios": "xcode-27", "macos": "xcode-27"})
+                         {"ios": "xcode-27", "macos": "macos-latest"})
 
     def test_workflows_only_use_free_hosted_runners(self):
         # Larger runners cost money even in a public repository, and a fork could take over our own Mac.
@@ -104,7 +104,7 @@ class Projects(unittest.TestCase):
             text = path.read_text()
             self.assertEqual(re.findall(r"mac-vm|self-hosted|[\w.-]+-x?large", text), [], path)
             for label in re.findall(r"runs-on: +(.+)", text):
-                self.assertIn(label, {"ubuntu-latest", "ubuntu-slim", "xcode-27", "${{ matrix.runner }}"}, path)
+                self.assertIn(label, {"ubuntu-latest", "ubuntu-slim", "xcode-27", "macos-latest", "${{ matrix.runner }}"}, path)
 
     def test_workflow_actions_are_pinned(self):
         for path in Path(".github/workflows").glob("*.y*ml"):

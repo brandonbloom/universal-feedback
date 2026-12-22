@@ -62,7 +62,7 @@ Open `.build/swiftbook/review/index.html` to inspect differences. To accept a de
 
 ### CI trust boundary
 
-GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. The nightly and manual full runs build them on GitHub's `xcode-27` Macs.
+GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. The nightly and manual full runs build them on GitHub's Macs, iPhone on `xcode-27` and Mac on `macos-latest`. The masking test needs accurate text recognition, which fails on the hosted macOS 27.0.1 image.
 
 GitHub's standard runners are free for public repositories. Larger ones, such as `xcode-27-xlarge`, are not, so never ask for one. Never connect a self-hosted runner to this repository either, because a fork's pull request could run code on it.
 
