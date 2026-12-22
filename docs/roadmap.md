@@ -16,11 +16,11 @@ Today the web app and extension can only prepare an email draft for a site that 
 
 An email can end with a line such as “Sent with UFB” and a link. You see it before sending, and turning it off once keeps it off. The link is the same for everyone and doesn’t track who sent or opened the message.
 
-The link uses `brandonbloom.name` for now. UFB moves to a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
+The link will be `https://ufb.brandonbloom.name/`, which is where this site is moving. UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
 
 ## 3. Welcome the person who received it
 
-The link opens a page for someone who has just received feedback. It explains that there is nothing to install, then offers the smallest useful step: publish a [`ufb.json`](sink.html) file containing an email address. After that, UFB tools can find where to send feedback for that site.
+The home page should welcome someone who has just received feedback. It should explain that there is nothing to install, then offer the smallest useful step: publish a [`ufb.json`](sink.html) file containing an email address. After that, UFB tools can find where to send feedback for that site.
 
 From there a team can [take further steps](vision.html#adoption), such as adding a form to its app or running its own receiver.
 

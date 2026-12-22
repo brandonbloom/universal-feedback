@@ -35,8 +35,10 @@ export async function discover(input, transport = fetch) {
 /** Temporary project-scoped lookup for the UFB documentation popup only. */
 export async function discoverDogfood(input, transport = fetch) {
   const page = new URL(input);
-  const project = "https://www.brandonbloom.name/universal-feedback/";
-  if (page.username || page.password || !page.href.startsWith(project))
+  // The second address is where the documentation is moving.
+  const project = ["https://www.brandonbloom.name/universal-feedback/", "https://ufb.brandonbloom.name/"]
+    .find(address => page.href.startsWith(address));
+  if (page.username || page.password || !project)
     throw Error("Outside the UFB documentation.");
   const doc = await description(project + ".well-known/ufb.json", transport);
   const item = doc.delivery?.[0];

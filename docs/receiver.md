@@ -53,6 +53,7 @@ go run ./cmd/ufb serve -site '' -db "$inbox/docs.db" -port 57704 -docs-feedback
 This trusts **every page and script** on each of these origins to submit reports and files, including unrelated pages and any process serving the local preview port.
 
 - `https://www.brandonbloom.name`
+- `https://ufb.brandonbloom.name`
 - `http://127.0.0.1:8787`
 - `http://localhost:8787`
 
