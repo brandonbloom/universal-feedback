@@ -6,7 +6,7 @@ UFB is one way to give feedback on any app or website, whether or not its makers
 
 This is an unstable, local-first reference implementation for capturing and delivering feedback. A report is [one Markdown file](spec/sink.md), alone or in a ZIP with its files. The [Go MCP server](docs/mcp.md) ships in the CLI.
 
-**Review draft · CalVer 2026.12.20 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** There is no commitment yet to API stability, compatibility or publication.
+**Review draft · CalVer 2026.12.22 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** There is no commitment yet to API stability, compatibility or publication.
 
 **Continuing this project?** Start with the [project handoff and next-pass plan](HANDOFF.md), [design goals](docs/vision.md) and [operator adoption plan](ADOPTION.md). The handoff and adoption plan are private. The website and offline handbook include the general vision.
 
@@ -14,7 +14,7 @@ Run `git lfs install --local` and `git lfs pull` before building the site. The g
 
 ## Published site
 
-[Read the documentation](https://ufb.brandonbloom.name/) or [browse the HTTP specification](https://ufb.brandonbloom.name/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
+[Read the documentation](https://ufb.brandonbloom.name/) or [browse the HTTP specification](https://ufb.brandonbloom.name/sink.html). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
 
 ## Start here
 
@@ -29,7 +29,7 @@ make serve
 
 Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save a copy or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
 
-`ufb serve` keeps each report as a folder in `feedback`. The project is moving to a [simpler format](spec/README.md). The SDKs, Studio, the browser extension, the CLI and the MCP server use it. The native apps still use the older one with `feedback.yaml`, which `ufb serve` also takes and keeps in inbox.db.
+`ufb serve` keeps each report as a folder in `feedback`.
 
 ## SDK documentation
 
@@ -41,17 +41,14 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 - [Start guide](docs/start.md) and [SDK integration](docs/clients.md)
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
 - [Spec](spec/README.md): the [report format and sending](spec/sink.md), and [following reports](spec/tracker.md)
-- What the SDKs still use while they move to it: [file format](docs/bundle.md) and [HTTP binding](docs/delivery.md)
 - [Privacy boundaries](docs/privacy.md) and [prior art](docs/prior.md)
 - [Review decisions](docs/review.md) and [private adoption notes](ADOPTION.md)
 
-The static site is built from an explicit set of public sources. Only distribute a clean dist build after review. Keep deployment-specific notes, credentials, SQLite files and real bundles out of the public tree.
+The static site is built from an explicit set of public sources. Only distribute a clean dist build after review. Keep deployment-specific notes, credentials and real reports out of the public tree.
 
 ## Maintaining contracts
 
-The wire types in ufb/model.py and the routes in ufb/server.py are the editable source. Run make contracts to export OpenAPI and JSON Schema and generate the route constants used by Swift and Python. Client types and transport logic are handwritten. Review the generated diff. The SDKs do not embed a full JSON Schema validator. The receiver validates submissions.
-
-The archive and privacy modules do not depend on HTTP. The Python Store protocol and create factory separate persistence from the web binding. The browser composer loads separately from the sender. A Swift Connection allows custom networking. SDK package publication is intentionally disabled.
+The schemas and examples in [spec/](spec/README.md) are written by hand. `python spec/check.py` checks them against each other, every SDK reads the same examples, and `spec/conformance.py` tests a running receiver. SDK package publication is intentionally disabled.
 
 ## Verification
 
@@ -62,7 +59,7 @@ python -m playwright install chromium
 make live
 ```
 
-The live suite starts separate disposable Go and Python receivers on loopback. It exercises the browser, Go CLI, Python sender, MCP stdio client and Swift package against both. Set CHROMIUM to choose the executable. Tests never require the personal deployment. The static site can also be served by any HTTP server, with offline export available on localhost or HTTPS. The standalone receiver serves the generated site and API on the same origin.
+The live suite starts disposable receivers on loopback. It exercises the browser, the CLI, the MCP server and the Go, Python and Swift SDKs against them. Set CHROMIUM to choose the executable. Tests never require the personal deployment. The static site can also be served by any HTTP server, with offline export available on localhost or HTTPS. The standalone receiver serves the generated site and API on the same origin.
 
 ## Before release
 

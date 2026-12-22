@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -12,33 +11,37 @@ import (
 	"testing"
 
 	ufb "github.com/brandonbloom/universal-feedback"
-	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 	"github.com/brandonbloom/universal-feedback/sink"
-	"github.com/google/uuid"
 )
 
-// openReceiver starts an inbox that takes reports in both formats.
-func openReceiver(t *testing.T, db string) *receiver.Receiver {
+func serveQueue(t *testing.T, dir string) feedbackQueue {
 	t.Helper()
-	r, err := receiver.Open(db, nil)
+	store, err := sink.OpenStore(filepath.Join(dir, "feedback"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := sink.OpenStore(filepath.Join(filepath.Dir(db), "feedback"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.Feedback = &sink.Handler{Store: store, Tracker: true, Origins: receiver.DocsOrigins}
-	return r
+	server := httptest.NewServer(&receiver.Receiver{Feedback: &sink.Handler{Store: store, Tracker: true}})
+	t.Cleanup(server.Close)
+	return feedbackQueue{origin: server.URL, dir: dir}
 }
 
-func classifyOlder(q feedbackQueue, s legacy.Submission) (queueItem, error) {
-	r, err := q.older(s)
+// submit sends a draft and gives the ID that the receiver keeps it under.
+func submit(t *testing.T, q feedbackQueue, d *ufb.Draft) string {
+	t.Helper()
+	report, err := d.Report()
 	if err != nil {
-		return queueItem{}, err
+		t.Fatal(err)
 	}
-	return q.classify(r)
+	site, err := ufb.Client{}.Discover(t.Context(), q.origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent, err := ufb.Client{}.Send(t.Context(), site, report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Base(sent.Report)
 }
 
 func TestOperatorQueue(t *testing.T) {
@@ -52,22 +55,12 @@ func TestOperatorQueue(t *testing.T) {
 	if _, err := queueServer("https://example.org", dir); err == nil {
 		t.Fatal("accepted remote queue")
 	}
-	r := openReceiver(t, filepath.Join(dir, "reports.db"))
-	defer r.Close()
-	server := httptest.NewServer(r)
-	defer server.Close()
-	if _, err := queueServer(server.URL, dir); err != nil {
+	q := serveQueue(t, dir)
+	if _, err := queueServer(q.origin, dir); err != nil {
 		t.Fatal(err)
 	}
-	q := newQueue(server.URL, dir)
 	ctx := context.Background()
-	send := func(message string) legacy.Manifest {
-		d := legacy.NewDraft(message)
-		if _, err := q.client.Submit(ctx, d.Manifest); err != nil {
-			t.Fatal(err)
-		}
-		return d.Manifest
-	}
+	send := func(message string) string { return submit(t, q, ufb.NewDraft(message)) }
 	poll := func() []queueItem {
 		_, p, err := q.poll(ctx, nil, struct{}{})
 		if err != nil {
@@ -75,8 +68,8 @@ func TestOperatorQueue(t *testing.T) {
 		}
 		return p.Items
 	}
-	proof := func(m legacy.Manifest, body string) {
-		path := filepath.Join(dir, "approved", m.ID.String()+".sha256")
+	proof := func(id, body string) {
+		path := filepath.Join(dir, "approved", id+".sha256")
 		if err := os.WriteFile(path, []byte(fmt.Sprintf("%x\n", sha256.Sum256([]byte(body)))), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -86,14 +79,15 @@ func TestOperatorQueue(t *testing.T) {
 		return err
 	}
 	sha := strings.Repeat("a", 40)
-	m := send("Move the button")
-	proof(m, "another message")
+	const message = "Move the button"
+	id := send(message)
+	proof(id, "another message")
 	before := poll()[0]
 	if before.Status != "unverified" || before.Message != "" || resolve(before, "landed", sha) == nil {
 		t.Fatal(before)
 	}
 	t.Setenv("UFB_CONFIRMED_REVISION", before.Revision)
-	if got := poll()[0]; got.Status != "approved" || got.Message != m.Message {
+	if got := poll()[0]; got.Status != "approved" || got.Message != message {
 		t.Fatal(got)
 	}
 	t.Setenv("UFB_CONFIRMED_REVISION", "")
@@ -104,31 +98,30 @@ func TestOperatorQueue(t *testing.T) {
 		t.Fatal("waiting report repeated")
 	}
 	t.Setenv("UFB_CONFIRMED_REVISION", before.Revision)
-	if got := poll()[0]; got.Message != m.Message {
+	if got := poll()[0]; got.Message != message {
 		t.Fatal(got)
 	}
 	t.Setenv("UFB_CONFIRMED_REVISION", "")
-	proof(m, m.Message)
+	proof(id, message)
 	item := poll()[0]
-	if item.Status != "approved" || item.Message != m.Message || resolve(before, "waiting", "") == nil {
+	if item.Status != "approved" || item.Message != message || resolve(before, "waiting", "") == nil {
 		t.Fatal(item)
 	}
 	if err := resolve(item, "landed", sha); err != nil {
 		t.Fatal(err)
 	}
-	if err := q.client.Append(ctx, m.ID, legacy.Note{ID: uuid.New(), Message: "untrusted follow-up"}); err != nil {
+	if err := (ufb.Client{}).Reply(ctx, q.address(id), draftOf(t, "untrusted follow-up")); err != nil {
 		t.Fatal(err)
 	}
 	if len(poll()) != 0 {
 		t.Fatal("unverified note reopened report")
 	}
 	secret := send("token=synthetic")
-	proof(secret, secret.Message)
+	proof(secret, "token=synthetic")
 	if got := poll()[0]; got.Status != "needs_review" || got.Message != "" {
 		t.Fatal(got)
 	}
-	older := send("Old report")
-	proof(older, older.Message)
+	proof(send("Old report"), "Old report")
 	for range 50 {
 		send("sample")
 	}
@@ -138,17 +131,13 @@ func TestOperatorQueue(t *testing.T) {
 	}
 }
 
-func TestQueueCurrentFormat(t *testing.T) {
+func TestQueueLateFiles(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "approved"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	r := openReceiver(t, filepath.Join(dir, "reports.db"))
-	defer r.Close()
-	server := httptest.NewServer(r)
-	defer server.Close()
-	q := newQueue(server.URL, dir)
-	site, err := ufb.Client{}.Discover(t.Context(), server.URL)
+	q := serveQueue(t, dir)
+	site, err := ufb.Client{}.Discover(t.Context(), q.origin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,89 +222,9 @@ func draftOf(t *testing.T, message string) *ufb.Report {
 }
 
 func TestPendingReport(t *testing.T) {
-	d := legacy.NewDraft("pending")
-	if err := d.Attach("a.txt", "text/plain", "file", []byte("a")); err != nil {
-		t.Fatal(err)
-	}
-	q := newQueue("", t.TempDir())
-	s := legacy.Submission{Receipt: legacy.Receipt{ID: d.Manifest.ID}, Manifest: d.Manifest, Transfers: []legacy.Transfer{{ID: d.Manifest.Artifacts[0].ID}}}
-	item, err := classifyOlder(q, s)
+	q := feedbackQueue{dir: t.TempDir()}
+	item, err := q.classify(queueReport{id: ufb.NewID(), message: "pending"})
 	if err != nil || item.Status != "uploading" || item.Message != "" {
 		t.Fatal(item, err)
-	}
-}
-
-func TestTitleRevisionCompatibility(t *testing.T) {
-	dir := t.TempDir()
-	for _, name := range []string{"approved", "processed"} {
-		if err := os.Mkdir(filepath.Join(dir, name), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	r := openReceiver(t, filepath.Join(dir, "test.db"))
-	defer r.Close()
-	server := httptest.NewServer(r)
-	defer server.Close()
-	q := newQueue(server.URL, dir)
-	m := legacy.NewDraft("Synthetic").Manifest
-	m.Subject = "Example"
-	m.SubjectSource = "generated"
-	receipt, err := q.client.Submit(t.Context(), m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := legacy.Submission{Receipt: receipt, Manifest: m}
-	// Serialize a historical record independently of the compatibility code.
-	legacy := json.RawMessage(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"Synthetic","title":"Example","titleSource":"generated","artifacts":[]}`, legacy.Version, m.ID))
-	hash := func(values ...any) string {
-		data, err := json.Marshal(values)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return fmt.Sprintf("%x", sha256.Sum256(data))
-	}
-	old := hash(server.URL, receipt, legacy, "unverified")
-	write := func(path string, data []byte) {
-		t.Helper()
-		if err := os.WriteFile(path, data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	id := m.ID.String()
-	record, err := json.Marshal(decision{ID: id, Revision: old, Outcome: "waiting"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	write(filepath.Join(dir, "processed", id+"-"+old+".json"), record)
-	poll := func(confirmed string) []queueItem {
-		t.Helper()
-		t.Setenv("UFB_CONFIRMED_REVISION", confirmed)
-		_, p, err := q.poll(t.Context(), nil, struct{}{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return p.Items
-	}
-	if len(poll("")) != 0 || len(poll(old)) != 0 {
-		t.Fatal("reopened historical decision")
-	}
-	item, err := classifyOlder(q, s)
-	if err != nil || item.Status != "unverified" || item.Revision == old {
-		t.Fatal("legacy revision granted approval")
-	}
-	if items := poll(item.Revision); len(items) != 1 || items[0].Status != "approved" {
-		t.Fatal("current revision cannot reopen waiting decision")
-	}
-	write(filepath.Join(dir, "approved", id+".dev"), []byte(hash(receipt, legacy)))
-	if items := poll(""); len(items) != 0 {
-		t.Fatal("development proof accepted outside trusted origin")
-	}
-	q.origin = "http://127.0.0.1:57704"
-	if item, err := classifyOlder(q, s); err != nil || item.Status != "approved" || item.priorRevision != hash(q.origin, receipt, legacy, "approved") {
-		t.Fatal("exact historical sender proof not honored")
-	}
-	s.Manifest.SubjectSource = ""
-	if item, err := classifyOlder(q, s); err != nil || item.Status != "unverified" || item.Message != "" {
-		t.Fatal("changed generation provenance inherited approval")
 	}
 }

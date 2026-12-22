@@ -13,9 +13,8 @@ from pathlib import Path
 import markdown
 from pagefind_bin import get_executable
 
-from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections, spec
-from ufb.model import SDK, VERSION
+from ufb import __version__
 
 
 def embed_sizes():
@@ -116,8 +115,6 @@ for src in [
     "site/search.js",
     "site/screens.js",
     "site/feedback.js",
-    "examples/note.json",
-    "examples/video.json",
 ]:
     shutil.copy(src, out)
 subprocess.run(
@@ -135,7 +132,7 @@ diagram.write_text(diagram.read_text().replace("</svg>", """<style>
 catalog = json.loads(Path("registry.json").read_text())
 for entry in catalog:
     assert Path(entry["entry"]).exists()
-    entry.update(version=SDK, stability="alpha", spec=VERSION)
+    entry.update(version=__version__, stability="alpha", spec=EDITION)
 (out / "registry.json").write_text(json.dumps(catalog, indent=2))
 (out / "filter.js").write_text("""
 const input = document.querySelector('#filter');
@@ -159,27 +156,6 @@ def cards():
     return content + '<script src="filter.js"></script>'
 
 
-def profile_reference():
-    catalog = json.loads(Path("spec/profiles.json").read_text())
-    assert catalog["ufb"] == VERSION
-    rows = []
-    for entry in catalog["profiles"]:
-        name = escape(entry["title"])
-        profile = escape(entry["id"])
-        media = escape(entry["mediaType"])
-        rows.append(
-            f"<h3>{name}</h3><p><code>{profile}</code> · <code>{media}</code></p>"
-        )
-        rows.append(f"<p>{escape(entry['format'])} {escape(entry['privacy'])}</p>")
-        if "schema" in entry:
-            schema = escape(entry["schema"])
-            example = json_example(entry["example"])
-            rows.append(
-                f'<a href="spec/{schema}">JSON Schema →</a>{example}'
-            )
-    return "".join(rows)
-
-
 def spec_source(slug):
     """Read a spec page, pointing its links at the built pages and schemas."""
     text = Path(f"spec/{slug}.md").read_text()
@@ -195,7 +171,7 @@ feedback_template = Path("site/feedback.html").read_text()
 def feedback(page):
     return feedback_template.format(
         page=escape(page),
-        version=SDK,
+        version=__version__,
         bridge=" data-bridge" if Path("web/bridge.js").is_file() else "",
     )
 
@@ -235,7 +211,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
             "python": [("Python API", "python.html")],
             "web": [("JSDoc", "web/index.html")],
             "swift": [("DocC", "swift/documentation/ufb/index.html")],
-            "go": [("Go documentation", "go.html"), ("Sink API", "sink.html"), ("Older receiver API", "receiver.html")],
+            "go": [("Go documentation", "go.html"), ("Sink API", "sink.html"), ("Local site API", "receiver.html")],
         }
         for label, target in references.get(slug, []):
             if (out / "api" / target).is_file():
@@ -243,11 +219,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
                 body = body.replace(
                     "</h1>", f'</h1><p><a href="api/{target}">{label} →</a></p>', 1
                 )
-        if slug == "profiles":
-            body += profile_reference()
-        if slug == "delivery":
-            body += api_reference()
-        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>{f"Unstable · {EDITION if slug in spec else VERSION}"}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>Unstable · {EDITION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
     elif slug == "demo":
         content = (little_list / "demo.html").read_text()
     else:

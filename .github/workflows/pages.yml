@@ -11,15 +11,13 @@ on:
       - storybook/Snapshots/**
       - site/**
       - spec/**
-      - examples/*.json
       - web/examples/little-list/**
       - web/*.js
       - apps/web/*.js
       - apps/web/*.html
       - apps/web/*.css
-      - ufb/model.py
+      - ufb/__init__.py
       - build.py
-      - api_reference.py
       - site_sections.py
       - handbook.py
       - registry.json

@@ -2,10 +2,9 @@ digraph domain {
   rankdir=LR; bgcolor="transparent"; pad=.18; nodesep=.35; ranksep=.7;
   node[shape=box,style="rounded,filled",fontname="Helvetica",fontsize=14,fillcolor="#e5e7e6",color="#536170",fontcolor="#162335",margin=".16,.12"];
   edge[fontname="Helvetica",fontsize=11,color="#536170",fontcolor="#162335",arrowsize=.7];
-  Report -> Bundle[label=" 0..1 "]; Report -> Manifest[label=" 1 "]; Manifest -> Artifact[label=" 0..16 "]; Artifact -> Content[label=" 0..1 "];
+  Report -> Bundle[label=" 0..1 "]; Report -> File[label=" 0..* "];
   Report -> Submission[label=" 0..* "]; Destination -> Submission[label=" 0..* "];
   Receiver -> Destination[label=" 1..* "]; Submission -> Tracker[label=" 0..1 "];
-  Submission -> Receipt[label=" 1 "]; Submission -> Transfer[label=" 0..16 "];
-  Artifact -> Transfer[label=" 0..* "]; Submission -> Note[label=" 0..* "];
-  Submission -> Excision[label=" 0..1 "];
+  Submission -> "Late file"[label=" 0..* "]; File -> "Late file"[label=" 0..* "];
+  Submission -> Reply[label=" 0..* "];
 }

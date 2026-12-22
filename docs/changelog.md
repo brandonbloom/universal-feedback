@@ -7,6 +7,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
 - The [Mac](macos.html) and [iPhone](ios.html) apps save and send the new [report format](sink.html). On iPhone, enter a website to send feedback where the site asks for it. Sent reports on the Mac show the receiver's status and replies. Update the receiver with the app: `ufb serve` on the Mac, or the household tracker for the iPhone.
+- The older format is gone. `ufb serve` keeps every report in `-dir` and no longer has `-db` or the `/ufb` address, so a database from an earlier version stays on disk unread. The Python receiver, `python -m ufb` and the Python modules other than `report` and `sink` are gone too.
 - The older types are gone from the [Swift SDK](swift.html).
 - The private tracker in `relay/` follows the [sink](sink.html) and [tracker](tracker.html) specs. A message is safe before its files arrive, reporters can write or remove a report at any time, and `ufb tracker` names files by number. It works once the new version is deployed.
 - The [Android SDK](android.html) writes and sends the new [report format](sink.html) with `Report` and `Client`. It can follow, answer and remove tracked reports. `Draft`, `SendChecks` and the older bundle are gone.
@@ -15,7 +16,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 - **Send feedback to anyone.** In the [web composer](web.html#email), the [browser extension](extension.html#email) and [Bundle Studio](web-app.html), enter an email address and choose **Write email**. The recipient gets an ordinary email with your files attached. They don't need to know about UFB.
 - The [web SDK](web.html), the browser extension and Studio write, send and open the new [report format](sink.html). **Save a copy** replaces **Save bundle**, and a report without files is a Markdown file. They no longer open older bundles.
 - `present` takes `fields`, `delivery` and `form`. `client`, `app`, `component`, `reportingApp` and `sendChecks` are gone, along with `web/client.js` and `ReportBuilder`. Use [report and sink](web.html#custom) for your own composer.
-- `ufb serve` takes the new format at `/feedback` and keeps each report as a [folder](receiver.html#older). Update and restart yours to keep receiving feedback from the docs and the extension.
+- `ufb serve` takes the new format at `/feedback` and keeps each report as a [folder](receiver.html#serve). Update and restart yours to keep receiving feedback from the docs and the extension.
 - The [sink spec](sink.html) covers comments on pictures, videos and pages. It also says how to read an email as a report, which is optional.
 - The [Go SDK](go.html), [CLI](cli.html) and [MCP server](mcp.html) write and send the new [report format](sink.html): one Markdown file, alone or in a ZIP with its files. They no longer read the older bundle. The native apps and SDKs move next.
 - The [Python SDK](python.html) can write, read and send the new format with its `report` and `sink` modules.

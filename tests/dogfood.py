@@ -31,7 +31,7 @@ def exercise(directory, url):
     with httpx.Client(base_url=url, trust_env=False) as http:
         for _ in range(100):
             try:
-                http.get("/ufb").raise_for_status()
+                http.get("/.well-known/ufb.json").raise_for_status()
                 break
             except httpx.ConnectError:
                 time.sleep(0.05)
@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory() as tmp:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     server = subprocess.Popen([
-        "bin/ufb", "serve", "-site", "", "-port", str(port), "-db", str(directory / "test.db")
+        "bin/ufb", "serve", "-site", "", "-port", str(port), "-dir", str(directory / "feedback")
     ])
     try:
         exercise(directory, f"http://127.0.0.1:{port}")

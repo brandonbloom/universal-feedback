@@ -2,12 +2,12 @@
 
 Build the Go CLI from the checkout with `go build -o bin/ufb ./cmd/ufb`. On Windows, use `bin/ufb.exe`. These examples use the executable from the repository root.
 
-The CLI writes the bundle in the [sink spec](sink.html). Studio, the apps and the other SDKs still use the [older bundle](bundle.html) and move over next.
+The CLI writes the bundle in the [sink spec](sink.html).
 
 ## Write a report offline
 
 ```sh
-bin/ufb pack -message "Playback paused" -subject "Playback issue" -system sample.ufb examples/note.json
+bin/ufb pack -message "Playback paused" -subject "Playback issue" -system sample.ufb README.md
 bin/ufb inspect sample.ufb
 bin/ufb list sample.ufb
 bin/ufb screen sample.ufb

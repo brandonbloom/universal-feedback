@@ -42,7 +42,7 @@ Receive reports on this computer.
 
 For this project's own site, queue and tracker.
   ufb mcp -receiver ORIGIN -queue PRIVATE_DIRECTORY
-  ufb serve [-port 8787] [-dir feedback] [-db inbox.db] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
+  ufb serve [-port 8787] [-dir feedback] [-site dist] [-docs-feedback] [-local-sender-dir DIR]
   ufb tracker [-credentials FILE] list [AFTER_REVISION]
   ufb tracker [-credentials FILE] read ID REVISION
   ufb tracker [-credentials FILE] preview ID REVISION FILE_NUMBER [PNG_OUTPUT]
@@ -334,11 +334,10 @@ func scrub(args []string) error {
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	port := flags.Int("port", 8787, "loopback port")
-	db := flags.String("db", "inbox.db", "database for reports in the older format")
-	dir := flags.String("dir", "", "private folder for reports (default feedback, beside the database)")
+	dir := flags.String("dir", "feedback", "private folder for reports")
 	site := flags.String("site", "dist", "static site directory")
 	localSender := flags.String("local-sender-dir", "", "private approved directory for single-user dev docs and Studio")
-	docs := flags.Bool("docs-feedback", false, "allow docs dogfood form delivery on port 57704")
+	docs := flags.Bool("docs-feedback", false, "let the docs site send to port 57704")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -351,23 +350,14 @@ func serve(args []string) error {
 	if *docs && *port != 57704 {
 		return errors.New("-docs-feedback requires -port 57704")
 	}
-	var handler http.Handler
-	if *site != "" {
-		handler = http.FileServer(http.Dir(*site))
-	}
-	r, err := receiver.Open(*db, handler)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	if *dir == "" {
-		*dir = filepath.Join(filepath.Dir(*db), "feedback")
-	}
 	store, err := sink.OpenStore(*dir)
 	if err != nil {
 		return err
 	}
-	r.Feedback = &sink.Handler{Store: store, Name: "Local receiver", Audience: "private", Tracker: true}
+	r := &receiver.Receiver{Feedback: &sink.Handler{Store: store, Name: "Local receiver", Audience: "private", Tracker: true}}
+	if *site != "" {
+		r.Site = http.FileServer(http.Dir(*site))
+	}
 	if *docs {
 		r.Feedback.Origins = receiver.DocsOrigins
 	}
@@ -381,9 +371,6 @@ func serve(args []string) error {
 		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
-	}
-	if *docs {
-		srv.Handler = http.HandlerFunc(r.ServeDocsFeedback)
 	}
 	return srv.ListenAndServe()
 }

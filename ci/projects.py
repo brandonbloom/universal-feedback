@@ -21,14 +21,10 @@ def affected(path):
         return {"sink"} if path.endswith("_test.go") else {"sink", "cli"}
     if path == "ci/sink.sh":
         return {"sink"}
-    if path.startswith("spec/2026.12.20/") or path == "spec/profiles.json":
-        return {"docs"}
     if path.startswith("spec/"):
         return {"docs", "sink"}
     if path == "cmd/ufb/sink.go":
         return {"sink", "cli"}
-    if path.startswith("legacy/"):
-        return {"go"} if path.endswith("_test.go") else {"go", "receiver", "cli", "dogfood"}
     if len(p.parts) == 1 and p.suffix == ".go":
         return {"go"} if path.endswith("_test.go") else {"go", "sink", "cli"}
     if path.startswith("relay/"):
@@ -108,15 +104,15 @@ def affected(path):
     if path == "tests/live.py":
         return {"live"}
     if path.startswith("ufb/"):
-        return {"python", "docs"} if p.name in {"model.py", "server.py", "routes.py"} else {"python"}
-    if path in {"tests/test_python_report.py", "tests/test_python_sdk.py", "tests/test_protocol.py"}:
+        return {"python", "docs"} if p.name == "__init__.py" else {"python"}
+    if path == "tests/test_python_report.py":
         return {"python"}
     if path.startswith(("docs/", "site/", "examples/")) or path in {
-        "site_sections.py", "handbook.py", "api_reference.py", "references.py",
+        "site_sections.py", "handbook.py", "references.py",
         "registry.json", "tests/test_contract.py", "ADOPTION.md", "HANDOFF.md", "LICENSE",
     }:
         return {"docs"}
-    if path in {"build.py", "contract.py"}:
+    if path == "build.py":
         return {"docs"}
     if path.startswith("requirements"):
         return {"docs", "python", "studio", "web", "extension", "dogfood", "live", "storybook"}

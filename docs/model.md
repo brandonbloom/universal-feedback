@@ -15,7 +15,7 @@ An extension can supply a screenshot to an embedded composer. Its own standalone
 
 ![Entity relationships with multiplicities](model.svg)
 
-The numbers count targets for each source. A submission belongs to one receiver. A transfer belongs to one submission and one artifact. An excision removes the payload relationships and leaves a tombstone. This diagram covers the reference implementation.
+The numbers count targets for each source. A submission belongs to one receiver. Removing it deletes everything it holds and leaves only its ID, so that a retry can't bring it back.
 
 ## People and software
 
@@ -41,17 +41,14 @@ The numbers count targets for each source. A submission belongs to one receiver.
 |---|---|
 | Draft | Editable local work before acceptance. |
 | Report | The message, context and evidence, independent of encoding. |
-| Bundle | A report at rest in a directory or portable ZIP archive. |
-| Manifest | Inventory containing optional text and declared artifacts. |
-| Artifact | Named evidence with an ID, media type, byte count and digest. |
-| Content | Actual artifact bytes, possibly still in transit. |
-| Profile | Convention for interpreting a kind of evidence. |
+| Bundle | A report and its files in one ZIP archive. |
+| Fields | Named details about a report, such as the app and its version. |
+| Attachment | A file the reporter chose, under its own name. |
+| Data | A file that answers a request, such as details of the system. |
 | Submission | A report accepted at a particular destination. |
-| Receipt | Acknowledgment of acceptance. A receipt alone gives no tracking access. |
-| Transfer | Live progress for one declared artifact. |
-| Note | Immutable text appended to a submission. |
-| Excision | Destructive privacy removal with minimal evidence that removal occurred. |
-| Capability | Behavior a receiver advertises in addition to acceptance. |
+| Late file | A file that the report names and that arrives after the message. |
+| Reply | A message or another report added to a submission. |
+| Removal | Deleting a submission from its receiver. Copies elsewhere remain. |
 
 ## Proposed extensions
 

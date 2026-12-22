@@ -39,9 +39,9 @@
     "name": "Python SDK",
     "kind": "SDK",
     "stack": "Python",
-    "entry": "ufb/client.py",
-    "use": "Inspect and deliver local bundles from scripts.",
-    "data": "Reviewed manifests and selected files",
+    "entry": "ufb/report.py",
+    "use": "Write, read and send reports from scripts, and follow them.",
+    "data": "Caller-supplied fields and files",
     "guide": "python"
   },
   {
@@ -81,31 +81,13 @@
     "guide": "mcp"
   },
   {
-    "name": "Go reference receiver",
+    "name": "Go receiver",
     "kind": "Receiver",
-    "stack": "Go \u00b7 HTTP \u00b7 bbolt",
-    "entry": "receiver/receiver.go",
-    "use": "Accept, screen and persist reports in a local inbox.",
+    "stack": "Go \u00b7 HTTP",
+    "entry": "sink/http.go",
+    "use": "Keep each report as a folder, and let people on the same computer follow theirs.",
     "data": "Full submitted contents",
     "guide": "receiver"
-  },
-  {
-    "name": "Python receiver",
-    "kind": "Receiver",
-    "stack": "Python \u00b7 HTTP",
-    "entry": "ufb/server.py",
-    "use": "Accept submissions and serve one local inbox.",
-    "data": "Full submitted contents",
-    "guide": "delivery"
-  },
-  {
-    "name": "SQLite store",
-    "kind": "Adapter",
-    "stack": "SQLite \u00b7 Python",
-    "entry": "ufb/store.py",
-    "use": "Persist notes, chunks, receipts and excision records.",
-    "data": "Full submitted contents and a restricted projection",
-    "guide": "privacy"
   },
   {
     "name": "Browser extension",

@@ -4,7 +4,7 @@ Start with the four delivery decisions. They determine what every SDK can expect
 
 ## Review order
 
-Review one batch at a time. Accept the defaults together or flag individual rows by number. Each batch names the milestone it blocks. The recommendations below are proposals. The [HTTP contract](delivery.html) describes what works in the prototype.
+Review one batch at a time. Accept the defaults together or flag individual rows by number. Each batch names the milestone it blocks. The recommendations below are proposals. The [sink](sink.html) and [tracker](tracker.html) specs describe what works today.
 
 | Review in order | Needed before |
 |---|---|
@@ -17,15 +17,15 @@ Review one batch at a time. Accept the defaults together or flag individual rows
 
 - **Name.** Universal Feedback Bus is the ecosystem. A Universal Feedback Bundle is the portable file. Both use UFB.
 - **Version.** Use one CalVer draft per day (`YYYY.MM.DD`). Changes accumulate under that date. Intermediate builds are unstable and can be incompatible within the day. Pin a commit to reproduce an exact build.
-- **Archive.** Start with [feedback.md](bundle.html#markdown) for a standalone note. Pack it into a ZIP with a shallow `feedback.yaml` at the root for existing clients. Store collector output in files. JSON Schema describes the decoded data model. Interactive senders use a [builder](web.html#custom) independently of this storage format.
+- **Format.** A report is one [Markdown file](sink.html), alone or in a ZIP with its files. A receiver accepts that same file.
 
 <h2 id="batch-delivery">1. Delivery and compatibility</h2>
 
 | Decision | Recommended default | Why |
 |---|---|---|
 | 1. What counts as sent? | Accept an empty success response for a complete write to a send-only destination. Show pending files separately for staged transfers. | A simple form can finish in one request. A reporter can tell whether a video is still uploading. |
-| 2. How do apps find a destination? | Allow an exact address and known method. For a domain, look up [site metadata](discovery.html). Keep trackers optional and authorize them separately. | A webhook can receive feedback without storing it or serving reads. |
-| 3. Who builds the report? | Let the [builder](web.html#custom) send fields and files directly. Use forms for small reports and resumable delivery for finished large files. Explore remote drafts for live recording. | The simplest client can skip archive creation, hashing and inventory management. Remote drafts need expiry and cancellation. |
+| 2. How do apps find a destination? | Allow an exact address and known method. For a domain, look up [site metadata](sink.html). Keep trackers optional and authorize them separately. | A webhook can receive feedback without storing it or serving reads. |
+| 3. Who builds the report? | The sender. It sends the whole report, and [large files can follow](sink.html). Explore remote drafts for live recording. | The simplest client sends one text file. Remote drafts need expiry and cancellation. |
 | 4. Where do limits belong? | Specify limits per method. Test small forms, interrupted transfers and offline archives separately. Preserve unknown collector profiles in formats that support them. | A limit on one HTTP request need not restrict an offline report. |
 
 ### Retry policy to revisit before shared hosting
@@ -46,9 +46,7 @@ Give the receiver its own internal record ID. Return the same generic acknowledg
 
 For a send-only destination, **Sent** is enough. Keep any local history number local. Never treat a reference as permission to read a report.
 
-One open question is whether a hand-written Markdown note can omit the ID. Generating it on first pack keeps the source short, but packing the same file twice would create separate reports unless the sender saves the key. For now, the manifest requires the UUID.
-
-The local prototype returns the original receipt for an identical keyed retry. The simple form requires an explicit retry key for this behavior. The demo has one trusted user and no access controls.
+A hand-written note can omit the ID. Sending it twice then creates two reports. The local receiver answers an identical retry as it did the first time. It has one trusted user and no access controls.
 
 <h2 id="batch-access">2. Access and privacy</h2>
 
@@ -78,7 +76,7 @@ For decisions 5 and 7, test the [trust and audience proposal](vision.html#trust-
 
 ## Destination roadmap
 
-Use the [documentation trial](discovery.html) to test local delivery from the browser. Before inviting public reports, choose an HTTPS receiver, define who can read reports and publish retention and deletion rules. Decide whether sites sharing a domain need project-scoped discovery. Keep loopback delivery limited to explicit local testing.
+Use the [documentation trial](receiver.html#serve) to test local delivery from the browser. Before inviting public reports, choose an HTTPS receiver, define who can read reports and publish retention and deletion rules. Decide whether sites sharing a domain need project-scoped discovery. Keep loopback delivery limited to explicit local testing.
 
 <h2 id="release-checklist">Release checklist</h2>
 
@@ -91,14 +89,12 @@ Use the [documentation trial](discovery.html) to test local delivery from the br
 
 In the [tracker spec](tracker.html), an addition is a reply: a second report beside the first, which never changes. A viewer could open a playback report and a later server log together while each archive remains independently inspectable.
 
-The experiment keeps each manifest under a distinct layer path and rejects conflicting IDs. No addendum relationship is sent over HTTP. Hiding a file in a later layer leaves the original bytes intact. Excision must remove those bytes from the underlying layers.
-
 ## Walkthrough
 
 1. Use the [demo](demo.html) to submit one sentence without picking a category. Try an attachment without text.
 2. Add the activity log, remove context and export locally. Inspect the resulting archive with the CLI.
-3. Send that file twice. Find one receipt. Append a note in Sent.
-4. Compare [the entity model](model.html) with the [HTTP contract](spec/2026.12.20/openapi.json). Discuss which features a minimal receiver must have.
+3. Send that file twice. Find one report. Reply to it under **Sent**.
+4. Compare [the entity model](model.html) with the [HTTP contract](spec/openapi.json). Discuss which features a minimal receiver must have.
 
 ## Adoption scenarios
 

@@ -18,7 +18,6 @@ import (
 	"time"
 
 	ufb "github.com/brandonbloom/universal-feedback"
-	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,17 +29,15 @@ type feedbackQueue struct {
 	origin  string
 	dir     string
 	tracker ufb.Client
-	client  legacy.Client // For reports in the older format.
 }
 
 type queueItem struct {
-	priorRevision string // lookup only, never a confirmation token
-	ID            string `json:"id"`
-	Revision      string `json:"revision"`
-	Status        string `json:"status"`
-	Message       string `json:"message,omitempty"`
-	Attachments   int    `json:"attachments"`
-	Notes         int    `json:"unverifiedNotes"`
+	ID          string `json:"id"`
+	Revision    string `json:"revision"`
+	Status      string `json:"status"`
+	Message     string `json:"message,omitempty"`
+	Attachments int    `json:"attachments"`
+	Notes       int    `json:"unverifiedNotes"`
 }
 
 type queuePage struct {
@@ -55,10 +52,6 @@ type decision struct {
 	Commit   string `json:"commit,omitempty"`
 }
 
-func newQueue(origin, dir string) feedbackQueue {
-	return feedbackQueue{origin: origin, dir: dir, client: legacy.Client{Origin: origin}}
-}
-
 func queueServer(origin, dir string) (*mcp.Server, error) {
 	u, err := url.Parse(origin)
 	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || origin != "http://"+u.Host || !filepath.IsAbs(dir) {
@@ -68,7 +61,7 @@ func queueServer(origin, dir string) (*mcp.Server, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("queue directory must be private (0700)")
 	}
-	q := newQueue(origin, dir)
+	q := feedbackQueue{origin: origin, dir: dir}
 	s := mcp.NewServer(&mcp.Implementation{Name: "UFB dogfood queue", Version: "0.1.0"}, nil)
 	local := false
 	mcp.AddTool(s, &mcp.Tool{Name: "poll_feedback", Description: "Review pending local feedback. Only approved messages include text.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &local}}, q.poll)
@@ -81,13 +74,6 @@ func queueServer(origin, dir string) (*mcp.Server, error) {
 	return s, nil
 }
 
-// Before the subject rename both fingerprints used title and titleSource.
-// Only replace serialized keys. Quotes inside JSON strings are escaped.
-func titleManifest(raw json.RawMessage) json.RawMessage {
-	s := strings.Replace(string(raw), `,"subject":`, `,"title":`, 1)
-	return json.RawMessage(strings.Replace(s, `,"subjectSource":`, `,"titleSource":`, 1))
-}
-
 func fingerprint(fields ...any) (string, error) {
 	raw, err := json.Marshal(fields)
 	if err != nil {
@@ -96,7 +82,7 @@ func fingerprint(fields ...any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
 }
 
-// queueReport is a stored report in either format, as the queue judges it.
+// queueReport is a stored report as the queue judges it.
 type queueReport struct {
 	id       string
 	message  string
@@ -104,11 +90,7 @@ type queueReport struct {
 	complete bool
 	files    []queueFile
 	// proof is what the receiver recorded if this computer's own page sent it.
-	proof    string
-	revision func(status string) (string, error)
-	// The same two for reports from before the subject rename, or empty.
-	priorProof    string
-	priorRevision func(status string) (string, error)
+	proof string
 }
 
 type queueFile struct {
@@ -116,44 +98,11 @@ type queueFile struct {
 	size      int64
 	// reviewed means a person chose the file. Collectors aren't reviewed.
 	reviewed bool
-	read     func(context.Context) ([]byte, bool)
+	data     []byte
 }
 
-func (q feedbackQueue) older(s legacy.Submission) (queueReport, error) {
-	if s.ID == uuid.Nil || s.Manifest.ID != s.ID || s.Manifest.Validate() != nil || len(s.Transfers) != len(s.Manifest.Artifacts) {
-		return queueReport{}, errors.New("invalid feedback queue entry")
-	}
-	manifest := receiver.LocalManifest(s.Manifest)
-	r := queueReport{
-		id: s.ID.String(), message: s.Manifest.Message, notes: len(s.Notes), complete: true,
-		proof: receiver.LocalSenderProof(s.Receipt, s.Manifest),
-		revision: func(status string) (string, error) {
-			return fingerprint(q.origin, s.Receipt, manifest, status)
-		},
-	}
-	for _, t := range s.Transfers {
-		r.complete = r.complete && t.Complete
-	}
-	for _, a := range s.Manifest.Artifacts {
-		f := olderFile(a)
-		f.read = func(ctx context.Context) ([]byte, bool) { return q.evidenceBytes(ctx, s.ID, a) }
-		r.files = append(r.files, f)
-	}
-	if s.Manifest.Subject != "" {
-		old := titleManifest(manifest)
-		var err error
-		if r.priorProof, err = fingerprint(s.Receipt, old); err != nil {
-			return r, err
-		}
-		r.priorRevision = func(status string) (string, error) {
-			return fingerprint(q.origin, s.Receipt, old, status)
-		}
-	}
-	return r, nil
-}
-
-// current reads a report in the current format, with its files.
-func (q feedbackQueue) current(ctx context.Context, t ufb.Tracked) (queueReport, error) {
+// open reads a listed report's files.
+func (q feedbackQueue) open(ctx context.Context, t ufb.Tracked) (queueReport, error) {
 	bad := errors.New("invalid feedback queue entry")
 	id := t.Report[strings.LastIndex(t.Report, "/")+1:]
 	if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id || t.Report != q.address(id) {
@@ -189,11 +138,9 @@ func (q feedbackQueue) current(ctx context.Context, t ufb.Tracked) (queueReport,
 			sum := sha256.Sum256(data)
 			digests[path] = hex.EncodeToString(sum[:])
 		}
-		r.files = append(r.files, queueFile{evidenceMedia[strings.ToLower(filepath.Ext(path))], int64(len(data)),
-			strings.HasPrefix(path, "attachments/"), func(context.Context) ([]byte, bool) { return data, true }})
+		r.files = append(r.files, queueFile{evidenceMedia[strings.ToLower(filepath.Ext(path))], int64(len(data)), strings.HasPrefix(path, "attachments/"), data})
 	}
 	r.proof = receiver.ReportProof(id, t.Received, digests)
-	r.revision = func(status string) (string, error) { return fingerprint(q.origin, r.proof, status) }
 	return r, nil
 }
 
@@ -214,7 +161,7 @@ func (q feedbackQueue) get(ctx context.Context, address string) ([]byte, error) 
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, legacy.StatusError(res.StatusCode)
+		return nil, &ufb.StatusError{Code: res.StatusCode}
 	}
 	const limit = ufb.MaxUnpacked + 1<<20
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
@@ -226,24 +173,15 @@ func (q feedbackQueue) get(ctx context.Context, address string) ([]byte, error) 
 
 func missing(err error) bool {
 	var status *ufb.StatusError
-	return errors.As(err, &status) && (status.Code == 404 || status.Code == 410) ||
-		errors.Is(err, legacy.StatusError(404)) || errors.Is(err, legacy.StatusError(410))
+	return errors.As(err, &status) && (status.Code == 404 || status.Code == 410)
 }
 
-// find reads one report in whichever format it was sent.
-func (q feedbackQueue) find(ctx context.Context, id uuid.UUID) (queueReport, error) {
-	t, err := q.tracker.Read(ctx, q.address(id.String()))
-	if err == nil {
-		return q.current(ctx, *t)
-	}
-	if !missing(err) {
-		return queueReport{}, err
-	}
-	s, err := q.client.Read(ctx, id)
+func (q feedbackQueue) find(ctx context.Context, address string) (queueReport, error) {
+	t, err := q.tracker.Read(ctx, address)
 	if err != nil {
 		return queueReport{}, err
 	}
-	return q.older(s)
+	return q.open(ctx, *t)
 }
 
 func (q feedbackQueue) classify(r queueReport) (queueItem, error) {
@@ -264,7 +202,7 @@ func (q feedbackQueue) classify(r queueReport) (queueItem, error) {
 	if item.Status == "unverified" && q.origin == "http://127.0.0.1:57704" {
 		path := filepath.Join(q.dir, "approved", r.id+".dev")
 		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && info.Size() == 64 {
-			if raw, err := os.ReadFile(path); err == nil && (string(raw) == r.proof || string(raw) == r.priorProof) {
+			if raw, err := os.ReadFile(path); err == nil && string(raw) == r.proof {
 				item.Status = "approved"
 			}
 		}
@@ -274,13 +212,8 @@ func (q feedbackQueue) classify(r queueReport) (queueItem, error) {
 	}
 	// A delayed approval or a completed transfer must be reconsidered.
 	// Notes are never approved by the original send. They cannot reopen a task.
-	if item.Revision, err = r.revision(item.Status); err != nil {
+	if item.Revision, err = fingerprint(q.origin, r.proof, item.Status); err != nil {
 		return item, err
-	}
-	if r.priorRevision != nil {
-		if item.priorRevision, err = r.priorRevision(item.Status); err != nil {
-			return item, err
-		}
 	}
 	// A direct owner confirmation applies only to this exact unverified
 	// snapshot. Keep its original key so later ordinary polls see the outcome.
@@ -303,15 +236,11 @@ func (q feedbackQueue) path(item queueItem) string {
 
 func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, queuePage, error) {
 	page := queuePage{Items: []queueItem{}}
-	history, err := q.client.History(ctx)
-	if err != nil {
-		return nil, page, err
-	}
 	reports, next, err := q.tracker.Reports(ctx, q.origin+"/reports")
 	if err != nil {
 		return nil, page, err
 	}
-	page.HistoryLimited = len(history) >= 50 || next != ""
+	page.HistoryLimited = next != ""
 	seen := map[string]bool{}
 	add := func(r queueReport, err error) error {
 		if err != nil {
@@ -322,18 +251,13 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 			return err
 		}
 		seen[item.ID] = true
-		key := item
-		data, err := os.ReadFile(q.path(key))
-		if errors.Is(err, os.ErrNotExist) && item.priorRevision != "" {
-			key.Revision = item.priorRevision
-			data, err = os.ReadFile(q.path(key))
-		}
+		data, err := os.ReadFile(q.path(item))
 		var prior decision
 		if err == nil {
 			if err := json.Unmarshal(data, &prior); err != nil {
 				return err
 			}
-			if prior.ID != key.ID || prior.Revision != key.Revision {
+			if prior.ID != item.ID || prior.Revision != item.Revision {
 				return errors.New("decision does not match queue revision")
 			}
 		}
@@ -345,20 +269,13 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 		}
 		return nil
 	}
-	for i := len(history) - 1; i >= 0; i-- {
-		if err := add(q.older(history[i])); err != nil {
-			return nil, page, err
-		}
-	}
 	for _, t := range slices.Backward(reports) {
 		// The list leaves out the messages, which are only counted here.
-		full, err := q.tracker.Read(ctx, t.Report)
+		report, err := q.find(ctx, t.Report)
 		if missing(err) {
 			continue
-		} else if err != nil {
-			return nil, page, err
 		}
-		if err := add(q.current(ctx, *full)); err != nil {
+		if err := add(report, err); err != nil {
 			return nil, page, err
 		}
 	}
@@ -377,7 +294,7 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 			if !ok || err != nil || name != id.String() || seen[name] {
 				continue
 			}
-			report, err := q.find(ctx, id)
+			report, err := q.find(ctx, q.address(id.String()))
 			if missing(err) {
 				continue
 			}
@@ -394,7 +311,7 @@ func (q feedbackQueue) resolve(ctx context.Context, _ *mcp.CallToolRequest, d de
 	if err != nil || d.ID != id.String() {
 		return nil, decision{}, errors.New("invalid report ID")
 	}
-	report, err := q.find(ctx, id)
+	report, err := q.find(ctx, q.address(id.String()))
 	if err != nil {
 		return nil, decision{}, err
 	}
