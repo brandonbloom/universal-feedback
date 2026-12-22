@@ -117,7 +117,7 @@ if static:
     app = out / "app/index.html"
     app.write_text(app.read_text().replace("<body>", discovery_link.format("../") + body_tag))
 little_list = Path("web/examples/little-list")
-for folder, pattern in [("spec", "**/*.json"), ("web", "*.js"), (little_list, "demo.js")]:
+for folder, pattern in [("spec", "**/*.json"), ("web", "*.js"), ("web/vendor", "*.js"), (little_list, "demo.js")]:
     for asset in Path(folder).glob(pattern):
         if asset.is_symlink():
             raise ValueError(f"Refusing to publish symlink {asset}")
@@ -253,7 +253,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
             "python": [("Python API", "python.html")],
             "web": [("JSDoc", "web/index.html")],
             "swift": [("DocC", "swift/documentation/ufb/index.html")],
-            "go": [("Go documentation", "go.html"), ("Receiver API", "receiver.html")],
+            "go": [("Go documentation", "go.html"), ("Sink API", "sink.html"), ("Older receiver API", "receiver.html")],
         }
         for label, target in references.get(slug, []):
             if (out / "api" / target).is_file():
