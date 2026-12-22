@@ -28,41 +28,27 @@
       create: async () => { throw Error("Tab creation disabled"); },
     },
   };
-  const submissions = new Map();
+  const reports = new Map();
   window.fetch = async (url, options = {}) => {
     const path = new URL(url instanceof Request ? url.url : url, location.href).pathname;
     if (path === "/.well-known/ufb.json") {
-      const { destinationSchema } = await import("./web/routes.js");
       return Response.json({
-        $schema: destinationSchema,
-        organization: "Example Books", name: "Reading list", audience: "private",
+        name: "Reading list", audience: "private", send: { url: "/feedback" },
         form: [{ label: "Where it happened", fields: [
-          { name: "platform", label: "Platform" }, { name: "browser", label: "Browser" },
+          { name: "platform", label: "Platform", options: ["web", "ios"] },
+          { name: "browser", label: "Browser", when: { platform: ["web"] } },
           { name: "steps", label: "What did you do just before?", multiline: true },
         ] }],
-        delivery: [{ url: "/feedback", method: "form", accepts: ["text", "files"], auth: "none" }],
-        ...(location.search === "?details" && {
-          audience: "private",
-          form: [{ label: "Where it happened", fields: [
-            { name: "platform", label: "Platform", options: ["web", "ios"] },
-            { name: "browser", label: "Browser", when: { platform: ["web"] } },
-            { name: "steps", label: "What did you do just before?", multiline: true },
-          ] }],
-        }),
       });
     }
-    if (path === "/feedback" && url.method === "POST") return new Response(null, { status: 204 });
-    if (path === "/ufb/submissions" && options.method === "POST") {
-      const manifest = JSON.parse(options.body);
-      const receipt = { id: manifest.id, received: "2026-01-01T12:00:00Z" };
-      submissions.set(manifest.id, {
-        ...receipt, manifest, notes: [],
-        transfers: manifest.artifacts.map(({ id, size }) => ({ id, offset: size, complete: true })),
-      });
-      return Response.json(receipt);
+    if (path === "/feedback" && options.method === "POST") {
+      const report = "/reports/" + (reports.size + 1);
+      reports.set(report, options.body);
+      return Response.json({ ref: "#" + reports.size, report }, { status: 201 });
     }
-    const report = submissions.get(path.split("/").pop());
-    return report ? Response.json(report) : new Response(null, { status: 404 });
+    if (reports.has(path)) return Response.json({ report: path, received: "2026-01-01T12:00:00Z", bundle: path + "/bundle", messages: [] });
+    const saved = reports.get(path.replace(/\/bundle$/, ""));
+    return saved ? new Response(saved) : new Response(null, { status: 404 });
   };
 
   // Preview the production dark media query even on a light desktop, and
@@ -80,8 +66,8 @@
     if (location.pathname.endsWith("/composer.html")) {
       const { openComposer } = await import("./web/composer.js");
       const open = () => previewScheme(openComposer({
-        app: "Reading list", component: "Search", message: note, selectedText: "Sort by title",
-        reportingApp: "Reading list", reportingAppVersion: "1.2.0", visualFeedback: true,
+        fields: { app: "Reading list", version: "1.2.0", component: "Search" },
+        message: note, selectedText: "Sort by title", visualFeedback: true,
         ...(location.search === "?suggestion" && { subject: "Sorting clears search", subjectSource: "generated" }),
       }).getRootNode());
       document.querySelector("button").onclick = open;

@@ -5,7 +5,7 @@ import { findSite, sendReport } from "./web/sink.js";
 import { captureVisibleTab, selectedPageText } from "./web/extension.js";
 
 const $ = selector => document.querySelector(selector);
-const { tabs, scripting, extension, runtime } = globalThis.browser ?? globalThis.chrome;
+const { tabs, scripting, extension } = globalThis.browser ?? globalThis.chrome;
 const activeTab = async () => (await tabs.query({ active: true, currentWindow: true }))[0];
 const isPrivate = tab => Boolean(tab?.incognito || extension?.inIncognitoContext);
 
@@ -38,10 +38,7 @@ const tool = {
   counter: () => canRemember && remember.checked ? localStorage : null,
   exported: report => rememberFeedback(report),
 };
-const composer = openComposer({
-  standalone: true, tool,
-  fields: { via: ["UFB browser extension", runtime?.getManifest?.().version].filter(Boolean).join(" ") },
-});
+const composer = openComposer({ standalone: true, tool });
 const { draft } = tool;
 tool.changed = changed;
 composer.addEventListener("close", () => window.close());

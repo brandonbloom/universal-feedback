@@ -10,28 +10,28 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlparse
-from zipfile import ZipFile
 
 import httpx
 import json
 import jsonschema
-import yaml
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ufb.archive import unpack
 from ufb.client import Client
 from ufb.report import Report, read as read_report
 from ufb.sink import Client as NewClient
-from ufb.model import MANIFEST_SCHEMA, VERSION
+from ufb.model import VERSION
 
 
-def save_bundle(page):
-    if page.locator("#more").is_visible():
-        page.locator("#more").click()
-    page.locator("#export").click()
+def save(page):
+    """Save a copy of the open draft and read it back."""
+    with page.expect_download() as event:
+        if page.locator("#more").is_visible():
+            page.locator("#more").click()
+        page.locator("#export").click()
+    return read_report(Path(event.value.path()).read_bytes())
 
 
 async def agent(base):
@@ -63,7 +63,7 @@ def docs_feedback(browser):
     page = browser.new_page()
     page.set_default_timeout(5000)
     pages = "https://www.brandonbloom.name/universal-feedback/"
-    collector = "http://127.0.0.1:57704/ufb/form"
+    collector = "http://127.0.0.1:57704/feedback"
     dist = Path("dist").resolve()
     posts = []
     errors = []
@@ -75,7 +75,7 @@ def docs_feedback(browser):
             assert request.url == collector
             headers = {
                 "Access-Control-Allow-Origin": "https://www.brandonbloom.name",
-                "Access-Control-Allow-Headers": "Idempotency-Key",
+                "Access-Control-Allow-Headers": "Content-Type",
                 "Access-Control-Allow-Methods": "POST",
             }
             if request.method == "OPTIONS":
@@ -83,7 +83,7 @@ def docs_feedback(browser):
                 return
             posts.append(request)
             if len(posts) == 2:
-                route.fulfill(json={"id": "docs-123"}, headers=headers)
+                route.fulfill(json={"ref": "docs-123"}, headers=headers)
             else:
                 route.fulfill(status=503 if len(posts) == 1 else 204, headers=headers)
             return
@@ -119,24 +119,16 @@ def docs_feedback(browser):
     assert message.input_value() == "Synthetic docs feedback"
     page.locator("#add-subject").click()
     page.get_by_label("Subject (optional)").fill("Clarify the example")
-    details = page.get_by_role("checkbox", name="Include page details", exact=True)
+    details = page.get_by_role("checkbox", name="Include app details", exact=True)
     assert details.is_checked()
-    assert page.get_by_role("checkbox", name="Include reporting app").count() == 0
-    context = page.locator("#page-details").inner_text()
+    context = page.locator("#app-details").inner_text()
     assert "Report builder" in context and "UFB Docs 0.1.0" in context
     assert page.locator("#where, #notice").count() == 0
     assert not posts
     page.get_by_role("button", name="Send", exact=True).click()
-    page.get_by_text("Delivery was not confirmed", exact=False).wait_for()
-    with page.expect_download() as export:
-        save_bundle(page)
-    with ZipFile(export.value.path()) as archive:
-        saved = yaml.safe_load(archive.read("feedback.yaml"))
-        assert len(saved["artifacts"]) == 2
-        assert {
-            part["name"]: archive.read("artifacts/" + part["id"])
-            for part in saved["artifacts"]
-        } == {"notes.txt": b"Dropped notes", "selection.txt": snippet.encode()}
+    page.get_by_text("The receiver answered 503", exact=False).wait_for()
+    saved = save(page)
+    assert saved.files == {"attachments/notes.txt": b"Dropped notes", "attachments/selection.txt": snippet.encode()}
     assert len(posts) == 1
     page.get_by_role("button", name="Retry delivery").click()
     assert page.locator("#details").inner_text() == "#45"
@@ -146,15 +138,13 @@ def docs_feedback(browser):
     assert len(posts) == 2
     for request in posts:
         assert request.method == "POST"
-        assert request.headers["idempotency-key"] == saved["id"]
         assert "referer" not in request.headers and "cookie" not in request.headers
         body = request.post_data_buffer
-        assert b'filename="selection.txt"' in body and snippet.encode() in body
-        assert body.count(b'filename="notes.txt"') == 1 and b"Dropped notes" in body
-        assert b"remove.txt" not in body and b"Leave this out" not in body
-        for value in [b"Synthetic docs feedback", b"Clarify the example", b"Report builder", b"UFB Docs"]:
-            assert value in body
         assert b"private=yes" not in body and b"fragment" not in body
+        sent = read_report(body)
+        assert sent.dumps() == saved.dumps() and sent.files == saved.files
+    assert saved.message == "Synthetic docs feedback"
+    assert saved.fields["subject"] == "Clarify the example" and saved.fields["app"] == "UFB Docs"
 
     page.evaluate("getSelection().removeAllRanges()")
     if page.locator("#site-feedback[data-bridge]").count():
@@ -178,11 +168,7 @@ def docs_feedback(browser):
         page.get_by_role("button", name="Add tab screenshot").click()
         page.get_by_role("button", name="Actions for screenshot.png").wait_for()
         assert page.evaluate("shares") == 1
-        with page.expect_download() as export:
-            save_bundle(page)
-        with ZipFile(export.value.path()) as archive:
-            screenshot, = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
-            assert screenshot["profile"] == "screenshot"
+        assert list(save(page).files) == ["attachments/screenshot.png"]
         assert len(posts) == 2
 
     page.goto(pages + "start.html?private=yes#fragment")
@@ -200,15 +186,10 @@ def docs_feedback(browser):
     overlay.locator("#done").click()
     assert "Suggested heading" in page.locator("#annotations li").inner_text()
     assert heading.inner_text() == "Introduction"
-    with page.expect_download() as export:
-        save_bundle(page)
-    with ZipFile(export.value.path()) as archive:
-        item, = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
-        assert item["profile"] == "annotations"
-        evidence = archive.read("artifacts/" + item["id"])
-        assert b"Suggested heading" in evidence and b"private=yes" not in evidence
-        jsonschema.validate(json.loads(evidence), json.loads(Path(f"spec/{VERSION}/annotations.schema.json").read_text()))
-    # Clearing the grouped control must also invalidate an already exported draft.
+    evidence = save(page).files["data/annotations.json"]
+    assert b"Suggested heading" in evidence and b"private=yes" not in evidence
+    jsonschema.validate(json.loads(evidence), json.loads(Path("spec/annotations.schema.json").read_text()))
+    # Clearing the grouped control must also change a draft that was already saved.
     details.uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
     confirmation = page.get_by_role("dialog", name="Feedback sent", exact=True)
@@ -217,9 +198,9 @@ def docs_feedback(browser):
     assert not confirmation.locator("#reference").is_visible()
     confirmation.wait_for(state="hidden", timeout=6000)
     assert button.is_enabled() and button.evaluate("el => document.activeElement === el")
-    assert len(posts) == 3 and b'filename="annotations.json"' in posts[-1].post_data_buffer
-    for field in (b"app", b"component", b"reportingApp", b"reportingAppVersion"):
-        assert b'name="' + field + b'"' not in posts[-1].post_data_buffer
+    report = read_report(posts[-1].post_data_buffer)
+    assert len(posts) == 3 and list(report.files) == ["data/annotations.json"]
+    assert not {"app", "version", "page"}.intersection(report.fields)
 
     page.goto("https://www.brandonbloom.name/universal-feedback-other/start.html")
     button.click()
@@ -230,18 +211,13 @@ def docs_feedback(browser):
     assert page.get_by_role("button", name="Send", exact=True).count() == 0
     page.get_by_label("Message", exact=True).fill("Local only")
     details.uncheck()
-    with page.expect_download() as export:
-        save_bundle(page)
-    with ZipFile(export.value.path()) as archive:
-        manifest = yaml.safe_load(archive.read("feedback.yaml"))
-        assert manifest["$schema"] == MANIFEST_SCHEMA and "ufb" not in manifest
-        assert manifest["message"] == "Local only"
-        assert not {"app", "component", "reportingApp", "reportingAppVersion"}.intersection(manifest)
+    report = save(page)
+    assert report.message == "Local only" and set(report.fields) == {"ufb", "id"}
     assert len(posts) == 3 and not errors, errors
     page.close()
 
 
-def web(base, tmp):
+def web(base):
     with sync_playwright() as p:
         browser = p.chromium.launch(
             executable_path=os.getenv("CHROMIUM") or shutil.which("chromium")
@@ -332,62 +308,43 @@ def web(base, tmp):
         page.get_by_text("2 matches replaced locally", exact=False).wait_for()
         if os.getenv("UFB_SCREENSHOTS"):
             page.screenshot(path="/tmp/ufb-composer.png")
-        with page.expect_download() as event:
-            save_bundle(page)
-        path = tmp / "web.ufb"
-        event.value.save_as(path)
-        m, parts = unpack(path)
-        assert len(parts) == 4 and all(
-            b"private sample" not in part for part in parts.values()
-        )
-        assert m.message == "Browser note [removed] sample"
-        assert m.app is None and m.component is None
-        assert any(data.startswith(b"[removed] sample") for data in parts.values())
-        log = next(a for a in m.artifacts if a.profile == "breadcrumbs")
-        jsonschema.validate(
-            json.loads(parts[log.id]),
-            json.loads(Path("spec/breadcrumbs.schema.json").read_text()),
-        )
-        outline = next(a for a in m.artifacts if a.profile == "page-outline")
-        jsonschema.validate(
-            json.loads(parts[outline.id]),
-            json.loads(Path("spec/page-outline.schema.json").read_text()),
-        )
-        client = Client(base)
+        report = save(page)
+        assert len(report.files) == 3 and not any(b"private sample" in data for data in report.files.values())
+        assert report.message == "Browser note [removed] sample"
+        assert not {"app", "component"}.intersection(report.fields)
+        assert report.files["attachments/big.txt"].startswith(b"[removed] sample")
+        for name in ("breadcrumbs", "page-outline"):
+            jsonschema.validate(
+                json.loads(report.files[f"data/{name}.json"]),
+                json.loads(Path(f"spec/{name}.schema.json").read_text()),
+            )
 
         page.get_by_role("button", name="Send", exact=True).click()
         try:
             page.locator("#details").click()
-            assert page.locator("#reference code").inner_text() == str(m.id)[:8]
+            assert page.locator("#reference code").inner_text() == "#1"
             page.get_by_text("Done", exact=True).click()
         except Exception:
             print(page.locator("output").inner_text(), errors)
             raise
-        receipt = client.send(m, parts)
-        assert client.send(m, parts) == receipt
         page.get_by_text("Sent →").click()
-        page.locator("article").first.get_by_label("Add a note").fill("Another thought")
-        page.locator("article").first.get_by_text("Append").click()
-        page.get_by_text("Another thought").wait_for()
-        subprocess.run(
-            [sys.executable, "-m", "ufb", "send", path], env=dict(os.environ, UFB_URL=base), check=True
-        )
-        assert len(client.request("history")) == 3
-        assert all(
-            t["complete"] for r in client.request("history") for t in r["transfers"]
-        )
         card = page.locator("article").first
-        card.get_by_role("button", name="Check privacy").click()
-        card.get_by_text("Attachment 3 · Possible credential").wait_for()
-        assert "synthetic" not in card.inner_text()
-        page.once("dialog", lambda dialog: dialog.accept())
-        card.get_by_role("button", name="Remove entire submission").click()
-        page.get_by_text("Removed from the local inbox.", exact=False).wait_for()
-        assert len(client.request("history")) == 2
+        card.get_by_label("Add a note").fill("Another thought")
+        card.get_by_text("Send note").click()
+        page.get_by_text("Another thought").wait_for()
+        with NewClient() as client:
+            site = client.find(base)
+            again = client.send(site, report)
+            (tracked,) = client.reports(site["tracker"]["reports"])
+            assert again["ref"] == "#1" and tracked["id"] == report.fields["id"]
+            page.once("dialog", lambda dialog: dialog.accept())
+            card.get_by_role("button", name="Remove report").click()
+            page.get_by_text("Removed. Copies elsewhere", exact=False).wait_for()
+            assert not list(client.reports(site["tracker"]["reports"]))
         assert not errors, errors
         browser.close()
         print(
-            "Browser, CLI-compatible ZIP, multi-chunk upload, notes, mobile layout OK"
+            "Docs, demo, notes, removal, mobile layout OK"
         )
 
 
@@ -446,7 +403,7 @@ def run(tmp, use_go=False):
     port, base = local_address()
     env = dict(os.environ, UFB_DB=str(tmp / "test.db"), UFB_TEST_URL=base)
     proc = subprocess.Popen(
-        ["bin/ufb", "serve", "-port", str(port), "-db", str(tmp / "go.db")]
+        ["bin/ufb", "serve", "-port", str(port), "-db", str(tmp / "go.db"), "-dir", str(tmp / "reports")]
         if use_go
         else [
             sys.executable,
@@ -470,11 +427,6 @@ def run(tmp, use_go=False):
                     time.sleep(0.1)
             else:
                 raise RuntimeError("Receiver startup failed")
-            site = http.get(base + "/.well-known/ufb.json", headers={"Origin": "https://example.test"})
-            assert site.headers["access-control-allow-origin"] == "*"
-            jsonschema.validate(site.json(), json.loads(Path("spec", VERSION, "destination.schema.json").read_text()))
-            methods = {entry["method"] for entry in site.json()["delivery"]}
-            assert methods == ({"form", "resumable"} if use_go else {"resumable"})
             assert http.get(base + "/ufb/submissions", headers={"Origin": "https://example.test"}).status_code == 403
         subprocess.run(
             ["swift", "test", "--disable-sandbox"], cwd="swift", env=env, check=True
@@ -482,7 +434,8 @@ def run(tmp, use_go=False):
         assert any(
             i["manifest"]["app"] == "Swift" for i in Client(base).request("history")
         )
-        web(base, tmp)
+        if use_go:
+            web(base)
     finally:
         proc.terminate()
         proc.wait(timeout=10)

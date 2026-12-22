@@ -75,7 +75,7 @@ with sync_playwright() as p:
             expect(frame.locator("#remember")).to_be_disabled()
             frame.get_by_role("button", name="More actions").click()
             expect(frame.locator("#save-draft")).to_be_disabled()
-            expect(frame.get_by_role("button", name="Save bundle")).to_be_enabled()
+            expect(frame.get_by_role("button", name="Save a copy")).to_be_enabled()
             page.keyboard.press("Escape")
             if "details" in story:
                 expect(frame.locator("#target")).to_contain_text("Reading list · Private")
@@ -103,7 +103,7 @@ with sync_playwright() as p:
         else:
             expect(frame.locator("dialog.composer")).to_have_css(
                 "background-color", "rgb(33, 49, 69)" if dark else "rgb(255, 255, 255)")
-            expect(frame.locator("#where")).to_contain_text("Example Books · Reading list · Private")
+            expect(frame.locator("#where")).to_contain_text("Reading list · Private")
             if "capture" in story:
                 expect(frame.locator(".placed img")).to_be_visible()
             frame.get_by_role("button", name="Open…").click()

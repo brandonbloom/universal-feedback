@@ -309,7 +309,7 @@ def writing(browser):
     fields, text, files = popup.save()
     assert text.startswith("Before") and "![screenshot.png](<attachments/screenshot.png>)" in text
     assert popup.filename == fields["id"] + ".ufb" and fields["steps"] == "Opened a book"
-    assert fields["via"].startswith("UFB browser extension") and set(files) == {"attachments/screenshot.png"}
+    assert "via" not in fields and set(files) == {"attachments/screenshot.png"}
     popup.button("Leave out Selected text").click()
 
     # Mentioning a screenshot offers the one at hand.

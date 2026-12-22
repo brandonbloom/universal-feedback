@@ -6,7 +6,7 @@ const hosted = document.body.hasAttribute("data-static");
 if (hosted) {
   $("#sent").remove();
   $("#give").textContent = "Create feedback";
-  $("#demo-info").textContent = "Try a sample report. Save a bundle to your device. This demo never submits feedback.";
+  $("#demo-info").textContent = "Try a sample report. Save a copy to your device. This demo never submits feedback.";
 }
 const log = breadcrumbs();
 const tasks = [
@@ -45,10 +45,7 @@ $("#new").onsubmit = (e) => {
 $("#give").onclick = () =>
   present({
     exportOnly: hosted,
-    app: "Little List",
-    component: "Tasks",
-    reportingApp: "Little List",
-    reportingAppVersion: "0.1.0",
+    fields: { app: "Little List", version: "0.1.0", component: "Tasks" },
     visualFeedback: true,
     suggestions: [{
       label: "Activity log",
@@ -70,17 +67,18 @@ $("#give").onclick = () =>
 draw();
 
 async function history() {
-  const { Client } = await import("../../client.js");
-  const client = new Client();
+  const { findSite, listTracked, readTracked, replyTracked, removeTracked } = await import("../../sink.js");
+  const { writeReport } = await import("../../report.js");
   const target = $("#reports");
   target.textContent = "Loading…";
   try {
-    const reports = await client.history();
-    const features = await client.capabilities().then(c => c.features).catch(() => []);
+    const { tracker } = await findSite(location.origin);
+    const { reports } = await listTracked(tracker.reports);
     target.replaceChildren();
     if (!reports.length)
-      target.textContent = "Your first submission will appear here.";
-    for (const { id, received, manifest: m, notes, transfers } of reports) {
+      target.textContent = "Your first report will appear here.";
+    for (const { report, ref, subject, received } of reports) {
+      const { missing = [], messages = [], bundle } = await readTracked(report);
       const card = document.createElement("article");
       const put = (tag, text) => {
         const el = document.createElement(tag);
@@ -88,27 +86,15 @@ async function history() {
         card.append(el);
         return el;
       };
-      put(
-        "small",
-        (m.app || "Feedback") + " · " + new Date(received).toLocaleString(),
-      );
-      put("h3", m.message || "Attachment");
-      for (const a of m.artifacts) {
-        const state = transfers.find((t) => t.id === a.id);
-        if (state.complete) {
-          const link = put("a", a.name + " ↓");
-          link.download = a.name;
-          link.href = client.url("download", id, a.id);
-        } else
-          put(
-            "p",
-            a.name +
-              " · " +
-              Math.floor((100 * state.offset) / a.size) +
-              "% uploaded",
-          );
+      put("small", [ref, new Date(received).toLocaleString()].filter(Boolean).join(" · "));
+      put("h3", subject || "Feedback");
+      if (bundle) {
+        const link = put("a", "Download ↓");
+        link.href = bundle;
+        link.download = "";
       }
-      for (const note of notes) put("p", note.message);
+      for (const path of missing) put("p", path.split("/").at(-1) + " · Still to come");
+      for (const { from, text } of messages) put("p", (from === "team" ? "Team · " : "") + text);
       const form = put("form", ""),
         input = document.createElement("input"),
         button = document.createElement("button");
@@ -116,70 +102,41 @@ async function history() {
       input.required = true;
       input.maxLength = 16384;
       input.setAttribute("aria-label", "Add a note");
-      button.textContent = "Append";
+      button.textContent = "Send note";
       form.append(input, button);
+      // Reuse the reply when retrying, so that a lost answer can't repeat it.
+      let reply;
+      input.oninput = () => { reply = undefined; };
       form.onsubmit = async (e) => {
         e.preventDefault();
         button.disabled = true;
         try {
-          await client.note(id, input.value);
+          reply ??= await writeReport({ message: input.value });
+          await replyTracked(report, reply);
           await history();
         } catch {
           button.disabled = false;
-          put("p", "Could not save note.");
+          put("p", "Couldn’t send the note. Try again.");
         }
       };
-      if (features.includes("privacy-review")) {
-        const review = put("button", "Check privacy");
-        review.className = "secondary";
-        const notice = put("div", "");
-        notice.setAttribute("role", "status");
-        review.onclick = async () => {
-          review.disabled = true;
-          notice.textContent = "Checking the receiver’s copy…";
-          try {
-            const checks = await client.privacy(id);
-            notice.replaceChildren();
-            for (const check of checks) {
-              const item = document.createElement("p");
-              const location = check.location === "manifest" ? "Report details"
-                : (check.location === "note" ? "Note " : "Attachment ") + check.index;
-              const result = check.status === "pending" ? "Upload pending"
-                : check.status === "unchecked" ? "Needs manual review"
-                : check.flags.length ? "Possible " + check.flags.join(", ")
-                : "No pattern matches";
-              item.textContent = location + " · " + result;
-              notice.append(item);
-            }
-            notice.append("The original is still stored. These checks can miss sensitive data.");
-            if (features.includes("excision")) {
-              const erase = document.createElement("button");
-              erase.textContent = "Remove entire submission";
-              erase.onclick = async () => {
-                if (!confirm("Delete this report, all attachments and notes from the local inbox? This cannot be undone.")) return;
-                erase.disabled = true;
-                try {
-                  await client.excise(id);
-                  card.textContent = "Removed from the local inbox. Copies elsewhere are unaffected.";
-                } catch {
-                  erase.disabled = false;
-                  notice.append(" Removal could not be confirmed.");
-                }
-              };
-              notice.append(document.createElement("br"), erase);
-            }
-          } catch {
-            notice.textContent = "Privacy checks unavailable. Review the original files.";
-          } finally {
-            review.disabled = false;
-          }
-        };
-      }
+      const remove = put("button", "Remove report");
+      remove.className = "secondary";
+      remove.onclick = async () => {
+        if (!confirm("Remove this report, its files and its notes? This can’t be undone.")) return;
+        remove.disabled = true;
+        try {
+          await removeTracked(report);
+          card.textContent = "Removed. Copies elsewhere are unaffected.";
+        } catch {
+          remove.disabled = false;
+          put("p", "Couldn’t confirm the removal.");
+        }
+      };
       target.append(card);
     }
   } catch {
     target.textContent =
-      "Start the local receiver to see submissions. Offline bundle export works without it.";
+      "Start the local receiver to see reports. You can save a copy without it.";
   }
 }
 if (!hosted) $("#sent").onclick = () => {
