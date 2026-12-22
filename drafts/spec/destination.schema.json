@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UFB site description",
+  "description": "Served at /.well-known/ufb.json.",
+  "type": "object",
+  "required": ["ufb"],
+  "anyOf": [{"required": ["send"]}, {"required": ["email"]}],
+  "properties": {
+    "ufb": {"const": 1, "description": "Format version."},
+    "name": {"type": "string", "minLength": 1, "description": "Who receives the feedback, for display."},
+    "audience": {"enum": ["public", "private"], "description": "Whether anyone may read reports."},
+    "privacy": {"type": "string", "format": "uri-reference", "description": "Link to the privacy policy."},
+    "send": {
+      "type": "object",
+      "required": ["url"],
+      "properties": {
+        "url": {"type": "string", "format": "uri-reference", "minLength": 1, "description": "Where to POST."},
+        "accepts": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Accepted content types. Missing means both."},
+        "maxBytes": {"type": "integer", "minimum": 1, "description": "Largest request body."},
+        "later": {"type": "boolean", "description": "Whether files can arrive later."}
+      }
+    },
+    "email": {"type": "string", "pattern": "^[^\\s@<>,;:]+@[^\\s@<>,;:]+$", "description": "A mailbox, used only if send is missing."},
+    "tracker": {"type": "string", "format": "uri-reference", "description": "Where a reporter can follow reports."}
+  }
+}

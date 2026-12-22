@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UFB report fields",
+  "description": "Front matter of feedback.md, after reading every value as text and dropping empty ones.",
+  "type": "object",
+  "properties": {
+    "ufb": {"const": "1", "description": "Format version. Missing means 1."},
+    "id": {"$ref": "#/$defs/uuid", "description": "Random ID for this report. Needed for safe retries."},
+    "time": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?([Zz]|[+-]\\d{2}:\\d{2})$", "description": "When it happened, with an offset."},
+    "subject": {"$ref": "#/$defs/line", "description": "One line."},
+    "app": {"$ref": "#/$defs/line", "description": "The product the feedback is about."},
+    "version": {"$ref": "#/$defs/line", "description": "The version of that product."},
+    "url": {"type": "string", "pattern": "^https?://\\S+$", "description": "The page the feedback is about."},
+    "reply": {"type": "string", "pattern": "^[^\\s@<>,;:]+@[^\\s@<>,;:]+$", "description": "An email address the reporter agreed to share for replies."},
+    "via": {"$ref": "#/$defs/line", "description": "The tool that made the report, with its version."},
+    "files": {"type": "array", "items": {"$ref": "#/$defs/file"}, "description": "Extra details about files."}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "line": {"type": "string", "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"},
+    "file": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "description": "The file's path in the bundle."},
+        "type": {"type": "string", "pattern": "^[^\\s/]+/[^\\s/]+$", "description": "Media type, when the extension isn't enough."},
+        "profile": {"$ref": "#/$defs/line", "description": "The format of a file in data/."},
+        "size": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$", "description": "Length in bytes."},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the contents."},
+        "later": {"const": "true", "description": "The file will follow the report."}
+      },
+      "dependentRequired": {"later": ["size", "sha256"]}
+    }
+  }
+}

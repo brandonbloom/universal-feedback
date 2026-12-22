@@ -1,0 +1,450 @@
+[
+  {
+    "name": "one sentence",
+    "markdown": "The captions freeze.\n",
+    "accept": true
+  },
+  {
+    "name": "every field",
+    "markdown": "---\nufb: 1\nid: 192e61c0-5fc0-482a-a038-e660781455f2\ntime: 2026-12-21T19:04:00-08:00\nsubject: Captions freeze\napp: Corkboard\nversion: 2.4\nurl: https://example.org/board\nreply: kim@example.org\nvia: UFB for iOS 0.1\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "version": "2.4",
+      "reply": "kim@example.org"
+    }
+  },
+  {
+    "name": "version stays text",
+    "markdown": "---\nversion: 1.10\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "version": "1.10"
+    }
+  },
+  {
+    "name": "no is text, not false",
+    "markdown": "---\napp: no\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "app": "no"
+    }
+  },
+  {
+    "name": "unknown field is kept",
+    "markdown": "---\nboard: Groceries\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "board": "Groceries"
+    }
+  },
+  {
+    "name": "empty field is missing",
+    "markdown": "---\nsubject:\n---\nHi\n",
+    "accept": true,
+    "fields": {}
+  },
+  {
+    "name": "windows line endings",
+    "markdown": "---\r\napp: Corkboard\r\n---\r\nHi\r\n",
+    "accept": true,
+    "fields": {
+      "app": "Corkboard"
+    }
+  },
+  {
+    "name": "later rule in message is text",
+    "markdown": "---\napp: X\n---\nOne\n---\nTwo\n",
+    "accept": true
+  },
+  {
+    "name": "blank message",
+    "markdown": " \n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "details without a message",
+    "markdown": "---\nsubject: Hello\n---\n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "future version",
+    "markdown": "---\nufb: 2\n---\nHi\n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "unclosed front matter",
+    "markdown": "---\napp: X\nHi\n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "repeated key",
+    "markdown": "---\napp: X\napp: Y\n---\nHi\n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "yaml alias",
+    "markdown": "---\napp: &a X\nvia: *a\n---\nHi\n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "unusable time is kept",
+    "markdown": "---\ntime: yesterday\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "time": "yesterday"
+    }
+  },
+  {
+    "name": "unusable reply is kept",
+    "markdown": "---\nreply: call me\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "reply": "call me"
+    }
+  },
+  {
+    "name": "id is not a uuid",
+    "markdown": "---\nid: 45\n---\nHi\n",
+    "accept": false,
+    "why": "1.1"
+  },
+  {
+    "name": "message and file",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "file without a message",
+    "entries": [
+      [
+        "feedback.md",
+        ""
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "name with spaces",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/Screenshot 12.png",
+        "x"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "zipped by Finder",
+    "entries": [
+      [
+        "note/",
+        ""
+      ],
+      [
+        "note/feedback.md",
+        "Hi\n"
+      ],
+      [
+        "note/attachments/",
+        ""
+      ],
+      [
+        "note/attachments/a.log",
+        "abc"
+      ],
+      [
+        "note/.DS_Store",
+        "x"
+      ],
+      [
+        "__MACOSX/note/._feedback.md",
+        "x"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "compressed",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": true,
+    "deflate": true
+  },
+  {
+    "name": "reporter attaches annotations.json",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/annotations.json",
+        "not json"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "unknown folder is kept",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "extra/thing.bin",
+        "x"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "checked file",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n---\nHi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "late file",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n    later: true\n---\nHi\n"
+      ]
+    ],
+    "accept": true,
+    "waiting": [
+      "attachments/a.log"
+    ]
+  },
+  {
+    "name": "no feedback.md",
+    "entries": [
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "path escapes",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/../../x",
+        "x"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "absolute path",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "/etc/x",
+        "x"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "backslash",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments\\x",
+        "x"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "subfolder",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/a/b.txt",
+        "x"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "same name twice",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "names differ by case",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/A.log",
+        "x"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "names differ by unicode form",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/caf\u00e9",
+        "x"
+      ],
+      [
+        "attachments/cafe\u0301",
+        "y"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "wrong contents",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n---\nHi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abd"
+      ]
+    ],
+    "accept": false,
+    "why": "1.4"
+  },
+  {
+    "name": "listed file is missing",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n---\nHi\n"
+      ]
+    ],
+    "accept": false,
+    "why": "1.4"
+  },
+  {
+    "name": "late file is already there",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n    later: true\n---\nHi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": false,
+    "why": "1.4"
+  },
+  {
+    "name": "late file without a checksum",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    later: true\n---\nHi\n"
+      ]
+    ],
+    "accept": false,
+    "why": "1.4"
+  },
+  {
+    "name": "late file with an unsafe path",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/../a\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n    later: true\n---\nHi\n"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  }
+]
