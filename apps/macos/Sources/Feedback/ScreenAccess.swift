@@ -29,6 +29,10 @@ enum ScreenAccess {
     static func clearStaleEntry() async {
         guard Bundle.main.bundleURL.pathExtension == "app", let id = Bundle.main.bundleIdentifier,
               !CGPreflightScreenCaptureAccess(), windowTitlesVisible() == false else { return }
+        await clearEntry(id)
+    }
+
+    private static func clearEntry(_ id: String) async {
         await Task.detached {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
@@ -55,6 +59,24 @@ enum ScreenAccess {
         return (0..<600).contains(now.timeIntervalSince(date))
     }
 }
+
+#if DEBUG
+extension ScreenAccess {
+    private static let replayKey = "screenAccessReplay"
+
+    /// Takes this app's access away and marks the next launch to ask for it again.
+    static func startReplay() async {
+        guard Bundle.main.bundleURL.pathExtension == "app", let id = Bundle.main.bundleIdentifier else { return }
+        await clearEntry(id)
+        UserDefaults.standard.set(true, forKey: replayKey)
+    }
+
+    static func takeReplay(in defaults: UserDefaults = .standard) -> Bool {
+        defer { defaults.removeObject(forKey: replayKey) }
+        return defaults.bool(forKey: replayKey)
+    }
+}
+#endif
 
 /// Finds the System Settings window. Window bounds need no permission.
 @MainActor
