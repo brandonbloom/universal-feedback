@@ -6,7 +6,7 @@ Fulbloom Cloud owns Access policy, bindings, credential rotation and recovery. T
 
 ## Deploying
 
-Once Cloudflare's [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) is connected to this repository, a merge to main that touches the tracker deploys it. Set the Worker's build settings to:
+A merge to main that touches the tracker deploys it through Cloudflare's [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/). The Worker's build settings are:
 
 | Setting | Value |
 | --- | --- |
@@ -15,7 +15,7 @@ Once Cloudflare's [Workers Builds](https://developers.cloudflare.com/workers/ci-
 | Build command | `npm test` |
 | Deploy command | `npm run deploy` |
 | Watch paths | `relay/*`, `web/report.js`, `web/message.js`, `web/vendor/*` |
-| API token | The one Cloudflare creates, plus Account > D1 > Edit |
+| API token | A dedicated one for a single account, with only Workers Scripts Edit and D1 Edit. Everything merged to main runs with it |
 
 Failing tests stop the deploy. [deploy.mjs](deploy.mjs) then:
 
