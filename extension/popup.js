@@ -1,5 +1,5 @@
 import { openComposer } from "./web/composer.js";
-import { validateMailbox } from "./web/mail.js";
+import { mountDestination, typedMailbox } from "./web/destination.js";
 import { plainText } from "./web/message.js";
 import { findSite, sendReport } from "./web/sink.js";
 import { captureVisibleTab, selectedPageText } from "./web/extension.js";
@@ -32,11 +32,12 @@ const retention = menu.querySelector("#retention");
 const tool = {
   header: openButton,
   menu,
-  chooseDestination,
+  mountDestination: container => mountDestination(container, { suggestions, edited, enter, done: () => tool.draft.focus() }),
   capture: captureTab,
   captureLabel: "Screenshot of this tab",
   counter: () => canRemember && remember.checked ? localStorage : null,
   exported: report => rememberFeedback(report),
+  emailed: (report, address) => rememberFeedback(report, address, true),
 };
 const composer = openComposer({ standalone: true, tool });
 const { draft } = tool;
@@ -53,6 +54,8 @@ const docs = {
 // What the chosen site published or the address someone typed, and the tab it
 // belongs to, if any. The shown one is what the composer has now.
 let site, shown;
+// What the open page's site published, to come back to.
+let openSite;
 let lookupId = 0;
 
 const sameTab = async tab => {
@@ -80,37 +83,88 @@ function publicOrigin(page) {
 
 async function describeAddress(address) {
   // Anyone can get an email, whether or not they know about UFB.
-  if (/^[^/\s]+@/.test(address)) return { email: validateMailbox(address) };
+  const email = typedMailbox(address);
+  if (email) return { email };
+  if (address.includes("@")) throw Error("Enter an email address, such as sam@example.org.");
   const origin = publicOrigin(new URL(address.includes("://") ? address : "https://" + address));
   return findSite(origin).catch(() => {
     throw Error("This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.");
   });
 }
 
-/** Look up a tab or a typed address. The current choice stays until this works. */
+/** Look up a tab or a typed address. */
 async function lookup({ tab, address }) {
   const id = ++lookupId;
   const description = tab ? await describeTab(tab) : await describeAddress(address);
   if (tab && !(await sameTab(tab))) throw Error("The page changed.");
+  const found = { ...description, tab };
+  if (tab) openSite = found;
   if (id !== lookupId) return false;
-  site = { ...description, tab };
-  showDestination();
+  use(found);
   return true;
 }
 
-function showDestination(missing) {
+function use(found) {
+  ++lookupId;
+  site = found;
+  showDestination(undefined, placeName(site));
+}
+
+const placeName = ({ docs, email, origin, name }) => docs ? name : email ?? new URL(origin).host;
+
+// Typing drops the last destination, so nothing can go there by mistake.
+function edited(text) {
+  ++lookupId;
+  const email = typedMailbox(text);
+  site = email && { email };
+  showDestination(!text.trim() ? "Enter an email address or website, or save a copy."
+    : text.includes("@") ? "Finish the email address to send this."
+    : "Press Enter to ask this website where its feedback goes.");
+}
+
+async function enter(address) {
+  if (site?.email && site.email === typedMailbox(address)) return true;
+  site = undefined;
+  showDestination("Checking…");
+  const started = lookupId;
+  try {
+    return await lookup({ address });
+  } catch (error) {
+    if (lookupId === started + 1) showDestination(error instanceof TypeError || !error.message
+      ? "Couldn’t find where this site takes feedback." : error.message);
+    return false;
+  }
+}
+
+function suggestions() {
+  const places = new Map();
+  if (openSite) places.set(placeName(openSite), { detail: "The open page’s site", pick: () => use(openSite) });
+  let sent = [];
+  try {
+    if (canRemember) sent = readHistory();
+  } catch { /* Unreadable history has nothing to suggest. */ }
+  for (const { recipient } of sent) {
+    // Our own collector takes feedback only from our docs.
+    if (!recipient || recipient === new URL(docs.send.url).origin) continue;
+    const title = recipient.replace("https://", "");
+    if (!places.has(title)) places.set(title, { pick: () => enter(title) });
+  }
+  return [...places].map(([title, place]) => ({ title, ...place }));
+}
+
+function showDestination(missing, text) {
   if (!site) {
     shown = undefined;
-    return draft.setDestination(undefined, { missing });
+    return draft.setDestination(undefined, { missing, text });
   }
-  const { send, email, name, audience, form, tab } = site;
+  const { send, email, name, audience, privacy, form, tab } = site;
   // A few sites take text only.
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
   if (shown?.site === site && shown.possible === possible) return;
   shown = { site, possible };
-  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form });
+  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form, text });
   draft.setDestination({
-    name, audience, email, url: send?.url,
+    name, audience, privacy, email, url: send?.url,
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
@@ -118,68 +172,10 @@ function showDestination(missing) {
         transport: site.docs ? throughPage(tab)
           : (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(120000) }),
       });
-      rememberFeedback(report, new URL(send.url).origin);
+      rememberFeedback(report, site.docs ? new URL(send.url).origin : site.origin);
       return answer;
     },
-  }, { form });
-}
-
-// The site suggests a destination. The person decides.
-function chooseDestination(suggested = "") {
-  const panel = element("dialog", "", { className: "destination" });
-  panel.setAttribute("aria-label", "Choose a destination");
-  panel.innerHTML = `
-    <header><h2>Where should this go?</h2><button type="button" class="plain">Close</button></header>
-    <section class="choice" hidden><strong></strong><small></small><small class="address"></small>
-      <a target="_blank" rel="noreferrer" hidden>Privacy policy</a></section>
-    <form><label for="site-address">Email address or website</label>
-      <div class="line"><input id="site-address" inputmode="email" autocapitalize="off" autocomplete="off"
-        spellcheck="false" placeholder="sam@example.org"><button>Use</button></div>
-      <small>Anyone can get an email. A website is asked where it takes feedback. Your draft isn’t sent yet.</small></form>
-    <small role="status"></small>
-    <div class="line"><button type="button" id="this-site">Use the open page’s site</button>
-      <button type="button" id="no-site">Save a copy instead</button></div>`;
-  const find = selector => panel.querySelector(selector);
-  const current = find(".choice"), input = find("input"), status = find("[role=status]");
-  if (site) {
-    current.hidden = false;
-    find("strong").textContent = site.name || site.email || new URL(site.send.url).host;
-    const [how, address] = current.querySelectorAll("small");
-    how.textContent = site.email ? "Writes an ordinary email for you to send from your mail app."
-      : site.docs ? "Goes to the collector on this computer."
-      : "Sends directly to the site. The name above is the site’s own claim, so check the address.";
-    address.textContent = site.email ?? site.send.url;
-    const policy = find("a");
-    policy.hidden = !site.privacy;
-    if (site.privacy) policy.href = site.privacy;
-  }
-  input.value = suggested;
-  find("#no-site").hidden = !site;
-  async function use(target) {
-    status.textContent = "Looking…";
-    try {
-      if (await lookup(target)) panel.close();
-    } catch (error) {
-      status.textContent = error instanceof TypeError || !error.message
-        ? "Couldn’t find where this site takes feedback." : error.message;
-    }
-  }
-  find("form").onsubmit = event => {
-    event.preventDefault();
-    if (input.value.trim()) use({ address: input.value.trim() });
-  };
-  find("#this-site").onclick = async () => use({ tab: await activeTab() });
-  find("#no-site").onclick = () => {
-    ++lookupId;
-    site = undefined;
-    showDestination("Not sending. Save a copy to share it yourself.");
-    panel.close();
-  };
-  find("header button").onclick = () => panel.close();
-  panel.onclose = () => panel.remove();
-  draft.root.append(panel);
-  panel.showModal();
-  if (suggested || !site) input.focus();
+  }, { form, text });
 }
 
 /* ---------- Delivery ---------- */
@@ -347,12 +343,13 @@ remember.onchange = () => {
 
 const readHistory = () => JSON.parse(localStorage.getItem(historyKey) ?? "[]").slice(0, 10);
 
-function rememberFeedback(report, recipient) {
+function rememberFeedback(report, recipient, email) {
   if (!canRemember || !remember.checked) return;
   try {
-    const entry = { subject: report.fields.subject, message: plainText(report.message, [...report.files.keys()]).trim(),
+    const entry = { id: report.fields.id, email, subject: report.fields.subject, message: plainText(report.message, [...report.files.keys()]).trim(),
       files: report.files.size, recipient, date: Date.now() };
-    localStorage.setItem(historyKey, JSON.stringify([entry, ...readHistory()].slice(0, 10)));
+    localStorage.setItem(historyKey, JSON.stringify([entry,
+      ...readHistory().filter(old => !(email && old.email && old.id === entry.id))].slice(0, 10)));
   } catch { /* A full store must never turn a sent report into a failure. */ }
 }
 
@@ -369,14 +366,14 @@ function renderHistory() {
       list.textContent = "Nothing here yet. Turn on “Remember what I send” in the menu beside Send.";
       return;
     }
-    for (const { subject, message, files, recipient, date } of entries) {
+    for (const { subject, message, files, recipient, email, date } of entries) {
       const row = element("details"), summary = element("summary",
         subject || message.split("\n")[0].slice(0, 80) || "Feedback");
-      summary.append(element("time", (recipient ? "Sent to " + recipient : "Saved a copy") +
+      summary.append(element("time", (email ? "Opened an email to " + recipient : recipient ? "Sent to " + recipient : "Saved a copy") +
         " · " + new Date(date).toLocaleString()));
       row.append(summary, element("article", message));
       if (files) row.append(element("p", (files === 1 ? "1 file" : files + " files") +
-        (recipient ? " sent" : " in the copy")));
+        (email ? " in the email" : recipient ? " sent" : " in the copy")));
       list.append(row);
     }
   } catch {
@@ -536,7 +533,7 @@ $("#restore-draft").onclick = () => {
   }
   autosave.checked = Boolean(savedDraft.automatic);
   editingSaved = true;
-  showDestination("Choose where to send this draft.");
+  showDestination("Choose where to send this draft.", "");
   draft.status(savedDraft.automatic ? "Draft restored. Changes save as you go." : "Draft restored.");
   draftReady();
   recent.close();

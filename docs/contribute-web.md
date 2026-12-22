@@ -82,7 +82,7 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 ## Verify Safari on each platform
 
 1. Invoke the extension on a sample page. Enter a note and subject, save a copy and verify the download before closing.
-2. Choose **Change**. Look up a website, then an email address. Confirm that a lookup sends no draft data and that **Write email** opens the mail app.
+2. In **To**, look up a website, then type an email address. Pick each again from the suggestions with the keyboard. Confirm that a lookup sends no draft data and that **Write email** opens the mail app.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
 4. Inspect the file and masked pixels in [Studio](web-app.html). Check the file with `bin/ufb inspect feedback.ufb`.
 5. Turn on **Remember what I send**, save again and inspect **Open…**. Check that clearing history preserves the download.

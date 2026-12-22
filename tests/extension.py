@@ -216,9 +216,8 @@ class Popup:
         return unpack(event.value.path())
 
     def find(self, address):
-        self.page.locator("#change-destination").click()
-        self.page.get_by_label("Email address or website").fill(address)
-        self.button("Use").click()
+        self.page.locator("#to").fill(address)
+        self.page.locator("#to").press("Enter")
 
     def done(self):
         assert not self.errors, self.errors
@@ -346,7 +345,7 @@ def delivery(browser):
     expect(popup.button("Retry delivery")).to_be_enabled()
     expect(status).to_have_text("Back at noon.")
     assert len(popup.posts) == 2 and popup.posts[0] == popup.posts[1]
-    expect(page.locator("#change-destination")).to_be_disabled()
+    expect(page.locator("#to")).to_be_disabled()
     popup.button("Edit").click()
     popup.message.fill("x" * 4000)
     send.click()
@@ -357,16 +356,15 @@ def delivery(browser):
     # The reporter can send elsewhere. Their answers come along.
     popup.message.fill("Second")
     page.get_by_label("Steps").fill("Opened a book")
-    panel = page.get_by_role("dialog", name="Choose a destination")
-    for address, problem in (("missing.test", "Enter an email address instead"), ("sam@example", "email"),
+    for address, problem in (("missing.test", "Enter an email address instead"), ("sam@example", "Enter an email address"),
                              ("127.0.0.1:57704", "public website"), ("printer.local", "public website")):
         popup.find(address)
-        expect(panel.locator("[role=status]")).to_contain_text(problem)
-        popup.button("Close").click()
-        expect(page.locator("#where")).to_contain_text("https://site.test/feedback")
+        expect(page.locator("#target")).to_contain_text(problem)
+        # Nothing can go to the last destination while the field names another.
+        expect(send).to_be_hidden()
     assert not any("127.0.0.1" in url or "printer" in url for url in popup.lookups)
     popup.find("other.test")
-    expect(panel).to_have_count(0)
+    expect(popup.message).to_be_focused()
     expect(page.locator("#where")).to_contain_text("Other · Public")
     expect(page.get_by_label("Version")).to_be_visible()
     expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
@@ -391,9 +389,8 @@ def delivery(browser):
     assert popup.save()[2] == {"attachments/selection.txt": b"<i>Selected words</i>"}
     popup.button("Remove selection.txt").click()
     expect(send).to_be_enabled()
-    page.locator("#change-destination").click()
-    popup.button("Save a copy instead").click()
-    expect(page.locator("#where")).to_contain_text("Not sending")
+    page.locator("#to").fill("")
+    expect(page.locator("#where")).to_contain_text("save a copy")
     expect(send).to_be_hidden()
     expect(page.locator("#export")).to_be_visible()
 
@@ -408,7 +405,7 @@ def delivery(browser):
     popup.done()
 
     mail = Popup(browser, {"https://site.test": {"email": "feedback@example.org"}})
-    expect(mail.page.locator("#where")).to_contain_text("feedback@example.org")
+    expect(mail.page.locator("#to")).to_have_value("feedback@example.org")
     mail.message.fill("Email example")
     mail.button("Write email").click()
     expect(mail.page.locator("dialog.composer > output")).to_contain_text("Opening your mail app")
@@ -419,8 +416,11 @@ def delivery(browser):
     assert address == "mailto:feedback@example.org" and "Email example" in unquote(query) and "UFB" in unquote(query)
 
     # Anyone can get an email, with files, whether or not they know UFB.
+    mail.page.locator("#more").click()
+    mail.page.locator("#remember").check()
+    mail.page.keyboard.press("Escape")
     mail.find("sam@example.net")
-    expect(mail.page.locator("#where")).to_contain_text("sam@example.net")
+    expect(mail.page.locator("#to")).to_have_value("sam@example.net")
     mail.button("Include Selected text").click()
     with mail.page.expect_download() as event:
         mail.button("Write email").click()
@@ -429,6 +429,11 @@ def delivery(browser):
     assert draft["To"] == "sam@example.net"
     assert [part.get_filename() for part in draft.iter_attachments()] == ["selection.txt"]
     assert not mail.posts
+    # Someone who keeps history gets the address back as a suggestion.
+    mail.open()
+    mail.page.locator("#to").fill("sam")
+    mail.page.get_by_role("option", name="sam@example.net").click()
+    expect(mail.button("Write email")).to_be_enabled()
     mail.done()
 
 
@@ -488,8 +493,13 @@ def drafts(browser):
     assert text.startswith("Before\n\n![") and text.endswith("After")
     assert set(files) == {"attachments/screenshot.png", "attachments/details.txt"}
     assert files["attachments/details.txt"] == b"saved details"
-    page.locator("#change-destination").click()
-    popup.button("Use the open page’s site").click()
+    # Escape closes the suggestions and leaves the popup open.
+    page.locator("#to").click()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("option")).to_have_count(0)
+    page.locator("#to").click()
+    page.get_by_role("option", name="The open page’s site").click()
+    expect(page.locator("#to")).to_have_value("site.test")
     expect(page.get_by_label("Where it happened").get_by_label("Steps")).to_have_value("Opened a book")
 
     more.click()

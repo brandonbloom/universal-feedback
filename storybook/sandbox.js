@@ -110,8 +110,10 @@
     if (location.search === "?details") {
       document.querySelector("#add-subject").click();
       document.querySelector("#subject").value = "Sorting clears search";
-      document.querySelector("#domain").value = "books.example";
-      document.querySelector("#route").requestSubmit();
+      const to = document.querySelector("#to");
+      to.value = "books.example";
+      to.dispatchEvent(new Event("input"));
+      to.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
     }
   });
 })();

@@ -1,6 +1,7 @@
-import { openEmail, validateMailbox } from "../web/mail.js";
+import { openEmail } from "../web/mail.js";
+import { mountDestination, typedMailbox } from "../web/destination.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
-import { bindMenu, bindPopover, isMedia, mountMedia } from "../web/draft-media.js";
+import { bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
 import { findSite, readTracked, replyTracked, sendReport } from "../web/sink.js";
@@ -58,7 +59,19 @@ const suggested = mountSuggestions({
 });
 bindMenu($("add-tool"), $("tools"), () => busy);
 bindMenu($("more"), $("actions"), () => busy, true);
-bindPopover($("change"), $("route"), () => busy, true);
+const to = mountDestination($("to-field"), {
+  suggestions: () => [
+    ...(hosted ? [] : [{ title: local.name, detail: "A receiver on this computer, for sample data", pick: () => pick(local) }]),
+    ...used.map(place => ({ title: placeName(place), pick: () => pick(place) })),
+  ],
+  edited(text) {
+    const email = typedMailbox(text);
+    routeDraft(email ? { email } : null, text.trim() && (text.includes("@") ? "Finish the email address to send this."
+      : "Press Enter to ask this website where its feedback goes."), true);
+  },
+  enter: lookUp,
+  done: () => editor.focus(),
+});
 
 // App details arrive with a report. Nobody is asked to type them.
 let context = {}, includeContext = true, mention = true;
@@ -102,16 +115,20 @@ const local = {
   name: "Local demo",
   later: true,
 };
-let selected, draftRecipient, formReady;
+let selected, draftRecipient, formReady, lookupId = 0;
+// Destinations used in this visit, newest first.
+let used = [];
+const placeName = ({ name, email, origin }) => email ?? (origin ? new URL(origin).host : name);
 // Only a built-in demo can be restored without a fresh discovery.
 function recipient() {
   return selected === local ? "local" : selected ? selected.email ?? new URL(selected.url).origin : null;
 }
 
-function showDestination() {
+function showDestination(missing) {
   const target = $("target");
-  target.replaceChildren(element("span", "To "));
-  const address = element("bdi", selected ? selected.email ?? selected.url : $("domain").value.trim());
+  target.replaceChildren();
+  // “To” already shows an email address.
+  const address = element("bdi", selected?.url ?? "");
   address.dir = "ltr";
   const named = Boolean(selected?.name);
   if (named) {
@@ -122,9 +139,7 @@ function showDestination() {
   }
   const audience = { public: "Public", private: "Private" }[selected?.audience];
   if (audience) target.append(named ? "· " : "", audience, " · ");
-  if (selected) target.append(address);
-  else if (address.textContent) target.append(address, " · Not checked yet");
-  else target.append(element("strong", "Nobody yet"));
+  target.append(selected ? address : missing || "Choose a destination to send this, or save a copy.");
   if (selected?.privacy) {
     const link = element("a", "Privacy policy");
     link.href = selected.privacy;
@@ -132,10 +147,9 @@ function showDestination() {
     link.rel = "noopener noreferrer";
     target.append(" · ", link);
   }
-  $("change").textContent = selected ? "Change" : "Choose…";
 
   let notice = "";
-  if (!selected) notice = "Choose a destination to send this, or save a copy.";
+  if (!selected);
   else if (selected === local) notice = "Anyone with access to this demo receiver can read or delete your feedback.";
   else if (selected.email) notice = "They’ll see your email address, like any email. You send it from your mail app.";
   else {
@@ -148,9 +162,10 @@ function showDestination() {
   $("notice").classList.toggle("caution", selected === local || selected?.audience === "public");
 }
 
-function selectDestination(destination) {
+function selectDestination(destination, missing) {
+  ++lookupId;
   selected = destination;
-  showDestination();
+  showDestination(missing);
   renderContext();
   $("send").textContent = destination?.email ? "Write email" : "Send";
   $("send").disabled = !destination;
@@ -166,49 +181,42 @@ function askDetails(given) {
   return formReady;
 }
 
-function routeDraft(destination) {
-  selectDestination(destination);
+function routeDraft(destination, missing, typing) {
+  selectDestination(destination, missing);
   // A prepared draft holds answers to the last destination's questions.
   if (!imported) draft = undefined;
-  if (hasContent()) draftRecipient ??= recipient();
+  if (destination && !typing && hasContent()) draftRecipient ??= recipient();
   return askDetails().then(persist);
 }
-if (hosted) $("local").hidden = true;
-$("domain").oninput = () => {
-  $("lookup").textContent = "";
-  if (selected) routeDraft(null);
-  else showDestination();
-};
-$("local").onclick = () => {
-  $("domain").value = "";
-  $("lookup").textContent = "";
-  $("route").hidePopover();
-  routeDraft(local);
-};
-$("route").onsubmit = event => {
-  event.preventDefault();
-  run(async () => {
-    selectDestination(null);
-    const address = $("domain").value.trim();
-    $("lookup").textContent = "Checking…";
-    let destination;
+function pick(destination) {
+  to.set(placeName(destination));
+  return routeDraft(destination);
+}
+function remember(destination) {
+  if (destination === local) return;
+  used = [destination, ...used.filter(place => placeName(place) !== placeName(destination))].slice(0, 5);
+}
+async function lookUp(text) {
+  if (selected?.email && selected.email === typedMailbox(text)) return true;
+  routeDraft(null, "Checking…");
+  const started = lookupId;
+  const email = typedMailbox(text);
+  let destination = email && { email }, missing;
+  if (!email && text.includes("@")) missing = "Check the email address.";
+  else if (!email) {
     try {
       // Anyone can get an email, whether or not they know about UFB.
-      if (/^[^/\s]+@/.test(address)) destination = { email: validateMailbox(address) };
-      else {
-        const { send, ...site } = await findSite(address);
-        destination = { ...send, ...site };
-      }
+      const { send, ...site } = await findSite(text);
+      destination = { ...send, ...site };
     } catch {
-      $("lookup").textContent = address.includes("@") ? "Check the email address."
-        : "This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.";
-      return;
+      missing = "This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.";
     }
-    $("lookup").textContent = "";
-    await routeDraft(destination);
-    $("route").hidePopover();
-  });
-};
+  }
+  if (started !== lookupId) return false;
+  if (destination) await pick(destination);
+  else showDestination(missing);
+  return Boolean(destination);
+}
 
 function values() {
   return { message: editor.text, subject: subject.value, subjectSource: title.source, ...context };
@@ -323,9 +331,11 @@ function restore() {
   ({ draft, imported } = saved);
   draftRecipient = saved.originalRecipient ?? saved.recipient ?? null;
   const demo = saved.recipient === "local" && !hosted;
-  $("domain").value = saved.recipient && saved.recipient !== "local" ? saved.recipient : "";
-  selectDestination(demo ? local : null);
-  $("lookup").textContent = demo ? "" : "Check the destination for the restored draft.";
+  const address = saved.recipient && saved.recipient !== "local" ? saved.recipient : "";
+  const email = typedMailbox(address);
+  to.set(demo ? local.name : address.replace("https://", ""));
+  selectDestination(demo ? local : email ? { email } : null, address
+    ? "Press Enter in “To” to check this website again." : "Choose where to send the restored draft.");
   const items = saved.files.map(item => ({ ...item }));
   fill(saved.values, (saved.blocks ?? [saved.values.message ?? ""])
     .map(block => typeof block === "number" ? items[block] : block), items);
@@ -664,6 +674,7 @@ $("send").onclick = () =>
     if (!selected) throw Error("Choose a destination.");
     if (selected.email) {
       $("status").textContent = await openEmail({ to: selected.email, report: draft, mention });
+      remember(selected);
       return;
     }
     $("status").textContent = "Sending feedback…";
@@ -677,6 +688,7 @@ $("send").onclick = () =>
     } catch (error) {
       throw Error(sendProblem(error) + " Your draft is unchanged. Send again to retry.");
     }
+    remember(selected);
     rememberSent(answer);
     const { id, own } = receipts[0];
     reset();
@@ -821,6 +833,7 @@ $("post").onclick = () =>
     $("progress").textContent = "Note sent.";
   });
 
+if (!hosted) to.set(local.name);
 selectDestination(hosted ? null : local);
 reset();
 if (location.hash === "#recent") recent();

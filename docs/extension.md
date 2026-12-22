@@ -27,7 +27,7 @@ In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safar
 
 The popup uses the same composer as the [web SDK](web.html).
 
-1. **Check To.** The popup asks the open site where it takes feedback and shows the name, the address and who can read reports. Choose **Change** to [send it somewhere else](#destination).
+1. **Check To.** The popup asks the open site where it takes feedback and shows the name, the address and who can read reports. Type in **To** to [send it somewhere else](#destination).
 2. **Say what happened.** You can [write between pictures](web.html#narrative). Paste an image, drop files onto the popup or choose **Add**.
 3. **Look at what’s suggested.** On supported pages the popup offers a screenshot of the tab and any text you selected. Choose **+** to include one or **×** to leave it out. Anything you don’t decide on stays out.
 4. **Cover private details.** Open a picture’s menu and choose **Cover details…**. Drag over anything you don’t want to share, or choose **Add a box** and move it with the arrow keys. The covered copy replaces the original in your draft.
@@ -44,12 +44,13 @@ To keep a copy without sending, choose the arrow beside **Send** and then **Save
 
 <h2 id="destination">Choose where it goes</h2>
 
-A site can suggest where to send feedback. You decide. Choose **Change** beside **To** to see the exact address and the site’s privacy policy, or to pick another destination.
+A site can suggest where to send feedback. You decide. **To** is a text field. Under it are the exact address and the site’s privacy policy. Click it and type to replace the destination, or pick a suggestion.
 
-- **Anyone's email address.** The recipient doesn't need to know about UFB. See [Send an email](#email).
-- **Another site.** Enter its address and choose **Use**. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
-- **Use the open page’s site.** Go back to the site you’re looking at.
-- **Save a copy instead.** Share the file yourself.
+- **Anyone's email address.** It’s ready as soon as the address is complete. The recipient doesn't need to know about UFB. See [Send an email](#email).
+- **Another site.** Type its address, such as `example.org`, and press Return. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
+- **The open page’s site.** Pick it from the suggestions to go back.
+- **Someone you wrote to before.** If you turned on [**Remember what I send**](#history), recent addresses are suggestions too.
+- **Nobody.** Clear the field and choose **Save a copy** to share the file yourself.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
 
@@ -71,7 +72,7 @@ The copy holds the message, subject, answers and included files. Suggestions you
 
 To continue, choose **Open…** and **Resume saved draft**, then choose where to send it. **Delete draft** removes the copy. Private windows can’t keep drafts.
 
-## Look back at what you sent
+<h2 id="history">Look back at what you sent</h2>
 
 Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…** then lists your last 10 messages with their subject, date, number of files and where they went, including copies you saved. It doesn’t keep the files. Leave this off on a shared device. **Clear history** removes the list.
 

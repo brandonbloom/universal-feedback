@@ -65,16 +65,19 @@ def exercise(browser, base, folder):
         ui("#subject").fill(text)
 
     def route(domain):
-        if not ui("#route").is_visible():
-            ui("#change").click()
-        ui("#domain").fill(domain)
+        ui("#to").fill(domain)
+
+    def look_up(domain):
+        route(domain)
+        ui("#to").press("Enter")
 
     page.emulate_media(color_scheme="dark")
     expect(ui("#composer")).to_have_css("background-color", "rgb(33, 49, 69)")
     page.emulate_media(color_scheme="light")
     expect(ui("#composer")).to_have_css("background-color", "rgb(255, 255, 255)")
-    expect(ui("#target")).to_contain_text("To Local demo")
+    expect(ui("#target")).to_contain_text("Local demo")
     expect(ui("#notice")).to_contain_text("read or delete")
+    expect(ui("#to")).to_have_value("Local demo")
     expect(ui("#subject")).to_be_hidden()
     ui("#add-tool").click()
     expect(ui("#tools")).to_be_visible()
@@ -378,16 +381,19 @@ def exercise(browser, base, folder):
     }, true)""")
     page.route("https://mail.test/**", lambda route: route.fulfill(headers=CORS, json={"email": "feedback@example.org"}))
     page.route("https://nothing.test/**", lambda route: route.fulfill(headers=CORS, status=404))
-    route("nothing.test")
-    ui("#discover").click()
-    expect(ui("#lookup")).to_contain_text("Enter an email address instead")
-    route("mail.test")
-    ui("#discover").click()
-    expect(ui("#target")).to_contain_text("To feedback@example.org")
+    look_up("nothing.test")
+    expect(ui("#target")).to_contain_text("Enter an email address instead")
+    look_up("mail.test")
+    expect(ui("#to")).to_have_value("feedback@example.org")
     # Nobody has to publish anything to get an email.
+    # An address works as soon as it is complete, and stops working when it isn't.
     route("sam@example.org")
-    ui("#discover").click()
-    expect(ui("#target")).to_contain_text("To sam@example.org")
+    expect(ui("#send")).to_be_enabled()
+    route("sam@exam")
+    expect(ui("#send")).to_be_disabled()
+    route("sam@example.org")
+    ui("#to").press("Enter")
+    expect(ui("#message")).to_be_focused()
     expect(ui("#notice")).to_contain_text("They’ll see your email address")
     subject = "Playback 🌐 " * 7 + "issue"
     add_subject(subject)
@@ -432,11 +438,12 @@ def exercise(browser, base, folder):
                 route.fulfill(status=204, headers=CORS)
     page.route("https://sample.test/**", destination)
     route("sample.test")
-    expect(ui("#target")).to_contain_text("Not checked yet")
-    ui("#local").click()
+    expect(ui("#target")).to_contain_text("Press Enter")
+    route("local")
+    page.get_by_role("option", name="Local demo").click()
+    expect(ui("#message")).to_be_focused()
     expect(ui("#notice")).to_contain_text("read or delete")
-    route("sample.test")
-    ui("#discover").click()
+    look_up("sample.test")
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
     expect(ui("#target bdi")).to_have_text(["<b>Reports</b>", "https://sample.test/submit"])
     expect(ui("#target b")).to_have_count(0)
@@ -453,14 +460,13 @@ def exercise(browser, base, folder):
     ui("#items button[aria-label^=Remove]").click()
     ui("#message").fill("Test destination")
     add_subject("Form subject")
-    route("other.test")
-    expect(ui("#target")).to_contain_text("Not checked yet")
+    route("other")
+    expect(ui("#target")).to_contain_text("Press Enter")
     expect(ui("#send")).to_be_disabled()
     with page.expect_download():
         ui("#more").click()
         ui("#save").click()
-    route("sample.test")
-    ui("#discover").click()
+    look_up("sample.test")
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
     assert not posts
     ui("#send").click()
@@ -511,9 +517,12 @@ def exercise(browser, base, folder):
     ui("#resume").click()
     expect(ui("#title")).to_have_text("Saved report")
     expect(ui("#send")).to_be_disabled()
-    expect(ui("#domain")).to_have_value("https://sample.test")
-    ui("#change").click()
-    ui("#local").click()
+    expect(ui("#to")).to_have_value("sample.test")
+    # Pick with the keyboard.
+    ui("#to").focus()
+    ui("#to").press("ArrowDown")
+    ui("#to").press("Enter")
+    expect(ui("#to")).to_have_value("Local demo")
     ui("#send").click()
     expect(warning).to_contain_text("started for https://sample.test")
     expect(warning).to_contain_text(base)
@@ -598,10 +607,10 @@ def narrate(browser, base, folder):
             request.fulfill(status=204, headers=CORS)
 
     def send_to(domain):
-        ui("#change").click()
-        ui("#domain").fill(domain)
-        page.keyboard.press("Enter")
-        expect(ui("#route")).to_be_hidden()
+        ui("#to").fill(domain)
+        ui("#to").press("Enter")
+        # Back to where the person was writing.
+        expect(page.locator("#composer textarea:focus")).to_have_count(1)
 
     def story():
         return ui("#story > *").evaluate_all(

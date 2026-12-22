@@ -74,6 +74,9 @@ export function openComposer({
   #where button{align-self:center}
   #where bdi{unicode-bidi:isolate}
   #where strong{font-weight:600}
+  #where a{color:var(--brand);font-size:13px}
+  .tool #where{display:block}
+  .tool #target{padding-left:32px}
   #notice{margin:8px 20px;font-size:14px;border-left:3px solid #cc9142;padding-left:10px;flex:none}
   small{display:block;margin-top:6px;color:var(--muted);font-size:13px}
   fieldset{margin:0;border:none;padding:0;min-width:0}
@@ -136,12 +139,7 @@ export function openComposer({
   .tool #actions button{justify-content:start}
   .tool #actions label{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:14px;cursor:pointer}
   .tool #actions small{padding:2px 12px 8px;font-size:12px}
-  .destination,.sharing{width:min(460px,96vw)}
-  .destination .choice{padding:4px 0 12px}
-  .destination label{display:block;margin-top:8px;font-size:14px;font-weight:600}
-  .destination .line{margin-top:6px}
-  .destination .line input{flex:1}
-  .destination a{color:var(--brand);font-size:13px}
+  .sharing{width:min(460px,96vw)}
   .sharing p{margin:10px 0}
   .sharing .stage img{display:block;max-width:100%;max-height:46dvh;border-radius:9px;border:1px solid var(--edge)}
   .sharing .send{margin-left:auto}
@@ -218,7 +216,8 @@ export function openComposer({
     tool?.changed?.();
   }
   mountDraftFields($("#draft-fields"), { embed: true, onFiles: attach });
-  let generation = 0,
+  let destination,
+    generation = 0,
     proposal,
     frozen,
     prepared,
@@ -302,8 +301,7 @@ export function openComposer({
     $("#export").className = "send";
   } else if (!tool) showDestination();
   function showDestination({ missing, checking } = {}) {
-    const focused = root.activeElement?.id === "change-destination";
-    for (const old of root.querySelectorAll("#where, #notice")) old.remove();
+    for (const old of root.querySelectorAll("#target, #notice")) old.remove();
     const form = $("form");
     const nowhere = tool && !delivery;
     $("#send").textContent = delivery?.email ? "Write email" : "Send";
@@ -317,11 +315,10 @@ export function openComposer({
     }
     const audience = { public: "Public", private: "Private" }[delivery?.audience];
     if (standalone) {
-      const row = document.createElement("div");
-      row.id = "where";
       const to = document.createElement("div");
+      to.id = "target";
       const caption = document.createElement("span");
-      caption.textContent = "To ";
+      caption.textContent = tool ? "" : "To ";
       to.append(caption);
       const named = Boolean(delivery?.name);
       if (named) {
@@ -334,7 +331,8 @@ export function openComposer({
       const address = document.createElement("bdi");
       address.dir = "ltr";
       if (named) address.className = "address";
-      address.textContent = recipient(true);
+      // “To” already shows an email address.
+      address.textContent = tool && delivery?.email ? "" : recipient(true);
       if (nowhere) caption.textContent = missing;
       else if (audience) to.append(...(named ? ["· " + audience + " ", address] : [address, " · " + audience]));
       else {
@@ -342,15 +340,28 @@ export function openComposer({
         unstated.textContent = delivery.email ? emailNotice : "It hasn’t said who can read reports.";
         to.append(address, unstated);
       }
+      if (delivery?.privacy) {
+        const policy = document.createElement("a");
+        policy.textContent = "Privacy policy";
+        policy.href = delivery.privacy;
+        policy.target = "_blank";
+        policy.rel = "noreferrer";
+        to.append(" ", policy);
+      }
+      let row = $("#where");
+      if (!row) {
+        row = document.createElement("div");
+        row.id = "where";
+        form.insertBefore(row, $("#scroll"));
+        if (tool) {
+          const field = document.createElement("div");
+          row.append(field);
+          destination = tool.mountDestination(field);
+          destination.input.setAttribute("aria-describedby", "target");
+        }
+      }
       row.append(to);
-      if (tool) {
-        const change = action(nowhere ? "Choose destination" : "Change destination",
-          nowhere ? "Choose…" : "Change", () => tool.chooseDestination());
-        change.id = "change-destination";
-        row.append(change);
-        if (focused) queueMicrotask(() => change.focus());
-      } else row.append($("#add-subject"));
-      form.insertBefore(row, $("#scroll"));
+      if (!tool) row.append($("#add-subject"));
     }
     const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.") ||
       (delivery?.email && !standalone && emailNotice);
@@ -625,8 +636,7 @@ export function openComposer({
     $("#send").disabled = $("#add-tool").disabled = $("#add-subject").disabled = $("fieldset").disabled;
     if (tool) {
       $("#send").disabled ||= !delivery;
-      const change = $("#change-destination");
-      if (change) change.disabled = $("fieldset").disabled;
+      if (destination) destination.input.disabled = $("fieldset").disabled;
     }
     annotate.disabled = $("fieldset").disabled;
     if ($("fieldset").disabled) {
@@ -885,6 +895,7 @@ export function openComposer({
       if (delivery.email) {
         const { openEmail } = await import("./mail.js");
         handedOver = await openEmail({ to: delivery.email, report: frozen, mention });
+        tool?.emailed?.(frozen, delivery.email);
       } else {
         status.textContent = "Sending feedback…";
         if (delivery.send) receipt = await delivery.send(frozen);
@@ -1023,9 +1034,11 @@ export function openComposer({
       /**
        * Send somewhere else, and ask what that place wants to know. Pass no
        * delivery to say why there isn't one, or that a lookup is under way.
+       * Pass text to replace what “To” says. Leave it out while someone types.
        */
-      setDestination(next, { form, missing, checking } = {}) {
+      setDestination(next, { form, missing, checking, text } = {}) {
         delivery = next;
+        if (text !== undefined) destination.set(text);
         showDestination({ missing, checking });
         if (form === asked) return;
         asked = form;

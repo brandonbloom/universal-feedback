@@ -27,13 +27,13 @@ Choose **Annotate…** in the menu of an image or video. Pick a point on an imag
 
 ## Choose who gets it
 
-The **To** line names the destination and says who can read reports. Choose **Change** and enter a website or anyone's email address. For a website, Studio asks it where feedback goes, without sending your draft. If the site hasn’t said who can read reports, Studio says so. These are the site’s own claims, and Studio can’t verify them.
+Type anyone's email address in **To**. For a website, type its address and press Return. Studio asks it where feedback goes, without sending your draft, and shows the name, the address and who can read reports. Addresses you used since opening the page appear as suggestions. If the site hasn’t said who can read reports, Studio says so. These are the site’s own claims, and Studio can’t verify them.
 
 A site can [ask for details](web.html#form), such as the steps you took. Every field is optional. Studio fills in your browser if the site asks for it, and shows the value on a collapsed line. Open the line to correct it, or choose **×** to leave it out. If you change the destination, Studio keeps your answers and shows any that the new site didn’t ask for.
 
 For an email address, or a site that only takes email, choose **Write email**. A short message opens in your mail app. With files, Studio downloads `feedback.eml`, a draft for your mail app with the files attached. Check the sending account before you send. If the files are missing, attach them yourself. The recipient gets an ordinary email with your address on it. Clear **Mention UFB** to leave out the one line about how it was made.
 
-Use sample data with **Use local demo** because anyone with access to that receiver can read its reports.
+Use sample data with the **Local demo** suggestion because anyone with access to that receiver can read its reports.
 
 ## Send feedback
 
@@ -69,6 +69,6 @@ From either the list or a report, choose **Back to draft** to write feedback. St
 
 By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget saved data**. Later edits stay temporary. **Remember draft & receipts** saves one draft with its files, plus the subjects, dates and references of reports you sent to the local demo. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
 
-Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you choose **Find** again. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
+Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you press Return in **To**. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
 
 For automatic saving, wait for **Saved in this browser**. After reloading, choose **Restore with autosave**, or choose **Open** and then **Restore draft and receipts with autosave**. Uncheck **Remember draft & receipts** or choose **Forget saved data** to remove the stored copy. Downloads and reports already sent remain separate.
