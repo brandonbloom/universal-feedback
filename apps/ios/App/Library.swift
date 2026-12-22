@@ -9,13 +9,12 @@ struct Entry: Identifiable {
     let tracked: HouseholdReport?
 
     init(_ report: Report) {
-        reference = report.receipt?.id
+        reference = report.receipt == nil ? nil : report.frozen?.id
         tracked = HouseholdReport(report)
         id = report.id
         title = report.title
         modified = report.modified
-        status = report.delivered ? "Sent" : report.receipt != nil ? "Files pending" :
-            report.frozen != nil ? "Awaiting receipt" : "Draft"
+        status = report.delivered ? "Sent" : report.frozen != nil ? "Awaiting receipt" : "Draft"
     }
 }
 

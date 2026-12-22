@@ -2,79 +2,83 @@ import XCTest
 import UFB
 @testable import Feedback
 
-private actor SyntheticReceiver: Transport {
+func answer(_ request: URLRequest, _ body: [String: Any], status: Int = 200) throws -> (Data, HTTPURLResponse) {
+    (try JSONSerialization.data(withJSONObject: body),
+     try XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(request.url), statusCode: status, httpVersion: nil, headerFields: nil)))
+}
+
+/// A site in memory that can lose its first answer.
+private actor SyntheticReceiver {
     let loseReceipt: Bool
     init(loseReceipt: Bool = false) { self.loseReceipt = loseReceipt }
-    var posts = 0
-    var offsets: [Int] = []
-    var manifest: Manifest?
-    var offset = 0
+    var bodies = [Data]()
 
-    func perform(_ request: URLRequest) async throws -> Data {
-        XCTAssertEqual(request.url?.host, "example.invalid")
-        if request.httpMethod == "POST" {
-            posts += 1
-            if posts == 1 && loseReceipt { throw URLError(.timedOut) }
-            manifest = try JSONDecoder().decode(Manifest.self, from: XCTUnwrap(request.httpBody))
-        }
-        let report = try XCTUnwrap(manifest)
-        var reply: [String: Any] = ["id": report.id.uuidString, "received": "2026-12-20T12:00:00Z"]
-        if request.httpMethod != "POST" {
-            let file = try XCTUnwrap(report.artifacts.first)
-            if request.httpMethod == "PUT" {
-                XCTAssertEqual(request.url?.query, "offset=\(offset)")
-                offsets.append(offset)
-                if offsets.count == 2 { throw URLError(.networkConnectionLost) }
-                offset += try XCTUnwrap(request.httpBody).count
-            }
-            let transfer: [String: Any] = ["id": file.id.uuidString, "offset": offset, "complete": offset == file.size]
-            if request.httpMethod == "PUT" {
-                reply = transfer
-            } else {
-                reply["manifest"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(report))
-                reply["transfers"] = [transfer]
-                reply["notes"] = []
-            }
-        }
-        return try JSONSerialization.data(withJSONObject: reply)
+    nonisolated var connection: Connection { Connection { try await self.perform($0) } }
+
+    private func perform(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
+        XCTAssertEqual(request.url?.absoluteString, "https://example.invalid/feedback")
+        bodies.append(try XCTUnwrap(request.httpBody))
+        if bodies.count == 1 && loseReceipt { throw URLError(.timedOut) }
+        return try answer(request, ["ref": "#1"], status: 201)
     }
 }
 
+private let site: Site = {
+    var site = Site()
+    site.audience = .private
+    site.send = Site.Destination(url: URL(string: "https://example.invalid/feedback")!)
+    return site
+}()
+
 final class ReportTests: XCTestCase {
-    func testReportingAppAndLegacyRetry() throws {
+    func testReportingAppSurvivesRetry() throws {
         let draft = Report(message: "An observation")
-        let manifest = try draft.declaration()
-        XCTAssertEqual(try XCTUnwrap(manifest.reportingApp), Bundle.main.infoDictionary?["CFBundleName"] as? String)
-        XCTAssertEqual(try XCTUnwrap(manifest.reportingAppVersion), Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
-        XCTAssertNil(manifest.app)
+        let info = try XCTUnwrap(Bundle.main.infoDictionary)
+        XCTAssertEqual(try draft.written().fields,
+                       ["via": "\(info["CFBundleName"]!) \(info["CFBundleShortVersionString"]!)"])
 
         let old = ReportingApp(name: "Feedback", version: "0.0.1")
         var report = Report(producer: old, message: draft.message)
         let restored = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
-        XCTAssertEqual(try restored.declaration().reportingAppVersion, old.version)
+        XCTAssertEqual(try restored.written().fields["via"], "Feedback 0.0.1")
         report = Report(producer: nil, message: draft.message)
-        report.frozen = try report.declaration()
+        report.frozen = try report.sentCopy()
         let retry = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
         XCTAssertNil(retry.producer)
-        XCTAssertNil(try retry.declaration().reportingApp)
-        XCTAssertEqual(try retry.declaration().id, report.id)
+        XCTAssertEqual(try retry.written(), try report.written())
+    }
+
+    // Saved by an app from before the format changed.
+    func testReadsAnOlderLibrary() throws {
+        let id = "82d1c1e9-217a-431e-980f-f1e16f534135", file = "ad5c44ec-39ed-422d-811d-cdd884676870"
+        let json = """
+            {"id": "\(id)", "message": "See", "destination": "https://example.invalid", "delivered": true, "modified": 1,
+             "files": [{"info": {"id": "\(file)", "name": "a.txt", "mediaType": "text/plain", "sha256": "0", "size": 1,
+                                 "profile": "file"}, "bytes": "QQ=="}],
+             "frozen": {"$schema": "old", "id": "\(id)", "message": "See", "subject": "Title", "artifacts": []},
+             "receipt": {"id": "\(id)", "received": "2026-12-20T12:00:00Z"}}
+            """
+        let report = try JSONDecoder().decode(Report.self, from: Data(json.utf8))
+        XCTAssertEqual(report.title, "Title")
+        XCTAssertEqual(report.receipt?.received, "2026-12-20T12:00:00Z")
+        XCTAssertEqual(try report.written().files, ["attachments/a.txt": Data("A".utf8)])
+        XCTAssertTrue(report.notes.isEmpty)
     }
 
     func testEditableTitleAndExport() throws {
         var report = Report(subject: FeedbackTitle(text: "Filters", generated: true), message: "Search loses filters")
-        XCTAssertEqual(try report.declaration().subjectSource, "generated")
+        XCTAssertEqual(try report.written().fields["subject"], "Filters")
         XCTAssertEqual(Entry(report).title, "Filters")
         let first = report.id
         XCTAssertFalse(try report.archive().isEmpty)
-        XCTAssertEqual(try report.declaration().id, first)
+        XCTAssertEqual(try report.written().id, first)
         report.message = "Filters reset"
         XCTAssertNil(report.subject)
-        XCTAssertNotEqual(try report.declaration().id, first)
+        XCTAssertNotEqual(try report.written().id, first)
         report.subject = FeedbackTitle(text: "Search filters")
-        XCTAssertNil(try report.declaration().subjectSource)
-        report.frozen = try report.declaration()
+        report.frozen = try report.sentCopy()
         report.subject = FeedbackTitle(text: "")
-        XCTAssertEqual(try report.declaration().subject, "Search filters")
+        XCTAssertEqual(try report.written().fields["subject"], "Search filters")
     }
 
     func testMissingAttachmentBeforeFirstSendOnly() throws {
@@ -84,52 +88,54 @@ final class ReportTests: XCTestCase {
         XCTAssertNil(report.sendChecks)
         report.files.removeAll()
         XCTAssertEqual(report.sendChecks?.missing, .screenshot)
-        report.frozen = try report.declaration()
+        report.frozen = try report.sentCopy()
         XCTAssertNil(report.sendChecks)
     }
 
     func testReviewRequirements() throws {
         var report = Report()
         for value in ["", "http://example.invalid", "https://example.invalid/path",
-                      "https://name@example.invalid", "https://example.invalid?token=test"] {
+                      "https://name@example.invalid", "https://example.invalid?token=test", "example"] {
             report.destination = value
             XCTAssertThrowsError(try report.origin())
         }
         report.destination = "http://127.0.0.1:49212"
         XCTAssertNoThrow(try report.origin())
+        report.destination = "example.invalid"
+        XCTAssertEqual(try report.origin().absoluteString, "https://example.invalid")
         report.message = "   "
-        XCTAssertThrowsError(try report.declaration())
+        XCTAssertThrowsError(try report.written())
         XCTAssertThrowsError(try report.attach(Data(), name: "empty", type: "text/plain"))
         try report.attach(Data([42]), name: "sample", type: "text/plain")
-        XCTAssertNil(try report.declaration().message)
+        XCTAssertEqual(try report.written().message, "")
         report.files.removeAll()
-        XCTAssertThrowsError(try report.declaration())
+        XCTAssertThrowsError(try report.written())
     }
 
-    @MainActor func testWriteOnly() async throws {
+    @MainActor func testSendsReadableText() async throws {
         let receiver = SyntheticReceiver()
-        let report = Report(message: " Synthetic ", destination: "https://example.invalid")
+        let report = Report(message: " Synthetic ", destination: "example.invalid")
         var latest = report
-        try await report.send(transport: receiver, checkpoint: { latest = $0 }, progress: { _, _ in })
+        try await report.send(to: site, using: receiver.connection) { latest = $0 }
         XCTAssertTrue(latest.delivered)
-        let manifest = await receiver.manifest
-        XCTAssertEqual(manifest?.message, "Synthetic")
-        XCTAssertNil(manifest?.app)
-        XCTAssertEqual(manifest?.artifacts.count, 0)
+        XCTAssertEqual(latest.receipt?.ref, "#1")
+        let bodies = await receiver.bodies
+        XCTAssertEqual(bodies, [Data(try report.written().markdown.utf8)])
+        XCTAssertTrue(String(decoding: bodies[0], as: UTF8.self).hasSuffix("\n---\nSynthetic"))
     }
 
     @MainActor func testConfirmationOnlyForNewlyCompletedDelivery() async throws {
         var confirmation = SendConfirmation()
         let draft = Report(message: "Sample", destination: "https://example.invalid")
         var delivered = draft
-        try await draft.send(transport: SyntheticReceiver()) { update in
+        try await draft.send(to: site, using: SyntheticReceiver().connection) { update in
             delivered = update
             XCTAssertFalse(confirmation.isPresented(for: update))
             if !update.delivered {
                 confirmation.show(afterSaving: update)
                 XCTAssertFalse(confirmation.isPresented(for: update))
             }
-        } progress: { _, _ in }
+        }
         confirmation.show(afterSaving: delivered)
         XCTAssertTrue(confirmation.isPresented(for: delivered))
         XCTAssertFalse(confirmation.isPresented(for: draft))
@@ -137,48 +143,37 @@ final class ReportTests: XCTestCase {
         XCTAssertFalse(confirmation.isPresented(for: delivered))
     }
 
-    @MainActor func testReceiptRetry() async throws {
-        let receiver = SyntheticReceiver(loseReceipt: true)
-        let report = Report(message: "Sample", destination: "https://example.invalid")
-        var latest = report
-        do {
-            try await report.send(transport: receiver, checkpoint: { latest = $0 }, progress: { _, _ in })
-            XCTFail("Expected timeout")
-        } catch URLError.timedOut {}
-        XCTAssertEqual(latest.frozen?.id, report.id)
-        XCTAssertNil(latest.receipt)
-        try await latest.send(transport: receiver, checkpoint: { latest = $0 }, progress: { _, _ in })
-        XCTAssertEqual(latest.receipt?.id, report.id)
-        XCTAssertTrue(latest.delivered)
-    }
-
-    @MainActor func testResumeFromDisk() async throws {
+    @MainActor func testRetryFromDiskSendsTheSameReport() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = Library(folder: folder)
         try library.reload()
-        var report = Report()
-        let chunk = 1 << 20
-        try report.attach(Data(repeating: 1, count: chunk + 4), name: "fixture.bin", type: "application/octet-stream")
+        var report = Report(destination: "https://example.invalid")
+        try report.attach(Data(repeating: 1, count: 1 << 20), name: "fixture.bin", type: "application/octet-stream")
         try library.save(report)
         report = try library.load(report.id)
         XCTAssertNil(report.frozen)
-        report.destination = "https://example.invalid"
-        let receiver = SyntheticReceiver()
+        let receiver = SyntheticReceiver(loseReceipt: true)
         do {
-            try await report.send(transport: receiver, checkpoint: library.save, progress: { _, _ in })
-            XCTFail("Expected interruption")
-        } catch URLError.networkConnectionLost {}
+            try await report.send(to: site, using: receiver.connection, checkpoint: library.save)
+            XCTFail("Expected timeout")
+        } catch URLError.timedOut {}
         let reopened = Library(folder: folder)
         try reopened.reload()
         let pending = try reopened.load(report.id)
-        XCTAssertEqual(pending.receipt?.id, report.id)
+        XCTAssertEqual(pending.frozen?.id, report.id)
+        XCTAssertNil(pending.receipt)
         XCTAssertFalse(pending.delivered)
-        try await pending.send(transport: receiver, checkpoint: reopened.save, progress: { _, _ in })
-        let posts = await receiver.posts
-        let offsets = await receiver.offsets
-        XCTAssertEqual(posts, 1)
-        XCTAssertEqual(offsets, [0, chunk, chunk])
+        var moved = site
+        moved.send = Site.Destination(url: URL(string: "https://other.invalid/feedback")!)
+        do {
+            try await pending.send(to: moved, using: receiver.connection) { _ in XCTFail() }
+            XCTFail("Sent a retry somewhere else")
+        } catch Issue.moved {}
+        try await pending.send(to: site, using: receiver.connection, checkpoint: reopened.save)
+        let bodies = await receiver.bodies
+        XCTAssertEqual(bodies.count, 2)
+        XCTAssertEqual(bodies.first, bodies.last)
         XCTAssertTrue(try reopened.load(report.id).delivered)
         try reopened.delete(report.id)
         XCTAssertThrowsError(try reopened.load(report.id))
@@ -222,7 +217,7 @@ final class DraftSnapshotTests: XCTestCase {
     func testRetryStaysLockedAndDismissible() throws {
         let original = DraftSnapshot(Report())
         var report = Report(message: "ready")
-        report.frozen = try report.declaration()
+        report.frozen = try report.sentCopy()
         XCTAssertFalse(original.risksLosingEdits(in: report))
     }
 }
@@ -235,35 +230,44 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(Report.newDraft(useHousehold: false).destination, "")
         let restored = try JSONDecoder().decode(Report.self, from: bytes)
         XCTAssertEqual(try restored.origin().absoluteString, draft.destination)
-        XCTAssertNil(try restored.sendWarning())
+        XCTAssertNil(try restored.sendWarning(for: site))
     }
 
     func testLocalWarningsNameTheDestinationWithoutEchoingEvidence() throws {
         var draft = Report(message: "note", destination: "https://example.invalid:8443")
         try draft.attach(Data("person@example.org".utf8), name: "file.txt", type: "text/plain")
-        let warning = try XCTUnwrap(draft.sendWarning())
+        let warning = try XCTUnwrap(draft.sendWarning(for: site))
         XCTAssertTrue(warning.contains(draft.destination))
         XCTAssertTrue(warning.contains("attached file"))
         XCTAssertTrue(warning.contains("private address"))
         XCTAssertFalse(warning.contains("person@example.org"))
+        var other = site
+        other.name = "Example Labs"
+        other.audience = .public
+        other.send = Site.Destination(url: URL(string: "https://feedback.example.net/labs")!)
+        let shown = try XCTUnwrap(draft.sendWarning(for: other))
+        XCTAssertTrue(shown.hasPrefix("Send to Example Labs at https://example.invalid:8443?"))
+        XCTAssertTrue(shown.contains("feedback.example.net"))
+        XCTAssertTrue(shown.contains("anyone can read"))
+        other.audience = nil
+        XCTAssertTrue(try XCTUnwrap(draft.sendWarning(for: other)).contains("doesn’t say who"))
         draft.destination = Household.origin.absoluteString
-        XCTAssertNil(try draft.sendWarning())
+        XCTAssertNil(try draft.sendWarning(for: site))
         draft.destination = "https://other.invalid"
         draft.files = []
         draft.message = "See screenshot, account person@example.org"
-        let combined = try XCTUnwrap(draft.sendWarning())
+        let combined = try XCTUnwrap(draft.sendWarning(for: site))
         XCTAssertTrue(combined.contains("screenshot"))
         XCTAssertTrue(combined.contains("private address"))
         draft.destination = "http://other.invalid"
-        XCTAssertThrowsError(try draft.sendWarning())
+        XCTAssertThrowsError(try draft.sendWarning(for: site))
     }
 
     @MainActor func testRetryCannotChangeOrigin() async throws {
         let draft = Report(message: "note", destination: "https://example.invalid")
         var pending = draft
         do {
-            try await draft.send(transport: SyntheticReceiver(loseReceipt: true), checkpoint: { pending = $0 },
-                                 progress: { _, _ in })
+            try await draft.send(to: site, using: SyntheticReceiver(loseReceipt: true).connection) { pending = $0 }
             XCTFail("Expected interrupted delivery")
         } catch URLError.timedOut {}
         XCTAssertEqual(try pending.origin(), try draft.origin())
@@ -308,7 +312,7 @@ final class DraftRecoveryTests: XCTestCase {
         try recovery.update(draft, dirty: false, in: library)
         XCTAssertFalse(recovery.active)
         XCTAssertTrue(library.entries.isEmpty)
-        draft.frozen = try draft.declaration()
+        draft.frozen = try draft.sentCopy()
         try recovery.update(draft, dirty: true, in: library)
         XCTAssertTrue(library.entries.isEmpty)
     }
@@ -346,10 +350,10 @@ final class MediaAttachmentTests: XCTestCase {
         XCTAssertNil(report.place(report.files[1], at: nil), "Other files stay in the list")
         let copy = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
         XCTAssertEqual(copy.document, report.document)
-        XCTAssertEqual(try copy.declaration().message,
-                       "First.\n\n![screenshot.png](artifacts/\(picture.id.uuidString.lowercased()))\n\nThen.")
+        XCTAssertEqual(try copy.written().message,
+                       "First.\n\n![screenshot.png](<attachments/screenshot.png>)\n\nThen.")
         XCTAssertEqual(copy.title, "First.\n\nThen.")
-        try report.remove(picture)
+        report.remove(picture)
         XCTAssertEqual(report.message, "First.\n\nThen.")
         XCTAssertEqual(report.files.map(\.info.name), ["notes.txt"])
     }
@@ -358,13 +362,12 @@ final class MediaAttachmentTests: XCTestCase {
         var report = Report()
         try report.attach(Data([1]), name: "clip.mp4", type: "video/mp4")
         let clip = report.files[0]
-        let note = MediaComment(artifactID: clip.id, comment: "Pause", startMS: 25, endMS: 500)
-        report.files = try report.files.replacingComments([note], limit: 16 << 20)
-        let copy = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
-        XCTAssertEqual(try copy.files.comments().first?.artifactID, clip.id)
-        XCTAssertEqual(try copy.files.comments().first?.endMS, 500)
-        XCTAssertTrue(try copy.files.removing(clip, limit: 16 << 20).isEmpty)
-        XCTAssertThrowsError(try copy.files.replacingComments([note], limit: 10))
-        XCTAssertFalse(try report.archive().isEmpty)
+        report.notes = [FileNote(file: clip.id, comment: "Pause", startMS: 25, endMS: 500)]
+        var copy = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
+        XCTAssertEqual(copy.notes, report.notes)
+        let comments = try XCTUnwrap(copy.written().files[FileComment.path])
+        XCTAssertTrue(String(decoding: comments, as: UTF8.self).contains("attachments/clip.mp4"))
+        copy.remove(clip)
+        XCTAssertTrue(copy.files.isEmpty && copy.notes.isEmpty)
     }
 }

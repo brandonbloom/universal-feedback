@@ -1,5 +1,4 @@
 import Foundation
-import UFB
 
 struct DraftEntry: Identifiable, Sendable {
     let id: UUID
@@ -16,13 +15,10 @@ struct DraftEntry: Identifiable, Sendable {
 }
 
 private extension Evidence {
-    init(restoring artifact: Artifact, bytes: Data, isRecording: Bool) throws {
-        guard artifact.size == bytes.count,
-              Artifact(name: artifact.name, mediaType: artifact.mediaType, data: bytes).sha256 == artifact.sha256
+    init(restoring info: FileInfo, bytes: Data, isRecording: Bool) throws {
+        guard info.size == bytes.count, info.sha256 == bytes.sha256
         else { throw Problem("Saved attachment is incomplete or damaged.") }
-        self.artifact = artifact
-        self.bytes = bytes
-        self.isRecording = isRecording && artifact.mediaType == "video/mp4"
+        self.init(info: info, bytes: bytes, isRecording: isRecording && info.mediaType == "video/mp4")
     }
 }
 
@@ -30,7 +26,7 @@ private extension Evidence {
 // draft even when an edit changes the submission ID.
 struct DraftStore: Sendable {
     private struct Part: Codable {
-        let artifact: Artifact
+        let artifact: FileInfo
         let isRecording: Bool
     }
 
@@ -39,13 +35,14 @@ struct DraftStore: Sendable {
         let producer: ReportingApp?
         let title: FeedbackTitle?
         let message: String
-        let app: String?
+        let app, version: String?
         let port: String
         let originalPort: String?
         let email: String?
         let retry: Bool
         let modified: Date
         let files: [Part]
+        let notes: [FileNote]?
 
         func entry(_ id: UUID) -> DraftEntry {
             let text = title?.value ?? MessageDocument.words(message).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -149,12 +146,14 @@ struct DraftStore: Sendable {
     @discardableResult
     func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, retry: Bool = false) throws -> DraftEntry {
         if retry {
-            guard LocalTransport.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
+            guard LocalReceiver.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
-        let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app,
+        let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app?.name,
+                            version: draft.app?.version,
                             port: port, originalPort: draft.originalPort, email: email, retry: retry, modified: Date(),
-                            files: draft.files.map { Part(artifact: $0.artifact, isRecording: $0.isRecording) })
+                            files: draft.files.map { Part(artifact: $0.info, isRecording: $0.isRecording) },
+                            notes: draft.notes)
         let data = try JSONEncoder().encode(record)
         guard data.count <= metadataLimit else { throw Problem("Draft text is too long to save.") }
         try prepare()
@@ -196,9 +195,12 @@ struct DraftStore: Sendable {
             remaining -= bytes.count
             return try Evidence(restoring: part.artifact, bytes: bytes, isRecording: part.isRecording)
         }
-        let draft = Draft(id: saved.submission, originalPort: saved.originalPort ?? saved.port, producer: saved.producer, title: saved.title, message: saved.message, app: saved.app, files: files)
+        let draft = Draft(id: saved.submission, originalPort: saved.originalPort ?? saved.port, producer: saved.producer,
+                          title: saved.title, message: saved.message,
+                          app: saved.app.map { SelectedApp(name: $0, version: saved.version) },
+                          files: files, notes: saved.notes ?? [])
         if saved.retry {
-            guard LocalTransport.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
+            guard LocalReceiver.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
         return (draft, saved.port, saved.email.flatMap(EmailMessage.address), saved.retry)

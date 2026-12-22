@@ -8,17 +8,16 @@ final class DismissalTests: XCTestCase {
         let model = Composer()
         model.port = "50123"
         model.titles = TitleSuggestions { _ in "Direct send" }
-        var submission: Manifest?
-        model.didSend = { submission = $0 }
+        var submission: Report?
+        model.didSend = { reviewed, _ in submission = reviewed.report }
         var closed = false
-        await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
+        await model.sendDraft(connection: .working) { closed = true }
         XCTAssertFalse(closed)
         XCTAssertNil(model.report)
         model.draft.message = "A direct send"
-        await model.sendDraft(transport: TestReceiver(fail: false)) { closed = true }
+        await model.sendDraft(connection: .working) { closed = true }
         XCTAssertTrue(closed)
-        XCTAssertEqual(submission?.subject, "Direct send")
-        XCTAssertEqual(submission?.subjectSource, "generated")
+        XCTAssertEqual(submission?.fields["subject"], "Direct send")
         XCTAssertEqual(model.draft.message, "")
     }
 
@@ -26,7 +25,7 @@ final class DismissalTests: XCTestCase {
     func testOnlyConfirmedAndApprovedDeliveryClosesAndResets() async throws {
         let model = Composer()
         model.port = "50123"
-        let url = try XCTUnwrap(LocalTransport.endpoint(port: model.port))
+        let url = try XCTUnwrap(LocalReceiver.endpoint(port: model.port))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -36,12 +35,12 @@ final class DismissalTests: XCTestCase {
             "UFBPort": model.port, "UFBApprovalDirectory": marker.path
         ]))
         model.draft.message = "Example"
-        model.draft.app = "Sample"
+        model.draft.app = SelectedApp(name: "Sample")
         model.review()
         let report = try XCTUnwrap(model.report)
         var closures = 0
         func submit(fail: Bool) async {
-            await model.sendReviewed(report, to: url, transport: TestReceiver(fail: fail)) {
+            await model.sendReviewed(report, to: url, connection: fail ? .offline : .working) {
                 closures += 1
             }
         }
@@ -50,8 +49,8 @@ final class DismissalTests: XCTestCase {
         XCTAssertNil(model.receipt)
         await submit(fail: false)
         XCTAssertEqual(closures, 0)
-        XCTAssertEqual(model.receipt?.id, report.manifest.id)
-        XCTAssertEqual(model.report?.manifest.id, report.manifest.id)
+        XCTAssertEqual(model.receipt?.ref, "#1")
+        XCTAssertEqual(model.report?.report.id, report.report.id)
         XCTAssertEqual(model.draft.message, "Example")
         try FileManager.default.removeItem(at: marker)
         await submit(fail: false)
@@ -61,24 +60,9 @@ final class DismissalTests: XCTestCase {
         XCTAssertNil(model.destination)
         XCTAssertNil(model.draft.app)
         XCTAssertEqual(model.draft.message, "")
-        XCTAssertNotEqual(model.draft.id, report.manifest.id)
+        XCTAssertNotEqual(model.draft.id, report.report.id)
         XCTAssertTrue(model.approvesMessage)
         await submit(fail: false)
         XCTAssertEqual(closures, 1)
-    }
-}
-
-private struct TestReceiver: Transport {
-    let fail: Bool
-
-    func perform(_ request: URLRequest) async throws -> Data {
-        if fail { throw URLError(.notConnectedToInternet) }
-        if request.httpMethod == "POST" {
-            let manifest = try JSONDecoder().decode(Manifest.self, from: XCTUnwrap(request.httpBody))
-            return try JSONSerialization.data(withJSONObject: ["id": manifest.id.uuidString, "received": "now"])
-        }
-        return try JSONSerialization.data(withJSONObject: [
-            "ufb": Wire.version, "maxBytes": 1024, "chunkBytes": 1024, "features": []
-        ])
     }
 }

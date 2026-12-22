@@ -28,7 +28,7 @@ final class PasteTests: XCTestCase {
         board.setData(png, forType: .png)
         XCTAssertTrue(text.readSelection(from: board))
         XCTAssertEqual(model.draft.files.map(\.bytes), [tiff, png])
-        XCTAssertEqual(model.draft.files.map(\.artifact.mediaType), ["image/tiff", "image/png"])
+        XCTAssertEqual(model.draft.files.map(\.info.mediaType), ["image/tiff", "image/png"])
         XCTAssertEqual(MessageDocument.words(model.draft.message), "A report")
         XCTAssertEqual(Set(model.draft.document.blocks.map(\.id)), Set(model.draft.files.map(\.id)))
         XCTAssertEqual(text.string, "A report")

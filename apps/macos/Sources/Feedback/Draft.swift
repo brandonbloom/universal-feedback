@@ -32,11 +32,17 @@ struct SelectedFile: Sendable {
     }
 }
 
-struct Evidence: Identifiable, Sendable {
-    let artifact: Artifact
+struct Evidence: DraftFile, Sendable {
+    let info: FileInfo
     let bytes: Data
     let isRecording: Bool
-    var id: UUID { artifact.id }
+    var id: UUID { info.id }
+
+    init(info: FileInfo, bytes: Data, isRecording: Bool = false) {
+        self.info = info
+        self.bytes = bytes
+        self.isRecording = isRecording
+    }
 
     init(image: Data, name: String) throws {
         guard let source = CGImageSourceCreateWithData(image as CFData, nil),
@@ -47,8 +53,8 @@ struct Evidence: Identifiable, Sendable {
         }
         isRecording = false
         bytes = image
-        artifact = Artifact(name: name + (type == .png ? ".png" : ".tiff"),
-                            mediaType: type == .png ? "image/png" : "image/tiff", data: image)
+        info = FileInfo(name: name + (type == .png ? ".png" : ".tiff"),
+                        mediaType: type == .png ? "image/png" : "image/tiff", data: image)
     }
 
     init(_ file: SelectedFile) throws { try self.init(file, isRecording: false) }
@@ -62,13 +68,14 @@ struct Evidence: Identifiable, Sendable {
             throw Problem("File changed while reading. Select it again.")
         }
         bytes = data
-        artifact = Artifact(name: file.name, mediaType: file.mime, data: data)
+        info = FileInfo(name: file.name, mediaType: file.mime, data: data)
     }
 }
 
 struct ReportingApp: Codable, Sendable, Equatable {
     let name: String
     let version: String
+    var via: String { "\(name) \(version)" }
 
     static let current: Self = {
         // The SwiftPM executable has no app bundle. Use the marketing version
@@ -80,11 +87,18 @@ struct ReportingApp: Codable, Sendable, Equatable {
     }()
 }
 
+/// The app that the feedback is about.
+struct SelectedApp: Sendable, Equatable {
+    let name: String
+    var version: String?
+    var text: String { [name, version].compactMap { $0 }.joined(separator: " ") }
+}
+
 struct Draft: MessageDraft, Sendable {
     // An unchanged submission keeps its original producer across upgrades,
     // including the absence of these fields in older drafts.
     private(set) var id = UUID() { didSet { producer = .current } }
-    // Local routing only. Never include a receiver in the portable manifest.
+    // Local routing only. Never include a receiver in the report.
     var originalPort: String?
     private(set) var producer: ReportingApp? = .current
     var title: FeedbackTitle? { didSet { id = UUID() } }
@@ -94,8 +108,9 @@ struct Draft: MessageDraft, Sendable {
             id = UUID()
         }
     }
-    var app: String? { didSet { id = UUID() } }
+    var app: SelectedApp? { didSet { id = UUID() } }
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
+    var notes: [FileNote] = [] { didSet { id = UUID() } }
 
     private func capacity(for count: Int) throws -> Int {
         guard files.count + count <= 16 else { throw Problem("Choose up to 16 files.") }
@@ -140,95 +155,51 @@ struct Draft: MessageDraft, Sendable {
     }
 
     mutating func remove(_ id: UUID) {
-        unplace(id)
+        forget(id)
         files.removeAll { $0.id == id }
     }
 
-    func review() throws -> Report {
-        guard message.unicodeScalars.count <= 16384, (app?.unicodeScalars.count ?? 0) <= 128 else {
-            throw Problem("Limit feedback to 16,384 characters and app context to 128.")
-        }
-        let manifest = try Manifest(id: id, message: message, subject: title?.value, subjectSource: title?.source,
-                                    app: app, reportingApp: producer?.name, reportingAppVersion: producer?.version,
-                                    artifacts: files.map(\.artifact))
-        guard try JSONEncoder().encode(manifest).count <= 128 << 10 else {
-            throw Problem("Shorten the message or filenames.")
-        }
-        return Report(manifest: manifest, files: files)
+    var fields: [String: String] {
+        var fields = [String: String]()
+        fields["subject"] = title?.value
+        fields["app"] = app?.name
+        fields["version"] = app?.version
+        fields["via"] = producer?.via
+        return fields
+    }
+
+    func review() throws -> ReviewedDraft {
+        guard message.unicodeScalars.count <= 16384 else { throw Problem("Limit feedback to 16,384 characters.") }
+        return ReviewedDraft(draft: self, report: try written(id: id, fields: fields))
     }
 }
 
-struct Report: Sendable {
-    let manifest: Manifest
-    let files: [Evidence]
+/// A draft that no longer changes, and the report that leaves this Mac.
+struct ReviewedDraft: Sendable {
+    let draft: Draft
+    let report: Report
 
-    func send(using client: Client, accepted: (Receipt) async -> Void) async throws {
-        let limits = try await client.capabilities()
-        guard limits.ufb == Wire.version else { throw Problem("Receiver uses another UFB version.") }
-        if !files.isEmpty {
-            guard limits.features.contains("offset-upload"),
-                  limits.maxBytes >= files.reduce(0, { $0 + $1.bytes.count }),
-                  limits.chunkBytes >= min(1 << 20, files.map({ $0.bytes.count }).max() ?? 0)
-            else { throw Problem("Receiver cannot accept these files. Save a bundle instead.") }
+    /// Send to a receiver on this Mac. Sending again after a failure is safe.
+    func send(to endpoint: URL, using connection: Connection,
+              stored: @Sendable (Delivery) async -> Void) async throws -> Delivery {
+        let site = try await Site.find(endpoint.absoluteString, using: connection)
+        guard let destination = site.send, LocalReceiver.owns(destination.url, at: endpoint) else {
+            throw Problem("This receiver sends feedback somewhere else. Choose another destination.")
         }
-        let receipt = try await client.submit(manifest)
-        await accepted(receipt)
-        guard !files.isEmpty else { return }
-        for file in files {
-            try await client.upload(file.bytes, artifact: file.artifact, to: receipt.id)
-        }
-        let state = try await client.read(receipt.id)
-        guard state.id == receipt.id, files.allSatisfy({ file in
-            state.transfers.contains { $0.id == file.id && $0.complete && $0.offset == file.bytes.count }
-        }) else { throw Problem("Receiver has not confirmed all attachments.") }
+        let delivery = try await connection.send(report, to: destination, stored: stored)
+        guard delivery.missing.isEmpty else { throw Problem("Receiver has not confirmed all attachments.") }
+        return delivery
     }
 }
 
-// Keep a typed loopback destination even when the server responds with a redirect.
-final class LocalTransport: NSObject, Transport, URLSessionTaskDelegate {
+/// A typed port always means this Mac.
+enum LocalReceiver {
     static func endpoint(port: String) -> URL? {
         guard let number = UInt16(port), number > 0, String(number) == port else { return nil }
         return URL(string: "http://127.0.0.1:\(number)")
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-
-    func perform(_ request: URLRequest) async throws -> Data {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        configuration.httpCookieStorage = nil
-        configuration.urlCredentialStorage = nil
-        let session = URLSession(configuration: configuration)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: request, delegate: self)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw FeedbackError.response(status) }
-        return data
-    }
-}
-
-extension Evidence: CommentFile {
-    var info: Artifact { artifact }
-
-    init(info: Artifact, bytes: Data) {
-        self.artifact = info
-        self.bytes = bytes
-        self.isRecording = false
-    }
-}
-
-extension Draft {
-    mutating func setComments(_ notes: [MediaComment]) throws {
-        files = try files.replacingComments(notes, limit: 128 << 20)
-    }
-
-    mutating func removeWithComments(_ file: Evidence) throws {
-        let kept = try files.removing(file, limit: 128 << 20)
-        unplace(file.id)
-        files = kept
+    static func owns(_ url: URL, at endpoint: URL) -> Bool {
+        url.scheme == endpoint.scheme && url.host == endpoint.host && url.port == endpoint.port
     }
 }

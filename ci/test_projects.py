@@ -17,7 +17,8 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("extension/build.py"), {"extension"})
         self.assertEqual(affected("extension/popup.js"), {"extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("README.md"), set())
-        self.assertEqual(affected("apps/macos/Sources/Feedback/FeedbackBrand.swift"), {"ios", "macos"})
+        for name in ("DraftFile", "EmailMessage", "FeedbackBrand"):
+            self.assertEqual(affected(f"apps/macos/Sources/Feedback/{name}.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/FeedbackTitle.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/MediaCommentEditor.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/MessageViews.swift"), {"ios", "macos"})

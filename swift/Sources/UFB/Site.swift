@@ -47,6 +47,9 @@ public struct Site: Sendable, Equatable {
         return try Site(description: await connection.request("GET", base), from: base)
     }
 
+    /// Describe a site yourself, such as one built into your app.
+    public init(send: Destination? = nil) { self.send = send }
+
     init(description: Data, from base: URL) throws {
         guard description.count <= 32 << 10,
               let site = try? JSONSerialization.jsonObject(with: description) as? [String: Any] else {

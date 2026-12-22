@@ -72,8 +72,8 @@ final class LocalRoutingTests: XCTestCase {
         model.draft.message = "See screenshot"
         try model.draft.add([file])
         model.port = "50124"
-        let transport = PortProbe()
-        await model.sendDraft(transport: transport) { XCTFail() }
+        let probe = PortProbe()
+        await model.sendDraft(connection: probe.connection) { XCTFail() }
         let check = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(check.missing, .screenshot)
         XCTAssertTrue(check.message.contains("http://127.0.0.1:50124"))
@@ -81,21 +81,21 @@ final class LocalRoutingTests: XCTestCase {
         XCTAssertTrue(check.message.contains("private address"))
         XCTAssertFalse(check.message.contains("tester@example.invalid"))
         model.port = "50125"
-        await model.sendDraft(transport: transport, confirmed: check) { XCTFail() }
+        await model.sendDraft(connection: probe.connection, confirmed: check) { XCTFail() }
         let next = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(next.endpoint.port, 50125)
-        let requests = await transport.ports
+        let requests = await probe.ports
         XCTAssertTrue(requests.isEmpty)
-        await model.sendDraft(transport: transport, confirmed: next) { XCTFail() }
+        await model.sendDraft(connection: probe.connection, confirmed: next) { XCTFail() }
         XCTAssertNotNil(model.destination)
 
         let restarted = await start("50126")
         XCTAssertEqual(restarted.destination?.port, 50125)
         restarted.usePreset()
         XCTAssertEqual(restarted.port, "50125")
-        await restarted.sendDraft(transport: transport) { XCTFail() }
+        await restarted.sendDraft(connection: probe.connection) { XCTFail() }
         XCTAssertNil(restarted.sendChecks)
-        let ports = await transport.ports
+        let ports = await probe.ports
         XCTAssertEqual(ports, [50125, 50125])
     }
 
@@ -105,12 +105,12 @@ final class LocalRoutingTests: XCTestCase {
         model.draft.message = "tester@example.invalid"
         model.draft.title = FeedbackTitle(text: "Sample")
         model.port = "50124"
-        let transport = PortProbe()
-        await model.sendDraft(transport: transport) { XCTFail() }
+        let probe = PortProbe()
+        await model.sendDraft(connection: probe.connection) { XCTFail() }
         let check = try XCTUnwrap(model.sendChecks)
         model.usePreset()
-        await model.sendDraft(transport: transport, confirmed: check) { XCTFail() }
-        let ports = await transport.ports
+        await model.sendDraft(connection: probe.connection, confirmed: check) { XCTFail() }
+        let ports = await probe.ports
         XCTAssertTrue(ports.isEmpty)
         XCTAssertNil(model.report)
     }
@@ -124,20 +124,42 @@ final class LocalRoutingTests: XCTestCase {
         model.usePreset()
         await model.flushDraft()
         let restarted = await start("50123")
-        let transport = PortProbe()
-        await restarted.sendDraft(transport: transport) { XCTFail() }
+        let probe = PortProbe()
+        await restarted.sendDraft(connection: probe.connection) { XCTFail() }
         let warning = try XCTUnwrap(restarted.sendChecks)
         XCTAssertTrue(warning.message.contains("Codex on this Mac"))
         XCTAssertTrue(warning.message.contains("private address"))
-        let ports = await transport.ports
+        let ports = await probe.ports
         XCTAssertTrue(ports.isEmpty)
     }
 }
 
-private actor PortProbe: Transport {
+private actor PortProbe {
     var ports: [Int] = []
-    func perform(_ request: URLRequest) async throws -> Data {
-        ports.append(try XCTUnwrap(request.url?.port))
-        throw URLError(.notConnectedToInternet)
+
+    nonisolated var connection: Connection {
+        Connection { request in
+            await self.record(try XCTUnwrap(request.url?.port))
+            throw URLError(.notConnectedToInternet)
+        }
+    }
+
+    private func record(_ port: Int) { ports.append(port) }
+}
+
+extension LocalRoutingTests {
+    @MainActor
+    func testReceiverCannotSendFeedbackElsewhere() async throws {
+        let model = Composer()
+        model.port = "50123"
+        model.draft.message = "Sample"
+        model.draft.title = FeedbackTitle(text: "Sample")
+        let elsewhere = Connection { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            return try answer(request, ["send": ["url": "http://127.0.0.1:50124/feedback"]])
+        }
+        await model.sendDraft(connection: elsewhere) { XCTFail() }
+        XCTAssertFalse(model.sent)
+        XCTAssertTrue(model.status.contains("somewhere else"))
     }
 }

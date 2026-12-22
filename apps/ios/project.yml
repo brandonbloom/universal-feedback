@@ -27,6 +27,7 @@ targets:
       - ../macos/Sources/Feedback/FeedbackTitle.swift
       - ../macos/Sources/Feedback/MissingAttachment.swift
       - ../macos/Sources/Feedback/MediaCommentEditor.swift
+      - ../macos/Sources/Feedback/DraftFile.swift
       - ../macos/Sources/Feedback/MessageDocument.swift
       - ../macos/Sources/Feedback/MessageViews.swift
       - ../macos/Sources/Feedback/EmailMessage.swift

@@ -51,14 +51,14 @@ final class CaptureTests: XCTestCase {
         XCTAssertNotNil(model.capture.notice)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
-        XCTAssertTrue(try model.draft.review().manifest.artifacts.isEmpty)
+        XCTAssertTrue(try model.draft.review().draft.files.isEmpty)
         model.capture.dismissSuggestion()
         XCTAssertNil(model.capture.suggestion)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
         XCTAssertTrue(model.draft.files.isEmpty)
         model.capture.excludeSuggestion(from: model)
-        XCTAssertTrue(try model.draft.review().files.isEmpty)
+        XCTAssertTrue(try model.draft.review().draft.files.isEmpty)
         model.capture.addSuggestion(to: model)
         model.capture.addSuggestion(to: model)
         XCTAssertEqual(model.draft.files.count, 1)
@@ -158,16 +158,16 @@ final class CaptureTests: XCTestCase {
         model.configureReceiver(port: "57704", approval: nil)
         model.draft.message = "Search results repeat."
         model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
-        model.suggestion = "Optional app"
+        model.suggestion = SelectedApp(name: "Optional app")
         let file = try screenshot()
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
         try await waitFor { model.capture.suggestion != nil }
-        await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
+        await model.sendDraft(connection: .offline) { XCTFail() }
         XCTAssertNil(model.sendChecks)
-        let manifest = try XCTUnwrap(model.report?.manifest)
-        XCTAssertTrue(manifest.artifacts.isEmpty)
-        XCTAssertNil(manifest.app)
-        XCTAssertEqual(manifest.subjectSource, "generated")
+        let draft = try XCTUnwrap(model.report?.draft)
+        XCTAssertTrue(draft.files.isEmpty)
+        XCTAssertNil(draft.app)
+        XCTAssertEqual(draft.title?.generated, true)
         XCTAssertNil(model.capture.suggestion)
     }
 
@@ -181,16 +181,16 @@ final class CaptureTests: XCTestCase {
             let file = try screenshot()
             model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
             try await waitFor { model.capture.suggestion != nil }
-            await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+            await model.sendDraft(connection: .unused) { XCTFail() }
             let checks = try XCTUnwrap(model.sendChecks)
             XCTAssertTrue(checks.offersScreenshot)
             XCTAssertTrue(model.draft.files.isEmpty)
             XCTAssertNil(model.report)
             model.sendChecks = nil
             if include { model.capture.addSuggestion(to: model) }
-            await model.sendDraft(transport: OfflineCaptureTransport(), confirmed: include ? nil : checks) { XCTFail() }
+            await model.sendDraft(connection: .offline, confirmed: include ? nil : checks) { XCTFail() }
             XCTAssertNil(model.sendChecks)
-            XCTAssertEqual(model.report?.manifest.artifacts.map(\.id), include ? [file.id] : [])
+            XCTAssertEqual(model.report?.draft.files.map(\.id), include ? [file.id] : [])
         }
     }
 
@@ -203,13 +203,13 @@ final class CaptureTests: XCTestCase {
         let second = try screenshot()
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in first }
         try await waitFor { model.capture.automatic != nil }
-        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail() }
+        await model.sendDraft(connection: .unused) { XCTFail() }
         let old = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(old.missing, .screenshot)
         XCTAssertTrue(model.draft.files.isEmpty)
         model.capture.suggest(target: .current(1), permitted: { true }) { _ in second }
         try await waitFor { model.capture.automatic != nil }
-        await model.sendDraft(transport: NoCaptureTransport(), confirmed: old) { XCTFail() }
+        await model.sendDraft(connection: .unused, confirmed: old) { XCTFail() }
         XCTAssertNil(model.report)
         XCTAssertEqual(model.sendChecks?.screenshotID, second.id)
         model.capture.reset()
@@ -223,18 +223,18 @@ final class CaptureTests: XCTestCase {
             model.configureReceiver(port: "57704", approval: nil)
             model.draft.message = include ? "See screenshot." : "Search results repeat."
             model.draft.title = FeedbackTitle(text: "Repeated results", generated: true)
-            model.suggestion = "Optional app"
+            model.suggestion = SelectedApp(name: "Optional app")
             let file = try screenshot()
             model.capture.suggest(target: .current(1), permitted: { true }) { _ in file }
             try await waitFor { model.capture.suggestion != nil }
             if include { model.capture.addSuggestion(to: model) }
             else { model.capture.excludeSuggestion(from: model) }
-            await model.sendDraft(transport: OfflineCaptureTransport()) { XCTFail() }
+            await model.sendDraft(connection: .offline) { XCTFail() }
             XCTAssertNil(model.sendChecks)
-            let manifest = try XCTUnwrap(model.report?.manifest)
-            XCTAssertEqual(manifest.artifacts.map(\.id), include ? [file.id] : [])
-            XCTAssertNil(manifest.app)
-            XCTAssertEqual(manifest.subjectSource, "generated")
+            let draft = try XCTUnwrap(model.report?.draft)
+            XCTAssertEqual(draft.files.map(\.id), include ? [file.id] : [])
+            XCTAssertNil(draft.app)
+            XCTAssertEqual(draft.title?.generated, true)
         }
     }
 
@@ -251,7 +251,7 @@ final class CaptureTests: XCTestCase {
             return [file]
         }
         try await waitFor { started }
-        await model.sendDraft(transport: NoCaptureTransport()) { XCTFail("Capture in progress") }
+        await model.sendDraft(connection: .unused) { XCTFail("Capture in progress") }
         XCTAssertNil(model.report)
         model.reset()
         try await waitFor { !model.capture.active }
@@ -285,19 +285,5 @@ final class CaptureTests: XCTestCase {
         try Data([9]).write(to: url.appendingPathComponent("sample.mp4"))
         directory = nil
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
-    }
-}
-
-private struct NoCaptureTransport: Transport {
-    func perform(_ request: URLRequest) async throws -> Data {
-        XCTFail("Unexpected receiver traffic")
-        throw URLError(.cancelled)
-    }
-}
-
-
-private struct OfflineCaptureTransport: Transport {
-    func perform(_ request: URLRequest) async throws -> Data {
-        throw URLError(.notConnectedToInternet)
     }
 }

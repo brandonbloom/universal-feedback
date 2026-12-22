@@ -60,6 +60,8 @@ def affected(path):
     if path.startswith("apps/safari/"):
         return APPLE
     if path in {
+        "apps/macos/Sources/Feedback/DraftFile.swift",
+        "apps/macos/Sources/Feedback/EmailMessage.swift",
         "apps/macos/Sources/Feedback/FeedbackBrand.swift",
         "apps/macos/Sources/Feedback/FeedbackTitle.swift",
         "apps/macos/Sources/Feedback/MediaCommentEditor.swift",

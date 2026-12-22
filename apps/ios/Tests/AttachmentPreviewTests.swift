@@ -20,7 +20,7 @@ final class AttachmentPreviewTests: XCTestCase {
         }
         XCTAssertTrue(report.files.isEmpty)
         XCTAssertEqual(report.message, "Original text")
-        report.frozen = try report.declaration()
+        report.frozen = try report.sentCopy()
         do { _ = try await report.pastedImages([image]); XCTFail("Locked report") }
         catch Issue.file {}
     }
@@ -40,7 +40,7 @@ final class AttachmentPreviewTests: XCTestCase {
         let image = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 16)).pngData { _ in }
         var report = Report()
         try report.attach(image, name: "sample.png", type: "image/png")
-        report.frozen = try report.declaration()
+        report.frozen = try report.sentCopy()
         report.delivered = true
         try library.save(report)
         let saved = try library.load(report.id)

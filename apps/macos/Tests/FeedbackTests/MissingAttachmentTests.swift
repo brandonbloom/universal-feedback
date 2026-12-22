@@ -25,10 +25,10 @@ final class MissingAttachmentTests: XCTestCase {
         model.port = "50123"
         model.draft.message = "See screenshot."
         model.draft.title = FeedbackTitle(text: "Original")
-        model.draft.app = "Sample"
+        model.draft.app = SelectedApp(name: "Sample")
         let id = model.draft.id
-        let transport = Offline()
-        await model.sendDraft(transport: transport) { XCTFail() }
+        let offline = Offline()
+        await model.sendDraft(connection: offline.connection) { XCTFail() }
         XCTAssertEqual(model.sendChecks?.missing, .screenshot)
         XCTAssertNil(model.report)
         XCTAssertNil(model.destination)
@@ -36,25 +36,30 @@ final class MissingAttachmentTests: XCTestCase {
         XCTAssertEqual(model.draft.id, id)
         XCTAssertEqual(model.draft.title?.text, "Original")
         XCTAssertEqual(model.draft.message, "See screenshot.")
-        XCTAssertEqual(model.draft.app, "Sample")
-        await model.sendDraft(transport: transport) { XCTFail() }
+        XCTAssertEqual(model.draft.app?.name, "Sample")
+        await model.sendDraft(connection: offline.connection) { XCTFail() }
         XCTAssertEqual(model.sendChecks?.missing, .screenshot)
-        await model.sendDraft(transport: transport, confirmed: model.sendChecks) { XCTFail() }
+        await model.sendDraft(connection: offline.connection, confirmed: model.sendChecks) { XCTFail() }
         XCTAssertNil(model.sendChecks)
         XCTAssertNotNil(model.destination)
-        let sent = try XCTUnwrap(model.report?.manifest.id)
-        await model.sendDraft(transport: transport) { XCTFail() }
+        let sent = try XCTUnwrap(model.report?.report.id)
+        await model.sendDraft(connection: offline.connection) { XCTFail() }
         XCTAssertNil(model.sendChecks)
-        XCTAssertEqual(model.report?.manifest.id, sent)
-        let attempts = await transport.attempts
+        XCTAssertEqual(model.report?.report.id, sent)
+        let attempts = await offline.attempts
         XCTAssertEqual(attempts, 2)
     }
 }
 
-private actor Offline: Transport {
+private actor Offline {
     var attempts = 0
-    func perform(_ request: URLRequest) async throws -> Data {
-        attempts += 1
-        throw URLError(.notConnectedToInternet)
+
+    nonisolated var connection: Connection {
+        Connection { _ in
+            await self.count()
+            throw URLError(.notConnectedToInternet)
+        }
     }
+
+    private func count() { attempts += 1 }
 }

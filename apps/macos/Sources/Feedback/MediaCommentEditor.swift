@@ -1,63 +1,27 @@
 import SwiftUI
-import UFB
 import ImageIO
 
-protocol CommentFile: Identifiable where ID == UUID {
-    var info: Artifact { get }
-    var bytes: Data { get }
-    init(info: Artifact, bytes: Data)
-}
-
-extension Array where Element: CommentFile {
-    // Only rewrite a single, fully understood sidecar. Leave imported profiles intact.
-    func comments() throws -> [MediaComment] {
-        let documents = filter { $0.info.profile == "annotations" }
-        guard documents.count <= 1 else { throw FeedbackError.invalid }
-        guard let file = documents.first else { return [] }
-        return try MediaComment.read(file.bytes)
-    }
-
-    func replacingComments(_ comments: [MediaComment], limit: Int) throws -> Self {
-        _ = try self.comments()
-        var result = filter { $0.info.profile != "annotations" }
-        guard !comments.isEmpty else { return result }
-        let output = try MediaComment.attachment(comments, for: result.map(\.info))
-        guard result.count < 16, result.reduce(output.data.count, { $0 + $1.bytes.count }) <= limit else {
-            throw CommentError.capacity
-        }
-        result.append(Element(info: output.artifact, bytes: output.data))
-        return result
-    }
-
-    func removing(_ file: Element, limit: Int) throws -> Self {
-        let kept = filter { $0.id != file.id }
-        guard file.info.profile != "annotations" else { return kept }
-        let before = try comments()
-        let after = before.filter { $0.artifactID != file.id }
-        guard before.count != after.count else { return kept }
-        return try kept.replacingComments(after, limit: limit)
-    }
-}
-
-private enum CommentError: LocalizedError {
-    case capacity
-    var errorDescription: String? { "Remove a file to make room for annotations." }
-}
-
-struct MediaCommentEditor<File: CommentFile>: View {
+struct MediaCommentEditor<File: DraftFile>: View {
     @Environment(\.dismiss) private var dismiss
     let target: File
-    let files: [File]
-    let apply: ([MediaComment]) throws -> Void
-    @State private var notes = [MediaComment]()
+    let original: [FileNote]
+    let apply: ([FileNote]) throws -> Void
+    @State private var notes: [FileNote]
     @State private var editing: UUID?
     @State private var text = ""
     @State private var point: CGPoint?
     @State private var start = ""
     @State private var end = ""
     @State private var error: String?
-    @State private var readable = false
     @State private var preview: CGImage?
+
+    /// - Parameter notes: Every comment in the draft, including those on other files.
+    init(target: File, notes: [FileNote], apply: @escaping ([FileNote]) throws -> Void) {
+        self.target = target
+        original = notes
+        self.apply = apply
+        _notes = State(initialValue: notes)
+    }
 
     private var image: Bool { target.info.mediaType.hasPrefix("image/") }
     private var pending: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -73,11 +37,11 @@ struct MediaCommentEditor<File: CommentFile>: View {
                 Button("Done") {
                     if pending && !append() { return }
                     do {
-                        if try files.comments().map(\.id) != notes.map(\.id) { try apply(notes) }
+                        if notes != original { try apply(notes) }
                         dismiss()
                     }
                     catch { self.error = error.localizedDescription }
-                }.disabled(!readable || unfinished || editing != nil && !pending)
+                }.disabled(unfinished || editing != nil && !pending)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -111,8 +75,8 @@ struct MediaCommentEditor<File: CommentFile>: View {
                     }
                     TextField("Comment", text: $text, axis: .vertical).lineLimit(2...6)
                     Button(editing == nil ? "Add comment" : "Update comment", systemImage: editing == nil ? "plus" : "checkmark") { _ = append() }
-                        .disabled(!pending || !readable)
-                    ForEach(notes.filter { $0.artifactID == target.id }, id: \.id) { note in
+                        .disabled(!pending)
+                    ForEach(notes.filter { $0.file == target.id }) { note in
                         Divider()
                         HStack {
                             VStack(alignment: .leading) {
@@ -147,8 +111,6 @@ struct MediaCommentEditor<File: CommentFile>: View {
         #endif
         .interactiveDismissDisabled()
         .onAppear {
-            do { notes = try files.comments(); readable = true }
-            catch { self.error = "This annotation format can’t be edited here." }
             if image, let source = CGImageSourceCreateWithData(target.bytes as CFData, nil) {
                 preview = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -175,8 +137,8 @@ struct MediaCommentEditor<File: CommentFile>: View {
             error = "Use up to 256 comments of 4,096 characters each."
             return false
         }
-        let note = MediaComment(artifactID: target.id, comment: text, x: point.map { Double($0.x) },
-                                y: point.map { Double($0.y) }, startMS: first, endMS: last)
+        let note = FileNote(file: target.id, comment: text, x: point.map { Double($0.x) },
+                            y: point.map { Double($0.y) }, startMS: first, endMS: last)
         if let editing, let index = notes.firstIndex(where: { $0.id == editing }) {
             notes[index] = note
         } else { notes.append(note) }

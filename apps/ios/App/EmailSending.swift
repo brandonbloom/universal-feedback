@@ -7,20 +7,20 @@ extension Report {
 
     func emailMessage(mention: Bool) throws -> EmailMessage? {
         guard let email else { return nil }
-        return EmailMessage(to: email, manifest: try declaration(), files: files, mention: mention)
+        return EmailMessage(to: email, draft: self, fields: try written().fields, mention: mention)
     }
 
     func emailWarning(_ message: EmailMessage) throws -> String? {
         var warnings = [String]()
         if let missing = sendChecks { warnings.append(missing.message) }
-        warnings += try message.warnings(for: declaration(), parts: Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0.bytes) }))
+        warnings += try message.warnings(for: written())
         return warnings.isEmpty ? nil : (["Email \(message.to)?"] + warnings).joined(separator: "\n\n")
     }
 
     /// Mail or the person said it was sent. An email has no receipt.
     mutating func markEmailed() throws {
         guard email != nil, frozen == nil else { throw Issue.endpoint }
-        frozen = try declaration()
+        frozen = try sentCopy()
         delivered = true
     }
 }

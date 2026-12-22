@@ -189,6 +189,7 @@ struct Editor: View {
     @Environment(\.dismiss) private var dismiss
     private struct PendingSend {
         let draft: Report
+        let site: Site?
         let warning: String
     }
     @State private var pendingSend: PendingSend?
@@ -306,14 +307,14 @@ struct Editor: View {
                     }.padding(.vertical, -6)
                     Divider()
                 }
-                let comments = report.files.commentCounts
+                let comments = report.commentCounts
                 MessageBlocks(draft: $report, comments: comments, open: { opener($0) }) { after, text in
                     MessageEditor(text: text, after: after, cursor: cursor,
                                   minimumHeight: report.document.blocks.isEmpty ? 130 : 0,
                                   paste: pasteImages) { moveToGallery(after) }
                 } actions: { actions($0) }
                 AttachmentShelves(files: report.files, placed: report.document, comments: comments,
-                                  open: { opener($0) }, remove: { file in perform { try report.remove(file) } },
+                                  open: { opener($0) }, remove: { file in report.remove(file) },
                                   actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
                 if !report.files.isEmpty {
                     Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
@@ -384,7 +385,7 @@ struct Editor: View {
         if let open = opener(file) { Button("Preview", systemImage: "eye", action: open) }
         saveFile(file)
         FileActions(draft: $report, file: file, cursor: cursor, annotate: { annotating = file },
-                    remove: { perform { try report.remove(file) } })
+                    remove: { report.remove(file) })
     }
 
     private func moveToGallery(_ id: UUID?) {
@@ -466,7 +467,7 @@ struct Editor: View {
             }
             .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
-                Button("Continue") { Task { await send(confirmed: pending.draft) } }
+                Button("Continue") { Task { await send(confirmed: pending) } }
             } message: { pending in
                 Text(verbatim: pending.warning)
             }
@@ -519,9 +520,9 @@ struct Editor: View {
                 }
             }
             .sheet(item: $annotating) { file in
-                MediaCommentEditor(target: file, files: report.files) { notes in
+                MediaCommentEditor(target: file, notes: report.notes) { notes in
                     guard !locked, !busy, report.files.contains(where: { $0.id == file.id }) else { throw Issue.file }
-                    report.files = try report.files.replacingComments(notes, limit: 16 << 20)
+                    report.notes = notes
                 }
             }
             .sheet(isPresented: $signingIn) {
@@ -563,13 +564,13 @@ struct Editor: View {
                 if let title = report.frozen?.subject { Text(verbatim: title).font(.headline) }
                 if message.isEmpty { Text("Files only") }
                 else {
-                    MessageReading(message: message, files: report.files, open: { opener($0) }) { saveFile($0) }
+                    MessageReading(message: message, files: report.files, comments: report.commentCounts, open: { opener($0) }) { saveFile($0) }
                         .textSelection(.enabled)
                 }
                 if !report.files.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         AttachmentShelves(files: report.files, placed: MessageDocument(message),
-                                          comments: report.files.commentCounts, open: { opener($0) }, remove: nil,
+                                          comments: report.commentCounts, open: { opener($0) }, remove: nil,
                                           actions: { saveFile($0) }, detail: { AttachmentPreview(file: $0) })
                     }
                     DisclosureGroup("Checksums") {
@@ -592,9 +593,10 @@ struct Editor: View {
             }
             if let receipt = report.receipt {
                 Section("Receipt") {
-                    ReportReference(id: receipt.id)
-                    Text(receipt.received)
-                    Text(report.delivered ? "Sent" : "Accepted · files pending")
+                    if let id = report.frozen?.id { ReportReference(id: id) }
+                    if let ref = receipt.ref { LabeledContent("At the receiver", value: ref) }
+                    if let received = receipt.received { Text(received) }
+                    Text(report.delivered ? "Sent" : "Awaiting receipt")
                 }
             }
             if busy { ProgressView { Text(status) } }
@@ -602,15 +604,8 @@ struct Editor: View {
             if !busy {
                 Button("Copy to new draft", systemImage: "doc.on.doc") {
                     perform {
-                        // Keep file IDs stable when annotations or the message refer to them.
-                        let linked = !report.document.blocks.isEmpty ||
-                            report.files.contains { $0.info.profile == "annotations" }
-                        let copies = linked ? report.files : report.files.map {
-                            let info = Artifact(name: $0.info.name, mediaType: $0.info.mediaType,
-                                                data: $0.bytes, profile: $0.info.profile)
-                            return Attachment(info: info, bytes: $0.bytes)
-                        }
-                        let draft = Report(subject: report.subject, message: report.message, files: copies)
+                        let draft = Report(subject: report.subject, message: report.message, files: report.files,
+                                           comments: report.comments)
                         try save(draft)
                         titles.clear()
                         report = draft
@@ -665,7 +660,7 @@ struct Editor: View {
                     report.destination = Household.origin.absoluteString
                     useHousehold = true
                 }
-                TextField("Email address or https://receiver.example", text: $report.destination)
+                TextField("Email address or website", text: $report.destination)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
             }
@@ -678,13 +673,13 @@ struct Editor: View {
                 Text("Your mail app sends an ordinary email with your words and files. The person who gets it doesn’t need UFB. \(EmailMessage.addressNote)")
             } else if !locked {
                 if let origin = try? report.origin() {
-                    Text(verbatim: "Only this draft goes to \(origin.absoluteString). Check who can read it.")
+                    Text(verbatim: "Only this draft goes to \(origin.absoluteString). The app asks the site where its feedback goes when you tap Send.")
                 } else {
-                    Text("Enter anyone’s email address or your own HTTPS destination. You can also choose Fulbloom for this and future drafts.")
+                    Text("Enter anyone’s email address or a website that takes feedback with UFB. You can also choose Fulbloom for this and future drafts.")
                 }
             }
             if !locked, report.email == nil {
-                Text("Sending includes the subject, message, files, reporting app and version when shown, report ID and protocol version. This copy locks for retries.")
+                Text("Sending includes the subject, message, files, reporting app and version when shown, report ID and format version. This copy locks for retries.")
             }
         }
     }
@@ -759,64 +754,64 @@ struct Editor: View {
         defer { busy = false }
         await suggestTitle()
         perform {
-            let title = try report.declaration().subject
+            let title = try report.written().fields["subject"]
             document = ExportDocument(bundle: try report.archive(), title: title)
             exporting = true
         }
     }
 
-    private func send(confirmed: Report? = nil) async {
+    private func send(confirmed: PendingSend? = nil) async {
         guard !busy, !report.delivered else { return }
         busy = true
         status = "Preparing feedback"
         defer { busy = false }
         do {
-            if confirmed == nil {
-                await suggestTitle()
-                if let message = try report.emailMessage(mention: mentionsUFB) {
-                    if let warning = try report.emailWarning(message) {
-                        pendingSend = PendingSend(draft: report, warning: warning)
-                    } else { emailing = message }
-                    return
-                }
-                if let warning = try report.sendWarning() {
-                    pendingSend = PendingSend(draft: report, warning: warning)
-                    return
-                }
-            }
-            let draft = confirmed ?? report
+            if confirmed == nil { await suggestTitle() }
+            let draft = confirmed?.draft ?? report
             if let message = try draft.emailMessage(mention: mentionsUFB) {
-                emailing = message
+                if confirmed == nil, let warning = try draft.emailWarning(message) {
+                    pendingSend = PendingSend(draft: draft, site: nil, warning: warning)
+                } else { emailing = message }
                 return
             }
-            let isHousehold = Household.matches(try draft.origin())
-            status = "Contacting receiver"
-            let transport: any Transport
-            let account = isHousehold ? session.account : nil
-            if isHousehold {
-                guard let account else { throw FeedbackError.response(401) }
-                transport = account.transport
-            } else {
-                transport = DirectTransport()
+            let origin = try draft.origin()
+            let account = Household.matches(origin) ? session.account : nil
+            if account == nil, Household.matches(origin) { throw Issue.signedOut }
+            status = "Contacting \(origin.host ?? "the site")"
+            let progress: @Sendable (Int, Int) -> Void = { sent, total in
+                guard total > 0 else { return }
+                Task { @MainActor in status = "Sending · \(sent * 100 / total)%" }
             }
-            try await draft.send(transport: transport, reporter: account?.reporter) { update in
+            let connection = account?.access.connection(progress: progress) ?? .direct(progress: progress)
+            let site: Site
+            if let found = confirmed?.site { site = found }
+            else { site = try await Site.find(origin.absoluteString, using: connection) }
+            if site.send == nil, let email = site.email {
+                error = "This site takes feedback by email. Change the destination to \(email)."
+                return
+            }
+            if confirmed == nil, let warning = try draft.sendWarning(for: site) {
+                pendingSend = PendingSend(draft: draft, site: site, warning: warning)
+                return
+            }
+            try await draft.send(to: site, using: connection, reporter: account?.reporter) { update in
                 try save(update)
                 report = update
-            } progress: { name, bytes in
-                Task { @MainActor in status = "\(name) · \(bytes) bytes acknowledged" }
             }
             if !Task.isCancelled { confirmation.show(afterSaving: report) }
         } catch Issue.account {
             session.signOut()
             error = Issue.account.localizedDescription
-        } catch FeedbackError.response(let code) {
-            if household && Household.isLoginFailure(code) {
+        } catch {
+            if household, Household.isLoginFailure(error) {
                 session.signOut()
-                error = "Sign in to Fulbloom again to retry. Your report is saved."
-                return
-            }
-            error = "Receiver returned HTTP \(code). Your local copy is saved."
-        } catch { self.error = error.localizedDescription }
+                self.error = Issue.signedOut.localizedDescription
+            } else if let refusal = error as? RefusedReport {
+                self.error = refusal.status == 404 && report.frozen == nil
+                    ? "This site doesn’t say where to send feedback. Try an email address, or save a bundle."
+                    : "Receiver returned HTTP \(refusal.status). Your local copy is saved."
+            } else { self.error = error.localizedDescription }
+        }
     }
 }
 

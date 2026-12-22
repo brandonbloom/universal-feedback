@@ -1,6 +1,5 @@
 import ImageIO
 import SwiftUI
-import UFB
 
 // Attachment bytes never change for a given ID. Decode each picture once, not on every keystroke.
 @MainActor private enum Thumbnails {
@@ -10,7 +9,7 @@ import UFB
         return cache
     }()
 
-    static func image<File: CommentFile>(_ file: File) -> CGImage? {
+    static func image<File: DraftFile>(_ file: File) -> CGImage? {
         guard file.info.mediaType.hasPrefix("image/") else { return nil }
         if let image = cache.object(forKey: file.id as NSUUID) { return image }
         guard let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
@@ -24,7 +23,7 @@ import UFB
     }
 }
 
-private struct MediaIcon<File: CommentFile>: View {
+private struct MediaIcon<File: DraftFile>: View {
     let file: File
 
     var body: some View {
@@ -85,7 +84,7 @@ private struct ActionsMenu<Actions: View>: View {
 }
 
 /// A picture between paragraphs. It keeps its natural size until it fills the width.
-struct PlacedMedia<File: CommentFile, Actions: View>: View {
+struct PlacedMedia<File: DraftFile, Actions: View>: View {
     let file: File
     var comments = 0
     let open: (() -> Void)?
@@ -122,7 +121,7 @@ struct PlacedMedia<File: CommentFile, Actions: View>: View {
 }
 
 /// A picture outside the message.
-struct GalleryMedia<File: CommentFile, Actions: View>: View {
+struct GalleryMedia<File: DraftFile, Actions: View>: View {
     let file: File
     var comments = 0
     let open: (() -> Void)?
@@ -155,7 +154,7 @@ struct GalleryMedia<File: CommentFile, Actions: View>: View {
     }
 }
 
-struct FileRow<File: CommentFile, Actions: View>: View {
+struct FileRow<File: DraftFile, Actions: View>: View {
     let file: File
     let open: (() -> Void)?
     let remove: (() -> Void)?
@@ -175,7 +174,7 @@ struct FileRow<File: CommentFile, Actions: View>: View {
     }
 }
 
-private struct FileCaption<File: CommentFile>: View {
+private struct FileCaption<File: DraftFile>: View {
     let file: File
     let remove: (() -> Void)?
 
@@ -241,7 +240,7 @@ struct Shelf<Content: View>: View {
 }
 
 /// Media in a gallery, then everything else as a list. Skips files the message places.
-struct AttachmentShelves<File: CommentFile, Actions: View, Detail: View>: View {
+struct AttachmentShelves<File: DraftFile, Actions: View, Detail: View>: View {
     let files: [File]
     let placed: MessageDocument
     let comments: [UUID: Int]
@@ -255,7 +254,7 @@ struct AttachmentShelves<File: CommentFile, Actions: View, Detail: View>: View {
 
     var body: some View {
         // Comments travel in their own file. The badge on each picture stands in for it.
-        let shown = files.filter { !placed.contains($0.id) && (comments.isEmpty || $0.info.profile != "annotations") }
+        let shown = files.filter { !placed.contains($0.id) }
         let media = shown.filter(\.isMedia)
         let others = shown.filter { !$0.isMedia }
         if !media.isEmpty {
@@ -283,12 +282,6 @@ struct AttachmentShelves<File: CommentFile, Actions: View, Detail: View>: View {
                 }
             }
         }
-    }
-}
-
-extension Array where Element: CommentFile {
-    var commentCounts: [UUID: Int] {
-        Dictionary(((try? comments()) ?? []).map { ($0.artifactID, 1) }, uniquingKeysWith: +)
     }
 }
 
@@ -327,16 +320,16 @@ struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
 }
 
 /// The message in a report that can no longer change.
-struct MessageReading<File: CommentFile, Actions: View>: View {
+struct MessageReading<File: DraftFile, Actions: View>: View {
     let message: String
     let files: [File]
+    let comments: [UUID: Int]
     let open: (File) -> (() -> Void)?
     @ViewBuilder let actions: (File) -> Actions
 
     var body: some View {
         let ids = Set(files.map(\.id))
         let document = MessageDocument(message, knows: ids.contains)
-        let comments = files.commentCounts
         VStack(alignment: .leading, spacing: 8) {
             if !document.opening.isEmpty { Text(verbatim: document.opening) }
             ForEach(document.blocks) { block in

@@ -5,7 +5,7 @@ import WebKit
 
 enum Household {
     static let origin = URL(string: "https://feedback.fulbloom.com")!
-    static let login = origin.appending(path: "ufb")
+    static let login = origin.appending(path: ".well-known/ufb.json")
     static let accessHost = "fulbloom.cloudflareaccess.com"
 
     static func matches(_ url: URL?, host: String = "feedback.fulbloom.com") -> Bool {
@@ -22,12 +22,16 @@ enum Household {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
-    static func isLoginFailure(_ code: Int) -> Bool {
-        (300...399).contains(code) || code == 401 || code == 403
+    // An expired sign-in answers with a redirect to the sign-in page.
+    static func isLoginFailure(_ error: Error) -> Bool {
+        if case Issue.signedOut = error { return true }
+        guard let status = (error as? RefusedReport)?.status else { return false }
+        return (300...399).contains(status) || status == 401 || status == 403
     }
 }
 
-struct HouseholdTransport: Transport {
+/// The household sign-in, which goes only to the household’s own tracker.
+struct HouseholdAccess: Sendable {
     let sessionID = UUID()
     private let token: String
     private let expiry: Date?
@@ -46,31 +50,30 @@ struct HouseholdTransport: Transport {
 
     func authorized(_ request: URLRequest) throws -> URLRequest {
         guard Household.matches(request.url), let path = request.url?.path,
-              path == "/ufb" || path == "/ufb/submissions" || path.hasPrefix("/ufb/submissions/") else { throw Issue.endpoint }
-        guard !expired else { throw FeedbackError.response(401) }
+              path == Household.login.path || path == "/feedback" || path.hasPrefix("/reports/")
+        else { throw Issue.endpoint }
+        guard !expired else { throw Issue.signedOut }
         var result = request
         result.setValue("CF_Authorization=" + token, forHTTPHeaderField: "Cookie")
         return result
     }
 
-    func perform(_ request: URLRequest) async throws -> Data {
-        try await DirectTransport().perform(authorized(request))
+    func connection(progress: (@Sendable (Int, Int) -> Void)? = nil) -> Connection {
+        let direct = Connection.direct(progress: progress)
+        return Connection { try await direct.perform(authorized($0)) }
     }
 }
 
 @MainActor @Observable final class HouseholdSession {
-    private(set) var account: (transport: HouseholdTransport, reporter: String)?
-    var signedIn: Bool { account?.transport.expired == false }
+    private(set) var account: (access: HouseholdAccess, reporter: String)?
+    var signedIn: Bool { account?.access.expired == false }
 
     func signOut() { account = nil }
 
-    func verify(_ candidate: HouseholdTransport) async throws {
-        let request = try candidate.authorized(URLRequest(url: Household.login))
-        let (data, response) = try await DirectTransport().response(request)
-        let caps = try JSONDecoder().decode(Capabilities.self, from: data)
-        guard caps.ufb == Wire.version,
-              let reporter = response.value(forHTTPHeaderField: "X-UFB-Reporter"),
-              Household.validReporter(reporter) else { throw FeedbackError.invalid }
+    func verify(_ candidate: HouseholdAccess) async throws {
+        let (_, response) = try await candidate.connection().perform(URLRequest(url: Household.login))
+        guard response.statusCode == 200, let reporter = response.value(forHTTPHeaderField: "X-UFB-Reporter"),
+              Household.validReporter(reporter) else { throw Issue.signedOut }
         try Task.checkCancellation()
         account = (candidate, reporter)
     }
@@ -78,7 +81,7 @@ struct HouseholdTransport: Transport {
 
 // Keep login pages and cookies out of Safari and the custom destination transport.
 struct HouseholdLogin: UIViewRepresentable {
-    let completion: (HouseholdTransport?) -> Void
+    let completion: (HouseholdAccess?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(completion: completion) }
 
@@ -102,10 +105,10 @@ struct HouseholdLogin: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
-        var completion: ((HouseholdTransport?) -> Void)?
-        init(completion: @escaping (HouseholdTransport?) -> Void) { self.completion = completion }
+        var completion: ((HouseholdAccess?) -> Void)?
+        init(completion: @escaping (HouseholdAccess?) -> Void) { self.completion = completion }
 
-        private func finish(_ credential: HouseholdTransport?) {
+        private func finish(_ credential: HouseholdAccess?) {
             completion?(credential)
             completion = nil
         }
@@ -123,7 +126,7 @@ struct HouseholdLogin: UIViewRepresentable {
             guard Household.matches(web.url), web.url?.path == Household.login.path else { return }
             Task {
                 let cookies = await web.configuration.websiteDataStore.httpCookieStore.allCookies()
-                finish(cookies.compactMap(HouseholdTransport.init(cookie:)).first)
+                finish(cookies.compactMap(HouseholdAccess.init(cookie:)).first)
             }
         }
 
@@ -143,9 +146,9 @@ struct HouseholdReport: Equatable {
     let reporter: String
 
     init?(_ report: Report) {
-        guard report.delivered, Household.matches(try? report.origin()),
+        guard report.delivered, report.receipt != nil, Household.matches(try? report.origin()),
               let reporter = report.householdReporter, Household.validReporter(reporter),
-              let id = report.receipt?.id, id == report.frozen?.id else { return nil }
+              let id = report.frozen?.id else { return nil }
         self.id = id
         self.reporter = reporter
     }
@@ -154,17 +157,10 @@ struct HouseholdReport: Equatable {
         Household.origin.appending(path: "tracker/\(id.uuidString.lowercased())")
     }
 
-    func outstanding(using transport: any Transport, reporter: String) async throws -> Int {
+    func needsReply(using connection: Connection, reporter: String) async throws -> Bool {
         guard self.reporter == reporter else { throw Issue.account }
-        let url = Household.login.appending(path: "submissions/\(id.uuidString.lowercased())/status")
-        let data = try await transport.perform(URLRequest(url: url))
-        struct Status: Decodable {
-            let id: UUID
-            let outstanding: Int
-        }
-        let response = try JSONDecoder().decode(Status.self, from: data)
-        guard response.id == id, (0...16).contains(response.outstanding) else { throw FeedbackError.invalid }
-        return response.outstanding
+        let address = Household.origin.appending(path: "reports/\(id.uuidString.lowercased())")
+        return try await connection.report(address).needsReply ?? false
     }
 }
 
@@ -173,15 +169,14 @@ struct ReplyBadge: View {
     let session: HouseholdSession
     var showFailure = false
     @Environment(\.scenePhase) private var phase
-    @State private var count: Int?
+    @State private var waiting = false
     @State private var failed = false
 
     var body: some View {
         let active = phase == .active && session.signedIn && session.account?.reporter == report.reporter
         VStack(alignment: .leading) {
-            if active, let count, count > 0 {
-                Label(count == 1 ? "1 question needs your reply" : "\(count) questions need your reply",
-                      systemImage: "bubble.left.fill")
+            if active && waiting {
+                Label("A question needs your reply", systemImage: "bubble.left.fill")
                     .font(.subheadline.weight(.semibold))
             } else if active && failed && showFailure {
                 Text("Couldn’t check for questions. Open the tracker to check directly.")
@@ -189,15 +184,15 @@ struct ReplyBadge: View {
             }
         }
         .task(id: active ? report : nil) {
-            count = nil
+            waiting = false
             failed = false
             guard active, let account = session.account else { return }
             do {
-                let result = try await report.outstanding(using: account.transport, reporter: account.reporter)
-                if !Task.isCancelled, session.account?.transport.sessionID == account.transport.sessionID { count = result }
+                let result = try await report.needsReply(using: account.access.connection(), reporter: account.reporter)
+                if !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID { waiting = result }
             } catch {
-                guard !Task.isCancelled, session.account?.transport.sessionID == account.transport.sessionID else { return }
-                if case FeedbackError.response(let code) = error, Household.isLoginFailure(code) {
+                guard !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID else { return }
+                if Household.isLoginFailure(error) {
                     session.signOut()
                 } else {
                     failed = true

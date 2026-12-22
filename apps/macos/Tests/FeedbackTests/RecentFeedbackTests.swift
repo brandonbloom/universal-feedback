@@ -1,15 +1,18 @@
 import AppKit
 import XCTest
-import UFB
 @testable import Feedback
 
 final class RecentFeedbackTests: XCTestCase {
+    private func sent(_ message: String, id: UUID = UUID(), subject: String? = nil, files: [Evidence] = []) throws -> ReviewedDraft {
+        try Draft(id: id, title: subject.map { FeedbackTitle(text: $0) }, message: message, files: files).review()
+    }
+
     @MainActor
     func testReferenceUsesEightLowercaseCharacters() throws {
         let id = try XCTUnwrap(UUID(uuidString: "0A1B2C3D-217A-431E-980F-F1E16F534135"))
         XCTAssertEqual(ReportReference(id: id).short, "0a1b2c3d")
         let history = HistorySelection()
-        history.entries = [SentFeedback(try Manifest(id: id, message: "Example"))]
+        history.entries = [SentFeedback(try sent("Example", id: id))]
         history.search = "0a1b2c3d"
         XCTAssertEqual(history.matches.map(\.id), [id])
     }
@@ -36,13 +39,13 @@ final class RecentFeedbackTests: XCTestCase {
         let recent = try XCTUnwrap(menu.item(withTitle: "Recent Feedback")?.submenu)
         XCTAssertEqual(recent.items.first?.title, "No sent feedback")
         for index in 0...10 {
-            composer.didSend?(try Manifest(message: "Test \(index)\nnext"))
+            composer.didSend?(try sent("Test \(index)\nnext"), nil)
         }
         XCTAssertEqual(recent.items.first?.title, "Test 10 next")
-        let file = Artifact(name: "sample.png", mediaType: "image/png", data: Data("image bytes".utf8))
-        let report = try Manifest(artifacts: [file])
-        composer.didSend?(report)
-        composer.didSend?(report)
+        let file = Evidence(name: "sample.png", mediaType: "image/png", "image bytes")
+        let report = try sent("", files: [file])
+        composer.didSend?(report, nil)
+        composer.didSend?(report, nil)
         XCTAssertEqual(recent.items.first?.title, "sample.png")
         XCTAssertEqual(content.actionTitle, "Resume Draft")
         content.openDraft()
@@ -52,12 +55,12 @@ final class RecentFeedbackTests: XCTestCase {
         XCTAssertEqual(composer.draft.message, "Unsent")
         let loaded = RecentFeedback(directory: directory)
         XCTAssertEqual(loaded.entries.count, 10)
-        XCTAssertEqual(loaded.entries.first?.id, report.id)
+        XCTAssertEqual(loaded.entries.first?.id, report.report.id)
         XCTAssertEqual(loaded.entries.last?.message, "Test 2\nnext")
         let url = directory.appendingPathComponent("recent.json")
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         XCTAssertEqual(attrs[.posixPermissions] as? Int, 0o600)
-        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains(file.sha256))
+        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains(file.info.sha256))
         history.clear()
         XCTAssertTrue(RecentFeedback(directory: directory).entries.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
@@ -67,13 +70,13 @@ final class RecentFeedbackTests: XCTestCase {
     @MainActor
     func testSelectionTracksLocalHistory() async throws {
         let history = HistorySelection()
-        let first = SentFeedback(try Manifest(message: "First"))
-        let second = SentFeedback(try Manifest(message: "Second"))
+        let first = SentFeedback(try sent("First"))
+        let second = SentFeedback(try sent("Second"))
         history.entries = [second, first]
         XCTAssertEqual(history.selected?.id, second.id)
         history.selection = first.id
         XCTAssertEqual(history.selected?.message, "First")
-        history.entries = [SentFeedback(try Manifest(message: "Third")), second, first]
+        history.entries = [SentFeedback(try sent("Third")), second, first]
         XCTAssertEqual(history.selected?.id, first.id)
         history.entries = [second]
         XCTAssertEqual(history.selected?.id, second.id)
@@ -84,9 +87,9 @@ final class RecentFeedbackTests: XCTestCase {
     @MainActor
     func testHistorySearchUsesLocalTextAndNamesOnly() throws {
         let history = HistorySelection()
-        let file = Artifact(name: "Proof.png", mediaType: "image/png", data: Data("excluded".utf8))
-        let match = SentFeedback(try Manifest(message: "Second line", subject: "Résumé", artifacts: [file]))
-        history.entries = [SentFeedback(try Manifest(message: "Other")), match]
+        let file = Evidence(name: "Proof.png", mediaType: "image/png", "excluded")
+        let match = SentFeedback(try sent("Second line", subject: "Résumé", files: [file]))
+        history.entries = [SentFeedback(try sent("Other")), match]
         for query in [" resume ", "LINE", "proof", match.id.uuidString.lowercased()] {
             history.search = query
             XCTAssertEqual(history.matches.map(\.id), [match.id])
@@ -97,34 +100,19 @@ final class RecentFeedbackTests: XCTestCase {
         XCTAssertEqual(history.matches.count, 2)
     }
 
-    func testImportRequiresMatchingLocalMessage() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let approval = try XCTUnwrap(Approval(arguments: [
-            "UFBPort": "57704", "UFBApprovalDirectory": directory.path
-        ]))
-        let original = try Manifest(message: "Original")
-        XCTAssertNil(SentFeedback(verified: original, directory: directory))
-        try approval.record(original)
-        XCTAssertEqual(SentFeedback(verified: original, directory: directory)?.message, "Original")
-        let changed = try Manifest(id: original.id, message: "Changed")
-        XCTAssertNil(SentFeedback(verified: changed, directory: directory))
+    func testOlderEntriesKeepTheirSummary() throws {
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","message":"Sent","date":1,"files":[],"port":"57704"}"#
+        let entry = try JSONDecoder().decode(SentFeedback.self, from: Data(json.utf8))
+        XCTAssertEqual(entry.title, "Sent")
+        XCTAssertNil(entry.report)
     }
 
-    func testLegacyAndInvalidDestinations() throws {
-        let approval = try XCTUnwrap(Approval(arguments: [
-            "UFBPort": "57704", "UFBApprovalDirectory": "/tmp/unused"
-        ]))
-        let json = #"{"id":"11111111-1111-1111-1111-111111111111","message":"Sent","date":1,"files":[]}"#
-        let legacy = try JSONDecoder().decode(SentFeedback.self, from: Data(json.utf8))
-        XCTAssertNil(legacy.endpoint(approval: nil))
-        XCTAssertEqual(legacy.endpoint(approval: approval), approval.endpoint)
-        let invalid = json.dropLast() + #","port":"1234@example.com"}"#
-        let entry = try JSONDecoder().decode(SentFeedback.self, from: Data(invalid.utf8))
-        XCTAssertNil(entry.endpoint(approval: approval))
-        let other = LocalTransport.endpoint(port: "12345")
-        let sent = SentFeedback(try Manifest(message: "Test"), destination: other)
-        XCTAssertEqual(sent.endpoint(approval: approval), other)
+    func testPagesStayOnThisMac() throws {
+        let endpoint = try XCTUnwrap(LocalReceiver.endpoint(port: "57704"))
+        for (address, owned) in [("http://127.0.0.1:57704/reports/1/page", true), ("http://127.0.0.1:57705/", false),
+                                 ("https://127.0.0.1:57704/", false), ("http://example.org:57704/", false)] {
+            XCTAssertEqual(LocalReceiver.owns(try XCTUnwrap(URL(string: address)), at: endpoint), owned, address)
+        }
     }
 
     func testPreviewFormats() async throws {

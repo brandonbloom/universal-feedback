@@ -17,30 +17,24 @@ struct EmailMessage: Identifiable, Sendable {
     let to, subject, body: String
     let files: [File]
 
-    init<Source: CommentFile>(to: String, manifest: Manifest, files sources: [Source], mention: Bool) {
+    /// - Parameter fields: The report’s fields. The tool that made it stays out of the email.
+    init(to: String, draft: some MessageDraft, fields: [String: String], mention: Bool) {
         self.to = to
-        let message = manifest.message ?? ""
-        // Comments become sentences in the email. Attach a document we can’t read instead of losing it.
-        let comments = try? sources.comments()
-        let attached = sources.filter { comments == nil || $0.info.profile != "annotations" }
-        var names = [UUID: String]()
-        var used = Set<String>()
-        files = attached.map { file in
-            let name = Self.filename(file.info.name, avoiding: &used)
-            names[file.id] = name
-            return File(name: name, type: file.info.mediaType, bytes: file.bytes)
-        }
-        let document = MessageDocument(message, knows: { names[$0] != nil })
+        // Mail apps save attachments by name, so two files can’t share one.
+        let names = draft.paths.mapValues { String($0.dropFirst("attachments/".count)) }
+        files = draft.files.map { File(name: names[$0.id]!, type: $0.info.mediaType, bytes: $0.bytes) }
+        let document = draft.document
         var parts = [document.opening]
         for block in document.blocks { parts += ["[\(names[block.id]!)]", block.text] }
-        let notes = attached.flatMap { file in
-            (comments ?? []).filter { $0.artifactID == file.id }.map { Self.line($0, on: names[file.id]!) }
+        let notes = draft.files.flatMap { file in
+            draft.notes.filter { $0.file == file.id }.map { Self.line($0, on: names[file.id]!) }
         }
         parts.append(notes.joined(separator: "\n"))
-        if let app = manifest.app { parts.append("App: \(app)") }
+        let details = [("App", fields["app"]), ("Version", fields["version"])]
+        parts.append(details.compactMap { label, value in value.map { "\(label): \($0)" } }.joined(separator: "\n"))
         if mention { parts.append(Self.mention) }
         body = parts.filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
-        subject = manifest.subject ?? Self.firstWords(MessageDocument.words(message)) ?? "Feedback"
+        subject = fields["subject"] ?? Self.firstWords(MessageDocument.words(draft.message)) ?? "Feedback"
     }
 
     /// One ASCII mailbox with no display name or header syntax, matching web/mail.js.
@@ -64,28 +58,8 @@ struct EmailMessage: Identifiable, Sendable {
         return result.count < words[0].count ? result + "…" : result
     }
 
-    // Mail apps save attachments by name, so two files can’t share one.
-    private static func filename(_ name: String, avoiding used: inout Set<String>) -> String {
-        let unsafe = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/\\:"))
-        var clean = name.components(separatedBy: unsafe).joined(separator: "-")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if clean.isEmpty || clean.hasPrefix(".") { clean = "Attachment" + clean }
-        let path = clean as NSString
-        let suffix = path.pathExtension.isEmpty ? "" : "." + path.pathExtension
-        // The file system allows 255 bytes. Leave room for a number.
-        var stem = path.deletingPathExtension
-        while !stem.isEmpty, stem.utf8.count + suffix.utf8.count > 240 { stem.removeLast() }
-        var result = stem + suffix
-        var number = 2
-        while !used.insert(result.lowercased()).inserted {
-            result = "\(stem) \(number)\(suffix)"
-            number += 1
-        }
-        return result
-    }
-
     // "Screenshot.png, near the top left: The label is cut off"
-    private static func line(_ note: MediaComment, on name: String) -> String {
+    private static func line(_ note: FileNote, on name: String) -> String {
         func time(_ ms: Int) -> String {
             let fraction = ms % 1000 == 0 ? "" : String(format: ".%03d", ms % 1000)
             return "\(ms / 60_000):" + String(format: "%02d", ms / 1000 % 60) + fraction
@@ -106,13 +80,13 @@ struct EmailMessage: Identifiable, Sendable {
     var encodedBytes: Int { body.utf8.count + files.reduce(0) { $0 + $1.bytes.count } * 4 / 3 * 78 / 76 }
 
     /// What the mail app’s own preview won’t point out.
-    func warnings(for manifest: Manifest, parts: [UUID: Data]) throws -> [String] {
+    func warnings(for report: UFB.Report) -> [String] {
         var warnings = [String]()
         if encodedBytes > 20_000_000 {
             warnings.append("This email is about \(encodedBytes / 1_000_000) MB. Many mail services stop at 20 MB.")
         }
         // An address is expected in an email. A password or token isn’t.
-        if try manifest.review(parts: parts).contains(where: { $0.flags.contains { $0 != "email" } }) {
+        if report.screened().findings.values.contains(where: { $0.contains { $0 != "email" } }) {
             warnings.append("Your feedback may contain a password or other credential. Check it before sharing.")
         }
         return warnings

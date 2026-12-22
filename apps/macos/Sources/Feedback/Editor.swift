@@ -18,7 +18,7 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
-    @Published var suggestion: String?
+    @Published var suggestion: SelectedApp?
     var includesAppDetails: Bool {
         get { draft.app != nil }
         set { draft.app = newValue ? suggestion : nil }
@@ -33,17 +33,16 @@ final class Composer: ObservableObject {
     }
 
     func remove(_ file: Evidence) {
-        do {
-            try draft.removeWithComments(file)
-            if file.id == capture.suggestion?.id { capture.dismissSuggestion() }
-        } catch { status = error.localizedDescription }
+        draft.remove(file.id)
+        if file.id == capture.suggestion?.id { capture.dismissSuggestion() }
     }
 
-    @Published var report: Report?
+    @Published var report: ReviewedDraft?
     var launchPort: String?
     var approval: Approval?
     var didStartDraft: (() -> Void)?
-    var didSend: ((Manifest) -> Void)?
+    /// Not called for a report that might not have arrived. An email has no delivery.
+    var didSend: ((ReviewedDraft, Delivery?) -> Void)?
     var approvesMessage: Bool {
         guard let approval else { return false }
         return receiver == approval.endpoint
@@ -51,7 +50,7 @@ final class Composer: ObservableObject {
 
     @Published var port = "" {
         didSet {
-            if !replacingDraft, hasDraft, draft.originalPort == nil, LocalTransport.endpoint(port: oldValue) != nil {
+            if !replacingDraft, hasDraft, draft.originalPort == nil, LocalReceiver.endpoint(port: oldValue) != nil {
                 draft.originalPort = oldValue
             }
             draftChanged()
@@ -75,7 +74,7 @@ final class Composer: ObservableObject {
     var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
     @Published var status = ""
-    @Published var receipt: Receipt?
+    @Published var receipt: Delivery?
     @Published var sent = false
     @Published var destination: URL? { didSet { draftChanged() } }
     @Published var sendChecks: LocalSendChecks?
@@ -124,9 +123,12 @@ final class Composer: ObservableObject {
         do {
             report = try draft.review()
             status = ""
-        } catch FeedbackError.invalid {
-            status = "Write a message or choose a file."
         } catch { status = error.localizedDescription }
+    }
+
+    /// Words that help the person, or nil when the cause means nothing to them.
+    func explain(_ error: Error) -> String? {
+        error is Problem || error is InvalidReport ? error.localizedDescription : nil
     }
 
     func choose() {
@@ -173,9 +175,10 @@ final class Composer: ObservableObject {
         do { save(try draft.review()) } catch { status = error.localizedDescription }
     }
 
-    func save(_ report: Report) {
+    func save(_ reviewed: ReviewedDraft) {
+        let report = reviewed.report
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = FeedbackTitle.bundleFilename(report.manifest.subject, id: report.manifest.id)
+        panel.nameFieldStringValue = FeedbackTitle.bundleFilename(report.fields["subject"], id: report.id)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         busy = true
         status = "Saving…"
@@ -188,7 +191,7 @@ final class Composer: ObservableObject {
         }
     }
 
-    func sendDraft(transport: any Transport = LocalTransport(), confirmed: LocalSendChecks? = nil,
+    func sendDraft(connection: Connection = .direct, confirmed: LocalSendChecks? = nil,
                    dismiss: () -> Void) async {
         guard !busy, !capture.active, !capture.preparing, let url = receiver else { return }
         if report == nil {
@@ -201,9 +204,9 @@ final class Composer: ObservableObject {
                 let custom = url.port.map(String.init) != presetPort
                 let changed = draft.originalPort.map { $0 != port } ?? false
                 let name = receiverName
-                let checks = try await Task.detached {
-                    try LocalSendChecks(report: snapshot, endpoint: url, name: name,
-                                        draftID: draftID, screenshotID: screenshotID, checkEvidence: custom || changed)
+                let checks = await Task.detached {
+                    LocalSendChecks(reviewed: snapshot, endpoint: url, name: name,
+                                    screenshotID: screenshotID, checkEvidence: custom || changed)
                 }.value
                 busy = false
                 guard receiver == url, draftID == draft.id, capture.automatic?.id == screenshotID else {
@@ -224,18 +227,18 @@ final class Composer: ObservableObject {
                 status = ""
             } catch {
                 busy = false
-                status = (error as? Problem)?.localizedDescription ?? "Check the message and attached files."
+                status = explain(error) ?? "Check the message and attached files."
                 return
             }
         }
         guard let report else { return }
-        await sendReviewed(report, to: url, transport: transport, dismiss: dismiss)
+        await sendReviewed(report, to: url, connection: connection, dismiss: dismiss)
     }
 
-    func sendReviewed(_ report: Report, to url: URL, transport: any Transport = LocalTransport(),
+    func sendReviewed(_ report: ReviewedDraft, to url: URL, connection: Connection = .direct,
                       dismiss: () -> Void) async {
-        guard !busy, !sent, self.report?.manifest.id == report.manifest.id else { return }
-        await send(report, to: url, transport: transport)
+        guard !busy, !sent, self.report?.report.id == report.report.id else { return }
+        await send(report, to: url, connection: connection)
         guard sent else { return }
         if library != nil {
             guard await deleteDraft(localID) else {
@@ -246,7 +249,7 @@ final class Composer: ObservableObject {
         dismiss()
     }
 
-    func send(_ report: Report, to url: URL, transport: any Transport = LocalTransport()) async {
+    func send(_ reviewed: ReviewedDraft, to url: URL, connection: Connection = .direct) async {
         guard !busy, !sent, destination == nil || destination == url else { return }
         busy = true
         destination = url
@@ -257,20 +260,19 @@ final class Composer: ObservableObject {
         }
         status = "Checking receiver…"
         do {
-            try await report.send(using: Client(base: url, transport: transport)) { result in
-                self.receipt = result
-                self.status = "Transferring files…"
+            let delivery = try await reviewed.send(to: url, using: connection) { result in
+                await MainActor.run {
+                    self.receipt = result
+                    self.status = "Transferring files…"
+                }
             }
-            if let approval, approval.endpoint == url {
-                try approval.record(report.manifest)
-            }
-            didSend?(report.manifest)
+            if let approval, approval.endpoint == url { try approval.record(reviewed.report) }
+            didSend?(reviewed, delivery)
             status = "Sent."
             sent = true
-        } catch FeedbackError.response(let code) {
-            status = "Receiver returned HTTP \(code). Delivery unconfirmed."
-        } catch let error as Problem { status = error.localizedDescription }
-        catch { status = "Delivery unconfirmed. Check the receiver and retry." }
+        } catch let refusal as RefusedReport {
+            status = "Receiver returned HTTP \(refusal.status). Delivery unconfirmed."
+        } catch { status = explain(error) ?? "Delivery unconfirmed. Check the receiver and retry." }
     }
 }
 
@@ -286,7 +288,7 @@ struct Editor: View {
     @State private var appOpen = false
     @FocusState private var editingSubject: Bool
 
-    private var suggestedApp: String? { model.includesAppDetails ? nil : model.suggestion }
+    private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
     private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
 
     var body: some View {
@@ -305,15 +307,15 @@ struct Editor: View {
             await model.suggestTitle()
         }
         .sheet(item: $annotating) { file in
-            MediaCommentEditor(target: file, files: model.draft.files) { notes in
+            MediaCommentEditor(target: file, notes: model.draft.notes) { notes in
                 guard model.report == nil, !model.busy, model.draft.files.contains(where: { $0.id == file.id }) else {
                     throw Problem("Draft changed. Reopen the attachment.")
                 }
-                try model.draft.setComments(notes)
+                model.draft.notes = notes
             }
         }
         .sheet(item: $inspection) { file in
-            AttachmentInspection(artifact: file.artifact) { file.bytes }
+            AttachmentInspection(file: file)
         }
         .sheet(item: $recording) { RecordingPreview(file: $0) }
         .id(model.localID)
@@ -356,7 +358,7 @@ struct Editor: View {
                     }
                     Divider()
                 }
-                let comments = model.draft.files.commentCounts
+                let comments = model.draft.commentCounts
                 MessageBlocks(draft: $model.draft, comments: comments, open: { opener($0) }) { after, _ in
                     MessageEditor(model: model, after: after, minimumHeight: model.draft.document.blocks.isEmpty ? 110 : 0)
                 } actions: { actions($0) }
@@ -371,7 +373,7 @@ struct Editor: View {
                 if let app = model.draft.app {
                     Divider()
                     Shelf(title: "App details", count: 1, open: $appOpen) {
-                        Text(verbatim: app).font(.callout).textSelection(.enabled)
+                        Text(verbatim: app.text).font(.callout).textSelection(.enabled)
                     }
                     .overlay(alignment: .topTrailing) {
                         RemoveButton(name: "app details") { model.includesAppDetails = false }
@@ -414,7 +416,7 @@ struct Editor: View {
                 CaptureControls(model: model) { inspection = $0 }
                 if let app = suggestedApp {
                     HStack {
-                        Text(verbatim: app).font(.callout)
+                        Text(verbatim: app.text).font(.callout)
                         Spacer()
                         Button("Add app details", systemImage: "plus") { model.includesAppDetails = true }
                             .help("Add app details")
@@ -428,21 +430,21 @@ struct Editor: View {
         }
     }
 
-    private func delivery(_ report: Report) -> some View {
-        ScrollView {
+    private func delivery(_ reviewed: ReviewedDraft) -> some View {
+        let draft = reviewed.draft
+        return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let title = report.manifest.subject { Text(verbatim: title).font(.title3.bold()) }
-                let message = report.manifest.message ?? ""
-                if !message.isEmpty {
-                    MessageReading(message: message, files: report.files, open: { opener($0) }) { preview($0) }
+                if let title = draft.title?.value { Text(verbatim: title).font(.title3.bold()) }
+                if !draft.message.isEmpty {
+                    MessageReading(message: draft.message, files: draft.files, comments: draft.commentCounts, open: { opener($0) }) { preview($0) }
                 }
-                AttachmentShelves(files: report.files, placed: MessageDocument(message),
-                                  comments: report.files.commentCounts, open: { opener($0) }, remove: nil,
+                AttachmentShelves(files: draft.files, placed: draft.document,
+                                  comments: draft.commentCounts, open: { opener($0) }, remove: nil,
                                   actions: { preview($0) }, detail: { _ in EmptyView() })
                 Divider()
-                LabeledContent("App", value: report.manifest.app ?? "Excluded")
-                ReportReference(id: report.manifest.id)
-                if let receipt = model.receipt { Text("Report received · \(receipt.received)") }
+                LabeledContent("App", value: draft.app?.text ?? "Excluded")
+                ReportReference(id: reviewed.report.id)
+                if let receipt = model.receipt { Text(verbatim: ["Report received", receipt.ref].compactMap { $0 }.joined(separator: " · ")) }
                 Button("Edit") { model.edit() }
             }
             .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(18)
@@ -650,7 +652,7 @@ private struct DestinationControl: View {
                                 model.useCustomPort(customPort)
                                 customizing = false
                             }
-                            .disabled(LocalTransport.endpoint(port: customPort) == nil)
+                            .disabled(LocalReceiver.endpoint(port: customPort) == nil)
                             .keyboardShortcut(.defaultAction)
                         }
                     }.padding()
