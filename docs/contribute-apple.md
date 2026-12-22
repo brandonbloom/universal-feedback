@@ -22,16 +22,28 @@ After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file con
 
 ### Keep a local build running
 
-Run the following from the repository root with XcodeGen on PATH, a local receiver running and a private feedback directory. Save any open draft and quit a manually launched copy before installing.
+On a trusted Mac, one command installs the app and `ufb serve`, starts both at login and keeps them updated from main. It needs Xcode, XcodeGen, Go and a signed-in GitHub CLI on PATH, plus a private feedback directory. Save any open draft, quit a manually launched copy and stop a receiver on the same port first.
 
 ```sh
 git fetch origin main
-python3 apps/macos/dogfood.py --install --port 57704 --directory "$HOME/Desktop/Feedback"
+git show origin/main:apps/macos/dogfood.py > /tmp/ufb-install.py
+python3 /tmp/ufb-install.py --verified-tree origin/main --install \
+  --port 57704 --directory "$HOME/Desktop/Feedback"
 ```
 
-The login service keeps one composer running. It restarts after Quit. Use the trusted local CI command below to stage changes from `origin/main`. Set `XCODEGEN` to an absolute executable path if needed. The app waits for closed windows, an empty draft and completed transfers before switching. A build failure leaves the running version in place. The collector and event watcher are separate processes.
+Add `--local-sender` to treat messages from local docs and Studio as your own. Read [what that trusts](receiver.html#single-user-browser-development) first. The receiver keeps reports in `feedback/` inside the directory. Set `XCODEGEN` to an absolute executable path if needed.
 
-To stop the managed composer, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.composer` after saving any draft. Move `~/Library/LaunchAgents/com.fulbloom.ufb.composer.plist` out of LaunchAgents to disable startup at login.
+The installer signs builds with your Apple Development certificate if you have one. Choose **Always Allow** if macOS asks about the key. Without a certificate, macOS may ask for Screen Recording and folder access after every update. Set `UFB_SIGN_IDENTITY` to pick a specific certificate.
+
+### Automatic updates
+
+Every minute a login job compares main with the installed version. When main moves, it runs the trusted builder below at low priority in its own clone, so your checkout stays untouched. It skips the screenshot comparison.
+
+The app switches after 30 seconds with no open or minimized window, no unsaved draft and no transfer in progress. Saved drafts come back afterward. The receiver restarts right after the app, so both speak the same format, and it finishes open requests first. A change to only the receiver doesn't restart the app. An `ufb mcp` or event watcher process keeps its own version until you restart it.
+
+A failed build leaves the running version in place. The updater retries twice, shows one notification and then waits for the next commit. Look in `update.log` and `receiver.log` under `~/Library/Application Support/UFB/Dogfood`. To retry the same commit, delete `update-failure.json` there.
+
+To pause updates, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.updater`. Use `com.fulbloom.ufb.composer` for the app, after saving any draft, or `com.fulbloom.ufb.receiver` for the receiver. Move the matching file out of `~/Library/LaunchAgents` to keep it off after login. To change options, stop the affected job and run the installer again.
 
 ## Mac previews and testing
 
@@ -50,14 +62,18 @@ Open `.build/swiftbook/review/index.html` to inspect differences. To accept a de
 
 ### Local CI trust boundary
 
-GitHub-hosted runners check pull requests. The local machine has no GitHub Actions runner listening for jobs. Install an independently reviewed copy of `apps/macos/trusted_build.py` outside the repository. Run it with Python isolated mode from the repository root after fetching main. It checks the official branch tip and each first-parent merge since the trusted baseline against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop staging. Review the gate manually before replacing the installed copy.
+GitHub-hosted runners check pull requests. The local machine has no GitHub Actions runner for this repository, because a runner would execute workflows from any pushed branch. The updater pulls from main instead.
+
+Before each update, the installed copy of `apps/macos/trusted_build.py` checks the official branch tip and each first-parent merge since the last verified commit against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop updates. After reviewing a direct push yourself, run the installer again to accept it. Installing by hand vouches for that revision and its history.
+
+The installer never replaces an existing copy of the trust gate. Review changes to it, then replace it manually. To check for an update right now, including the screenshot comparison, run it from the repository root.
 
 ```sh
 git fetch origin main
 /usr/bin/python3 -I "$HOME/Library/Application Support/UFB/Dogfood/trusted_build.py"
 ```
 
-The verified builder tests an isolated archive with recording disabled before installing a changed app. Look under `~/Library/Application Support/UFB/Dogfood` for `swiftbook.log` and review artifacts. A failed comparison leaves the existing build running.
+Look in the same folder for `swiftbook.log` and review artifacts. A failed comparison leaves the existing build running.
 
 ### Verification
 
