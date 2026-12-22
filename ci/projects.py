@@ -19,7 +19,7 @@ def affected(path):
         return GO | {"sink"}
     if path.startswith("sink/"):
         return {"sink"} if path.endswith("_test.go") else {"sink", "cli"}
-    if path.startswith("drafts/spec/"):
+    if path.startswith("drafts/spec/") or path == "ci/sink.sh":
         return {"sink"}
     if path == "cmd/ufb/sink.go":
         return {"sink", "cli"}
@@ -120,6 +120,13 @@ def changes():
     return git("diff", "--no-renames", "--name-only", "-z", base, head).split("\0")
 
 
+def runner(project):
+    if project in APPLE | {"swift", "live"}:
+        return "macos-latest"
+    # Hurl's Linux build needs libxml2.so.2, which Ubuntu 26.04 dropped.
+    return "ubuntu-24.04" if project == "sink" else "ubuntu-latest"
+
+
 def plan(event, paths=()):
     if event == "pull_request":
         projects = set().union(*(affected(path) for path in paths if path))
@@ -130,8 +137,7 @@ def plan(event, paths=()):
     else:
         raise ValueError(f"Unexpected CI event {event}")
     return [
-        {"project": name, "suite": suite,
-         "runner": "macos-latest" if name in APPLE | {"swift", "live"} else "ubuntu-latest"}
+        {"project": name, "suite": suite, "runner": runner(name)}
         for name in sorted(projects)
     ]
 
