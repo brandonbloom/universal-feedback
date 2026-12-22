@@ -14,7 +14,7 @@
     "512": "icons/ufb-512.png"
   },
   "permissions": ["activeTab", "scripting"],
-  "content_security_policy": {"extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; media-src blob:; connect-src https: http://localhost:* http://127.0.0.1:*"},
+  "content_security_policy": {"extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src https: http://localhost:* http://127.0.0.1:*"},
   "content_scripts": [{
     "matches": ["https://www.brandonbloom.name/universal-feedback/*", "http://localhost/*", "http://127.0.0.1/*"],
     "include_globs": [
