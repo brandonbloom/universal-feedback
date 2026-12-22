@@ -52,14 +52,14 @@ case "$project" in
   dogfood) make build && python tests/dogfood.py ;;
   relay) npm --prefix relay ci --ignore-scripts --no-audit --no-fund && npm --prefix relay test ;;
   sink)
-    python drafts/spec/check.py
+    python spec/check.py
     go vet ./sink
     go test -race ./sink
     bash ci/sink.sh ;;
   planner) python3 -m unittest ci.test_projects ;;
   docs)
     make site
-    python -m openapi_spec_validator spec/openapi.json
+    python -m openapi_spec_validator spec/openapi.json spec/2026.12.20/openapi.json
     python -m unittest discover -s tests -p test_contract.py
     if [[ "$suite" == full ]]; then
       python -m playwright install chromium

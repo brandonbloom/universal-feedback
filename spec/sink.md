@@ -1,4 +1,6 @@
-# UFB sink spec, 2026.12.22 (draft)
+# Sink spec
+
+Edition 2026.12.22, unstable. The SDKs, apps and receivers still use the [older format](bundle.md) and are moving to this one.
 
 A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has [its own spec](tracker.md). Sending is the same for both.
 
@@ -50,7 +52,7 @@ subject: Captions freeze
 app: Corkboard
 version: 2.4
 url: https://example.org/board
-reply: kim@example.org
+reply: sam@example.org
 ---
 The captions freeze after I skip ahead.
 

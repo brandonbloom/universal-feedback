@@ -1,4 +1,6 @@
-# UFB tracker spec, 2026.12.22 (draft)
+# Tracker spec
+
+Edition 2026.12.22, unstable.
 
 A **tracker** is a [sink](sink.md) that also lets people follow what they sent. Sending works exactly as the sink spec says. This spec adds what happens afterwards, and drafts kept on the receiver.
 

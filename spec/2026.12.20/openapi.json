@@ -1,0 +1,1064 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "UFB Protocol · unstable",
+    "version": "2026.12.20"
+  },
+  "paths": {
+    "/.well-known/ufb.json": {
+      "get": {
+        "summary": "Discover",
+        "description": "Describe the site's delivery methods and optional tracker.",
+        "operationId": "discover",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb": {
+      "get": {
+        "summary": "Capabilities",
+        "operationId": "capabilities",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/submissions": {
+      "post": {
+        "summary": "Submit",
+        "description": "Accept the reviewed manifest immediately. Reusing the same ID and content returns the first receipt.",
+        "operationId": "submit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Manifest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      },
+      "get": {
+        "summary": "History",
+        "operationId": "history",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Submission"
+                  },
+                  "title": "Response History"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/submissions/{id}": {
+      "get": {
+        "summary": "Read",
+        "operationId": "read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Excise",
+        "description": "Purge this local submission, keeping only its ID and receipt/excision timestamps.",
+        "operationId": "excise",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/submissions/{id}/privacy": {
+      "get": {
+        "summary": "Privacy",
+        "description": "Return category-only checks. Attachment and note positions start at one.",
+        "operationId": "privacy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrivacyCheck"
+                  },
+                  "title": "Response Privacy"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/submissions/{id}/notes": {
+      "post": {
+        "summary": "Add Note",
+        "operationId": "addNote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/submissions/{id}/artifacts/{part}": {
+      "put": {
+        "summary": "Upload",
+        "description": "Append up to 1 MiB at the next byte offset. On digest mismatch the receiver resets this transfer.",
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Part"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      },
+      "get": {
+        "summary": "Download",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Part"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ID"
+          },
+          "409": {
+            "description": "Conflict or incomplete"
+          },
+          "410": {
+            "description": "Excised"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "422": {
+            "description": "Invalid input or digest mismatch"
+          }
+        }
+      }
+    },
+    "/ufb/form": {
+      "post": {
+        "operationId": "formUpload",
+        "summary": "Send a complete report as a form",
+        "description": "Requires form-upload. Send message, one or more file parts, or both. The receiver computes digests and assigns IDs. The full request body including multipart framing may be at most 8 MiB.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Lowercase report UUID for safe retries. Omit for a new report on every request.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "dependentRequired": {
+                  "subjectSource": [
+                    "subject"
+                  ],
+                  "reportingApp": [
+                    "reportingAppVersion"
+                  ],
+                  "reportingAppVersion": [
+                    "reportingApp"
+                  ]
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "message"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "file"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "maxLength": 16384
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                  },
+                  "subjectSource": {
+                    "const": "generated"
+                  },
+                  "reportingApp": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    },
+                    "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+                    "title": "Reportingapp",
+                    "type": "string"
+                  },
+                  "reportingAppVersion": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    },
+                    "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+                    "title": "Reportingappversion",
+                    "type": "string"
+                  },
+                  "app": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "component": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "traceId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "file": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Complete report stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting report"
+          },
+          "410": {
+            "description": "Excised report"
+          },
+          "413": {
+            "description": "Missing length or body too large"
+          },
+          "415": {
+            "description": "Expected multipart/form-data"
+          },
+          "422": {
+            "description": "Invalid report or retry key"
+          },
+          "507": {
+            "description": "Insufficient inbox capacity"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Artifact": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name"
+          },
+          "mediaType": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$",
+            "title": "Mediatype"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 134217728.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Size"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          },
+          "profile": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Profile",
+            "default": "file"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "mediaType",
+          "size",
+          "sha256"
+        ],
+        "title": "Artifact"
+      },
+      "Capabilities": {
+        "properties": {
+          "ufb": {
+            "type": "string",
+            "title": "Ufb",
+            "default": "2026.12.20"
+          },
+          "chunkBytes": {
+            "type": "integer",
+            "title": "Chunkbytes",
+            "default": 1048576
+          },
+          "maxBytes": {
+            "type": "integer",
+            "title": "Maxbytes",
+            "default": 134217728
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features",
+            "default": [
+              "history",
+              "offset-upload",
+              "notes",
+              "excision",
+              "privacy-review"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Capabilities"
+      },
+      "Manifest": {
+        "anyOf": [
+          {
+            "properties": {
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message"
+            ]
+          },
+          {
+            "properties": {
+              "artifacts": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "artifacts"
+            ]
+          }
+        ],
+        "if": {
+          "properties": {
+            "subjectSource": {
+              "const": "generated"
+            }
+          },
+          "required": [
+            "subjectSource"
+          ]
+        },
+        "then": {
+          "properties": {
+            "subject": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject"
+          ]
+        },
+        "properties": {
+          "$schema": {
+            "type": "string",
+            "const": "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json",
+            "title": "$Schema"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16384,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "subjectSource": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "generated"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subjectsource"
+          },
+          "reportingApp": {
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "title": "Reportingapp"
+          },
+          "reportingAppVersion": {
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "title": "Reportingappversion"
+          },
+          "app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component"
+          },
+          "traceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traceid"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/Artifact"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Artifacts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "$schema",
+          "id"
+        ],
+        "dependentRequired": {
+          "reportingApp": [
+            "reportingAppVersion"
+          ],
+          "reportingAppVersion": [
+            "reportingApp"
+          ]
+        },
+        "title": "Manifest"
+      },
+      "Note": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 16384,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "message"
+        ],
+        "title": "Note"
+      },
+      "PrivacyCheck": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "manifest",
+              "attachment",
+              "note"
+            ],
+            "title": "Location"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "unchecked",
+              "screened"
+            ],
+            "title": "Status"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "status"
+        ],
+        "title": "PrivacyCheck"
+      },
+      "Progress": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "offset",
+          "complete"
+        ],
+        "title": "Progress"
+      },
+      "Receipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "received": {
+            "type": "string",
+            "title": "Received"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "received"
+        ],
+        "title": "Receipt"
+      },
+      "Submission": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "received": {
+            "type": "string",
+            "title": "Received"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/Manifest"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/Progress"
+            },
+            "type": "array",
+            "title": "Transfers"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "received",
+          "manifest",
+          "transfers",
+          "notes"
+        ],
+        "title": "Submission"
+      }
+    }
+  }
+}

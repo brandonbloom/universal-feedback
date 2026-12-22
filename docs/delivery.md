@@ -1,5 +1,7 @@
 # Delivery
 
+**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the SDKs, apps and receivers use until they move to it.
+
 A **destination** tells the sender where to send feedback. It might be a single URL that accepts a POST and offers no way back. A **tracker** lets the reporter check on a submission later. Delivery can work without one.
 
 An app normally uses a [report builder](builder.html). The app supplies text and files, shows them in one editable draft and delivers them when the reporter chooses **Send**. The delivery method determines what crosses the wire. The [bundle format](bundle.html) describes a report at rest.
@@ -110,4 +112,4 @@ A pending transfer has no result. An unchecked file requires manual review. Scre
 
 <h2 id="api">API reference</h2>
 
-Expand an operation for request parameters, body formats and responses generated from the [OpenAPI document](spec/openapi.json).
+Expand an operation for request parameters, body formats and responses generated from the [OpenAPI document](spec/2026.12.20/openapi.json).

@@ -10,6 +10,7 @@ from zipfile import ZipFile
 import jsonschema
 from fastapi.testclient import TestClient
 
+from ufb.model import VERSION
 from ufb.archive import compose, pack, unpack
 from ufb.privacy import machine_view
 from ufb.server import create
@@ -65,8 +66,8 @@ class Protocol(TestCase):
             self.assertIn("media-src 'self' blob:;", response.headers["content-security-policy"])
 
     def test_reporting_app(self):
-        schema = json.loads(Path("spec/manifest.schema.json").read_text())
-        form = json.loads(Path("spec/openapi.json").read_text())["paths"]["/ufb/form"]
+        schema = json.loads(Path("spec", VERSION, "manifest.schema.json").read_text())
+        form = json.loads(Path("spec", VERSION, "openapi.json").read_text())["paths"]["/ufb/form"]
         form_schema = form["post"]["requestBody"]["content"]["multipart/form-data"]["schema"]
         report, parts = compose("note", app="Player", reporting_app="🌲" * 120,
                                 reporting_app_version="sample@example.org")
@@ -95,7 +96,7 @@ class Protocol(TestCase):
                     type(report).model_validate(payload)
 
     def test_subject(self):
-        schema = json.loads(Path("spec/manifest.schema.json").read_text())
+        schema = json.loads(Path("spec", VERSION, "manifest.schema.json").read_text())
         self.payload.update(subject="Playback stopped", subjectSource="generated")
         jsonschema.validate(self.payload, schema)
         report = type(self.manifest).model_validate(self.payload)
@@ -116,7 +117,7 @@ class Protocol(TestCase):
                 type(report).model_validate(invalid)
 
     def test_schema_and_invalid(self):
-        schema = json.loads(Path("spec/manifest.schema.json").read_text())
+        schema = json.loads(Path("spec", VERSION, "manifest.schema.json").read_text())
         jsonschema.validate(self.payload, schema)
         for path in Path("examples").glob("*.json"):
             jsonschema.validate(json.loads(path.read_text()), schema)

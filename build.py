@@ -14,7 +14,7 @@ import markdown
 from pagefind_bin import get_executable
 
 from api_reference import api_reference, json_example
-from site_sections import destinations, drafts, groups, sections
+from site_sections import destinations, groups, sections, spec
 from ufb.model import DESTINATION_SCHEMA, SDK, VERSION
 
 
@@ -56,6 +56,7 @@ def embed_sizes():
     return "\n".join(table)
 
 
+EDITION = json.loads(Path("spec/openapi.json").read_text())["info"]["version"]
 static = os.getenv("UFB_STATIC_SITE") == "1"
 body_tag = "<body data-static>" if static else "<body>"
 out = Path("dist")
@@ -195,17 +196,11 @@ def profile_reference():
     return "".join(rows)
 
 
-if drafts:
-    (out / "draft").mkdir(exist_ok=True)
-    for asset in Path("drafts/spec").glob("*.json"):
-        shutil.copy(asset, out / "draft")
-
-
-def draft_source(slug):
-    """Read a draft, pointing its links at the built pages and schemas."""
-    text = Path(f"drafts/spec/{slug.removeprefix('draft-')}.md").read_text()
-    text = re.sub(r"\]\((sink|tracker|decisions)\.md", r"](draft-\1.html", text)
-    return re.sub(r"\]\(([a-z.]+\.json)\)", r"](draft/\1)", text)
+def spec_source(slug):
+    """Read a spec page, pointing its links at the built pages and schemas."""
+    text = Path(f"spec/{slug}.md").read_text()
+    text = re.sub(r"\]\(([a-z]+)\.md", r"](\1.html", text)
+    return re.sub(r"\]\(([a-z.]+\.json)\)", r"](spec/\1)", text)
 
 
 search_button = Path("site/search.html").read_text()
@@ -243,7 +238,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         ' aria-current="true"' if slug in sections and slug not in destinations else ""
     )
     if slug in sections:
-        content = draft_source(slug) if slug in drafts else Path(f"docs/{slug}.md").read_text()
+        content = spec_source(slug) if slug in spec else Path(f"docs/{slug}.md").read_text()
         if slug == "web":
             content = content.replace("<!-- embed-sizes -->", embed_sizes())
         body = markdown.markdown(
@@ -268,7 +263,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
             body += profile_reference()
         if slug == "delivery":
             body += api_reference()
-        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>{"Draft for review" if slug in drafts else f"Unstable · {VERSION}"}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>{f"Unstable · {EDITION if slug in spec else VERSION}"}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
     elif slug == "demo":
         content = (little_list / "demo.html").read_text()
     else:
@@ -295,8 +290,8 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 {feedback(title)}</div></nav></header>
 <main class="wrap">{content}</main>
 {search_dialog}{viewer}
-<footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {VERSION}</span>
-<a href="delivery.html#api">OpenAPI 3.1 →</a><a href="spec/{VERSION}/manifest.schema.json">JSON Schema →</a></div></footer></body></html>""")
+<footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {EDITION}</span>
+<a href="spec/openapi.json">OpenAPI 3.1 →</a><a href="spec/feedback.schema.json">JSON Schema →</a></div></footer></body></html>""")
 
 # Index only the documentation we rendered, excluding navigation, apps, the
 # duplicate handbook and any unrelated HTML left in a development build.

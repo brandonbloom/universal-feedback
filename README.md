@@ -38,8 +38,8 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 - [Brand & theme](https://www.brandonbloom.name/universal-feedback/branding.html) and [UI principles](docs/ui.md)
 - [Start guide](docs/start.md) and [SDK integration](docs/clients.md)
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
-- [File format](docs/bundle.md) and [JSON Schema](spec/manifest.schema.json)
-- [HTTP binding](docs/delivery.md) and [OpenAPI](spec/openapi.json)
+- [Spec](spec/README.md): the [report format and sending](spec/sink.md), and [following reports](spec/tracker.md)
+- What the SDKs still use while they move to it: [file format](docs/bundle.md) and [HTTP binding](docs/delivery.md)
 - [Privacy boundaries](docs/privacy.md) and [prior art](docs/prior.md)
 - [Review decisions](docs/review.md) and [private adoption notes](ADOPTION.md)
 

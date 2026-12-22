@@ -1,4 +1,4 @@
-// Package sink implements the draft sink spec in drafts/spec/sink.md. It takes
+// Package sink implements the draft sink spec in spec/sink.md. It takes
 // feedback reports and offers no way to read them back over the network.
 package sink
 

@@ -6,11 +6,11 @@
   },
   {
     "name": "every field",
-    "markdown": "---\nufb: 2026.12.22\nid: 192e61c0-5fc0-482a-a038-e660781455f2\ntime: 2026-12-21T19:04:00-08:00\nsubject: Captions freeze\napp: Corkboard\nversion: 2.4\nurl: https://example.org/board\nreply: kim@example.org\nvia: UFB for iOS 0.1\n---\nHi\n",
+    "markdown": "---\nufb: 2026.12.22\nid: 192e61c0-5fc0-482a-a038-e660781455f2\ntime: 2026-12-21T19:04:00-08:00\nsubject: Captions freeze\napp: Corkboard\nversion: 2.4\nurl: https://example.org/board\nreply: sam@example.org\nvia: UFB for iOS 0.1\n---\nHi\n",
     "accept": true,
     "fields": {
       "version": "2.4",
-      "reply": "kim@example.org"
+      "reply": "sam@example.org"
     }
   },
   {

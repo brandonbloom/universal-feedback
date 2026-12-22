@@ -1,4 +1,4 @@
-# Decisions
+# Decision log
 
 When goals conflict, the higher one wins. Brandon approved this order on 2026-12-22.
 
@@ -26,7 +26,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Who decides which details are asked for? | The SDK or the site description. Fields can depend on other answers, and implied ones start collapsed. | |
 | How does the format change? | Editions are named by date. Once stable, they only add and never break compatibility. | |
 
-## Proposed in this draft
+## Proposed
 
 | Question | Proposal | Settled by | Reopen if |
 | --- | --- | --- | --- |
