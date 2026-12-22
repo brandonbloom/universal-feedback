@@ -99,8 +99,7 @@ class Contract(TestCase):
         site = Path("dist")
         self.assertIn('href="vision.html"', (site / "start.html").read_text())
         self.assertIn('id="vision"', (site / "handbook.html").read_text())
-        private = [Path(name) for name in ("ADOPTION.md", "HANDOFF.md", "spec/decisions.md")]
-        for source in private:
+        for source in [Path("spec/decisions.md")]:
             self.assertFalse((site / source.name).exists())
             title = source.read_text().splitlines()[0].removeprefix("# ")
             for page in site.glob("*.html"):

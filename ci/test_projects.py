@@ -103,6 +103,11 @@ class Projects(unittest.TestCase):
             found = re.findall(r"\b(?:macos|xcode)-[\w.-]+", path.read_text(), re.IGNORECASE)
             self.assertEqual(found, [], f"{path} uses a paid Mac. Use mac-vm, see docs/contribute-apple.md.")
 
+    def test_workflow_actions_are_pinned(self):
+        for path in Path(".github/workflows").glob("*.y*ml"):
+            for action in re.findall(r"uses: +(\S+)", path.read_text()):
+                self.assertRegex(action, r"@[0-9a-f]{40}$", f"{path} should pin {action} to a commit")
+
     def test_push_does_not_schedule_ci(self):
         with self.assertRaises(ValueError):
             plan("push")

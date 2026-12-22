@@ -1,5 +1,8 @@
 # Universal Feedback Bus (UFB)
 
+> [!WARNING]
+> **It's early, and there's nothing to see here yet.** UFB is an experiment being built in the open. Everything will change without notice, including the report format, and nothing is ready to depend on.
+
 The name **Universal Feedback Bus** is a nod to USB. The B also stands for **Universal Feedback Bundle**, the portable file you can inspect offline or send to a receiver using the **UFB Protocol**.
 
 UFB is one way to give feedback on any app or website, whether or not its makers have adopted it. The long-term goal is for every product to have a feedback address that people and software can find. You can send ordinary email to any address, or straight to a website that takes reports. See the [design goals](docs/vision.md) and [roadmap](docs/roadmap.md).
@@ -8,7 +11,7 @@ This is an unstable, local-first reference implementation for capturing and deli
 
 **Review draft · CalVer 2026.12.22 · SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** There is no commitment yet to API stability, compatibility or publication.
 
-**Continuing this project?** Start with the [project handoff and next-pass plan](HANDOFF.md), [design goals](docs/vision.md) and [operator adoption plan](ADOPTION.md). The handoff and adoption plan are private. The website and offline handbook include the general vision.
+**New here?** Start with the [design goals](docs/vision.md) and [roadmap](docs/roadmap.md). To report a vulnerability, see the [security policy](SECURITY.md).
 
 Run `git lfs install --local` and `git lfs pull` before building the site. The guides reuse reviewed SwiftBook and Storybook images.
 
@@ -42,7 +45,7 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
 - [Spec](spec/README.md): the [report format and sending](spec/sink.md), and [following reports](spec/tracker.md)
 - [Privacy boundaries](docs/privacy.md) and [prior art](docs/prior.md)
-- [Review decisions](docs/review.md) and [private adoption notes](ADOPTION.md)
+- [Review decisions](docs/review.md) and the [decision log](spec/decisions.md)
 
 The static site is built from an explicit set of public sources. Only distribute a clean dist build after review. Keep deployment-specific notes, credentials and real reports out of the public tree.
 
@@ -63,7 +66,7 @@ The live suite starts disposable receivers on loopback. It exercises the browser
 
 ## Before release
 
-Follow the [release checklist](docs/review.md#release-checklist), including removal of the documentation site’s local collector settings. Review security, identity, size limits and version negotiation. No credentials, package registry account, vendor service or GitHub remote are needed for local use.
+Follow the [release checklist](docs/review.md#release-checklist), including removal of the documentation site’s local collector settings. Review security, identity, size limits and version negotiation. No credentials, package registry account or vendor service are needed for local use.
 
 ## License
 

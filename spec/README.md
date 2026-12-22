@@ -2,7 +2,7 @@
 
 - [Sink spec](sink.md): the bundle, sending it, finding where to send it, and asking for details
 - [Tracker spec](tracker.md): following a report, replying, removing it, and saved drafts
-- [Decision log](decisions.md): what was decided, why, and what would reopen it. It names people, so it stays off the public site.
+- [Decision log](decisions.md): what was decided, why, and what would reopen it. It is a working document, so it stays off the site.
 - [Report fields](feedback.schema.json), [site description](destination.schema.json), [form](form.schema.json), [annotations](annotations.schema.json), [sink API](openapi.json) and [tracker report](report.schema.json)
 - [Examples](examples/cases.json): good and bad reports with the expected result
 - [Composer examples](examples/composer.json): how a message splits into text and files, and which form fields show
