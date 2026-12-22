@@ -14,7 +14,7 @@ An app normally uses a [report builder](builder.html). The app supplies text and
 | A script or an HTML form with ordinary files | Use a single [multipart POST](#form). The receiver builds the inventory. |
 | Large files or unreliable connectivity | Use [resumable HTTP](#resumable). The sender declares the files and retries missing bytes. |
 | A site with only a feedback mailbox | Prepare an [email draft](#email-delivery) with the bundle attached. |
-| A saved .ufb or unpacked directory | The [CLI](cli.html) verifies it locally, then sends the declaration and files over resumable HTTP. A raw .ufb upload would be a separate method. |
+| A saved .ufb or unpacked directory | The [Python client](python.html) checks it locally, then sends the declaration and files over resumable HTTP. The [new format](sink.html) sends the file itself. |
 
 <h2 id="email-delivery">Email delivery</h2>
 

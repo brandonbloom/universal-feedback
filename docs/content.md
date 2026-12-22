@@ -37,10 +37,9 @@ For a freeze from 2.5 to 4.2 seconds, attach the video first. Use its artifact I
 | [JavaScript](web.html) | Call `ReportBuilder.annotate` with the selected file, comment and target. Also supports rectangles and page targets. |
 | [Swift](swift.html) | Build `MediaComment` values. Add the artifact and bytes returned by `try MediaComment.attachment(comments, for: artifacts)`. |
 | [Android](android.html) | Pass a list of `MediaComment` values to `draft.review(comments)`. |
-| [Go](go.html) | Call `draft.Annotate(comments)` with a slice of `ufb.MediaComment` values. |
 | [Python](python.html) | Use the new manifest and files returned by `ufb.annotations.annotate(manifest, files, comments)`. |
 
-The Swift, Kotlin, Go and Python helpers take millisecond offsets and optional point coordinates. They write the same timestamp strings as this JavaScript example.
+The Swift, Kotlin and Python helpers take millisecond offsets and optional point coordinates. They write the same timestamp strings as this JavaScript example.
 
 ```js
 builder.annotate({

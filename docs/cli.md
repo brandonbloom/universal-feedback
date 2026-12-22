@@ -2,118 +2,97 @@
 
 Build the Go CLI from the checkout with `go build -o bin/ufb ./cmd/ufb`. On Windows, use `bin/ufb.exe`. These examples use the executable from the repository root.
 
-Use `bin/ufb mcp -receiver http://127.0.0.1:8787` to start the [MCP server](mcp.html) over stdio.
+The CLI writes the bundle in the [sink spec](sink.html). Studio, the apps and the other SDKs still use the [older bundle](bundle.html) and move over next.
 
-## Capture offline
+## Write a report offline
 
 ```sh
-bin/ufb collect
 bin/ufb pack -message "Playback paused" -subject "Playback issue" -system sample.ufb examples/note.json
-bin/ufb verify sample.ufb
 bin/ufb inspect sample.ufb
 bin/ufb list sample.ufb
 bin/ufb screen sample.ufb
 ```
 
-Use `-app "Task Board"` for the product under discussion. To identify the software creating the report, supply `-reporting-app "Help Desk" -reporting-app-version "2.4"` together. Both labels follow the [report context rules](bundle.html#report-context).
+Put flags before the output path. Files after it are attached under their own names. `-app` and `-version` name the product the report is about, and `-field NAME=VALUE` adds any other detail. Keep private text out of shell history: `-message -` reads standard input. The CLI never replaces a file.
 
-Put flags before the output path. Use `-subject` for an optional [single-line label](bundle.html#subjects) of up to 120 Unicode scalar values. The CLI treats this as a typed subject. Keep private text out of shell history. Use `-message -` to read standard input. For a report without diagnostics, run `bin/ufb pack -message "Playback paused" note.ufb`. A file alone also works. Ordinary files after the output path retain their base names. Choose a new output name each time.
+<h2 id="markdown">Pack a finished report</h2>
 
-<h2 id="markdown">Pack a Markdown report</h2>
+A report can be [a single Markdown file](sink.html). Inspect or send it directly, with no packing.
 
-Start with [a single Markdown file](bundle.html#markdown). Inspect or verify it directly. Pack it before sending to a client that expects a ZIP.
-
-```sh
-bin/ufb inspect examples/feedback.md
-bin/ufb verify examples/feedback.md
-bin/ufb pack --markdown examples/feedback.md task-order.ufb
-```
-
-To attach a screenshot, add `![Task order](order.png)` to the body of your own `feedback.md`. Map the link to a file you’ve reviewed. The link and file names can differ.
+To add files, make a folder that holds `feedback.md` and an `attachments` folder. Show a picture between two paragraphs with a line such as `![Task order](attachments/order.png)`. Then pack the folder, or zip it yourself.
 
 ```sh
-bin/ufb pack --markdown feedback.md --resource order.png=redacted.png with-image.ufb
-bin/ufb inspect with-image.ufb
+bin/ufb verify report
+bin/ufb pack -from report report.ufb
 ```
 
-Repeat `--resource` for each selected destination. Use simple inline links or images with relative paths containing letters A–Z or a–z, digits, dots, underscores, hyphens and forward slashes. Avoid parent paths, nested labels, escapes and link titles. To replace a remote reference with a reviewed local copy, use `--resource https://example.org/order.png=redacted.png`. Use a simple HTTPS URL without credentials, query or fragment. An unmatched mapping fails. Unselected links stay in the message. The packer never downloads content.
-
-Start with a standalone note without an inventory. Put report fields in the front matter and supply files only through mappings. Packing unchanged text preserves the ID. Adding resources creates a new ID, so retry with the saved archive.
+`-from` keeps the text exactly as it is. Give `feedback.md` an `id`, so that sending it twice is safe. The CLI refuses a folder that holds anything else, because it may be private.
 
 ## Preview optional diagnostics
 
-`collect` prints JSON locally. With no flags it previews `-system`. With flags it shows only the requested fields. For example, compare `bin/ufb collect -cpu` with `bin/ufb collect -system -cpu -runtime`.
+`collect` prints JSON locally. With no flags it previews `-system`. With flags it shows only the requested fields.
 
-| Flag | Fields in system.json |
+| Flag | Fields in data/system.json |
 | --- | --- |
 | `-system` | OS and architecture of the CLI binary |
 | `-cpu` | Logical CPUs available to the CLI at startup |
 | `-runtime` | CLI Go version and GOMAXPROCS |
 
-Repeat the desired flags on `pack` to take a fresh snapshot. These values describe the CLI's execution environment. They can differ from the affected app's settings. The collectors omit host names, user names, environment listings and command lines.
+Repeat the flags on `pack` to include a fresh copy. These values describe the CLI's own environment, which can differ from the affected app's. The collectors omit host names, user names, environment listings and command lines.
 
 ## Attach reviewed Go dumps
 
-Use synthetic fixtures for the demo. Review the exact files first. Stacks can reveal source paths and arguments. Core dumps can contain credentials, private messages and other process memory. Leave them out if you cannot review them or the destination lacks appropriate protections.
+Stacks can reveal source paths and arguments. Core dumps can hold credentials, private messages and other process memory. Leave them out if you can't review them.
 
 ```sh
 printf 'goroutine 1 [running]:\nexample.main()\n' > stacks.txt
 printf '\000\001\002' > sample.bin
 bin/ufb pack -reviewed-dumps -go-goroutines stacks.txt -go-core sample.bin dumps.ufb
-bin/ufb inspect dumps.ufb
 bin/ufb screen dumps.ufb
 ```
 
-In PowerShell, create equivalent fixtures with `Set-Content -Encoding utf8 stacks.txt 'goroutine 1 [running]'` and `[IO.File]::WriteAllBytes("$PWD/sample.bin", [byte[]](0,1,2))`. Use the same CLI flags on Windows.
+They become `data/go-goroutines.txt`, which must be UTF-8 text, and `data/go-core.bin`, which is never scanned or scrubbed. Both `pack` and `send` need `-reviewed-dumps`. A dump attached as an ordinary file skips this check, because the CLI can't tell what a file holds.
 
-Either flag works alone and can repeat. The CLI reads existing files without attaching to a process. It preserves the bytes and substitutes fixed display names.
+## Review and scrub
 
-| Flag and profile | Display name | Treatment |
-| --- | --- | --- |
-| `-go-goroutines` | goroutines.txt | UTF-8 text without NUL bytes, stored as text/plain. No stack syntax check. |
-| `-go-core` | core.bin | Opaque application/octet-stream. No format check, text scan or scrub. |
-
-Use regular, nonempty files. The entire inventory allows 16 attachments and 128 MiB of payload, including system.json. Oversize inputs fail without truncation. Passing a dump as an ordinary positional file skips profile handling and the review requirement. The CLI cannot infer sensitivity from file contents.
-
-## Review offline
-
-`verify` checks every payload without extraction. Use `inspect` to review the subject, message, context and inventory. `screen` reports matching categories, unchecked file count and, when present, unchecked paths and Go dump paths. A clean scan can miss encoded values, private paths and other sensitive data. See [privacy limits](privacy.html).
-
-Use `cat FILE.ufb PATH` to stream one member listed by `list`. Treat the bytes as untrusted. Avoid printing raw binary or terminal controls. To remove evidence before sharing, pack a new bundle with fewer inputs. Keep local archives private because ZIP contents are unencrypted.
-
-## Scrub a copy
+`verify` checks the whole report. `screen` names the kinds of private data it finds in each file and lists the files only a person can check. A clean result proves nothing. See [privacy limits](privacy.html). `cat REPORT PATH` prints one file from `list`. Treat it as untrusted.
 
 ```sh
 bin/ufb scrub -pattern '\bExampleUser\b' sample.ufb reviewed.ufb
 ```
 
-This local experiment replaces matches in text, display names, the subject and the message. It clears `subjectSource` if the subject changes. It assigns new IDs, drops both reporting fields, app, component and trace context and converts attachments to plain text. Binary files and unsupported encodings stop the export. Inspect the result before sending. The source stays intact. Use synthetic examples because shell history and process listings may retain arguments.
+`scrub` replaces matches in the message, subject, file names and text files of a copy. It drops every other detail and gives the copy a new ID. It stops at a file it can't read as text. Inspect the result before sending.
 
-## Deliver and retry
+## Send and follow
+
+Start a [receiver](receiver.html) in another shell, then send to it.
+
+```sh
+bin/ufb sink -tracker -dir "$(mktemp -d)"
+```
 
 ```sh
 bin/ufb send reviewed.ufb
-bin/ufb history
+bin/ufb reports
 ```
 
-The default receiver is the [local demo](start.html). Set `UFB_URL` to choose a trusted origin. The CLI prints the receipt before uploading attachments. Check the exit status for completion. Rerun send with the same file to resume. Use `read ID` to inspect progress or `note ID MESSAGE` to append a follow-up.
+Set `UFB_URL` to any page of the site that should get the report. The CLI reads the site's description, prints where the report goes and who can read it, then sends it. Check the exit status. To retry, run the same command again.
 
-For bundles with either Go dump profile, review the destination and contents again before running `bin/ufb send -reviewed-dumps dumps.ufb`. Each attempt requires the flag before the CLI submits even the manifest. This confirmation applies only to this CLI invocation. Scrubbing converts stack text to the generic file profile, so review that copy independently.
-
-Pass an unpacked bundle directory in place of the archive, for example `bin/ufb verify ./report` or `bin/ufb list ./report`. The [Go SDK](go.html) looks for `feedback.yaml` at its root. Keep unrelated files outside the directory.
-
-## Inspect addenda together
+If the receiver is a [tracker](tracker.html), the answer includes a `report` address. Use it to follow up.
 
 ```sh
-bin/ufb pack -message "A second observation" follow-up.ufb
-bin/ufb layers sample.ufb follow-up.ufb
+bin/ufb read ADDRESS
+echo "It works now." | bin/ufb reply ADDRESS -
+bin/ufb remove ADDRESS
 ```
 
-The local view lists all files under `artifacts/<id>` and gives each manifest its own `layers/<order>-<bundle-id>/` directory. Pass `-cat PATH` before the input files to stream one member. The caller chooses the order and must have access to every layer. Repeated bundle or artifact IDs fail. No bytes are copied into a new archive or sent to a receiver.
+Use `reply ADDRESS FILE.ufb` to answer with files. Only a tracker on your own computer works today, because the CLI can't sign in yet.
 
 ## Work with a private tracker
 
-The operator CLI targets the project’s configured tracker independently of `UFB_URL`. The tracker keeps complete reports and attachments. The CLI replaces `ufb sync`. Stop any old importer before switching. No local receiver, automatic download or acknowledgement is needed.
+This operator tool still uses the older format.
+
+The operator CLI targets the project’s configured tracker independently of `UFB_URL`. The tracker keeps complete reports and attachments. No local receiver, automatic download or acknowledgement is needed.
 
 Use an operator credential file (mode 0600) with literal assignments for `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Omit `-credentials FILE` to use environment variables. Keep credentials, IDs, previews and downloads outside Git and public logs.
 

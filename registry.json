@@ -48,8 +48,8 @@
     "name": "Go SDK",
     "kind": "SDK",
     "stack": "Go",
-    "entry": "archive.go",
-    "use": "Build and verify archives, open payloads through fs.FS and deliver reports.",
+    "entry": "draft.go",
+    "use": "Write, read, screen and send reports, and follow them.",
     "data": "Local bundles and reviewed files",
     "guide": "go"
   },

@@ -89,7 +89,7 @@ Use the [documentation trial](discovery.html) to test local delivery from the br
 
 ## Proposal for layered bundles
 
-The [Go CLI](cli.html) can overlay an addendum on the original for local inspection. Both inputs are ordinary [bundles](bundle.html). A viewer could open a playback report and a later server log together while each archive remains independently inspectable. Completing an upload already declared in the original manifest would add no layer.
+In the [tracker spec](tracker.html), an addition is a reply: a second report beside the first, which never changes. A viewer could open a playback report and a later server log together while each archive remains independently inspectable.
 
 The experiment keeps each manifest under a distinct layer path and rejects conflicting IDs. No addendum relationship is sent over HTTP. Hiding a file in a later layer leaves the original bytes intact. Excision must remove those bytes from the underlying layers.
 
