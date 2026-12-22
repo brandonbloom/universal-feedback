@@ -13,7 +13,7 @@ The message is a run of blocks: text, a picture, more text. People can write bef
 - Attaching, pasting or capturing one picture puts it in the message at the cursor. Adding several at once puts them in the gallery.
 - Every block can move up, move down, or leave the message for the gallery. Offer this in a menu that works by pointer, keyboard and touch. Dragging is a shortcut.
 - Removing a picture joins the text around it. Nobody should lose words by removing a picture.
-- Save the order inside the message itself. Each placed picture is a [Markdown image](bundle.html#placed-media) in its own paragraph.
+- Save the order inside the message itself. Each placed picture is a [Markdown image](bundle.html#placed-media) in its own paragraph, and each placed video is a link.
 
 Pictures and videos outside the message share a **Media** gallery. Everything else goes under **Files** with a generic icon and a quiet size. Long groups collapse.
 
@@ -40,7 +40,7 @@ Show detail fields such as steps, build or browser only when the app or site ask
 
 - Every field is optional for the person writing.
 - A field or group can depend on another answer. If **Platform** is Web, **Browser** can appear. Leave out the answers to fields that are no longer shown.
-- When software has already filled in a group, collapse it and show its values in the heading. The person can open, correct or remove it.
+- Collapse the answers that software already filled in, and show their values on the collapsed line. The person can open, correct or remove it.
 
 ## Write for the next action
 

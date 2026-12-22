@@ -14,7 +14,7 @@ A screenshot can be the whole report. A log can support a two-line message. Both
 | Details | Related values grouped by source, such as app name and version | Common report fields or a named [collector profile](profiles.html) |
 | Annotation | A comment on a point, passage, moment or range | A separate [annotations file](annotations.html) linked to the target |
 
-A **suggestion** gives the sender a choice. The browser extension preselects the tab capture and asks for confirmation before sharing it. Selected text stays out until added. Check what a screenshot reveals before adding it. A comment pin does nothing to conceal the pixels underneath.
+A **suggestion** gives the sender a choice. The browser extension preselects the tab capture and asks for confirmation before sharing it. Selected text stays out until added. An app can mark a suggestion as [important](web.html#suggestions) to ask about it once at **Send**. Check what a screenshot reveals before adding it. A comment pin does nothing to conceal the pixels underneath.
 
 ## What each editor can do
 

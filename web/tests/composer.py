@@ -68,7 +68,7 @@ with sync_playwright() as playwright:
     }""")
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "client.js",
-        "send-checks.js", "routes.js",
+        "send-checks.js", "routes.js", "message.js", "message-editor.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -86,18 +86,20 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Enlarge paste.png").click()
     expect(page.get_by_role("dialog", name="paste.png")).to_be_visible()
     page.keyboard.press("Escape")
-    page.locator("#items .handle").click()
+    page.locator(".attachment .handle").click()
     page.get_by_role("button", name="Move to gallery").click()
-    page.locator("#items .handle").click()
-    page.get_by_role("button", name="Insert inline").click()
-    page.locator("#items .handle").click()
+    page.locator(".attachment .handle").click()
+    page.get_by_role("button", name="Put in message").click()
+    page.locator(".attachment .handle").click()
     page.get_by_role("button", name="Annotate", exact=True).click()
     editor = page.locator(".media-editor")
     editor.get_by_text("Add center pin").click()
     editor.get_by_label("Comment 1", exact=True).fill("Discard this change")
     editor.get_by_text("Cancel").click()
-    expect(page.locator("#items ol")).to_have_count(0)
+    expect(page.locator(".attachment ol")).to_have_count(0)
+    page.locator(".attachment .handle").click()
     page.get_by_role("button", name="Remove paste.png").click()
+    expect(page.locator(".attachment")).to_have_count(0)
     page.evaluate("""() => {
       navigator.mediaDevices.getDisplayMedia = async options => {
         if (options.audio !== false) throw Error("Unexpected audio");
@@ -122,20 +124,20 @@ with sync_playwright() as playwright:
     page.locator("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
     assert requests.count("collect.js") == 1
-    expect(page.locator("#items video")).to_have_count(0)
+    expect(page.locator(".attachment video")).to_have_count(0)
     page.locator("#add-tool").click()
     page.locator("#record").click()
     page.get_by_text("Stop recording").wait_for()
     page.evaluate("framesReady")
     page.get_by_text("Stop recording").click()
-    expect(page.locator("#items video")).to_have_js_property("videoWidth", 80)
+    expect(page.locator(".attachment video")).to_have_js_property("videoWidth", 80)
     assert page.evaluate("track.readyState") == "ended"
-    page.locator("#items .handle").click()
+    page.locator(".attachment .handle").click()
     page.get_by_role("button", name="Annotate", exact=True).click()
     editor.get_by_text("Comment here").click()
     editor.get_by_label("Comment 1", exact=True).fill("First frame")
     editor.get_by_text("Done").click()
-    expect(page.locator("#items ol")).to_have_text("0s · First frame")
+    expect(page.locator(".attachment ol")).to_have_text("0s · First frame")
     page.locator("#message").fill("Playback test")
     with page.expect_download() as download:
         save_bundle(page)
@@ -147,8 +149,10 @@ with sync_playwright() as playwright:
         assert comment["artifactId"] == video["id"]
         assert comment["time"] == {"start": "0s"}
         assert comment["comment"] == "First frame"
+        assert sent["message"] == f"Playback test\n\n[{video['name']}](artifacts/{video['id']})"
     page.locator("#message").fill("")
-    page.locator("#items button[aria-label^=Remove]").first.click()
+    page.locator(".attachment .handle").click()
+    page.locator(".tool-menu button[aria-label^=Remove]").click()
     composer = page.get_by_role("dialog", name="Create feedback")
     expect(page.locator("#where, #notice, #more:visible")).to_have_count(0)
     box = composer.bounding_box()
@@ -231,7 +235,7 @@ with sync_playwright() as playwright:
     page.locator("#generated").wait_for()
     details_keys = {"app", "component", "reportingApp", "reportingAppVersion"}
     context = page.get_by_role("checkbox", name="Include page details", exact=True)
-    expect(page.locator("#items input[type=checkbox]")).to_have_count(1)
+    expect(page.locator("#context input[type=checkbox]")).to_have_count(1)
     expect(context).to_have_accessible_description("Sample 1.2.0 / Player")
     assert context.is_checked()
     warning = page.get_by_text("Check files and media metadata", exact=False)
@@ -411,11 +415,11 @@ with sync_playwright() as playwright:
           client: {base: location.origin, async submit(m) { sent.push(m) }, async resume() {}},
         });
     }""")
-    expect(page.locator("#suggestions pre")).to_have_text("Visible")
+    expect(page.locator("#suggestions .quote")).to_have_text("Visible")
     warn = page.get_by_role("dialog", name="Send checks")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(warn).to_contain_text("a screenshot")
-    expect(warn).to_contain_text("Selected text")
+    expect(warn).not_to_contain_text("Selected text")
     expect(warn).to_contain_text("App · <b>Add evidence?</b>")
     expect(warn.locator("b")).to_have_count(0)
     warn.get_by_text("Cancel", exact=True).click()
@@ -425,7 +429,7 @@ with sync_playwright() as playwright:
     expect(warn).to_contain_text("App · <b>Add evidence?</b>")
     warn.get_by_text("Cancel", exact=True).click()
     page.get_by_role("button", name="Send", exact=True).click()
-    warn.get_by_text("Continue", exact=True).click()
+    warn.get_by_text("Send anyway", exact=True).click()
     expect(details).to_be_visible()
     page.keyboard.press("Escape")
     expect(success).to_have_count(0)
@@ -456,23 +460,19 @@ with sync_playwright() as playwright:
         getSelection().removeAllRanges();
         await opening;
     }""")
-    expect(page.locator("#suggestions pre")).to_have_text("<secret> 🪐")
+    expect(page.locator("#suggestions .quote")).to_have_text("<secret> 🪐")
+    # An undecided suggestion stays out without a prompt.
     with page.expect_download() as download:
         save_bundle(page)
-        expect(warn).to_contain_text("Selected text")
-        warn.get_by_text("Continue", exact=True).click()
     with ZipFile(download.value.path()) as archive:
         assert archive.namelist() == ["feedback.yaml"]
         assert b"secret" not in archive.read("feedback.yaml")
-    save_bundle(page)
-    warn.get_by_text("Add selected text").click()
-    expect(page.locator("#include")).to_have_attribute("aria-pressed", "true")
-    page.locator("#exclude").click()
-    page.locator("#include-all").click()
-    expect(page.locator("#include")).to_have_attribute("aria-pressed", "true")
-    page.locator("#exclude").click()
+    page.get_by_role("button", name="Leave out Selected text").click()
+    expect(page.locator("#suggestions")).to_be_hidden()
+    expect(page.locator("#add-tool")).to_be_focused()
     assert not save()[0]["artifacts"]
-    page.locator("#include").click()
+    page.locator("#add-tool").click()
+    page.get_by_role("button", name="Selected text", exact=True).click()
     with page.expect_download() as download:
         save_bundle(page)
     assert download.value.suggested_filename == "typed-subject.ufb"
@@ -482,9 +482,10 @@ with sync_playwright() as playwright:
         artifact, = sent["artifacts"]
         assert artifact["name"] == "selection.txt" and artifact["mediaType"] == "text/plain"
         assert archive.read("artifacts/" + artifact["id"]).decode() == "<secret> 🪐"
-    page.locator("#exclude-all").click()
+    page.get_by_role("button", name="Remove selection.txt").click()
     assert not save()[0]["artifacts"]
-    page.locator("#include").click()
+    page.locator("#add-tool").click()
+    page.get_by_role("button", name="Selected text", exact=True).click()
     privacy.click()
     identifier.fill("secret")
     page.locator("#scrub").click()
@@ -512,7 +513,7 @@ with sync_playwright() as playwright:
         });
         dialog.addEventListener("close", () => closes++, {once: true});
     }""")
-    expect(page.locator("#where")).to_have_text("To: https://sample.invalid")
+    expect(page.locator("#where")).to_contain_text("To https://sample.invalid")
     expect(privacy).to_be_hidden()
     expect(page.locator("#reporting-app")).to_have_text("Reporter 1.2.0")
     expect(page.locator("#app-details")).to_have_text("List / Search")
@@ -545,6 +546,8 @@ with sync_playwright() as playwright:
     updated, _ = save()
     assert updated["id"] != original["id"]
     assert page.evaluate("closes") == 0
+    page.locator("#close").click()
+    discard.get_by_text("Keep draft open").click()
     page.clock.install()
     page.emulate_media(reduced_motion="reduce")
     page.locator("#send").click()
@@ -582,5 +585,161 @@ with sync_playwright() as playwright:
     page.wait_for_function("closes === 2")
     page.clock.fast_forward(3500)
     assert page.evaluate("closes") == 2
+    page.close()
+
+    # Pictures sit between paragraphs, and their order survives in the bundle.
+    page = browser.new_page(viewport={"width": 900, "height": 800})
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", serve)
+    page.goto("https://sample.invalid/")
+    page.evaluate("""async () => {
+        window.picture = async (name, width = 300) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = width; canvas.height = 90;
+          canvas.getContext("2d").fillRect(0, 0, width, 45);
+          return new File([await new Promise(done => canvas.toBlob(done))], name, {type: "image/png"});
+        };
+        window.paste = async (target, name) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.items.add(await picture(name));
+          target.dispatchEvent(new ClipboardEvent("paste", {
+            clipboardData, bubbles: true, cancelable: true, composed: true,
+          }));
+        };
+        const {present} = await import("./embed.js");
+        await present({selectedText: "", exportOnly: true});
+    }""")
+
+    def story():
+        return page.locator("#story > *").evaluate_all(
+            "els => els.map(el => el.matches('textarea') ? el.value : '[' + el.querySelector('img').alt + ']')")
+
+    def menu(name, item):
+        page.get_by_role("button", name="Actions for " + name).click()
+        page.locator(".tool-menu:popover-open").get_by_role("button", name=item, exact=True).click()
+
+    first = page.locator("#message")
+    first.fill("One.\nTwo.")
+    first.evaluate("el => { el.focus(); el.setSelectionRange(1, 1); }")
+    first.evaluate("el => paste(el, 'a [1].png')")
+    expect(page.locator(".placed")).to_have_count(1)
+    assert story() == ["One.", "[a [1].png]", "Two."]
+    page.get_by_label("Message after a [1].png").press("ControlOrMeta+End")
+    page.keyboard.type(" Three.")
+    page.locator("#files").set_input_files([])
+    page.evaluate("async () => { window.b = await picture('b.png', 800) }")
+    page.get_by_label("Message after a [1].png").evaluate("el => paste(el, 'b.png')")
+    expect(page.locator(".placed")).to_have_count(2)
+    page.get_by_label("Message after b.png").fill("Four.")
+    assert story() == ["One.", "[a [1].png]", "Two. Three.", "[b.png]", "Four."]
+    menu("b.png", "Move up")
+    assert story() == ["One.", "[a [1].png]", "", "[b.png]", "Two. Three.\n\nFour."]
+    expect(page.get_by_role("button", name="Actions for b.png")).to_be_focused()
+    menu("b.png", "Move down")
+    assert story() == ["One.", "[a [1].png]", "Two. Three.", "[b.png]", "Four."]
+    page.get_by_role("button", name="Actions for b.png").hover()
+    page.get_by_role("button", name="Actions for b.png").drag_to(first, target_position={"x": 20, "y": 3})
+    assert story() == ["", "[b.png]", "One.", "[a [1].png]", "Two. Three.\n\nFour."]
+    menu("b.png", "Move to gallery")
+    assert story() == ["One.", "[a [1].png]", "Two. Three.\n\nFour."]
+    expect(page.locator("#shelf-media .attachment")).to_have_count(1)
+    menu("b.png", "Put in message")
+
+    def bundle():
+        with page.expect_download() as download:
+            save_bundle(page)
+        with ZipFile(download.value.path()) as archive:
+            manifest = yaml.safe_load(archive.read("feedback.yaml"))
+            return manifest, {a["name"]: archive.read("artifacts/" + a["id"]) for a in manifest.get("artifacts") or []}
+
+    manifest, _ = bundle()
+    ids = {a["name"]: a["id"] for a in manifest["artifacts"]}
+    assert f"![a \\[1\\].png](artifacts/{ids['a [1].png']})\n\nTwo. Three.\n\nFour." in manifest["message"]
+    menu("a [1].png", "Remove a [1].png")
+    assert "One.\n\nTwo. Three." in "\n\n".join(filter(None, story()))
+    page.locator("#close").click()
+    page.get_by_role("dialog", name="Discard feedback?").get_by_text("Discard", exact=True).click()
+
+    # A site asks for details. Fields depend on answers, and known ones collapse.
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        window.sent = [];
+        window.collected = 0;
+        await present({
+          selectedText: "Not needed", message: ["Look:", {file: await picture("start.png")}], app: "List",
+          delivery: {url: location.origin, audience: "public", async send(report) { sent.push(report) }},
+          suggestions: [{name: "log", async collect() {
+            collected++;
+            return {file: new File(["canary line"], "app.log", {type: "text/plain"})};
+          }}],
+          form: [
+            {label: "Setup", when: {app: ["List"]}, fields: [
+              {name: "platform", label: "Platform", options: ["web", "ios"]},
+              {name: "browser", label: "Browser", when: {platform: ["web"]}},
+              {name: "device", label: "Device", when: {platform: ["ios"]}},
+            ]},
+            {label: "Elsewhere", when: {app: ["Other"]}, fields: [{name: "other", label: "Other"}]},
+            {label: "More", fields: [
+              {name: "steps", label: "Steps", multiline: true},
+              {name: "log", label: "App log", why: "Lists <b>titles</b>", file: ["text/plain"], important: true},
+              {name: "account", label: "Account", value: "sam", important: true},
+            ]},
+          ],
+        });
+    }""")
+    assert story() == ["Look:", "[start.png]", ""]
+    form = page.locator("#form")
+    expect(form.locator("summary")).to_contain_text("Setup")
+    expect(form.locator("summary small")).to_contain_text("web, ")
+    expect(form).not_to_contain_text("Elsewhere")
+    expect(form.get_by_label("Browser")).to_be_hidden()
+    form.locator("summary").click()
+    expect(form.get_by_label("Device")).to_have_count(0)
+    form.get_by_label("Platform").focus()
+    form.get_by_label("Platform").select_option("ios")
+    expect(form.get_by_label("Platform")).to_be_focused()
+    expect(form.get_by_label("Browser")).to_have_count(0)
+    form.get_by_label("Device").fill("Phone")
+    form.get_by_label("Steps").fill("Sort")
+    expect(page.locator("#notice")).to_have_text("Anyone can read this report.")
+    page.get_by_role("button", name="Send", exact=True).click()
+    warn = page.get_by_role("dialog", name="Send checks")
+    expect(warn).to_contain_text("Anyone will be able to read this report")
+    expect(warn).to_contain_text("Lists <b>titles</b>")
+    expect(warn).not_to_contain_text("Selected text")
+    expect(warn.locator("[aria-pressed=true]")).to_have_count(0)
+    expect(warn.get_by_role("button", name="Send as is")).to_be_visible()
+    assert page.evaluate("collected") == 0
+    log = warn.get_by_role("group", name="App log")
+    log.locator("summary").click()
+    expect(log.locator("pre")).to_have_text("canary line")
+    warn.get_by_role("button", name="Leave out App log").click()
+    warn.get_by_role("button", name="Include App log").click()
+    expect(warn.get_by_role("button", name="Include App log")).to_have_attribute("aria-pressed", "true")
+    warn.get_by_role("button", name="Leave out Account").click()
+    warn.get_by_role("button", name="Send", exact=True).click()
+    page.locator("#details").click()
+    expect(page.locator("#submitted")).to_contain_text("Look:\n\nstart.png", use_inner_text=True)
+    result = page.evaluate("""async () => Object.fromEntries(await Promise.all(
+        sent[0].files.map(async ({file}) => [file.name, file.type.startsWith("image") ? "" : await file.text()])))""")
+    assert page.evaluate("collected") == 1 and len(page.evaluate("sent")) == 1
+    assert json.loads(result.pop("details.json")) == {"platform": "ios", "device": "Phone", "steps": "Sort"}
+    assert result == {"start.png": "", "app.log": "canary line"}
+    page.locator("#close").click()
+
+    # Ignoring an important suggestion slows sending down without preventing it.
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        await present({
+          selectedText: "", message: "Hi", suggestions: [{label: "Log", important: true,
+            file: new File(["canary"], "app.log", {type: "text/plain"})}],
+          delivery: {url: location.origin, async send(report) { sent.push(report) }},
+        });
+    }""")
+    page.get_by_role("button", name="Send", exact=True).click()
+    warn.get_by_role("button", name="Send without it").click()
+    expect(page.get_by_role("dialog", name="Feedback sent")).to_be_visible()
+    assert page.evaluate("sent[1].files.length") == 0
     assert not errors, errors
     browser.close()

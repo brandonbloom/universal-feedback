@@ -1,6 +1,7 @@
 /** @module client */
 import { version, manifestSchema, routes, chunkBytes } from "./routes.js";
 import { evaluateSendChecks } from "./send-checks.js";
+import { joinMessage, placeFile } from "./message.js";
 
 /**
  * Determine whether a media type is eligible for local text review.
@@ -88,7 +89,8 @@ export function validateReportMetadata(report) {
  * @param {object} options Report fields and optional files.
  * @param {string} [options.subject] Editable subject, up to 120 characters.
  * @param {"generated"} [options.subjectSource] Only for unedited generated subjects.
- * @param {string} [options.message] Note, required without attachments.
+ * @param {string|Array} [options.message] Note, required without attachments. Pass an
+ * array of text and {file} blocks to place attached files between paragraphs.
  * @param {string} [options.app] Application name.
  * @param {string} [options.reportingApp] Reporting client name, paired with its version.
  * @param {string} [options.reportingAppVersion] Reporting client version.
@@ -99,6 +101,7 @@ export function validateReportMetadata(report) {
  * @param {string} [options.files[].profile] Collector profile.
  * @param {string} [options.files[].source] Origin label.
  * @param {object[]} [options.annotations] Comments targeting selected files or pages.
+ * @param {object} [options.details] Answers to the fields an app or site asked for, by name.
  * @returns {Promise<object>} Manifest and a map of artifact IDs to files.
  */
 export async function compose({
@@ -112,9 +115,17 @@ export async function compose({
   traceId,
   files = [],
   annotations = [],
+  details = {},
 }) {
   validateReportMetadata({ subject, subjectSource, reportingApp, reportingAppVersion });
-  if (!message?.trim() && !files.length && !annotations.length)
+  const blocks = Array.isArray(message) ? message : [message ?? ""];
+  const placed = blocks.filter(block => typeof block !== "string").map(block => block.file);
+  if (new Set(placed).size !== placed.length ||
+      placed.some(file => files.filter(item => item.file === file).length !== 1))
+    throw Error("Attach each file in the message once.");
+  const answers = Object.entries(details).filter(([, value]) => value);
+  if (!blocks.some(block => typeof block === "string" && block.trim()) &&
+      !files.length && !annotations.length && !answers.length)
     throw Error("Add a note or attachment.");
   if (
     files.length > 16 ||
@@ -155,6 +166,17 @@ export async function compose({
       throw Error("Annotations exceed the report limit.");
     await add({ file, profile: "annotations" });
   }
+  if (answers.length) {
+    const file = new File([JSON.stringify(Object.fromEntries(answers), null, 2)], "details.json",
+      { type: "application/json" });
+    if (artifacts.length >= 16 ||
+        artifacts.reduce((n, a) => n + a.size, file.size) > 128 * 1024 ** 2)
+      throw Error("Remove a file to make room for the details.");
+    await add({ file, profile: "details" });
+  }
+  const text = joinMessage(blocks, file =>
+    placeFile(artifacts[files.findIndex(item => item.file === file)]));
+  if ([...text].length > 16384) throw Error("Shorten the message.");
   const manifest = {
     $schema: manifestSchema,
     id: crypto.randomUUID(),
@@ -163,7 +185,7 @@ export async function compose({
     reportingAppVersion,
     component,
     traceId,
-    message: message?.trim() || undefined,
+    message: text || undefined,
     subject,
     subjectSource,
     artifacts,
@@ -187,7 +209,10 @@ export class ReportBuilder {
     this.subjectSource = undefined;
   }
 
-  /** @param {object} [fields] Message, optional context and initial files. */
+  /**
+   * @param {object} [fields] Message, optional context and initial files. Set
+   * message to an array of text and {file} blocks to place attached files.
+   */
   constructor({
     message, subject, subjectSource, app, reportingApp, reportingAppVersion,
     component, traceId, files = [],
@@ -202,6 +227,7 @@ export class ReportBuilder {
     this.traceId = traceId;
     this.files = [...files];
     this.annotations = [];
+    this.details = {};
   }
 
   /**
@@ -232,8 +258,11 @@ export class ReportBuilder {
    * @returns {Promise<object>} Read-only preview, send and export operations.
    */
   async prepare() {
+    const blocks = Array.isArray(this.message) ? [...this.message] : [this.message ?? ""];
     const draft = await compose({
       ...this,
+      message: blocks,
+      details: { ...this.details },
       subject: this.subject,
       annotations: this.annotations.map(({ file, ...rest }) => ({
         file,
@@ -255,6 +284,8 @@ export class ReportBuilder {
     return Object.freeze({
       id,
       message,
+      // For a channel that can't carry references, such as a form or email.
+      text: joinMessage(blocks, file => file.name) || undefined,
       subject,
       subjectSource,
       app,
