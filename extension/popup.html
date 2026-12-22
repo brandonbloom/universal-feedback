@@ -69,7 +69,7 @@ p, #contents { margin: 0; color: var(--muted); font-size: 12px }
 }
 .editor[data-file-drag] { outline: 2px dashed var(--accent); background: var(--wash) }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash) }
-#report-subject { width: 100%; margin-top: 8px; padding: 8px 0; background: transparent; font: inherit; color: inherit; border: none; border-top: 1px solid var(--rule) }
+#report-subject { width: 100%; margin-bottom: 9px; padding: 4px 0 8px; background: transparent; font: inherit; color: inherit; border: none; border-bottom: 1px solid var(--rule) }
 textarea {
   display: block;
   width: 100%;
@@ -104,14 +104,35 @@ button:disabled { cursor: default; opacity: .66 }
 #attachments button { margin-left: auto; flex: none }
 #attachments header { gap: 8px; margin: 0; font-size: 13px }
 #attachments pre { white-space: pre-wrap; max-height: 7em; overflow-y: auto }
-#attachments img { max-width: 100%; max-height: 140px; display: block; margin-top: 4px }
+#attachments { margin-bottom: 10px }
+#attachments summary { cursor: pointer; font-weight: 600; margin-top: 10px }
+#attachments small { color: var(--muted); white-space: nowrap }
+#attachments .files header::before {
+  content: ""; width: 12px; height: 16px; flex: none; border: 1.5px solid var(--muted);
+  border-radius: 2px; background: linear-gradient(var(--muted),var(--muted)) center / 60% 1px no-repeat;
+}
+#attachments .media { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(180px,100%),1fr)) }
+#attachments .media article { min-width: 0; border: none; padding: 0 }
+#attachments .media :is(img, video, .zoom) {
+  width: 100%; aspect-ratio: 16/10; display: block; padding: 0; background: var(--field);
+  object-fit: contain; border-radius: 8px; max-height: 240px;
+}
+#attachments .zoom { cursor: zoom-in }
+#attachments .remove-file { padding: 4px 8px; font-size: 18px; background: transparent }
+#attachments .media header { margin-top: 4px; gap: 4px }
+.viewer { border: 0; padding: 0; cursor: zoom-out; width: fit-content }
+.viewer img { display: block; max-width: 92vw; max-height: 90dvh }
+.viewer::backdrop { background: #101823b0 }
 #clip { margin-top: 8px; overflow-wrap: anywhere }
 video { display: block; max-height: 160px; max-width: 100% }
 #review.suggestion canvas { cursor: default; max-height: 88px; touch-action: auto }
-#suggestions { margin-top: 8px }
+#evidence:has(#suggestions:not([hidden])) { background: var(--field); border-radius: 12px; padding: 6px 12px 12px }
+#suggestions .choices { margin-top: 0 }
+#suggestions { border-bottom: 1px solid var(--rule); padding-bottom: 5px }
 .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px }
 .choices strong { margin-right: auto; font-size: 12px }
-.choices button { padding: 8px 10px; font-size: 12px }
+.choices button { min-width: 32px; justify-content: center; padding: 5px 8px; font-size: 16px }
+#include-all { font-size: 12px }
 .choices button[aria-pressed=true] { color: var(--on-accent); background: var(--accent) }
 #snippet { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow-y: auto;
   font-size: 13px; border-inline-start: 2px solid var(--rule); padding-inline-start: 8px; margin: 6px 0 }
@@ -145,7 +166,7 @@ canvas { display: block; max-width: 100%; max-height: 160px; cursor: crosshair; 
 html { scroll-padding-bottom: 180px }
 footer { position: sticky; bottom: 0; border-top: 1px solid var(--rule); padding: 12px 20px;
   background: var(--field); box-shadow: 0 -4px 16px #16233507 }
-.delivery { gap: 8px; margin-bottom: 12px }
+.delivery { gap: 8px; margin: 8px 0 }
 .delivery > div { flex: 1; min-width: 0 }
 #discover { justify-content: center; background: transparent; min-width: 36px; padding: 8px; flex-shrink: 0 }
 #discover svg { width: 18px; height: 18px }
@@ -188,7 +209,23 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
     <h1><svg aria-hidden="true" class="logo" viewBox="0 0 240 240"><path fill-rule="evenodd" d="M85 17H155Q159 17 159 21V62Q159 66 155 66H85Q81 66 81 62V21Q81 17 85 17ZM95.84 34.5h14v14h-14ZM130.16 34.5h14v14h-14ZM61 74H179Q181 74 181 76V174Q181 196 159 196H126L88 229V196H81Q59 196 59 174V76Q59 74 61 74ZM86.5 115.5h67v12h-67ZM86.5 142.5h43v12h-43Z"/></svg>Feedback</h1>
     <button id="open" aria-controls="recent">Open…</button>
   </header>
+  <div class="delivery">
+    <div>
+      <p id="site" role="status"></p>
+      <details id="address" hidden>
+        <summary><span id="route-label">To</span> <bdi id="origin" dir="ltr"></bdi></summary>
+        <p id="endpoint" dir="ltr"></p>
+        <p id="method"></p>
+        <p id="lookup">Find destination checks this site without sending your draft.</p>
+      </details>
+      <p id="names"></p>
+    </div>
+    <button id="discover" aria-label="Find destination" title="Find destination" aria-describedby="lookup">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6"/></svg>
+    </button>
+  </div>
   <div class="editor">
+    <input id="report-subject" autocomplete="off" aria-label="Subject (optional)" placeholder="＋ Subject">
     <textarea rows="6" maxlength="16384" placeholder="What did you notice?" aria-label="Message" autofocus></textarea>
     <div id="tools">
       <button id="attach" title="Choose files or drop them here">Attach files</button>
@@ -201,33 +238,32 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
       <button id="video">Add video</button>
       <input id="pick-video" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
     </div>
-    <input id="report-subject" autocomplete="off" aria-label="Subject (optional)" placeholder="Subject (optional)">
   </div>
   <section id="attachments" aria-label="Attached files" hidden>
-    <p>Whole files and filenames are included. Screenshot masks do not affect them.</p>
+    <p>Original files and names included. Masks apply only to the captured tab.</p>
     <div id="file-list"></div>
   </section>
   <div id="evidence">
     <div id="suggestions" hidden>
       <div class="choices">
         <strong>Suggestions</strong>
-        <button id="include-all">Include all</button>
-        <button id="exclude-all">Exclude all</button>
+        <button id="include-all">Add all</button>
+        <button id="exclude-all" aria-label="Exclude all" title="Exclude all">×</button>
       </div>
     </div>
     <section id="snippet-row" hidden>
       <div class="choices" role="group" aria-label="Selected text">
         <strong>Selected text</strong>
-        <button id="include-text" aria-label="Include selected text">Include</button>
-        <button id="exclude-text" aria-label="Exclude selected text">Exclude</button>
+        <button id="include-text" aria-label="Include selected text" title="Add">＋</button>
+        <button id="exclude-text" aria-label="Exclude selected text" title="Exclude">×</button>
       </div>
       <div id="snippet" dir="auto" tabindex="0" aria-label="Selected text preview" role="region"></div>
     </section>
     <section id="review" hidden>
       <div class="choices" role="group" aria-label="Screenshot">
         <strong>Screenshot</strong>
-        <button id="include-image" aria-label="Include screenshot">Include</button>
-        <button id="exclude-image" aria-label="Exclude screenshot">Exclude</button>
+        <button id="include-image" aria-label="Include screenshot" title="Add">＋</button>
+        <button id="exclude-image" aria-label="Exclude screenshot" title="Exclude">×</button>
       </div>
       <p id="instructions"></p>
       <div id="preview">
@@ -249,21 +285,6 @@ output:not(:empty) { margin-top: 8px; color: var(--accent) }
   </div>
 </main>
 <footer>
-  <div class="delivery">
-    <div>
-      <p id="site" role="status"></p>
-      <details id="address" hidden>
-        <summary><span id="route-label">To</span> <bdi id="origin" dir="ltr"></bdi></summary>
-        <p id="endpoint" dir="ltr"></p>
-        <p id="method"></p>
-        <p id="lookup">Find destination checks this site without sending your draft.</p>
-      </details>
-      <p id="names"></p>
-    </div>
-    <button id="discover" aria-label="Find destination" title="Find destination" aria-describedby="lookup">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6"/></svg>
-    </button>
-  </div>
   <div class="actions">
     <span id="contents"></span>
     <button id="save" disabled>Save bundle</button>

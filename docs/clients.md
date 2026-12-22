@@ -2,6 +2,8 @@
 
 The UFB project maintains these SDKs for applications that produce and deliver feedback. You can use an SDK to [embed a composer](web.html#embedding) in your product or build a [standalone feedback tool](model.html#feedback-entry). The SDKs share a [report builder model](builder.html). Apps can send directly or save a [bundle](bundle.html) offline.
 
+See [Content types](content.html) for what you can attach, preview and annotate.
+
 - **[Web](web.html)** — Add a feedback dialog to a page or use the JavaScript client behind your own UI.
 - **[Swift](swift.html)** — Submit reports and resume transfers from iOS and macOS with Foundation.
 - **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.

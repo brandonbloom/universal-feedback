@@ -41,6 +41,7 @@ def embed_sizes():
         ("Screenshot or recording", graph("collect.js") - opened),
         ("Preview scrub", graph("privacy.js") - opened),
         ("Annotate page", graph("visual-feedback.js") - opened),
+        ("Annotate media", graph("media-editor.js") - opened),
         ("Design suggestions", graph("design-feedback.js") - opened - graph("visual-feedback.js")),
         ("Prepare annotations", graph("annotations.js") - opened),
         ("Save bundle", graph("archive.js") - opened),

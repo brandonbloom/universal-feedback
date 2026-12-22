@@ -14,6 +14,22 @@ mountDraftFields($("draft-fields"), { onFiles: attach });
 const client = new Client();
 const fields = ["message", "subject", "app", "component", "traceId"];
 const field = (key) => $(key === "subject" ? "report-subject" : key);
+const subject = field("subject");
+subject.placeholder = "＋ Subject";
+const subjectLabel = document.querySelector("label[for=report-subject]");
+subjectLabel.replaceChildren($("generated"));
+subject.setAttribute("aria-label", "Subject (optional)");
+$("message-box").before(subjectLabel, subject);
+const tools = $("tools");
+tools.popover = "auto";
+const addTool = document.createElement("button");
+addTool.textContent = "＋ Add";
+addTool.id = "add-tool";
+addTool.popoverTargetElement = tools;
+tools.before(addTool);
+tools.addEventListener("click", e => {
+  if (e.target.closest("button")) tools.hidePopover();
+}, true);
 let subjectSource;
 function setSubjectSource(source) {
   subjectSource = source;
@@ -324,6 +340,7 @@ function element(tag, text) {
 }
 
 function previewKind(type) {
+  type = type.split(";")[0];
   if (/^image\/(png|jpeg|webp|gif)$/.test(type)) return "image";
   if (/^video\/(mp4|webm|quicktime)$/.test(type)) return "video";
 }
@@ -343,15 +360,69 @@ function mediaPreview(file) {
   return media;
 }
 
+function groupFiles(container, name, count) {
+  const section = element("details", "");
+  section.open = true;
+  section.className = "file-group";
+  const summary = element("summary", name + " · " + count);
+  const list = element("div", "");
+  if (name === "Media") list.className = "gallery";
+  section.append(summary, list);
+  if (count) container.append(section);
+  return list;
+}
+
+function sizeLabel(bytes) {
+  if (bytes < 1000) return bytes + " B";
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(
+    bytes / (bytes < 1e6 ? 1000 : 1e6)
+  ) + (bytes < 1e6 ? " KB" : " MB");
+}
+
+function commentControls(row, item, media) {
+  const { file, notes = [] } = item;
+  const button = element("button", notes.length ? "Comments · " + notes.length : "Annotate");
+  button.className = "annotate";
+  button.setAttribute("aria-label", "Annotate " + file.name);
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = async () => {
+    const position = Array.from($("list").querySelectorAll(".annotate")).indexOf(button);
+    await run(async () => {
+      const { editMedia } = await import("../web/media-editor.js");
+      const edited = await editMedia(document.body, media, file.name, notes);
+      if (!edited || JSON.stringify(edited) === JSON.stringify(notes)) return;
+      // Replace the entry so a manually saved snapshot retains its original notes.
+      files = files.map(entry => entry === item ? { ...entry, notes: edited } : entry);
+      changed();
+      render();
+    });
+    $("list").querySelectorAll(".annotate")[position]?.focus();
+  };
+  row.append(button);
+  if (notes.length) {
+    const list = element("ol", "");
+    for (const { comment, time } of notes) {
+      const prefix = time ? [time.start, time.end].filter(Boolean).join(" – ") + " · " : "";
+      list.append(element("li", prefix + comment));
+    }
+    row.append(list);
+  }
+}
+
 function evidence(container, items, editable) {
   container.replaceChildren();
+  const count = items.filter(({ file }) => previewKind(file.type)).length;
+  const gallery = groupFiles(container, "Media", count);
+  const other = groupFiles(container, "Files", items.length - count);
   items.forEach(({ file, profile, source }, index) => {
+    const shelf = previewKind(file.type) ? gallery : other;
     const row = element("article", "");
     const head = element("div", "");
     head.className = "row";
     head.append(element("bdi", file.name));
     if (editable) {
-      const remove = element("button", "Remove");
+      const remove = element("button", "×");
+      remove.setAttribute("aria-label", "Remove " + file.name);
       remove.onclick = () => {
         files.splice(index, 1);
         changed();
@@ -363,7 +434,7 @@ function evidence(container, items, editable) {
       head,
       element(
         "small",
-        [file.type || "binary", file.size.toLocaleString() + " bytes", profile, source]
+        [sizeLabel(file.size), profile, source]
           .filter(Boolean)
           .join(" · "),
       ),
@@ -374,7 +445,27 @@ function evidence(container, items, editable) {
     if (previewKind(file.type)) {
       const media = mediaPreview(file);
       previews.push(media.src);
-      preview.append(media);
+      if (media.tagName === "IMG") {
+        const enlarge = element("button", "");
+        enlarge.setAttribute("aria-label", "Preview " + file.name);
+        enlarge.className = "enlarge";
+        enlarge.append(media);
+        media.onerror = () => enlarge.replaceWith(element("p", "Preview unavailable."));
+        enlarge.onclick = () => {
+          const viewer = document.createElement("dialog");
+          viewer.className = "viewer";
+          viewer.setAttribute("aria-label", file.name);
+          viewer.append(media.cloneNode());
+          viewer.onclick = () => viewer.close();
+          viewer.onclose = () => viewer.remove();
+          document.body.append(viewer);
+          viewer.showModal();
+        };
+        row.prepend(enlarge);
+      } else row.prepend(media);
+      if (editable) commentControls(row, items[index], media);
+      shelf.append(row);
+      return;
     } else if (/^(text\/|application\/json$)/.test(file.type)) {
       const body = element("pre", "");
       file
@@ -387,12 +478,11 @@ function evidence(container, items, editable) {
         .catch(() => (body.textContent = "Preview unavailable"));
       preview.append(body);
     } else {
-      row.append(element("p", "No preview for this format."));
-      container.append(row);
+      shelf.append(row);
       return;
     }
     row.append(preview);
-    container.append(row);
+    shelf.append(row);
   });
 }
 
@@ -411,7 +501,8 @@ function render() {
   while (previews.length) URL.revokeObjectURL(previews.pop());
   $("title").textContent = imported ? "Imported bundle" : "New feedback";
   for (const key of fields) field(key).readOnly = imported;
-  $("drop").hidden = $("tools").hidden = imported;
+  $("drop").hidden = addTool.hidden = tools.hidden = imported;
+  subject.hidden = imported && !subject.value;
   $("edit").hidden = !imported;
   const source = reporter(draft?.manifest);
   if (source) $("context").open = true;
@@ -419,7 +510,9 @@ function render() {
   $("reporting").textContent = source ? "Reporting app · " + source : "";
   $("metadata").hidden = !draft;
   $("json").textContent = draft ? JSON.stringify(draft.manifest, null, 2) : "";
-  $("total").textContent = files.length + " / 16 files";
+  $("inventory").hidden = !files.length;
+  const withNotes = files.some(item => item.notes?.length);
+  $("total").textContent = (files.length + Number(withNotes)) + " / 16 files";
   evidence($("list"), files, !imported);
 }
 
@@ -501,7 +594,7 @@ async function add(items) {
   if (imported) throw Error("Choose Edit as new draft before adding files.");
   const next = files.concat(items);
   if (
-    next.length > 16 ||
+    next.length + Number(next.some(item => item.notes?.length)) > 16 ||
     next.reduce((n, item) => n + item.file.size, 0) > 128 * 1024 ** 2
   )
     throw Error("Choose up to 16 files totaling at most 128 MiB.");
@@ -543,6 +636,12 @@ bindFileDrop(document, {
   onError: error => { $("status").textContent = error; },
 });
 
+// The SDK resolves each exact File to its artifact ID when preparing the draft.
+// Retrying an unchanged draft reuses both the IDs and the generated sidecar.
+function mediaNotes() {
+  return files.flatMap(({ file, notes = [] }) => notes.map(note => ({ ...note, file })));
+}
+
 async function prepare() {
   if (draft) return;
   const options = values();
@@ -552,7 +651,7 @@ async function prepare() {
   }
   if (options.traceId && !/^[a-f0-9]{32}$/.test(options.traceId))
     throw Error("Trace ID must be 32 lowercase hexadecimal digits.");
-  const result = await compose({ ...options, files });
+  const result = await compose({ ...options, files, annotations: mediaNotes() });
   validate(result.manifest);
   draft = result;
   persist();
@@ -561,6 +660,10 @@ async function prepare() {
 
 function checkEvidence(sending = false) {
   const notices = [];
+  const comments = mediaNotes();
+  const message = [$("message").value, ...comments.map(note => note.comment)].join("\n");
+  const types = files.map(({ file }) => file.type);
+  if (comments.length) types.push("application/json");
   if (sending && selected) {
     const origin = selected.email ?? new URL(selected.url).origin;
     if (draftRecipient && draftRecipient !== recipient()) {
@@ -570,14 +673,14 @@ function checkEvidence(sending = false) {
     if (selected !== local) {
       const details = values();
       notices.push(...recipientNotices({
-        recipient: origin, message: details.message, subject: details.subject,
-        files: files.length,
+        recipient: origin, message, subject: details.subject,
+        files: types.length,
         metadata: !!(details.app || details.component || details.traceId || draft?.manifest.reportingApp),
       }));
     }
   }
   return confirmEvidence(
-    $("message").value, files.map(({ file }) => file.type), document.body, [], [], selected?.sendChecks, notices,
+    message, types, document.body, [], [], selected?.sendChecks, notices,
     sending && selected?.email ? "Save email draft" : undefined,
   );
 }
@@ -717,7 +820,7 @@ $("send").onclick = () =>
         limits.ufb !== version ||
         (files.length &&
           (!limits.features?.includes("offset-upload") ||
-            files.reduce((bytes, { file }) => bytes + file.size, 0) >
+            draft.manifest.artifacts.reduce((bytes, artifact) => bytes + artifact.size, 0) >
               limits.maxBytes))
       )
         throw Error("This destination cannot accept the complete report.");

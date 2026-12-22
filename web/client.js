@@ -476,10 +476,11 @@ export function missingEvidence(message, types) {
  * @param {object[]} [discoveredChecks] Rules from the selected destination.
  * @param {string[]} [notices] App-provided plain text warnings about this action.
  * @param {string} [proceedLabel] Label for the confirmation button.
+ * @param {Function} [customize] Add suggestion controls before the dialog opens.
  * @returns {Promise<boolean>} Whether the requested action should proceed.
  */
 export async function confirmEvidence(
-  message, types, root = document.body, pending = [], localChecks = [], discoveredChecks = [], notices = [], proceedLabel = "Continue",
+  message, types, root = document.body, pending = [], localChecks = [], discoveredChecks = [], notices = [], proceedLabel = "Continue", customize,
 ) {
   const warnings = [...notices];
   const missing = missingEvidence(message, types);
@@ -516,6 +517,7 @@ export async function confirmEvidence(
   cancel.onclick = () => dialog.close();
   proceed.onclick = () => dialog.close("continue");
   dialog.append(cancel, " ", proceed);
+  customize?.(dialog);
   root.append(dialog);
   try {
     const closed = new Promise((resolve) => { dialog.onclose = resolve; });

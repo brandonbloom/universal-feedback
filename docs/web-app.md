@@ -4,11 +4,15 @@
 
 <img class="screen" src="screens/studio.png" alt="Bundle Studio with a sample draft and attachment controls">
 
+## Comment on media
+
+Choose **Annotate** on an image or video. Pick a point on an image or pause a video at the moment you want to discuss. For a range, choose **Start range**, move forward and mark the end. Choose **Done** to keep the comments or **Cancel** to leave the draft unchanged. See [Content types](content.html) for other editors and delivery options.
+
 ## Write a draft
 
-Write a note, attach files or do both. Choose **Attach**, drop files onto the page or paste an image into the message. Dropping a single `.ufb` opens it for inspection. Use **Attach** to include it as a file instead. Add a short subject if it helps you find the report later. Subjects travel with your feedback. App details are optional.
+Write a note, attach files or do both. Choose **Add → Attach**, drop files onto the page or paste an image into the message. Dropping a single `.ufb` opens it for inspection. Use **Attach** to include it as a file instead. Add a short subject if it helps you find the report later. Subjects travel with your feedback. App details are optional.
 
-**Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose **Attach** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
+**Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose **Add → Attach** to attach an existing screenshot. Check the names, previews and app details in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 

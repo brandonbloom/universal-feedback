@@ -6,7 +6,7 @@ The Web SDK supports both [embedded and standalone feedback](model.html#feedback
 
 <h2 id="embedding">Embedding</h2>
 
-Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Choose **+ Activity log** to include the action without the task text. The hosted example saves bundles offline. Run the example locally to send a report and check **Sent**.
+Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Choose **Add → + Activity log** to include the action without the task text. The hosted example saves bundles offline. Run the example locally to send a report and check **Sent**.
 
 The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or use the [report builder](builder.html) for a custom UI. Preparing the report is local.
 
@@ -52,6 +52,10 @@ The table uses the example with the top-level import.
 Each row counts **additional JavaScript** in this build, starting with an empty cache. First open covers the default dialog. The remaining rows depend on which features you enable or use. The extension check and design suggestions can load alongside the dialog and annotation editor respectively.
 
 Sizes include comments in the published modules. Gzip estimates compress each file separately at level 9. Your site's own code, HTTP headers and feedback data are excluded.
+
+## Comment on media
+
+Choose **Annotate** from an image or video’s menu. Pick a point on an image or pause a video at the moment you want to discuss. For a range, choose **Start range**, move forward and mark the end. Choose **Done** to keep the comments or **Cancel** to leave the draft unchanged. See [Content types](content.html) for other editors and delivery options.
 
 ## Match your site
 
@@ -107,7 +111,7 @@ Comments travel in [annotations.json](annotations.html#page-annotations). Saving
 
 `present()` checks the page selection before loading the dialog. To capture a selection that the button would clear on focus, call `selectedPageText()` from the embed module on pointer down and pass the result as `selectedText` when opening the draft. Use an empty string to disable the suggestion. The helper skips form fields, editable regions, hidden or private containers marked with `hidden`, `aria-hidden="true"` or `data-ufb-private`, and selections longer than 16,384 UTF-16 code units. It never reads the clipboard.
 
-The reporter can **Include** the passage as a plain text file named `selection.txt` or **Exclude** it. **Include all** and **Exclude all** affect suggestions only. Before sending or exporting, **Send checks** groups undecided suggestions and missing attachments in one prompt. **Cancel** returns to editing. **Continue** omits undecided suggestions. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
+Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. **Add all** and **Exclude all** affect suggestions only. Before sending or exporting, **Send checks** groups undecided suggestions and missing attachments in one prompt. **Cancel** returns to editing. **Continue** omits undecided suggestions. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
 
 ## Add Send checks
 
@@ -182,7 +186,7 @@ Supply your own controls and download handler. Request capture only on user acti
 
 ## Edit and save locally
 
-Choose **Attach** or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
+Choose **Add → Attach** or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 

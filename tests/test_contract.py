@@ -40,6 +40,7 @@ class Contract(TestCase):
             ("Screenshot or recording", ["collect"]),
             ("Preview scrub", ["privacy"]),
             ("Annotate page", ["visual-feedback"]),
+            ("Annotate media", ["media-editor"]),
             ("Design suggestions", ["design-feedback"]),
             ("Prepare annotations", ["annotations"]),
             ("Extension check", ["bridge"]),
