@@ -62,6 +62,14 @@ Use the optional top-level `organization` for the team or company and `name` for
 
 Show these labels as isolated plain text alongside the actual delivery URL. The site supplies both labels. Never use them to establish trust, choose a route or skip Send checks. Clients can trim surrounding whitespace and ignore invalid labels independently. Fall back to the URL when labels are absent.
 
+## Say who can read reports and what helps
+
+Three optional top-level fields come from the [sink spec](sink.html). A standalone composer, such as the [browser extension](extension.html), uses them.
+
+- `audience` is `public` or `private`. The composer shows it beside the address, and says so if it is missing.
+- `privacy` links to your privacy policy.
+- `form` asks for [details](web.html#form). The composer shows it when your destination accepts files, because answers travel in `details.json`.
+
 <h2 id="send-checks">Send checks</h2>
 
 The example above warns when the message mentions “layout” and the reporter has included no image. Adding a screenshot clears the warning. A suggested screenshot counts only after the reporter includes it.

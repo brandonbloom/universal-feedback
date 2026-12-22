@@ -35,7 +35,11 @@
       const { destinationSchema } = await import("./web/routes.js");
       return Response.json({
         $schema: destinationSchema,
-        organization: "Example Books", name: "Reading list",
+        organization: "Example Books", name: "Reading list", audience: "private",
+        form: [{ label: "Where it happened", fields: [
+          { name: "platform", label: "Platform" }, { name: "browser", label: "Browser" },
+          { name: "steps", label: "What did you do just before?", multiline: true },
+        ] }],
         delivery: [{ url: "/feedback", method: "form", accepts: ["text", "files"], auth: "none" }],
       });
     }
@@ -76,15 +80,27 @@
       open();
       return;
     }
+    if (location.pathname.endsWith("/popup.html")) {
+      // The popup opens the web composer in its own shadow root.
+      const root = [...document.querySelectorAll("div")].find(el => el.shadowRoot).shadowRoot;
+      previewScheme(document);
+      previewScheme(root);
+      const field = root.querySelector("#message");
+      field.value = note;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      if (location.search === "?capture") {
+        const suggested = () => root.querySelector('[aria-label^="Include Screenshot"]');
+        while (!suggested()) await new Promise(requestAnimationFrame);
+        suggested().click();
+        while (!root.querySelector(".placed")) await new Promise(requestAnimationFrame);
+        requestAnimationFrame(() => root.activeElement?.blur());
+      }
+      return;
+    }
     previewScheme(document);
     const field = document.querySelector("textarea");
     field.value = note;
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    if (location.search === "?capture") {
-      const button = document.querySelector("#capture");
-      while (button.disabled) await new Promise(requestAnimationFrame);
-      document.querySelector("#include-all").click();
-    }
     if (location.search === "?details") {
       document.querySelector("#report-subject").value = "Sorting clears search";
       document.querySelector("#context").open = true;

@@ -14,7 +14,7 @@ A screenshot can be the whole report. A log can support a two-line message. Both
 | Details | Related values grouped by source, such as app name and version | Common report fields or a named [collector profile](profiles.html) |
 | Annotation | A comment on a point, passage, moment or range | A separate [annotations file](annotations.html) linked to the target |
 
-A **suggestion** gives the sender a choice. The browser extension preselects the tab capture and asks for confirmation before sharing it. Selected text stays out until added. An app can mark a suggestion as [important](web.html#suggestions) to ask about it once at **Send**. Check what a screenshot reveals before adding it. A comment pin does nothing to conceal the pixels underneath.
+A **suggestion** gives the sender a choice. The browser extension offers the tab capture and selected text. Both stay out until added. An app can mark a suggestion as [important](web.html#suggestions) to ask about it once at **Send**. Check what a screenshot reveals before adding it. A comment pin does nothing to conceal the pixels underneath.
 
 ## What each editor can do
 
@@ -22,7 +22,7 @@ A **suggestion** gives the sender a choice. The browser extension preselects the
 | --- | --- | --- |
 | [Embedded web composer](web.html) | Drop files, preview images, video and text, capture a screen or short recording where available | Image points and video times or ranges. Sites can also enable page comments and design suggestions. |
 | [Bundle Studio](web-app.html) | Paste images, drop files, capture media and inspect bundles | Add image points and video times or ranges to a draft. Open an imported report for inspection. |
-| [Chromium](extension.html) and [Safari](safari.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas on the captured screenshot. The popup has no timed comment editor. |
+| [Chromium](extension.html) and [Safari](safari.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas and comment on images and video. |
 | [Mac](macos.html) | Capture a screen or window, drop files, inspect images and text | Choose an image point or type a time or range for audio or video. |
 | [iPhone and iPad](ios.html) | Choose photos and files, paste images and preview text | Use the media menu for image points and typed audio or video times and ranges. |
 

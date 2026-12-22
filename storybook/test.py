@@ -61,10 +61,10 @@ with sync_playwright() as p:
                 "background-color", "rgb(22, 35, 53)" if dark else "rgb(243, 241, 235)")
         if record and story in screens:
             if "capture" in story:
-                expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
+                expect(frame.locator(".placed img")).to_be_visible()
             elif "popup" in story:
-                expect(frame.locator("#snippet")).to_have_text("Sort by title")
-            selector = "dialog[open]" if "composer" in story else "body"
+                expect(frame.locator(".suggestion")).to_have_count(2)
+            selector = "body" if "studio" in story else "dialog[open]"
             frame.locator(selector).screenshot(
                 path=snapshots / (story.removeprefix("feedback--") + ".png"),
                 animations="disabled", caret="hide",
@@ -94,22 +94,16 @@ with sync_playwright() as p:
             expect(frame.locator("output")).to_have_text("Feedback sent")
             expect(frame.locator("#details")).to_have_text(re.compile(r"#\d+"))
         else:
-            if "capture" not in story:
-                expect(frame.locator("#include-image")).to_have_attribute("aria-pressed", "true")
-                expect(frame.locator("#instructions")).to_contain_text("Selected by default")
-                frame.locator("#exclude-all").click()
-                expect(frame.locator("#exclude-image")).to_have_attribute("aria-pressed", "true")
-                frame.locator("#include-all").click()
-                expect(frame.locator("#include-text")).to_have_attribute("aria-pressed", "true")
-                frame.locator("#exclude-text").click()
-                expect(frame.locator("#exclude-text")).to_have_attribute("aria-pressed", "true")
-            expect(frame.locator("canvas")).to_be_visible()
-            expected = "rgb(22, 35, 53)" if story.endswith("-dark") else "rgb(243, 241, 235)"
-            expect(frame.locator("body")).to_have_css("background-color", expected)
-            frame.locator("#open").click()
+            expect(frame.locator("dialog.composer")).to_have_css(
+                "background-color", "rgb(33, 49, 69)" if dark else "rgb(255, 255, 255)")
+            expect(frame.locator("#where")).to_contain_text("Example Books · Reading list · Private")
+            if "capture" in story:
+                expect(frame.locator(".placed img")).to_be_visible()
+            frame.get_by_role("button", name="Open…").click()
             frame.get_by_role("button", name="Back to draft").click()
-            expect(frame.locator("textarea")).to_be_focused()
-            expect(frame.locator("canvas")).to_be_visible()
+            expect(frame.locator("#recent")).to_be_hidden()
+            frame.locator("#send").click()
+            expect(frame.locator("#details")).to_have_text(re.compile(r"#\d+"))
         assert not errors, errors
         print(story, "OK")
     browser.close()

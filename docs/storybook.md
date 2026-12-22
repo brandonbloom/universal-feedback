@@ -7,7 +7,7 @@ npm --prefix storybook ci
 npm --prefix storybook start
 ```
 
-Open [Storybook](http://127.0.0.1:6006/) and choose a story under **Feedback**. Try sending a sample note from the web composer, checking a draft in Bundle Studio, or masking a sample screenshot in the extension popup. The composer, Studio and the shared Chrome and Safari popup each have light and dark previews. Restart Storybook after editing the app sources to refresh the copied modules.
+Open [Storybook](http://127.0.0.1:6006/) and choose a story under **Feedback**. Try sending a sample note from the web composer, checking a draft in Bundle Studio, or covering part of a sample screenshot in the extension popup. The composer, Studio and the shared Chrome and Safari popup each have light and dark previews. Restart Storybook after editing the app sources to refresh the copied modules.
 
 Each story loads production UI in a fresh frame. The receiver runs in memory, screen capture uses a drawing, tab lookup uses a sample address and draft storage is disabled. **Save bundle** still downloads a file. Use synthetic data. The previews exercise the UI and do not verify browser permission prompts or a live receiver.
 
