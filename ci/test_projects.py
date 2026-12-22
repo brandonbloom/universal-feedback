@@ -1,4 +1,6 @@
+import re
 import unittest
+from pathlib import Path
 
 from ci.projects import affected, plan
 
@@ -86,14 +88,20 @@ class Projects(unittest.TestCase):
             self.assertEqual({row["suite"] for row in rows}, {"full"})
             self.assertEqual([row["projects"] for row in rows], [[row["job"]] for row in rows])
             self.assertEqual({row["job"] for row in rows}, {
-                "android", "cli", "docs", "dogfood", "extension", "go", "live", "planner",
-                "python", "receiver", "relay", "sink", "storybook", "studio", "swift", "web",
+                "android", "cli", "docs", "dogfood", "extension", "go", "ios", "live", "macos",
+                "planner", "python", "receiver", "relay", "sink", "storybook", "studio", "swift", "web",
             })
 
     def test_no_paid_macos_runners(self):
         rows = [*plan("pull_request", ["swift/Sources/UFB/Report.swift", "tests/live.py"]), *plan("schedule")]
         self.assertTrue({"apple", "quick", "swift", "live"} <= {row["job"] for row in rows})
-        self.assertFalse([row for row in rows if not row["runner"].startswith("ubuntu")])
+        self.assertEqual({row["job"] for row in rows if not row["runner"].startswith("ubuntu")}, {"ios", "macos"})
+        self.assertEqual({row["runner"] for row in rows if row["job"] in {"ios", "macos"}}, {"mac-vm"})
+
+    def test_workflows_never_ask_for_a_paid_mac(self):
+        for path in Path(".github/workflows").glob("*.y*ml"):
+            found = re.findall(r"\b(?:macos|xcode)-[\w.-]+", path.read_text(), re.IGNORECASE)
+            self.assertEqual(found, [], f"{path} uses a paid Mac. Use mac-vm, see docs/contribute-apple.md.")
 
     def test_push_does_not_schedule_ci(self):
         with self.assertRaises(ValueError):
