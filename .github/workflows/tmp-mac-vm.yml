@@ -1,0 +1,22 @@
+name: tmp-mac-vm
+on:
+  push:
+    branches: [claude/project-thread-3dqp4v]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: mac-vm
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        project: [macos, ios]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sw_vers; whoami; launchctl managername; df -h /
+          for host in $(route -n get default | awk '/gateway/{print $2}'):57704 192.168.1.1:80 192.168.0.1:80 10.0.0.1:80; do
+            nc -z -G 3 "${host%:*}" "${host#*:}" && echo "REACHED $host" || echo "blocked $host"; done
+      - run: bash ci/check.sh "${{ matrix.project }}" full
