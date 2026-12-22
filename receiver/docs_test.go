@@ -89,7 +89,7 @@ func TestDocsFeedback(t *testing.T) {
 		req.Header.Set(name, value)
 		check(r.ServeDocsFeedback, req, 403, "")
 	}
-	for _, site := range []string{origin, "http://127.0.0.1:8787", "http://localhost:8787"} {
+	for _, site := range []string{origin, "https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787"} {
 		req := request("OPTIONS", "")
 		req.Header.Set("Origin", site)
 		private := ""

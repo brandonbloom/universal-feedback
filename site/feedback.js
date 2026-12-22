@@ -3,6 +3,7 @@ import { present, selectedPageText } from "./web/embed.js";
 const trigger = document.querySelector("#site-feedback");
 const local = "http://127.0.0.1:57704/ufb/form";
 const trusted =
+  location.origin === "https://ufb.brandonbloom.name" ||
   (location.origin === "https://www.brandonbloom.name" &&
     location.pathname.startsWith("/universal-feedback/")) ||
   (["http://127.0.0.1:8787", "http://localhost:8787", "http://127.0.0.1:57704"].includes(location.origin) &&

@@ -33,6 +33,7 @@ test("manifest restricts injection to the docs path and development port", () =>
   const manifest = JSON.parse(readFileSync(new URL("../../extension/manifest.json", import.meta.url)));
   assert.deepEqual(manifest.content_scripts.map(script => script.include_globs), [[
     "https://www.brandonbloom.name/universal-feedback/*",
+    "https://ufb.brandonbloom.name/*",
     "http://localhost:8787/*",
     "http://127.0.0.1:8787/*",
   ]]);
@@ -41,12 +42,20 @@ test("manifest restricts injection to the docs path and development port", () =>
 test("only approved docs pages respond", async () => {
   for (const [url, incognito] of [
     ["https://www.brandonbloom.name/other/"],
+    ["http://ufb.brandonbloom.name/"],
     ["http://localhost:9000/"],
     ["http://127.0.0.1:57704/"],
     ["http://127.0.0.1:8787/", true],
   ]) {
     setup(url, incognito);
     assert.equal(await extensionAvailable(), false);
+  }
+});
+
+test("the documentation answers at both of its addresses", async () => {
+  for (const url of ["https://www.brandonbloom.name/universal-feedback/", "https://ufb.brandonbloom.name/start.html"]) {
+    setup(url);
+    assert.equal(await extensionAvailable(), true);
   }
 });
 
