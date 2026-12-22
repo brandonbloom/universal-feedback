@@ -8,7 +8,7 @@ import tempfile
 
 REPO = "brandonbloom/universal-feedback"
 OWNER = "brandonbloom"
-BASE = "c468535d3e128c03614a74fd6b2782ae5a495720"
+BASE = "b9a6b423f37de093c56a65274226289471d79265"
 STATE = Path.home() / "Library/Application Support/UFB/Dogfood"
 
 
