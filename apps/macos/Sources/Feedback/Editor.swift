@@ -24,7 +24,8 @@ final class Composer: ObservableObject {
         set { draft.app = newValue ? suggestion : nil }
     }
 
-    let cursor = MessageCursor()
+    // Start in the message. AppKit otherwise picks the first control when Keyboard Navigation is on.
+    let cursor = MessageCursor(focus: MessagePosition())
 
     // One picture continues the story where the person is writing. Several at once make a gallery.
     func place(_ files: [Evidence]) {

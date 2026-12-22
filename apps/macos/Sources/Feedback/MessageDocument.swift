@@ -7,11 +7,12 @@ struct MessagePosition: Equatable {
     var offset = 0 // UTF-16 units
 }
 
-/// Where the next picture goes. Focus stays set until a text view takes it. A fresh composer asks for it,
-/// because AppKit otherwise starts at the first control when Keyboard Navigation is on.
+/// Where the next picture goes. Focus stays set until a text view takes it.
 @MainActor final class MessageCursor {
     var position: MessagePosition?
-    var focus: MessagePosition? = MessagePosition()
+    var focus: MessagePosition?
+
+    init(focus: MessagePosition? = nil) { self.focus = focus }
 }
 
 /// The message as text with pictures between paragraphs.
