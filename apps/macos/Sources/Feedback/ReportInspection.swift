@@ -4,6 +4,7 @@ import UFB
 
 extension SentFeedback {
     func endpoint(approval: Approval?) -> URL? {
+        guard email == nil else { return nil }
         guard let port else { return approval?.endpoint }
         return LocalTransport.endpoint(port: port)
     }

@@ -12,7 +12,12 @@ final class Composer: ObservableObject {
     var replacingDraft = false
     var needsSave = false
 
-    @Published var draft = Draft() { didSet { draftChanged() } }
+    @Published var draft = Draft() {
+        didSet {
+            emailed = nil
+            draftChanged()
+        }
+    }
     @Published var suggestion: String?
     var includesAppDetails: Bool {
         get { draft.app != nil }
@@ -52,6 +57,22 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
+    /// The address for an ordinary email. Set, it replaces the receiver.
+    @Published var email: String? {
+        didSet {
+            emailed = nil
+            draftChanged()
+        }
+    }
+    /// Set after the mail app opened this exact draft.
+    @Published var emailed: EmailHandoff?
+    @Published var mentionsUFB = UserDefaults.standard.object(forKey: EmailMessage.mentionKey) as? Bool ?? true {
+        didSet {
+            emailed = nil
+            UserDefaults.standard.set(mentionsUFB, forKey: EmailMessage.mentionKey)
+        }
+    }
+    var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
     @Published var status = ""
     @Published var receipt: Receipt?
@@ -82,6 +103,7 @@ final class Composer: ObservableObject {
         capture.reset()
         titles.clear()
         draft = Draft()
+        email = nil
         cursor.position = nil
         cursor.focus = MessagePosition()
         if let presetPort { port = presetPort }
@@ -445,7 +467,7 @@ struct Editor: View {
                     .fixedSize()
                     .disabled(model.capture.active)
                 }
-                if let producer = model.draft.producer {
+                if model.email == nil, let producer = model.draft.producer {
                     Text("Sent with \(producer.name) \(producer.version)").font(.caption).foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
@@ -456,7 +478,9 @@ struct Editor: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if model.approvesMessage {
+        if model.email != nil {
+            EmailNotes(model: model, dismiss: dismiss)
+        } else if model.approvesMessage {
             Text("Codex can act on your message. Attachments are context only.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if let endpoint = model.receiver, model.port != model.presetPort {
@@ -476,15 +500,16 @@ struct Editor: View {
     private var sendControl: some View {
         HStack(spacing: 0) {
             Button { send() } label: {
-                Label(model.destination == nil ? "Send" : "Retry",
-                      systemImage: model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
+                Label(model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry",
+                      systemImage: model.email != nil ? "envelope.fill" :
+                        model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
                     .fontWeight(.semibold)
                     .padding(.horizontal, 14)
             }
             .buttonStyle(SendSegmentStyle())
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(model.sent || model.draft.title?.valid == false ||
-                      model.receiver == nil || model.capture.preparing)
+                      (model.receiver == nil && model.email == nil) || model.capture.preparing)
             Rectangle().fill(colors.feedbackBackground.opacity(0.45)).frame(width: 1, height: 18)
             Menu {
                 Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
@@ -518,14 +543,19 @@ struct Editor: View {
             if checks.offersScreenshot {
                 Button("Add Screenshot") { model.capture.addSuggestion(to: model) }
             }
-            Button(checks.offersScreenshot ? "Send Without It" : "Send Anyway") {
-                Task { await model.sendDraft(confirmed: checks, dismiss: dismiss) }
+            Button(checks.offersScreenshot ? "Send Without It" : model.email == nil ? "Send Anyway" : "Continue") {
+                send(confirmed: checks)
             }
             Button("Cancel", role: .cancel) {}
         } message: { checks in Text(checks.message) }
     }
 
-    private func send() { Task { await model.sendDraft(dismiss: dismiss) } }
+    private func send(confirmed: LocalSendChecks? = nil) {
+        Task {
+            if model.email != nil { await model.openEmail(confirmed: confirmed) }
+            else { await model.sendDraft(confirmed: confirmed, dismiss: dismiss) }
+        }
+    }
 }
 
 private struct SendSegmentStyle: ButtonStyle {
@@ -545,6 +575,14 @@ private struct DestinationControl: View {
     @State private var inspecting = false
     @State private var customizing = false
     @State private var customPort = ""
+    @State private var addressing = false
+    @State private var address = ""
+
+    private func useAddress() {
+        guard EmailMessage.address(address) != nil else { return }
+        model.useEmail(address)
+        addressing = false
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -553,11 +591,15 @@ private struct DestinationControl: View {
                 Label(model.receiverName, systemImage: "lock.fill").font(.headline)
             } else {
                 Menu {
+                    Button("Email Address…", systemImage: "envelope") {
+                        address = model.email ?? ""
+                        addressing = true
+                    }
                     if let preset = model.presetPort {
                         Button {
                             model.usePreset()
                         } label: {
-                            Label(model.presetName, systemImage: model.port == preset ? "checkmark" : "desktopcomputer")
+                            Label(model.presetName, systemImage: model.email == nil && model.port == preset ? "checkmark" : "desktopcomputer")
                         }
                     }
                     Button("Custom local receiver…") {
@@ -565,12 +607,32 @@ private struct DestinationControl: View {
                         customizing = true
                     }
                 } label: {
-                    Label(model.receiver == nil ? "Choose destination" : model.receiverName, systemImage: "desktopcomputer")
+                    Label(model.email ?? (model.receiver == nil ? "Choose destination" : model.receiverName),
+                          systemImage: model.email == nil ? "desktopcomputer" : "envelope")
                         .fontWeight(.semibold)
                 }
                 .fixedSize()
                 .accessibilityLabel("Destination")
-                .accessibilityValue(model.receiverName)
+                .accessibilityValue(model.email ?? model.receiverName)
+                .popover(isPresented: $addressing) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Email address").font(.headline)
+                        TextField("name@example.com", text: $address).frame(width: 260)
+                            .textContentType(.emailAddress)
+                            .accessibilityLabel("Email address")
+                            .onSubmit(useAddress)
+                        Text("Anyone with an address can get your feedback. They don’t need UFB. Your mail app sends it.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true).frame(width: 260, alignment: .leading)
+                        HStack {
+                            Spacer()
+                            Button("Cancel") { addressing = false }.keyboardShortcut(.cancelAction)
+                            Button("Use Address", action: useAddress)
+                                .disabled(EmailMessage.address(address) == nil)
+                                .keyboardShortcut(.defaultAction)
+                        }
+                    }.padding()
+                }
                 .popover(isPresented: $customizing) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Custom local receiver").font(.headline)

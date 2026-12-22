@@ -9,10 +9,10 @@ actor DraftLibrary {
     func entries() throws -> [DraftEntry] { try store.entries() }
     func selected() throws -> UUID? { try store.selected() }
 
-    func write(_ draft: Draft?, id: UUID, port: String, retry: Bool) throws -> [DraftEntry] {
+    func write(_ draft: Draft?, id: UUID, port: String, email: String?, retry: Bool) throws -> [DraftEntry] {
         try Task.checkCancellation()
         if let draft {
-            try store.save(draft, id: id, port: port, retry: retry)
+            try store.save(draft, id: id, port: port, email: email, retry: retry)
             try store.select(id)
         } else {
             try store.delete(id)
@@ -21,7 +21,7 @@ actor DraftLibrary {
         return try store.entries()
     }
 
-    func open(_ id: UUID) throws -> (draft: Draft, port: String, retry: Bool) {
+    func open(_ id: UUID) throws -> (draft: Draft, port: String, email: String?, retry: Bool) {
         let result = try store.load(id)
         try store.select(id)
         return result
@@ -71,7 +71,7 @@ extension Composer {
         guard let library, needsSave else { return true }
         let version = revision
         do {
-            let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
+            let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port, email: email,
                                                   retry: destination != nil)
             guard !Task.isCancelled, version == revision else { return false }
             draftEntries = entries
@@ -108,6 +108,7 @@ extension Composer {
         localID = id
         draft = saved.draft
         port = saved.port
+        email = saved.email
         suggestion = saved.draft.app
         if let snapshot {
             report = snapshot

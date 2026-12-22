@@ -33,6 +33,18 @@ private func composerPreview(failed: Bool = false) -> some View {
     return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
 }
 
+#Preview("Email") {
+    let model = Composer()
+    model.draft.message = "I filtered the list and opened a result."
+    model.draft.title = FeedbackTitle(text: "Search filters reset on return")
+    try! model.draft.addImage(sampleScreenshot(rows: 2))
+    model.draft.place(model.draft.files[0], at: nil)
+    model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
+    model.cursor.focus = nil
+    model.email = "sam@example.org"
+    model.emailed = EmailHandoff()
+    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+}
 #Preview("Draft") { composerPreview() }
 #Preview("Retry") { composerPreview(failed: true) }
 

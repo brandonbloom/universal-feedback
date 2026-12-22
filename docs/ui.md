@@ -49,6 +49,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 
 | Moment | Example |
 | --- | --- |
+| Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Never **Sent** until the mail app or the person says so. |
 | Sharing a page name and web app version | **Include page details** |
 | A screenshot seems to be missing | **Send without a screenshot?** · **Add Screenshot** · **Send Anyway** |
 | Delivery succeeds | **Feedback #45 sent** |

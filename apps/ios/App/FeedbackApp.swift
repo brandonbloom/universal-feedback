@@ -156,13 +156,13 @@ struct SendConfirmation {
     private(set) var reportID: UUID?
 
     mutating func show(afterSaving report: Report) {
-        reportID = report.delivered ? report.receipt?.id : nil
+        reportID = report.delivered ? report.frozen?.id : nil
     }
 
     mutating func showDetails() { reportID = nil }
 
     func isPresented(for report: Report) -> Bool {
-        reportID != nil && report.delivered && reportID == report.receipt?.id
+        reportID != nil && report.delivered && reportID == report.frozen?.id
     }
 }
 
@@ -180,6 +180,8 @@ struct Editor: View {
     let library: Library
     let session: HouseholdSession
     @AppStorage("householdDestination") private var useHousehold = false
+    @AppStorage(EmailMessage.mentionKey) private var mentionsUFB = true
+    @State private var emailing: EmailMessage?
     @State private var signingIn = false
     @State private var customOrigin = ""
 
@@ -254,6 +256,7 @@ struct Editor: View {
 
     private var placeName: String? {
         if household { return "Fulbloom household" }
+        if let email = report.email { return email }
         guard let origin = try? report.origin(), let host = origin.host else { return nil }
         return host + (origin.port.map { ":\($0)" } ?? "")
     }
@@ -286,6 +289,9 @@ struct Editor: View {
                         .font(.callout).foregroundStyle(.secondary).frame(minHeight: 44)
                     }
                 }.padding(.bottom, -10)
+                if report.email != nil {
+                    Text(EmailMessage.addressNote).font(.caption).foregroundStyle(.secondary)
+                }
                 Divider()
                 if hasSubject {
                     HStack {
@@ -313,7 +319,17 @@ struct Editor: View {
                     Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if let producer = report.producer {
+                if report.email != nil {
+                    Divider()
+                    Toggle(isOn: $mentionsUFB) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Mention UFB")
+                            if mentionsUFB {
+                                Text(verbatim: EmailMessage.mention).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } else if let producer = report.producer {
                     Divider()
                     Shelf(title: "Reporting app", count: 2, open: $detailsExpanded) {
                         LabeledContent("Name", value: producer.name)
@@ -431,7 +447,7 @@ struct Editor: View {
                         .disabled(busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(needsLogin ? "Sign In" : locked ? "Retry" : "Send") {
+                        Button(needsLogin ? "Sign In" : locked ? "Retry" : report.email == nil ? "Send" : "Next") {
                             if needsLogin {
                                 perform {
                                     try save(report)
@@ -533,6 +549,7 @@ struct Editor: View {
                     }
                 }
             }
+            .modifier(EmailHandoff(message: $emailing, sent: finishEmail) { error = $0 })
             .failure($error)
         }.interactiveDismissDisabled(dirty || recovery.active || busy)
     }
@@ -648,22 +665,25 @@ struct Editor: View {
                     report.destination = Household.origin.absoluteString
                     useHousehold = true
                 }
-                TextField("https://receiver.example", text: $report.destination)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                TextField("Email address or https://receiver.example", text: $report.destination)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
             }
         } header: {
             if locked { Text("To") }
         } footer: {
             if household {
                 Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account.")
+            } else if report.email != nil, !locked {
+                Text("Your mail app sends an ordinary email with your words and files. The person who gets it doesn’t need UFB. \(EmailMessage.addressNote)")
             } else if !locked {
                 if let origin = try? report.origin() {
                     Text(verbatim: "Only this draft goes to \(origin.absoluteString). Check who can read it.")
                 } else {
-                    Text("Choose Fulbloom for this and future drafts, or enter your own HTTPS destination.")
+                    Text("Enter anyone’s email address or your own HTTPS destination. You can also choose Fulbloom for this and future drafts.")
                 }
             }
-            if !locked {
+            if !locked, report.email == nil {
                 Text("Sending includes the subject, message, files, reporting app and version when shown, report ID and protocol version. This copy locks for retries.")
             }
         }
@@ -714,6 +734,16 @@ struct Editor: View {
         do { try action() } catch { self.error = error.localizedDescription }
     }
 
+    private func finishEmail() {
+        perform {
+            var copy = report
+            try copy.markEmailed()
+            try save(copy)
+            report = copy
+            confirmation.show(afterSaving: copy)
+        }
+    }
+
     private func suggestTitle() async {
         let message = report.message
         guard !locked, report.subject == nil,
@@ -743,12 +773,22 @@ struct Editor: View {
         do {
             if confirmed == nil {
                 await suggestTitle()
+                if let message = try report.emailMessage(mention: mentionsUFB) {
+                    if let warning = try report.emailWarning(message) {
+                        pendingSend = PendingSend(draft: report, warning: warning)
+                    } else { emailing = message }
+                    return
+                }
                 if let warning = try report.sendWarning() {
                     pendingSend = PendingSend(draft: report, warning: warning)
                     return
                 }
             }
             let draft = confirmed ?? report
+            if let message = try draft.emailMessage(mention: mentionsUFB) {
+                emailing = message
+                return
+            }
             let isHousehold = Household.matches(try draft.origin())
             status = "Contacting receiver"
             let transport: any Transport

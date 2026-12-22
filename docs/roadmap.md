@@ -8,15 +8,15 @@ Type an email address, write your feedback and send it. The person who gets it n
 
 - **It reads like an ordinary email.** Your words are the body. Screenshots and other files are normal attachments with their own names. Any details you chose to include are a few readable lines at the end. A `.ufb` file is not attached unless you ask for one.
 - **It comes from you.** Your own mail app sends it, so replies come back to you.
-- **It starts on Mac and iPhone.** Their mail composers can attach files directly. The web app and browser extension need another way, because a mail link can’t carry attachments and some mail apps can’t edit a downloaded draft.
+- **It works best on Mac and iPhone.** Apple’s Mail takes the files directly. A mail link can’t carry attachments, so the web app and browser extension download a draft instead. Some mail apps can’t edit one.
 
-Today the web app and extension can only prepare an email draft for a site that [lists a mailbox](discovery.html#email), and they attach the report as a `.ufb` file.
+The alpha source builds can do this on [Mac](macos.html#email) and [iPhone](ios.html#email), in the [web composer](web.html#email), the [browser extension](extension.html#email) and [Studio](web-app.html).
 
 ## 2. Mention UFB in one small line
 
-UFB leaves the footer off. The plan is to offer a line such as “Sent with UFB” at the end of an email. You’ll see it before sending, and turning it off once will keep it off. Everyone will get the same link, with no tracking of who sent or opened the message.
+An email ends with “Sent with UFB” and a link. You see the line before sending, and can turn it off. The Mac and iPhone apps remember your choice. The web composer, extension and Studio should too. Everyone gets the same link, with no tracking of who sent or opened the message.
 
-The proposed link points to [the UFB site](https://ufb.brandonbloom.name/). UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
+The link points to [the UFB site](https://ufb.brandonbloom.name/). UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
 
 ## 3. Welcome the person who received it
 
