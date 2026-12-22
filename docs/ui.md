@@ -66,7 +66,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 
 | Moment | Example |
 | --- | --- |
-| Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Never **Sent** until the mail app or the person says so. |
+| Handing an email to a mail app | **Open Email**, or **Next** on iPhone. On the Mac, the composer then closes and lists the feedback as sent. On iPhone, Mail says whether it was sent, and the app asks after any other mail app. |
 | Sharing a page name and web app version | **Include page details** |
 | A system permission would help | Say what it’s for, beside **Allow**. Stay with the person through System Settings and bring them back to the draft. |
 | A screenshot seems to be missing | **Send without a screenshot?** · **Add Screenshot** · **Send Anyway** |

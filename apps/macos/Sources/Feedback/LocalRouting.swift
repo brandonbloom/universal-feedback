@@ -45,6 +45,7 @@ extension Composer {
     /// so a draft can’t go to the last one while the field says something else.
     func enterDestination(_ text: String) {
         guard destination == nil, !busy, text != destinationText else { return }
+        search = text
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if EmailMessage.address(words) != nil {
             useEmail(words)
@@ -67,9 +68,8 @@ extension Composer {
             all.insert(DestinationSuggestion(title: presetName, icon: "desktopcomputer",
                                              chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
         }
-        // A finished destination is something to change, not something to search for.
         // The list has to fit in the smallest window. Typing finds the rest.
-        return Array(DestinationSuggestion.matching(unfinished ?? "", in: all).prefix(8))
+        return Array(DestinationSuggestion.matching(search, in: all).prefix(8))
     }
 
     var destinationHint: String {

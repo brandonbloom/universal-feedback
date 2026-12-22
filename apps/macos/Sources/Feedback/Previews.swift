@@ -39,7 +39,6 @@ private func composerPreview(failed: Bool = false) -> some View {
     model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
     model.cursor.focus = nil
     model.email = "sam@example.org"
-    model.emailed = EmailHandoff()
     return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
 }
 #Preview("Security problem") {

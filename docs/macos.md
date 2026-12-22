@@ -73,17 +73,18 @@ The window closes and the local draft is removed once delivery and any local han
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type. Pick one with the mouse, or with the arrow keys and Return.
+1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type. Pick one with the mouse, or with the arrow keys and Return or Tab. Press Escape to put back the last destination.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
-3. Back in the composer, choose **I Sent It** to move the draft to **Sent feedback**. Until then the draft stays, because the app can’t see whether your mail app sent it.
+
+The composer closes once your mail app has the message, and the feedback moves to **Sent feedback**. That copy keeps your words and the filenames, not the files. The app can’t see whether you sent the email, so finish or save it in your mail app. If your mail app doesn’t open, the draft stays.
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
 The last line says “Sent with UFB” with a link, which is the same for everyone. Turn off **Mention UFB** to leave it out of this and later emails.
 
-<img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with I Sent It after the mail app opens">
+<img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with Open Email beside the message options">
 
-Apple Mail receives the files directly. Other mail apps don’t accept files this way, so the composer opens the message, shows the files in Finder and names the ones to attach.
+Apple Mail receives the files directly. Other mail apps don’t accept files this way, so the composer first names the ones to attach. Choose **Continue** to open the message and show the files in Finder.
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
@@ -96,7 +97,7 @@ Open the menu beside **Send** and choose **This Is a Security Problem**. Nothing
 - If the contact is a web page, choose **Copy Message**, open the page and paste. For a GitHub repository, that is the project’s security page.
 - You can always type an address you trust.
 
-These reports stay out of **Sent feedback**. A saved draft stays until you send or delete it. Read more about [security problems](security.html).
+These reports stay out of **Sent feedback**, so once **Open Email** opens your mail app, the email there is your only copy. A saved draft stays until you send or delete it. Read more about [security problems](security.html).
 
 ## Drafts and sent feedback
 

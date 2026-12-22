@@ -224,6 +224,24 @@ final class MessageDocumentTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(100))
         try press("\r", 36)
         try await wait { model.email == "alex@example.org" && window.firstResponder is MessageTextView }
+
+        func retype(_ text: String) async throws {
+            let old = model.destinationText
+            XCTAssertTrue(window.makeFirstResponder(to))
+            try await wait { (to.currentEditor()?.selectedRange.length ?? 0) == old.count }
+            let editor = try XCTUnwrap(to.currentEditor() as? NSTextView)
+            editor.insertText(text, replacementRange: editor.selectedRange())
+            try await wait { model.unfinished == text }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        // Tab takes the highlighted suggestion. Escape puts back what was there.
+        try await retype("sam")
+        try press("\t", 48)
+        try await wait { model.email == "sam@example.org" && window.firstResponder is MessageTextView }
+        try await retype("someone else")
+        try press("\u{1b}", 53)
+        try await wait { model.email == "sam@example.org" && window.firstResponder is MessageTextView }
+        XCTAssertTrue(window.isVisible)
         XCTAssertEqual(model.draft.message, "")
     }
 

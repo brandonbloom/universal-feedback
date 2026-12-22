@@ -8,7 +8,11 @@ struct DestinationField: View {
     @Binding var highlighted: Int?
     /// Pass nil to keep what is typed and go on to the message.
     let choose: (DestinationSuggestion?) -> Void
+    /// Go to the message, whatever “To” says.
+    let leave: () -> Void
     @State private var inspecting = false
+    /// What “To” said before the person typed. Escape puts it back.
+    @State private var original: String?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -20,16 +24,23 @@ struct DestinationField: View {
             } else {
                 TextField("Email address", text: Binding(get: { model.destinationText }, set: { enter($0) }))
                     .textFieldStyle(.plain).fontWeight(.semibold)
-                    .textContentType(.emailAddress).autocorrectionDisabled()
+                    // No email content type. macOS would offer the person’s own address over this list.
+                    .autocorrectionDisabled()
                     .focused($focused)
                     .accessibilityLabel("To")
                     .accessibilityHint("Type an email address, or use the arrow keys for suggestions")
                     .onSubmit { submit() }
                     .onKeyPress(.downArrow) { move(1) }
                     .onKeyPress(.upArrow) { move(-1) }
+                    .onKeyPress(.tab) {
+                        guard highlighted != nil else { return .ignored }
+                        submit()
+                        return .handled
+                    }
                     .onKeyPress(.escape) {
-                        guard focused, model.unfinished == nil else { return .ignored }
-                        choose(nil)
+                        guard focused else { return .ignored }
+                        if let original, !original.isEmpty { model.enterDestination(original) }
+                        leave()
                         return .handled
                     }
                     .onChange(of: focused) {
@@ -39,6 +50,8 @@ struct DestinationField: View {
                             DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
                         } else {
                             highlighted = nil
+                            original = nil
+                            model.search = ""
                         }
                     }
                 details
@@ -51,15 +64,19 @@ struct DestinationField: View {
 
     private func enter(_ text: String) {
         guard text != model.destinationText else { return }
+        if original == nil { original = model.destinationText }
         model.enterDestination(text)
-        let typing = !(model.unfinished ?? "").isEmpty
+        // Return keeps an address or a site the person finished typing.
+        let typing = !(model.unfinished ?? "").isEmpty && !model.canFindSecurity
         highlighted = typing && !model.destinationSuggestions.isEmpty ? 0 : nil
     }
 
     private func move(_ step: Int) -> KeyPress.Result {
-        let count = model.destinationSuggestions.count
+        let suggestions = model.destinationSuggestions, count = suggestions.count
         guard count > 0 else { return .ignored }
-        highlighted = ((highlighted ?? (step > 0 ? -1 : 0)) + step + count) % count
+        let next = ((highlighted ?? (step > 0 ? -1 : 0)) + step + count) % count
+        highlighted = next
+        AccessibilityNotification.Announcement(suggestions[next].title).post()
         return .handled
     }
 
