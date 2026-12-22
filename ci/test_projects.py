@@ -70,20 +70,30 @@ class Projects(unittest.TestCase):
 
     def test_pr_checks_are_scoped_and_deduplicated(self):
         rows = plan("pull_request", ["docs/mcp.md", "cmd/ufb/mcp.go", "cmd/ufb/queue.go"])
-        self.assertEqual([row["project"] for row in rows], ["cli", "docs", "dogfood"])
+        self.assertEqual([row["job"] for row in rows], ["cli", "docs", "dogfood"])
         self.assertEqual({row["suite"] for row in rows}, {"basic"})
         self.assertEqual(plan("pull_request", ["README.md"]), [])
+
+    def test_light_pr_checks_share_a_job(self):
+        rows = {row["job"]: row for row in plan("pull_request", ["extension/popup.js"])}
+        self.assertEqual({job: row["projects"] for job, row in rows.items()},
+                         {"apple": ["ios", "macos"], "quick": ["extension", "storybook"]})
+        self.assertEqual(rows["quick"]["runner"], "ubuntu-slim")
 
     def test_full_runs_are_independent_of_changes(self):
         for event in ("schedule", "workflow_dispatch"):
             rows = plan(event)
             self.assertEqual({row["suite"] for row in rows}, {"full"})
-            self.assertEqual({row["project"] for row in rows}, {
-                "android", "cli", "docs", "dogfood", "extension", "go", "ios",
-                "live", "macos", "planner", "python", "receiver", "relay", "sink", "storybook", "studio", "swift", "web",
+            self.assertEqual([row["projects"] for row in rows], [[row["job"]] for row in rows])
+            self.assertEqual({row["job"] for row in rows}, {
+                "android", "cli", "docs", "dogfood", "extension", "go", "live", "planner",
+                "python", "receiver", "relay", "sink", "storybook", "studio", "swift", "web",
             })
-            self.assertEqual({row["project"] for row in rows if row["runner"] == "macos-latest"},
-                             {"ios", "macos", "swift", "live"})
+
+    def test_no_paid_macos_runners(self):
+        rows = [*plan("pull_request", ["swift/Sources/UFB/Report.swift", "tests/live.py"]), *plan("schedule")]
+        self.assertTrue({"apple", "quick", "swift", "live"} <= {row["job"] for row in rows})
+        self.assertFalse([row for row in rows if not row["runner"].startswith("ubuntu")])
 
     def test_push_does_not_schedule_ci(self):
         with self.assertRaises(ValueError):

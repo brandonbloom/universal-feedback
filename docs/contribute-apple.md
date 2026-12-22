@@ -62,7 +62,7 @@ Open `.build/swiftbook/review/index.html` to inspect differences. To accept a de
 
 ### Local CI trust boundary
 
-GitHub-hosted runners check pull requests. The local machine has no GitHub Actions runner for this repository, because a runner would execute workflows from any pushed branch. The updater pulls from main instead.
+GitHub-hosted Linux runners check pull requests. They parse the app sources and test the Swift package, but never build the apps. Paid macOS runners cost ten times as much, so run app builds and tests on a Mac. The local machine has no GitHub Actions runner for this repository, because a runner would execute workflows from any pushed branch. The updater pulls from main instead.
 
 Before each update, the installed copy of `apps/macos/trusted_build.py` checks the official branch tip and each first-parent merge since the last verified commit against GitHub. Only signed merges of same-repository PRs opened and merged by the owner qualify. Direct pushes, divergent history and unverified changes stop updates. After reviewing a direct push yourself, run the installer again to accept it. Installing by hand vouches for that revision and its history.
 

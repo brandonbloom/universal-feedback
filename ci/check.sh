@@ -29,8 +29,9 @@ if [[ "$suite" == basic ]]; then
       fi
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
         xargs -0 swiftc -frontend -parse
-      plutil -lint apps/safari/Info.plist
-      if [[ "$project" == ios ]]; then plutil -lint apps/ios/Share/Info.plist apps/ios/AppGroup.entitlements; fi
+      plists=(apps/safari/Info.plist)
+      if [[ "$project" == ios ]]; then plists+=(apps/ios/Share/Info.plist apps/ios/AppGroup.entitlements); fi
+      python3 -c 'import plistlib, sys; [plistlib.load(open(p, "rb")) for p in sys.argv[1:]]' "${plists[@]}"
       exit ;;
   esac
 elif [[ "$suite" != full ]]; then
@@ -44,6 +45,10 @@ case "$project" in
     else
       command -v dot || { sudo apt-get update && sudo apt-get install -y graphviz; }
     fi ;;
+esac
+case "$project" in
+  swift|live)
+    if [[ "$OSTYPE" == linux* ]]; then sudo apt-get update && sudo apt-get install -y libssl-dev zlib1g-dev; fi ;;
 esac
 case "$project" in
   dogfood|docs|extension|python|sink|storybook|studio|web|live) python -m pip install -r requirements-dev.txt ;;

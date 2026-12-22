@@ -6,9 +6,12 @@ on:
   workflow_dispatch: # Run on the release candidate before publishing.
 permissions:
   contents: read
+concurrency: # A new push replaces the pull request's running checks.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       active: ${{ steps.plan.outputs.active }}
@@ -25,30 +28,37 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    name: ${{ matrix.project }}
+    name: ${{ matrix.job }}
     steps:
       - uses: actions/checkout@v4
         with:
-          lfs: ${{ matrix.project == 'docs' || matrix.project == 'live' }}
+          lfs: ${{ matrix.job == 'docs' || matrix.job == 'live' }}
       - uses: actions/setup-go@v5
-        if: contains(fromJSON('["dogfood","go","cli","receiver","sink","live"]'), matrix.project)
+        if: contains(fromJSON('["dogfood","go","cli","receiver","sink","live"]'), matrix.job)
         with:
           go-version-file: go.mod
       - uses: actions/setup-python@v5
-        if: contains(fromJSON('["dogfood","docs","python","sink","storybook","studio","extension","web","live"]'), matrix.project)
+        if: contains(fromJSON('["dogfood","docs","python","sink","storybook","studio","extension","web","live","quick"]'), matrix.job)
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
-        if: contains(fromJSON('["web","extension","storybook","studio","relay"]'), matrix.project)
+        if: contains(fromJSON('["web","extension","storybook","studio","relay","quick"]'), matrix.job)
         with:
           node-version: '24'
       - uses: actions/setup-java@v4
-        if: matrix.project == 'android'
+        if: matrix.job == 'android'
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        if: matrix.project == 'android'
+        if: matrix.job == 'android'
         with:
           gradle-version: 8.14.9
-      - run: bash ci/check.sh "${{ matrix.project }}" "${{ matrix.suite }}"
+      - run: |
+          failed=()
+          for project in ${{ join(matrix.projects, ' ') }}; do
+            echo "::group::$project"
+            bash ci/check.sh "$project" "${{ matrix.suite }}" || failed+=("$project")
+            echo "::endgroup::"
+          done
+          if (( ${#failed[@]} )); then echo "::error::Failed: ${failed[*]}"; exit 1; fi
