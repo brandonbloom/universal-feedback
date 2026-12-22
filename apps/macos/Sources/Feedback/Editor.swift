@@ -64,6 +64,14 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
+    /// What the person typed after “To” while it isn’t a destination yet. Nothing can be sent until it is.
+    @Published var unfinished: String? {
+        didSet {
+            emailed = nil
+            draftChanged()
+        }
+    }
+    var recentAddresses: () -> [String] = { [] }
     /// Set after the mail app opened this exact draft.
     @Published var emailed: EmailHandoff?
     @Published var mentionsUFB = UserDefaults.standard.object(forKey: EmailMessage.mentionKey) as? Bool ?? true {
@@ -104,6 +112,7 @@ final class Composer: ObservableObject {
         titles.clear()
         draft = Draft()
         email = nil
+        unfinished = nil
         cursor.position = nil
         cursor.focus = MessagePosition()
         if let presetPort { port = presetPort }
@@ -288,6 +297,8 @@ struct Editor: View {
     @State private var hidingSubject = false
     @State private var appOpen = false
     @FocusState private var editingSubject: Bool
+    @FocusState private var addressing: Bool
+    @State private var highlighted: Int?
 
     private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
     private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
@@ -296,7 +307,13 @@ struct Editor: View {
         VStack(spacing: 0) {
             header.padding(.horizontal, 18).padding(.vertical, 10)
             Divider()
-            if let report = model.report { delivery(report) } else { draft }
+            Group { if let report = model.report { delivery(report) } else { draft } }
+                .overlay(alignment: .topLeading) {
+                    if addressing {
+                        DestinationSuggestions(suggestions: model.destinationSuggestions, highlighted: highlighted, choose: choose)
+                            .padding(.leading, 34).padding(.top, 4)
+                    }
+                }
             Divider()
             footer.padding(.horizontal, 18).padding(.vertical, 11)
         }
@@ -324,7 +341,7 @@ struct Editor: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            DestinationControl(model: model)
+            DestinationField(model: model, focused: $addressing, highlighted: $highlighted, choose: choose)
             if model.report == nil && !hasSubject {
                 Button("Subject", systemImage: "plus") {
                     showingSubject = true
@@ -339,6 +356,14 @@ struct Editor: View {
                 .help("New Draft")
                 .disabled(model.capture.active)
         }
+    }
+
+    private func choose(_ suggestion: DestinationSuggestion?) {
+        if let suggestion { model.enterDestination(suggestion.title) }
+        guard model.unfinished == nil else { return }
+        addressing = false
+        model.cursor.focus = model.cursor.position ?? MessagePosition()
+        model.objectWillChange.send() // The message takes the focus when it updates.
     }
 
     private var draft: some View {
@@ -487,10 +512,10 @@ struct Editor: View {
         } else if model.approvesMessage {
             Text("Codex can act on your message. Attachments are context only.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        } else if let endpoint = model.receiver, model.port != model.presetPort {
-            Text(verbatim: endpoint.absoluteString).font(.caption).monospaced().textSelection(.enabled)
+        } else if model.receiver != nil, model.port != model.presetPort {
+            Text("Only use a receiver you trust on this Mac.").font(.caption).foregroundStyle(.secondary)
         } else if model.receiver == nil {
-            Text("Choose a destination to send, or save offline.").font(.caption).foregroundStyle(.secondary)
+            Text(model.destinationHint).font(.caption).foregroundStyle(.secondary)
         }
         if let error = model.draftError { Text(error).foregroundStyle(.red) }
         if !model.status.isEmpty {
@@ -571,112 +596,5 @@ private struct SendSegmentStyle: ButtonStyle {
             .background(.black.opacity(configuration.isPressed ? 0.15 : 0))
             .opacity(enabled ? 1 : 0.5)
             .contentShape(Rectangle())
-    }
-}
-
-private struct DestinationControl: View {
-    @ObservedObject var model: Composer
-    @State private var inspecting = false
-    @State private var customizing = false
-    @State private var customPort = ""
-    @State private var addressing = false
-    @State private var address = ""
-
-    private func useAddress() {
-        guard EmailMessage.address(address) != nil else { return }
-        model.useEmail(address)
-        addressing = false
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("To").foregroundStyle(.secondary)
-            if model.destination != nil {
-                Label(model.receiverName, systemImage: "lock.fill").font(.headline)
-            } else {
-                Menu {
-                    Button("Email Address…", systemImage: "envelope") {
-                        address = model.email ?? ""
-                        addressing = true
-                    }
-                    if let preset = model.presetPort {
-                        Button {
-                            model.usePreset()
-                        } label: {
-                            Label(model.presetName, systemImage: model.email == nil && model.port == preset ? "checkmark" : "desktopcomputer")
-                        }
-                    }
-                    Button("Custom local receiver…") {
-                        customPort = model.port == model.presetPort ? "" : model.port
-                        customizing = true
-                    }
-                } label: {
-                    Label(model.email ?? (model.receiver == nil ? "Choose destination" : model.receiverName),
-                          systemImage: model.email == nil ? "desktopcomputer" : "envelope")
-                        .fontWeight(.semibold)
-                }
-                .fixedSize()
-                .accessibilityLabel("Destination")
-                .accessibilityValue(model.email ?? model.receiverName)
-                .popover(isPresented: $addressing) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Email address").font(.headline)
-                        TextField("name@example.com", text: $address).frame(width: 260)
-                            .textContentType(.emailAddress)
-                            .accessibilityLabel("Email address")
-                            .onSubmit(useAddress)
-                        Text("Anyone with an address can get your feedback. They don’t need UFB. Your mail app sends it.")
-                            .font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true).frame(width: 260, alignment: .leading)
-                        HStack {
-                            Spacer()
-                            Button("Cancel") { addressing = false }.keyboardShortcut(.cancelAction)
-                            Button("Use Address", action: useAddress)
-                                .disabled(EmailMessage.address(address) == nil)
-                                .keyboardShortcut(.defaultAction)
-                        }
-                    }.padding()
-                }
-                .popover(isPresented: $customizing) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Custom local receiver").font(.headline)
-                        HStack(spacing: 4) {
-                            Text(verbatim: "http://127.0.0.1:").monospaced()
-                            TextField("Port", text: $customPort).frame(width: 75)
-                                .accessibilityLabel("Local receiver port")
-                        }
-                        Text("Only use a receiver you trust on this Mac.")
-                            .font(.callout).foregroundStyle(.secondary)
-                        HStack {
-                            Spacer()
-                            Button("Cancel") { customizing = false }.keyboardShortcut(.cancelAction)
-                            Button("Use Receiver") {
-                                model.useCustomPort(customPort)
-                                customizing = false
-                            }
-                            .disabled(LocalReceiver.endpoint(port: customPort) == nil)
-                            .keyboardShortcut(.defaultAction)
-                        }
-                    }.padding()
-                }
-            }
-            if let endpoint = model.receiver {
-                Button { inspecting.toggle() } label: {
-                    Label("Destination details", systemImage: "info.circle").labelStyle(.iconOnly)
-                }
-                .buttonStyle(.plain)
-                .help("Show destination address")
-                .popover(isPresented: $inspecting) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(model.receiverName).font(.headline)
-                        Text(verbatim: endpoint.absoluteString).monospaced().textSelection(.enabled)
-                        Text(model.approvesMessage ? "Codex can act on your message. Attachments are context only." :
-                             "This receiver runs on your Mac. Check who can access it before sharing files.")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }.frame(width: 260, alignment: .leading).padding()
-                }
-            }
-            Spacer()
-        }
     }
 }

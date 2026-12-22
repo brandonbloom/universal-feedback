@@ -32,8 +32,15 @@ Include a screenshot from the start only when the person began by asking for one
 | | Embedded form | Standalone composer |
 | --- | --- | --- |
 | Who decides where it goes | The app or site that owns the form | The person, through their own tool |
-| How to change it | The app or site changes its settings | **Change** beside **To**. Written answers come along. |
+| How to change it | The app or site changes its settings | Type in **To** or pick a suggestion. Written answers come along. |
 | What the draft shows | No **To** line. A notice when the owner supplies one, such as “This creates a public issue.” | **To**, with the destination and who can read reports |
+
+In a standalone composer, **To** is a text field, as in a mail app. Selecting it selects what’s there, so typing replaces it.
+
+- Suggest the destinations this person already has: the open site, the preset and recent addresses kept on the device. Narrow the list as they type. Picking one works by pointer, keyboard and touch.
+- Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick.
+- While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
+- A new draft starts in the message, not in **To**. Picking a destination returns there.
 
 ### Ask only for wanted details
 

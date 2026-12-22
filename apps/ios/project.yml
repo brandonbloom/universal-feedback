@@ -31,6 +31,7 @@ targets:
       - ../macos/Sources/Feedback/MessageDocument.swift
       - ../macos/Sources/Feedback/MessageViews.swift
       - ../macos/Sources/Feedback/EmailMessage.swift
+      - ../macos/Sources/Feedback/DestinationSuggestions.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
       CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements

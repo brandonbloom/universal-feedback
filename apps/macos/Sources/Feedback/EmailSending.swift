@@ -65,6 +65,7 @@ extension Composer {
     func useEmail(_ value: String) {
         guard destination == nil, !busy, let address = EmailMessage.address(value) else { return }
         email = address
+        unfinished = nil
     }
 
     /// Hand the draft to the person’s own mail app. The draft stays until they say it was sent.

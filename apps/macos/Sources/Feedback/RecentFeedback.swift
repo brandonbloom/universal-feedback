@@ -79,6 +79,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         content = HistoryView(history: history, composer: composer, openDraft: openDraft)
         parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
+        composer.recentAddresses = { [weak self] in self?.entries.compactMap(\.email) ?? [] }
         composer.didSend = { [weak self, weak composer] reviewed, delivery in
             self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
         }

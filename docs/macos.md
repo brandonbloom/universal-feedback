@@ -63,7 +63,7 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send elsewhere on this Mac, select **Custom local receiver…**, enter a port and choose **Use Receiver**. The address stays visible for custom destinations. Select the named destination again to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
@@ -73,7 +73,7 @@ The window closes and the local draft is removed once delivery and any local han
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. In the **To** menu, choose **Email Address…** and type any address. The person who gets it doesn’t need UFB.
+1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type. Pick one with the mouse, or with the arrow keys and Return.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
 3. Back in the composer, choose **I Sent It** to move the draft to **Sent feedback**. Until then the draft stays, because the app can’t see whether your mail app sent it.
 

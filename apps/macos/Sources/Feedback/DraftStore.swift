@@ -38,6 +38,7 @@ struct DraftStore: Sendable {
         let app, version: String?
         let port: String
         let originalPort: String?
+        /// Empty when the person had not finished choosing a destination.
         let email: String?
         let retry: Bool
         let modified: Date
@@ -203,7 +204,7 @@ struct DraftStore: Sendable {
             guard LocalReceiver.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
-        return (draft, saved.port, saved.email.flatMap(EmailMessage.address), saved.retry)
+        return (draft, saved.port, saved.email.map { EmailMessage.address($0) ?? "" }, saved.retry)
     }
 
     func delete(_ id: UUID) throws {
