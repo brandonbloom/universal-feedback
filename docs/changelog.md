@@ -9,6 +9,9 @@ These changes are in the alpha source builds. An installed app may have a differ
 - The [Go SDK](go.html), [CLI](cli.html) and [MCP server](mcp.html) write and send the new [report format](sink.html): one Markdown file, alone or in a ZIP with its files. They no longer read the older bundle. Studio, the apps and the other SDKs move next.
 - The [web](web.html#new-format) and [Python](python.html) SDKs can write, read and send the new format with their `report` and `sink` modules.
 - `ufb sink -tracker` runs a [receiver](receiver.html) on your own computer where you can follow, answer and remove reports.
+- The [browser extension](extension.html) uses the redesigned composer. Write between pictures, answer what the site asks for, and choose **Change** to send to another site. The tab screenshot is now a suggestion that stays out until you add it.
+- Choose **Cover details…** in a picture’s menu to black out private parts, in the web composer and the extension. If delivery fails, choose **Edit** to change the report before trying again.
+- Sites can publish a form, who can read reports and a privacy link in their [description](discovery.html).
 - [Bundle Studio](web-app.html) has the new composer. Write between pictures, check the **To** line, and answer the details a site asks for. The app, component and trace ID fields are gone. Details in a bundle you open are kept.
 - In the [web composer](web.html#narrative), write before, between and after pictures. The order is saved in the message. Undecided suggestions are left out without a prompt, unless the app marks one as important.
 - Apps can [ask for details](web.html#form) in the web composer, with fields that depend on earlier answers.
@@ -26,6 +29,6 @@ These changes are in the alpha source builds. An installed app may have a differ
 - In the [web composer](web.html), choose **Annotate page** to comment on an element or drag over an area. On sites that enable design suggestions, preview changes to text, color and spacing. You can edit or remove each suggestion before sending.
 - The [browser extension](extension.html) gives the message more room. When the site supplies an organization and destination name, you can check them alongside the delivery address.
 - Use Command-Tab to return to an open feedback window on the Mac. Choose **New Feedback with Screenshot…** in the menu bar to start a separate draft with the display under the pointer.
-- On Mac and in the browser extension, review a suggested screenshot in the draft. Choose **Exclude** to leave it out. If you leave the default selection unchanged, the app asks before sharing it.
+- On Mac, review a suggested screenshot in the draft. Choose **Exclude** to leave it out. If you leave the default selection unchanged, the app asks before sharing it.
 - The [iOS app](ios.html) saves a recovery copy while you edit. If you cancel with unsaved changes, you can keep editing, save the draft or discard the changes.
 - The [iOS app](ios.html) shows a count of unanswered questions for supported reports. Open the report and follow the link to answer in the tracker.

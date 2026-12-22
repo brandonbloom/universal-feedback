@@ -32,6 +32,7 @@ Include a screenshot from the start only when the person began by asking for one
 | | Embedded form | Standalone composer |
 | --- | --- | --- |
 | Who decides where it goes | The app or site that owns the form | The person, through their own tool |
+| How to change it | The app or site changes its settings | **Change** beside **To**. Written answers come along. |
 | What the draft shows | No **To** line. A notice when the owner supplies one, such as “This creates a public issue.” | **To**, with the destination and who can read reports |
 
 ### Ask only for wanted details

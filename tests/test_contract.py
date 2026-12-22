@@ -42,6 +42,7 @@ class Contract(TestCase):
             ("Preview scrub", ["privacy"]),
             ("Annotate page", ["visual-feedback"]),
             ("Annotate media", ["media-editor"]),
+            ("Cover details", ["mask-editor", "extension"]),
             ("Ask for details", ["form"]),
             ("Design suggestions", ["design-feedback"]),
             ("Prepare annotations", ["annotations"]),
