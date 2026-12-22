@@ -233,6 +233,32 @@ final class DestinationTests: XCTestCase {
         XCTAssertNil(try restored.sendWarning(for: site))
     }
 
+    func testTypingTheHouseholdName() {
+        var draft = Report.newDraft(useHousehold: true)
+        XCTAssertEqual(draft.destinationText, "Fulbloom household")
+        draft.destinationText = "Fulbloom househol"
+        XCTAssertEqual(draft.destination, "Fulbloom househol")
+        XCTAssertThrowsError(try draft.origin())
+        draft.destinationText = "fulbloom household "
+        XCTAssertEqual(draft.destination, Household.origin.absoluteString)
+        draft.destinationText = "sam@example.org"
+        XCTAssertEqual(draft.email, "sam@example.org")
+    }
+
+    @MainActor func testSuggestsOnlyFinishedDestinations() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = Library(folder: folder)
+        try library.reload()
+        for (address, sent) in [("alex@example.org", true), ("sam@example.org", true), ("Alex@example.org", true),
+                                ("unsent@example.org", false), (Household.origin.absoluteString, true)] {
+            var report = Report(message: "Sample", destination: address)
+            report.delivered = sent
+            try library.save(report)
+        }
+        XCTAssertEqual(library.recentDestinations(), ["Alex@example.org", "sam@example.org"])
+    }
+
     func testLocalWarningsNameTheDestinationWithoutEchoingEvidence() throws {
         var draft = Report(message: "note", destination: "https://example.invalid:8443")
         try draft.attach(Data("person@example.org".utf8), name: "file.txt", type: "text/plain")

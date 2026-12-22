@@ -4,6 +4,7 @@ import UFB
 import WebKit
 
 enum Household {
+    static let name = "Fulbloom household"
     static let origin = URL(string: "https://feedback.fulbloom.com")!
     static let login = origin.appending(path: ".well-known/ufb.json")
     static let accessHost = "fulbloom.cloudflareaccess.com"

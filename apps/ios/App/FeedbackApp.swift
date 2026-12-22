@@ -183,7 +183,6 @@ struct Editor: View {
     @AppStorage(EmailMessage.mentionKey) private var mentionsUFB = true
     @State private var emailing: EmailMessage?
     @State private var signingIn = false
-    @State private var customOrigin = ""
 
     private var household: Bool { Household.matches(try? report.origin()) }
     @Environment(\.dismiss) private var dismiss
@@ -197,7 +196,9 @@ struct Editor: View {
     @State private var showingSubject = false
     @State private var hidingSubject = false
     @FocusState private var editingSubject: Bool
-    @State private var choosingDestination = false
+    @FocusState private var addressing: Bool
+    @State private var previousDestination = ""
+    @State private var showingDestination = false
     @State private var viewing: Attachment?
     @State private var annotating: Attachment?
     @State private var detailsExpanded = false
@@ -268,19 +269,20 @@ struct Editor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Button { choosingDestination = true } label: {
-                        HStack(spacing: 8) {
-                            Text("To").foregroundStyle(.secondary)
-                            Text(verbatim: placeName ?? "Choose destination").fontWeight(.semibold).lineLimit(1)
-                                .truncationMode(.middle)
-                            Image(systemName: "chevron.down").font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary).accessibilityHidden(true)
-                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    Text("To").foregroundStyle(.secondary).accessibilityHidden(true)
+                    TextField("Email address or website", text: $report.destinationText)
+                        .fontWeight(.semibold)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.emailAddress).textContentType(.emailAddress).submitLabel(.next)
+                        .focused($addressing)
+                        .accessibilityLabel("To")
+                        .onSubmit { finishAddress() }
+                        .onChange(of: addressing) { changedAddressFocus() }
+                        .frame(minHeight: 44)
+                    if placeName != nil {
+                        Button("Destination details", systemImage: "info.circle") { showingDestination = true }
+                            .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Destination")
-                    .accessibilityValue(placeName ?? "Not chosen")
-                    Spacer()
                     if !hasSubject {
                         Button("Subject", systemImage: "plus") {
                             showingSubject = true
@@ -289,7 +291,20 @@ struct Editor: View {
                         }
                         .font(.callout).foregroundStyle(.secondary).frame(minHeight: 44)
                     }
-                }.padding(.bottom, -10)
+                }
+                .overlay {
+                    if addressing {
+                        GeometryReader { field in
+                            DestinationSuggestions(suggestions: destinationSuggestions) { choose($0) }
+                                .offset(y: field.size.height)
+                        }
+                    }
+                }
+                .zIndex(1) // The suggestions float over the message.
+                .padding(.bottom, -10)
+                if placeName == nil, !addressing, !report.destination.isEmpty {
+                    Text("Finish the email address or website to send this.").font(.caption).foregroundStyle(.secondary)
+                }
                 if report.email != nil {
                     Text(EmailMessage.addressNote).font(.caption).foregroundStyle(.secondary)
                 }
@@ -357,15 +372,50 @@ struct Editor: View {
             .background(.bar)
             .overlay(alignment: .top) { Divider() }
         }
-        .sheet(isPresented: $choosingDestination) {
+        .sheet(isPresented: $showingDestination) {
             NavigationStack {
                 Form { destination }
                     .navigationTitle("Destination")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { choosingDestination = false } }
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingDestination = false } }
                     }
             }.presentationDetents([.medium, .large])
+        }
+    }
+
+    private var destinationSuggestions: [DestinationSuggestion] {
+        let recent = library.recentDestinations().map {
+            DestinationSuggestion(title: $0, icon: $0.contains("@") ? "envelope" : "globe", chosen: $0 == report.destination)
+        }
+        let all = [DestinationSuggestion(title: Household.name, icon: "house", chosen: household)] + recent
+        // A finished destination is something to change, not something to search for.
+        return DestinationSuggestion.matching(placeName == nil ? report.destination : "", in: all)
+    }
+
+    private func choose(_ suggestion: DestinationSuggestion) {
+        report.destinationText = suggestion.title
+        finishAddress()
+    }
+
+    private func finishAddress() {
+        guard placeName != nil else {
+            addressing = true
+            return
+        }
+        cursor.focus = cursor.position ?? MessagePosition()
+        addressing = false
+    }
+
+    private func changedAddressFocus() {
+        if addressing {
+            previousDestination = report.destination
+            // Typing replaces the last destination.
+            DispatchQueue.main.async {
+                UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+            }
+        } else if placeName != nil, report.destination != previousDestination {
+            useHousehold = household // New drafts start with the household only while it is the choice.
         }
     }
 
@@ -455,7 +505,7 @@ struct Editor: View {
                                     signingIn = true
                                 }
                             } else if !locked && placeName == nil {
-                                choosingDestination = true
+                                addressing = true
                             } else {
                                 Task { await send() }
                             }
@@ -646,23 +696,8 @@ struct Editor: View {
                     Text("Tap Sign In to save this draft and verify your account before sending.")
                         .foregroundStyle(.secondary)
                 }
-                if !locked {
-                    Button("Use another destination") {
-                        report.destination = customOrigin
-                        useHousehold = false
-                    }
-                }
-            } else if locked {
-                Text(verbatim: report.destination).textSelection(.enabled)
             } else {
-                Button("Use Fulbloom household", systemImage: "house") {
-                    customOrigin = report.destination
-                    report.destination = Household.origin.absoluteString
-                    useHousehold = true
-                }
-                TextField("Email address or website", text: $report.destination)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.emailAddress)
-                    .textContentType(.emailAddress)
+                Text(verbatim: report.destination).textSelection(.enabled)
             }
         } header: {
             if locked { Text("To") }
@@ -671,12 +706,8 @@ struct Editor: View {
                 Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account.")
             } else if report.email != nil, !locked {
                 Text("Your mail app sends an ordinary email with your words and files. The person who gets it doesn’t need UFB. \(EmailMessage.addressNote)")
-            } else if !locked {
-                if let origin = try? report.origin() {
-                    Text(verbatim: "Only this draft goes to \(origin.absoluteString). The app asks the site where its feedback goes when you tap Send.")
-                } else {
-                    Text("Enter anyone’s email address or a website that takes feedback with UFB. You can also choose Fulbloom for this and future drafts.")
-                }
+            } else if !locked, let origin = try? report.origin() {
+                Text(verbatim: "Only this draft goes to \(origin.absoluteString). The app asks the site where its feedback goes when you tap Send.")
             }
             if !locked, report.email == nil {
                 Text("Sending includes the subject, message, files, reporting app and version when shown, report ID and format version. This copy locks for retries.")

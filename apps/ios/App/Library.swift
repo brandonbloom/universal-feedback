@@ -7,10 +7,13 @@ struct Entry: Identifiable {
     let status: String
     let reference: UUID?
     let tracked: HouseholdReport?
+    /// Where a finished report went, to suggest it again.
+    let destination: String?
 
     init(_ report: Report) {
         reference = report.receipt == nil ? nil : report.frozen?.id
         tracked = HouseholdReport(report)
+        destination = report.delivered && !Household.matches(try? report.origin()) ? report.destination : nil
         id = report.id
         title = report.title
         modified = report.modified
@@ -35,6 +38,12 @@ struct Entry: Identifiable {
         entries = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .compactMap { UUID(uuidString: $0.lastPathComponent) }
             .map { try Entry(load($0)) }.sorted { $0.modified > $1.modified }
+    }
+
+    /// The people and sites this person wrote to last. Deleting a report removes its suggestion.
+    func recentDestinations() -> [String] {
+        var seen = Set<String>()
+        return Array(entries.compactMap(\.destination).filter { seen.insert($0.lowercased()).inserted }.prefix(5))
     }
 
     func load(_ id: UUID) throws -> Report {

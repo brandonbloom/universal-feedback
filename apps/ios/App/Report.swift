@@ -142,6 +142,17 @@ struct Report: Codable, Identifiable, MessageDraft {
         files.removeAll { $0.id == file.id }
     }
 
+    /// The text after “To”.
+    var destinationText: String {
+        get { Household.matches(try? origin()) ? Household.name : destination }
+        set {
+            guard newValue != destinationText else { return }
+            let words = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            destination = words.caseInsensitiveCompare(Household.name) == .orderedSame
+                ? Household.origin.absoluteString : newValue
+        }
+    }
+
     /// The site to look up. A bare domain means HTTPS.
     func origin() throws -> URL {
         let text = destination.trimmingCharacters(in: .whitespacesAndNewlines)

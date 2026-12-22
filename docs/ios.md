@@ -7,7 +7,7 @@
 1. Tap **New feedback**. Write a message, use **Add** to choose photos or files, or tap **Paste** to add an image. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 2. Tap **+ Subject** to add a subject. On supported devices, Apple Intelligence can suggest one from your message on the device. Edit it, tap **×** to leave the subject out or send it as shown.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
-4. Tap **To** to enter an email address, or to choose or check another destination.
+4. Tap **To** and type an email address or website, or pick a suggestion. The info button shows what the destination gets.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -19,7 +19,7 @@ Check filenames, contents and embedded metadata such as photo locations. The app
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. Tap **To** and type any email address. The person who gets it doesn’t need UFB.
+1. Tap **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from reports you sent appear as suggestions. Delete a report to forget its address.
 2. Tap **Next**. Mail opens a message with your words and files. Check it and tap Mail’s send button.
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
@@ -54,7 +54,7 @@ Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits an
 
 **Save bundle…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving a draft or exporting a bundle works offline.
 
-For the private household test, tap **To**, choose **Use Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. **Use another destination** clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
+For the private household test, tap **To**, choose **Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
 
 The household tracker stores your feedback and a stable account identifier in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
