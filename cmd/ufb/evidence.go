@@ -21,7 +21,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -51,12 +51,12 @@ func withheld(reason string) evidenceResult {
 	return evidenceResult{Kind: "withheld", Reason: reason}
 }
 
-func reviewedProfile(a ufb.Artifact) bool {
+func reviewedProfile(a legacy.Artifact) bool {
 	return a.Source == "" && (a.Profile == "file" ||
 		(a.Profile == "screenshot" && (a.MediaType == "image/png" || a.MediaType == "image/jpeg")))
 }
 
-func evidenceKind(a ufb.Artifact) string {
+func evidenceKind(a legacy.Artifact) string {
 	// A MIME type alone cannot authorize previews of a diagnostic collector.
 	if !reviewedProfile(a) {
 		return "unsupported"
@@ -76,7 +76,7 @@ func evidenceKind(a ufb.Artifact) string {
 
 // Processed decisions hide items from polling, but never establish trust.
 // Explain withheld previews without exposing names, custom identifiers or file contents.
-func previewReason(a ufb.Artifact) string {
+func previewReason(a legacy.Artifact) string {
 	switch {
 	case !reviewedProfile(a):
 		return "unreviewed collector"
@@ -92,14 +92,14 @@ func previewReason(a ufb.Artifact) string {
 }
 
 // Recheck the local proof against the receiver's immutable report each time.
-func (q feedbackQueue) trustedEvidence(ctx context.Context, in evidenceInput) (ufb.Submission, bool) {
+func (q feedbackQueue) trustedEvidence(ctx context.Context, in evidenceInput) (legacy.Submission, bool) {
 	id, err := uuid.Parse(in.ID)
 	if err != nil || id.String() != in.ID {
-		return ufb.Submission{}, false
+		return legacy.Submission{}, false
 	}
 	s, err := q.client.Read(ctx, id)
 	if err != nil {
-		return ufb.Submission{}, false
+		return legacy.Submission{}, false
 	}
 	item, err := q.classify(s)
 	return s, err == nil && item.Revision == in.Revision && (item.Status == "approved" || item.Status == "needs_review")
@@ -149,7 +149,7 @@ func (q feedbackQueue) readEvidence(ctx context.Context, _ *mcp.CallToolRequest,
 	return nil, result, nil
 }
 
-func (q feedbackQueue) evidenceBytes(ctx context.Context, id uuid.UUID, a ufb.Artifact) ([]byte, bool) {
+func (q feedbackQueue) evidenceBytes(ctx context.Context, id uuid.UUID, a legacy.Artifact) ([]byte, bool) {
 	req, err := http.NewRequestWithContext(ctx, "GET", q.client.Origin+"/ufb/submissions/"+id.String()+"/"+a.Path(), nil)
 	if err != nil {
 		return nil, false
@@ -182,7 +182,7 @@ func scrubEvidenceText(data []byte) evidenceResult {
 	const limit = 16 << 10
 	var result strings.Builder
 	for i, line := range strings.Split(string(data), "\n") {
-		var scan ufb.Screening
+		var scan legacy.Screening
 		scan.ScanText([]byte(line))
 		if len(scan.Flags) > 0 || evidenceSensitive.MatchString(line) {
 			line = "[redacted]"

@@ -1,6 +1,6 @@
-// Package ufb builds, reads and delivers portable Universal Feedback Bundles.
-// Compose and inspect a draft locally before choosing a receiver.
-package ufb
+// Package legacy reads and sends the 2026.12.20 format. Delete it once the local
+// inbox, the operator queue and the private tracker use the new spec.
+package legacy
 
 import (
 	"bytes"

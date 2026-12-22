@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 	bolt "go.etcd.io/bbolt"
 )
@@ -127,4 +127,4 @@ func validProgress(v *record) bool {
 }
 
 const maxNotes = 256
-const maxNoteBytes = ufb.MaxManifest
+const maxNoteBytes = legacy.MaxManifest

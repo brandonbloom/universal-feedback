@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 )
 
@@ -23,9 +23,9 @@ func TestFormUpload(t *testing.T) {
 	defer r.Close()
 	server := httptest.NewServer(r)
 	defer server.Close()
-	client := ufb.Client{Origin: server.URL}
+	client := legacy.Client{Origin: server.URL}
 	ctx := context.Background()
-	send := func(key, message, file string, want int, fields ...string) ufb.Receipt {
+	send := func(key, message, file string, want int, fields ...string) legacy.Receipt {
 		t.Helper()
 		var buf bytes.Buffer
 		w := multipart.NewWriter(&buf)
@@ -67,7 +67,7 @@ func TestFormUpload(t *testing.T) {
 		if res.StatusCode != want {
 			t.Fatalf("got %d, want %d", res.StatusCode, want)
 		}
-		var receipt ufb.Receipt
+		var receipt legacy.Receipt
 		if want == 200 {
 			if err := json.NewDecoder(res.Body).Decode(&receipt); err != nil {
 				t.Fatal(err)

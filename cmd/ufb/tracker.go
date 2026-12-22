@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 )
 
@@ -112,7 +112,7 @@ func loadRelayCredentials(path string) (relayTransport, error) {
 	return t, nil
 }
 
-func syncRequest(ctx context.Context, c ufb.Client, method, path string, body io.Reader, limit int64) ([]byte, error) {
+func syncRequest(ctx context.Context, c legacy.Client, method, path string, body io.Reader, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.Origin+"/ufb"+path, body)
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func syncRequest(ctx context.Context, c ufb.Client, method, path string, body io
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return nil, ufb.StatusError(res.StatusCode)
+		return nil, legacy.StatusError(res.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
@@ -149,7 +149,7 @@ func runTracker(ctx context.Context, args []string) error {
 		return err
 	}
 	transport.origin = relayOrigin
-	c := ufb.Client{Origin: relayOrigin, HTTP: syncHTTP()}
+	c := legacy.Client{Origin: relayOrigin, HTTP: syncHTTP()}
 	c.HTTP.Transport = transport
 	return trackerCommand(ctx, c, flags.Args(), os.Stdin, os.Stdout)
 }
@@ -180,7 +180,7 @@ func validStatus(status string) bool {
 	}
 }
 
-func trackerCommand(ctx context.Context, c ufb.Client, args []string, in io.Reader, out io.Writer) error {
+func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	if len(args) > 0 && args[0] == "list" && len(args) <= 2 {
 		path := "/reports"
@@ -277,9 +277,9 @@ func trackerCommand(ctx context.Context, c ufb.Client, args []string, in io.Read
 	}
 	var s struct {
 		trackerStatus
-		ID        uuid.UUID       `json:"id"`
-		Manifest  json.RawMessage `json:"manifest"`
-		Transfers []ufb.Transfer  `json:"transfers"`
+		ID        uuid.UUID         `json:"id"`
+		Manifest  json.RawMessage   `json:"manifest"`
+		Transfers []legacy.Transfer `json:"transfers"`
 		Requests  []struct {
 			ID       uuid.UUID `json:"id"`
 			Question string    `json:"question"`
@@ -289,7 +289,7 @@ func trackerCommand(ctx context.Context, c ufb.Client, args []string, in io.Read
 	if json.Unmarshal(raw, &s) != nil || s.ID != id || s.Revision != rev || !validStatus(s.Status) {
 		return errors.New("invalid snapshot")
 	}
-	m, err := ufb.ParseManifest(s.Manifest)
+	m, err := legacy.ParseManifest(s.Manifest)
 	if err != nil || m.ID != id || len(s.Transfers) != len(m.Artifacts) {
 		return errors.New("invalid tracker manifest")
 	}

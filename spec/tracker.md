@@ -85,7 +85,7 @@ The site description lists what a tracker offers.
 | `needsReply` | `true` when the team is waiting for the reporter. |
 | `missing` | Files marked `later` that haven't arrived. |
 | `bundle` | Where to download the report as it was sent. |
-| `messages` | The conversation, oldest first. `from` is `reporter` or `team`. |
+| `messages` | The conversation, oldest first. `from` is `reporter` or `team`. A message with files has its own `bundle` to download. |
 
 Lists leave out `messages`. Only `report` and `received` are always present. The original report never changes: replies and late files are added beside it.
 

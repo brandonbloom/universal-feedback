@@ -1,8 +1,33 @@
 # Go receiver
 
-Use the Go receiver for one trusted user on loopback. It accepts a sentence without any attachments or follow-up. The [form endpoint](delivery.html#form) accepts a complete report in one POST. For resumable delivery a receipt acknowledges the declaration. Evidence may arrive later, and delivery never requires a forwarding service.
+`ufb sink` receives reports on your own computer. It follows the [sink spec](sink.html) and keeps each report as a folder you can open without any software.
 
-## Run a disposable inbox
+```sh
+bin/ufb sink -tracker -dir "$(mktemp -d)" -name "Little List" -audience private
+```
+
+It listens on `http://127.0.0.1:8788`. Send it something with the [CLI](cli.html), or with nothing but curl.
+
+```sh
+curl -H 'Content-Type: text/markdown' -d 'Captions stop after the ad.' http://127.0.0.1:8788/feedback
+```
+
+| Flag | Effect |
+| --- | --- |
+| `-tracker` | Lets people on this computer follow, answer and remove reports, as in the [tracker spec](tracker.html). Open [the list](http://127.0.0.1:8788/) in a browser. |
+| `-form FILE` | Asks for the details in a [form](sink.html), such as `spec/examples` shows. |
+| `-name`, `-audience` | Tell reporters who receives their report and who can read it. |
+| `-any-origin` | Lets web pages on every site send reports. They still can't read any. |
+
+A report's folder holds `report/` as it was sent, `receipt.json` and `replies/`. The receipt holds upload addresses, so keep the folder private and out of any website. Removing a report deletes its contents and replies. The ID stays, so sending it again gets 410.
+
+There are no accounts. With `-tracker`, everyone on this computer counts as the reporter of everything. The list and the reports refuse other computers and scripts from other sites. Don't put this receiver behind a proxy. For a site with accounts, use the `sink` package as an example and check who is asking.
+
+<h2 id="older">The older receiver</h2>
+
+`ufb serve` still receives the [older format](delivery.html) from the apps, Studio and the web SDK. It will go once they move. It is for one trusted user on loopback.
+
+### Run a disposable inbox
 
 With the Go toolchain installed, run this from the repository root. Choose an unused local port and keep the printed directory private.
 
@@ -16,7 +41,7 @@ Use synthetic data. Read capabilities at `http://127.0.0.1:18787/ufb`. Stop the 
 
 The server checks the connecting peer, Host, Origin and browser fetch metadata. Serve any trusted browser UI from the same origin. Keep databases, backups and bundles outside the static site. Do not proxy this service or bind it to a shared network. Local processes can read, change and delete every report. There are no accounts or per-reporter views.
 
-## Opt in to docs dogfooding
+### Opt in to docs dogfooding
 
 For a private test, use the disposable directory above and start a separate receiver on the required address, `127.0.0.1:57704`.
 
@@ -34,7 +59,7 @@ Use `credentials: "omit"` and send multipart form data to `http://127.0.0.1:5770
 
 Stop the receiver or restart without `-docs-feedback` to disable access. Leave it off for releases.
 
-## Recover delivery
+### Recover delivery
 
 - Retry a form POST only if the first request included an Idempotency-Key.
 - Retry a lost resumable POST with the original declaration and UUID. An identical retry returns the original receipt even when the inbox is full. Changed content returns 409. Notes have their own retry IDs.
@@ -42,7 +67,7 @@ Stop the receiver or restart without `-docs-feedback` to disable access. Leave i
 - A partial download returns 409. The receiver verifies complete downloads before sending bytes and buffers at most two concurrent artifact downloads. A failed verification returns 500. Preserve the source bundle until you have checked delivery.
 - DELETE takes no body. It removes the report, notes, partial and complete files, privacy results and history entry in one transaction. The receipt and deletion time remain. Retries return 410. Already started reads can finish. Freed pages, backups and exported copies may retain data. Restoring an older snapshot can undo excision.
 
-## Local storage policy
+### Local storage policy
 
 The Go implementation reserves 256 KiB per active report plus all declared evidence against a 4 GiB logical budget. A new declaration that would exceed it returns 507 without a receipt. Excision releases the reservation. There is no automatic eviction or expiry. This budget does not reserve disk space. Allow extra room for bbolt pages, indexes, tombstones and transaction overhead. The database file can stay large after deletion.
 
@@ -50,7 +75,7 @@ Each report accepts up to 256 notes with a combined JSON array size of 128 KiB a
 
 History reads the newest 50 active reports by default. Use `?limit=1` through `?limit=100`. On first open of a legacy inbox, the receiver builds the history index and reservations atomically from report metadata. It skips tombstones and preserves over-budget reports. Inconsistent report metadata can prevent opening. Keep a private backup before upgrading and avoid writing the upgraded database with older binaries.
 
-## Review late evidence
+### Review late evidence
 
 GET `/ufb/submissions/{id}/privacy` returns the manifest check followed by attachment and note checks in declaration or append order. Positions start at one within each list. The response omits filenames, matched values and raw messages.
 
@@ -64,7 +89,7 @@ The receiver screens completed evidence in the upload transaction. Review checks
 
 Inspect binary media and encoded content separately. Review does not redact data, restrict raw access, notify anyone or authorize forwarding. Obtain separate consent before sharing with another destination.
 
-## Single-user browser development
+### Single-user browser development
 
 Only on a private development machine, opt into treating local browser messages as the operator's own feedback. Use a private, existing `approved` directory in the same queue that the MCP operator reads. Leave this option off on shared machines.
 
