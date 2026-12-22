@@ -19,6 +19,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | How are attachments stored? | `attachments/ORIGINAL-NAME`, apart from structured files. | |
 | Is there one kind of receiver? | No. A sink only takes reports. A tracker also lets people follow them. | |
 | Where do rules live? | In one place, with other files generated from it. | |
+| What happens to unknown fields? | Kept and shown, never refused. | They are used to hide data |
 
 ## Proposed in this draft
 
@@ -29,7 +30,6 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Is an ID required? | No, but there are no automatic retries without one. | 1 | Duplicates become a problem |
 | How are YAML values typed? | All text, with YAML's failsafe schema. | 4 | A common YAML library can't do it |
 | Is `"subject": null` valid? | The question goes away, because there is no JSON manifest. An empty value means missing. | 3 | |
-| What happens to unknown fields? | Kept and shown. | 1 | They are used to hide data |
 | Does a bad detail, such as `time: yesterday`, reject a report? | No. It is kept and shown as text. Only the version, ID and file list must be right. | 1 | |
 | Can a bundle be zipped again by hand? | Yes, including with a wrapping folder, as Finder does. | 3 | |
 | Who rejects bad file names? | Senders fix them. Readers reject only dangerous or repeated paths. | 1, 2 | |
