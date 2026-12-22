@@ -58,9 +58,11 @@ export function mountDestination(container, { suggestions, edited, enter, done }
   }
   function show() {
     const text = input.value.trim(), words = text.toLowerCase();
-    // A finished destination is something to change, not something to search for.
-    const search = unresolved && words && !typedMailbox(text);
-    items = suggestions().filter(item => !search || item.title.toLowerCase().includes(words));
+    // The destination that was there is something to change, not something to search for.
+    const search = unresolved && words, complete = typedMailbox(text);
+    const title = item => item.title.toLowerCase();
+    items = suggestions().filter(item => !search || title(item).includes(words) && (title(item) !== words || !complete));
+    if (search) items.sort((a, b) => title(b).startsWith(words) - title(a).startsWith(words)); // Best matches first.
     if (search && !words.includes("@") && words.includes(".") && !items.some(item => item.title === words))
       items.push({ title: text, detail: "Ask this website where its feedback goes", pick: () => submit(text) });
     list.replaceChildren(...items.map((item, index) => {
@@ -83,7 +85,8 @@ export function mountDestination(container, { suggestions, edited, enter, done }
     list.style.left = Math.max(6, Math.min(box.left, innerWidth - list.offsetWidth - 6)) + "px";
     list.style.top = box.bottom + 2 + "px";
     input.setAttribute("aria-expanded", "true");
-    highlight(search ? 0 : -1);
+    // Return keeps a finished address, even if a longer one starts the same way.
+    highlight(search && !complete ? 0 : -1);
   }
   async function submit(text) {
     unresolved = false;
@@ -121,6 +124,9 @@ export function mountDestination(container, { suggestions, edited, enter, done }
       event.preventDefault();
       event.stopPropagation();
       hide();
+    } else if (event.key === "Tab" && !event.shiftKey && active >= 0) {
+      event.preventDefault();
+      return choose(items[active]);
     } else if (event.key === "Enter" && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       if (active >= 0) return choose(items[active]);

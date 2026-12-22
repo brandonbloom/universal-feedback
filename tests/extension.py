@@ -440,6 +440,17 @@ def delivery(browser):
     mail.page.locator("#to").fill("sam")
     mail.page.get_by_role("option", name="sam@example.net").click()
     expect(mail.button("Write email")).to_be_enabled()
+    # Tab takes the highlighted match. A finished address offers only longer ones.
+    to = mail.page.locator("#to")
+    to.fill("example.net")
+    to.press("Tab")
+    expect(to).to_have_value("sam@example.net")
+    to.fill("sam@example.ne")
+    expect(mail.page.get_by_role("option")).to_have_text(["sam@example.net"])
+    to.press("Enter")
+    expect(to).to_have_value("sam@example.ne")
+    to.fill("sam@example.net")
+    expect(mail.page.get_by_role("option")).to_have_count(0)
     mail.done()
 
 

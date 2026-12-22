@@ -73,17 +73,18 @@ The window closes and the local draft is removed once delivery and any local han
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type. Pick one with the mouse, or with the arrow keys and Return.
+1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type, with the rest of the best match in gray. Press Tab or Return to take it, or pick another with the mouse or the arrow keys.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
-3. Back in the composer, choose **I Sent It** to move the draft to **Sent feedback**. Until then the draft stays, because the app can’t see whether your mail app sent it.
+
+The composer then closes and lists the report under **Sent feedback**. It can’t see whether you sent the email, so it assumes you did. If your mail app doesn’t open, the draft stays.
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
 The last line says “Sent with UFB” with a link, which is the same for everyone. Turn off **Mention UFB** to leave it out of this and later emails.
 
-<img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with I Sent It after the mail app opens">
+<img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with Open Email">
 
-Apple Mail receives the files directly. Other mail apps don’t accept files this way, so the composer opens the message, shows the files in Finder and names the ones to attach.
+Apple Mail receives the files directly. Other mail apps don’t accept files this way. The composer first names the files to attach, then opens the message and shows them in Finder.
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
