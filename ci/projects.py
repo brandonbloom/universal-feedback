@@ -6,16 +6,24 @@ import subprocess
 from pathlib import Path
 
 APPLE = {"ios", "macos"}
-GO = {"go", "receiver", "cli"}
+GO = {"go", "receiver", "cli"}  # The draft sink shares only go.mod.
 WEB = {"docs", "web", "studio", "extension", "storybook", *APPLE}
-ALL = GO | WEB | {"relay", "android", "docs", "dogfood", "live", "planner", "python", "swift"}
+ALL = GO | WEB | {"relay", "android", "docs", "dogfood", "live", "planner", "python", "sink", "swift"}
 
 
 def affected(path):
     p = Path(path)
     if path.startswith(("apps/ios/Snapshots/", "apps/macos/Snapshots/", "storybook/Snapshots/")):
         return {"docs"}
-    if path in {"go.mod", "go.sum"} or len(p.parts) == 1 and p.suffix == ".go":
+    if path in {"go.mod", "go.sum"}:
+        return GO | {"sink"}
+    if path.startswith("sink/"):
+        return {"sink"} if path.endswith("_test.go") else {"sink", "cli"}
+    if path.startswith("drafts/spec/"):
+        return {"sink"}
+    if path == "cmd/ufb/sink.go":
+        return {"sink", "cli"}
+    if len(p.parts) == 1 and p.suffix == ".go":
         return {"go"} if path.endswith("_test.go") else GO
     if path.startswith("relay/"):
         return {"relay"}

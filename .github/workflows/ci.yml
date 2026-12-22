@@ -31,11 +31,11 @@ jobs:
         with:
           lfs: ${{ matrix.project == 'docs' || matrix.project == 'live' }}
       - uses: actions/setup-go@v5
-        if: contains(fromJSON('["dogfood","go","cli","receiver","live"]'), matrix.project)
+        if: contains(fromJSON('["dogfood","go","cli","receiver","sink","live"]'), matrix.project)
         with:
           go-version-file: go.mod
       - uses: actions/setup-python@v5
-        if: contains(fromJSON('["dogfood","docs","python","storybook","studio","extension","web","live"]'), matrix.project)
+        if: contains(fromJSON('["dogfood","docs","python","sink","storybook","studio","extension","web","live"]'), matrix.project)
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4

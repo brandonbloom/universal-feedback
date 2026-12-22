@@ -449,5 +449,76 @@
     ],
     "accept": false,
     "why": "1.3"
+  },
+  {
+    "name": "byte order mark",
+    "markdown": "\ufeff---\napp: X\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "app": "X"
+    }
+  },
+  {
+    "name": "accented name",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/caf\u00e9.txt",
+        "x"
+      ]
+    ],
+    "accept": true
+  },
+  {
+    "name": "file used as a folder",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "extra",
+        "x"
+      ],
+      [
+        "extra/a",
+        "x"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "name is too long",
+    "entries": [
+      [
+        "feedback.md",
+        "Hi\n"
+      ],
+      [
+        "attachments/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "x"
+      ]
+    ],
+    "accept": false,
+    "why": "1.3"
+  },
+  {
+    "name": "path listed twice",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n  - path: attachments/a.log\n---\nHi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abc"
+      ]
+    ],
+    "accept": false,
+    "why": "1.4"
   }
 ]

@@ -1,6 +1,6 @@
 # Draft: the next UFB spec
 
-A draft for review. It replaces nothing yet: the working spec is still in `spec/`, and no code uses these files. They live here because the site publishes every JSON file under `spec/`.
+A draft for review. It replaces nothing yet: the working spec is still in `spec/`. Only the draft Go receiver in `sink/` uses these files. They live here because the site publishes every JSON file under `spec/`.
 
 - [Sink spec](sink.md): the bundle, sending it, and finding where to send it
 - [Tracker spec](tracker.md): following a report, replying, removing it, and saved drafts
@@ -10,4 +10,15 @@ A draft for review. It replaces nothing yet: the working spec is still in `spec/
 
 Run `python drafts/spec/check.py` to check the schemas and every example. The checker is a small reader written only from the spec.
 
-Still to write: the tracker's API description, annotations, and the generators for SDK types, reference docs and Hurl tests.
+## Test a sink
+
+`ufb sink` runs the Go sink on this computer. It keeps each report as a folder you can open. `conformance.py` tests any sink with [Hurl](https://hurl.dev) 8.1 or later:
+
+```sh
+go run ./cmd/ufb sink -dir "$(mktemp -d)" &
+python drafts/spec/conformance.py http://127.0.0.1:8788
+```
+
+It generates one request per example, then runs the HTTP rules in `hurl/`. `bash ci/sink.sh` does all of this on Linux, including fetching Hurl.
+
+Still to write: the tracker's API description, annotations, and the generators for SDK types and reference docs.
