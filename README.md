@@ -14,7 +14,7 @@ Run `git lfs install --local` and `git lfs pull` before building the site. The g
 
 ## Published site
 
-[Read the documentation](https://brandonbloom.github.io/universal-feedback/) or [browse the HTTP specification](https://brandonbloom.github.io/universal-feedback/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
+[Read the documentation](https://ufb.brandonbloom.name/) or [browse the HTTP specification](https://ufb.brandonbloom.name/delivery.html#api). GitHub Pages publishes a clean static build on changes to site inputs on main. The hosted demo exports locally. Use a local build for receiver features and generated SDK references.
 
 ## Start here
 
@@ -37,7 +37,7 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 
 ## Review map
 
-- [Brand & theme](https://www.brandonbloom.name/universal-feedback/branding.html) and [UI principles](docs/ui.md)
+- [Brand & theme](https://ufb.brandonbloom.name/branding.html) and [UI principles](docs/ui.md)
 - [Start guide](docs/start.md) and [SDK integration](docs/clients.md)
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
 - [Spec](spec/README.md): the [report format and sending](spec/sink.md), and [following reports](spec/tracker.md)

@@ -16,7 +16,7 @@ Today the web app and extension can only prepare an email draft for a site that 
 
 An email can end with a line such as “Sent with UFB” and a link. You see it before sending, and turning it off once keeps it off. The link is the same for everyone and doesn’t track who sent or opened the message.
 
-The link will be `https://ufb.brandonbloom.name/`, which is where this site is moving. UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
+The link will be `https://ufb.brandonbloom.name/`, the address of this site. UFB gets a permanent domain when it is ready to publish and stabilize. Links in emails already sent can’t be edited, so the old address must keep redirecting to the new one.
 
 ## 3. Welcome the person who received it
 

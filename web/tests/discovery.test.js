@@ -110,20 +110,18 @@ test("destination labels are optional plain text separate from routing", async (
     assert.equal(result.name, undefined);
     assert.equal(result.organization, doc.organization);
   }
-  const address = "https://www.brandonbloom.name/universal-feedback/start.html";
+  const address = "https://ufb.brandonbloom.name/start.html";
   const delivery = [{ ...form, url: "http://127.0.0.1:57704/ufb", method: "resumable", accepts: ["text", "files"] }];
   let requested;
-  const moved = await discoverDogfood("https://ufb.brandonbloom.name/start.html", url => {
+  const local = await discoverDogfood(address, url => {
     requested = url;
     return Response.json({ ...doc, delivery });
   });
   assert.equal(requested, "https://ufb.brandonbloom.name/.well-known/ufb.json");
-  assert.equal(moved.name, site.name);
-  const local = await discoverDogfood(address, () => Response.json({ ...doc, delivery }));
   assert.equal(local.name, site.name);
   assert.equal(local.organization, site.organization);
   await assert.rejects(discoverDogfood(address, () => Response.json(doc)));
-  for (const outside of ["https://www.brandonbloom.name/other/", "https://ufb.brandonbloom.name.example.org/"])
+  for (const outside of ["https://www.brandonbloom.name/universal-feedback/", "https://ufb.brandonbloom.name.example.org/"])
     await assert.rejects(discoverDogfood(outside, () => Response.json({ ...doc, delivery })));
 });
 

@@ -18,7 +18,7 @@ func allowDocs(req *http.Request) bool {
 		return false
 	}
 	switch req.Header.Get("Origin") {
-	case "https://www.brandonbloom.name", "https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787":
+	case "https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787":
 	default:
 		return false
 	}
