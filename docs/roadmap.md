@@ -30,7 +30,7 @@ Most sites won’t have this file for a long time. When a site has none, UFB sho
 
 Anyone should be able to host a complete receiver without paying a vendor or depending on one staying in business. The [Go receiver](receiver.html) only accepts reports from the same computer today. It needs accounts, safe public access and a simple way to install and back up.
 
-Before other people can adopt UFB, the project also needs a license and published packages.
+UFB is under the [MIT license](LICENSE.txt), so anyone can use, change and host it. Other people will also need published packages before they can adopt it easily.
 
 ## How we’ll know it works
 
