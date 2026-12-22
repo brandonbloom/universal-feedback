@@ -61,11 +61,12 @@ final class MessageTextView: NSTextView {
     func takeFocus() {
         guard let cursor = model?.cursor, let focus = cursor.focus, focus.after == after,
               isEditable, let window else { return }
-        cursor.focus = nil
         cursor.position = focus
-        // The view tree is still updating here.
+        // The view tree is still updating here. A new draft replaces this view, so the
+        // request stays set until a view that is still in the window takes it.
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.window === window else { return }
+            guard let self, self.window === window, cursor.focus == focus else { return }
+            cursor.focus = nil
             window.makeFirstResponder(self)
             let range = NSRange(location: min(focus.offset, (string as NSString).length), length: 0)
             setSelectedRange(range)

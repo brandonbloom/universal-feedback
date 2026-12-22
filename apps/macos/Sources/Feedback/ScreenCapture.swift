@@ -16,12 +16,14 @@ enum CaptureTarget {
     }
 
     @MainActor
-    func filters() async throws -> [SCContentFilter] {
+    func filters(hidingSettings: Bool = false) async throws -> [SCContentFilter] {
         if case .selection = self { return [try await CapturePicker().select()] }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         try Task.checkCancellation()
         let pid = ProcessInfo.processInfo.processIdentifier
-        let excluded = content.applications.filter { $0.processID == pid }
+        let excluded = content.applications.filter {
+            $0.processID == pid || hidingSettings && $0.bundleIdentifier == SettingsWindow.bundleID
+        }
         let windows = content.windows.filter { $0.owningApplication?.processID == pid }
         let displays = content.displays.filter { display in
             if case .current(let id) = self { return display.displayID == id }

@@ -11,6 +11,8 @@ struct MessagePosition: Equatable {
 @MainActor final class MessageCursor {
     var position: MessagePosition?
     var focus: MessagePosition?
+
+    init(focus: MessagePosition? = nil) { self.focus = focus }
 }
 
 /// The message as text with pictures between paragraphs.

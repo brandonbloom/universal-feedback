@@ -63,7 +63,15 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(identifier + ".lock")
         guard previous == nil, let lock = InstanceLock(file) else {
-            previous?.activate(options: [])
+            // macOS can reopen the app after a permission change, without the
+            // login job's settings and just before the job restarts it. Close
+            // that copy so the job's next attempt takes over.
+            if UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["UFBManagedBuild"] != nil,
+               let launched = previous?.launchDate, Date().timeIntervalSince(launched) < 15 {
+                previous?.terminate()
+            } else {
+                previous?.activate(options: [])
+            }
             NSApp.terminate(nil)
             return
         }
@@ -115,7 +123,12 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
                 window.presentFeedbackWindow()
             }
         }
-        restoration = Task { await model.restoreDrafts(from: DraftStore()) }
+        restoration = Task {
+            await model.restoreDrafts(from: DraftStore())
+            guard ScreenAccess.requestedRecently(), ScreenAccess.granted else { return }
+            model.capture.accessGranted()
+            returnFromSettings(granted: true, relaunching: false)
+        }
         MenuAgent.running = self
     }
 
@@ -135,7 +148,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         updateTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                let idle = !FeedbackAppPolicy.hasOpenWindow && self.quickCapture == nil && self.model.canRestartForUpdate
+                let idle = !FeedbackAppPolicy.hasOpenWindow && !AccessGuide.shared.active && self.quickCapture == nil && self.model.canRestartForUpdate
                 guard quiet.check(idle: idle), link.resolvingSymlinksInPath() != running,
                       FileManager.default.isExecutableFile(atPath: link.appendingPathComponent("Contents/MacOS/Feedback").path)
                 else { return }
@@ -177,6 +190,18 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
 
     @objc private func captureDisplay() {
+        guard ScreenAccess.granted else {
+            AccessGuide.shared.present(from: item.button?.window?.frame) { [weak self] granted in
+                guard granted, let self else { return }
+                if ScreenAccess.needsRelaunch, self.relaunch() { return }
+                self.takeScreenshot(hidingSettings: true)
+            }
+            return
+        }
+        takeScreenshot(hidingSettings: false)
+    }
+
+    private func takeScreenshot(hidingSettings: Bool) {
         guard quickCapture == nil, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
         let target = CaptureTarget.currentDisplay()
         // Default mode resumes after the menu stops tracking. Give its fade-out
@@ -188,11 +213,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
                     defer { self.quickCapture = nil }
                     let present = await self.model.quickScreenshot {
                         try await Task.sleep(for: .milliseconds(200))
-                        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-                            throw Problem("No screenshot. Check Screen Recording in System Settings → Privacy & Security, then try again.")
-                        }
                         try Task.checkCancellation()
-                        return try await ScreenCapture.screenshots(target.filters(), limit: ScreenCapture.maxBytes)
+                        return try await ScreenCapture.screenshots(target.filters(hidingSettings: hidingSettings), limit: ScreenCapture.maxBytes)
                     }
                     if present { self.window.presentFeedbackWindow() }
                 }
@@ -204,6 +226,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         FeedbackAppPolicy.close(window)
         quickCapture?.cancel()
         model.capture.reset()
+        ScreenAccess.forgetRequest()
         if !model.busy { Task { await model.flushDraft() } }
     }
 
@@ -223,6 +246,40 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     func applicationWillTerminate(_ notification: Notification) { model.capture.reset() }
 
+    /// Restarts the app so new access applies. The draft is saved on the way
+    /// out and the next launch reopens it. Returns false if work is in progress.
+    private func relaunch() -> Bool {
+        guard !model.busy, !model.capture.active, quickCapture == nil else { return false }
+        ScreenAccess.rememberRequest()
+        // The login job restarts its own copy.
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        if arguments["UFBManagedBuild"] == nil {
+            guard Bundle.main.bundleURL.pathExtension == "app" else { return false }
+            let opener = Process()
+            opener.executableURL = URL(fileURLWithPath: "/bin/sh")
+            // Wait for this copy to finish saving. Give up if it stays open.
+            opener.arguments = ["-c", """
+                pid=$1; app=$2; shift 2
+                for i in $(seq 100); do
+                  kill -0 "$pid" 2>/dev/null || exec /usr/bin/open -n "$app" --args "$@"
+                  sleep 0.1
+                done
+                """, "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+                + CommandLine.arguments.dropFirst()
+            guard (try? opener.run()) != nil else { return false }
+        }
+        NSApp.terminate(nil)
+        return true
+    }
+
+    /// Brings the composer back after a trip to System Settings. With access
+    /// newly on, suggest the screenshot that wasn't possible before.
+    func returnFromSettings(granted: Bool = false, relaunching: Bool = true) {
+        if granted, relaunching, ScreenAccess.needsRelaunch, relaunch() { return }
+        if granted, !model.busy, model.report == nil { model.capture.suggest(target: .currentDisplay()) }
+        window.presentFeedbackWindow()
+    }
+
     private func presentComposer() {
         guard quickCapture == nil else { return }
         if !window.isVisible {
@@ -233,7 +290,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 }
 
 extension Composer {
-    func suggestForFreshDraft(permitted: () -> Bool = CGPreflightScreenCaptureAccess) {
+    func suggestForFreshDraft(permitted: () -> Bool = { ScreenAccess.granted }) {
         guard !hasDraft, !busy else { return }
         capture.suggest(target: .currentDisplay(), permitted: permitted)
     }

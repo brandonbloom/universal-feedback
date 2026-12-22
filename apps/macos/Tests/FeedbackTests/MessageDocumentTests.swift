@@ -124,11 +124,6 @@ final class MessageDocumentTests: XCTestCase {
             guard let view else { return [] }
             return (view as? MessageTextView).map { [$0] } ?? view.subviews.flatMap { editors($0) }
         }
-        func wait(_ predicate: () -> Bool) async throws {
-            let deadline = ContinuousClock.now + .seconds(5)
-            while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
-            XCTAssertTrue(predicate())
-        }
         try await wait { window.firstResponder is MessageTextView }
         let opening = try XCTUnwrap(window.firstResponder as? MessageTextView)
         opening.insertText("First. Then.", replacementRange: NSRange(location: 0, length: 0))
@@ -151,5 +146,91 @@ final class MessageDocumentTests: XCTestCase {
         XCTAssertEqual(model.draft.files.map(\.id), [id])
         try await wait { window.firstResponder === opening }
         XCTAssertEqual(opening.selectedRange().location, 6)
+    }
+
+    @MainActor
+    func testAFreshDraftStartsInTheMessage() async throws {
+        _ = NSApplication.shared
+        let model = Composer()
+        // Keyboard Navigation decides where AppKit starts, so the composer has to ask.
+        XCTAssertEqual(model.cursor.focus, MessagePosition())
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) {}))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await wait { window.firstResponder is MessageTextView && model.cursor.focus == nil }
+        let first = window.firstResponder
+
+        // A new draft replaces the text view that first sees the request.
+        let started = await model.newDraft()
+        XCTAssertTrue(started)
+        try await wait {
+            window.firstResponder is MessageTextView && window.firstResponder !== first && model.cursor.focus == nil
+        }
+
+        // Once the person moves on, later updates leave them there.
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        model.draft.message = "Edited"
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertFalse(window.firstResponder is MessageTextView)
+    }
+
+    // Type after “To” in the real window, then pick a suggestion with the keyboard.
+    @MainActor
+    func testTypingAndPickingADestination() async throws {
+        _ = NSApplication.shared
+        let model = Composer()
+        model.configureReceiver(port: "50123", approval: nil)
+        model.recentAddresses = { ["sam@example.org", "alex@example.org"] }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) {}))
+        window.setContentSize(NSSize(width: 560, height: 640))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await wait { window.firstResponder is MessageTextView && model.cursor.focus == nil }
+        func find(_ view: NSView?) -> NSTextField? {
+            guard let view else { return nil }
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap { find($0) }.first
+        }
+        func press(_ key: String, _ code: UInt16) throws {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: key,
+                    charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)))
+            }
+        }
+        let to = try XCTUnwrap(find(window.contentView))
+        XCTAssertEqual(to.stringValue, "Local feedback")
+        XCTAssertTrue(window.makeFirstResponder(to))
+        try await wait { (to.currentEditor()?.selectedRange.length ?? 0) == "Local feedback".count }
+        let editor = try XCTUnwrap(to.currentEditor() as? NSTextView)
+        editor.insertText("kim@example.or", replacementRange: editor.selectedRange())
+        try await wait { model.email == "kim@example.or" }
+        editor.insertText("g", replacementRange: editor.selectedRange())
+        try await wait { model.email == "kim@example.org" }
+        try press("\r", 36)
+        try await wait { window.firstResponder is MessageTextView }
+
+        XCTAssertTrue(window.makeFirstResponder(to))
+        try await wait { (to.currentEditor()?.selectedRange.length ?? 0) == "kim@example.org".count }
+        let again = try XCTUnwrap(to.currentEditor() as? NSTextView)
+        again.insertText("example", replacementRange: again.selectedRange())
+        try await wait { model.unfinished == "example" }
+        XCTAssertNil(model.email)
+        XCTAssertNil(model.receiver)
+        // The model changes at once. Let the field update too, as it does between real keystrokes.
+        try await Task.sleep(for: .milliseconds(100))
+        try press(String(UnicodeScalar(NSDownArrowFunctionKey)!), 125)
+        try await Task.sleep(for: .milliseconds(100))
+        try press("\r", 36)
+        try await wait { model.email == "alex@example.org" && window.firstResponder is MessageTextView }
+        XCTAssertEqual(model.draft.message, "")
+    }
+
+    @MainActor
+    private func wait(_ predicate: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(predicate())
     }
 }

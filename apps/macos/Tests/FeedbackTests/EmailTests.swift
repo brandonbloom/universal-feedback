@@ -156,6 +156,56 @@ final class EmailTests: XCTestCase {
     }
 
     @MainActor
+    func testTypingADestination() async throws {
+        let store = DraftStore(directory: scratch.appendingPathComponent("Drafts"))
+        let model = Composer()
+        model.configureReceiver(port: "50123", approval: nil)
+        model.recentAddresses = { ["sam@example.org", "alex@example.org", "Sam@example.org"] }
+        await model.restoreDrafts(from: store)
+        XCTAssertEqual(model.destinationText, "Local feedback")
+        XCTAssertEqual(model.destinationSuggestions.map(\.title), ["Local feedback", "sam@example.org", "alex@example.org"])
+        XCTAssertEqual(model.destinationSuggestions.map(\.chosen), [true, false, false])
+
+        // An unfinished address must not leave the last destination in place.
+        model.draft.message = "Sample"
+        model.enterDestination("sam@exam")
+        XCTAssertNil(model.receiver)
+        XCTAssertNil(model.email)
+        XCTAssertEqual(model.destinationText, "sam@exam")
+        XCTAssertEqual(model.destinationSuggestions.map(\.title), ["sam@example.org"])
+        let id = model.localID
+        await model.flushDraft()
+        XCTAssertEqual(try store.load(id).email, "")
+        await model.newDraft()
+        XCTAssertNotNil(model.receiver)
+        await model.openDraft(id)
+        XCTAssertNil(model.receiver)
+        XCTAssertEqual(model.destinationText, "")
+
+        model.enterDestination("mailto:sam@example.org")
+        XCTAssertEqual(model.email, "sam@example.org")
+        XCTAssertEqual(model.destinationSuggestions.count, 3)
+        model.enterDestination("")
+        XCTAssertNil(model.email)
+        XCTAssertNil(model.receiver)
+        model.enterDestination("local FEEDBACK")
+        XCTAssertEqual(model.port, "50123")
+        XCTAssertEqual(model.destinationText, "Local feedback")
+        model.enterDestination("127.0.0.1:50124")
+        XCTAssertEqual(model.receiver?.port, 50124)
+        XCTAssertEqual(model.destinationText, "127.0.0.1:50124")
+        model.enterDestination("https://example.org")
+        XCTAssertNil(model.receiver)
+
+        // A long history must not run past the window. Typing still finds every address.
+        model.recentAddresses = { (1...20).map { "person\($0)@example.org" } }
+        model.enterDestination("")
+        XCTAssertEqual(model.destinationSuggestions.count, 8)
+        model.enterDestination("person20")
+        XCTAssertEqual(model.destinationSuggestions.map(\.title), ["person20@example.org"])
+    }
+
+    @MainActor
     func testChecksMissingScreenshotAndCredentialsButNotAddresses() async throws {
         let model = Composer()
         let mail = FakeMail()

@@ -71,7 +71,9 @@ extension Composer {
         guard let library, needsSave else { return true }
         let version = revision
         do {
-            let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port, email: email,
+            let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
+                                                  // Leave out unfinished text. It can hold anything, such as a pasted password.
+                                                  email: unfinished == nil ? email : "",
                                                   retry: destination != nil)
             guard !Task.isCancelled, version == revision else { return false }
             draftEntries = entries
@@ -108,7 +110,9 @@ extension Composer {
         localID = id
         draft = saved.draft
         port = saved.port
-        email = saved.email
+        if let address = saved.email {
+            if address.isEmpty { unfinished = "" } else { email = address }
+        }
         suggestion = saved.draft.app
         if let snapshot {
             report = snapshot

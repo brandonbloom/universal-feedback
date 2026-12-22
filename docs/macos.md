@@ -29,15 +29,24 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 ## Capture the screen
 
-Choose **New Feedback with Screenshot…** in the menu bar to capture the display under the pointer before the composer opens. The app saves any existing draft separately and attaches the screenshot to a new editable draft. Nothing is sent. Choose **Cancel Capture** in the menu while capture is running to keep the original draft. If access is denied, the app keeps the original draft and shows how to enable screen recording.
+Choose **New Feedback with Screenshot…** in the menu bar to capture the display under the pointer before the composer opens. The app saves any existing draft separately and attaches the screenshot to a new editable draft. Nothing is sent. Choose **Cancel Capture** in the menu while capture is running to keep the original draft. If screen access is off, the app helps you [turn it on](#screen-access) first, then takes the screenshot.
 
 With screen recording access, a new draft can suggest a screenshot of the display under the pointer. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
 
 - Choose **+** to attach the screenshot or **×** to dismiss it. **Add all** includes all suggestions.
 - A suggested screenshot stays in memory. Sending without choosing leaves it out. Closing or switching drafts discards it.
-- If screen access is unavailable, choose **Allow Screen Access…** to ask macOS for permission. **Retry** captures the current display and attaches the image. Check **System Settings → Privacy & Security → Screen & System Audio Recording** if needed. After an update, you may need to grant permission again. Use **Capture** to add a screenshot to the open draft.
+- **Retry** captures the current display and attaches the image if a suggestion fails.
 
-Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. macOS may ask for screen recording access when you request a display capture. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
+<h3 id="screen-access">Turn on screen access</h3>
+
+Choose **Allow** beside **Screen Recording** in a draft. System Settings opens with a small panel at the bottom of its window. Drag **Feedback** from the panel into the list above and confirm with your password or Touch ID. The app restarts itself if macOS needs that for the change to apply. Your draft comes back with a screenshot suggestion, leaving System Settings out of the picture.
+
+- If macOS asks to quit and reopen Feedback, either answer works.
+- Choose the back arrow to return without changing anything, or **×** in the draft to skip screenshots for now.
+- To avoid dragging, use the add button under the list and choose Feedback in Finder.
+- macOS can ignore an old permission after an update, even though its switch looks on. **Allow** clears Feedback’s old entry first. Other apps keep theirs.
+
+Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. Display captures need [screen access](#screen-access). The system picker doesn’t. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
 
 On macOS 15 or later, **Stop** adds the recording to the draft. **Cancel** or closing the draft discards it. You can also stop or cancel from the menu bar. Recording stops after 30 seconds and includes no microphone or system audio. Use **Preview Recording** to check a clip. On macOS 14, use **Choose Files…** to add an existing video.
 
@@ -54,7 +63,7 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send elsewhere on this Mac, select **Custom local receiver…**, enter a port and choose **Use Receiver**. The address stays visible for custom destinations. Select the named destination again to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
@@ -64,7 +73,7 @@ The window closes and the local draft is removed once delivery and any local han
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. In the **To** menu, choose **Email Address…** and type any address. The person who gets it doesn’t need UFB.
+1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type. Pick one with the mouse, or with the arrow keys and Return.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
 3. Back in the composer, choose **I Sent It** to move the draft to **Sent feedback**. Until then the draft stays, because the app can’t see whether your mail app sent it.
 

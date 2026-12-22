@@ -2,7 +2,7 @@ import Foundation
 
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }
-    var receiver: URL? { destination ?? (email == nil ? LocalReceiver.endpoint(port: port) : nil) }
+    var receiver: URL? { destination ?? (email == nil && unfinished == nil ? LocalReceiver.endpoint(port: port) : nil) }
     var presetName: String { approval == nil ? "Local feedback" : "Codex on this Mac" }
     var receiverName: String {
         if approvesMessage { return "Codex on this Mac" }
@@ -20,13 +20,65 @@ extension Composer {
     func useCustomPort(_ value: String) {
         guard destination == nil, !busy, LocalReceiver.endpoint(port: value) != nil else { return }
         email = nil
+        unfinished = nil
         port = value
     }
 
     func usePreset() {
         guard destination == nil, !busy, let presetPort else { return }
         email = nil
+        unfinished = nil
         port = presetPort
+    }
+
+    /// The text after “To”.
+    var destinationText: String {
+        if let unfinished { return unfinished }
+        if let email { return email }
+        guard let receiver else { return "" }
+        if approvesMessage || port == presetPort { return receiverName }
+        return "127.0.0.1:\(receiver.port ?? 0)"
+    }
+
+    /// Use the text as soon as it names a destination. Until then there is none,
+    /// so a draft can’t go to the last one while the field says something else.
+    func enterDestination(_ text: String) {
+        guard destination == nil, !busy, text != destinationText else { return }
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if EmailMessage.address(words) != nil {
+            useEmail(words)
+        } else if presetPort != nil, words.caseInsensitiveCompare(presetName) == .orderedSame {
+            usePreset()
+        } else if let match = words.wholeMatch(of: #/(?:http://)?127\.0\.0\.1:(\d+)/?/#),
+                  LocalReceiver.endpoint(port: String(match.1)) != nil {
+            useCustomPort(String(match.1))
+        } else {
+            email = nil
+            unfinished = text
+        }
+    }
+
+    var destinationSuggestions: [DestinationSuggestion] {
+        var seen = Set<String>()
+        let addresses = recentAddresses().filter { seen.insert($0.lowercased()).inserted }
+        var all = addresses.map { DestinationSuggestion(title: $0, icon: "envelope", chosen: $0 == email) }
+        if let presetPort {
+            all.insert(DestinationSuggestion(title: presetName, icon: "desktopcomputer",
+                                             chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
+        }
+        // A finished destination is something to change, not something to search for.
+        // The list has to fit in the smallest window. Typing finds the rest.
+        return Array(DestinationSuggestion.matching(unfinished ?? "", in: all).prefix(8))
+    }
+
+    var destinationHint: String {
+        guard let text = unfinished?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return "Enter an email address to send, or save offline."
+        }
+        if !text.contains("@"), text.contains(".") {
+            return "This app can’t look up websites yet. Enter an email address instead."
+        }
+        return "Finish the email address to send, or save offline."
     }
 }
 
