@@ -32,13 +32,11 @@ export async function discover(input, transport = fetch) {
   return resolve(origin, await description(origin + "/.well-known/ufb.json", transport));
 }
 
-/** Temporary project-scoped lookup for the UFB documentation popup only. */
+/** Temporary lookup for the UFB documentation popup only. */
 export async function discoverDogfood(input, transport = fetch) {
   const page = new URL(input);
-  // Keep the legacy project URL scoped to its path on the shared host.
-  const project = ["https://www.brandonbloom.name/universal-feedback/", "https://ufb.brandonbloom.name/"]
-    .find(address => page.href.startsWith(address));
-  if (page.username || page.password || !project)
+  const project = "https://ufb.brandonbloom.name/";
+  if (page.username || page.password || !page.href.startsWith(project))
     throw Error("Outside the UFB documentation.");
   const doc = await description(project + ".well-known/ufb.json", transport);
   const item = doc.delivery?.[0];

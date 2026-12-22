@@ -20,7 +20,7 @@ func TestDocsFeedback(t *testing.T) {
 	}
 	defer r.Close()
 	const host = "127.0.0.1:57704"
-	const origin = "https://www.brandonbloom.name"
+	const origin = "https://ufb.brandonbloom.name"
 	key := uuid.NewString()
 	request := func(method, message string) *http.Request {
 		t.Helper()
@@ -89,7 +89,7 @@ func TestDocsFeedback(t *testing.T) {
 		req.Header.Set(name, value)
 		check(r.ServeDocsFeedback, req, 403, "")
 	}
-	for _, site := range []string{origin, "https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787"} {
+	for _, site := range []string{origin, "http://127.0.0.1:8787", "http://localhost:8787"} {
 		req := request("OPTIONS", "")
 		req.Header.Set("Origin", site)
 		private := ""

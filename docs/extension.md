@@ -70,7 +70,7 @@ Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…
 
 ### When giving feedback on the UFB docs
 
-On the [hosted documentation](https://ufb.brandonbloom.name/), the popup checks the [published destination](https://ufb.brandonbloom.name/.well-known/ufb.json). On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
+On the [hosted documentation](https://ufb.brandonbloom.name/), the popup checks the project’s published destination. On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
 
 To see reports in the local receiver, choose **Open…** and **Open local Studio**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
@@ -88,6 +88,6 @@ When the composer requests a screenshot, open **UFB · Save feedback** in the br
 
 All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, subject, video or feedback history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
-In addition to active tab access, the extension requests permission to run a content script on www.brandonbloom.name, ufb.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the documentation over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
+In addition to active tab access, the extension requests permission to run a content script on ufb.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the documentation over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
 
 Composer integrations import `extensionAvailable()` and `requestScreenshot()` from `web/bridge.js`. The first resolves to a boolean within about 300 ms. Treat this as a hint because page scripts can imitate responses. The second resolves to a PNG File or rejects on cancellation, a competing request or timeout. Show toolbar instructions while waiting and keep manual attachment available.

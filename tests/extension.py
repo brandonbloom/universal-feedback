@@ -142,7 +142,7 @@ FORM = [{"label": "Where it happened", "fields": [
 ]}]
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key, Content-Type"}
 LOCAL = "http://127.0.0.1:57704"
-DOCS = "https://www.brandonbloom.name/universal-feedback/"
+DOCS = "https://ufb.brandonbloom.name/"
 
 
 def form_route(url="/feedback", accepts=("text", "files"), **extra):
@@ -419,7 +419,7 @@ def delivery(browser):
 
 
 def dogfood(browser):
-    sites = {"https://www.brandonbloom.name": {"delivery": [
+    sites = {"https://ufb.brandonbloom.name": {"delivery": [
         {"method": "resumable", "url": LOCAL + "/ufb", "auth": "none", "accepts": ["text", "files"]}]}}
     popup = Popup(browser, sites, f"window.activePage = {json.dumps(DOCS + 'index.html?q=secret#private')};" + """
       window.posts = [];
@@ -443,7 +443,7 @@ def dogfood(browser):
     assert first == second and first[:5] == [LOCAL + "/ufb/form", "POST", "omit", "error", "no-referrer"]
     assert first[6] == "Local docs" and not popup.posts
     popup.done()
-    sites["https://www.brandonbloom.name"]["delivery"][0]["url"] = "http://127.0.0.1:57705/ufb"
+    sites["https://ufb.brandonbloom.name"]["delivery"][0]["url"] = "http://127.0.0.1:57705/ufb"
     popup = Popup(browser, sites, f"window.activePage = {json.dumps(DOCS)};")
     expect(popup.page.locator("#where")).to_contain_text("No destination found")
     popup.done()

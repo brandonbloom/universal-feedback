@@ -16,9 +16,8 @@
   "permissions": ["activeTab", "scripting"],
   "content_security_policy": {"extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src https: http://localhost:* http://127.0.0.1:*"},
   "content_scripts": [{
-    "matches": ["https://www.brandonbloom.name/universal-feedback/*", "https://ufb.brandonbloom.name/*", "http://localhost/*", "http://127.0.0.1/*"],
+    "matches": ["https://ufb.brandonbloom.name/*", "http://localhost/*", "http://127.0.0.1/*"],
     "include_globs": [
-      "https://www.brandonbloom.name/universal-feedback/*",
       "https://ufb.brandonbloom.name/*",
       "http://localhost:8787/*",
       "http://127.0.0.1:8787/*"
