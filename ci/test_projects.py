@@ -29,9 +29,11 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFB/Archive.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
-        self.assertEqual(affected("web/vendor/js-yaml.js"), {"docs", "web", "studio", "storybook"})
-        for name in ("annotations", "mail", "message", "report", "sink"):
+        self.assertEqual(affected("web/vendor/js-yaml.js"), {"docs", "web", "studio", "storybook", "relay"})
+        for name in ("annotations", "mail", "sink"):
             self.assertEqual(affected(f"web/{name}.js"), affected("web/draft.js"))
+        for name in ("message", "report"):
+            self.assertEqual(affected(f"web/{name}.js"), affected("web/draft.js") | {"relay"})
         self.assertEqual(affected("web/draft.js"), {"docs", "web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})

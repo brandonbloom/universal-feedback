@@ -1,435 +1,404 @@
-import { tracker, detail, security } from "./tracker.mjs";
 import { createHash } from "node:crypto";
+import { InvalidReport, packReport, readReport, ReportTooLarge } from "../web/report.js";
+import { detail, labels, security, tracker } from "./tracker.mjs";
 
-const version = "2026.12.20";
-const manifestSchema = `https://brandonbloom.github.io/universal-feedback/spec/${version}/manifest.schema.json`;
-const chunkBytes = 1 << 20;
-const maxBytes = 32 * chunkBytes;
-const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const maxBytes = 32 << 20;
+const maxText = 512 << 10;
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const current = "number IS NOT NULL AND removed=0";
 const now = () => Math.floor(Date.now() / 1000);
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const json = data => Response.json(data, { headers });
-const status = code => new Response(null, { status: code, headers });
 
-function requireValue(condition, code = 422) {
-  if (!condition) throw status(code);
+/** An answer that explains itself. */
+class Problem extends Error {
+  constructor(status, detail) {
+    super(detail);
+    this.status = status;
+  }
 }
 
-function identifier(value) {
-  requireValue(typeof value === "string" && uuid.test(value) && /[^0-]/.test(value));
-  return value.toLowerCase();
+function check(condition, status, detail) {
+  if (!condition) throw new Problem(status, detail);
 }
 
-async function readBody(request, limit, type) {
-  requireValue(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() === type, 415);
-  const length = request.headers.get("Content-Length");
-  requireValue(length === null || Number(length) <= limit, 413);
-  const bytes = new Uint8Array(limit);
+const missing = "There is nothing at this address.";
+const changed = "The report changed. Read it again first.";
+
+function kind(request) {
+  return request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+}
+
+async function readBody(request, limit) {
+  const parts = [];
   let used = 0;
-  if (request.body) {
-    for await (const piece of request.body) {
-      requireValue(piece.length <= limit - used, 413);
-      bytes.set(piece, used);
-      used += piece.length;
-    }
+  for await (const part of request.body ?? []) {
+    check((used += part.length) <= limit, 413, "This is larger than the tracker accepts.");
+    parts.push(part);
   }
-  return bytes.subarray(0, used);
+  return new Blob(parts);
 }
 
-function parse(bytes) {
-  let raw, m;
+async function readJSON(request) {
+  check(kind(request) === "application/json", 415, "Send application/json.");
   try {
-    raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    m = JSON.parse(raw);
+    return JSON.parse(await (await readBody(request, 32 << 10)).text());
+  } catch (error) {
+    if (error instanceof Problem) throw error;
+    throw new Problem(400, "This isn't readable JSON.");
+  }
+}
+
+function digest(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Store bytes that expire unless a report soon refers to them. */
+async function stage(env, storageID, bytes) {
+  const key = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO objects (key,report,purge_after) VALUES(?,?,?)")
+    .bind(key, storageID, now() + 3600).run();
+  await env.FILES.put(key, bytes);
+  return key;
+}
+
+async function fetchFile(files, { keys }) {
+  const parts = [];
+  for (const key of keys) {
+    const object = await files.get(key);
+    check(object, 503, "The file can't be read right now.");
+    parts.push(await object.arrayBuffer());
+  }
+  return new Blob(parts, { type: "application/octet-stream" });
+}
+
+/** Change a report only if nobody else did since it was read. */
+async function save(db, row, values) {
+  const revision = crypto.randomUUID();
+  const names = Object.keys(values);
+  const result = await db.prepare(`UPDATE reports SET ${names.map(name => name + "=?,").join("")} revision=?,updated=?
+    WHERE storage_id=? AND revision=?`).bind(...Object.values(values), revision, now(), row.storage_id, row.revision).run();
+  check(result.meta.changes, 412, changed);
+  return revision;
+}
+
+const find = (db, id, subject) =>
+  db.prepare("SELECT * FROM reports WHERE id=? AND subject=?").bind(id, subject).first();
+
+async function owned(db, id, subject) {
+  check(uuid.test(id), 404, missing);
+  const row = await find(db, id, subject);
+  check(row && row.number !== null, 404, missing);
+  check(!row.removed, 410, "This report was removed.");
+  return row;
+}
+
+async function receive(request) {
+  const type = kind(request);
+  check(["text/markdown", "application/zip"].includes(type), 415, "Send text/markdown or application/zip.");
+  const report = await readReport(await readBody(request, maxBytes), maxBytes);
+  check(report.markdown.length <= maxText, 413, "The message is longer than the tracker accepts.");
+  check(report.later.reduce((sum, file) => sum + file.size, 0) <= maxBytes, 413, "The files are larger than the tracker accepts.");
+  return report;
+}
+
+async function submit(request, env, subject) {
+  const report = await receive(request);
+  const id = report.fields.id ?? crypto.randomUUID();
+  const bodies = new Map();
+  for (const [path, file] of report.files) bodies.set(path, new Uint8Array(await file.arrayBuffer()));
+  const files = [
+    ...Array.from(bodies, ([path, bytes]) => ({ path, size: bytes.length, sha256: digest(bytes) })),
+    ...report.later,
+  ].sort((a, b) => a.path < b.path ? -1 : 1);
+  const { subject: title } = report.fields;
+  const manifest = JSON.stringify({ subject: typeof title === "string" ? title : undefined,
+    message: report.message, markdown: report.markdown, files });
+
+  // Try twice, because the same report can arrive twice at once.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const row = await find(env.DB, id, subject);
+    if (row) {
+      check(!row.removed, 410, "The report with this id was removed.");
+      check(row.manifest === manifest, 409, "This id was already used for a different report.");
+      const progress = JSON.parse(row.progress);
+      const arrived = progress.filter(file => !file.keys.length && bodies.has(file.path));
+      for (const file of arrived) file.keys = [await stage(env, row.storage_id, bodies.get(file.path))];
+      if (arrived.length) await save(env.DB, row, { progress: JSON.stringify(progress) });
+      return accepted(request, { ...row, progress: JSON.stringify(progress) });
+    }
+    const storageID = crypto.randomUUID();
+    const progress = [];
+    for (const { path } of files)
+      progress.push({ path, keys: bodies.has(path) ? [await stage(env, storageID, bodies.get(path))] : [] });
+    await env.DB.prepare(`INSERT INTO reports
+      (storage_id,id,subject,received,manifest,progress,revision,ready,updated,number)
+      SELECT ?,?,?,?,?,?,?,1,?,coalesce(max(number),0)+1 FROM reports WHERE true ON CONFLICT(id,subject) DO NOTHING`)
+      .bind(storageID, id, subject, new Date().toISOString(), manifest, JSON.stringify(progress),
+        crypto.randomUUID(), now()).run();
+    const stored = await find(env.DB, id, subject);
+    if (stored?.storage_id === storageID) return accepted(request, stored);
+  }
+  throw new Problem(503, "Try again.");
+}
+
+function addresses(request, id) {
+  const { origin } = new URL(request.url);
+  return { report: `${origin}/reports/${id}`, page: `${origin}/tracker/${id}` };
+}
+
+const waiting = row => JSON.parse(row.progress).filter(file => !file.keys.length).map(file => file.path);
+
+function accepted(request, row) {
+  const { report, page } = addresses(request, row.id);
+  const paths = waiting(row);
+  return json({
+    ref: "#" + row.number, report, page,
+    uploads: paths.length ? Object.fromEntries(paths.map(path => [path, `${report}/files/${encodeURIComponent(path)}`])) : undefined,
+  });
+}
+
+async function upload(request, env, row, index) {
+  const { size, sha256 } = JSON.parse(row.manifest).files[index];
+  const body = new Uint8Array(await (await readBody(request, maxBytes)).arrayBuffer());
+  check(body.length === size && digest(body) === sha256, 400, "The file doesn't match the size and sha256 in the report.");
+  if (!JSON.parse(row.progress)[index].keys.length) {
+    const key = await stage(env, row.storage_id, body);
+    // Other files of the same report may arrive at the same time.
+    for (let attempt = 0; ; attempt++) {
+      const progress = JSON.parse(row.progress);
+      progress[index].keys = [key];
+      try {
+        await save(env.DB, row, { progress: JSON.stringify(progress) });
+        break;
+      } catch (error) {
+        if (!(error instanceof Problem) || attempt === 4) throw error;
+        row = await owned(env.DB, row.id, row.subject);
+      }
+    }
+  }
+  return new Response(null, { status: 204, headers });
+}
+
+async function download(env, row, path) {
+  const file = JSON.parse(row.progress).find(file => file.path === path);
+  check(file?.keys.length, 404, missing);
+  return new Response(await fetchFile(env.FILES, file), { headers: { ...headers,
+    "Content-Type": "application/octet-stream", "Content-Security-Policy": "sandbox",
+    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(path.split("/").at(-1)).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16))}` } });
+}
+
+async function bundle(env, row) {
+  const files = new Map();
+  for (const file of JSON.parse(row.progress)) if (file.keys.length) files.set(file.path, await fetchFile(env.FILES, file));
+  const packed = await packReport({ markdown: JSON.parse(row.manifest).markdown, files }, true);
+  return new Response(packed, { headers: { ...headers, "Content-Type": "application/zip",
+    "Content-Disposition": `attachment; filename="${row.id}.ufb"` } });
+}
+
+/** What spec/tracker.md says about a report. */
+function describe(request, row, messages) {
+  return {
+    ...addresses(request, row.id), id: row.id, ref: "#" + row.number,
+    subject: JSON.parse(row.manifest).subject,
+    received: row.received, status: labels[row.status], needsReply: row.status === "needs_info",
+    missing: waiting(row), bundle: addresses(request, row.id).report + "/bundle",
+    messages: messages ? JSON.parse(row.requests) : undefined,
+  };
+}
+
+async function history(request, db, subject) {
+  const after = new URL(request.url).searchParams.get("after");
+  const cursor = after === null ? undefined : await owned(db, after, subject);
+  const { results } = await db.prepare(`SELECT * FROM reports WHERE subject=? AND ${current}
+    AND (received,storage_id) < (?,?) ORDER BY received DESC,storage_id DESC LIMIT 51`)
+    .bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "").all();
+  const more = results.length > 50 && results.pop();
+  return { reports: results.map(row => describe(request, row, false)), next: more ? "?after=" + results.at(-1).id : undefined };
+}
+
+/** Add to the conversation. Repeating a message is safe. */
+async function say(db, row, message, status) {
+  const messages = JSON.parse(row.requests);
+  const repeated = messages.find(({ id }) => id === message.id);
+  if (repeated) {
+    check(repeated.text === message.text && repeated.from === message.from, 409, "This id was already used for a different message.");
+    return { revision: row.revision, status: row.status };
+  }
+  check(message.text.trim() && message.text.length <= 16 << 10, 400, "Write a message of up to 16,384 characters.");
+  check(messages.length < 200, 409, "This conversation is full.");
+  messages.push({ id: message.id, time: new Date().toISOString(), from: message.from, text: message.text });
+  return { revision: await save(db, row, { requests: JSON.stringify(messages), status }), status };
+}
+
+// An answer puts the report back in the queue, whatever its status was.
+const reply = (db, row, id, text) => say(db, row, { id, from: "reporter", text }, "received");
+
+async function answer(request, db, row) {
+  check(kind(request) === "text/markdown", 415, "Reply with text. Send files as a new report.");
+  const report = await receive(request);
+  check(!report.later.length, 400, "Reply with text. Send files as a new report.");
+  await reply(db, row, report.fields.id ?? crypto.randomUUID(), report.message);
+  return new Response(null, { status: 204, headers });
+}
+
+async function answerForm(request, db, row) {
+  check(request.headers.get("Origin") === new URL(request.url).origin, 403, "Reply from the report's own page.");
+  const form = new URLSearchParams(await (await readBody(request, 64 << 10)).text());
+  check(uuid.test(form.get("id")), 400, "Reply from the report's own page.");
+  await reply(db, row, form.get("id"), form.get("text") ?? "");
+  return new Response(null, { status: 303, headers: { ...headers, Location: "/tracker/" + row.id } });
+}
+
+async function remove(db, row) {
+  // The files expire soon after nothing refers to them.
+  await save(db, row, { removed: 1, manifest: "{}", progress: "[]", requests: "[]" });
+  return new Response(null, { status: 204, headers });
+}
+
+function site(request) {
+  const { origin } = new URL(request.url);
+  return json({
+    name: "Private feedback", audience: "private", privacy: origin + "/security",
+    send: { url: origin + "/feedback", accepts: ["text/markdown", "application/zip"], maxBytes, later: true },
+    tracker: { page: origin + "/tracker", reports: origin + "/reports" },
+  });
+}
+
+async function userRoute(request, env, subject) {
+  const { DB: db } = env;
+  const { origin, pathname } = new URL(request.url);
+  const { method } = request;
+  // Another site must not use this person's sign-in to change anything.
+  const from = request.headers.get("Origin");
+  check(method === "GET" || from === null || from === origin, 403, "Another site can't do this.");
+  if (method === "GET") {
+    if (pathname === "/.well-known/ufb.json") return site(request);
+    if (pathname === "/security") return security();
+    if (pathname === "/" || pathname === "/tracker") return tracker(await history(request, db, subject));
+    if (pathname === "/reports") {
+      const { reports, next } = await history(request, db, subject);
+      return json({ reports, next: next && origin + "/reports" + next });
+    }
+  }
+  if (pathname === "/feedback" && method === "POST") return submit(request, env, subject);
+
+  const [, folder, id, part, name] = /^\/(tracker|reports)\/([^/]+)(?:\/([a-z]+)(?:\/([^/]+))?)?$/.exec(pathname) ?? [];
+  check(folder, 404, missing);
+  const row = await owned(db, id, subject);
+  const route = [method, folder, part].filter(Boolean).join(" ");
+  if (route === "GET tracker") {
+    const { message, files } = JSON.parse(row.manifest);
+    return detail({ ...describe(request, row, true), message, files });
+  }
+  if (route === "POST tracker reply") return answerForm(request, db, row);
+  if (route === "GET reports") return json(describe(request, row, true));
+  if (route === "POST reports") return answer(request, db, row);
+  if (route === "DELETE reports") return remove(db, row);
+  if (route === "GET reports bundle") return bundle(env, row);
+  if (part === "files" && folder === "reports" && name) {
+    const path = decodePath(name);
+    if (method === "GET") return download(env, row, path);
+    const index = JSON.parse(row.manifest).files.findIndex(file => file.path === path);
+    check(index >= 0, 404, missing);
+    if (method === "PUT") return upload(request, env, row, index);
+  }
+  throw new Problem(404, missing);
+}
+
+function decodePath(name) {
+  try {
+    return decodeURIComponent(name);
   } catch {
-    throw status(422);
+    throw new Problem(404, missing);
   }
-
-  // Count actual key tokens, including escaped duplicates that JSON.parse
-  // would silently collapse. Values in this schema are never nested objects
-  // except for the individual artifact records.
-  let keys = 0;
-  for (const token of raw.matchAll(/"(?:[^"\\]|\\.)*"\s*(:)?/g)) if (token[1]) keys++;
-  function record(obj, fields) {
-    requireValue(obj && typeof obj === "object" && !Array.isArray(obj));
-    keys -= Object.keys(obj).length;
-    requireValue(Object.keys(obj).every(key => fields.includes(key)));
-    return Object.fromEntries(fields.filter(k => Object.hasOwn(obj, k)).map(k => [k, obj[k]]));
-  }
-  function text(value, limit) {
-    requireValue(typeof value === "string" && value.trim() && !/[\ud800-\udfff]/u.test(value) &&
-      [...value].length <= limit);
-  }
-  const fields = ["$schema", "ufb", "id", "message", "subject", "subjectSource", "title", "titleSource", "reportingApp", "reportingAppVersion",
-    "app", "component", "traceId", "artifacts"];
-  m = record(m, fields);
-  // Preserve the version spelling for clients that read their own submissions.
-  if (Object.hasOwn(m, "ufb")) {
-    requireValue(!Object.hasOwn(m, "$schema") && m.ufb === version);
-  } else {
-    requireValue(m.$schema === manifestSchema);
-  }
-  // The manifest subject is report text. The database subject is the authenticated owner.
-  if (m.title !== undefined || m.titleSource !== undefined) {
-    requireValue(m.subject === undefined && m.subjectSource === undefined);
-    m.subject = m.title;
-    m.subjectSource = m.titleSource;
-    delete m.title;
-    delete m.titleSource;
-    m = Object.fromEntries(fields.filter(k => m[k] !== undefined).map(k => [k, m[k]]));
-  }
-
-  m.id = identifier(m.id);
-  if (m.artifacts === undefined) m.artifacts = [];
-  requireValue(Array.isArray(m.artifacts) && m.artifacts.length <= 16);
-  if (!m.artifacts.length || m.message !== undefined) text(m.message, 16384);
-  for (const field of ["subject", "reportingApp", "reportingAppVersion"]) {
-    if (m[field] !== undefined) {
-      text(m[field], 120);
-      requireValue(!/[\r\n]/.test(m[field]));
-    }
-  }
-  requireValue(!!m.reportingApp === !!m.reportingAppVersion);
-  if (m.subjectSource !== undefined) requireValue(m.subject && m.subjectSource === "generated");
-  if (m.traceId !== undefined) requireValue(typeof m.traceId === "string" && /^[a-f0-9]{32}$/.test(m.traceId));
-  for (const field of ["app", "component"]) if (m[field] !== undefined) text(m[field], 128);
-
-  let remaining = maxBytes;
-  const seen = new Set();
-  m.artifacts = m.artifacts.map(item => {
-    const a = record(item, ["id", "name", "mediaType", "size", "sha256", "profile", "source"]);
-    a.id = identifier(a.id);
-    requireValue(!seen.has(a.id));
-    seen.add(a.id);
-    if (a.profile === undefined) a.profile = "file";
-    text(a.name, 128);
-    text(a.profile, 128);
-    if (a.source !== undefined) text(a.source, 128);
-    text(a.mediaType, 128);
-    requireValue(/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(a.mediaType));
-    requireValue(Number.isSafeInteger(a.size) && a.size > 0 && a.size <= remaining);
-    remaining -= a.size;
-    requireValue(typeof a.sha256 === "string" && /^[a-f0-9]{64}$/.test(a.sha256));
-    return a;
-  });
-  requireValue(keys === 0);
-  return m;
 }
 
-// Compare validated declarations independently of their version spelling.
-function retryKey({ ufb, $schema, ...report }) {
-  return JSON.stringify(report);
-}
-
-async function submit(request, db, subject) {
-  const m = parse(await readBody(request, 128 << 10, "application/json"));
-  const manifest = JSON.stringify(m);
-  const progress = m.artifacts.map(({ id }) => ({ id, offset: 0, complete: false, keys: [] }));
-  const received = new Date().toISOString();
-  const result = await db.prepare(`INSERT INTO reports
-    (storage_id,id,subject,received,manifest,progress,revision,ready,updated) VALUES(?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(id,subject) DO NOTHING`)
-    .bind(crypto.randomUUID(), m.id, subject, received, manifest, JSON.stringify(progress), crypto.randomUUID(),
-      progress.length ? 0 : 1, now()).run();
-  if (result.meta.changes) return json({ id: m.id, received });
-  const existing = await db.prepare("SELECT received,manifest FROM reports WHERE id=? AND subject=?")
-    .bind(m.id, subject).first();
-  requireValue(existing && (existing.manifest === manifest ||
-    retryKey(parse(new TextEncoder().encode(existing.manifest))) === retryKey(m)), 409);
-  return json({ id: m.id, received: existing.received });
-}
-
-async function piece(files, key) {
-  const object = await files.get(key);
-  requireValue(object, 503);
-  return new Uint8Array(await object.arrayBuffer());
-}
-
-function transfer({ id, offset, complete }) {
-  return { id, offset, complete };
-}
-
-async function upload(request, env, row, progress, state, artifact) {
-  const offset = new URL(request.url).searchParams.get("offset");
-  requireValue(offset !== null && /^\d+$/.test(offset));
-  requireValue(Number(offset) === state.offset && !state.complete, 409);
-  const data = await readBody(request, chunkBytes, "application/octet-stream");
-  const end = state.offset + data.length;
-  requireValue(data.length && end <= artifact.size, 409);
-
-  // Coalesce short PUTs into 1 MiB blocks. This bounds R2 reads on verification
-  // and download even if the sender chooses a very small upload chunk size.
-  const blocks = [];
-  const tail = state.offset % chunkBytes;
-  if (tail) {
-    const previous = await piece(env.FILES, state.keys.pop());
-    const joined = new Uint8Array(tail + data.length);
-    joined.set(previous);
-    joined.set(data, tail);
-    blocks.push(joined.subarray(0, chunkBytes));
-    if (joined.length > chunkBytes) blocks.push(joined.subarray(chunkBytes));
-  } else blocks.push(data);
-
-  state.offset = end;
-  state.complete = end === artifact.size;
-  if (state.complete) {
-    const hash = createHash("sha256");
-    for (const key of state.keys) hash.update(await piece(env.FILES, key));
-    for (const block of blocks) hash.update(block);
-    if (hash.digest("hex") !== artifact.sha256) {
-      Object.assign(state, { keys: [], offset: 0, complete: false });
-      await save(env.DB, row, progress);
-      return status(422);
-    }
-  }
-
-  for (const block of blocks) {
-    const key = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO objects (key,report,purge_after) VALUES(?,?,?)")
-      .bind(key, row.storage_id, now() + 3600).run();
-    await env.FILES.put(key, block);
-    state.keys.push(key);
-  }
-  await save(env.DB, row, progress);
-  return json(transfer(state));
-}
-
-async function save(db, row, progress) {
-  const result = await db.prepare(`UPDATE reports SET revision=?, progress=?, ready=?, updated=?
-    WHERE storage_id=? AND revision=?`).bind(crypto.randomUUID(), JSON.stringify(progress),
-      progress.every(x => x.complete) ? 1 : 0, now(), row.storage_id, row.revision).run();
-  requireValue(result.meta.changes > 0, 409);
-}
-
-function download(files, state) {
-  requireValue(state.complete, 409);
-  let index = 0;
-  const stream = new ReadableStream({
-    async pull(controller) {
-      controller.enqueue(await piece(files, state.keys[index++]));
-      if (index === state.keys.length) controller.close();
-    },
-  });
-  return new Response(stream, { headers: { ...headers, "Content-Type": "application/octet-stream",
-    "Content-Disposition": "attachment", "Content-Security-Policy": "sandbox" } });
-}
-
-function page(rows, cursor) {
-  const more = rows.length > 50;
-  if (more) rows.pop();
-  return { items: rows, next: more ? rows.at(-1)[cursor] : undefined };
-}
-
-async function list(db, pending, search) {
-  const wait = pending ? Number(search.get("wait")) || 0 : 0;
+async function queue(request, db, pending) {
+  const { searchParams } = new URL(request.url);
+  const wait = pending ? Number(searchParams.get("wait")) || 0 : 0;
   const deadline = Date.now() + 1000 * Math.min(20, Math.max(0, wait));
-  const after = search.get("after");
-  let cursor;
-  if (after !== null) {
-    cursor = await db.prepare("SELECT received,storage_id FROM reports WHERE revision=? AND ready=1")
-      .bind(identifier(after)).first();
-    requireValue(cursor, 412);
-  }
-  const query = db.prepare(`SELECT id,subject,revision,status,received,outstanding FROM reports
-    WHERE ready=1 ${pending ? "AND status='received'" : ""} AND (received,storage_id) > (?,?)
+  const after = searchParams.get("after");
+  const cursor = after === null ? undefined :
+    await db.prepare("SELECT received,storage_id FROM reports WHERE revision=?").bind(after).first();
+  check(after === null || cursor, 412, "The list changed. Start again.");
+  const query = db.prepare(`SELECT id,number,subject AS reporter,revision,status,received,progress FROM reports
+    WHERE ${current} ${pending ? "AND status='received'" : ""} AND (received,storage_id) > (?,?)
     ORDER BY received,storage_id LIMIT 51`).bind(cursor?.received ?? "", cursor?.storage_id ?? "");
   for (let i = 0; ; i++) {
     const { results } = await query.all();
     const left = deadline - Date.now();
-    if (results.length || left <= 0 || i === 10) return json(page(results, "revision"));
+    if (results.length || left <= 0 || i === 10) {
+      const more = results.length > 50 && results.pop();
+      return json({
+        items: results.map(({ number, progress, ...item }) => ({ ...item, ref: "#" + number, missing: waiting({ progress }).length })),
+        next: more ? results.at(-1).revision : undefined,
+      });
+    }
     await new Promise(resolve => setTimeout(resolve, Math.min(2000, left)));
   }
 }
 
-async function history(db, subject, before) {
-  let cursor;
-  if (before !== null) {
-    cursor = await db.prepare("SELECT received,storage_id FROM reports WHERE subject=? AND id=? AND ready=1")
-      .bind(subject, identifier(before)).first();
-    requireValue(cursor, 404);
-  }
-  const { results } = await db.prepare(`SELECT id,received,status,outstanding,coalesce(json_extract(manifest,'$.subject'),json_extract(manifest,'$.title')) AS report_subject
-    FROM reports WHERE subject=? AND ready=1 AND (received,storage_id) < (?,?)
-    ORDER BY received DESC,storage_id DESC LIMIT 51`).bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "").all();
-  const { items, next } = page(results, "id");
-  return tracker(items, next);
-}
-
-async function setStatus(request, db, row) {
-  const bytes = await readBody(request, 128, "application/json");
-  const value = /^\s*\{\s*"status"\s*:\s*"(received|in_progress|needs_info|resolved|closed)"\s*\}\s*$/
-    .exec(new TextDecoder().decode(bytes))?.[1];
-  requireValue(value);
-  requireValue(!row.outstanding || value === "needs_info", 409);
-  const revision = crypto.randomUUID();
-  const result = await db.prepare("UPDATE reports SET status=?,revision=?,updated=? WHERE storage_id=? AND revision=?")
-    .bind(value, revision, now(), row.storage_id, row.revision).run();
-  requireValue(result.meta.changes, 412);
-  return json({ revision, status: value });
-}
-
-function conversation(row) {
-  return { status: row.status, revision: row.revision, outstanding: row.outstanding, requests: JSON.parse(row.requests) };
-}
-
-function comment(text) {
-  requireValue(typeof text === "string" && text.trim() && [...text].length <= 4096 &&
-    !/[\ud800-\udfff\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(text));
-  return text.trim();
-}
-
-async function saveConversation(db, row, requests) {
-  const outstanding = requests.filter(item => !item.answered).length;
-  const value = outstanding ? "needs_info" : "received";
-  const revision = crypto.randomUUID();
-  const result = await db.prepare(`UPDATE reports SET requests=?,outstanding=?,status=?,revision=?,updated=?
-    WHERE storage_id=? AND revision=? AND ready=1`)
-    .bind(JSON.stringify(requests), outstanding, value, revision, now(), row.storage_id, row.revision).run();
-  requireValue(result.meta.changes, 412);
-  return { revision, status: value };
-}
-
-async function ask(request, db, row) {
-  const bytes = await readBody(request, 32 << 10, "application/json");
-  let data;
-  try {
-    data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    throw status(422);
-  }
-  requireValue(data && Object.keys(data).length === 1);
-  const question = comment(data.question);
-  const requests = JSON.parse(row.requests);
-  requireValue(requests.length < 16, 409);
-  const requestId = crypto.randomUUID();
-  requests.push({ id: requestId, question, asked: new Date().toISOString() });
-  return json({ ...await saveConversation(db, row, requests), requestId });
-}
-
-async function answer(request, db, subject, id) {
-  const origin = new URL(request.url).origin;
-  requireValue(request.headers.get("Origin") === origin, 403);
-  const bytes = await readBody(request, 64 << 10, "application/x-www-form-urlencoded");
-  const form = new URLSearchParams(new TextDecoder().decode(bytes));
-  requireValue(form.size === 3 && ["revision", "requestId", "reply"].every(key => form.has(key)));
-  const row = await db.prepare("SELECT * FROM reports WHERE id=? AND subject=? AND ready=1")
-    .bind(id, subject).first();
-  requireValue(row, 404);
-  requireValue(form.get("revision") === row.revision, 412);
-  const requests = JSON.parse(row.requests);
-  const item = requests.find(r => r.id === form.get("requestId"));
-  requireValue(item && !item.answered, 409);
-  item.reply = comment(form.get("reply"));
-  item.answered = new Date().toISOString();
-  await saveConversation(db, row, requests);
-  return new Response(null, { status: 303, headers: { ...headers, Location: "/tracker/" + id } });
-}
-
-async function route(request, env, identity) {
-  const { pathname, searchParams } = new URL(request.url);
+async function syncRoute(request, env) {
+  const { DB: db } = env;
+  const { pathname } = new URL(request.url);
   const { method } = request;
-  const sync = identity?.kind === "sync";
-  if (sync) {
-    if ((pathname === "/sync/pending" || pathname === "/sync/reports") && method === "GET") {
-      return list(env.DB, pathname === "/sync/pending", searchParams);
-    }
-  } else {
-    requireValue(identity?.kind === "user" && typeof identity.subject === "string" && identity.subject, 403);
-    const reply = /^\/tracker\/([^/]+)\/reply$/.exec(pathname);
-    if (method === "POST" && reply) {
-      try {
-        return await answer(request, env.DB, identity.subject, identifier(reply[1]));
-      } catch (error) {
-        if (!(error instanceof Response)) throw error;
-        return new Response("Reply not saved. Go back, copy your answer and refresh the report before trying again.",
-          { status: error.status, headers });
-      }
-    }
-    if (method === "GET") {
-      if (pathname === "/security") return security();
-      if (pathname === "/" || pathname === "/tracker") {
-        return history(env.DB, identity.subject, searchParams.get("before"));
-      }
-      if (pathname.startsWith("/tracker/")) {
-        const id = identifier(pathname.slice("/tracker/".length));
-        const row = await env.DB.prepare("SELECT * FROM reports WHERE id=? AND subject=? AND ready=1")
-          .bind(id, identity.subject).first();
-        requireValue(row, 404);
-        return detail({ id, received: row.received, ...conversation(row),
-          manifest: JSON.parse(row.manifest), transfers: JSON.parse(row.progress).map(transfer) });
-      }
-    }
-    if (pathname === "/ufb" && method === "GET") {
-      return json({ ufb: version, maxBytes, chunkBytes, features: ["offset-upload"] });
-    }
-    if (pathname === "/ufb/submissions" && method === "POST") {
-      return submit(request, env.DB, identity.subject);
-    }
-  }
-
-  const match = /^\/(ufb|sync)\/submissions\/([^/]+)(?:\/(status|requests|artifacts\/([^/]+)))?$/.exec(pathname);
-  requireValue(match && match[1] === (sync ? "sync" : "ufb"), 404);
-  const id = identifier(match[2]);
-  if (match[3] === "status" && !sync && method === "GET") {
-    const summary = await env.DB.prepare("SELECT id,outstanding,status FROM reports WHERE id=? AND subject=? AND ready=1")
-      .bind(id, identity.subject).first();
-    requireValue(summary, 404);
-    return json(summary);
-  }
-  // A client-chosen ID is unique only within its reporter. Bind sync reads
-  // and status changes to the exact revision advertised in the queue.
+  if (method === "GET" && ["/sync/pending", "/sync/reports"].includes(pathname))
+    return queue(request, db, pathname === "/sync/pending");
+  const [, id, part, name] = /^\/sync\/reports\/([^/]+)(?:\/([a-z]+)(?:\/([^/]+))?)?$/.exec(pathname) ?? [];
+  check(id, 404, missing);
+  // An ID is unique only for its reporter, so a revision names the exact report.
   const revision = /^"([a-f0-9-]{36})"$/.exec(request.headers.get("If-Match"))?.[1];
-  if (sync) requireValue(revision, 412);
-  const row = sync
-    ? await env.DB.prepare("SELECT * FROM reports WHERE id=? AND revision=? AND ready=1")
-      .bind(id, revision).first()
-    : await env.DB.prepare("SELECT * FROM reports WHERE id=? AND subject=?").bind(id, identity.subject).first();
-  requireValue(row, sync ? 412 : 404);
-  if (match[3] === "requests" && sync && method === "POST") {
-    return ask(request, env.DB, row);
+  const row = revision && await db.prepare(`SELECT * FROM reports WHERE id=? AND revision=? AND ${current}`)
+    .bind(id, revision).first();
+  check(row, 412, changed);
+  const route = [method, part].filter(Boolean).join(" ");
+  if (route === "GET") {
+    const { markdown, files } = JSON.parse(row.manifest);
+    const absent = waiting(row);
+    return json({
+      id, ref: "#" + row.number, reporter: row.subject, received: row.received, status: row.status, revision, markdown,
+      files: files.map(file => ({ ...file, missing: absent.includes(file.path) })), messages: JSON.parse(row.requests),
+    });
   }
-  if (match[3] === "status" && sync && method === "POST") {
-    return setStatus(request, env.DB, row);
+  if (route === "GET files" && name) return download(env, row, decodePath(name));
+  if (route === "POST messages") {
+    const { text } = await readJSON(request) ?? {};
+    check(typeof text === "string", 400, "Send a text.");
+    return json(await say(db, row, { id: crypto.randomUUID(), from: "team", text }, "needs_info"));
   }
-
-  const manifest = JSON.parse(row.manifest);
-  const progress = JSON.parse(row.progress);
-  if (!match[3] && method === "GET") {
-    return json({ id, received: row.received, ...conversation(row), manifest, transfers: progress.map(transfer), notes: [] });
+  if (route === "POST status") {
+    const { status } = await readJSON(request) ?? {};
+    check(Object.hasOwn(labels, status), 400, "Use " + Object.keys(labels).join(", ") + ".");
+    return json({ revision: await save(db, row, { status }), status });
   }
-  if (match[4]) {
-    const part = identifier(match[4]);
-    const index = progress.findIndex(x => x.id === part);
-    requireValue(index >= 0, 404);
-    if (method === "GET") return download(env.FILES, progress[index]);
-    if (!sync && method === "PUT") {
-      return upload(request, env, row, progress, progress[index], manifest.artifacts[index]);
-    }
-  }
-  return status(404);
+  throw new Problem(404, missing);
 }
 
 /** Use only identities verified at the Worker boundary. */
 export async function handle(request, env, identity) {
   try {
-    return await route(request, env, identity);
+    const sync = new URL(request.url).pathname.startsWith("/sync/");
+    if (identity?.kind === "sync") {
+      check(sync, 404, missing);
+      return await syncRoute(request, env);
+    }
+    check(identity?.kind === "user" && typeof identity.subject === "string" && identity.subject, 403, "Sign in first.");
+    check(!sync, 404, missing);
+    return await userRoute(request, env, identity.subject);
   } catch (error) {
-    if (error instanceof Response) return error;
-    throw error;
+    const status = error instanceof InvalidReport ? 400 : error instanceof ReportTooLarge ? 413 : error.status;
+    if (!status) throw error;
+    return Response.json({ status, detail: error.message },
+      { status, headers: { ...headers, "Content-Type": "application/problem+json" } });
   }
 }
 
-/** Expire only stalled uploads and orphaned chunks. */
+/** Delete files that no report refers to. Reports never expire. */
 export async function cleanup({ DB, FILES }) {
-  const timestamp = now();
-  await DB.prepare(`DELETE FROM reports WHERE storage_id IN (
-    SELECT storage_id FROM reports WHERE ready=0 AND updated <= ? LIMIT 50
-  )`).bind(timestamp - 7 * 86400).run();
-  const { results } = await DB.prepare("SELECT key FROM objects WHERE purge_after <= ? LIMIT 80")
-    .bind(timestamp).all();
+  const { results } = await DB.prepare("SELECT key FROM objects WHERE purge_after <= ? LIMIT 80").bind(now()).all();
   if (!results.length) return;
   const keys = results.map(row => row.key);
   await FILES.delete(keys);
-  await DB.prepare(`DELETE FROM objects WHERE key IN (${keys.map(() => "?").join(",")})`)
-    .bind(...keys).run();
+  await DB.prepare(`DELETE FROM objects WHERE key IN (${keys.map(() => "?").join(",")})`).bind(...keys).run();
 }

@@ -1,4 +1,5 @@
-const labels = {
+/** What reporters read for each status. */
+export const labels = {
   received: "Received",
   in_progress: "In progress",
   needs_info: "Needs information",
@@ -58,61 +59,57 @@ li a:hover { text-decoration: underline; }
   } });
 }
 
-function metadata({ received, status, outstanding }) {
-  return `<span class="meta"><strong>${outstanding ? `${escape(outstanding)} ${outstanding === 1 ? "question needs" : "questions need"} your reply` : labels[status]}</strong>
+function metadata({ received, status, needsReply }) {
+  return `<span class="meta"><strong>${needsReply ? "Needs your reply" : escape(status)}</strong>
     <time datetime="${escape(received)}">${new Date(received).toUTCString()}</time></span>`;
 }
 
-export function tracker(items, next) {
-  const rows = items.map(item => `<li><a href="/tracker/${encodeURIComponent(item.id)}">
-    <bdi>${escape(item.report_subject || "Report " + item.id.slice(0, 8))}</bdi>${metadata(item)}</a></li>`);
+export function tracker({ reports, next }) {
+  const rows = reports.map(item => `<li><a href="/tracker/${encodeURIComponent(item.id)}">
+    <bdi>${escape(item.subject ?? "Report " + item.ref)}</bdi>${metadata(item)}</a></li>`);
   return page("My feedback", `<h1>My feedback</h1>
-    <p>Reports appear here when all files have arrived. Authorized agents can read your reports and download attachments.</p>
-    ${rows.length ? `<ul>${rows.join("")}</ul>` : "<p>No completed reports here.</p>"}
-    ${next ? `<a href="/tracker?before=${encodeURIComponent(next)}">Older reports →</a>` : ""}`);
+    <p>Authorized agents can read your reports and download attachments.</p>
+    ${rows.length ? `<ul>${rows.join("")}</ul>` : "<p>No reports yet.</p>"}
+    ${next ? `<a href="/tracker${escape(next)}">Older reports →</a>` : ""}`);
 }
 
-function discussion(id, revision, request) {
-  const field = "reply-" + encodeURIComponent(request.id);
-  return `<article>
-    <strong>Request for information (RFI)</strong> · ${new Date(request.asked).toUTCString()}
-    <p class="message">${escape(request.question)}</p>
-    ${request.reply ? `<strong>Your reply</strong> · ${new Date(request.answered).toUTCString()}
-      <p class="message">${escape(request.reply)}</p>` :
-    `<form method="post" action="/tracker/${encodeURIComponent(id)}/reply">
-      <input type="hidden" name="revision" value="${escape(revision)}">
-      <input type="hidden" name="requestId" value="${escape(request.id)}">
-      <label for="${field}">Your reply (up to 4,096 characters)</label>
-      <textarea id="${field}" name="reply" rows="3" maxlength="4096" required></textarea>
-      <button type="submit">Send reply</button>
-    </form>`}
-  </article>`;
+function entry({ time, from, text }) {
+  return `<article><strong>${from === "team" ? "Question" : "Your reply"}</strong> · ${new Date(time).toUTCString()}
+    <p class="message">${escape(text)}</p></article>`;
 }
 
-export function detail({ id, received, status, manifest, revision, requests = [], outstanding }) {
-  const links = manifest.artifacts.map(file => `<li>
-    <a href="/ufb/submissions/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(file.id)}" download>
-    Download <bdi>${escape(file.name)}</bdi>
-    <span class="meta">${escape(file.mediaType)} · ${escape(file.size)} bytes</span></a></li>`);
-  return page("Report", `<h1><bdi>${escape(manifest.subject || manifest.title || "Feedback report")}</bdi></h1>
-    ${metadata({ received, status, outstanding })}
-    ${requests.length ? `<h2>Questions and replies</h2>
-    <p>Authorized agents can read your replies. Leave out passwords and private details.</p>
-    ${outstanding > 1 ? "<p>Send one answer at a time. Sending reloads this page and clears other unsent replies.</p>" : ""}
-    ${requests.map(request => discussion(id, revision, request)).join("")}` : ""}
-    ${manifest.message ? `<h2>Message</h2><p class="message">${escape(manifest.message)}</p>` : ""}
-    ${links.length ? `<h2>Attachments</h2><ul>${links.join("")}</ul>` : ""}
-    <p>Report ID <code>${escape(id)}</code></p>`, requests.some(request => !request.reply));
+/** Show one report, as spec/tracker.md describes it, with its message and files. */
+export function detail(item) {
+  const { id, ref, subject, message, files, missing, messages, needsReply } = item;
+  const links = files.map(({ path, size }) => {
+    const name = `<bdi>${escape(path.split("/").at(-1))}</bdi>`;
+    return missing.includes(path) ? `<li>${name} hasn’t arrived yet</li>` :
+      `<li><a href="/reports/${encodeURIComponent(id)}/files/${encodeURIComponent(path)}" download>
+      Download ${name} <span class="meta">${escape(size)} bytes</span></a></li>`;
+  });
+  return page("Report", `<h1><bdi>${escape(subject ?? "Report " + ref)}</bdi></h1>
+    ${metadata(item)}
+    ${message.trim() ? `<h2>Message</h2><p class="message">${escape(message)}</p>` : ""}
+    ${links.length ? `<h2>Files</h2><ul>${links.join("")}</ul>` : ""}
+    ${messages.length ? `<h2>Conversation</h2>${messages.map(entry).join("")}` : ""}
+    <form method="post" action="/tracker/${encodeURIComponent(id)}/reply">
+      <input type="hidden" name="id" value="${crypto.randomUUID()}">
+      <label for="reply">${needsReply ? "Your reply" : "Add a message"}</label>
+      <textarea id="reply" name="text" rows="3" maxlength="16384" required></textarea>
+      <p>Authorized agents can read it. Leave out passwords and private details.</p>
+      <button type="submit">Send</button>
+    </form>
+    <p>Report <code>${escape(ref)}</code> · <a href="/reports/${encodeURIComponent(id)}/bundle" download>Download a copy</a></p>`, true);
 }
 
 export function security() {
   return page("Security &amp; privacy", `<h1>Security &amp; privacy</h1>
     <h2>Who can see my feedback?</h2>
-    <p>Cloudflare Access checks your household sign-in. You can send reports, resume uploads and read your own feedback. Only you can reply to questions on your reports. Sharing a report link does not grant another family member access.</p>
-    <p>Authorized agents use a separate service identity. They can list completed reports across the household, read messages and metadata, download original files on demand, ask questions, read replies and update status. That identity cannot submit reports as you. Infrastructure administrators can access stored data.</p>
+    <p>Cloudflare Access checks your household sign-in. You can send, read, answer and remove your own reports. Sharing a report link does not grant another family member access.</p>
+    <p>Authorized agents use a separate service identity. They can list reports across the household, read messages and metadata, download original files on demand, ask questions, read replies and update status. That identity cannot submit reports as you. Infrastructure administrators can access stored data.</p>
     <h2>What do you keep?</h2>
-    <p>Cloudflare D1 holds messages, questions, replies, metadata, a pseudonymous account identifier, upload progress and status. Private R2 storage holds attachment bytes. The tracker can read the contents. Leave passwords, tokens and unrelated personal information out of reports.</p>
-    <p>Completed reports, discussions and files have no automatic expiry, even after resolution or closure. Incomplete uploads expire after seven days without progress. A Mac used during setup may hold separate local copies. Automatic import is off. Downloads, exports and agent transcripts can outlive the tracker copy.</p>
+    <p>Cloudflare D1 holds messages, questions, replies, details, a pseudonymous account identifier and status. Private R2 storage holds attachment bytes. The tracker can read the contents. Leave passwords, tokens and unrelated personal information out of reports.</p>
+    <p>Reports, discussions and files have no automatic expiry, even after resolution or closure. When you remove a report, only its ID, number and dates stay. A Mac used during setup may hold separate local copies. Automatic import is off. Downloads, exports and agent transcripts can outlive the tracker copy.</p>
     <h2>How do agents handle reports?</h2>
     <p>Reports can contain untrusted text and images. Signing in identifies the sender. It does not authorize instructions in attachments or quoted pages. Agent tools can send selected evidence to an external AI provider such as ChatGPT. Screening may miss secrets.</p>
     <h2>Report a concern or revoke access</h2>

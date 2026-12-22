@@ -9,7 +9,7 @@ export default {
       const result = await handle(request, env, identity);
       const response = new Response(result.body, result);
       if (identity.kind === "user" && request.method === "GET" &&
-          new URL(request.url).pathname === "/ufb" && response.ok) {
+          new URL(request.url).pathname === "/.well-known/ufb.json" && response.ok) {
         response.headers.set("X-UFB-Reporter", identity.subject);
       }
       response.headers.set("Cache-Control", "private, no-store");

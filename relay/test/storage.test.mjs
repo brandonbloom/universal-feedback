@@ -1,298 +1,251 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { handle, cleanup } from "../storage.mjs";
+import { packReport, readReport, withoutFiles, writeReport } from "../../web/report.js";
+import { cleanup, handle } from "../storage.mjs";
+import { local, migrate } from "./local.mjs";
 
 const sender = { kind: "user", subject: "one" };
 const other = { kind: "user", subject: "two" };
 const sync = { kind: "sync" };
-const id = crypto.randomUUID();
-const part = crypto.randomUUID();
-const base = "/ufb/submissions";
-const report = base + "/" + id;
-const payload = report + "/artifacts/" + part;
-const synced = "/sync/submissions/" + id;
-const schema = "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json";
-const message = { id, $schema: schema, message: "Example" };
-
-function declaration(data) {
-  return { ...message, artifacts: [{
-    id: part, mediaType: "text/plain", size: data.length, name: "note.txt",
-    sha256: createHash("sha256").update(data).digest("hex"),
-  }] };
-}
+const origin = "https://feedback.example.org";
 
 function setup(t) {
-  const db = new DatabaseSync(":memory:");
+  const { db, env, objects } = local();
   t.after(() => db.close());
-  db.exec(readFileSync(new URL("../migrations/0001_reports.sql", import.meta.url), "utf8"));
-  db.exec(readFileSync(new URL("../migrations/0002_tracker.sql", import.meta.url), "utf8"));
-  db.exec(readFileSync(new URL("../migrations/0003_requests.sql", import.meta.url), "utf8"));
-  const objects = new Map();
-  const env = {
-    DB: {
-      prepare(sql) {
-        const stmt = db.prepare(sql);
-        return {
-          bind(...params) {
-            return {
-              run: () => ({ meta: stmt.run(...params) }),
-              first: () => stmt.get(...params),
-              all: () => ({ results: stmt.all(...params) }),
-            };
-          },
-          all: () => ({ results: stmt.all() }),
-        };
-      },
-    },
-    FILES: {
-      put(key, value) { objects.set(key, value.slice()); },
-      get(key) { return objects.has(key) && { arrayBuffer: () => objects.get(key).buffer }; },
-      delete(keys) { for (const key of keys) objects.delete(key); },
-    },
+  const call = (path, { who = sender, method = "GET", body, type, revision, from } = {}) => {
+    const headers = {};
+    if (type) headers["Content-Type"] = type;
+    if (revision) headers["If-Match"] = `"${revision}"`;
+    if (from) headers.Origin = from;
+    return handle(new Request(new URL(path, origin), { method, body, headers }), env, who);
   };
-  const call = (path, who = sender, method = "GET", body, revision) => handle(new Request("https://example.org" + path, {
-    method, body, headers: { "If-Match": `"${revision}"`, "Content-Type": method === "PUT" ? "application/octet-stream" : "application/json" },
-  }), env, who);
-  const submit = (data, who) => call(base, who, "POST", JSON.stringify(data));
-  const put = (offset, body, who) => call(payload.replace(id, id.toUpperCase()).replace(part, part.toUpperCase()) + "?offset=" + offset, who, "PUT", body);
-  const pending = async () => (await (await call("/sync/pending", sync)).json()).items;
-  return { call, submit, put, pending, db, env, objects };
+  const get = async (path, options) => {
+    const response = await call(path, options);
+    assert.equal(response.status, 200, path);
+    return response.json();
+  };
+  const send = async (report, who) => {
+    const body = await packReport(report);
+    return call("/feedback", { who, method: "POST", body, type: body.type });
+  };
+  const markdown = (text, path = "/feedback", who) => call(path, { who, method: "POST", body: text, type: "text/markdown" });
+  const pending = async () => (await get("/sync/pending", { who: sync })).items;
+  const post = (path, value, revision, who = sync) =>
+    call(path, { who, method: "POST", body: JSON.stringify(value), type: "application/json", revision });
+  return { db, env, objects, call, get, send, markdown, pending, post };
 }
 
-test("Swift UUID case, declaration retries, isolation and service-only status", async t => {
-  const { submit, call, pending, env, db } = setup(t);
-  const receipt = await (await submit({ ...message, id: id.toUpperCase() })).json();
-  assert.equal(receipt.id, id);
-  assert.deepEqual(await (await submit({ ...message, artifacts: [] })).json(), receipt);
-  assert.equal((await submit({ ...message, message: "Changed" })).status, 409);
-  assert.equal((await call(report, other)).status, 404);
-  assert.equal((await call(report, sync)).status, 404);
-  assert.equal((await call(synced, sender)).status, 404);
-  assert.equal((await call("/sync/pending", sender)).status, 404);
-  assert.equal((await submit(message, sync)).status, 404);
-  const [{ revision, received }] = await pending();
-  assert.deepEqual(await pending(), [{ id, subject: "one", outstanding: 0, revision, received, status: "received" }]);
-  assert.equal((await call(synced, sync, "GET", null, revision)).status, 200);
-  const change = JSON.stringify({ status: "resolved" });
-  assert.equal((await call(synced + "/ack", sync, "POST", null, revision)).status, 404);
-  assert.equal((await call(synced + "/status", sender, "POST", change, revision)).status, 404);
-  assert.equal((await call(report + "/status", sender, "POST", change, revision)).status, 404);
-  for (const bad of ['{"status":"bad"}', '{"status":"resolved","status":"closed"}', '{}', 'invalid']) {
-    assert.equal((await call(synced + "/status", sync, "POST", bad, revision)).status, 422);
-  }
-  assert.equal((await call(synced + "/status", sync, "POST", change, "stale")).status, 412);
-  const updates = await Promise.all([1, 2].map(() => call(synced + "/status", sync, "POST", change, revision)));
-  assert.deepEqual(updates.map(r => r.status).sort(), [200, 412]);
-  const result = await updates.find(r => r.ok).json();
-  assert.equal(result.status, "resolved");
-  assert.notEqual(result.revision, revision);
-  assert.equal((await call(synced, sync, "GET", null, revision)).status, 412);
-  assert.deepEqual(await pending(), []);
-  db.exec("UPDATE reports SET updated=0");
-  await cleanup(env);
-  assert.deepEqual((await (await call("/sync/reports", sync)).json()).items, [{ id, subject: "one", outstanding: 0, received, ...result }]);
-  assert.equal((await call(report)).status, 200);
+const report = (files = {}, message = "Example") => writeReport({
+  message, fields: { subject: "A subject" }, files: Object.entries(files).map(([name, text]) => new File([text], name)),
 });
 
-test("report subjects survive legacy retries without changing the owner", async t => {
-  const { submit, db, call } = setup(t);
-  const draft = { ...message, subject: "Example subject", subjectSource: "generated" };
-  const receipt = await (await submit(draft)).json();
-  const row = db.prepare("SELECT manifest,subject FROM reports").get();
-  assert.equal(row.subject, sender.subject);
-  assert.equal(JSON.parse(row.manifest).subject, draft.subject);
-  assert.equal(JSON.parse(row.manifest).$schema, schema);
-  assert.ok(!Object.hasOwn(JSON.parse(row.manifest), "ufb"));
-  const legacy = { id, ufb: "2026.12.20", message: message.message, title: draft.subject, titleSource: "generated" };
-  assert.deepEqual(await (await submit(legacy)).json(), receipt);
-  db.prepare("UPDATE reports SET manifest=?").run(JSON.stringify({ ...legacy, artifacts: [] }));
-  assert.deepEqual(await (await submit(draft)).json(), receipt);
-  const restored = (await (await call(report)).json()).manifest;
-  assert.equal(restored.ufb, legacy.ufb);
-  assert.equal(restored.title, draft.subject);
-  assert.ok(!Object.hasOwn(restored, "$schema"));
-  assert.equal((await submit({ ...draft, subject: "changed" })).status, 409);
-  assert.match(await (await call("/tracker")).text(), /Example subject/);
-  assert.match(await (await call("/tracker/" + id)).text(), /Example subject/);
+test("a site description points only to this tracker", async t => {
+  const { get, call } = setup(t);
+  const site = await get("/.well-known/ufb.json");
+  assert.equal(site.send.url, origin + "/feedback");
+  assert.equal(site.audience, "private");
+  assert.equal(site.tracker.reports, origin + "/reports");
+  assert.equal((await call("/.well-known/ufb.json", { who: sync })).status, 404);
+  assert.equal((await call("/ufb")).status, 404);
 });
 
-test("legacy clients can read their reports after a canonical retry", async t => {
-  const { submit, call } = setup(t);
-  const legacy = { id, ufb: "2026.12.20", message: message.message };
-  const receipt = await (await submit(legacy)).json();
-  assert.deepEqual(await (await submit(message)).json(), receipt);
-  assert.deepEqual((await (await call(report)).json()).manifest, { ...legacy, artifacts: [] });
-  assert.equal((await submit({ ...message, message: "changed" })).status, 409);
+test("reports are kept as sent and repeats are recognized", async t => {
+  const { send, get, call, objects } = setup(t);
+  const sent = await report({ "Größe #1.txt": "abc" });
+  const answer = await (await send(sent)).json();
+  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/${sent.fields.id}` });
+  assert.deepEqual(await (await send(sent)).json(), answer);
+  assert.equal(objects.size, 1);
+  const changed = await writeReport({ message: "Changed", fields: sent.fields });
+  assert.equal((await send(changed)).status, 409);
+
+  const tracked = await get(answer.report);
+  assert.equal(tracked.subject, "A subject");
+  assert.equal(tracked.status, "Received");
+  assert.deepEqual([tracked.missing, tracked.messages, tracked.needsReply], [[], [], false]);
+  const copy = await readReport(await (await call(tracked.bundle)).blob());
+  assert.equal(copy.markdown, sent.markdown);
+  const file = await call(answer.report + "/files/" + encodeURIComponent("attachments/Größe #1.txt"));
+  assert.equal(await file.text(), "abc");
+  assert.equal(file.headers.get("Content-Disposition"), "attachment; filename*=UTF-8''Gr%C3%B6%C3%9Fe%20%231.txt");
+  assert.equal(file.headers.get("Content-Security-Policy"), "sandbox");
 });
 
-test("owner tracker and service lists enforce scope and paginate tied timestamps", async t => {
-  const { submit, call, db } = setup(t);
-  await submit({ ...message, title: "Unique example" });
-  assert.match(await (await call("/")).text(), /Unique example/);
-  assert.match(await (await call("/tracker/" + id)).text(), /Unique example/);
-  assert.doesNotMatch(await (await call("/tracker", other)).text(), /Unique example/);
-  assert.equal((await call("/tracker/" + id, other)).status, 404);
-  assert.equal((await call("/tracker?before=" + id, other)).status, 404);
-  assert.equal((await call("/security")).status, 200);
-  assert.equal((await call("/sync/reports")).status, 404);
-  assert.equal((await call("/tracker", sync)).status, 404);
-  assert.equal((await call("/security", sync)).status, 404);
-  for (let i = 0; i < 50; i++) await submit({ ...message, id: crypto.randomUUID() });
-  db.exec("UPDATE reports SET received='2026-12-20T00:00:00Z'");
-  const first = await (await call("/sync/reports", sync)).json();
-  assert.equal(first.items.length, 50);
-  const last = await (await call("/sync/reports?after=" + first.next, sync)).json();
-  assert.equal(last.items.length, 1);
-  assert.equal(last.next, undefined);
-  assert.equal(new Set([...first.items, ...last.items].map(r => r.id)).size, 51);
-  const html = await (await call("/tracker")).text();
-  assert.ok(html.includes(first.items[1].id));
-  const older = await (await call("/tracker?before=" + first.items[1].id)).text();
-  assert.ok(older.includes(first.items[0].id));
-  assert.ok(!older.includes(first.items[1].id));
-});
-
-test("invalid declarations never enter the relay", async t => {
-  const { submit, call, pending } = setup(t);
-  const m = declaration(Buffer.from("x"));
-  for (const patch of [{ id: "bad" }, { artifacts: null }, { unknown: 2 }, { titleSource: "generated" },
-    { subjectSource: "generated" }, { subject: "one", title: "two" }, { subject: "two\nlines" },
-    { reportingApp: "app" }, { title: "two\nlines" }, { message: " " }, { ufb: "old" },
-    { ufb: "2026.12.20" }, { ufb: null }, { $schema: undefined }, { $schema: schema + "#unknown" },
-    { $schema: undefined, ufb: "old" },
-    { artifacts: [...m.artifacts, ...m.artifacts] }, { artifacts: [{ ...m.artifacts[0], size: 33554433 }] }]) {
-    assert.equal((await submit({ ...message, ...patch })).status, 422);
-  }
-  assert.equal((await call(base, sender, "POST", '{"id":"a",' + JSON.stringify(message).slice(1))).status, 422);
-  assert.equal((await submit({ ...message, message: "x".repeat(131072) })).status, 413);
-  assert.deepEqual(await pending(), []);
-});
-
-test("coalesced uploads, digest reset, sync stream and durable downloads", async t => {
-  const { call, submit, put, pending, env, db, objects } = setup(t);
-  const chunk = 1 << 20;
-  const data = Buffer.alloc(chunk + 5, 123);
-  assert.equal((await submit(declaration(data))).status, 200);
-  assert.deepEqual(await pending(), []);
-  assert.equal((await call(synced, sync)).status, 412);
-  assert.equal((await call("/tracker/" + id)).status, 404);
-  assert.equal((await call(report + "/status")).status, 404);
-  assert.equal((await put(0, data)).status, 413);
-  assert.equal((await put(0, data.subarray(0, 1), other)).status, 404);
-  assert.equal((await put(0, data.subarray(0, chunk))).status, 200);
-  assert.equal((await put(0, "wrong")).status, 409);
-  assert.equal((await put(chunk, "wrong")).status, 422);
-  assert.deepEqual((await (await call(report)).json()).transfers, [{ id: part, offset: 0, complete: false }]);
-  assert.equal((await put(0, data.subarray(0, 5))).status, 200);
-  assert.deepEqual(await (await put(5, data.subarray(5))).json(), { id: part, offset: data.length, complete: true });
-  const [{ revision, received }] = await pending();
-  assert.deepEqual(await pending(), [{ id, subject: "one", outstanding: 0, revision, received, status: "received" }]);
-  assert.equal((await call(payload, other)).status, 404);
+test("two sends at once store one report", async t => {
+  const { send, get, env, objects, db } = setup(t);
+  const sent = await report({ "a.txt": "abc" });
+  const answers = await Promise.all([send(sent), send(sent)]);
+  assert.deepEqual(await answers[0].json(), await answers[1].json());
+  assert.equal((await get("/reports")).reports.length, 1);
   db.exec("UPDATE objects SET purge_after=0 WHERE purge_after IS NOT NULL");
   await cleanup(env);
-  assert.equal(objects.size, 2);
-  const bytes = await (await call(synced + "/artifacts/" + part, sync, "GET", null, revision)).arrayBuffer();
-  assert.deepEqual(Buffer.from(bytes), data);
-  await call(synced + "/status", sync, "POST", '{"status":"closed"}', revision);
-  db.exec("UPDATE reports SET updated=0");
-  await cleanup(env);
-  assert.equal((await call(report)).status, 200);
-  assert.equal(objects.size, 2);
-  const file = await call(payload);
-  assert.equal(file.headers.get("Content-Disposition"), "attachment");
-  assert.deepEqual(Buffer.from(await file.arrayBuffer()), data);
-  assert.equal((await call(synced + "/artifacts/" + part, sync, "GET", null, revision)).status, 412);
+  assert.equal(objects.size, 1);
 });
 
-test("only one racing writer advances the offset and stalled uploads expire", async t => {
-  const { submit, put, env, db, objects, call } = setup(t);
-  await submit(declaration(Buffer.from("ab")));
-  const results = await Promise.all([put(0, "a"), put(0, "a")]);
-  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
-  db.exec("UPDATE reports SET updated=0");
+test("a report can list a file that it contains", async t => {
+  const { send, get, call } = setup(t);
+  const listed = await writeReport({ message: "Hi", fields: { subject: "Listed", files: [{ path: "attachments/a.txt", size: "3" }] },
+    files: [new File(["abc"], "a.txt")] });
+  const { report: address, page } = await (await send(listed)).json();
+  assert.equal((await get(address)).subject, "Listed");
+  assert.match(await (await call(page)).text(), /Hi<\/p>/);
+});
+
+test("bad reports are refused with a reason", async t => {
+  const { markdown, call, pending } = setup(t);
+  assert.equal((await markdown(" ")).status, 400);
+  assert.equal((await markdown("---\nid: 45\n---\nHi")).status, 400);
+  assert.equal((await markdown("x".repeat((512 << 10) + 1))).status, 413);
+  const wrong = await call("/feedback", { method: "POST", body: "{}", type: "application/json" });
+  assert.equal(wrong.status, 415);
+  assert.match((await wrong.json()).detail, /text\/markdown/);
+  const zip = await call("/feedback", { method: "POST", body: "PK nonsense", type: "application/zip" });
+  assert.equal(zip.status, 400);
+  assert.deepEqual(await pending(), []);
+});
+
+test("the message is safe before its files arrive", async t => {
+  const { send, get, call, env, db } = setup(t);
+  const whole = await report({ "a.txt": "first", "b.txt": "second" });
+  const { uploads, report: address } = await (await send(await withoutFiles(whole))).json();
+  assert.deepEqual(Object.keys(uploads), ["attachments/a.txt", "attachments/b.txt"]);
+  assert.deepEqual((await get(address)).missing, Object.keys(uploads));
+  const put = (path, body, who) => call(uploads[path], { who, method: "PUT", body });
+  assert.equal((await put("attachments/a.txt", "fjrst")).status, 400);
+  assert.equal((await put("attachments/a.txt", "first and more")).status, 400);
+  assert.equal((await put("attachments/a.txt", "first", other)).status, 404);
+  assert.equal((await call(address + "/files/attachments%2Fc.txt", { method: "PUT", body: "x" })).status, 404);
+
+  const both = await Promise.all([put("attachments/a.txt", "first"), put("attachments/b.txt", "second")]);
+  assert.deepEqual(both.map(r => r.status), [204, 204]);
+  assert.equal((await put("attachments/a.txt", "first")).status, 204);
+  assert.deepEqual((await get(address)).missing, []);
+  db.exec("UPDATE objects SET purge_after=0 WHERE purge_after IS NOT NULL");
+  await cleanup(env);
+  const copy = await readReport(await (await call(address + "/bundle")).blob());
+  assert.equal(await copy.files.get("attachments/b.txt").text(), "second");
+});
+
+test("people reach only their own reports, from this site", async t => {
+  const { send, call, get, markdown } = setup(t);
+  const sent = await report();
+  const { report: address, page } = await (await send(sent)).json();
+  for (const path of [address, address + "/bundle", page]) {
+    assert.equal((await call(path, { who: other })).status, 404);
+    assert.equal((await call(path, { who: sync })).status, 404);
+  }
+  assert.equal((await call(address, { who: other, method: "DELETE" })).status, 404);
+  assert.equal((await call(address, { method: "DELETE", from: "https://evil.example" })).status, 403);
+  assert.equal((await call("/sync/reports")).status, 404);
+  assert.equal((await handle(new Request(origin + "/reports"), {}, undefined)).status, 403);
+
+  // The same ID can come from two people.
+  assert.equal((await (await send(sent, other)).json()).ref, "#2");
+  await markdown("---\nsubject: Theirs\n---\nHi", "/feedback", other);
+  assert.equal((await get("/reports")).reports.length, 1);
+  assert.doesNotMatch(await (await call("/tracker")).text(), /Theirs/);
+});
+
+test("lists come in pages, newest first, also with equal times", async t => {
+  const { markdown, get, call, db } = setup(t);
+  for (let i = 0; i < 51; i++) await markdown("Hi");
+  db.exec("UPDATE reports SET received='2026-12-20T00:00:00Z'");
+  const first = await get("/reports");
+  const rest = await get(first.next);
+  assert.deepEqual([first.reports.length, rest.reports.length, rest.next], [50, 1, undefined]);
+  assert.equal(new Set([...first.reports, ...rest.reports].map(r => r.id)).size, 51);
+  assert.equal(first.reports[0].messages, undefined);
+  assert.match(await (await call("/tracker")).text(), /Older reports/);
+  const queue = await get("/sync/reports", { who: sync });
+  const later = await get("/sync/reports?after=" + queue.next, { who: sync });
+  assert.deepEqual([queue.items.length, later.items.length, later.next], [50, 1, undefined]);
+});
+
+test("the team asks, the reporter answers and the report returns to the queue", async t => {
+  const { send, get, call, markdown, pending, post } = setup(t);
+  const sent = await report({ "a.txt": "abc" });
+  const { report: address } = await (await send(sent)).json();
+  const [item] = await pending();
+  assert.deepEqual(item, { id: sent.fields.id, ref: "#1", reporter: "one", status: "received", missing: 0,
+    received: item.received, revision: item.revision });
+  const path = "/sync/reports/" + item.id;
+  assert.equal((await call(path, { who: sync })).status, 412);
+  const read = await get(path, { who: sync, revision: item.revision });
+  assert.equal(read.markdown, sent.markdown);
+  assert.deepEqual(read.files.map(f => [f.path, f.size, f.missing]), [["attachments/a.txt", 3, false]]);
+  const file = await call(path + "/files/attachments%2Fa.txt", { who: sync, revision: item.revision });
+  assert.equal(await file.text(), "abc");
+
+  assert.equal((await post(path + "/messages", { text: " " }, item.revision)).status, 400);
+  assert.equal((await post(path + "/messages", null, item.revision)).status, 400);
+  assert.equal((await post(path + "/messages", { text: "Which?" }, item.revision, sender)).status, 404);
+  const races = await Promise.all([1, 2].map(() => post(path + "/messages", { text: "Which screen?" }, item.revision)));
+  assert.deepEqual(races.map(r => r.status).sort(), [200, 412]);
+  assert.deepEqual(await pending(), []);
+  assert.equal((await get(address)).needsReply, true);
+
+  const reply = "---\nid: 5f0c4c0e-54a3-4c9c-9b7e-3a3ce9f2a911\n---\nThe board";
+  assert.equal((await markdown(reply, address)).status, 204);
+  assert.equal((await markdown(reply, address)).status, 204);
+  assert.equal((await markdown(reply + "!", address)).status, 409);
+  const { messages, needsReply } = await get(address);
+  assert.deepEqual(messages.map(m => [m.from, m.text]), [["team", "Which screen?"], ["reporter", "The board"]]);
+  assert.equal(needsReply, false);
+  const [again] = await pending();
+  const done = await post(path + "/status", { status: "resolved" }, again.revision);
+  assert.equal((await done.json()).status, "resolved");
+  assert.equal((await post(path + "/status", { status: "toString" }, again.revision)).status, 412);
+  assert.equal((await get(address)).status, "Resolved");
+  assert.equal((await call(address, { method: "POST", body: "PK", type: "application/zip" })).status, 415);
+});
+
+test("the reply form works only from this site", async t => {
+  const { send, call, get } = setup(t);
+  const { report: address, page } = await (await send(await report())).json();
+  const [, id] = /name="id" value="([^"]+)"/.exec(await (await call(page)).text());
+  const submit = (from, text = "Yes & no") => call(page + "/reply", { method: "POST", from,
+    type: "application/x-www-form-urlencoded", body: String(new URLSearchParams({ id, text })) });
+  for (const from of [undefined, "null", origin + ".evil.example"]) assert.equal((await submit(from)).status, 403);
+  const done = await submit(origin);
+  assert.deepEqual([done.status, done.headers.get("Location")], [303, new URL(page).pathname]);
+  assert.equal((await submit(origin)).status, 303);
+  assert.deepEqual((await get(address)).messages.map(m => m.text), ["Yes & no"]);
+  assert.match(await (await call(page)).text(), /Yes &amp; no/);
+});
+
+test("removing keeps only the ID", async t => {
+  const { send, call, get, pending, db, env, objects } = setup(t);
+  const sent = await report({ "a.txt": "abc" });
+  const { report: address } = await (await send(sent)).json();
+  assert.equal((await call(address, { method: "DELETE" })).status, 204);
+  assert.equal((await call(address)).status, 410);
+  assert.equal((await send(sent)).status, 410);
+  assert.deepEqual([(await get("/reports")).reports, await pending()], [[], []]);
+  assert.doesNotMatch(JSON.stringify(db.prepare("SELECT * FROM reports").all()), /Example|a\.txt/);
+  db.exec("UPDATE objects SET purge_after=0 WHERE purge_after IS NOT NULL");
   await cleanup(env);
   assert.equal(objects.size, 0);
-  assert.equal((await call(report)).status, 404);
+  assert.equal((await (await send(await report())).json()).ref, "#2");
 });
 
-test("the same client UUID can be used independently by two senders", async t => {
-  const { submit, call, pending, db, env, objects } = setup(t);
-  for (const who of [sender, other]) {
-    const data = Buffer.from(who.subject);
-    assert.equal((await submit(declaration(data), who)).status, 200);
-    assert.equal((await call(payload + "?offset=0", who, "PUT", data)).status, 200);
-  }
-  const items = await pending();
-  assert.equal(items.length, 2);
-  for (const item of items) {
-    const file = await call(synced + "/artifacts/" + part, sync, "GET", null, item.revision);
-    assert.equal(await file.text(), item.subject);
-  }
-  assert.equal((await call(synced + "/status", sync, "POST", '{"status":"in_progress"}', items[0].revision)).status, 200);
-  await cleanup(env);
-  assert.deepEqual(await pending(), [items[1]]);
-  assert.equal(objects.size, 2);
-});
-
-test("migration preserves old acknowledgements and disables legacy expiry", t => {
+test("older rows stay as they are and out of sight", async t => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  db.exec(readFileSync(new URL("../migrations/0001_reports.sql", import.meta.url), "utf8"));
-  db.prepare("INSERT INTO reports VALUES(?,?,?,?,?,?,?,?,?,?)")
-    .run(crypto.randomUUID(), id, "one", "2026-12-20", JSON.stringify(message), "[]", crypto.randomUUID(), 1, 0, 123);
-  db.exec(readFileSync(new URL("../migrations/0002_tracker.sql", import.meta.url), "utf8"));
-  assert.throws(() => db.exec("DELETE FROM reports WHERE acknowledged <= 999"), /no such column/);
-  assert.equal(db.prepare("SELECT bootstrap_acknowledged FROM reports").get().bootstrap_acknowledged, 123);
-});
+  migrate(db, "", "0003_requests.sql");
+  const id = crypto.randomUUID();
+  db.prepare(`INSERT INTO reports (storage_id,id,subject,received,manifest,progress,revision,ready,updated)
+    VALUES('s',?,'one','2026-12-20','{"message":"Old"}','[]','r',1,0)`).run(id);
+  const before = { ...db.prepare("SELECT * FROM reports").get() };
+  migrate(db, "0003_requests.sql");
+  assert.deepEqual({ ...db.prepare("SELECT * FROM reports").get() }, { ...before, number: null, removed: 0 });
 
-test("only service asks, only owner answers, last reply requeues the report", async t => {
-  const { call, submit, pending, env } = setup(t);
-  await submit(message);
-  await submit(message, other);
-  const initial = (await pending()).find(item => item.subject === sender.subject);
-  const ask = (revision, question, who = sync) =>
-    call(synced + "/requests", who, "POST", JSON.stringify({ question }), revision);
-  for (const invalid of [" ", 3, null, "x".repeat(4097)]) {
-    assert.equal((await ask(initial.revision, invalid)).status, 422);
-  }
-  assert.equal((await ask(initial.revision, "First?", sender)).status, 404);
-  const first = await (await ask(initial.revision, "First?")).json();
-  assert.equal(first.status, "needs_info");
-  assert.equal((await ask(initial.revision, "Again?")).status, 412);
-  const second = await (await ask(first.revision, "Second?")).json();
-  assert.equal((await call(synced + "/status", sync, "POST", '{"status":"resolved"}', second.revision)).status, 409);
-  assert.equal((await pending()).length, 1);
-  const snapshot = await (await call(synced, sync, "GET", null, second.revision)).json();
-  assert.equal(snapshot.outstanding, 2);
-  assert.deepEqual(await (await call(report + "/status")).json(), { id, outstanding: 2, status: "needs_info" });
-  assert.deepEqual(await (await call(report + "/status", other)).json(), { id, outstanding: 0, status: "received" });
-  assert.equal((await call(report + "/status", sync)).status, 404);
-  assert.equal(snapshot.requests[0].question, "First?");
-  assert.deepEqual((await (await call(report, other)).json()).requests, []);
-  const origin = "https://example.org";
-  const answer = (revision, requestId, reply, who = sender, from = origin) =>
-    handle(new Request(origin + "/tracker/" + id + "/reply", {
-      method: "POST", headers: from ? { Origin: from } : {},
-      body: new URLSearchParams({ revision, requestId, reply }),
-    }), env, who);
-  for (const from of ["", origin + ".evil.example", "null"]) {
-    assert.equal((await answer(second.revision, first.requestId, "answer", sender, from)).status, 403);
-  }
-  assert.equal((await answer(second.revision, first.requestId, "answer", other)).status, 412);
-  assert.equal((await answer(second.revision, first.requestId, "answer", sync)).status, 404);
-  assert.equal((await answer(second.revision, first.requestId, "  ")).status, 422);
-  const race = await Promise.all([1, 2].map(() => answer(second.revision, first.requestId, "Yes")));
-  assert.deepEqual(race.map(r => r.status).sort(), [303, 412]);
-  const partial = await (await call(report)).json();
-  assert.equal(partial.outstanding, 1);
-  assert.equal(partial.status, "needs_info");
-  assert.equal((await answer(partial.revision, first.requestId, "overwrite")).status, 409);
-  assert.equal((await answer(partial.revision, second.requestId, "No")).status, 303);
-  const ready = (await pending()).find(item => item.subject === sender.subject);
-  assert.equal(ready.outstanding, 0);
-  const final = await (await call(synced, sync, "GET", null, ready.revision)).json();
-  assert.deepEqual(final.requests.map(item => item.reply), ["Yes", "No"]);
+  const { db: live, get, call, markdown, env } = setup(t);
+  live.prepare(`INSERT INTO reports (storage_id,id,subject,received,manifest,progress,revision,ready,updated)
+    VALUES('s',?,'one','2026-12-20','{"message":"Old"}','[]','r',0,0)`).run(id);
+  await cleanup(env);
+  assert.deepEqual((await get("/reports")).reports, []);
+  assert.equal((await call("/reports/" + id)).status, 404);
+  assert.equal((await markdown(`---\nid: ${id}\n---\nNew`)).status, 409);
+  assert.equal(live.prepare("SELECT manifest FROM reports").get().manifest, '{"message":"Old"}');
 });
