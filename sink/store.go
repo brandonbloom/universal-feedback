@@ -42,8 +42,14 @@ var idPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 // Stored says how a report was kept.
 type Stored struct {
-	ID     string
-	Number int
+	ID       string
+	Number   int
+	Received time.Time
+	// Files are the SHA-256 of what came with the report, by path. Later files
+	// aren't in it.
+	Files map[string]string
+	// New is false when the report was already stored.
+	New bool
 	// Uploads are the secrets for files that haven't arrived, by path.
 	Uploads map[string]string
 }
@@ -126,7 +132,11 @@ func (s *Store) Add(r *ufb.Report) (*Stored, error) {
 		return nil, err
 	}
 	stored, err := s.stored(id, &next)
-	return stored, errors.Join(err, syncPath(s.dir))
+	if err != nil {
+		return nil, err
+	}
+	stored.New = true
+	return stored, syncPath(s.dir)
 }
 
 // nextNumber counts removed reports too, so a number never names two reports.
@@ -217,7 +227,7 @@ func (s *Store) place(id, path, from string) error {
 }
 
 func (s *Store) stored(id string, r *receipt) (*Stored, error) {
-	stored := &Stored{ID: id, Number: r.Number, Uploads: map[string]string{}}
+	stored := &Stored{ID: id, Number: r.Number, Received: r.Received, Files: r.Files, Uploads: map[string]string{}}
 	for path, secret := range r.Uploads {
 		if _, err := os.Lstat(s.path(id, "report", filepath.FromSlash(path))); errors.Is(err, fs.ErrNotExist) {
 			stored.Uploads[path] = secret

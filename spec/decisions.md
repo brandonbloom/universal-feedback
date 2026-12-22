@@ -24,7 +24,10 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does an undecided suggestion stop Send? | Normally no. Suggestions are optional and forgettable. A few, such as a sensitive log that matters, ask for a clear choice first. That slows Send and never blocks it. | |
 | Who controls the destination? | Embedded: the form's owner. Standalone: the reporter's own software. | |
 | Who decides which details are asked for? | The SDK or the site description. Fields can depend on other answers, and implied ones start collapsed. | |
+| Does the recipient have to take part? | No. This is the key feature. Someone can type any email address and send feedback, and UFB shows only in small ways, such as one optional line with a link. | |
+| What is all this for? | A no-brainer choice for businesses and hobbyists, fully self-hosted, that makes feedback channels discoverable and standard instead of always bespoke. | |
 | How does the format change? | Editions are named by date. Once stable, they only add and never break compatibility. | |
+| Can an email be read as a report? | Yes. Any inbox can then be a receiver. The exact mapping is still a proposal. | Real emails read badly |
 
 ## Proposed
 
@@ -45,6 +48,12 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | How do interrupted uploads resume? | The IETF draft, optional. | 4 | It stalls or browsers can't use it |
 | Is the multipart form in the spec? | No. A Markdown POST is as simple. | 5 | A site needs feedback without JavaScript |
 | What does `reply` hold? | A plain email address, always shown. **Needs Brandon's yes**, because it shares more about the reporter. | The phone report, 1 | Someone needs another channel |
+| What does an emailed report look like? | An ordinary email: the message, readable details, and files under their own names. No `.ufb` file. | Brandon's key feature, 3 | |
+| What gives an emailed report its ID? | A UUID made from `Message-ID`, so importing twice is safe. | 4 | Mail services rewrite it |
+| Are quotes and signatures cut from an email? | No. They are kept, and may be folded. | 1 | |
+| How are details found in an email? | Only a last paragraph that is all `Label: value` lines, with at least one known field. | 3 | It takes ordinary sentences for details |
+| Who sees the line about UFB first? | The reporter. It is on by default, shown in the review, and can be removed. | Brandon's "small (optional) line", 1 | |
+| Does typing an email address look up its domain for a sink? | No. It would tell the site that someone is writing, and might send the report elsewhere than asked. | 1, 5 | |
 | Can a site name a sink on another domain? | Yes, over HTTPS, with the domain shown. | 2 | It is abused |
 | Can a site add its own message checks? | No. An `important` field covers a missing screenshot or log. | 5 | Two sites ask for it |
 | How is the order of text and files kept? | In the Markdown itself: an image or link alone on its line. There is no second list to disagree with it. | 3, 4 | |

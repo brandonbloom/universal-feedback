@@ -6,22 +6,40 @@ import json
 import os
 import re
 import socket
-import sys
+import subprocess
 import tempfile
-import threading
-import time
 import zipfile
 from pathlib import Path
 
-import uvicorn
-from fastapi.staticfiles import StaticFiles
+import httpx
+import yaml
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-from ufb.archive import unpack
-from ufb.server import create
-from ufb.store import SQLiteStore
+CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type"}
+
+
+def unpack(path):
+    """Return a report's details, message and files."""
+    data, files = Path(path).read_bytes(), {}
+    if data.startswith(b"PK"):
+        with zipfile.ZipFile(path) as archive:
+            assert archive.testzip() is None
+            files = {name: archive.read(name) for name in archive.namelist()}
+        data = files.pop("feedback.md")
+    _, head, message = data.decode().split("---\n", 2)
+    return yaml.load(head, Loader=yaml.BaseLoader), message, files
+
+
+def source(page, base):
+    """Serve the source files on the receiver's own origin."""
+    def fulfill(route):
+        path = route.request.url.removeprefix(base).split("?")[0].split("#")[0]
+        name = path.replace("/app/", "/apps/web/", 1)
+        route.fulfill(path=ROOT / (name + "index.html" if name.endswith("/") else name).lstrip("/"))
+
+    page.route(base + "/app/**", fulfill)
+    page.route(base + "/web/**", fulfill)
 
 
 def exercise(browser, base, folder):
@@ -29,24 +47,13 @@ def exercise(browser, base, folder):
     page.set_default_timeout(4000)
     requests, errors = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("request", lambda r: requests.append((r.method, r.url)) if "/ufb/" in r.url or r.url.endswith("/ufb") else None)
+    page.on("request", lambda r: requests.append((r.method, r.url))
+            if re.search(r"/(feedback|reports|up)\b", r.url.removeprefix(base)) else None)
+    source(page, base)
     page.add_init_script("""navigator.mediaDevices.getDisplayMedia = async () => {
         throw Error("Permission denied");
     }""")
     page.goto(base + "/app/")
-    page.evaluate("""async () => {
-        const { ReportBuilder } = await import("/web/client.js");
-        const { archive } = await import("/web/archive.js");
-        const { inspect } = await import("/app/bundle.js");
-        const report = await new ReportBuilder({
-            message: "Example", app: "Target", reportingApp: "Reporter", reportingAppVersion: " 1.0 "
-        }).prepare();
-        const imported = await inspect(await report.export());
-        const { manifest } = await inspect(await archive(imported));
-        if (manifest.id !== report.id || manifest.app !== "Target" ||
-            manifest.reportingApp !== "Reporter" || manifest.reportingAppVersion !== " 1.0 ")
-            throw Error("Reporting metadata changed during import");
-    }""")
     ui = page.locator
 
     def actions(name):
@@ -107,7 +114,7 @@ def exercise(browser, base, folder):
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
-    warning = page.get_by_role("dialog", name="Send checks")
+    warning = page.get_by_role("dialog", name="Check your draft")
     ui("#send").click()
     warning.get_by_text("Cancel", exact=True).click()
     assert not requests
@@ -153,8 +160,7 @@ def exercise(browser, base, folder):
     with page.expect_download() as recording:
         ui("#more").click()
         ui("#save").click()
-    recorded, clips = unpack(recording.value.path())
-    assert len(clips) == 1 and recorded.artifacts[0].mediaType.startswith("video/")
+    clip, = unpack(recording.value.path())[2].values()
     # One-time saves are independent from continuous autosave and delivery.
     actions("recording").click()
     page.get_by_role("button", name="Annotate", exact=True).click()
@@ -172,27 +178,6 @@ def exercise(browser, base, folder):
     expect(ui("#storage")).to_contain_text("saved once")
     expect(ui("#remember")).not_to_be_checked()
     ui("#message").fill("temporary")
-    # Restore a draft written by a pre-subject client.
-    page.evaluate("""() => new Promise((resolve, reject) => {
-      const open = indexedDB.open("ufb-studio");
-      open.onerror = reject;
-      open.onsuccess = () => {
-        const transaction = open.result.transaction("local", "readwrite");
-        transaction.oncomplete = () => { open.result.close(); resolve(); };
-        transaction.onabort = reject;
-        const store = transaction.objectStore("local");
-        const read = store.get("session");
-        read.onsuccess = () => {
-          const draft = read.result.values;
-          draft.title = draft.subject;
-          delete draft.subject;
-          // Before pictures could be placed, a draft held only its text.
-          delete read.result.blocks;
-          delete read.result.answers;
-          store.put(read.result, "session");
-        };
-      };
-    })""")
     actions("recording").click()
     page.get_by_role("button", name=re.compile("^Remove .*recording")).click()
     page.reload()
@@ -208,7 +193,7 @@ def exercise(browser, base, folder):
     ui(".media-editor").get_by_label("Remove comment 1").click()
     ui(".media-editor").get_by_text("Done").click()
     expect(ui("#composer .attachment ol")).to_have_count(0)
-    expect(ui("#items video")).to_have_js_property("videoWidth", 80)
+    expect(ui("#composer video")).to_have_js_property("videoWidth", 80)
     expect(ui("#remember")).not_to_be_checked()
     assert not requests
     page.once("dialog", lambda dialog: dialog.accept())
@@ -228,44 +213,43 @@ def exercise(browser, base, folder):
     path = folder / "report.ufb"
     assert download.value.suggested_filename == "example.ufb"
     download.value.save_as(path)
-    manifest, parts = unpack(path)
-    assert len(parts) == 1
+    fields, text, files = unpack(path)
+    assert fields["subject"] == "Example" and list(files) == ["attachments/sample.txt"]
     bad = folder / "bad.ufb"
-    with zipfile.ZipFile(path) as source, zipfile.ZipFile(bad, "w") as dest:
-        for key in source.namelist():
-            data = source.read(key)
-            dest.writestr(key, data if key == "feedback.yaml" else b"y" * len(data))
+    bad.write_bytes(path.read_bytes().replace(b"xxxx", b"yyyy", 1))
     ui("#bundle").set_input_files(bad)
-    expect(ui("#status")).to_contain_text("digest mismatch")
+    expect(ui("#status")).to_contain_text("is damaged")
     page.once("dialog", lambda dialog: dialog.accept())
     ui("#bundle").set_input_files(path)
-    expect(ui("#title")).to_have_text("Imported bundle")
+    expect(ui("#title")).to_have_text("Saved report")
     expect(ui("#add-tool")).to_be_hidden()
     expect(ui("#subject")).to_have_value("Example")
     expect(ui("#subject")).not_to_be_editable()
+    ui("#metadata summary").click()
+    expect(ui("#json")).to_contain_text(fields["id"])
     drop()
     expect(ui("#status")).to_contain_text("Edit as new draft")
     expect(ui("#items bdi")).to_have_text(["sample.txt"])
     assert not requests
-    page.route("**/artifacts/*?offset=1048576", lambda route: route.abort(), times=1)
+    # An answer that gets lost must not make a second report.
+    page.route(base + "/feedback", lambda route: (route.fetch(), route.abort()), times=1)
     ui("#send").click()
-    expect(ui("#status")).to_contain_text("partial")
+    expect(ui("#status")).to_contain_text("Send again to retry")
     expect(ui("#storage")).to_have_text("Saved in this browser")
     page.reload()
     expect(ui("#message")).to_have_value("")
     ui("#restore").click()
-    expect(ui("#message")).to_have_value(manifest.message)
+    expect(ui("#message")).to_have_value(text)
     ui("#send").click()
     expect(ui("#status")).to_have_text("Feedback #1 sent", use_inner_text=True)
     ui("#status button").first.click()
-    expect(ui("#status code")).to_have_text(str(manifest.id)[:8])
-    assert sum(method == "PUT" and url.endswith("offset=0") for method, url in requests) == 1
+    expect(ui("#status code")).to_have_text("#1")
     ui("#message").fill("Next report")
     add_subject("Next subject")
     ui("#files").set_input_files(dict(name="next.txt", mimeType="text/plain", buffer=b"next"))
     expect(ui("#items")).to_contain_text("next.txt")
     ui("#open").click()
-    expect(ui("#history")).to_contain_text("Example · " + str(manifest.id)[:8])
+    expect(ui("#history")).to_contain_text("Example · #1")
     expect(ui("#resume")).to_contain_text("Next subject")
     # Keep the draft accessible while the local receiver is slow.
     page.evaluate("""() => {
@@ -286,22 +270,14 @@ def exercise(browser, base, folder):
     expect(ui("body")).to_have_attribute("data-cancelled", "true")
     expect(ui("#message")).to_have_value("Next report")
     ui("#open").click()
-    def mismatch(route):
-        response = route.fetch()
-        result = response.json()
-        result["manifest"].update(id="11111111-1111-1111-1111-111111111111", message="Other report")
-        route.fulfill(json=result)
-    page.route(f"**/submissions/{manifest.id}", mismatch, times=1)
+    page.route("**/reports/*", lambda route: route.fulfill(status=500), times=1)
     ui("#history button").click()
     expect(ui("#heading")).to_have_text("Example")
-    expect(ui("#progress")).to_contain_text("Could not load or verify")
-    expect(ui("#content code").first).to_have_text(str(manifest.id)[:8])
-    expect(ui("#content details code")).not_to_be_visible()
-    ui("#content summary").click()
-    expect(ui("#content details code")).to_have_text(str(manifest.id))
-    expect(ui("#content")).not_to_contain_text("Other report")
+    expect(ui("#progress")).to_contain_text("Couldn’t load this report")
+    expect(ui("#content code").first).to_have_text("#1")
     expect(ui("#follow")).to_be_hidden()
     page.get_by_role("button", name="Retry", exact=True).click()
+    expect(ui("#follow")).to_be_visible()
     expect(ui("#content")).to_contain_text("sample.txt")
     ui("#note").fill("Synthetic follow-up")
     ui("#post").click()
@@ -309,7 +285,7 @@ def exercise(browser, base, folder):
     ui("#back").click()
     ui("#history button").click()
     expect(ui("#content")).to_contain_text("Synthetic follow-up")
-    assert ("GET", base + "/ufb/submissions") not in requests
+    assert ("GET", base + "/reports") not in requests
     back_to_draft = page.get_by_role("button", name="Back to draft")
     back_to_draft.click()
     expect(ui("#message")).to_be_focused()
@@ -345,7 +321,7 @@ def exercise(browser, base, folder):
     }"""))
     ui("#files").set_input_files([
         dict(name="sample.png", mimeType="image/png", buffer=png),
-        dict(name="recording.webm", mimeType=recorded.artifacts[0].mediaType, buffer=next(iter(clips.values()))),
+        dict(name="recording.webm", mimeType="video/webm", buffer=clip),
     ])
     expect(ui("#items img")).to_be_visible()
     expect(ui("#items summary").first).to_have_text("Media · 2")
@@ -372,22 +348,16 @@ def exercise(browser, base, folder):
     with page.expect_download() as annotated:
         ui("#more").click()
         ui("#save").click()
-    manifest, files = unpack(annotated.value.path())
-    image, movie, notes = manifest.artifacts
-    assert notes.profile == "annotations"
-    pin, instant = json.loads(files[notes.id])["comments"]
-    assert pin["artifactId"] == str(image.id) and pin["region"] == {"x": 0.5, "y": 0.5}
-    assert instant["artifactId"] == str(movie.id) and instant["time"] == {"start": "0s"}
+    files = unpack(annotated.value.path())[2]
+    pin, instant = json.loads(files["data/annotations.json"])["comments"]
+    assert pin["file"] == "attachments/sample.png" and pin["region"] == {"x": 0.5, "y": 0.5}
+    assert instant["file"] == "attachments/recording.webm" and instant["time"] == {"start": "0s"}
     ui("#send").click()
     expect(ui("#status")).to_have_text("Feedback #2 sent", use_inner_text=True)
     ui("#open").click()
     ui("#history button").click()
     view = page.get_by_role("button", name="View image")
     expect(view).to_be_visible()
-    assert not any(method == "GET" and "/artifacts/" in url for method, url in requests)
-    page.route("**/artifacts/*", lambda route: route.fulfill(body=b"x" * len(png)), times=1)
-    view.click()
-    expect(ui("#content")).to_contain_text("Could not load or verify")
     view.click()
     expect(ui("#content img")).to_be_visible()
     expect(ui("#content img")).to_have_js_property("naturalWidth", 8)
@@ -401,68 +371,65 @@ def exercise(browser, base, folder):
     expect(ui("#content img")).to_have_count(0)
     back_to_draft.click()
     page.reload()
-    from ufb.model import DESTINATION_SCHEMA
-    page.route("https://mail.test/**", lambda route: route.fulfill(
-        headers={"Access-Control-Allow-Origin": "*"},
-        json={"$schema": DESTINATION_SCHEMA, "email": "feedback@example.org"},
-    ))
+    page.evaluate("""() => document.addEventListener("click", event => {
+        if (event.target.protocol !== "mailto:") return;
+        event.preventDefault();
+        window.mailed = event.target.href;
+    }, true)""")
+    page.route("https://mail.test/**", lambda route: route.fulfill(headers=CORS, json={"email": "feedback@example.org"}))
+    page.route("https://nothing.test/**", lambda route: route.fulfill(headers=CORS, status=404))
+    route("nothing.test")
+    ui("#discover").click()
+    expect(ui("#lookup")).to_contain_text("Enter an email address instead")
     route("mail.test")
     ui("#discover").click()
     expect(ui("#target")).to_contain_text("To feedback@example.org")
+    # Nobody has to publish anything to get an email.
+    route("sam@example.org")
+    ui("#discover").click()
+    expect(ui("#target")).to_contain_text("To sam@example.org")
+    expect(ui("#notice")).to_contain_text("They’ll see your email address")
     subject = "Playback 🌐 " * 7 + "issue"
     add_subject(subject)
     ui("#message").fill("Test email")
-    expect(ui("#send")).to_have_text("Save email draft")
+    expect(ui("#send")).to_have_text("Write email")
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("Send the email from there")
+    assert page.evaluate("mailed").startswith("mailto:sam@example.org?subject=Playback")
+    page.get_by_label("Mention UFB").uncheck()
+    ui("#files").set_input_files(dict(name="log.txt", mimeType="text/plain", buffer=b"line"))
     with page.expect_download() as event:
         ui("#send").click()
+        page.get_by_role("button", name="Write email anyway").click()
     assert event.value.suggested_filename == "feedback.eml"
     mail = BytesParser(policy=policy.default).parsebytes(event.value.path().read_bytes())
-    assert mail["To"] == "feedback@example.org" and mail["Subject"] == subject
-    assert mail.get_body().get_content() == "Test email"
+    assert mail["To"] == "sam@example.org" and mail["Subject"] == subject
+    assert mail.get_body().get_content().split() == ["Test", "email"]
+    assert "UFB" not in mail.get_body().get_content()
     attachment, = mail.iter_attachments()
-    bundle = folder / attachment.get_filename()
-    assert bundle == folder / "feedback.ufb"
-    bundle.write_bytes(attachment.get_payload(decode=True))
-    report, _ = unpack(bundle)
-    assert report.message == "Test email" and report.subject == subject
+    assert attachment.get_filename() == "log.txt" and attachment.get_payload(decode=True) == b"line"
     expect(ui("#message")).to_have_value("Test email")
-    expect(ui("#status")).to_contain_text("Nothing sent")
+    page.get_by_role("button", name="Remove log.txt").click()
     ui("#subject").fill("")
     ui("#message").fill("")
     page.reload()
     posts = []
     def destination(route):
         request = route.request
-        headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key"}
         if request.method == "OPTIONS":
-            route.fulfill(status=204, headers=headers)
+            route.fulfill(status=204, headers=CORS)
         elif request.method == "GET":
             assert request.url == "https://sample.test/.well-known/ufb.json"
             assert "referer" not in request.headers
-            auth = "oauth2" if ui_auth[0] else "none"
-            route.fulfill(json={"$schema": DESTINATION_SCHEMA, "name": "<b>Reports</b>",
-                                "organization": "Example Labs", "delivery": [
-                {"method": "form", "accepts": ["text"], "url": "/submit",
-                 "auth": auth, "resourceMetadata": "/resource"}
-            ], "sendChecks": [
-                {"id": "proof", "whenContains": "test", "ifMissing": "image",
-                 "message": "<b>Add an image?</b>"}
-            ]}, headers=headers)
+            route.fulfill(json={"name": "<b>Reports</b>", "send": {"url": "/submit"}}, headers=CORS)
         else:
-            posts.append(request.url)
-            body = request.post_data_buffer
+            posts.append((request.url, request.post_data))
             if len(posts) == 1:
-                assert b'name="subject"' in body and b"Form subject" in body
-                assert b"Test destination" in body and b"reportingApp" not in body
+                route.fulfill(json={"ref": "example-71"}, headers=CORS)
+            elif len(posts) == 2:
+                route.fulfill(status=413, json={"detail": "Too long for us."}, headers=CORS)
             else:
-                assert b'name="reportingApp"' in body and b"Example reporter" in body
-                assert b'name="reportingAppVersion"' in body and b"2.3.4" in body
-                assert request.headers["idempotency-key"] == NOTE_ID
-            if len(posts) == 1:
-                route.fulfill(json={"id": "example-71"}, headers=headers)
-            else:
-                route.fulfill(status=204, headers=headers)
-    ui_auth = [True]
+                route.fulfill(status=204, headers=CORS)
     page.route("https://sample.test/**", destination)
     route("sample.test")
     expect(ui("#target")).to_contain_text("Not checked yet")
@@ -470,12 +437,8 @@ def exercise(browser, base, folder):
     expect(ui("#notice")).to_contain_text("read or delete")
     route("sample.test")
     ui("#discover").click()
-    expect(ui("#lookup")).to_contain_text("needs sign-in")
-    expect(ui("#send")).to_be_disabled()
-    ui_auth[0] = False
-    ui("#discover").click()
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
-    expect(ui("#target bdi")).to_have_text(["Example Labs", "<b>Reports</b>", "https://sample.test/submit"])
+    expect(ui("#target bdi")).to_have_text(["<b>Reports</b>", "https://sample.test/submit"])
     expect(ui("#target b")).to_have_count(0)
     expect(ui("#notice")).to_contain_text("hasn’t said who can read reports")
     ui("#message").fill("token: sample-value")
@@ -490,15 +453,6 @@ def exercise(browser, base, folder):
     ui("#items button[aria-label^=Remove]").click()
     ui("#message").fill("Test destination")
     add_subject("Form subject")
-    ui("#send").click()
-    expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
-    expect(warning.locator("b")).to_have_count(0)
-    warning.get_by_text("Cancel", exact=True).click()
-    ui("#more").click()
-    ui("#save").click()
-    expect(warning).to_contain_text("Destination · <b>Add an image?</b>")
-    warning.get_by_text("Cancel", exact=True).click()
-    expect(ui("main")).to_have_js_property("inert", False)
     route("other.test")
     expect(ui("#target")).to_contain_text("Not checked yet")
     expect(ui("#send")).to_be_disabled()
@@ -510,10 +464,11 @@ def exercise(browser, base, folder):
     expect(ui("#target")).to_contain_text("https://sample.test/submit")
     assert not posts
     ui("#send").click()
-    warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_have_text("Feedback #3 sent", use_inner_text=True)
     ui("#status button").first.click()
-    assert posts == ["https://sample.test/submit"]
+    (url, body), = posts
+    assert url == "https://sample.test/submit"
+    assert "Test destination" in body and 'subject: "Form subject"' in body
     expect(ui("#status")).to_contain_text("Reference example-71")
     ui("#open").click()
     ui("#history button").click()
@@ -522,16 +477,18 @@ def exercise(browser, base, folder):
     expect(ui("#content")).to_contain_text("Test destination")
     expect(ui("#follow")).to_be_hidden()
     ui("#close").click()
-    bundle = note_archive(folder)
-    ui("#bundle").set_input_files(dict(name="note.ufb", mimeType="application/zip", buffer=bundle))
+    ui("#bundle").set_input_files(dict(name="note.md", mimeType="text/markdown", buffer=NOTE))
     expect(ui("#context")).to_contain_text("Example reporter 2.3.4")
     ui("#send").click()
-    expect(warning).to_contain_text("app or trace details")
+    expect(warning).to_contain_text("app details")
+    warning.get_by_text("Send anyway", exact=True).click()
+    expect(ui("#status")).to_contain_text("Too long for us. Your draft is unchanged.")
+    ui("#send").click()
     warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_have_text("Feedback #4 sent", use_inner_text=True)
     ui("#status button").first.click()
     expect(ui("#status")).to_contain_text("Reference " + NOTE_ID[:8] + " (from your draft)")
-    assert len(posts) == 2
+    assert posts[1] == posts[2] and posts[2][1] == NOTE.decode()
     page.context.set_offline(True)
     ui("#open").click()
     ui("#history button").first.click()
@@ -542,10 +499,9 @@ def exercise(browser, base, folder):
         const transfer = new DataTransfer();
         transfer.items.add(new File([new Uint8Array(bytes)], "note.ufb"));
         document.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
-    }""", list(bundle))
+    }""", list(NOTE))
     expect(ui("#message")).to_have_value("Local note")
     expect(ui("#subject")).to_have_value("Local subject")
-    expect(ui("#generated")).to_be_visible()
     ui("#more").click()
     ui("#save-draft").click()
     expect(ui("#storage")).to_contain_text("saved once")
@@ -553,7 +509,7 @@ def exercise(browser, base, folder):
     ui("#clear").click()
     ui("#open").click()
     ui("#resume").click()
-    expect(ui("#title")).to_have_text("Imported bundle")
+    expect(ui("#title")).to_have_text("Saved report")
     expect(ui("#send")).to_be_disabled()
     expect(ui("#domain")).to_have_value("https://sample.test")
     ui("#change").click()
@@ -563,21 +519,16 @@ def exercise(browser, base, folder):
     expect(warning).to_contain_text(base)
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#subject")).not_to_be_editable()
-    expect(ui("#generated")).to_be_visible()
     ui("#edit").click()
     ui("#subject").fill("Edited subject")
-    expect(ui("#generated")).to_be_hidden()
     ui("#message").fill("Changed offline")
     with page.expect_download() as download:
         ui("#more").click()
         ui("#save").click()
-    copy = folder / "copy.ufb"
-    download.value.save_as(copy)
-    edited, _ = unpack(copy)
-    assert edited.subject == "Edited subject" and edited.subjectSource is None
-    assert not {"reportingApp", "reportingAppVersion"}.intersection(edited.model_dump())
-    assert edited.message == "Changed offline"
-    assert str(edited.id) != NOTE_ID
+    assert download.value.suggested_filename == "edited-subject.md"
+    edited, text, _ = unpack(download.value.path())
+    assert edited["subject"] == "Edited subject" and text == "Changed offline"
+    assert edited["id"] != NOTE_ID and edited["mood"] == "puzzled"
     # A success timer must never dismiss a subsequent error, clear a draft
     # or hide an expanded reference while the user is copying it.
     page.clock.install()
@@ -618,14 +569,12 @@ def exercise(browser, base, folder):
 
 def narrate(browser, base, folder):
     """Tell a story with pictures and answer what a site asks for."""
-    from ufb.model import DESTINATION_SCHEMA
-
     page = browser.new_page()
     page.set_default_timeout(4000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     ui = page.locator
-    warning = page.get_by_role("dialog", name="Send checks")
+    warning = page.get_by_role("dialog", name="Check your draft")
     posts = []
     sites = {
         "list.test": {"name": "Little List", "audience": "public", "form": [
@@ -641,15 +590,12 @@ def narrate(browser, base, folder):
 
     def serve(request):
         host = request.request.url.split("/")[2]
-        headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key"}
         if request.request.method == "POST":
             posts.append(request.request.post_data_buffer)
         if request.request.method == "GET":
-            request.fulfill(headers=headers, json={"$schema": DESTINATION_SCHEMA, "delivery": [
-                {"method": "form", "accepts": ["text", "files"], "url": "/submit", "auth": "none"},
-            ], **sites[host]})
+            request.fulfill(headers=CORS, json={"send": {"url": "/submit"}, **sites[host]})
         else:
-            request.fulfill(status=204, headers=headers)
+            request.fulfill(status=204, headers=CORS)
 
     def send_to(domain):
         ui("#change").click()
@@ -661,6 +607,7 @@ def narrate(browser, base, folder):
         return ui("#story > *").evaluate_all(
             "els => els.map(el => el.matches('textarea') ? el.value : el.querySelector('img').alt)")
 
+    source(page, base)
     page.route("https://*.test/**", serve)
     page.goto(base + "/app/")
     png = bytes(page.evaluate("""async () => {
@@ -719,25 +666,22 @@ def narrate(browser, base, folder):
         warning.get_by_text("Save without it").click()
     path = folder / "story.ufb"
     download.value.save_as(path)
-    report, parts = unpack(path)
-    image, details = report.artifacts
-    assert report.message == f"Before\n\n![one.png](artifacts/{image.id})\n\nAfter"
-    answers = json.loads(parts[details.id])
-    assert answers.pop("browser").startswith("Chrom")
-    assert details.profile == "details" and answers == {"platform": "web", "steps": "Sorted by title"}
+    fields, text, files = unpack(path)
+    assert text == "Before\n\n![one.png](<attachments/one.png>)\n\nAfter" and list(files) == ["attachments/one.png"]
+    assert fields["browser"].startswith("Chrom") and fields["platform"] == "web"
+    assert fields["steps"] == "Sorted by title"
     ui("#send").click()
     warning.get_by_text("Send without it").click()
     expect(ui("#status")).to_contain_text("sent")
-    assert b"Before\n\none.png\n\nAfter" in posts[0].replace(b"\r\n", b"\n")
-    assert b'filename="details.json"' in posts[0] and b"artifacts/" not in posts[0]
+    assert posts == [path.read_bytes()]
     ui("#open").click()
     ui("#history button").click()
-    expect(ui("#content pre").first).to_have_text("Before\n\none.png\n\nAfter")
+    expect(ui("#content pre").first).to_have_text("Before\n\n[one.png]\n\nAfter")
     ui("#close").click()
 
     # An opened bundle shows the same story, read-only.
     ui("#bundle").set_input_files(path)
-    expect(ui("#title")).to_have_text("Imported bundle")
+    expect(ui("#title")).to_have_text("Saved report")
     assert story() == ["Before", "one.png", "After"]
     expect(ui("#message")).not_to_be_editable()
     expect(ui(".handle")).to_have_count(0)
@@ -753,43 +697,36 @@ def narrate(browser, base, folder):
 NOTE_ID = "94939d95-4cd7-4099-8ea0-6b7cfbf0483e"
 
 
-def note_archive(folder):
-    from ufb.model import Manifest, VERSION
-    from ufb.archive import pack
-
-    path = folder / "note.ufb"
-    pack(path, Manifest(
-        ufb=VERSION, id=NOTE_ID, message="Local note", subject="Local subject",
-        subjectSource="generated", reportingApp="Example reporter", reportingAppVersion="2.3.4",
-    ), {})
-    return path.read_bytes()
+NOTE = f"""---
+id: {NOTE_ID}
+subject: Local subject
+via: Example reporter 2.3.4
+mood: puzzled
+---
+Local note""".encode()
 
 
 def main():
-    with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
+    with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        app = create(SQLiteStore(str(folder / "synthetic.db")))
-        app.router.routes.pop()  # Replace the dist mount with the source assets.
-        app.mount("/app", StaticFiles(directory=ROOT / "apps/web", html=True))
-        app.mount("/web", StaticFiles(directory=ROOT / "web"))
-        sock.bind(("127.0.0.1", 0))
-        server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
-        thread.start()
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        ufb = str(folder / "ufb")
+        subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb"], cwd=ROOT, check=True)
+        base = f"http://127.0.0.1:{port}"
+        receiver = subprocess.Popen([ufb, "sink", "-tracker", "-port", str(port), "-dir", tmp + "/feedback"])
         try:
-            for _ in range(100):
-                if server.started:
-                    break
-                time.sleep(0.05)
-            assert server.started
+            with httpx.Client(trust_env=False, transport=httpx.HTTPTransport(retries=8)) as http:
+                http.get(base + "/.well-known/ufb.json").raise_for_status()
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"))
-                exercise(browser, f"http://127.0.0.1:{sock.getsockname()[1]}", folder)
-                narrate(browser, f"http://127.0.0.1:{sock.getsockname()[1]}", folder)
+                exercise(browser, base, folder)
+                narrate(browser, base, folder)
                 browser.close()
         finally:
-            server.should_exit = True
-            thread.join(5)
+            receiver.terminate()
+            receiver.wait(timeout=10)
 
 
 if __name__ == "__main__":

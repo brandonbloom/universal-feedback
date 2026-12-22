@@ -1,4 +1,4 @@
-import { isText } from "./client.js";
+import { isText } from "./draft.js";
 import { mountMessage } from "./message-editor.js";
 
 /** Whether an attachment shows as a picture or video instead of a file. */
@@ -62,8 +62,8 @@ export function adoptStyles(root, css) {
 
 /**
  * Show a draft's pictures, videos and files, in the message and below it.
- * An item is an object with a file and optional profile, source, field and
- * notes. To swap its file, set item.file, then call refresh(item).
+ * An item is an object with a file and optional notes, field and data. See
+ * prepareReport. To swap its file, set item.file, then call refresh(item).
  * @param {object} options
  * @param {HTMLElement} options.surface The draft. It gets the wide and moving classes.
  * @param {HTMLTextAreaElement} options.first The first message field.
@@ -317,10 +317,10 @@ export function mountMedia({
     return [handle, popup];
   }
 
-  function describe({ profile, source }, block) {
-    if (!profile && !source) return;
+  function describe({ field }, block) {
+    if (!field) return;
     const metadata = document.createElement("small");
-    metadata.textContent = [profile, source].filter(Boolean).join(" · ");
+    metadata.textContent = "For " + field;
     block.append(metadata);
   }
 

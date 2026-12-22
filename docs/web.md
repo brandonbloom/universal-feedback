@@ -6,9 +6,9 @@ The Web SDK supports both [embedded and standalone feedback](model.html#feedback
 
 <h2 id="embedding">Embedding</h2>
 
-Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Under **Suggested**, choose **+** beside **Activity log** to include the action without the task text. The hosted example saves bundles offline. Run the example locally to send a report and check **Sent**.
+Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Under **Suggested**, choose **+** beside **Activity log** to include the action without the task text. The hosted example saves a copy to your device. Run the example locally to send a report and check **Sent**.
 
-The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or use the [report builder](builder.html) for a custom UI. Preparing the report is local.
+The **Feedback** button on these docs opens the site’s embedded composer. Use `present` to add the same on-demand dialog to your site, or [build your own composer](#custom). Preparing the report is local.
 
 <img class="screen" src="screens/composer.png" alt="Web feedback draft with a subject field and a selected passage ready to include or exclude">
 
@@ -16,21 +16,39 @@ The **Feedback** button on these docs opens the site’s embedded composer. Use 
 import { present } from "./web/embed.js";
 
 feedbackButton.onclick = () => present({
-  app: "Reader",
-  component: "Player",
-  reportingApp: "Reader",
-  reportingAppVersion: "1.2.0",
+  fields: { app: "Reader", version: "1.2.0", component: "Player" },
   message: "Playback paused",
   subject: "Playback paused after enabling captions",
   subjectSource: "generated"
 });
 ```
 
-Set `app` and `component` to identify what the report concerns. Set `reportingApp` and `reportingAppVersion` together to identify the software preparing the report. **Include page details** shows these values together, such as “Reader 1.2.0 / Player”. The composer uses the values you supply and does not automatically add the page URL or title.
+Reports go to `/feedback` on your own site, in the format the [sink spec](sink.html) describes. A few lines of server code are enough to take them.
 
-A separate tool can use the same dialog as a **standalone composer**. For example, a browser extension reporting on Reader sets `app` to `"Reader"` and `reportingApp` to the extension’s name. Set `separateReportingApp: true` to let people choose **Include app details** and **Include reporting app** independently. This also shows a **To:** line with the destination. Use `standalone: true` to show that line independently of the page details controls.
+`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. The composer shows them on one line beside **Include app details**, such as “Reader 1.2.0 / Player”, and people can leave them out. It never adds the page's address or title by itself.
 
-The embedded composer shows the subject, note, context and attachments. Set `delivery.audience` to `"public"` or `"private"`. A public one shows a warning and asks for confirmation. Use `delivery.notice` to word the warning yourself, such as “This creates a public issue.” Send checks still flag potentially sensitive information for other origins. **Send** delivers that draft directly. Only set `subjectSource` to `"generated"` for an unedited machine suggestion. The composer clears the marker when the reporter changes the subject. **Subject** maps to the optional `subject` field, a single line of up to 120 Unicode scalar values. The SDK does not generate subjects. Include a note, attachment or annotation as well.
+Set `subjectSource` to `"generated"` if software suggested the subject. The composer marks it until the person edits it. The mark isn't sent.
+
+<h2 id="delivery">Choose where reports go</h2>
+
+```javascript
+present({ delivery: { url: "/support/feedback", audience: "private" } });
+present({ delivery: { email: "feedback@example.org" } });
+```
+
+| Option | Effect |
+| --- | --- |
+| `url` | Takes the report. The default is `/feedback`. |
+| `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
+| `audience` | `"public"` or `"private"`. A public one shows a warning and asks before sending. |
+| `notice` | Your own warning, such as “This creates a public issue.” |
+| `maxBytes`, `later` | The largest request you accept, and whether files can follow the message. |
+| `transport` | A function like `fetch`, to [use your site's session](#sender). |
+| `send` | Replaces sending altogether. It gets the report and returns a promise. |
+
+These match a [site description](sink.html), so you can pass what `findSite` found. A tool that isn't part of the app sets `standalone: true`, which adds a **To** line with the address and who can read reports. It can also set `fields.via` to its own name and version.
+
+Set `exportOnly: true` to offer **Save a copy** without sending.
 
 <h2 id="sizes">What loads when</h2>
 
@@ -41,7 +59,7 @@ To load **zero SDK bytes** before the first click, move the import into the hand
 ```javascript
 feedbackButton.onclick = async () => {
   const { present } = await import("./web/embed.js");
-  return present({ app: "Reader" });
+  return present({ fields: { app: "Reader" } });
 };
 ```
 
@@ -75,22 +93,19 @@ body {
 }
 ```
 
-## Email drafts
+<h2 id="email">Send by email</h2>
 
-When discovery returns an [email destination](discovery.html#email), show its address and offer **Save email draft**. After Send checks, pass the reviewed bundle and its matching fields to `emailDraft`. The helper returns a local `message/rfc822` Blob with a `feedback.ufb` attachment. The Web SDK accepts bundles up to 16 MiB before encoding. The mail provider may have a smaller limit.
+Anyone can get feedback by email, whether or not they know about UFB. The person's own mail app sends it.
 
 ```javascript
-import { emailDraft } from "./web/mail.js";
+import { openEmail } from "./web/mail.js";
 
-const file = await emailDraft({
-  email: destination.email,
-  subject: report.subject,
-  message: report.text,
-  bundle: await report.export()
-});
+status.textContent = await openEmail({ to: "sam@example.org", report, mention: true });
 ```
 
-Offer the file as a `feedback.eml` download. Keep the draft available. Only the reporter’s mail app can send the email.
+Call it from a click. A short message without files opens the mail app directly. Otherwise the browser downloads `feedback.eml`, a draft with the files attached under their own names. Some mail apps can't open one, so the returned text says which files to attach by hand.
+
+The email reads like one a person wrote. App details follow the message as plain lines, and comments on pictures become text. With `mention`, one last line says how it was made and links to UFB. People can turn that off.
 
 <h2 id="visual-feedback">Visual feedback</h2>
 
@@ -105,7 +120,7 @@ await present({
 
 The editor opens when the reporter chooses **Annotate page**. The design tools preview wording, color and spacing locally. Reporters can review the proposed values and remove a suggestion before sending. Opening the editor does not grant screen capture access.
 
-Comments travel in [annotations.json](annotations.html#page-annotations). Saving a bundle preserves the annotations profile. Simple HTTP forms carry the JSON as an ordinary file. Use a resumable destination to preserve the profile on upload.
+Comments travel in the report as [data/annotations.json](annotations.html).
 
 ## Suggest selected text
 
@@ -136,7 +151,7 @@ People can write before, between and after pictures. Pasting or attaching one pi
 await present({ message: ["", { file: screenshot }] });
 ```
 
-`ReportBuilder` accepts the same list. Attach the files too. The prepared `message` [refers to them by ID](bundle.html#placed-media), and `text` has filenames instead, for forms and email.
+`writeReport` accepts the same list. In the report, the message refers to each picture as an ordinary Markdown image. An email has the filename there instead.
 
 <h2 id="form">Ask for details</h2>
 
@@ -159,50 +174,36 @@ await present({
 - `value` supplies an answer you already know. The composer also fills in `platform` and `browser` if you ask for them. These known answers collapse into one line that people can open, change or leave out.
 - `multiline`, `options`, `why` and `important` work as their names suggest. `file` lists media types and asks for a file. Offer one by giving a suggestion the same `name`.
 
-Answers travel in a `details.json` attachment with the profile `details`. It holds one flat object of names and text.
+Answers travel as fields of the report, beside the ones you supply. A file is saved as `data/` with the field's name. A [site description](sink.html) can hold the same form, so tools that find your site can ask the same questions.
 
-## Add Send checks
+<h2 id="custom">Build your own composer</h2>
 
-Pass local [advisory rules](discovery.html#send-checks) to the composer. The dialog labels these warnings **App**. Checks run locally against the outgoing message and attachment types, without reading files or contacting a site.
+Keep the destination, message, files and warnings in one place. Send exactly what the person sees there, and only when they choose **Send**.
 
 ```javascript
-await present({
-  sendChecks: [{
-    id: "layout-image",
-    whenContains: "layout",
-    ifMissing: "image",
-    message: "Would a screenshot help explain the layout issue?"
-  }]
+import { findSite, sendReport } from "./web/sink.js";
+import { packReport, writeReport } from "./web/report.js";
+
+const report = await writeReport({
+  message: ["The board went blank.", { file: screenshot }, "Reloading helps."],
+  fields: { subject: "Blank board", app: "Corkboard", version: "2.4" },
+  files: [screenshot, log],
 });
+const site = await findSite(location.origin);
+// Show the message, the paths in report.files, site.name, site.send.url and site.audience first.
+const { ref, page } = await sendReport(site, report);
 ```
 
-For a custom UI, import `evaluateSendChecks` from `./web/discovery.js`. After an explicit destination lookup, call `evaluateSendChecks(message, types, localChecks, site.sendChecks)`. Display the findings as plain text with their source alongside built-in warnings. Discard the destination rules when the user changes sites.
+- `writeReport` keeps each file's own name and returns the path it got in `report.files`. `data` holds other information by name, such as `{"system.json": blob}`.
+- `packReport(report)` returns the file to save: Markdown alone, or a ZIP if there are other files. `readReport(blob)` opens either one and checks it. It loads a YAML parser only then.
+- **Keep the report for a retry.** Sending the same one again is safe and finishes an interrupted one. After an edit, write a new one.
+- `sendReport` sends no cookies. If the report is larger than the site accepts and the site takes files later, they follow the message.
+- A refusal throws `RefusedReport` with the `status` and the receiver's own `detail`. Show that as plain text.
+- For a [tracker](tracker.html), `readTracked`, `listTracked`, `replyTracked` and `removeTracked` follow up on a report.
 
-## Build a custom draft
+Give an optional suggestion three states: undecided, included and left out. Undecided ones stay out. Ask once at **Send** only for something that is important, missing from the draft or surprising about where it goes. Never block sending on a suggestion.
 
-Show a **To:** line in standalone tools. Keep public visibility and privacy warnings visible in either mode. Prepare the report when the user chooses Send. Retain that prepared report for retry. Disable editing while sending to keep the visible draft in sync.
-
-```javascript
-import { Client, ReportBuilder } from "./web/client.js";
-
-const client = new Client(location.origin);
-const draft = new ReportBuilder({ message: "Playback paused" });
-draft.attach(selectedVideo);
-let prepared;
-
-async function send() {
-  prepared ??= await draft.prepare();
-  await prepared.send(client, {
-    progress: ({ offset, eta }) => showProgress(offset, eta)
-  });
-}
-```
-
-Supply your own progress handler. Discard the prepared report after any edit or successful delivery. For local export, call `await prepared.export()` after preparing the draft. For lower-level access, `compose` returns the declaration and file map used by `client.submit` and `client.resume`.
-
-The web SDK needs a secure context such as HTTPS or localhost. Inject the optional collectors from web/collect.js only when needed. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
-
-Use [ReportBuilder.annotate](annotations.html) to attach comments to selected files or browser elements before preparing the report.
+The web SDK needs a secure context such as HTTPS or localhost. The event buffer can only describe actions recorded since initialization. Capture permission and support vary by browser. Attaching a file always provides a fallback.
 
 ## Browser extension
 
@@ -211,7 +212,8 @@ Starting a report in the extension popup is **standalone feedback**. Sharing a t
 The [extension](extension.html) popup imports the `@fulbloom/ufb/extension` module in every browser. See the [web contributor guide](contribute-web.html) for the source layout and build steps. The module reads no browser globals on import.
 
 ```javascript
-import { captureVisibleTab, maskScreenshot, tabBundle } from "@fulbloom/ufb/extension";
+import { captureVisibleTab, maskScreenshot } from "@fulbloom/ufb/extension";
+import { writeReport, packReport } from "@fulbloom/ufb/report";
 
 const tabs = (globalThis.browser ?? globalThis.chrome).tabs;
 const canvas = document.querySelector("canvas");
@@ -225,12 +227,13 @@ mask.onclick = () => {
 };
 
 save.onclick = async () => {
-  const blob = await tabBundle({ message: note.value, canvas });
-  download(blob, "feedback.ufb");
+  const png = await new Promise(resolve => canvas.toBlob(resolve));
+  const picture = new File([png], "screenshot.png", { type: "image/png" });
+  download(await packReport(await writeReport({ message: note.value, files: [picture] })), "feedback.ufb");
 };
 ```
 
-Supply your own controls and download handler. Request capture only on user action and use a dedicated canvas. The example masks the top tenth of the image. Mask coordinates range from zero to one and round outwards to bitmap pixels. The SDK exports only the reviewed pixels as a fresh PNG. If capture fails or the user removes the screenshot, omit `canvas` to save a note alone. Export adds no page address or history and sends no network requests.
+Supply your own controls and download handler. Request capture only on user action and use a dedicated canvas. The example masks the top tenth of the image. Mask coordinates range from zero to one and round outwards to bitmap pixels.
 
 ## Edit and save locally
 
@@ -238,24 +241,23 @@ Choose **Add → Attach** or drop one or more files onto the open draft. Check t
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **Include page details** to omit the app, component, reporting app and version. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
+Clear **Include app details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
 
-Open **More actions** beside **Send** and choose **Save bundle** to download a ZIP without contacting the receiver. In export-only mode, **Save bundle** is the primary button. Sending the unchanged draft reuses its ID. Editing the draft after export creates a separate submission.
+Open **More actions** beside **Send** and choose **Save a copy** to download the report without sending it. It is a Markdown file, or a `.ufb` ZIP if there are other files. Sending the unchanged draft keeps its ID. After an edit, it is a separate report.
 
 The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#1** to review your sent message and attachment names and copy the short or full reference. Choose **Done** to close it. When the destination supplies no reference, **Your copy** shows the report ID. The destination may not retain this ID.
 
 The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The composer stores only the counter in session storage. If storage is unavailable, reloading the page resets the count.
 
-Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a bundle. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
+Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
 
-After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details and file sources even with zero matches. Edited evidence becomes plain text because the original schema might no longer apply. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
+After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
-For a custom UI, scrub the editable input before hashing. Render previews as text and keep them local.
+For a custom UI, scrub the draft before writing the report. Render previews as text and keep them local.
 
 ```javascript
 import { scrub } from "./web/privacy.js";
-import { compose } from "./web/client.js";
-import { archive } from "./web/archive.js";
+import { packReport, writeReport } from "./web/report.js";
 
 const proposal = await scrub({
   message: "Pause failed for sam",
@@ -264,13 +266,13 @@ const proposal = await scrub({
 
 // Your UI can pair proposal.changes[i].excerpt with proposal.files[i].
 if (await applyChanges(proposal)) {
-  const reviewed = await compose(proposal);
-  const bundle = await archive(reviewed);
-  download(bundle, "feedback.ufb");
+  const { message, subject, files } = proposal;
+  const report = await writeReport({ message, fields: { subject }, files: files.map(({ file }) => file) });
+  download(await packReport(report), "feedback.ufb");
 }
 ```
 
-Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the subject, note, filenames and contents. Editing a generated subject through scrubbing clears its origin marker. A matching custom profile or media type also triggers conversion to plain text. The first excerpt can omit later matches.
+Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the subject, note, filenames and contents. Editing a generated subject through scrubbing clears its origin marker. The first excerpt can omit later matches.
 
 Scrubbing requires UTF-8 text or JSON with a recognized media type, no NUL characters and at most 4 MiB per file. One unsupported file stops the whole preview. Remove it or clear the identifier to keep the original. Check pixels, audio and embedded metadata separately. The SDK cannot retract disclosed copies.
 
@@ -295,7 +297,7 @@ feedbackButton.onclick = () => present({
 
 The snapshot freezes the last events when feedback opens. The reporter chooses each attachment separately. The viewport collector reads dimensions in CSS pixels and the capture time. Only mark safe leaf elements with `data-ufb-share`. Mark private containers with `data-ufb-private`. CSS visibility alone does not exclude text.
 
-Custom collectors return one file descriptor, synchronously or by promise. The composer accepts up to 4 MiB per collector and ignores results after five seconds, preview, export, send or dismissal. Providers must bound their own work because ignoring a result does not cancel it. Manual attachments still use the bundle limits of 16 files and 128 MiB total.
+Custom collectors return `{ file }`, directly or by promise. Add a `data` name, such as `log.json`, to put it in the report's `data` folder. The composer accepts up to 4 MiB per collector and ignores results after five seconds, preview, export, send or dismissal. Providers must bound their own work because ignoring a result does not cancel it. A draft holds up to 16 files and 128 MiB.
 
 ## React example
 
@@ -307,7 +309,7 @@ import { present } from "./web/embed.js";
 export function FeedbackButton({ component }) {
   return (
     <button type="button"
-      onClick={() => present({ app: "Reader", component })}>
+      onClick={() => present({ fields: { app: "Reader", component } })}>
       Send feedback
     </button>
   );
@@ -318,42 +320,23 @@ This is an integration sketch. There is no separate React dependency or publishe
 
 <h2 id="sender">Who sent the report?</h2>
 
-For a signed-in site, use your existing session. Serve the UFB routes under the same HTTPS origin as the page. The server must validate the session and CSRF token, check the user's access on each operation and associate the authenticated account with the receipt on first acceptance. Keep account IDs, cookies and tokens out of the exported bundle. Never accept a caller's claim to be verified.
+For a signed-in site, use your existing session. Take reports on the same origin as the page. Your server checks the session and the CSRF token, and stores the account beside the report. Nothing inside a report proves who sent it. Keep account IDs, cookies and tokens out of it.
 
 ```javascript
-import { Client } from "./web/client.js";
-import { present } from "./web/embed.js";
+const token = () => document.querySelector('meta[name="csrf-token"]').content;
 
-const client = Client.forPageSession(() =>
-  document.querySelector('meta[name="csrf-token"]')?.content
-);
-feedbackButton.onclick = () => present({ client, app: "Reader" });
+feedbackButton.onclick = () => present({
+  fields: { app: "Reader" },
+  delivery: {
+    url: "/feedback",
+    transport: (url, options) => fetch(url, {
+      ...options, credentials: "same-origin",
+      headers: { ...options.headers, "X-CSRF-Token": token() }
+    })
+  }
+});
 ```
 
-The host supplies the token. The SDK reads it on each write, sends it in `X-CSRF-Token` and refuses redirects and cross-origin requests. If the session expires, sign in again before retrying. Keep anonymous delivery separate. A discovered destination never inherits this session.
+If the session has expired, ask the person to sign in again and retry. Never pass this `transport` to a site you found with `findSite`.
 
 For a personal development machine, the [Go receiver](receiver.html) can assume a local browser belongs to the operator without requiring sign-in. This explicit development setting lets the agent process the screened message. It does not verify a real account. Leave it off for shared or public sites.
-
-<h2 id="new-format">The new report format</h2>
-
-Two modules write and send reports as the [sink spec](sink.html) describes. The composer, Studio and the extension still use the older bundle and `client.js`, and move over next. Use these modules for new code.
-
-```js
-import { findSite, sendReport } from "@fulbloom/ufb/sink";
-import { writeReport } from "@fulbloom/ufb/report";
-
-const report = await writeReport({
-  message: ["The board went blank.", { file: screenshot }, "Reloading helps."],
-  fields: { subject: "Blank board", app: "Corkboard", version: "2.4" },
-  files: [screenshot, log],
-});
-const site = await findSite(location.origin);
-// Show the message, the paths in report.files, site.name, site.send.url and site.audience first.
-const { ref, page } = await sendReport(site, report);
-```
-
-- `writeReport` keeps each file's own name and returns the path it got in `report.files`. `data` holds files that answer a named request, such as `{"system.json": blob}`.
-- `packReport(report)` returns the file to save: Markdown alone, or a ZIP if there are other files. `readReport(blob)` opens either one and checks it. It loads a YAML parser only then.
-- `sendReport` sends no cookies. Pass `transport`, a function like `fetch`, to use your own site's session. If the report is larger than the site accepts and the site takes files later, they follow the message. Sending the same report again finishes an interrupted one.
-- A refusal throws `RefusedReport` with the `status` and the receiver's own `detail`. Show that as plain text.
-- For a [tracker](tracker.html), `readTracked`, `listTracked`, `replyTracked` and `removeTracked` follow up on a report.

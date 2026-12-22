@@ -321,7 +321,7 @@ func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.R
 			Files    []attachment   `json:"files"`
 		}{trackerStatus: s.trackerStatus, Message: scrubEvidenceText([]byte(m.Message)), Files: []attachment{}}
 		for _, a := range m.Artifacts {
-			result.Files = append(result.Files, attachment{ID: a.ID, Kind: evidenceKind(a), Size: a.Size})
+			result.Files = append(result.Files, attachment{ID: a.ID, Kind: evidenceKind(olderFile(a)), Size: a.Size})
 		}
 		for _, r := range s.Requests {
 			v := request{ID: r.ID, Question: scrubEvidenceText([]byte(r.Question))}
@@ -338,7 +338,7 @@ func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.R
 			continue
 		}
 		if args[0] == "preview" {
-			switch evidenceKind(a) {
+			switch evidenceKind(olderFile(a)) {
 			case "image":
 				if len(args) != 5 {
 					return errors.New("expected private PNG output path")
@@ -348,7 +348,7 @@ func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.R
 					return errors.New("text previews use stdout")
 				}
 			default:
-				return enc.Encode(withheld(previewReason(a)))
+				return enc.Encode(withheld(previewReason(olderFile(a))))
 			}
 		}
 		if a.Size < 0 || a.Size > 32<<20 {
@@ -362,7 +362,7 @@ func trackerCommand(ctx context.Context, c legacy.Client, args []string, in io.R
 			return errors.New("attachment mismatch")
 		}
 		if args[0] == "preview" {
-			if evidenceKind(a) == "text" {
+			if evidenceKind(olderFile(a)) == "text" {
 				return enc.Encode(scrubEvidenceText(data))
 			}
 			preview := scrubEvidenceImage(ctx, a.MediaType, data)

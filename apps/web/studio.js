@@ -1,18 +1,17 @@
-import { emailDraft } from "../web/mail.js";
+import { openEmail, validateMailbox } from "../web/mail.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
 import { bindMenu, bindPopover, isMedia, mountMedia } from "../web/draft-media.js";
 import { mountSuggestions } from "../web/suggestions.js";
-import { joinMessage, splitMessage } from "../web/message.js";
-import { recipientNotices } from "../web/send-checks.js";
-import { discover } from "../web/discovery.js";
-import { version } from "../web/routes.js";
-import { Client, compose, confirmEvidence, feedbackReference } from "../web/client.js";
-import { archive, bundleFilename } from "../web/archive.js";
+import { plainText, splitMessage } from "../web/message.js";
+import { findSite, readTracked, replyTracked, sendReport } from "../web/sink.js";
+import {
+  confirmDraft, feedbackReference, prepareReport, recipientNotices, reportFilename, sendProblem,
+} from "../web/draft.js";
+import { packReport, writeReport } from "../web/report.js";
 import { screenshot, screenRecording } from "../web/collect.js";
-import { inspect, validate, verifiedFile } from "./bundle.js";
+import { openReport, reportItems } from "./bundle.js";
 
 const $ = (id) => document.getElementById(id);
-const client = new Client();
 const hosted = document.body.hasAttribute("data-static");
 let receipts = [],
   draft,
@@ -22,7 +21,7 @@ let database,
   saved,
   revealed = false,
   revision = 0,
-  activeId,
+  activeReport,
   pendingNote;
 
 async function attach(chosen) {
@@ -62,18 +61,22 @@ bindMenu($("more"), $("actions"), () => busy, true);
 bindPopover($("change"), $("route"), () => busy, true);
 
 // App details arrive with a report. Nobody is asked to type them.
-let context = {}, includeContext = true;
+let context = {}, includeContext = true, mention = true;
+/** A report's details for display. These come from other software, so show them as text. */
+function details({ ufb, id, files, subject, ...rest }) {
+  return Object.entries(rest).map(([name, value]) => [name, typeof value === "string" ? value : JSON.stringify(value)]);
+}
 function renderContext() {
   const section = $("context");
   section.replaceChildren();
-  const target = [context.app, context.component, context.traceId].filter(Boolean).join(" / ");
+  const target = details(context).map(([, value]) => value).join(" / ");
   function line(caption, value, input) {
     const label = element(input ? "label" : "div", "");
     if (input) label.append(input);
     label.append(caption, element("small", value));
     section.append(label);
   }
-  if (target && imported) line("App details", target);
+  if (imported) for (const [name, value] of details(draft?.fields ?? {})) line(name, value);
   else if (target) {
     const check = document.createElement("input");
     check.type = "checkbox";
@@ -84,16 +87,20 @@ function renderContext() {
     };
     line("Include app details", target, check);
   }
-  const source = reporter(draft?.manifest);
-  if (source) line("Reporting app", source);
+  if (selected?.email) {
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = mention;
+    check.onchange = () => { mention = check.checked; };
+    line("Mention UFB", "One last line with a link", check);
+  }
   section.hidden = !section.childElementCount;
 }
 
 const local = {
-  url: location.origin + "/ufb",
+  url: location.origin + "/feedback",
   name: "Local demo",
-  method: "resumable",
-  accepts: ["text", "files"],
+  later: true,
 };
 let selected, draftRecipient, formReady;
 // Only a built-in demo can be restored without a fresh discovery.
@@ -106,18 +113,15 @@ function showDestination() {
   target.replaceChildren(element("span", "To "));
   const address = element("bdi", selected ? selected.email ?? selected.url : $("domain").value.trim());
   address.dir = "ltr";
-  const names = [selected?.organization, selected?.name].filter(Boolean);
-  if (names.length) {
+  const named = Boolean(selected?.name);
+  if (named) {
     const strong = element("strong", "");
-    for (const label of names) {
-      if (strong.childNodes.length) strong.append(" · ");
-      strong.append(element("bdi", label));
-    }
+    strong.append(element("bdi", selected.name));
     target.append(strong, " ");
     address.className = "address";
   }
   const audience = { public: "Public", private: "Private" }[selected?.audience];
-  if (audience) target.append(names.length ? "· " : "", audience, " · ");
+  if (audience) target.append(named ? "· " : "", audience, " · ");
   if (selected) target.append(address);
   else if (address.textContent) target.append(address, " · Not checked yet");
   else target.append(element("strong", "Nobody yet"));
@@ -131,13 +135,13 @@ function showDestination() {
   $("change").textContent = selected ? "Change" : "Choose…";
 
   let notice = "";
-  if (!selected) notice = "Choose a destination to send this, or save a bundle.";
+  if (!selected) notice = "Choose a destination to send this, or save a copy.";
   else if (selected === local) notice = "Anyone with access to this demo receiver can read or delete your feedback.";
+  else if (selected.email) notice = "They’ll see your email address, like any email. You send it from your mail app.";
   else {
     if (selected.audience === "public") notice = "Anyone can read this report.";
     else if (!audience) notice = "This site hasn’t said who can read reports.";
-    if (!selected.accepts.includes("files")) notice += " It takes text only, without files.";
-    if (selected.email) notice += " You’ll get an email draft to send from your mail app.";
+    if (selected.accepts && !selected.accepts.includes("application/zip")) notice += " It takes text only, without files.";
   }
   $("notice").textContent = notice;
   $("notice").hidden = !notice;
@@ -146,16 +150,16 @@ function showDestination() {
 
 function selectDestination(destination) {
   selected = destination;
-  if (!destination || destination === local) $("methods").hidden = true;
   showDestination();
-  $("send").textContent = destination?.email ? "Save email draft" : "Send";
+  renderContext();
+  $("send").textContent = destination?.email ? "Write email" : "Send";
   $("send").disabled = !destination;
 }
 
 // Ask what the new destination wants. Keep the answers so far, even any that it
 // didn't ask for, so changing the destination never loses someone's words.
 function askDetails(given) {
-  formReady = suggested.ask(selected?.form, context.app ? { app: context.app } : {}, given)
+  formReady = suggested.ask(selected?.form, context, given)
     .catch(() => {
       $("status").textContent = "Couldn’t load the extra questions. You can still send feedback.";
     });
@@ -185,105 +189,26 @@ $("route").onsubmit = event => {
   event.preventDefault();
   run(async () => {
     selectDestination(null);
-    $("lookup").textContent = "Checking site…";
-    let site;
+    const address = $("domain").value.trim();
+    $("lookup").textContent = "Checking…";
+    let destination;
     try {
-      site = await discover($("domain").value);
+      // Anyone can get an email, whether or not they know about UFB.
+      if (/^[^/\s]+@/.test(address)) destination = { email: validateMailbox(address) };
+      else {
+        const { send, ...site } = await findSite(address);
+        destination = { ...send, ...site };
+      }
     } catch {
-      $("lookup").textContent = "No feedback destination found. Check the domain, or save a bundle.";
-      return;
-    }
-    const options = site.delivery.filter((d) => d.auth === "none");
-    if (!options.length) {
-      $("lookup").textContent = "This site needs sign-in, which Studio doesn’t support yet. Save a bundle instead.";
+      $("lookup").textContent = address.includes("@") ? "Check the email address."
+        : "This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.";
       return;
     }
     $("lookup").textContent = "";
-    $("method").replaceChildren(
-      ...options.map((d) => new Option(d.method + " · " + d.url)),
-    );
-    const { sendChecks, name, organization, audience, privacy, form } = site;
-    const choose = () => routeDraft({
-      ...options[$("method").selectedIndex], sendChecks, name, organization, audience, privacy, form,
-    });
-    $("method").onchange = choose;
-    await choose();
-    $("methods").hidden = options.length < 2;
-    if (options.length < 2) $("route").hidePopover();
+    await routeDraft(destination);
+    $("route").hidePopover();
   });
 };
-
-function checkSelection() {
-  if (!selected) throw Error("Choose a destination.");
-  const { accepts, method } = selected;
-  if (
-    ((draft.manifest.message || draft.manifest.subject) && !accepts.includes("text")) ||
-    (files.length && !accepts.includes("files"))
-  )
-    throw Error("This destination does not accept the full selection.");
-  if (method !== "form") return;
-  if (mediaNotes().length)
-    throw Error("This destination can’t keep comments on pictures and videos. Save a bundle to share them.");
-  if (imported && draft.manifest.artifacts.some(
-    (a) => a.source || (a.profile && !["file", "details"].includes(a.profile)),
-  ))
-    throw Error("This destination can’t keep the report’s details about its files. Save a bundle to share them.");
-}
-
-// Outside a bundle, a picture's place in the message is marked by its name.
-function plainMessage() {
-  return joinMessage(editor.blocks(), file => file.name) || draft.manifest.message;
-}
-
-async function sendForm() {
-  const body = new FormData();
-  for (const key of ["message", "subject", "subjectSource", "app", "component", "traceId",
-    "reportingApp", "reportingAppVersion"]) {
-    const value = key === "message" ? plainMessage() : draft.manifest[key];
-    if (value) body.append(key, value);
-  }
-  for (const { id } of draft.manifest.artifacts) body.append("file", draft.parts.get(id));
-  const request = new Request(selected.url, {
-    method: "POST",
-    body,
-    credentials: "omit",
-    redirect: "error",
-    referrerPolicy: "no-referrer",
-    headers: { "Idempotency-Key": draft.manifest.id },
-  });
-  if (
-    selected.maxBodyBytes &&
-    (await request.clone().blob()).size > selected.maxBodyBytes
-  )
-    throw Error("The complete form exceeds this destination’s size limit.");
-  const controller = new AbortController();
-  const response = await fetch(request, { signal: controller.signal });
-  if (!response.ok)
-    throw Error("Form delivery returned " + response.status + ".");
-  // A receipt is optional. Never turn an accepted write into a retry if the
-  // destination sends an empty, slow, oversized or malformed response.
-  if (!response.headers.get("content-type")?.startsWith("application/json")) return;
-  const timeout = setTimeout(() => controller.abort(), 3000);
-  try {
-    const reader = response.body.getReader();
-    const bytes = new Uint8Array(8192);
-    let size = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (size + value.length > bytes.length) return;
-      bytes.set(value, size);
-      size += value.length;
-    }
-    const id = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)))?.id;
-    if (typeof id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(id)) return id;
-  } catch {
-    return;
-  } finally {
-    clearTimeout(timeout);
-    controller.abort();
-  }
-}
 
 function values() {
   return { message: editor.text, subject: subject.value, subjectSource: title.source, ...context };
@@ -336,11 +261,11 @@ function snapshot(manual) {
     includeContext,
     recipient: recipient(),
     originalRecipient: draftRecipient,
-    files: files.map(({ file, profile, source, field, notes }) => ({ file, profile, source, field, notes })),
+    files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
     draft,
     imported,
     manual,
-    receipts: manual ? [] : receipts.filter((r) => !r.manifest),
+    receipts: manual ? [] : receipts,
   };
 }
 
@@ -366,16 +291,8 @@ try {
     read.onerror = unavailable;
     read.onsuccess = () => {
       saved = read.result;
-      // Upgrade only the local copy, without rewriting storage until the user saves.
-      if (saved) {
-        for (const item of [saved.values, saved.draft?.manifest, ...saved.receipts]) {
-          if (!item) continue;
-          if (item.title != null) item.subject ??= item.title;
-          if (item.titleSource != null) item.subjectSource ??= item.titleSource;
-          delete item.title;
-          delete item.titleSource;
-        }
-      }
+      // A finished report in the older format can't be sent any more. Its text and files stay.
+      if (saved?.draft?.manifest) Object.assign(saved, { draft: undefined, imported: false });
       $("restore").textContent = saved && !saved.manual ? "Restore with autosave" : "Restore";
       $("recover").hidden = !saved;
       $("remember").disabled = !!saved;
@@ -417,7 +334,7 @@ function restore() {
     revealed = true;
     $("storage").textContent = "Draft restored · further edits are temporary";
   } else {
-    const known = new Set(receipts.filter((r) => !r.manifest).map((r) => r.id));
+    const known = new Set(receipts.map((r) => r.id));
     receipts.push(...saved.receipts.filter((r) => !known.has(r.id)));
     saved = undefined;
     $("remember").checked = true;
@@ -459,28 +376,22 @@ function mediaPreview(file) {
 }
 
 function fill(data, blocks, items) {
-  context = {};
-  for (const key of ["app", "component", "traceId"])
-    if (data[key] && (key !== "traceId" || /^[a-f0-9]{32}$/.test(data[key]))) context[key] = data[key];
+  const { ufb, id, time, files: listed, subject: heading, subjectSource, message, ...others } = data;
+  context = others;
   includeContext = true;
   subject.readOnly = imported;
-  title.fill(data.subject, data.subjectSource);
+  title.fill(typeof heading === "string" ? heading : undefined, subjectSource);
   media.set(blocks, items);
 }
 
-function reporter(manifest) {
-  if (!manifest?.reportingApp) return "";
-  return manifest.reportingApp + " " + manifest.reportingAppVersion;
-}
-
 function render() {
-  $("title").textContent = imported ? "Imported bundle" : "New feedback";
+  $("title").textContent = imported ? "Saved report" : "New feedback";
   $("composer").classList.toggle("imported", imported);
   title.readOnly = imported;
   $("add-tool").hidden = imported;
   $("edit").hidden = !imported;
   $("metadata").hidden = !draft;
-  $("json").textContent = draft ? JSON.stringify(draft.manifest, null, 2) : "";
+  $("json").textContent = draft?.markdown ?? "";
   renderContext();
   media.render();
 }
@@ -515,8 +426,8 @@ $("clear").onclick = () => {
   if (replaceable()) reset();
 };
 $("edit").onclick = () => {
-  if (files.some(item => item.profile === "annotations")) {
-    $("status").textContent = "This report has anchored comments. Keep the original file IDs by sending or saving it unchanged.";
+  if (files.some(item => item.data === "annotations.json")) {
+    $("status").textContent = "This report has comments on its files. Send or save it unchanged to keep them.";
     return;
   }
   imported = false;
@@ -544,24 +455,17 @@ async function run(action) {
 }
 
 async function load(file) {
-  const result = await inspect(file);
+  const result = await openReport(file);
   if (!replaceable()) return;
   draft = result;
   draftRecipient = recipient();
   imported = true;
-  const { artifacts, message = "" } = draft.manifest;
-  const placed = new Map();
-  const items = artifacts.map(({ id, source, profile }) => {
-    const item = { file: draft.parts.get(id), source, profile: profile === "file" ? undefined : profile };
-    if (isMedia(item)) placed.set("artifacts/" + id, item);
-    return item;
-  });
-  fill(draft.manifest, splitMessage(message, [...placed.keys()])
-    .map(block => block.file ? placed.get(block.file) : block.text), items);
+  const { blocks, items } = reportItems(draft, splitMessage);
+  fill(draft.fields, blocks, items);
   await askDetails([]);
   render();
   persist();
-  $("status").textContent = "Bundle checked locally. Nothing sent.";
+  $("status").textContent = "Report checked on this device. Nothing sent.";
 }
 
 async function add(items) {
@@ -610,26 +514,23 @@ bindFileDrop(document, {
   onError: error => { $("status").textContent = error; },
 });
 
-// The SDK resolves each exact File to its artifact ID when preparing the draft.
-// Retrying an unchanged draft reuses both the IDs and the generated sidecar.
 function mediaNotes() {
-  return files.flatMap(({ file, notes = [] }) => notes.map(note => ({ ...note, file })));
+  return files.flatMap(({ notes = [] }) => notes);
 }
 
+// Sending an unchanged draft again sends the same report.
 async function prepare() {
   if (draft) return;
   await formReady;
-  const result = await compose({
-    ...(includeContext && context),
+  draft = await prepareReport({
     message: editor.blocks(),
-    subject: title.source ? subject.value : subject.value.trim() || undefined,
-    subjectSource: title.source,
-    files: media.items,
-    annotations: mediaNotes(),
-    details: suggested.details?.values(),
+    fields: {
+      ...(includeContext && context),
+      subject: subject.value.trim() ? subject.value : undefined,
+      ...suggested.details?.values(),
+    },
+    items: media.items,
   });
-  validate(result.manifest);
-  draft = result;
   persist();
   render();
 }
@@ -652,10 +553,11 @@ async function checkEvidence(sending = false) {
       notices.push(...recipientNotices({
         recipient: origin, message, subject: subject.value,
         files: types.length,
-        metadata: Boolean((includeContext && Object.keys(context).length) || answers.length ||
-          draft?.manifest.reportingApp),
+        metadata: Boolean((includeContext && Object.keys(context).length) || answers.length),
       }));
     }
+    if (selected.email && files.reduce((sum, { file }) => sum + file.size, 0) > 14e6)
+      notices.push("These files may be too large to email. Many mail services stop at about 20 MB.");
     if (selected.audience === "public") notices.push("Anyone will be able to read this report.");
   }
   const open = imported ? [] : suggested.choices();
@@ -663,12 +565,13 @@ async function checkEvidence(sending = false) {
     ? "Your call: this could help, but it won’t be included unless you say so."
     : "Your call: these could help, but they won’t be included unless you say so.");
   const email = sending && selected?.email;
-  return confirmEvidence(
-    message, types, document.body, [], [], selected?.sendChecks, notices,
-    email ? "Save email draft" : sending ? "Send anyway" : "Save anyway", panel => {
-      if (open.length) suggested.showChoices(panel, open, email ? "Save email draft" : sending ? "Send" : "Save");
+  const verb = email ? "Write email" : sending ? "Send" : "Save";
+  return confirmDraft({
+    message, types, notices, proceed: verb + " anyway",
+    customize(panel) {
+      if (open.length) suggested.showChoices(panel, open, verb);
     },
-  );
+  });
 }
 
 $("save-draft").onclick = () => {
@@ -685,20 +588,21 @@ $("save").onclick = () =>
     if (!(await checkEvidence())) return;
     await prepare();
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(await archive(draft));
-    link.download = bundleFilename(draft.manifest.subject, draft.manifest.id);
+    link.href = URL.createObjectURL(await packReport(draft));
+    link.download = reportFilename(draft);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   });
 
-// Remote destinations need not offer a tracker. Retain only a session copy
-// of the sent declaration, without file bytes or a background lookup.
-function rememberRemote(id, localReference = false) {
-  const { manifest } = draft;
+// Keep what was sent for this visit, without file bytes. A tracker can say more.
+function rememberSent(answer) {
+  const { fields, message, files } = draft;
   receipts.unshift({
-    id, subject: manifest.subject, received: new Date().toISOString(),
-    url: selected.url, manifest, localReference,
+    id: answer.ref ?? fields.id, own: !answer.ref, subject: fields.subject, received: new Date().toISOString(),
+    to: selected.url, page: answer.page, report: answer.report,
+    sent: { fields, message, files: [...files].map(([path, { size }]) => ({ path, size })) },
   });
+  persist();
 }
 
 function showDraftEntry() {
@@ -724,7 +628,7 @@ function recent() {
     const reference = feedbackReference(receipt.id);
     const button = element("button", (receipt.subject || "Feedback") + " · " + reference);
     button.append(element("small", new Date(receipt.received).toLocaleString() +
-      " · " + (receipt.url || local.url)));
+      " · " + (receipt.to ?? "")));
     button.onclick = () => receiptView(receipt);
     $("history").append(button);
   }
@@ -757,64 +661,26 @@ $("send").onclick = () =>
   run(async () => {
     if (!(await checkEvidence(true))) return;
     await prepare();
-    checkSelection();
-    if (selected.method === "email") {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await emailDraft({
-        email: selected.email, subject: draft.manifest.subject, message: plainMessage(),
-        bundle: await archive(draft),
-      }));
-      link.download = "feedback.eml";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-      $("status").textContent = "Email draft requested. Nothing sent.";
+    if (!selected) throw Error("Choose a destination.");
+    if (selected.email) {
+      $("status").textContent = await openEmail({ to: selected.email, report: draft, mention });
       return;
     }
-    if (selected.method === "form") {
-      $("status").textContent = "Sending form…";
-      const receiptId = await sendForm();
-      const reference = receiptId || draft.manifest.id;
-      rememberRemote(reference, !receiptId);
-      reset();
-      showSuccessfulSend($("status"), reference, !receiptId);
-      return;
-    }
-    const sender =
-      selected === local ? client : Client.forDestination(selected);
-    if (selected !== local) {
-      const limits = await sender.capabilities();
-      if (
-        limits.ufb !== version ||
-        (files.length &&
-          (!limits.features?.includes("offset-upload") ||
-            draft.manifest.artifacts.reduce((bytes, artifact) => bytes + artifact.size, 0) >
-              limits.maxBytes))
-      )
-        throw Error("This destination cannot accept the complete report.");
-    }
-    $("status").textContent = "Sending declaration…";
+    $("status").textContent = "Sending feedback…";
+    let answer;
     try {
-      const receipt = await sender.submit(draft.manifest);
-      if (selected === local && !receipts.some((r) => !r.manifest && r.id === receipt.id)) {
-        receipts.unshift({ id: receipt.id, received: receipt.received, subject: draft.manifest.subject });
-        persist();
-      }
-      await sender.resume(draft, ({ artifact, offset }) => {
-        $("status").textContent =
-          artifact.name +
-          " · " +
-          Math.floor((offset * 100) / artifact.size) +
-          "%";
+      answer = await sendReport({ send: selected }, draft, {
+        stored({ missing }) {
+          if (missing.length) $("status").textContent = "Message sent. Sending files…";
+        },
       });
-      if (selected !== local) rememberRemote(receipt.id);
-      reset();
-      showSuccessfulSend($("status"), receipt.id);
     } catch (error) {
-      throw Error(
-        error.message +
-          " Delivery may be partial. Send again without edits to retry.",
-      );
+      throw Error(sendProblem(error) + " Your draft is unchanged. Send again to retry.");
     }
+    rememberSent(answer);
+    const { id, own } = receipts[0];
+    reset();
+    showSuccessfulSend($("status"), id, own);
   });
 
 // Receipt media is loaded on demand and never included in draft persistence.
@@ -826,15 +692,25 @@ function clearReceipt() {
   $("content").replaceChildren();
 }
 
-function previewControl(id, artifact) {
-  const kind = previewKind(artifact.mediaType);
+/** Show a report's text and files. Pictures and videos open on request. */
+function showReport({ fields, message, files }) {
+  const content = $("content");
+  const paths = files.map(({ path }) => path);
+  content.append(element("pre", plainText(message, paths).trim() || "Files only"));
+  for (const [name, value] of details(fields)) content.append(element("p", name + " · " + value));
+  for (const { path, size, file } of files) {
+    content.append(element("p", path.split("/").at(-1) + " · " + size.toLocaleString() + " bytes"));
+    if (file && previewKind(file.type)) content.append(previewControl(file));
+  }
+}
+
+function previewControl(file) {
+  const kind = previewKind(file.type);
   const container = element("div", "");
   const button = element("button", "View " + kind);
   const body = element("div", "");
-  let request, url;
+  let url;
   function clear() {
-    request?.abort();
-    request = undefined;
     if (url) URL.revokeObjectURL(url);
     url = undefined;
     body.replaceChildren();
@@ -843,126 +719,104 @@ function previewControl(id, artifact) {
   }
   clear();
   receiptPreviews.add(clear);
-  button.onclick = async () => {
-    if (request) return clear();
-    request = new AbortController();
-    const { signal } = request;
+  button.onclick = () => {
+    if (url) return clear();
+    const media = mediaPreview(file);
+    url = media.src;
+    body.replaceChildren(media);
     button.textContent = "Hide " + kind;
     button.setAttribute("aria-expanded", "true");
-    body.textContent = "Loading…";
-    try {
-      const response = await fetch(client.url("download", id, artifact.id), {
-        signal, cache: "no-store", redirect: "error", mode: "same-origin",
-      });
-      if (!response.ok) throw Error();
-      const file = await verifiedFile(artifact, await response.arrayBuffer());
-      if (signal.aborted) return;
-      const media = mediaPreview(file);
-      url = media.src;
-      body.replaceChildren(media);
-    } catch {
-      if (signal.aborted) return;
-      clear();
-      body.textContent = "Could not load or verify this attachment. Try again.";
-    }
   };
   container.append(button, body);
   return container;
 }
 
 async function receiptView(receipt) {
-  const { id, url, received } = receipt;
+  const { id, to, received, page, report: address } = receipt;
   clearReceipt();
-  activeId = undefined;
+  activeReport = undefined;
   $("history").hidden = $("restore-recent").hidden = $("resume").hidden = true;
   $("back").hidden = false;
   $("follow").hidden = true;
   $("heading").textContent = receipt.subject || "Feedback details";
-  $("destination").textContent = url || local.url;
+  $("destination").textContent = to ?? "";
   const short = feedbackReference(id);
   const reference = element("div", "Reference ");
   reference.append(element("code", short));
-  if (receipt.localReference) reference.append(" (from your draft)");
+  if (receipt.own) reference.append(" (from your draft)");
   if (id !== short) {
-    const details = document.createElement("details");
-    details.append(element("summary", "Full reference"), element("code", id));
-    reference.append(details);
+    const full = document.createElement("details");
+    full.append(element("summary", "Full reference"), element("code", id));
+    reference.append(full);
+  }
+  if (page) {
+    const link = element("a", "Track this");
+    link.href = page;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    reference.append(" · ", link);
   }
   $("content").replaceChildren(reference, element("p", new Date(received).toLocaleString()));
   $("heading").focus();
   $("modal").scrollTop = 0;
-  let result = receipt;
-  if (!receipt.manifest) {
-    // Leaving the detail view cancels the read, even if the same receipt
-    // is immediately opened again.
-    const controller = new AbortController();
-    const cancel = () => controller.abort();
-    receiptPreviews.add(cancel);
-    $("progress").textContent = "Loading feedback…";
-    try {
-      const reader = new Client(location.origin, (path, options) =>
-        fetch(path, { ...options, signal: controller.signal, cache: "no-store" }));
-      result = await reader.read(id);
-      if (controller.signal.aborted) return;
-      if (result.id !== id || result.manifest.id !== id ||
-          !Array.isArray(result.notes) || !Array.isArray(result.transfers) ||
-          result.notes.some(note => typeof note?.message !== "string") ||
-          result.transfers.some(item => typeof item?.id !== "string"))
-        throw Error();
-      // The local prototype serializes absent subject fields as null.
-      for (const key of ["subject", "subjectSource"])
-        if (result.manifest[key] === null) delete result.manifest[key];
-      validate(result.manifest);
-    } catch {
-      if (controller.signal.aborted) return;
-      $("progress").textContent = "Could not load or verify this report. Showing the saved receipt.";
-      const retry = element("button", "Retry");
-      retry.onclick = () => receiptView(receipt);
-      $("content").append(retry);
-      return;
-    } finally {
-      receiptPreviews.delete(cancel);
-    }
-    $("progress").textContent = "";
-    activeId = id;
-    $("follow").hidden = false;
-  }
-  const { manifest } = result;
-  $("heading").textContent = manifest.subject || "Feedback details";
-  const names = new Map((manifest.artifacts ?? []).map(({ id, name }) => ["artifacts/" + id, name]));
-  $("content").append(element("pre", splitMessage(manifest.message ?? "", [...names.keys()])
-    .map(block => block.text ?? names.get(block.file)).join("\n\n") || "Files only"));
-  if (manifest.subjectSource) $("content").prepend(element("small", "Generated subject"));
-  for (const [label, value] of [
-    ["App", manifest.app], ["Reporting app", reporter(manifest)],
-    ["Component", manifest.component], ["Trace ID", manifest.traceId],
-  ]) {
-    if (value) $("content").append(element("p", label + " · " + value));
-  }
-  for (const file of manifest.artifacts ?? []) {
-    const transfer = result.transfers?.find((t) => t.id === file.id);
-    const state = transfer ? (transfer.complete ? "complete" : "incomplete") : "";
-    $("content").append(element("p",
-      [file.name, file.size.toLocaleString() + " bytes", file.profile, file.source, state]
-        .filter(Boolean).join(" · ")));
-    if (!receipt.manifest && transfer?.complete && previewKind(file.mediaType))
-      $("content").append(previewControl(id, file));
-  }
-  for (const note of result.notes ?? [])
-    $("content").append(element("pre", note.message));
-  if (receipt.manifest)
+  if (!address) {
+    if (receipt.sent) showReport(receipt.sent);
     $("content").append(element("p", "Saved for this session only. Follow-up is unavailable."));
+    return;
+  }
+  // Leaving the detail view cancels the read, even if the same receipt is
+  // immediately opened again.
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  receiptPreviews.add(cancel);
+  const transport = (url, options) =>
+    fetch(url, { ...options, signal: controller.signal, cache: "no-store" });
+  $("progress").textContent = "Loading feedback…";
+  let tracked, copy;
+  try {
+    tracked = await readTracked(address, transport);
+    if (tracked.bundle) copy = await openReport(await (await transport(
+      new URL(tracked.bundle, address).href, { credentials: "omit", redirect: "error" })).blob());
+    if (controller.signal.aborted) return;
+  } catch {
+    if (controller.signal.aborted) return;
+    $("progress").textContent = "Couldn’t load this report. Showing what you sent.";
+    if (receipt.sent) showReport(receipt.sent);
+    const retry = element("button", "Retry");
+    retry.onclick = () => receiptView(receipt);
+    $("content").append(retry);
+    return;
+  } finally {
+    receiptPreviews.delete(cancel);
+  }
+  $("progress").textContent = "";
+  activeReport = address;
+  $("follow").hidden = false;
+  if (typeof tracked.status === "string") $("content").append(element("p", tracked.status));
+  if (copy) showReport({ ...copy, files: [...copy.files].map(([path, file]) => ({ path, size: file.size, file })) });
+  else if (receipt.sent) showReport(receipt.sent);
+  for (const path of tracked.missing ?? [])
+    $("content").append(element("p", String(path).split("/").at(-1) + " · still to come"));
+  for (const { from, text } of tracked.messages ?? []) {
+    if (typeof text !== "string") continue;
+    $("content").append(element("small", from === "team" ? "They wrote" : "You wrote"), element("pre", text));
+  }
   $("modal").scrollTop = 0;
 }
 $("post").onclick = () =>
   run(async () => {
     const message = $("note").value.trim();
     if (!message) throw Error("Write a note first.");
-    if (pendingNote?.message !== message || pendingNote.receiver !== activeId)
-      pendingNote = { message, receiver: activeId, id: crypto.randomUUID() };
-    await client.note(activeId, message, pendingNote.id);
+    // Sending the same note again after a failure adds it only once.
+    if (pendingNote?.message !== message || pendingNote.address !== activeReport)
+      pendingNote = { message, address: activeReport, report: await writeReport({ message }) };
+    try {
+      await replyTracked(activeReport, pendingNote.report);
+    } catch (error) {
+      throw Error(sendProblem(error));
+    }
     pendingNote = undefined;
-    $("content").append(element("pre", message));
+    $("content").append(element("small", "You wrote"), element("pre", message));
     $("note").value = "";
     $("progress").textContent = "Note sent.";
   });

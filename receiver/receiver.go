@@ -17,12 +17,15 @@ import (
 	"time"
 
 	"github.com/brandonbloom/universal-feedback/legacy"
+	"github.com/brandonbloom/universal-feedback/sink"
 	"github.com/google/uuid"
 	bolt "go.etcd.io/bbolt"
 )
 
 // Receiver owns a transactional local database. Use only on loopback.
 type Receiver struct {
+	// Feedback takes reports in the current format, beside the older inbox.
+	Feedback    *sink.Handler
 	db          *bolt.DB
 	mux         *http.ServeMux
 	downloads   chan struct{}
@@ -123,8 +126,16 @@ func (r *Receiver) serveHTTP(w http.ResponseWriter, req *http.Request, docs bool
 		r.docsForm(w, req)
 		return
 	}
+	if localHost && r.Feedback != nil && isFeedback(req.URL.Path) {
+		r.Feedback.ServeHTTP(w, req)
+		return
+	}
 	if !localHost || (!discovery && (foreignOrigin || foreignSite)) {
 		w.WriteHeader(403)
+		return
+	}
+	if discovery && r.Feedback != nil {
+		r.Feedback.ServeHTTP(w, req)
 		return
 	}
 	if discovery {
@@ -138,7 +149,7 @@ func (r *Receiver) serveHTTP(w http.ResponseWriter, req *http.Request, docs bool
 	} else if req.Host == "localhost:8787" || req.Host == "127.0.0.1:8787" {
 		path := req.URL.Path
 		if path == "/" || (strings.Count(path, "/") == 1 && strings.HasSuffix(path, ".html") && path != "/demo.html") {
-			connect = "connect-src 'self' http://127.0.0.1:57704/ufb/form; "
+			connect = "connect-src 'self' http://127.0.0.1:57704/feedback http://127.0.0.1:57704/up/; "
 		}
 	}
 	w.Header().Set("Content-Security-Policy", connect+"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'")
@@ -160,6 +171,10 @@ func (r *Receiver) serveHTTP(w http.ResponseWriter, req *http.Request, docs bool
 		req.Body = http.MaxBytesReader(w, req.Body, limit)
 	}
 	r.mux.ServeHTTP(w, req)
+}
+
+func isFeedback(path string) bool {
+	return path == "/feedback" || path == "/reports" || strings.HasPrefix(path, "/reports/") || strings.HasPrefix(path, "/up/")
 }
 
 func respond(w http.ResponseWriter, v any) {

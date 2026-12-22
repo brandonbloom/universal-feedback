@@ -19,7 +19,7 @@ def serve(route):
             <input value="Private value">
             <div data-ufb-private><button>Private target</button></div>
         """)
-    elif name in {"visual-feedback.js", "design-feedback.js", "annotations.js", "routes.js"}:
+    elif name in {"visual-feedback.js", "design-feedback.js", "annotations.js"}:
         modules.append(name)
         route.fulfill(path=web / name, content_type="text/javascript")
     else:
@@ -90,7 +90,7 @@ with sync_playwright() as playwright:
     assert entries[0]["comment"] == "Edited\nSuggested text: <b>Next</b>\nText color: #183761\nPadding: 8px"
     raw = page.evaluate("""async () => {
       const {annotationFile} = await import("./annotations.js");
-      return annotationFile(previous.map(({comment, page}) => ({comment, page})), [], []).text();
+      return annotationFile(previous.map(({comment, page}) => ({comment, page})), new Map()).text();
     }""")
     assert "private" not in raw.lower() and '"local"' not in raw
     page.set_viewport_size({"width": 320, "height": 690})

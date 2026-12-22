@@ -1,48 +1,24 @@
 import { present, selectedPageText } from "./web/embed.js";
 
 const trigger = document.querySelector("#site-feedback");
-const local = "http://127.0.0.1:57704/ufb/form";
+const local = "http://127.0.0.1:57704/feedback";
 const trusted =
   location.origin === "https://ufb.brandonbloom.name" ||
   (["http://127.0.0.1:8787", "http://localhost:8787", "http://127.0.0.1:57704"].includes(location.origin) &&
     location.pathname !== "/demo.html");
 
-// The local collector accepts one write. Never probe it, read back reports,
-// follow redirects or attach credentials. Only explicit annotations include page targets.
+// Send only to the collector on this computer. Never probe it or attach credentials.
 async function send(report) {
-  const fields = ["message", "subject", "subjectSource", "app", "component", "reportingApp", "reportingAppVersion"];
-  const data = new FormData();
-  for (const field of fields) {
-    // A form gives files new IDs, so send filenames in place of references.
-    const value = field === "message" ? report.text : report[field];
-    if (value !== undefined) data.append(field, value);
-  }
-  for (const { file } of report.files) data.append("file", file);
-  const request = new Request(local, {
-    method: "POST",
-    credentials: "omit",
-    redirect: "error",
-    referrerPolicy: "no-referrer",
-    headers: { "Idempotency-Key": report.id },
-    body: data,
-    signal: AbortSignal.timeout(30000),
-  });
-  const max = 8 * 1024 ** 2;
-  if (report.files.reduce((n, { file }) => n + file.size, 0) > max ||
-      (await request.clone().blob()).size > max)
-    throw Error("The local form accepts up to 8 MiB. Save a bundle for larger reports.");
+  const { sendReport, RefusedReport } = await import("./web/sink.js");
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      // A send-only endpoint can acknowledge delivery without a receipt.
-      if (response.headers.get("content-type")?.startsWith("application/json"))
-        return response.json().catch(() => undefined);
-      return;
-    }
-  } catch {
-    // The user can keep the report even if local network access is denied.
+    return await sendReport({ send: { url: local, later: true } }, report, {
+      transport: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(120000) }),
+    });
+  } catch (error) {
+    if (error instanceof RefusedReport) throw error;
+    // The person can keep the report even if local network access is denied.
+    throw Error("Couldn’t reach the collector on this computer. Check that it’s running and your browser’s permissions, then retry or save a copy.");
   }
-  throw Error("Delivery was not confirmed. Check the local collector and browser permissions, then retry or save a bundle.");
 }
 
 async function extensionBridge() {
@@ -82,10 +58,7 @@ trigger.onclick = async (event) => {
     const dialog = await present({
       selectedText,
       visualFeedback: { design: true },
-      app: "Universal Feedback Bus",
-      component: trigger.dataset.page,
-      reportingApp: "UFB Docs",
-      reportingAppVersion: trigger.dataset.version,
+      fields: { app: "UFB Docs", version: trigger.dataset.version, page: trigger.dataset.page },
       extensionBridge: trigger.hasAttribute("data-bridge") ? extensionBridge : undefined,
       exportOnly: !trusted,
       delivery: trusted ? { url: local, send } : undefined,

@@ -6,14 +6,14 @@ import shutil
 import struct
 import sys
 import tempfile
+import zipfile
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
+import yaml
 from playwright.sync_api import expect, sync_playwright
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ufb.archive import unpack
-from ufb.model import DESTINATION_SCHEMA
 
 root = Path("extension-build").resolve()
 manifest = json.loads((root / "manifest.json").read_text())
@@ -134,19 +134,32 @@ FAKE_BROWSER = """
   window.activePage ??= "https://site.test/private?q=secret";
   window.selected ??= "<i>Selected words</i>";
   window.close = () => { window.dismissed = true; };
+  document.addEventListener("click", event => {
+    if (event.target.protocol !== "mailto:") return;
+    event.preventDefault();
+    window.mailed = event.target.href;
+  }, true);
 """
 FORM = [{"label": "Where it happened", "fields": [
     {"name": "platform", "label": "Platform", "options": ["web", "ios"]},
     {"name": "browser", "label": "Browser", "when": {"platform": ["web"]}},
     {"name": "steps", "label": "Steps", "multiline": True},
 ]}]
-CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Idempotency-Key, Content-Type"}
+CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type"}
 LOCAL = "http://127.0.0.1:57704"
 DOCS = "https://ufb.brandonbloom.name/"
 
 
-def form_route(url="/feedback", accepts=("text", "files"), **extra):
-    return {"url": url, "auth": "none", "method": "form", "accepts": list(accepts), **extra}
+def unpack(path):
+    """Return a saved report's details, message and files."""
+    data, files = Path(path).read_bytes(), {}
+    if data.startswith(b"PK"):
+        with zipfile.ZipFile(path) as archive:
+            assert archive.testzip() is None
+            files = {name: archive.read(name) for name in archive.namelist()}
+        data = files.pop("feedback.md")
+    _, head, message = data.decode().split("---\n", 2)
+    return yaml.load(head, Loader=yaml.BaseLoader), message, files
 
 
 class Popup:
@@ -180,33 +193,32 @@ class Popup:
             self.lookups.append(request.url)
             if site is None:
                 return route.fulfill(status=404, headers=CORS)
-            return route.fulfill(json={"$schema": DESTINATION_SCHEMA, **site}, headers=CORS)
+            return route.fulfill(json=site, headers=CORS)
         if site is None:
             return route.abort()
         if request.method == "OPTIONS":
             return route.fulfill(status=204, headers=CORS)
         assert "referer" not in request.headers and "cookie" not in request.headers
         assert b"q=secret" not in request.post_data_buffer
-        self.posts.append((request.url, request.headers["idempotency-key"], request.post_data_buffer))
+        self.posts.append((request.url, request.post_data_buffer))
         route.fulfill(headers=CORS, **(self.answers.pop(0) if self.answers else {"status": 204}))
 
     def button(self, name):
         return self.page.get_by_role("button", name=name, exact=True)
 
     def save(self):
-        """Save a bundle and read it back."""
+        """Save a copy and read it back."""
         with self.page.expect_download() as event:
             if self.page.locator("#export").is_hidden():
                 self.page.locator("#more").click()
             self.page.locator("#export").click()
-        note, parts = unpack(event.value.path())
         self.filename = event.value.suggested_filename
-        return note, {item.name: parts[item.id] for item in note.artifacts}
+        return unpack(event.value.path())
 
     def find(self, address):
         self.page.locator("#change-destination").click()
-        self.page.get_by_label("Another site").fill(address)
-        self.button("Find").click()
+        self.page.get_by_label("Email address or website").fill(address)
+        self.button("Use").click()
 
     def done(self):
         assert not self.errors, self.errors
@@ -236,15 +248,14 @@ RED = """async image => {
 
 
 def writing(browser):
-    site = {"organization": "Example Library", "name": "<b>Reader</b>", "audience": "private",
-            "privacy": "/privacy", "form": FORM, "delivery": [form_route()],
-            "sendChecks": [{"id": "layout", "whenContains": "layout", "ifMissing": "image", "message": "<b>Add it</b>"}]}
+    site = {"name": "<b>Reader</b>", "audience": "private", "privacy": "/privacy", "form": FORM,
+            "send": {"url": "/feedback"}}
     popup = Popup(browser, {"https://site.test": site})
     page = popup.page
     expect(popup.message).to_be_focused()
     assert popup.lookups == ["https://site.test/.well-known/ufb.json"]
     where = page.locator("#where")
-    expect(where).to_contain_text("Example Library · <b>Reader</b>")
+    expect(where).to_contain_text("<b>Reader</b>")
     expect(where).to_contain_text("Private")
     expect(where).to_contain_text("https://site.test/feedback")
     assert where.locator("b").count() == 0
@@ -257,10 +268,10 @@ def writing(browser):
     popup.message.fill("The page went blank")
     page.locator("#send").click()
     expect(page.get_by_role("heading", name="Feedback #1 sent")).to_be_visible()
-    (url, _, body), = popup.posts
+    (url, body), = popup.posts
     assert url == "https://site.test/feedback" and b"The page went blank" in body
     assert b"screenshot.png" not in body and b"selection.txt" not in body
-    assert b"details.json" in body and b'"platform": "web"' in body
+    assert b"\nplatform: \"web\"\n" in body and b"\nbrowser: " in body, body
     page.keyboard.press("Escape")
     page.wait_for_function("window.dismissed")
 
@@ -295,38 +306,30 @@ def writing(browser):
     page.keyboard.press("Escape")
 
     page.get_by_label("Steps").fill("Opened a book")
-    note, files = popup.save()
-    assert note.message.startswith("Before") and "![screenshot.png](artifacts/" in note.message
-    assert popup.filename == "feedback.ufb"
-    assert json.loads(files["details.json"])["steps"] == "Opened a book"
-    assert set(files) == {"screenshot.png", "details.json"}
+    fields, text, files = popup.save()
+    assert text.startswith("Before") and "![screenshot.png](<attachments/screenshot.png>)" in text
+    assert popup.filename == fields["id"] + ".ufb" and fields["steps"] == "Opened a book"
+    assert "via" not in fields and set(files) == {"attachments/screenshot.png"}
     popup.button("Leave out Selected text").click()
-    popup.message.fill("The layout")
-    page.locator(".attachment .handle").click()
-    popup.button("Remove screenshot.png").click()
-    page.locator("#send").click()
-    checks = page.get_by_role("dialog", name="Send checks")
-    expect(checks).to_contain_text("Destination · <b>Add it</b>")
-    checks.get_by_text("Cancel", exact=True).click()
 
     # Mentioning a screenshot offers the one at hand.
     popup.open()
+    checks = page.get_by_role("dialog", name="Check your draft")
     popup.message.fill("See the screenshot")
     page.locator("#send").click()
     expect(checks).to_contain_text("mentions a screenshot")
     popup.button("Include Screenshot of this tab").last.click()
     checks.get_by_role("button", name="Send", exact=True).click()
     expect(page.get_by_role("heading", name="sent")).to_be_visible()
-    assert b"screenshot.png" in popup.posts[-1][2]
+    assert b"screenshot.png" in popup.posts[-1][1]
     popup.done()
 
 
 def delivery(browser):
-    sites = {"https://site.test": {"form": FORM, "delivery": [form_route(maxBodyBytes=3000)]},
-             "https://other.test": {"name": "Other", "audience": "public", "delivery": [form_route("/in")],
+    sites = {"https://site.test": {"form": FORM, "send": {"url": "/feedback", "maxBytes": 3000}},
+             "https://other.test": {"name": "Other", "audience": "public", "send": {"url": "/in"},
                                     "form": [{"fields": [{"name": "version", "label": "Version"}]}]},
-             "https://text.test": {"delivery": [form_route(accepts=["text"])], "form": FORM},
-             "https://signin.test": {"delivery": [{**form_route(), "auth": "oauth2", "resourceMetadata": "/m"}]}}
+             "https://text.test": {"send": {"url": "/feedback", "accepts": ["text/markdown"]}, "form": FORM}}
     popup = Popup(browser, sites)
     page = popup.page
     send, status = page.locator("#send"), page.locator("dialog.composer > output")
@@ -334,20 +337,20 @@ def delivery(browser):
 
     # A retry keeps the report's ID. Editing starts a new one.
     popup.message.fill("First")
-    popup.answers += [{"status": 503}, {"status": 503}]
+    popup.answers += [{"status": 503}, {"status": 503, "json": {"detail": "Back at noon."}}]
     send.click()
     expect(status).to_contain_text("503")
     with page.expect_response("https://site.test/feedback"):
         popup.button("Retry delivery").click()
     expect(popup.button("Edit")).to_be_visible()
     expect(popup.button("Retry delivery")).to_be_enabled()
-    expect(status).to_contain_text("503")
-    assert len(popup.posts) == 2 and popup.posts[0][1] == popup.posts[1][1]
+    expect(status).to_have_text("Back at noon.")
+    assert len(popup.posts) == 2 and popup.posts[0] == popup.posts[1]
     expect(page.locator("#change-destination")).to_be_disabled()
     popup.button("Edit").click()
     popup.message.fill("x" * 4000)
     send.click()
-    expect(status).to_contain_text("too large")
+    expect(status).to_contain_text("larger than the site accepts")
     assert len(popup.posts) == 2
     popup.button("Edit").click()
 
@@ -355,7 +358,7 @@ def delivery(browser):
     popup.message.fill("Second")
     page.get_by_label("Steps").fill("Opened a book")
     panel = page.get_by_role("dialog", name="Choose a destination")
-    for address, problem in (("signin.test", "sign in"), ("missing.test", "description"),
+    for address, problem in (("missing.test", "Enter an email address instead"), ("sam@example", "email"),
                              ("127.0.0.1:57704", "public website"), ("printer.local", "public website")):
         popup.find(address)
         expect(panel.locator("[role=status]")).to_contain_text(problem)
@@ -368,28 +371,28 @@ def delivery(browser):
     expect(page.get_by_label("Version")).to_be_visible()
     expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
     expect(page.locator("#notice")).to_contain_text("Anyone can read")
-    popup.answers.append({"json": {"id": "example-42", "url": "https://invalid.test"}})
+    popup.answers.append({"json": {"ref": "example-42", "page": "javascript:alert(1)"}})
     send.click()
-    page.get_by_role("dialog", name="Send checks").get_by_text("Send anyway").click()
+    page.get_by_role("dialog", name="Check your draft").get_by_text("Send anyway").click()
     page.locator("#details").click()
     expect(page.locator("#reference")).to_contain_text("example-42")
-    assert popup.posts[-1][0] == "https://other.test/in" and popup.posts[-1][1] != popup.posts[0][1]
-    assert b"Opened a book" in popup.posts[-1][2]
+    assert popup.posts[-1][0] == "https://other.test/in" and b"Opened a book" in popup.posts[-1][1]
+    assert page.locator("#reference a").count() == 0
 
-    # A site that takes only text can't have files or answers.
+    # A site that takes only text can have answers, but not files.
     popup.open()
     popup.find("text.test")
-    expect(page.locator("#form")).to_be_hidden()
+    expect(page.locator("#form")).to_be_visible()
     popup.message.fill("Words")
     expect(send).to_be_enabled()
     popup.button("Include Selected text").click()
-    expect(page.locator("#where")).to_contain_text("can’t take everything")
+    expect(page.locator("#where")).to_contain_text("takes text only")
     expect(send).to_be_hidden()
-    assert popup.save()[1] == {"selection.txt": b"<i>Selected words</i>"}
+    assert popup.save()[2] == {"attachments/selection.txt": b"<i>Selected words</i>"}
     popup.button("Remove selection.txt").click()
     expect(send).to_be_enabled()
     page.locator("#change-destination").click()
-    popup.button("Save a file instead").click()
+    popup.button("Save a copy instead").click()
     expect(page.locator("#where")).to_contain_text("Not sending")
     expect(send).to_be_hidden()
     expect(page.locator("#export")).to_be_visible()
@@ -407,32 +410,41 @@ def delivery(browser):
     mail = Popup(browser, {"https://site.test": {"email": "feedback@example.org"}})
     expect(mail.page.locator("#where")).to_contain_text("feedback@example.org")
     mail.message.fill("Email example")
-    with mail.page.expect_download() as event:
-        mail.button("Save email draft").click()
-    assert event.value.suggested_filename == "feedback.eml"
-    assert b"To: feedback@example.org\r\n" in event.value.path().read_bytes()
-    expect(mail.page.locator("dialog.composer > output")).to_contain_text("Open it in your mail app")
+    mail.button("Write email").click()
+    expect(mail.page.locator("dialog.composer > output")).to_contain_text("Opening your mail app")
+    # The person still has to send it, so the draft stays.
     expect(mail.message).to_have_value("Email example")
     expect(mail.message).to_be_enabled()
+    address, query = mail.page.evaluate("mailed").split("?")
+    assert address == "mailto:feedback@example.org" and "Email example" in unquote(query) and "UFB" in unquote(query)
+
+    # Anyone can get an email, with files, whether or not they know UFB.
+    mail.find("sam@example.net")
+    expect(mail.page.locator("#where")).to_contain_text("sam@example.net")
+    mail.button("Include Selected text").click()
+    with mail.page.expect_download() as event:
+        mail.button("Write email").click()
+    assert event.value.suggested_filename == "feedback.eml"
+    draft = BytesParser(policy=policy.default).parsebytes(event.value.path().read_bytes())
+    assert draft["To"] == "sam@example.net"
+    assert [part.get_filename() for part in draft.iter_attachments()] == ["selection.txt"]
     assert not mail.posts
     mail.done()
 
 
 def dogfood(browser):
-    sites = {"https://ufb.brandonbloom.name": {"delivery": [
-        {"method": "resumable", "url": LOCAL + "/ufb", "auth": "none", "accepts": ["text", "files"]}]}}
-    popup = Popup(browser, sites, f"window.activePage = {json.dumps(DOCS + 'index.html?q=secret#private')};" + """
+    popup = Popup(browser, {}, f"window.activePage = {json.dumps(DOCS + 'index.html?q=secret#private')};" + """
       window.posts = [];
       window.runInPage = (func, args) => Function("location", "fetch", "return (" + func + ")")(
         new URL(activePage), async (url, options) => {
-          const request = new Request(url, options), form = await request.formData();
+          const request = new Request(url, options);
           posts.push([url, request.method, request.credentials, request.redirect, request.referrerPolicy,
-            request.headers.get("Idempotency-Key"), form.get("message")]);
+            request.headers.get("Content-Type"), await request.text()]);
           return {ok: posts.length > 1};
         })(...args);
     """)
     page = popup.page
-    assert popup.lookups == [DOCS + ".well-known/ufb.json"]
+    assert not popup.lookups
     expect(page.locator("#where")).to_contain_text("Local collector · Private")
     popup.message.fill("Local docs")
     page.locator("#send").click()
@@ -440,18 +452,14 @@ def dogfood(browser):
     popup.button("Retry delivery").click()
     expect(page.get_by_role("heading", name="sent")).to_be_visible()
     first, second = page.evaluate("posts")
-    assert first == second and first[:5] == [LOCAL + "/ufb/form", "POST", "omit", "error", "no-referrer"]
-    assert first[6] == "Local docs" and not popup.posts
-    popup.done()
-    sites["https://ufb.brandonbloom.name"]["delivery"][0]["url"] = "http://127.0.0.1:57705/ufb"
-    popup = Popup(browser, sites, f"window.activePage = {json.dumps(DOCS)};")
-    expect(popup.page.locator("#where")).to_contain_text("No destination found")
+    assert first == second and first[:5] == [LOCAL + "/feedback", "POST", "omit", "error", "no-referrer"]
+    assert first[5].startswith("text/markdown") and first[6].endswith("Local docs") and not popup.posts
     popup.done()
 
 
 def drafts(browser):
     context = browser.new_context(viewport={"width": 540, "height": 580})
-    popup = Popup(browser, {"https://site.test": {"form": FORM, "delivery": [form_route()]}}, context=context)
+    popup = Popup(browser, {"https://site.test": {"form": FORM, "send": {"url": "/feedback"}}}, context=context)
     page = popup.page
     page.on("dialog", lambda dialog: dialog.accept())
     status = page.locator("dialog.composer > output")
@@ -476,9 +484,10 @@ def drafts(browser):
     expect(page.locator("#where")).to_contain_text("Choose where to send")
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
-    note, files = popup.save()
-    assert note.message.startswith("Before\n\n![") and note.message.endswith("After")
-    assert files["details.txt"] == b"saved details" and "selection.txt" not in files
+    _, text, files = popup.save()
+    assert text.startswith("Before\n\n![") and text.endswith("After")
+    assert set(files) == {"attachments/screenshot.png", "attachments/details.txt"}
+    assert files["attachments/details.txt"] == b"saved details"
     page.locator("#change-destination").click()
     popup.button("Use the open page’s site").click()
     expect(page.get_by_label("Where it happened").get_by_label("Steps")).to_have_value("Opened a book")
@@ -512,9 +521,9 @@ def drafts(browser):
     page.get_by_role("button", name="Open…").click()
     resume.click()
     expect(popup.message).to_have_value("Old draft")
-    note, files = popup.save()
-    assert note.subject == "Older" and popup.filename == "older.ufb"
-    assert files["selection.txt"] == b"quote" and files["screenshot.png"] == b"x"
+    fields, _, files = popup.save()
+    assert fields["subject"] == "Older" and popup.filename == "older.ufb"
+    assert files["attachments/selection.txt"] == b"quote" and files["attachments/screenshot.png"] == b"x"
 
     # History is off until chosen, and never holds files or quoted text.
     popup.open()
@@ -544,7 +553,7 @@ def drafts(browser):
 
 
 def limits(browser):
-    site = {"https://site.test": {"delivery": [form_route()]}}
+    site = {"https://site.test": {"send": {"url": "/feedback"}}}
     # Without capture, a note and files still work.
     popup = Popup(browser, site, "window.denied = true; window.selected = '';", size=(320, 600))
     page = popup.page
@@ -589,10 +598,10 @@ def limits(browser):
                   "window.chrome = {extension: {inIncognitoContext: true}};"):
         popup = Popup(browser, site, setup)
         page = popup.page
-        expect(page.locator("#where")).to_contain_text("No destination")
+        expect(page.locator("#where")).to_contain_text("Send to any email address")
         assert not popup.lookups and not page.evaluate("window.captures")
         popup.message.fill("Still works")
-        assert popup.save()[0].message == "Still works"
+        assert popup.save()[1] == "Still works"
         if "extension" in setup:
             for control in ("#save-draft", "#autosave", "#remember"):
                 expect(page.locator(control)).to_be_disabled()

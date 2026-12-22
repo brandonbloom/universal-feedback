@@ -15,7 +15,7 @@ from pagefind_bin import get_executable
 
 from api_reference import api_reference, json_example
 from site_sections import destinations, groups, sections, spec
-from ufb.model import DESTINATION_SCHEMA, SDK, VERSION
+from ufb.model import SDK, VERSION
 
 
 def embed_sizes():
@@ -46,7 +46,8 @@ def embed_sizes():
         ("Ask for details", graph("form.js") - opened),
         ("Design suggestions", graph("design-feedback.js") - opened - graph("visual-feedback.js")),
         ("Prepare annotations", graph("annotations.js") - opened),
-        ("Save bundle", graph("archive.js") - opened),
+        ("Send", graph("sink.js") - opened),
+        ("Send by email", graph("mail.js") - opened),
     ]
     table = ["| When | Files | Raw | Gzip |", "| --- | ---: | ---: | ---: |"]
     for label, files in rows:
@@ -91,30 +92,9 @@ def picture(match):
             f'srcset="screens/{name}-dark.png">{match[0]}</picture>')
 
 
-description = out / ".well-known/ufb.json"
-discovery_link = '<link rel="ufb" type="application/json" href="{}.well-known/ufb.json">' if static else ""
-if static:
-    # Keep this temporary destination independent of the Go receiver's own route.
-    description.parent.mkdir(exist_ok=True)
-    description.write_text(json.dumps({
-        "$schema": DESTINATION_SCHEMA,
-        "organization": "Universal Feedback Bus",
-        "name": "Local docs feedback",
-        "delivery": [{
-            "method": "resumable",
-            "url": "http://127.0.0.1:57704/ufb",
-            "auth": "none",
-            "accepts": ["text", "files"],
-        }],
-    }, indent=2) + "\n")
-else:
-    description.unlink(missing_ok=True)
 (out / "app").mkdir(exist_ok=True)
 for asset in ("index.html", "studio.css", "studio.js", "bundle.js"):
     shutil.copy(Path("apps/web") / asset, out / "app" / asset)
-if static:
-    app = out / "app/index.html"
-    app.write_text(app.read_text().replace("<body>", discovery_link.format("../") + body_tag))
 little_list = Path("web/examples/little-list")
 for folder, pattern in [("spec", "**/*.json"), ("web", "*.js"), ("web/vendor", "*.js"), (little_list, "demo.js")]:
     for asset in Path(folder).glob(pattern):
@@ -243,7 +223,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         if slug == "web":
             content = content.replace("<!-- embed-sizes -->", embed_sizes())
         body = markdown.markdown(
-            content, extensions=["tables", "fenced_code", "codehilite"],
+            content, extensions=["tables", "fenced_code", "codehilite"] + (["toc"] if slug in spec else []),
             extension_configs={"codehilite": {"guess_lang": False}},
         )
         body = re.sub(r'<img class="screen" src="screens/([a-z-]+)\.png"[^>]*>', picture, body)
@@ -272,7 +252,7 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
     viewer = '<script type="module" src="screens.js"></script>' if '<img class="screen"' in content else ""
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">{discovery_link.format("")}
+<title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">
 <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/icon-paper.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)"></head>
 {body_tag}<header><nav class="wrap"><a class="brand" href="index.html">

@@ -3,6 +3,7 @@ package receiver
 import (
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -11,15 +12,16 @@ func (r *Receiver) ServeDocsFeedback(w http.ResponseWriter, req *http.Request) {
 	r.serveHTTP(w, req, true)
 }
 
+// DocsOrigins are the pages that ServeDocsFeedback takes reports from.
+var DocsOrigins = []string{"https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787"}
+
 func allowDocs(req *http.Request) bool {
 	const host = "127.0.0.1:57704"
 	local, ok := req.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
 	if !ok || local.String() != host || req.Host != host || req.URL.RequestURI() != "/ufb/form" {
 		return false
 	}
-	switch req.Header.Get("Origin") {
-	case "https://ufb.brandonbloom.name", "http://127.0.0.1:8787", "http://localhost:8787":
-	default:
+	if !slices.Contains(DocsOrigins, req.Header.Get("Origin")) {
 		return false
 	}
 	h := req.Header

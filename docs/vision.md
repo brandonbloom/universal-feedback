@@ -45,7 +45,7 @@ Accept a single image, a suggestion or an automated error report without requiri
 
 ## Make the bundle useful by itself
 
-A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](builder.html). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A [sink](sink.html) only accepts reports. A [tracker](tracker.html) also lets people follow them.
+A **Universal Feedback Bundle** stores a report at rest. Interactive apps can [send directly](web.html#custom). A person should be able to save, inspect and hand one to another person offline. An MCP client should be able to prepare the same artifact, show exactly what would leave the device and wait for authorization. The destination can be decided later. A [sink](sink.html) only accepts reports. A [tracker](tracker.html) also lets people follow them.
 
 **Interoperability test.** Give two teams only the specification and fixtures. Can one build a producer for an unfamiliar platform and the other a viewer and receiver? Can a developer switch receivers by changing a destination and still convey the same note, screenshot and diagnostic evidence? Test this before calling the draft portable across vendors.
 

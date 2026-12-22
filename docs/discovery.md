@@ -1,6 +1,6 @@
 # Destination discovery
 
-**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the SDKs, apps and receivers use until they move to it.
+**Being replaced.** The [sink spec](sink.html) is the new format. This page describes what the Swift and Android SDKs, the native apps and the hosted tracker use until they move to it.
 
 A **destination** is an address for feedback. A **tracker** is an optional way to check a submission later. A site can accept feedback without exposing a tracker, history, or any details of what happens after delivery.
 
@@ -62,14 +62,6 @@ Use the optional top-level `organization` for the team or company and `name` for
 
 Show these labels as isolated plain text alongside the actual delivery URL. The site supplies both labels. Never use them to establish trust, choose a route or skip Send checks. Clients can trim surrounding whitespace and ignore invalid labels independently. Fall back to the URL when labels are absent.
 
-## Say who can read reports and what helps
-
-Three optional top-level fields come from the [sink spec](sink.html). A standalone composer, such as the [browser extension](extension.html), uses them.
-
-- `audience` is `public` or `private`. The composer shows it beside the address, and says so if it is missing.
-- `privacy` links to your privacy policy.
-- `form` asks for [details](web.html#form). The composer shows it when your destination accepts files, because answers travel in `details.json`.
-
 <h2 id="send-checks">Send checks</h2>
 
 The example above warns when the message mentions “layout” and the reporter has included no image. Adding a screenshot clears the warning. A suggested screenshot counts only after the reporter includes it.
@@ -85,7 +77,7 @@ A destination can publish up to 16 optional rules in `sendChecks`. They apply to
 
 Use a single nonblank line for each text field. Exclude ASCII controls, DEL, next line (U+0085), line separator (U+2028) and paragraph separator (U+2029). Ignore a malformed rule, including one with unknown fields. Use the first valid occurrence of each ID within a list. Ignore an oversized list. A bad advisory rule must not prevent delivery.
 
-Evaluate locally against the outgoing message and selected media types. Keep local checks first and destination checks separate, even if their IDs match. Discard destination rules when switching sites. A rule cannot run code, inspect file contents, collect evidence, contact the destination or grant consent. Never render its text as markup. The reporter can cancel to edit or continue without changes. See [draft suggestions](builder.html#suggestions).
+Evaluate locally against the outgoing message and selected media types. Keep local checks first and destination checks separate, even if their IDs match. Discard destination rules when switching sites. A rule cannot run code, inspect file contents, collect evidence, contact the destination or grant consent. Never render its text as markup. The reporter can cancel to edit or continue without changes. See [draft suggestions](web.html#custom).
 
 <h2 id="routing">Choose a destination locally</h2>
 
@@ -93,7 +85,7 @@ A reporter who opens feedback on a site should see where that site accepts repor
 
 1. **Retry.** Keep the exact destination, signed-in account and report ID together. If that route is unavailable, preserve the draft and offer a retry or export.
 2. **Existing draft.** Honor the reporter’s choice for that draft. If the app did not retain a recipient, ask for one before sending.
-3. **New draft.** Use a local preference scoped to this context. In a browser, look up the active site when the reporter opens the extension. In a native app, offer the configured collector or a destination the reporter chose for this context.
+3. **New draft.** Use a local preference scoped to this context. In a native app, offer the configured collector or a destination the reporter chose for this context.
 4. **No compatible destination.** Keep the report local. Offer a manual choice or **Save bundle**.
 
 Show the actual recipient beside **Send**. Treat changes of scheme, host, port, path or account as a new route. A site can suggest a route but cannot give itself permission to receive a screenshot. Use [Send checks](discovery.html#send-checks) to call out unfamiliar recipients, sensitive attachments or a changed destination. Let the reporter return to the draft without losing work. Never transfer credentials or site-specific rules to a different recipient.
@@ -106,14 +98,6 @@ Show the actual recipient beside **Send**. Treat changes of scheme, host, port, 
 4. Show the resolved destination and method. Verify that the method accepts all selected content before sending. An unavailable site, missing method or unsupported sign-in must leave the draft intact. Never silently drop a file or send to a fallback address.
 
 For `form`, the URL is the exact POST target and `maxBodyBytes` bounds the entire encoded request. For `resumable`, the URL is the API base. Read its [capabilities](delivery.html#resumable) and append `/submissions` to create a submission. Neither method requires a bundle upload.
-
-## UFB documentation trial
-
-The [UFB documentation site](https://ufb.brandonbloom.name/) advertises a [project description](https://ufb.brandonbloom.name/.well-known/ufb.json) using a relative `<link rel="ufb" type="application/json">` in the page head. The advertised resumable delivery address is `http://127.0.0.1:57704/ufb`. That points to the **reader's own machine**. A visitor without the local collector can still save a bundle. Sending to a local collector does not send anything to the site owner.
-
-For a direct send, the [docs composer](start.html) and browser extension use a separate write-only form at `http://127.0.0.1:57704/ufb/form`. The [local collector](receiver.html) must opt in with `-docs-feedback`. Only **Send** contacts the collector. The form allows up to 8 MiB including encoding. Save a bundle for larger files or to preserve collector profiles.
-
-This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. A client testing the exception must restrict it to the exact documentation site and local endpoint. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
 
 ## Authorization and tracking
 
@@ -131,15 +115,4 @@ Each endpoint declares its own authorization requirements. For example, a site c
 
 `none` permits an unauthenticated request. `oauth2` requires a separate authorization flow. The metadata URL identifies [OAuth protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728.html). The discovery document never carries tokens or client secrets. A report ID or receipt grants no access. Separate submission, tracking, reply and deletion permissions.
 
-The Web SDK recognizes OAuth requirements. The app stops before sending to a protected endpoint. Sign-in, client registration and scope names remain open. The proposed interactive flow uses authorization code with PKCE, checks the resource and trusted issuer, and limits tokens to their intended audience. See [OAuth security best practices](https://www.rfc-editor.org/rfc/rfc9700.html).
-
-## Test the integration
-
-The [web app](web-app.html) accepts a domain. The [extension](extension.html) looks up the active site when opened. In a web page, the destination must permit browser access to public metadata and separately allow the intended delivery origin, methods and headers. The local receivers allow other sites to read only the public description. Submissions require the same origin by default. The documentation trial above permits a write-only exception.
-
-```javascript
-import { discover } from './web/discovery.js';
-
-const site = await discover('example.org');
-showChoices(site.delivery, site.tracker);
-```
+The app stops before sending to a protected endpoint. Sign-in, client registration and scope names remain open. The proposed interactive flow uses authorization code with PKCE, checks the resource and trusted issuer, and limits tokens to their intended audience. See [OAuth security best practices](https://www.rfc-editor.org/rfc/rfc9700.html).

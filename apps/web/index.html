@@ -26,9 +26,9 @@
         <h1>Bundle studio</h1>
         <div class="row">
           <button id="open" aria-haspopup="dialog">Open</button>
-          <button id="open-file">↗ Open .ufb</button>
+          <button id="open-file">↗ Open a report</button>
         </div>
-        <input hidden id="bundle" type="file" accept=".ufb" />
+        <input hidden id="bundle" type="file" accept=".ufb,.zip,.md" />
       </div>
       <section class="card" id="recover" hidden>
         A draft or receipts are saved in this browser.
@@ -45,16 +45,12 @@
           <button id="change" class="plain">Change</button>
         </div>
         <form id="route" aria-label="Choose a destination">
-          <label for="domain">Site or domain</label>
+          <label for="domain">Email address or website</label>
           <div class="row">
-            <input id="domain" placeholder="example.org" autocomplete="off" spellcheck="false" />
-            <button class="send" id="discover">Find</button>
+            <input id="domain" placeholder="sam@example.org" autocomplete="off" spellcheck="false" />
+            <button class="send" id="discover">Use</button>
           </div>
           <p id="lookup" role="status"></p>
-          <label id="methods" hidden
-            >Delivery method
-            <select id="method"></select>
-          </label>
           <button type="button" id="local" class="plain">Use local demo</button>
         </form>
         <p id="notice" hidden></p>
@@ -64,7 +60,7 @@
         <div id="items"></div>
         <section id="suggestions" hidden></section>
         <details id="metadata" hidden>
-          <summary>Manifest</summary>
+          <summary>What is sent</summary>
           <pre id="json"></pre>
         </details>
         <footer>
@@ -79,7 +75,7 @@
           </div>
           <div id="actions" class="tool-menu">
             <button id="save-draft" disabled>Save Draft</button>
-            <button id="save">Save bundle</button>
+            <button id="save">Save a copy</button>
           </div>
         </footer>
       </section>

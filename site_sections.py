@@ -26,7 +26,6 @@ groups = {
     },
     "SDKs & tools": {
         "clients": "Official SDKs",
-        "builder": "Report builder",
         "web": "Web SDK",
         "go": "Go SDK",
         "swift": "Swift SDK",

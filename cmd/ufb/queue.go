@@ -1,17 +1,23 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
+	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 	"github.com/google/uuid"
@@ -21,8 +27,10 @@ import (
 // The dogfood operator has a separate tool set from the producer. Only the
 // reviewed top-level message can cross the queue boundary as actionable text.
 type feedbackQueue struct {
-	client legacy.Client
-	dir    string
+	origin  string
+	dir     string
+	tracker ufb.Client
+	client  legacy.Client // For reports in the older format.
 }
 
 type queueItem struct {
@@ -47,6 +55,10 @@ type decision struct {
 	Commit   string `json:"commit,omitempty"`
 }
 
+func newQueue(origin, dir string) feedbackQueue {
+	return feedbackQueue{origin: origin, dir: dir, client: legacy.Client{Origin: origin}}
+}
+
 func queueServer(origin, dir string) (*mcp.Server, error) {
 	u, err := url.Parse(origin)
 	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || origin != "http://"+u.Host || !filepath.IsAbs(dir) {
@@ -56,7 +68,7 @@ func queueServer(origin, dir string) (*mcp.Server, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("queue directory must be private (0700)")
 	}
-	q := feedbackQueue{legacy.Client{Origin: origin}, dir}
+	q := newQueue(origin, dir)
 	s := mcp.NewServer(&mcp.Implementation{Name: "UFB dogfood queue", Version: "0.1.0"}, nil)
 	local := false
 	mcp.AddTool(s, &mcp.Tool{Name: "poll_feedback", Description: "Review pending local feedback. Only approved messages include text.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &local}}, q.poll)
@@ -84,18 +96,159 @@ func fingerprint(fields ...any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
 }
 
-func (q feedbackQueue) classify(s legacy.Submission) (queueItem, error) {
-	id := s.ID.String()
+// queueReport is a stored report in either format, as the queue judges it.
+type queueReport struct {
+	id       string
+	message  string
+	notes    int
+	complete bool
+	files    []queueFile
+	// proof is what the receiver recorded if this computer's own page sent it.
+	proof    string
+	revision func(status string) (string, error)
+	// The same two for reports from before the subject rename, or empty.
+	priorProof    string
+	priorRevision func(status string) (string, error)
+}
+
+type queueFile struct {
+	mediaType string
+	size      int64
+	// reviewed means a person chose the file. Collectors aren't reviewed.
+	reviewed bool
+	read     func(context.Context) ([]byte, bool)
+}
+
+func (q feedbackQueue) older(s legacy.Submission) (queueReport, error) {
 	if s.ID == uuid.Nil || s.Manifest.ID != s.ID || s.Manifest.Validate() != nil || len(s.Transfers) != len(s.Manifest.Artifacts) {
-		return queueItem{}, errors.New("invalid feedback queue entry")
+		return queueReport{}, errors.New("invalid feedback queue entry")
 	}
-	item := queueItem{ID: id, Status: "unverified", Attachments: len(s.Manifest.Artifacts), Notes: len(s.Notes)}
 	manifest := receiver.LocalManifest(s.Manifest)
-	var older json.RawMessage
-	if s.Manifest.Subject != "" {
-		older = titleManifest(manifest)
+	r := queueReport{
+		id: s.ID.String(), message: s.Manifest.Message, notes: len(s.Notes), complete: true,
+		proof: receiver.LocalSenderProof(s.Receipt, s.Manifest),
+		revision: func(status string) (string, error) {
+			return fingerprint(q.origin, s.Receipt, manifest, status)
+		},
 	}
-	marker := filepath.Join(q.dir, "approved", id+".sha256")
+	for _, t := range s.Transfers {
+		r.complete = r.complete && t.Complete
+	}
+	for _, a := range s.Manifest.Artifacts {
+		f := olderFile(a)
+		f.read = func(ctx context.Context) ([]byte, bool) { return q.evidenceBytes(ctx, s.ID, a) }
+		r.files = append(r.files, f)
+	}
+	if s.Manifest.Subject != "" {
+		old := titleManifest(manifest)
+		var err error
+		if r.priorProof, err = fingerprint(s.Receipt, old); err != nil {
+			return r, err
+		}
+		r.priorRevision = func(status string) (string, error) {
+			return fingerprint(q.origin, s.Receipt, old, status)
+		}
+	}
+	return r, nil
+}
+
+// current reads a report in the current format, with its files.
+func (q feedbackQueue) current(ctx context.Context, t ufb.Tracked) (queueReport, error) {
+	bad := errors.New("invalid feedback queue entry")
+	id := t.Report[strings.LastIndex(t.Report, "/")+1:]
+	if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id || t.Report != q.address(id) {
+		return queueReport{}, bad
+	}
+	data, err := q.get(ctx, t.Report+"/bundle")
+	if err != nil {
+		return queueReport{}, err
+	}
+	stored, err := ufb.ParseBundle(bytes.NewReader(data), int64(len(data)), ufb.MaxUnpacked)
+	if err != nil {
+		return queueReport{}, bad
+	}
+	r := queueReport{id: id, message: stored.Message, notes: len(t.Messages), complete: len(t.Missing) == 0}
+	later := map[string]bool{}
+	for _, f := range stored.Listed() {
+		later[f.Path] = f.Later
+	}
+	sum := sha256.Sum256(stored.Markdown)
+	digests := map[string]string{ufb.MarkdownName: hex.EncodeToString(sum[:])}
+	for _, path := range stored.Paths() {
+		f, err := stored.Open(path)
+		if err != nil {
+			return queueReport{}, err
+		}
+		data, err := io.ReadAll(f)
+		if err = errors.Join(err, f.Close()); err != nil {
+			return queueReport{}, err
+		}
+		// The receiver took its record before later files arrived.
+		// feedback.md already names their contents.
+		if !later[path] {
+			sum := sha256.Sum256(data)
+			digests[path] = hex.EncodeToString(sum[:])
+		}
+		r.files = append(r.files, queueFile{evidenceMedia[strings.ToLower(filepath.Ext(path))], int64(len(data)),
+			strings.HasPrefix(path, "attachments/"), func(context.Context) ([]byte, bool) { return data, true }})
+	}
+	r.proof = receiver.ReportProof(id, t.Received, digests)
+	r.revision = func(status string) (string, error) { return fingerprint(q.origin, r.proof, status) }
+	return r, nil
+}
+
+func (q feedbackQueue) address(id string) string { return q.origin + "/reports/" + id }
+
+func (q feedbackQueue) get(ctx context.Context, address string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
+	if err != nil {
+		return nil, err
+	}
+	client := http.Client{
+		Timeout:       60 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, legacy.StatusError(res.StatusCode)
+	}
+	const limit = ufb.MaxUnpacked + 1<<20
+	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if len(data) > limit {
+		return nil, ufb.ErrTooLarge
+	}
+	return data, err
+}
+
+func missing(err error) bool {
+	var status *ufb.StatusError
+	return errors.As(err, &status) && (status.Code == 404 || status.Code == 410) ||
+		errors.Is(err, legacy.StatusError(404)) || errors.Is(err, legacy.StatusError(410))
+}
+
+// find reads one report in whichever format it was sent.
+func (q feedbackQueue) find(ctx context.Context, id uuid.UUID) (queueReport, error) {
+	t, err := q.tracker.Read(ctx, q.address(id.String()))
+	if err == nil {
+		return q.current(ctx, *t)
+	}
+	if !missing(err) {
+		return queueReport{}, err
+	}
+	s, err := q.client.Read(ctx, id)
+	if err != nil {
+		return queueReport{}, err
+	}
+	return q.older(s)
+}
+
+func (q feedbackQueue) classify(r queueReport) (queueItem, error) {
+	item := queueItem{ID: r.id, Status: "unverified", Attachments: len(r.files), Notes: r.notes}
+	marker := filepath.Join(q.dir, "approved", r.id+".sha256")
 	var proof []byte
 	info, err := os.Lstat(marker)
 	if err == nil && info.Mode().IsRegular() && info.Size() <= 66 {
@@ -104,39 +257,28 @@ func (q feedbackQueue) classify(s legacy.Submission) (queueItem, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return item, err
 	}
-	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(s.Manifest.Message)))
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(r.message)))
 	if strings.TrimSpace(string(proof)) == digest {
 		item.Status = "approved"
 	}
-	if item.Status == "unverified" && q.client.Origin == "http://127.0.0.1:57704" {
-		path := filepath.Join(q.dir, "approved", id+".dev")
+	if item.Status == "unverified" && q.origin == "http://127.0.0.1:57704" {
+		path := filepath.Join(q.dir, "approved", r.id+".dev")
 		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && info.Size() == 64 {
-			if raw, err := os.ReadFile(path); err == nil {
-				if string(raw) == receiver.LocalSenderProof(s.Receipt, s.Manifest) {
-					item.Status = "approved"
-				} else if older != nil {
-					if old, err := fingerprint(s.Receipt, older); err == nil && string(raw) == old {
-						item.Status = "approved"
-					}
-				}
+			if raw, err := os.ReadFile(path); err == nil && (string(raw) == r.proof || string(raw) == r.priorProof) {
+				item.Status = "approved"
 			}
 		}
 	}
-	for _, t := range s.Transfers {
-		if !t.Complete {
-			item.Status = "uploading"
-			item.Message = ""
-		}
+	if !r.complete {
+		item.Status = "uploading"
 	}
 	// A delayed approval or a completed transfer must be reconsidered.
 	// Notes are never approved by the original send. They cannot reopen a task.
-	item.Revision, err = fingerprint(q.client.Origin, s.Receipt, manifest, item.Status)
-	if err != nil {
+	if item.Revision, err = r.revision(item.Status); err != nil {
 		return item, err
 	}
-	if older != nil {
-		item.priorRevision, err = fingerprint(q.client.Origin, s.Receipt, older, item.Status)
-		if err != nil {
+	if r.priorRevision != nil {
+		if item.priorRevision, err = r.priorRevision(item.Status); err != nil {
 			return item, err
 		}
 	}
@@ -146,10 +288,8 @@ func (q feedbackQueue) classify(s legacy.Submission) (queueItem, error) {
 		item.Status = "approved"
 	}
 	if item.Status == "approved" {
-		item.Message = s.Manifest.Message
-		var review legacy.Screening
-		review.ScanText([]byte(item.Message))
-		if len(review.Flags) > 0 || item.Message == "" {
+		item.Message = r.message
+		if strings.TrimSpace(item.Message) == "" || len(ufb.ScanText([]byte(item.Message))) > 0 {
 			item.Status = "needs_review"
 			item.Message = ""
 		}
@@ -167,10 +307,17 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 	if err != nil {
 		return nil, page, err
 	}
-	page.HistoryLimited = len(history) >= 50
+	reports, next, err := q.tracker.Reports(ctx, q.origin+"/reports")
+	if err != nil {
+		return nil, page, err
+	}
+	page.HistoryLimited = len(history) >= 50 || next != ""
 	seen := map[string]bool{}
-	add := func(s legacy.Submission) error {
-		item, err := q.classify(s)
+	add := func(r queueReport, err error) error {
+		if err != nil {
+			return err
+		}
+		item, err := q.classify(r)
 		if err != nil {
 			return err
 		}
@@ -199,7 +346,19 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 		return nil
 	}
 	for i := len(history) - 1; i >= 0; i-- {
-		if err := add(history[i]); err != nil {
+		if err := add(q.older(history[i])); err != nil {
+			return nil, page, err
+		}
+	}
+	for _, t := range slices.Backward(reports) {
+		// The list leaves out the messages, which are only counted here.
+		full, err := q.tracker.Read(ctx, t.Report)
+		if missing(err) {
+			continue
+		} else if err != nil {
+			return nil, page, err
+		}
+		if err := add(q.current(ctx, *full)); err != nil {
 			return nil, page, err
 		}
 	}
@@ -218,14 +377,11 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 			if !ok || err != nil || name != id.String() || seen[name] {
 				continue
 			}
-			report, err := q.client.Read(ctx, id)
-			if errors.Is(err, legacy.StatusError(404)) || errors.Is(err, legacy.StatusError(410)) {
+			report, err := q.find(ctx, id)
+			if missing(err) {
 				continue
 			}
-			if err != nil {
-				return nil, page, err
-			}
-			if err := add(report); err != nil {
+			if err := add(report, err); err != nil {
 				return nil, page, err
 			}
 		}
@@ -238,11 +394,11 @@ func (q feedbackQueue) resolve(ctx context.Context, _ *mcp.CallToolRequest, d de
 	if err != nil || d.ID != id.String() {
 		return nil, decision{}, errors.New("invalid report ID")
 	}
-	s, err := q.client.Read(ctx, id)
+	report, err := q.find(ctx, id)
 	if err != nil {
 		return nil, decision{}, err
 	}
-	item, err := q.classify(s)
+	item, err := q.classify(report)
 	if err != nil {
 		return nil, decision{}, err
 	}

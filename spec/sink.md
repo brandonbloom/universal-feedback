@@ -231,6 +231,41 @@ A sink MAY support [resumable uploads](https://datatracker.ietf.org/doc/draft-ie
 
 A sink that accepts reports from pages on other sites MUST answer [CORS](https://fetch.spec.whatwg.org/#http-cors-protocol) preflight requests for them and allow the `Content-Type` header. A sender MUST NOT include cookies for a sink on another site.
 
+### 2.6 Sending by email
+
+A report can go to any email address. The person who gets it doesn't need UFB, or to have heard of it, so the report MUST be an ordinary email.
+
+| Part | Contents |
+| --- | --- |
+| Subject | `subject`, or the first words of the message |
+| Text | The message. Where it places a file, the file's name in square brackets |
+| After the message | The details the reporter chose to include, one to a line, such as `Version: 2.4`. Never `ufb`, `id`, `files` or `via`. |
+| Attachments | Every file in `attachments/` and `data/`, under its own name, except [comments](#5-comments-on-files-and-pages) |
+| Last line | Optionally, one short line that mentions UFB, with a link |
+
+```text
+To: sam@example.org
+Subject: Captions freeze
+
+The captions freeze after I skip ahead.
+
+[Screenshot 12.png]
+
+It happens every time.
+
+App: Corkboard
+Version: 2.4
+
+Sent with UFB: https://ufb.brandonbloom.name/
+```
+
+- The sender MUST NOT attach a `.ufb` file unless the reporter asks for one. Most people can't open it, and it would hide the pictures.
+- The line about UFB is part of what the reporter reviews, and they can remove it. Nothing else in the email mentions UFB.
+- A sender MAY add an HTML version of the text that shows pictures in their place.
+- The email comes from the reporter's own account. The composer MUST say that the recipient will see that address.
+- A composer that hands the email to a mail app MUST NOT say that it was sent, unless the mail app says so. If it can't hand over the files, it MUST name the ones the reporter still has to attach.
+- Mail services limit size, often to about 20 MB. The composer SHOULD warn about a larger report before the reporter sends it.
+
 ## 3. Finding a destination
 
 A site can describe where its feedback goes at `/.well-known/ufb.json`.
@@ -273,7 +308,9 @@ A sender looks only at the page's own origin, and only when the reporter opens f
 
 A standalone composer MUST show the audience before sending. If it is missing, the composer says that the site hasn't said who can read reports. These are the site's claims, and a sender can't verify them.
 
-To use `email`, a sender prepares a message with the bundle attached, and the reporter sends it.
+To use `email`, a sender follows section 2.6.
+
+**Destinations that haven't adopted UFB.** A standalone composer SHOULD accept a web address or an email address from the reporter. An email address always works. If a website has no description, the composer says so, and offers to send an email or save the report.
 
 ## 4. Asking for details
 
@@ -339,3 +376,75 @@ A text answer becomes a front matter field with that name. A file answer goes in
 If an important field wants a file and none is on offer, a file the reporter already attached counts as an answer when its type fits.
 
 A composer shows labels and other text from a form as plain text. It skips a group or field it can't use, and any repeat of a name, without giving up on the rest. When a draft moves to another destination, the composer uses the new form. It keeps the answers the reporter gave and shows any that the new form doesn't ask for.
+
+## 5. Comments on files and pages
+
+A comment can point at a spot in a picture, a moment in a video or a part of a web page. A composer that supports this puts the comments in `data/annotations.json`.
+
+```json
+{
+  "comments": [
+    {
+      "comment": "The label hides the selected language.",
+      "file": "attachments/Screenshot 12.png",
+      "region": {"x": 0.25, "y": 0.6, "width": 0.3, "height": 0.08}
+    },
+    {
+      "comment": "It freezes here.",
+      "file": "attachments/clip.mov",
+      "time": {"start": "00:12.5"}
+    }
+  ]
+}
+```
+
+It MUST match the [annotations schema](annotations.schema.json). Each comment has a `comment` and at least one of `file` and `page`:
+
+| Field | Meaning |
+| --- | --- |
+| `comment` | What the reporter wrote, as plain text. |
+| `file` | The path of a picture, video or recording in the report. |
+| `region` | A point, or a rectangle with `width` and `height`. Each number is a fraction of the picture as it is displayed, measured from the top left. |
+| `time` | A moment, or a range with an `end`, from the beginning of the recording. |
+| `page` | A place on a web page: a `selector`, a `quote` or a point in the `viewport`, and optionally the page's `url` and `frame`. |
+
+- A `region` or `time` needs a `file`. A picture has no `time`, and a sound recording has no `region`.
+- Times are seconds (`2.5` or `2.5s`), whole milliseconds (`2500ms`) or a clock (`00:02.5`). A range ends after it starts, and leaves out the end itself.
+- A comment about a file that isn't there keeps its text. A reader shows it without a place, and never guesses another file.
+- A reader treats the page details as untrusted. It doesn't open the address or run the selector.
+- An email has the comments as text below the message instead, such as "Screenshot 12.png, near the top left: The label hides the selected language." It leaves out `annotations.json`.
+
+## 6. Reading an email as a report
+
+This part is optional, and new enough that the details may change.
+
+People will email feedback whether or not anyone has set up a sink. A reader MAY treat an email, or a saved `.eml` file, as a report. A mailbox then becomes the simplest receiver there is, and what arrives there can move into other tools later. This is section 2.6 in reverse, but it works for any email, however it was written.
+
+An email is not a bundle. This section says how to turn one into a bundle.
+
+| In the email | In the report |
+| --- | --- |
+| `Subject` | `subject` |
+| Text | The message |
+| Attachments | Files in `attachments/`, with names made safe as in section 1.2 |
+| `Reply-To`, or else `From` | `reply` |
+| `Date` | `time`. It is when the email was written, the closest there is. |
+| `Message-ID` | `id`: the [version 5 UUID](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-5) of its [`mid:` address](https://www.rfc-editor.org/rfc/rfc2392) in the URL namespace, so reading the same email twice gives the same report |
+
+**The text.** Use the plain text part if there is one. For an email with only HTML, turn it into text, keep the words of links along with their addresses, and load nothing from the network. A sender's HTML is never shown as it is.
+
+**Pictures in the text.** A picture inside the HTML goes at that point in the message, as in section 1.1. In plain text, so does a file whose name stands alone on a line in square brackets, such as `[Screenshot 12.png]`. A picture the text doesn't place comes after it.
+
+**Details.** Section 2.6 writes details as lines such as `Version: 2.4`. A reader takes the last paragraph as details if every line has that form and at least one names a field from section 1.1. Otherwise it is part of the message. It drops the line about UFB. The person writing doesn't have to follow any of this.
+
+**Quotes and signatures.** A reader keeps them, because guessing wrong would lose someone's words. It MAY show quoted lines and everything after a `-- ` line folded.
+
+**Who sent it.** Anyone can write any address in `From`. A reader MUST NOT treat it as proof of who sent the report, or show a private report to that address, unless the mail server has verified it, for example with [DMARC](https://www.rfc-editor.org/rfc/rfc7489).
+
+**Other details:**
+
+- A reader MUST keep the original email, so nothing is lost if it reads something badly.
+- An attached `.ufb` is an attachment like any other. A reader SHOULD offer to open it as a report of its own.
+- Automatic replies and bounces aren't feedback. A mailbox reader SHOULD leave out email with an `Auto-Submitted` header other than `no`.
+- An email that answers another one is a new report. A tracker MAY use `In-Reply-To` to add it to the report it answers.
+- A sink that accepts emails over HTTP lists `message/rfc822` in `send.accepts`. No sink has to.

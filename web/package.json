@@ -4,16 +4,13 @@
   "description": "Universal Feedback Bus · alpha web SDK",
   "type": "module",
   "exports": {
-    ".": "./client.js",
+    ".": "./embed.js",
     "./report": "./report.js",
     "./sink": "./sink.js",
     "./mail": "./mail.js",
-    "./discovery": "./discovery.js",
     "./extension": "./extension.js",
-    "./embed": "./embed.js",
     "./collect": "./collect.js",
-    "./privacy": "./privacy.js",
-    "./archive": "./archive.js"
+    "./privacy": "./privacy.js"
   },
   "files": [
     "*.js",

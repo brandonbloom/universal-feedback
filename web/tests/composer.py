@@ -1,9 +1,11 @@
 """Exercise local Web SDK review in Chromium with an intercepted synthetic origin."""
 
-import hashlib
 import yaml
 import json
 import os
+from email import message_from_bytes
+from email.policy import default
+from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -16,6 +18,19 @@ def save_bundle(page):
     if page.locator("#more").is_visible():
         page.locator("#more").click()
     page.locator("#export").click()
+
+
+def read(path):
+    """Return a saved report's details, message and files."""
+    files = {}
+    data = Path(path).read_bytes()
+    if data.startswith(b"PK"):
+        with ZipFile(path) as archive:
+            assert archive.testzip() is None
+            files = {name: archive.read(name) for name in archive.namelist()}
+        data = files.pop("feedback.md")
+    _, head, message = data.decode().split("---\n", 2)
+    return yaml.load(head, Loader=yaml.BaseLoader), message, files
 
 
 def serve(route):
@@ -67,8 +82,8 @@ with sync_playwright() as playwright:
         await present({exportOnly: true});
     }""")
     assert set(requests) == {
-        "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "client.js",
-        "send-checks.js", "routes.js", "message.js", "message-editor.js",
+        "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
+        "report.js", "message.js", "message-editor.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -141,15 +156,11 @@ with sync_playwright() as playwright:
     page.locator("#message").fill("Playback test")
     with page.expect_download() as download:
         save_bundle(page)
-    with ZipFile(download.value.path()) as archive:
-        sent = yaml.safe_load(archive.read("feedback.yaml"))
-        video, notes = sent["artifacts"]
-        assert notes["name"] == "annotations.json"
-        comment, = json.loads(archive.read("artifacts/" + notes["id"]))["comments"]
-        assert comment["artifactId"] == video["id"]
-        assert comment["time"] == {"start": "0s"}
-        assert comment["comment"] == "First frame"
-        assert sent["message"] == f"Playback test\n\n[{video['name']}](artifacts/{video['id']})"
+    _, text, sent = read(download.value.path())
+    assert set(sent) == {"attachments/recording.webm", "data/annotations.json"}
+    comment, = json.loads(sent["data/annotations.json"])["comments"]
+    assert comment == {"file": "attachments/recording.webm", "time": {"start": "0s"}, "comment": "First frame"}
+    assert text == "Playback test\n\n[recording.webm](<attachments/recording.webm>)"
     page.locator("#message").fill("")
     page.locator(".attachment .handle").click()
     page.locator(".tool-menu button[aria-label^=Remove]").click()
@@ -198,9 +209,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#message")).to_have_value("")
     with page.expect_download() as exported:
         save_bundle(page)
-    with ZipFile(exported.value.path()) as archive:
-        artifacts = yaml.safe_load(archive.read("feedback.yaml"))["artifacts"]
-        assert [archive.read("artifacts/" + f["id"]) for f in artifacts] == [b"one.txt", b"two.txt"]
+    assert list(read(exported.value.path())[2].values()) == [b"one.txt", b"two.txt"]
     page.get_by_role("button", name="Remove two.txt").click()
     page.mouse.click(1, 1)
     expect(discard.get_by_text("Keep draft open")).to_be_focused()
@@ -218,12 +227,11 @@ with sync_playwright() as playwright:
         window.sent = [];
         await present({
           subject: "canary timeout", subjectSource: "generated",
-          message: "canary failed", app: "Sample", component: "Player",
-          reportingApp: "Sample", reportingAppVersion: "1.2.0", client: {
-            base: location.origin,
-            async submit(manifest) { sent.push(manifest); return {id: manifest.id} },
-            async resume() {},
-          },
+          message: "canary failed", fields: {app: "Sample", version: "1.2.0", component: "Player"},
+          delivery: {url: "/feedback", transport: async (url, {body}) => {
+            sent.push([url, body.type, Array.from(new Uint8Array(await body.arrayBuffer()))]);
+            return new Response(null, {status: 202});
+          }},
           collectors: [
             {label: "Outline", collect: outline},
             {label: "Slow", collect: () => new Promise(resolve => {
@@ -233,8 +241,8 @@ with sync_playwright() as playwright:
         });
     }""")
     page.locator("#generated").wait_for()
-    details_keys = {"app", "component", "reportingApp", "reportingAppVersion"}
-    context = page.get_by_role("checkbox", name="Include page details", exact=True)
+    details_keys = {"app", "component", "version"}
+    context = page.get_by_role("checkbox", name="Include app details", exact=True)
     expect(page.locator("#context input[type=checkbox]")).to_have_count(1)
     expect(context).to_have_accessible_description("Sample 1.2.0 / Player")
     assert context.is_checked()
@@ -272,23 +280,22 @@ with sync_playwright() as playwright:
     def save():
         with page.expect_download() as download:
             save_bundle(page)
-        with ZipFile(download.value.path()) as archive:
-            return yaml.safe_load(archive.read("feedback.yaml")), archive.testzip()
+        return read(download.value.path())
 
-    original, bad = save()
+    original, _, _ = save()
     assert page.evaluate("sessionStorage.length") == 0
-    assert original["subject"] == "canary timeout" and original["subjectSource"] == "generated"
-    assert bad is None and original["app"] == "Sample"
+    assert original["subject"] == "canary timeout" and "subjectSource" not in original
+    assert original["app"] == "Sample"
     assert original["component"] == "Player"
     context.uncheck()
     assert context.evaluate("el => el === el.getRootNode().activeElement")
-    without_context, _ = save()
+    without_context = save()[0]
     assert details_keys.isdisjoint(without_context)
     assert original["id"] != without_context["id"]
     context.check()
-    original, _ = save()
+    original = save()[0]
     assert original["app"] == "Sample" and original["component"] == "Player"
-    assert original["reportingApp"] == "Sample" and original["reportingAppVersion"] == "1.2.0"
+    assert original["version"] == "1.2.0"
     identifier.fill("canary")
     identifier.press("Enter")
     page.get_by_text("Apply changes").wait_for()
@@ -306,19 +313,14 @@ with sync_playwright() as playwright:
     page.evaluate("finish()")
     with page.expect_download() as event:
         save_bundle(page)
-    with ZipFile(event.value.path()) as archive:
-        manifest = yaml.safe_load(archive.read("feedback.yaml"))
-        assert manifest["id"] != original["id"] and details_keys.isdisjoint(manifest)
-        expect(context).not_to_be_checked()
-        assert manifest["subject"] == "[removed] timeout" and "subjectSource" not in manifest
-        assert manifest["message"] == "[removed] failed"
-        assert len(manifest["artifacts"]) == 2
-        for item in manifest["artifacts"]:
-            body = archive.read("artifacts/" + item["id"])
-            assert b"canary" not in body and "canary" not in item["name"]
-            assert hashlib.sha256(body).hexdigest() == item["sha256"]
-            if item["profile"] == "page-outline":
-                assert json.loads(body) == [{"tag": "p", "text": "Visible"}]
+    fields, text, files = read(event.value.path())
+    assert fields["id"] != original["id"] and details_keys.isdisjoint(fields)
+    expect(context).not_to_be_checked()
+    assert fields["subject"] == "[removed] timeout"
+    assert text == "[removed] failed"
+    assert set(files) == {"attachments/[removed].txt", "data/page-outline.json"}
+    assert b"canary" not in files["attachments/[removed].txt"]
+    assert json.loads(files["data/page-outline.json"]) == [{"tag": "p", "text": "Visible"}]
     page.get_by_role("button", name="Send", exact=True).click()
     success = page.get_by_role("dialog", name="Feedback sent", exact=True)
     expect(success).to_be_visible()
@@ -331,8 +333,8 @@ with sync_playwright() as playwright:
     page.keyboard.press("Enter")
     expect(success.locator("#submitted")).to_contain_text("[removed] failed")
     expect(success.locator("#submitted")).not_to_contain_text("canary")
-    expect(success.locator("#reference code")).to_have_text(manifest["id"][:8])
-    expect(success.locator("#reference span")).to_have_text(manifest["id"])
+    expect(success.locator("#reference code")).to_have_text(fields["id"][:8])
+    expect(success.locator("#reference span")).to_have_text(fields["id"])
     expect(success.locator("#reference span")).to_be_visible()
     expect(success.locator("#reference code")).to_have_css("user-select", "all")
     expect(page.locator("#where")).to_be_hidden()
@@ -340,28 +342,30 @@ with sync_playwright() as playwright:
     expect(success.get_by_role("button", name="Done")).to_be_focused()
     page.keyboard.press("Enter")
     expect(success).to_have_count(0)
-    assert json.loads(page.evaluate("JSON.stringify(sent)")) == [manifest]
+    (url, kind, body), = page.evaluate("sent")
+    assert url == "https://sample.invalid/feedback" and kind == "application/zip"
+    assert bytes(body) == Path(event.value.path()).read_bytes()
     page.set_viewport_size({"width": 320, "height": 640})
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
         let attempts = 0;
         await present({
           selectedText: "", message: "Check the docs",
-          app: "Guide", component: "Search", reportingApp: "Web", reportingAppVersion: "2",
+          fields: {app: "Guide", component: "Search", via: "Web 2"},
           delivery: {
-            url: "https://example.invalid/ufb/form",
-            organization: "Company <b>display only</b>", name: "Support",
+            url: "https://example.invalid/feedback", name: "Support <b>display only</b>",
             notice: "Public <b>issue</b>",
             async send(report) {
-              if (report.app || report.component || report.reportingApp || report.reportingAppVersion)
+              if (report.fields.app || report.fields.component || report.fields.via)
                 throw Error("Page details leaked");
               if (++attempts === 1) throw Error("Delivery failed");
             },
           },
         });
     }""")
-    expect(context).to_have_accessible_description("Guide / Search · Web 2")
+    expect(context).to_have_accessible_description("Guide / Search")
     context.uncheck()
+    page.get_by_role("checkbox", name="Include reporting app").uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator("output")).to_have_text("Delivery failed")
     expect(context).to_be_disabled()
@@ -396,7 +400,7 @@ with sync_playwright() as playwright:
         });
     }""")
     page.get_by_role("button", name="Send", exact=True).click()
-    checks = page.get_by_role("dialog", name="Send checks")
+    checks = page.get_by_role("dialog", name="Check your draft")
     expect(checks).to_contain_text("https://example.invalid")
     expect(checks).to_contain_text("potentially sensitive text")
     expect(checks).not_to_contain_text("private@example.invalid")
@@ -411,22 +415,19 @@ with sync_playwright() as playwright:
         getSelection().selectAllChildren(document.querySelector("p"));
         await present({
           message: "See attached screenshot",
-          sendChecks: [{ id: "proof", whenContains: "see", ifMissing: "file", message: "<b>Add evidence?</b>" }],
-          client: {base: location.origin, async submit(m) { sent.push(m) }, async resume() {}},
+          delivery: {url: "/feedback", async send(report) { sent.push([...report.files.keys()]) }},
         });
     }""")
     expect(page.locator("#suggestions .quote")).to_have_text("Visible")
-    warn = page.get_by_role("dialog", name="Send checks")
+    warn = page.get_by_role("dialog", name="Check your draft")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(warn).to_contain_text("a screenshot")
     expect(warn).not_to_contain_text("Selected text")
-    expect(warn).to_contain_text("App · <b>Add evidence?</b>")
-    expect(warn.locator("b")).to_have_count(0)
     warn.get_by_text("Cancel", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.get_by_label("Message", exact=True)).to_be_enabled()
     save_bundle(page)
-    expect(warn).to_contain_text("App · <b>Add evidence?</b>")
+    expect(warn).to_contain_text("a screenshot")
     warn.get_by_text("Cancel", exact=True).click()
     page.get_by_role("button", name="Send", exact=True).click()
     warn.get_by_text("Send anyway", exact=True).click()
@@ -434,7 +435,7 @@ with sync_playwright() as playwright:
     page.keyboard.press("Escape")
     expect(success).to_have_count(0)
     assert page.evaluate("sent.length") == 2
-    assert page.evaluate("sent[1].artifacts") == []
+    assert page.evaluate("sent[1]") == []
     page.evaluate("""async () => {
         const {present, selectedPageText} = await import("./embed.js");
         const el = document.createElement("p");
@@ -464,26 +465,22 @@ with sync_playwright() as playwright:
     # An undecided suggestion stays out without a prompt.
     with page.expect_download() as download:
         save_bundle(page)
-    with ZipFile(download.value.path()) as archive:
-        assert archive.namelist() == ["feedback.yaml"]
-        assert b"secret" not in archive.read("feedback.yaml")
+    assert download.value.suggested_filename == "typed-subject.md"
+    assert "secret" not in Path(download.value.path()).read_text()
     page.get_by_role("button", name="Leave out Selected text").click()
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.locator("#add-tool")).to_be_focused()
-    assert not save()[0]["artifacts"]
+    assert not save()[2]
     page.locator("#add-tool").click()
     page.get_by_role("button", name="Selected text", exact=True).click()
     with page.expect_download() as download:
         save_bundle(page)
     assert download.value.suggested_filename == "typed-subject.ufb"
-    with ZipFile(download.value.path()) as archive:
-        sent = yaml.safe_load(archive.read("feedback.yaml"))
-        assert sent["subject"] == "Typed subject" and "subjectSource" not in sent
-        artifact, = sent["artifacts"]
-        assert artifact["name"] == "selection.txt" and artifact["mediaType"] == "text/plain"
-        assert archive.read("artifacts/" + artifact["id"]).decode() == "<secret> 🪐"
+    fields, _, files = read(download.value.path())
+    assert fields["subject"] == "Typed subject"
+    assert files == {"attachments/selection.txt": "<secret> 🪐".encode()}
     page.get_by_role("button", name="Remove selection.txt").click()
-    assert not save()[0]["artifacts"]
+    assert not save()[2]
     page.locator("#add-tool").click()
     page.get_by_role("button", name="Selected text", exact=True).click()
     privacy.click()
@@ -504,10 +501,9 @@ with sync_playwright() as playwright:
         window.deliveries = [];
         const dialog = await present({
             selectedText: "", visualFeedback: {design: true},
-            app: "List", component: "Search", reportingApp: "Reporter", reportingAppVersion: "1.2.0",
-            separateReportingApp: true,
+            fields: {app: "List", component: "Search", via: "Reporter 1.2.0"}, standalone: true,
             delivery: {url: location.origin, async send(report) {
-                deliveries.push([report.id, await report.files[0].file.text()]);
+                deliveries.push([report.fields.id, await report.files.get("data/annotations.json").text()]);
                 if (deliveries.length === 1) throw Error("Receipt lost");
             }},
         });
@@ -515,7 +511,7 @@ with sync_playwright() as playwright:
     }""")
     expect(page.locator("#where")).to_contain_text("To https://sample.invalid")
     expect(privacy).to_be_hidden()
-    expect(page.locator("#reporting-app")).to_have_text("Reporter 1.2.0")
+    expect(page.locator("#made-with")).to_have_text("Reporter 1.2.0")
     expect(page.locator("#app-details")).to_have_text("List / Search")
     page.get_by_role("checkbox", name="Include app details", exact=True).uncheck()
     editor = page.locator("ufb-visual-feedback")
@@ -528,13 +524,12 @@ with sync_playwright() as playwright:
     expect(annotate).to_be_focused()
     expect(page.locator("#annotations li")).to_contain_text("Make this <b>bigger</b>")
     expect(page.locator("#annotations b")).to_have_count(0)
-    original, _ = save()
-    assert "app" not in original and original["reportingApp"] == "Reporter"
-    assert original["reportingAppVersion"] == "1.2.0"
-    assert original["artifacts"][0]["profile"] == "annotations"
+    original = save()
+    assert "app" not in original[0] and original[0]["via"] == "Reporter 1.2.0"
+    assert set(original[2]) == {"data/annotations.json"}
     annotate.click()
     editor.locator("#cancel").click()
-    assert save()[0] == original
+    assert save() == original
     annotate.click()
     editor.locator("#list button").click()
     editor.locator("#note").fill("Make this larger")
@@ -543,8 +538,8 @@ with sync_playwright() as playwright:
     expect(page.locator("#annotations li")).to_contain_text("Make this larger")
     page.mouse.click(1, 1)
     discard.get_by_text("Keep draft open").click()
-    updated, _ = save()
-    assert updated["id"] != original["id"]
+    updated = save()[0]
+    assert updated["id"] != original[0]["id"]
     assert page.evaluate("closes") == 0
     page.locator("#close").click()
     discard.get_by_text("Keep draft open").click()
@@ -557,7 +552,7 @@ with sync_playwright() as playwright:
     assert first == second and first[0] == updated["id"]
     comment, = json.loads(first[1])["comments"]
     assert comment["comment"] == "Make this larger"
-    assert set(comment) == {"id", "comment", "page"}
+    assert set(comment) == {"comment", "page"}
     assert set(comment["page"]) == {"viewport", "selector"}
     expect(details).to_have_text("#4")
     details.hover()
@@ -568,7 +563,7 @@ with sync_playwright() as playwright:
         const { present } = await import("./embed.js");
         const dialog = await present({
             selectedText: "", message: "Example <b>text</b>",
-            delivery: {url: location.origin, async send() {return {id: "item-12"}}},
+            delivery: {url: location.origin, async send() {return {ref: "Corkboard #12", page: "https://sample.invalid/12"}}},
         });
         dialog.addEventListener("close", () => closes++);
     }""")
@@ -579,7 +574,8 @@ with sync_playwright() as playwright:
     expect(success.locator("#submitted")).to_have_text("Example <b>text</b>")
     expect(success.locator("#submitted b")).to_have_count(0)
     assert page.evaluate("Object.values(sessionStorage)") == ["5"]
-    expect(success.locator("#reference code")).to_have_text("item-12")
+    expect(success.locator("#reference code")).to_have_text("Corkboard #12")
+    expect(success.get_by_role("link", name="Track this")).to_have_attribute("href", "https://sample.invalid/12")
     expect(success.locator("#reference span")).to_have_count(0)
     page.locator("#close").click()
     page.wait_for_function("closes === 2")
@@ -649,13 +645,9 @@ with sync_playwright() as playwright:
     def bundle():
         with page.expect_download() as download:
             save_bundle(page)
-        with ZipFile(download.value.path()) as archive:
-            manifest = yaml.safe_load(archive.read("feedback.yaml"))
-            return manifest, {a["name"]: archive.read("artifacts/" + a["id"]) for a in manifest.get("artifacts") or []}
+        return read(download.value.path())
 
-    manifest, _ = bundle()
-    ids = {a["name"]: a["id"] for a in manifest["artifacts"]}
-    assert f"![a \\[1\\].png](artifacts/{ids['a [1].png']})\n\nTwo. Three.\n\nFour." in manifest["message"]
+    assert "![a \\[1\\].png](<attachments/a [1].png>)\n\nTwo. Three.\n\nFour." in bundle()[1]
     menu("a [1].png", "Remove a [1].png")
     assert "One.\n\nTwo. Three." in "\n\n".join(filter(None, story()))
     page.locator("#close").click()
@@ -667,7 +659,7 @@ with sync_playwright() as playwright:
         window.sent = [];
         window.collected = 0;
         await present({
-          selectedText: "Not needed", message: ["Look:", {file: await picture("start.png")}], app: "List",
+          selectedText: "Not needed", message: ["Look:", {file: await picture("start.png")}], fields: {app: "List"},
           delivery: {url: location.origin, audience: "public", async send(report) { sent.push(report) }},
           suggestions: [{name: "log", async collect() {
             collected++;
@@ -704,7 +696,7 @@ with sync_playwright() as playwright:
     form.get_by_label("Steps").fill("Sort")
     expect(page.locator("#notice")).to_have_text("Anyone can read this report.")
     page.get_by_role("button", name="Send", exact=True).click()
-    warn = page.get_by_role("dialog", name="Send checks")
+    warn = page.get_by_role("dialog", name="Check your draft")
     expect(warn).to_contain_text("Anyone will be able to read this report")
     expect(warn).to_contain_text("Lists <b>titles</b>")
     expect(warn).not_to_contain_text("Selected text")
@@ -720,12 +712,13 @@ with sync_playwright() as playwright:
     warn.get_by_role("button", name="Leave out Account").click()
     warn.get_by_role("button", name="Send", exact=True).click()
     page.locator("#details").click()
-    expect(page.locator("#submitted")).to_contain_text("Look:\n\nstart.png", use_inner_text=True)
-    result = page.evaluate("""async () => Object.fromEntries(await Promise.all(
-        sent[0].files.map(async ({file}) => [file.name, file.type.startsWith("image") ? "" : await file.text()])))""")
+    expect(page.locator("#submitted")).to_contain_text("Look:\n\n[start.png]", use_inner_text=True)
+    fields, result = page.evaluate("""async () => [sent[0].fields, Object.fromEntries(await Promise.all(
+        [...sent[0].files].map(async ([path, file]) => [path, file.type.startsWith("image") ? "" : await file.text()])))]""")
     assert page.evaluate("collected") == 1 and len(page.evaluate("sent")) == 1
-    assert json.loads(result.pop("details.json")) == {"platform": "ios", "device": "Phone", "steps": "Sort"}
-    assert result == {"start.png": "", "app.log": "canary line"}
+    assert {"app": "List", "platform": "ios", "device": "Phone", "steps": "Sort"}.items() <= fields.items()
+    assert "account" not in fields and "browser" not in fields
+    assert result == {"attachments/start.png": "", "data/log.log": "canary line"}
     page.locator("#close").click()
 
     # Ignoring an important suggestion slows sending down without preventing it.
@@ -740,6 +733,42 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Send", exact=True).click()
     warn.get_by_role("button", name="Send without it").click()
     expect(page.get_by_role("dialog", name="Feedback sent")).to_be_visible()
-    assert page.evaluate("sent[1].files.length") == 0
+    assert page.evaluate("sent[1].files.size") == 0
+    page.locator("#details").click()
+    page.locator("#close").click()
+
+    # An email needs nothing from whoever gets it. Only the last line mentions UFB.
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        document.addEventListener("click", event => {
+          if (event.target.protocol !== "mailto:") return;
+          event.preventDefault();
+          window.mailed = event.target.href;
+        }, true);
+        await present({
+          standalone: true, selectedText: "", message: "The captions freeze.", fields: {app: "Reader", version: "2.4"},
+          delivery: {email: "sam@example.org"},
+        });
+    }""")
+    expect(page.locator("#where")).to_contain_text("To sam@example.org")
+    expect(page.locator("#where")).to_contain_text("They’ll see your email address")
+    send = page.get_by_role("button", name="Write email", exact=True)
+    send.click()
+    expect(page.locator("output")).to_contain_text("Send the email from there")
+    mail = urlparse(page.evaluate("mailed"))
+    fields = parse_qs(mail.query)
+    assert mail.path == "sam@example.org" and fields["subject"] == ["The captions freeze."]
+    assert fields["body"][0].startswith("The captions freeze.\r\n\r\nApp: Reader\r\nVersion: 2.4\r\n\r\nSent with UFB: https://")
+    page.get_by_role("checkbox", name="Mention UFB").uncheck()
+    page.locator("#files").set_input_files({"name": "note.txt", "mimeType": "text/plain", "buffer": b"private note"})
+    with page.expect_download() as download:
+        send.click()
+    draft = message_from_bytes(Path(download.value.path()).read_bytes(), policy=default)
+    assert draft["To"] == "sam@example.org" and draft["Subject"] == "The captions freeze."
+    assert "UFB" not in draft.get_body().get_content()
+    file, = draft.iter_attachments()
+    assert file.get_filename() == "note.txt" and file.get_content().strip() == "private note"
+    expect(page.locator("output")).to_contain_text("note.txt")
+    expect(page.locator("#message")).to_have_value("The captions freeze.")
     assert not errors, errors
     browser.close()

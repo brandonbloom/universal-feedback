@@ -1,8 +1,4 @@
 /** @module annotations */
-import { version } from "./routes.js";
-
-const schema = `https://brandonbloom.github.io/universal-feedback/spec/${version}/annotations.schema.json`;
-
 function check(ok, field) {
   if (!ok) throw Error("Invalid annotation " + field + ".");
 }
@@ -99,30 +95,25 @@ function mediaTarget(type, region, time) {
   }
 }
 
-/** Resolve reviewed file selections to the IDs assigned by the builder. */
-export function annotationFile(entries, files, artifacts) {
+/**
+ * Write data/annotations.json for comments on files and pages.
+ * @param {object[]} entries Comments with a file, a page or both.
+ * @param {Map} paths Path in the report by file.
+ * @returns {File} The comments, checked against the spec.
+ */
+export function annotationFile(entries, paths) {
   check(entries.length > 0 && entries.length <= 256, "count");
   const comments = entries.map(({ file, ...input }) => {
     fields(input, ["comment", "page", "region", "time"]);
     text(input.comment);
     if ("page" in input) browserTarget(input.page);
-    const item = { id: crypto.randomUUID(), ...input };
-    if (file !== undefined) {
-      const index = files.findIndex((f) => f.file === file);
-      check(
-        index >= 0 && !files.slice(index + 1).some((f) => f.file === file),
-        "file reference",
-      );
-      const artifact = artifacts[index];
-      mediaTarget(artifact.mediaType, input.region, input.time);
-      item.artifactId = artifact.id;
-    } else
+    if (file === undefined) {
       check(input.page && !("region" in input) && !("time" in input), "target");
-    return item;
+      return input;
+    }
+    check(paths.has(file), "file reference");
+    mediaTarget(file.type, input.region, input.time);
+    return { file: paths.get(file), ...input };
   });
-  return new File(
-    [JSON.stringify({ $schema: schema, comments })],
-    "annotations.json",
-    { type: "application/json" },
-  );
+  return new File([JSON.stringify({ comments }, null, 2)], "annotations.json", { type: "application/json" });
 }

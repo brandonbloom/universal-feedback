@@ -1,4 +1,4 @@
-import { isText } from "./client.js";
+import { isText } from "./draft.js";
 import { action, adoptStyles, excerpt } from "./draft-media.js";
 
 const isPicture = ({ file }) => /^image\/(png|jpeg|webp|gif)$/.test(file?.type);
@@ -41,7 +41,7 @@ export function mountSuggestions({
     if (offer.answer) details.set(offer.field.name, offer.answer);
     else {
       offer.pending = true;
-      const item = offer.file ? { file: offer.file, profile: offer.profile, source: offer.source }
+      const item = offer.file ? { file: offer.file, data: offer.data }
         : await gather(offer.collect);
       offer.pending = false;
       if (!item) return;
@@ -50,7 +50,7 @@ export function mountSuggestions({
         return;
       }
       item.suggestion = offer;
-      if (offer.field) item.source = item.field = offer.field.name;
+      if (offer.field) item.field = offer.field.name;
       media.add(item);
     }
     offer.state = "in";
@@ -167,7 +167,7 @@ export function mountSuggestions({
       offers = offers.filter(offer => !offer.answer);
       for (const item of media.files) {
         if (!item.field || wanted.some(field => field.name === item.field && field.file)) continue;
-        item.source = item.field = undefined;
+        item.field = undefined;
       }
       for (const offer of offers) {
         // Forget what an earlier form said about this offer.
@@ -193,7 +193,7 @@ export function mountSuggestions({
           input.type = "file";
           input.accept = field.file.join();
           input.onchange = async () => {
-            for (const item of await attach([...input.files])) item.source = item.field = field.name;
+            for (const item of await attach([...input.files])) item.field = field.name;
             details.attach(field.name, answered(field.name));
             media.update();
           };

@@ -18,16 +18,12 @@ import (
 	"testing"
 
 	"github.com/brandonbloom/universal-feedback/legacy"
-	"github.com/brandonbloom/universal-feedback/receiver"
 )
 
 func TestOperatorEvidence(t *testing.T) {
 	t.Setenv("UFB_CONFIRMED_REVISION", "")
 	dir := t.TempDir()
-	r, err := receiver.Open(filepath.Join(dir, "db"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	r := openReceiver(t, filepath.Join(dir, "db"))
 	defer r.Close()
 	var corrupt atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -39,7 +35,7 @@ func TestOperatorEvidence(t *testing.T) {
 		r.ServeHTTP(w, req)
 	}))
 	defer server.Close()
-	q := feedbackQueue{client: legacy.Client{Origin: server.URL}, dir: dir}
+	q := newQueue(server.URL, dir)
 	ctx := context.Background()
 	send := func(message string) legacy.Submission {
 		d := legacy.NewDraft(message)
@@ -88,7 +84,7 @@ func TestOperatorEvidence(t *testing.T) {
 		return got
 	}
 	report := send("safe\ntoken=hidden")
-	item, err := q.classify(report)
+	item, err := classifyOlder(q, report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +106,7 @@ func TestOperatorEvidence(t *testing.T) {
 		if err := os.WriteFile(marker, []byte(fmt.Sprintf("%x", sha256.Sum256([]byte(s.Manifest.Message)))), 0600); err != nil {
 			t.Fatal(err)
 		}
-		current, err := q.classify(s)
+		current, err := classifyOlder(q, s)
 		if err != nil || current.Status != "needs_review" {
 			t.Fatal(err)
 		}
@@ -190,18 +186,18 @@ func TestEvidenceUnknownCollector(t *testing.T) {
 		{Profile: "logs", MediaType: "text/plain"},
 		{Profile: "file", Source: "private", MediaType: "image/png"},
 	} {
-		if evidenceKind(a) != "unsupported" {
+		if evidenceKind(olderFile(a)) != "unsupported" {
 			t.Fatal("unsupported source exposed")
 		}
 	}
 }
 
 func TestScreenshotProfile(t *testing.T) {
-	if evidenceKind(legacy.Artifact{Profile: "screenshot", MediaType: "image/png"}) != "image" {
+	if evidenceKind(olderFile(legacy.Artifact{Profile: "screenshot", MediaType: "image/png"})) != "image" {
 		t.Fatal("expected screened image")
 	}
 	for kind, reason := range map[string]string{"video/mp4": "video", "audio/mp4": "audio", "image/heic": "unsupported image format or size"} {
-		if previewReason(legacy.Artifact{Profile: "file", MediaType: kind}) != reason {
+		if previewReason(olderFile(legacy.Artifact{Profile: "file", MediaType: kind})) != reason {
 			t.Fatal("expected type-only reason")
 		}
 	}

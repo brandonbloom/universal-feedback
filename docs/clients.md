@@ -1,10 +1,10 @@
 # Official SDKs
 
-The UFB project maintains these SDKs for applications that produce and deliver feedback. You can use an SDK to [embed a composer](web.html#embedding) in your product or build a [standalone feedback tool](model.html#feedback-entry). The SDKs share a [report builder model](builder.html). Apps can send directly or save a [bundle](bundle.html) offline.
+The UFB project maintains these SDKs for applications that produce and deliver feedback. You can use an SDK to [embed a composer](web.html#embedding) in your product or build a [standalone feedback tool](model.html#feedback-entry). Apps can send directly or save a copy offline.
 
 See [Content types](content.html) for what you can attach, preview and annotate.
 
-- **[Web](web.html)** — Add a feedback dialog to a page or use the JavaScript client behind your own UI.
+- **[Web](web.html)** — Add a feedback dialog to a page or [build your own](web.html#custom).
 - **[Swift](swift.html)** — Submit reports and resume transfers from iOS and macOS with Foundation.
 - **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.
 - **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
@@ -25,9 +25,10 @@ See [Content types](content.html) for what you can attach, preview and annotate.
 ## How the SDKs work together
 
 1. **Prepare a report locally.** Collect a message, files or both. Let the reporter review the destination and outgoing evidence.
-2. **Run [Send checks](discovery.html#send-checks).** Combine your own rules with any published in the chosen destination’s `/.well-known/ufb.json`. All five SDKs evaluate them locally. Show who suggested each change and let the reporter edit or send anyway.
-3. **Send the selection.** Let the SDK manage [delivery](delivery.html). A receipt can arrive before the last file finishes uploading.
-4. **Retry safely.** Keep the prepared report and destination. Use resumable delivery for large files.
+2. **Send the selection.** The message is safe before the last large file finishes uploading.
+3. **Retry safely.** Keep the prepared report and send the same one again.
+
+The web, Go and Python SDKs use the [current format](sink.html). Swift and Android still use the [older one](bundle.html) and move next.
 
 The SDKs are alpha under [StableVer](https://github.com/brandonbloom/StableVer). SDK versions and protocol drafts are independent. Check the receiver’s advertised draft before sending.
 

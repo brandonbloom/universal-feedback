@@ -48,10 +48,10 @@ class Protocol(TestCase):
         with patch("ufb.server.ROOT", self.root):
             client = TestClient(create(SQLiteStore(self.db)))
         for host in ("localhost:8787", "127.0.0.1:8787", "127.0.0.1:57704"):
-            for path in ("/", "/builder.html", "/demo.html", "/app/", "/ufb", "/api/go.html"):
+            for path in ("/", "/web.html", "/demo.html", "/app/", "/ufb", "/api/go.html"):
                 policy = client.get("http://" + host + path).headers["content-security-policy"]
-                allowed = host != "127.0.0.1:57704" and path in ("/", "/builder.html")
-                self.assertEqual("http://127.0.0.1:57704/ufb/form;" in policy, allowed, (host, path))
+                allowed = host != "127.0.0.1:57704" and path in ("/", "/web.html")
+                self.assertEqual("http://127.0.0.1:57704/feedback http://127.0.0.1:57704/up/;" in policy, allowed, (host, path))
 
     def test_media_preview_policy(self):
         site = self.root / "dist"

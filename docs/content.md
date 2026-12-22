@@ -11,7 +11,7 @@ A screenshot can be the whole report. A log can support a two-line message. Both
 | Video | Gallery item with playback where supported | Video file |
 | Audio | File with an optional timed comment | Audio file |
 | Text, logs and other files | Filename, size and an optional text excerpt | The entire selected file, including bytes beyond the preview |
-| Details | Related values grouped by source, such as app name and version | Common report fields or a named [collector profile](profiles.html) |
+| Details | Related values grouped by source, such as app name and version | Common report fields or a file in the report's `data` folder |
 | Annotation | A comment on a point, passage, moment or range | A separate [annotations file](annotations.html) linked to the target |
 
 A **suggestion** gives the sender a choice. The browser extension offers the tab capture and selected text. Both stay out until added. An app can mark a suggestion as [important](web.html#suggestions) to ask about it once at **Send**. Check what a screenshot reveals before adding it. A comment pin does nothing to conceal the pixels underneath.
@@ -21,7 +21,7 @@ A **suggestion** gives the sender a choice. The browser extension offers the tab
 | Editor | Add and inspect | Mark up |
 | --- | --- | --- |
 | [Embedded web composer](web.html) | Drop files, preview images, video and text, capture a screen or short recording where available | Image points and video times or ranges. Sites can also enable page comments and design suggestions. |
-| [Bundle Studio](web-app.html) | Paste images, drop files, capture media and inspect bundles | Add image points and video times or ranges to a draft. Open an imported report for inspection. |
+| [Bundle Studio](web-app.html) | Paste images, drop files, capture media and open saved reports | Add image points and video times or ranges to a draft. |
 | [Browser extension](extension.html) | Suggest the visible tab and selected text where available. Preview images, video and text. | Cover sensitive areas and comment on images and video. |
 | [Mac](macos.html) | Place pictures between paragraphs, capture a screen or window, drop files, inspect images and text | Choose an image point or type a time or range for audio or video. |
 | [iPhone and iPad](ios.html) | Place pictures between paragraphs, choose photos and files, paste images and preview text | Use the media menu for image points and typed audio or video times and ranges. |
@@ -30,23 +30,13 @@ Playback depends on device and codec support. If a preview fails, keep the file 
 
 ## Adding comments with an SDK
 
-For a freeze from 2.5 to 4.2 seconds, attach the video first. Use its artifact ID or file handle, even if two clips share a filename. The end is exclusive.
+For a freeze from 2.5 to 4.2 seconds, attach the video first. The end is exclusive.
 
 | SDK | How to add comments |
 | --- | --- |
-| [JavaScript](web.html) | Call `ReportBuilder.annotate` with the selected file, comment and target. Also supports rectangles and page targets. |
+| [JavaScript](web.html) | Put comments in [data/annotations.json](annotations.html), naming the file by its path from `report.files`. |
 | [Swift](swift.html) | Build `MediaComment` values. Add the artifact and bytes returned by `try MediaComment.attachment(comments, for: artifacts)`. |
 | [Android](android.html) | Pass a list of `MediaComment` values to `draft.review(comments)`. |
 | [Python](python.html) | Use the new manifest and files returned by `ufb.annotations.annotate(manifest, files, comments)`. |
 
-The Swift, Kotlin and Python helpers take millisecond offsets and optional point coordinates. They write the same timestamp strings as this JavaScript example.
-
-```js
-builder.annotate({
-  file: clip,
-  comment: "The picture freezes here.",
-  time: { start: "2500ms", end: "4200ms" }
-})
-```
-
-Use a [bundle](bundle.html) or [resumable delivery](delivery.html#resumable) to preserve the relationship. A simple form can send files but loses the profile and target identifiers. Prepare the report once and reuse it for retries.
+The Swift, Kotlin and Python helpers take millisecond offsets and optional point coordinates.

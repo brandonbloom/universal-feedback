@@ -257,7 +257,7 @@ func TestDocsFormPolicy(t *testing.T) {
 			r.ServeHTTP(w, req)
 			policy := w.Header().Get("Content-Security-Policy")
 			want := host != "127.0.0.1:57704" && (path == "/" || path == "/builder.html")
-			if strings.Contains(policy, "http://127.0.0.1:57704/ufb/form;") != want {
+			if strings.Contains(policy, "http://127.0.0.1:57704/feedback http://127.0.0.1:57704/up/;") != want {
 				t.Errorf("%s%s unexpected policy: %s", host, path, policy)
 			}
 		}

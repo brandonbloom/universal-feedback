@@ -67,7 +67,7 @@ def create(store: Store):
         if request.headers.get("host") in ("localhost:8787", "127.0.0.1:8787") and (
             path == "/" or path.count("/") == 1 and path.endswith(".html") and path != "/demo.html"
         ):
-            connect = "connect-src 'self' http://127.0.0.1:57704/ufb/form; "
+            connect = "connect-src 'self' http://127.0.0.1:57704/feedback http://127.0.0.1:57704/up/; "
         response.headers.update(
             {
                 "Cache-Control": "no-store",

@@ -202,12 +202,15 @@ def encode(case):
 
 
 def main():
-    for name in ("feedback.schema.json", "destination.schema.json", "form.schema.json", "report.schema.json"):
+    for name in ("feedback.schema.json", "destination.schema.json", "form.schema.json", "report.schema.json",
+                 "annotations.schema.json"):
         Draft202012Validator.check_schema(load(name))
     spec = (HERE / "sink.md").read_text()
-    description, form = (json.loads(part.split("```")[0]) for part in spec.split("```json\n")[-2:])
+    description, form, comments = (json.loads(part.split("```")[0]) for part in spec.split("```json\n")[-3:])
     SITE.validate(description)
     FORM.validate(form)
+    annotations = Draft202012Validator(load("annotations.schema.json"))
+    annotations.validate(comments)
     # The examples in the tracker spec, in order: answer, site description, report.
     answer, site, report = (json.loads(part.split("```")[0])
                             for part in (HERE / "tracker.md").read_text().split("```json\n")[1:])
@@ -233,6 +236,10 @@ def main():
         elif not case["accept"]:
             print(f"ok   {case['name']} (rejected: {reason})")
     composer = load("examples/composer.json")
+    for case in composer["annotations"]:
+        if annotations.is_valid(case["value"]) is not case["accept"]:
+            failed += 1
+            print(f"FAIL {case['name']}")
     for case in composer["blocks"]:
         got = blocks(case["message"], case["files"])
         if got != case["blocks"]:
@@ -244,7 +251,7 @@ def main():
         if got != case["shown"]:
             failed += 1
             print(f"FAIL {case['name']}: {got}")
-    cases = [*cases, *composer["blocks"], *composer["forms"]]
+    cases = [*cases, *composer["annotations"], *composer["blocks"], *composer["forms"]]
     print(f"{len(cases) - failed} of {len(cases)} examples behave as the spec says")
     return bool(failed)
 

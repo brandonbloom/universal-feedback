@@ -9,7 +9,7 @@ Who provides the form where you write and send the report? UFB calls that form t
 - **Embedded feedback** starts in a composer the product provides. For example, this site uses the [Web SDK](web.html#embedding) to open a draft when you choose **Feedback**.
 - **Standalone feedback** starts in a separate tool. For example, open the [browser extension](extension.html) or [Mac app](macos.html) to report a problem on the same page, even if the site has no feedback form.
 
-An extension can supply a screenshot to an embedded composer. Its own standalone composer can discover the site’s [destination](discovery.html). Both can send to the same team using the same report format. Neither term tells you who can read a report.
+An extension can supply a screenshot to an embedded composer. Its own standalone composer can discover the site’s [destination](sink.html). Both can send to the same team using the same report format. Neither term tells you who can read a report.
 
 ## Relationships
 

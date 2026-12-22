@@ -66,9 +66,8 @@ feedback = Path("site/feedback.html").read_text().format(
 )
 links = " ".join(f'<a href="#{page}">{sections[page]}</a>' for page in sections)
 css = (root / "style.css").read_text()
-discovery = '<link rel="ufb" type="application/json" href=".well-known/ufb.json">' if os.getenv("UFB_STATIC_SITE") == "1" else ""
 html = f"""<!doctype html><html lang="en"><head><title>UFB · Review handbook</title>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{discovery}<style>{css}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>{css}
 .wrap{{max-width:880px}}section{{padding:40px 0;border-top:1px solid var(--rule)}}
 @media print{{section{{break-before:page}}tr,pre{{break-inside:avoid}}pre{{white-space:pre-wrap}}}}
 </style></head><body><main id="top" class="wrap"><picture class="brand">

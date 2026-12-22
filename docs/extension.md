@@ -19,8 +19,8 @@ Every browser runs the same extension.
 In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safari’s extension settings. A few things can differ there:
 
 - **Screenshots.** If Safari can’t capture the tab, take a screenshot yourself, choose **Add** and then **Attach**.
-- **Sending.** If Safari blocks delivery, save a bundle and send it from the [web app](web-app.html).
-- **Saving a bundle.** Older versions, such as Safari 17, have a [bug](https://bugs.webkit.org/show_bug.cgi?id=226440) that can stop the popup from saving files. Update Safari if nothing downloads.
+- **Sending.** If Safari blocks delivery, save a copy and send it from the [web app](web-app.html).
+- **Saving a copy.** Older versions, such as Safari 17, have a [bug](https://bugs.webkit.org/show_bug.cgi?id=226440) that can stop the popup from saving files. Update Safari if nothing downloads.
 - **Drafts and history.** These stay in the extension. The UFB app can’t see them, and the popup can’t read the app’s drafts or credentials.
 
 ## Send a report
@@ -34,11 +34,11 @@ The popup uses the same composer as the [web SDK](web.html).
 5. **Answer what you like.** A site can ask for details, such as the steps you took. Every answer is optional. Details filled in for you, such as your browser, collapse into one line that you can change or leave out.
 6. Choose **Send**. The popup closes by itself. Select the number in **Feedback #1 sent** to see what you sent and copy its reference.
 
-**Send** goes ahead unless something needs a look. It asks once if the site marked something as important, your message mentions a screenshot that isn’t there, the text looks like it holds a password or address, the report will be public, or one of the site’s own [checks](discovery.html#send-checks) applies.
+**Send** goes ahead unless something needs a look. It asks once if the site marked something as important, your message mentions a screenshot that isn’t there, the text looks like it holds a password or address, or the report will be public.
 
 If delivery fails, choose **Retry delivery** to send the same report again, or **Edit** to change it. An edited report is a new one, so the site could receive both.
 
-To keep a copy without sending, choose the arrow beside **Send** and then **Save bundle**. Check your downloads before closing the popup. A bundle holds up to 16 files totaling 128 MiB. A site may accept less.
+To keep a copy without sending, choose the arrow beside **Send** and then **Save a copy**. Check your downloads before closing the popup. A report holds up to 16 files totaling 128 MiB. A site may accept less.
 
 <img class="screen" src="screens/capture.png" alt="Extension popup with a screenshot in the message">
 
@@ -46,15 +46,22 @@ To keep a copy without sending, choose the arrow beside **Send** and then **Save
 
 A site can suggest where to send feedback. You decide. Choose **Change** beside **To** to see the exact address and the site’s privacy policy, or to pick another destination.
 
-- **Another site.** Enter its address and choose **Find**. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](discovery.html).
+- **Anyone's email address.** The recipient doesn't need to know about UFB. See [Send an email](#email).
+- **Another site.** Enter its address and choose **Use**. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
 - **Use the open page’s site.** Go back to the site you’re looking at.
-- **Save a file instead.** Save a bundle to share yourself.
+- **Save a copy instead.** Share the file yourself.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
 
-Names and audience are the site’s own claims, so check the address before sharing private details. If a site doesn’t say who can read reports, the popup tells you. If the site takes [email](discovery.html#email), choose **Save email draft** and open `feedback.eml` in your mail app to send it.
+Names and audience are the site’s own claims, so check the address before sharing private details. If a site doesn’t say who can read reports, the popup tells you.
 
-The lookup sends no page path, query, cookies or draft, and skips private windows. If the page changes while the popup is open, the popup won’t send the report. If the site needs you to sign in, save a bundle to share later through the [web app](web-app.html).
+The lookup sends no page path, query, cookies or draft, and skips private windows. If the page changes while the popup is open, the popup won’t send the report.
+
+<h2 id="email">Send an email</h2>
+
+Choose **Write email**. A short message opens in your mail app, addressed and ready to send. With files, the popup downloads `feedback.eml`, a draft with the files attached. If your mail app doesn't show the files, attach them yourself.
+
+The recipient sees an ordinary email from you, with your email address. The last line says it was made with UFB. Clear **Mention UFB** to leave it out.
 
 ## Keep a draft on this device
 
@@ -66,11 +73,11 @@ To continue, choose **Open…** and **Resume saved draft**, then choose where to
 
 ## Look back at what you sent
 
-Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…** then lists your last 10 messages with their subject, date, number of files and where they went, including bundles you saved. It doesn’t keep the files. Leave this off on a shared device. **Clear history** removes the list.
+Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…** then lists your last 10 messages with their subject, date, number of files and where they went, including copies you saved. It doesn’t keep the files. Leave this off on a shared device. **Clear history** removes the list.
 
 ### When giving feedback on the UFB docs
 
-On the [hosted documentation](https://ufb.brandonbloom.name/), the popup checks the project’s published destination. On the local docs at `localhost:8787` or `127.0.0.1:8787`, it uses the local preset. **Send** posts to the collector at `127.0.0.1:57704/ufb/form` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save bundle** still works.
+On the [hosted documentation](https://ufb.brandonbloom.name/) and the local docs at `localhost:8787` or `127.0.0.1:8787`, **Send** goes to the collector at `127.0.0.1:57704/feedback` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save a copy** still works.
 
 To see reports in the local receiver, choose **Open…** and **Open local Studio**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
@@ -78,7 +85,7 @@ To see reports in the local receiver, choose **Open…** and **Open local Studio
 
 Opening the popup grants temporary access to the active tab on supported pages. The extension uses the scripting permission to check the top page’s selection once. It skips private windows, form fields, editable regions, elements marked `data-ufb-private` and selections over 16,384 UTF-16 code units. It never reads the clipboard. Included text is saved as a plain UTF-8 file named `selection.txt`. Covering part of a screenshot leaves this text unchanged.
 
-The extension requests access to the active tab. It does not automatically include the page address, page title or browsing history. Those details can still appear in your text or screenshot. Covering details replaces pixels in the saved image. The bundle contains no uncovered original. Earlier downloads and the original webpage stay unchanged.
+The extension requests access to the active tab. It does not automatically include the page address, page title or browsing history. Those details can still appear in your text or screenshot. Covering details replaces pixels in the saved image. The report contains no uncovered original. Earlier downloads and the original webpage stay unchanged.
 
 There is no automatic redaction. If you can’t check or cover the image confidently, leave it out. Save the unencrypted file somewhere you trust.
 
@@ -88,6 +95,6 @@ When the composer requests a screenshot, open **UFB · Save feedback** in the br
 
 All scripts on the receiving page can read and save the reviewed PNG. The extension shares no selected text, note, subject, video or feedback history. Each image needs a new request and confirmation. The page cannot trigger capture.
 
-In addition to active tab access, the extension requests permission to run a content script on ufb.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the documentation over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a bundle offline.
+In addition to active tab access, the extension requests permission to run a content script on ufb.brandonbloom.name, localhost and 127.0.0.1. Your browser may ask for permission to read and change data across each host. The manifest filters injection to the documentation over HTTPS and local HTTP pages on port 8787. The script checks these limits again before responding. Reload the page after enabling access. If the bridge or capture is unavailable, attach an image manually or save a copy.
 
 Composer integrations import `extensionAvailable()` and `requestScreenshot()` from `web/bridge.js`. The first resolves to a boolean within about 300 ms. Treat this as a hint because page scripts can imitate responses. The second resolves to a PNG File or rejects on cancellation, a competing request or timeout. Show toolbar instructions while waiting and keep manual attachment available.
