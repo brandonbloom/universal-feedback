@@ -42,6 +42,16 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
+### A private way for security problems
+
+Offer **Security problem?** beside the destination, and again in the question before a public report. Marking a draft changes where it goes, never what it says, and sends nothing.
+
+- Look for the site’s [security contact](sink.html) only after the person marks the draft. Show what was found and where it came from before anything is sent.
+- Never send a marked report to a public destination. If there is no private contact, say so and offer a typed address or a saved copy.
+- **Not a security problem** brings the usual destination back.
+- An embedded form offers this only if its owner gives a security contact.
+- Never guess from someone’s words that a report is about security.
+
 ### Ask only for wanted details
 
 Show detail fields such as steps, build or browser only when the app or site asks for them. An app asks through its SDK, and a site through its [description](sink.html).

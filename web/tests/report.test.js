@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { deflateRawSync } from "node:zlib";
 import { attachmentPaths, InvalidReport, packReport, readReport, ReportTooLarge, withoutFiles, writeReport } from "../report.js";
-import { findSite, listTracked, RefusedReport, replyTracked, sendReport } from "../sink.js";
+import { findSecurityContact, findSite, listTracked, readSecurityText, RefusedReport, replyTracked, sendReport } from "../sink.js";
 import { splitMessage } from "../message.js";
 
 const cases = JSON.parse(await readFile(new URL("../../spec/examples/cases.json", import.meta.url)));
@@ -109,7 +109,7 @@ test("a site's description is checked before use", async () => {
   });
   const site = await find({ name: "Board\u202e", audience: "all", send: { url: "/in" }, tracker: { reports: "https://10.0.0.1/" } });
   assert.deepEqual(site, {
-    origin: "https://example.org", name: "Board ", audience: undefined, privacy: undefined, form: undefined, email: undefined,
+    origin: "https://example.org", name: "Board ", audience: undefined, privacy: undefined, form: undefined, email: undefined, security: undefined,
     send: { url: "https://example.org/in", accepts: ["text/markdown", "application/zip"], maxBytes: undefined, later: false },
     tracker: { page: undefined, reports: undefined },
   });
@@ -122,6 +122,34 @@ test("a site's description is checked before use", async () => {
   await assert.rejects(find({}));
   await assert.rejects(find({ send: { url: "/in" } }, "http://example.org"));
   assert.equal((await find({ send: { url: "/in" } }, "http://localhost:8788")).send.url, "http://localhost:8788/in");
+});
+
+const securityCases = JSON.parse(await readFile(new URL("../../spec/examples/security.json", import.meta.url)));
+for (const { name, text, contact } of securityCases)
+  test("security.txt: " + name, () => assert.deepEqual(readSecurityText(text), contact));
+
+test("a security contact comes from security.txt, then ufb.json", async () => {
+  const find = async (page, file, site) => {
+    const asked = [];
+    const found = await findSecurityContact(page, site, async (url, options) => {
+      asked.push(url);
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.redirect, "error");
+      if (file === undefined) throw new TypeError("blocked");
+      return new Response(file, { status: file ? 200 : 404 });
+    });
+    return [found, asked];
+  };
+  const listed = "Contact: mailto:security@example.org\n", site = { security: { page: "https://example.org/report" } };
+  assert.deepEqual(await find("example.org/a?b", listed, site),
+    [{ email: "security@example.org", from: "security.txt" }, ["https://example.org/.well-known/security.txt"]]);
+  assert.deepEqual((await find("example.org", undefined, site))[0], { page: "https://example.org/report", from: "ufb.json" });
+  assert.deepEqual((await find("example.org", "Contact: tel:+1-201-555-0123", site))[0].from, "ufb.json");
+  assert.equal((await find("example.org", ""))[0], undefined);
+  assert.equal((await find("example.org", "#".repeat(40000) + "\n" + listed))[0], undefined);
+  assert.deepEqual(await find("https://github.com/sam/board/issues", listed),
+    [{ page: "https://github.com/sam/board/security", from: "GitHub" }, []]);
+  assert.equal((await find("https://github.com/settings/profile", listed))[0].from, "security.txt");
 });
 
 test("files follow when a site has a size limit", async () => {

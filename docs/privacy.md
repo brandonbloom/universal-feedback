@@ -16,6 +16,8 @@ Keep file storage private and authorize downloads through the tracker. Describe 
 
 These permissions depend on the deployment. Anyone with access to the single-user local demo can read and remove submissions.
 
+If the report is about a security hole, [find a private contact](security.html) first.
+
 ## Implemented safeguards
 
 - The demo has no background recording. Choose optional context and remove unwanted files in the draft. Sending includes the visible subject, even when an app suggested it. Edit or remove the subject before sending. The outline collector reads explicitly marked leaf text. Never mark sensitive elements.

@@ -5,9 +5,11 @@ import json
 import re
 import unicodedata
 import warnings
+from datetime import datetime, timezone
 from hashlib import sha256
+from ipaddress import ip_address
 from pathlib import Path, PurePosixPath
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import yaml
@@ -123,6 +125,42 @@ def shown(form, known):
             if answer and "file" not in field:
                 answers[name] = answer
     return names
+
+
+def security_contact(text, now):
+    """Return where a security.txt says to report a problem, or None."""
+    contacts, found = [], {}
+
+    def page(value):
+        url = urlsplit(value)
+        host = url.hostname or ""
+        try:
+            public = ip_address(host).is_global
+        except ValueError:
+            public = "." in host and not host.endswith((".local", ".localhost"))
+        return url.scheme == "https" and "@" not in url.netloc and public
+
+    for line in text.splitlines():
+        name, _, value = line.partition(":")
+        name, value = name.lower(), value.strip()
+        if name == "contact":
+            contacts.append(value)
+        elif name in ("policy", "encryption") and page(value):
+            found.setdefault(name, value)
+        elif name == "expires":
+            try:
+                if datetime.fromisoformat(value) < now:
+                    found["expired"] = True
+            except (ValueError, TypeError):
+                pass
+    for value in contacts:
+        email = re.sub(r"(?i)^mailto:", "", value).split("?")[0]
+        if re.fullmatch(r"[^\s@<>,;:/]+@[^\s@<>,;:/]+", email):
+            return {"email": email} | found
+        if page(value):
+            return {"page": value} | found
+    phone = next((value[4:] for value in contacts if value.lower().startswith("tel:")), None)
+    return {"phone": phone} | found if phone else None
 
 
 def check_path(path):
@@ -251,7 +289,13 @@ def main():
         if got != case["shown"]:
             failed += 1
             print(f"FAIL {case['name']}: {got}")
-    cases = [*cases, *composer["annotations"], *composer["blocks"], *composer["forms"]]
+    contacts = load("examples/security.json")
+    for case in contacts:
+        got = security_contact(case["text"], datetime.now(timezone.utc))
+        if got != case["contact"]:
+            failed += 1
+            print(f"FAIL {case['name']}: {got}")
+    cases = [*cases, *contacts, *composer["annotations"], *composer["blocks"], *composer["forms"]]
     print(f"{len(cases) - failed} of {len(cases)} examples behave as the spec says")
     return bool(failed)
 

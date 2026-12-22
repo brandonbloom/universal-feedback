@@ -17,8 +17,8 @@ export class RefusedReport extends Error {
  * no cookies or page address. Call this when the reporter opens feedback.
  * @param {string} page A domain or a page on the site.
  * @param {Function} [transport] Fetch-compatible function.
- * @returns {Promise<object>} The site's name, audience, privacy, send, form, email
- * and tracker. These are its own claims. A missing audience is undefined.
+ * @returns {Promise<object>} The site's name, audience, privacy, send, form, email,
+ * security and tracker. These are its own claims. A missing audience is undefined.
  */
 export async function findSite(page, transport = fetch) {
   const base = new URL("/.well-known/ufb.json", webAddress(page));
@@ -51,8 +51,102 @@ export async function findSite(page, transport = fetch) {
       later: doc.send.later === true,
     },
     email: url ? undefined : email,
+    security: securityContact(doc.security),
     tracker: { page: optional(doc.tracker?.page), reports: optional(doc.tracker?.reports) },
   };
+}
+
+const mailbox = /^[^\s@<>,;:/]+@[^\s@<>,;:/]+$/;
+
+/** Whether a web page is safe to offer: HTTPS, no password, and not on a private network. */
+function publicPage(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  const host = url.hostname;
+  // A number for a host is always an address here. Nobody publishes a public one.
+  const named = host.includes(".") && !/^[\d.]+$|^\[/.test(host) && !/\.(local|localhost)$/.test(host);
+  return url.protocol === "https:" && !url.username && !url.password && named ? url.href : undefined;
+}
+
+/**
+ * Read one security contact, as `security` in ufb.json or an app's settings gives it.
+ * @param {string} value An email address or an https page.
+ * @returns {object|undefined} {email} or {page}.
+ */
+export function securityContact(value) {
+  if (value?.email || value?.page) return value; // What findSite returned.
+  if (typeof value !== "string") return undefined;
+  const email = value.trim().replace(/^mailto:/i, "").split("?")[0];
+  if (mailbox.test(email)) return { email };
+  const page = publicPage(value.trim());
+  return page && { page };
+}
+
+/**
+ * Read a site's security.txt (RFC 9116). Mistakes elsewhere in the file don't matter.
+ * @param {string} text The file.
+ * @param {Date} [now]
+ * @returns {object|null} One of email, page or phone, with policy, encryption and expired if known.
+ */
+export function readSecurityText(text, now = new Date()) {
+  const contacts = [], links = {};
+  for (const line of text.split(/\r\n?|\n/)) {
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const name = line.slice(0, colon).toLowerCase(), value = line.slice(colon + 1).trim();
+    if (name === "contact") contacts.push(value);
+    else if (name === "policy" || name === "encryption") {
+      const page = publicPage(value);
+      if (page) links[name] ??= page;
+    } else if (name === "expires" && new Date(value) < now) links.expired = true;
+  }
+  for (const value of contacts) {
+    const contact = securityContact(value);
+    if (contact) return { ...contact, ...links };
+  }
+  const phone = contacts.find(value => /^tel:/i.test(value));
+  return phone ? { phone: phone.slice(4), ...links } : null;
+}
+
+const notRepositories = /^(about|apps|collections|enterprise|explore|features|login|marketplace|notifications|orgs|search|settings|sponsors|topics|users)$/;
+
+/** A public repository's own page for security reports. GitHub offers the form there if the project uses it. */
+export function repositoryContact(page) {
+  const url = webAddress(page), [owner, name] = url.pathname.split("/").filter(Boolean);
+  if (url.hostname !== "github.com" || !name || notRepositories.test(owner)) return undefined;
+  return { page: `https://github.com/${owner}/${name.replace(/\.git$/, "")}/security`, from: "GitHub" };
+}
+
+/** Where a site's security.txt would be, to link to when this page can't read it. */
+export function securityFile(page) {
+  return new URL("/.well-known/security.txt", webAddress(page)).href;
+}
+
+/**
+ * Find where a site wants security problems reported. Call this only once the
+ * person says that the report is about one.
+ * @param {string} page A domain or a page on the site.
+ * @param {object} [site] What findSite returned, if the site has a description.
+ * @param {Function} [transport] Fetch-compatible function.
+ * @returns {Promise<object|undefined>} One of email, page or phone, and from, the
+ * place that gave it. Policy, encryption and expired come from security.txt.
+ */
+export async function findSecurityContact(page, site, transport = fetch) {
+  const repository = repositoryContact(page);
+  if (repository) return repository;
+  let listed;
+  try {
+    const response = await transport(securityFile(page), {
+      credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) listed = readSecurityText(await readText(response, descriptionLimit));
+  } catch { /* Most sites have no file, and many don't let another page read it. */ }
+  if (site?.security && (!listed || listed.phone)) return { ...site.security, from: "ufb.json" };
+  return listed ? { ...listed, from: "security.txt" } : undefined;
 }
 
 function webAddress(input) {

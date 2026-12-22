@@ -30,6 +30,22 @@
     }
   },
   {
+    "name": "security report",
+    "markdown": "---\nsecurity: yes\n---\nAnyone can open my board without signing in.\n",
+    "accept": true,
+    "fields": {
+      "security": "yes"
+    }
+  },
+  {
+    "name": "other security value is kept",
+    "markdown": "---\nsecurity: not sure\n---\nHi\n",
+    "accept": true,
+    "fields": {
+      "security": "not sure"
+    }
+  },
+  {
     "name": "unknown field is kept",
     "markdown": "---\nboard: Groceries\n---\nHi\n",
     "accept": true,

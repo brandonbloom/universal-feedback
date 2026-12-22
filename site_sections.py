@@ -6,6 +6,7 @@ groups = {
     "Overview": {
         "start": "Introduction",
         "received": "Received feedback?",
+        "security": "Security problems",
         "changelog": "Changelog",
         "roadmap": "Roadmap",
         "vision": "Design goals",

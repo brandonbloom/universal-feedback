@@ -5,6 +5,7 @@
 - [Decision log](decisions.md): what was decided, why, and what would reopen it. It is a working document, so it stays off the site.
 - [Report fields](feedback.schema.json), [site description](destination.schema.json), [form](form.schema.json), [annotations](annotations.schema.json), [sink API](openapi.json) and [tracker report](report.schema.json)
 - [Examples](examples/cases.json): good and bad reports with the expected result
+- [security.txt examples](examples/security.json): what a composer finds in each file
 - [Composer examples](examples/composer.json): how a message splits into text and files, and which form fields show
 
 Every JSON file here is published with the site, along with the sink and tracker specs.

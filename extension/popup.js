@@ -1,7 +1,8 @@
 import { openComposer } from "./web/composer.js";
 import { mountDestination, typedMailbox } from "./web/destination.js";
 import { plainText } from "./web/message.js";
-import { findSite, sendReport } from "./web/sink.js";
+import { securityRoute } from "./web/security.js";
+import { findSecurityContact, findSite, securityFile, sendReport } from "./web/sink.js";
 import { captureVisibleTab, selectedPageText } from "./web/extension.js";
 
 const $ = selector => document.querySelector(selector);
@@ -34,6 +35,7 @@ const tool = {
   menu,
   mountDestination: container => mountDestination(container, { suggestions, edited, enter, done: () => tool.draft.focus() }),
   capture: captureTab,
+  markSecurity,
   captureLabel: "Screenshot of this tab",
   counter: () => canRemember && remember.checked ? localStorage : null,
   exported: report => rememberFeedback(report),
@@ -56,6 +58,10 @@ const docs = {
 let site, shown;
 // What the open page's site published, to come back to.
 let openSite;
+// The page to ask, even if its site published nothing for feedback.
+let place, openPlace;
+// Set while the draft is marked as a security problem.
+let secure;
 let lookupId = 0;
 
 const sameTab = async tab => {
@@ -73,6 +79,8 @@ async function describeTab(tab) {
   return findSite(publicOrigin(page));
 }
 
+const webPage = address => new URL(address.includes("://") ? address : "https://" + address);
+
 // A page must not steer a report to this machine or its private network.
 function publicOrigin(page) {
   if (page.protocol !== "https:" || !page.hostname.includes(".") ||
@@ -86,7 +94,7 @@ async function describeAddress(address) {
   const email = typedMailbox(address);
   if (email) return { email };
   if (address.includes("@")) throw Error("Enter an email address, such as sam@example.org.");
-  const origin = publicOrigin(new URL(address.includes("://") ? address : "https://" + address));
+  const origin = publicOrigin(webPage(address));
   return findSite(origin).catch(() => {
     throw Error("This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.");
   });
@@ -95,6 +103,7 @@ async function describeAddress(address) {
 /** Look up a tab or a typed address. */
 async function lookup({ tab, address }) {
   const id = ++lookupId;
+  place = tab ? tab.url : address;
   const description = tab ? await describeTab(tab) : await describeAddress(address);
   if (tab && !(await sameTab(tab))) throw Error("The page changed.");
   const found = { ...description, tab };
@@ -107,7 +116,46 @@ async function lookup({ tab, address }) {
 function use(found) {
   ++lookupId;
   site = found;
+  place = found.docs || found.email && !found.origin ? undefined : place;
+  if (found === openSite) place = openPlace;
+  if (secure) return routeSecurity();
   showDestination(undefined, placeName(site));
+}
+
+/** Mark the draft as a security problem, or take the mark off and go back to the usual destination. */
+function markSecurity(on) {
+  if (on) {
+    secure = {};
+    return routeSecurity();
+  }
+  secure = undefined;
+  ++lookupId;
+  showDestination(site || !place ? "Enter an email address or website, or save a copy."
+    : "This site doesn’t say where to send feedback. Any email address works.", site ? placeName(site) : undefined);
+}
+
+// Only a marked draft makes us read security.txt.
+async function routeSecurity() {
+  const mark = secure, from = site;
+  if (from?.email && !from.origin) mark.route = securityRoute({ typed: from.email });
+  else if (from?.docs) mark.route = securityRoute(from);
+  else if (!place) mark.route = { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
+  else {
+    const id = ++lookupId;
+    mark.route = undefined;
+    showDestination("");
+    let contact, file;
+    try {
+      const page = webPage(place);
+      publicOrigin(page);
+      contact = await findSecurityContact(page.href, from);
+      // A site has to let the extension read the file, so offer to open it instead.
+      if (!contact || contact.from === "ufb.json") file = securityFile(page.href);
+    } catch { /* Not a public site, so it has no contact to offer. */ }
+    if (id !== lookupId || secure !== mark) return;
+    mark.route = { ...securityRoute({ contact, audience: from?.audience }), file };
+  }
+  showDestination(undefined, mark.route.kind === "email" ? mark.route.contact.email : from ? placeName(from) : undefined);
 }
 
 const placeName = ({ docs, email, origin, name }) => docs ? name : email ?? new URL(origin).host;
@@ -117,6 +165,9 @@ function edited(text) {
   ++lookupId;
   const email = typedMailbox(text);
   site = email && { email };
+  place = undefined;
+  if (secure) secure.route = email ? securityRoute({ typed: email })
+    : { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
   showDestination(!text.trim() ? "Enter an email address or website, or save a copy."
     : text.includes("@") ? "Finish the email address to send this."
     : "Press Enter to ask this website where its feedback goes.");
@@ -130,6 +181,11 @@ async function enter(address) {
   try {
     return await lookup({ address });
   } catch (error) {
+    if (lookupId === started + 1 && secure && /^[^@\s]+$/.test(address)) {
+      // Many sites have a security.txt and nothing for other feedback.
+      await routeSecurity();
+      return Boolean(secure?.route?.contact);
+    }
     if (lookupId === started + 1) showDestination(error instanceof TypeError || !error.message
       ? "Couldn’t find where this site takes feedback." : error.message);
     return false;
@@ -153,16 +209,21 @@ function suggestions() {
 }
 
 function showDestination(missing, text) {
-  if (!site) {
+  const route = secure?.route;
+  if (route?.kind === "email") {
     shown = undefined;
-    return draft.setDestination(undefined, { missing, text });
+    return draft.setDestination({ email: route.contact.email }, { text, security: secure });
+  }
+  if (!site || secure && !["typed", "usual"].includes(route?.kind)) {
+    shown = undefined;
+    return draft.setDestination(undefined, { missing, text, security: secure, checking: secure && !route });
   }
   const { send, email, name, audience, privacy, form, tab } = site;
   // A few sites take text only.
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
-  if (shown?.site === site && shown.possible === possible) return;
-  shown = { site, possible };
-  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form, text });
+  if (shown?.site === site && shown.possible === possible && shown.secure === secure) return;
+  shown = { site, possible, secure };
+  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form, text, security: secure });
   draft.setDestination({
     name, audience, privacy, email, url: send?.url,
     async send(report) {
@@ -175,7 +236,7 @@ function showDestination(missing, text) {
       rememberFeedback(report, site.docs ? new URL(send.url).origin : site.origin);
       return answer;
     },
-  }, { form, text });
+  }, { form, text, security: secure });
 }
 
 /* ---------- Delivery ---------- */
@@ -242,6 +303,7 @@ async function readTab() {
     return showDestination("Send to any email address.");
   draft.setDestination(undefined, { missing: "Checking this site…", checking: true });
   const started = lookupId;
+  openPlace = tab.url;
   lookup({ tab }).catch(() => {
     if (lookupId === started + 1) showDestination("This site doesn’t say where to send feedback. Any email address works.");
   });
@@ -344,7 +406,8 @@ remember.onchange = () => {
 const readHistory = () => JSON.parse(localStorage.getItem(historyKey) ?? "[]").slice(0, 10);
 
 function rememberFeedback(report, recipient, email) {
-  if (!canRemember || !remember.checked) return;
+  // Details of a security problem shouldn't linger on this device.
+  if (!canRemember || !remember.checked || report.fields.security === "yes") return;
   try {
     const entry = { id: report.fields.id, email, subject: report.fields.subject, message: plainText(report.message, [...report.files.keys()]).trim(),
       files: report.files.size, recipient, date: Date.now() };
@@ -460,7 +523,7 @@ function upgrade(saved) {
 }
 
 function changed() {
-  if (site) showDestination();
+  if (site && !secure) showDestination();
   if (autosave.checked) persist();
   else if (editingSaved) draft.status("Unsaved changes.");
   draftReady();
@@ -522,7 +585,8 @@ $("#restore-draft").onclick = () => {
   if (!draft.empty && !confirm("Replace what you’re writing with the saved draft?")) return;
   // The draft may be about another page, so its destination needs a choice.
   ++lookupId;
-  site = undefined;
+  site = place = undefined;
+  secure = savedDraft.security ? { route: { kind: "waiting", say: "Marked as a security problem. Choose where to send it." } } : undefined;
   restored = true;
   autosave.checked = false;
   try {

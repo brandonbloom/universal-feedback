@@ -73,6 +73,7 @@ Every field is optional.
 | `reply` | An email address the reporter agreed to share for replies. |
 | `platform` | Where the product was running: `web`, `ios`, `android`, `macos`, `windows`, `linux` or another word. |
 | `os`, `browser`, `device` | The reporter's system, browser and device, such as `iOS 26.1`. |
+| `security` | `yes` if the reporter believes this is a security problem. See 3.1. |
 | `via` | The tool that made the report, with its version. |
 | `files` | Extra details about files. See 1.4. |
 
@@ -300,6 +301,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | `send.later` | Whether files can arrive later. |
 | `form` | What the receiver would like to know. See section 4. |
 | `email` | A mailbox, for a site with no sink. Used only if `send` is missing. |
+| `security` | Where to report a security problem privately: an email address or an `https` web page. See 3.1. |
 | `tracker` | Where a reporter can follow reports. See the [tracker spec](tracker.md). |
 
 A sender looks only at the page's own origin, and only when the reporter opens feedback or asks for a destination. It sends no cookies, doesn't follow redirects, and stops reading at 32 KiB. It ignores fields it doesn't know.
@@ -313,6 +315,53 @@ A standalone composer MUST show the audience before sending. If it is missing, t
 To use `email`, a sender follows section 2.6.
 
 **Destinations that haven't adopted UFB.** A standalone composer SHOULD accept a web address or an email address from the reporter. An email address always works. If a website has no description, the composer says so, and offers to send an email or save the report.
+
+**Other ways to find and reach someone.** Finding a recipient and delivering to them are separate. A standalone composer can support any of these ways, and others:
+
+| Job | Ways |
+| --- | --- |
+| Find a recipient | An address the reporter typed, `ufb.json`, `security.txt`, a project's page on a code host |
+| Deliver the report | Send it to a sink, write an email, open a web page with the report ready to copy |
+
+Whatever it supports, it SHOULD let the reporter type an email address and save the report, so there is always a way to send.
+
+### 3.1 Security problems
+
+Publishing a security problem before it is fixed can harm other people. A reporter who finds one needs a private way to reach the right person. This section is optional for composers, and helps them offer one.
+
+A composer MAY let the reporter say that a report is about a security problem. The choice adds `security: yes` to the report, or the line `Security: yes` to an email. It never sends anything, and the reporter can undo it. A composer SHOULD also offer it when it warns that a report will be public.
+
+The field is the reporter's opinion. It doesn't prove anything, and it doesn't make a report private: a receiver that doesn't know the field shows it like any other. So the composer finds a private destination first, and never relies on the receiver to hide the report.
+
+**Where it goes.** A standalone composer uses the first of these that applies:
+
+1. An email address the reporter typed.
+2. The first usable contact in the site's [`security.txt`](https://www.rfc-editor.org/rfc/rfc9116), if the composer can read it.
+3. `security` in the site description.
+4. The site's usual destination, if its `audience` is `private`. The composer says that the site names no security contact.
+5. Nowhere yet. The composer suggests writing to the owner to ask for a private contact, without the details. The reporter can type an address or save the report.
+
+A contact is a claim by the site, as in the rest of this section. The composer shows it before anything is sent. For an email address it follows section 2.6. For a web page it opens the page only when the reporter asks, and offers the report to copy or save. It MUST NOT put the report in the page's address.
+
+If the reporter picks a public destination anyway, the composer MUST warn them before sending. An embedded composer follows its owner's settings, and SHOULD use a separate security contact if the owner gives one.
+
+**Reading `security.txt`.** The file is at `/.well-known/security.txt` on the page's own origin. It says nothing about other hosts, including subdomains. The rules for fetching the site description apply here too: no cookies, no redirects and at most 32 KiB. A composer fetches it only after the reporter says that the report is about security.
+
+- Read lines of the form `Name: value`, and ignore the case of the name. Skip every other line, including comments and signatures.
+- `Contact` can appear several times, with the preferred one first. Use the first `mailto:` address or `https:` page. A bare email address counts too, because it is a common mistake. Use a `tel:` number only if there is nothing else, and just show it.
+- Offer the links in `Policy` and `Encryption` to the reporter if they are `https:`.
+- If `Expires` has passed, say that the contact may be out of date, and still offer it.
+- Never refuse the file for a mistake elsewhere in it.
+
+A browser lets a web page read another site's `security.txt` only if that site sends `Access-Control-Allow-Origin`. If it can't be read, the composer carries on with `security` in the site description, and offers a link to the file.
+
+**Handling one.** A sink or tracker that knows the field SHOULD:
+
+- keep the report out of any public list until a person decides otherwise
+- make it stand out to whoever reads reports
+- not pass it to an outside service, such as an AI model, unless a person decides to
+
+A composer SHOULD leave these reports out of any history it keeps.
 
 ## 4. Asking for details
 

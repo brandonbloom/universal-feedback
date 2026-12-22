@@ -20,6 +20,8 @@ export { selectedPageText };
  * @param {string} [options.delivery.email] An email address to use instead. The person's mail app sends it.
  * @param {string} [options.delivery.name] Who receives it, for display.
  * @param {"public"|"private"} [options.delivery.audience] Who can read reports. A public one is announced and confirmed.
+ * @param {string} [options.delivery.security] Where security problems go instead: an email address or an https page.
+ * With it, the person can say that a report is about one.
  * @param {string} [options.delivery.notice] Your own warning to show in the draft.
  * @param {number} [options.delivery.maxBytes] Largest request the address accepts.
  * @param {boolean} [options.delivery.later] Whether files can follow the message.

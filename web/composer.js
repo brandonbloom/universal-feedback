@@ -130,6 +130,7 @@ export function openComposer({
   #success-icon{display:none}
   .sent #success-icon{display:block;margin:auto;background:var(--tint);color:var(--brand);border-radius:50%;padding:11px}
 
+  #security{min-height:0;padding:2px 6px;font-size:13px}
   .composer.tool{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;overscroll-behavior:none}
   .tool #message-box #message:last-child{min-height:120px}
   .tool.sent[open]{display:flex;align-items:center;justify-content:center}
@@ -183,7 +184,8 @@ export function openComposer({
   <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
   </button>
-  <div id="actions" hidden><button type="button" id="export">Save a copy</button></div>
+  <div id="actions" hidden><button type="button" id="export">Save a copy</button>
+  <button type="button" id="mark-security" hidden>This is a security problem</button></div>
   </div></footer></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
   <p>Applying drops app details. Edited files become plain text. Excerpts show the first match in each file.</p>
@@ -263,6 +265,9 @@ export function openComposer({
   const emailNotice = "They’ll see your email address, like any email.";
   const { via, ...about } = fields;
   let includeApp = true, includeVia = true, mention = true;
+  // The mark for a security problem, and the owner's destination to come back to.
+  let secure, usual, markNext = false, panels = 0;
+  const canMark = () => !exportOnly && Boolean(tool ? tool.markSecurity : delivery?.security);
   const heading = $("#subject");
   const title = mountSubject({
     field: heading,
@@ -301,18 +306,17 @@ export function openComposer({
     $("#export").className = "send";
   } else if (!tool) showDestination();
   function showDestination({ missing, checking } = {}) {
-    for (const old of root.querySelectorAll("#target, #notice")) old.remove();
+    for (const old of root.querySelectorAll("#target, #notice, .security")) old.remove();
     const form = $("form");
-    const nowhere = tool && !delivery;
+    const nowhere = !delivery;
     $("#send").textContent = delivery?.email ? "Write email" : "Send";
-    if (tool) {
-      // Without a destination, saving is the main thing left to do.
-      const save = nowhere && !checking;
-      $("#send").hidden = save || Boolean(frozen);
-      if (save) $("#send").before($("#export"));
-      else actions.prepend($("#export"));
-      $("#export").className = save ? "send" : "";
-    }
+    // Without a destination, saving is the main thing left to do.
+    const save = nowhere && !checking;
+    $("#send").hidden = save || Boolean(frozen);
+    if (save) $("#send").before($("#export"));
+    else actions.prepend($("#export"));
+    $("#export").className = save ? "send" : "";
+    $("#mark-security").hidden = standalone || Boolean(secure) || !canMark();
     const audience = { public: "Public", private: "Private" }[delivery?.audience];
     if (standalone) {
       const to = document.createElement("div");
@@ -333,7 +337,7 @@ export function openComposer({
       if (named) address.className = "address";
       // “To” already shows an email address.
       address.textContent = tool && delivery?.email ? "" : recipient(true);
-      if (nowhere) caption.textContent = missing;
+      if (nowhere) caption.textContent = missing ?? "";
       else if (audience) to.append(...(named ? ["· " + audience + " ", address] : [address, " · " + audience]));
       else {
         const unstated = document.createElement("small");
@@ -347,6 +351,12 @@ export function openComposer({
         policy.target = "_blank";
         policy.rel = "noreferrer";
         to.append(" ", policy);
+      }
+      if (canMark() && !secure) {
+        const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
+        mark.id = "security";
+        mark.className = "plain";
+        to.append(" ", mark);
       }
       let row = $("#where");
       if (!row) {
@@ -371,9 +381,40 @@ export function openComposer({
       notice.textContent = warning;
       form.insertBefore(notice, $("#scroll"));
     }
-    if (tool) lockDraft();
+    showSecurity();
+    if (tool || dialog.open) lockDraft();
     renderContext();
   }
+  async function showSecurity() {
+    const current = ++panels;
+    if (!secure) return;
+    const { securityPanel } = await import("./security.js");
+    if (current === panels) $("form").insertBefore(securityPanel(root, secure.route, {
+      undo: () => markSecurity(false),
+      message: () => [heading.value, editor.text].filter(Boolean).join("\n\n"),
+    }), $("#scroll"));
+  }
+  /** Say that this is a security problem, or that it isn't. This changes only where the report would go. */
+  async function markSecurity(on) {
+    if (busy || frozen || proposal) return;
+    prepared = undefined;
+    showActions(false);
+    if (tool) await tool.markSecurity(on);
+    else if (on) {
+      usual = delivery;
+      const [{ securityContact }, { securityRoute }] = await Promise.all([import("./sink.js"), import("./security.js")]);
+      const route = securityRoute({ contact: securityContact(usual.security), audience: usual.audience });
+      secure = { route };
+      delivery = route.kind === "email" ? { email: route.contact.email } : route.kind === "usual" ? usual : undefined;
+      showDestination();
+    } else {
+      secure = undefined;
+      delivery = usual;
+      showDestination();
+    }
+    editor.focus();
+  }
+  $("#mark-security").onclick = () => markSecurity(true);
   let annotations = [];
   const annotate = $("#annotate");
   annotate.hidden = !visualFeedback;
@@ -634,8 +675,9 @@ export function openComposer({
   function lockDraft() {
     $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
     $("#send").disabled = $("#add-tool").disabled = $("#add-subject").disabled = $("fieldset").disabled;
+    $("#send").disabled ||= !delivery;
+    for (const mark of root.querySelectorAll("#security, #mark-security")) mark.disabled = $("fieldset").disabled;
     if (tool) {
-      $("#send").disabled ||= !delivery;
       if (destination) destination.input.disabled = $("fieldset").disabled;
     }
     annotate.disabled = $("fieldset").disabled;
@@ -738,6 +780,7 @@ export function openComposer({
         ...(includeApp && about),
         ...(includeVia && { via }),
         ...suggested.details?.values(),
+        ...(secure && { security: "yes" }),
       },
       items: media.items,
       // Leave out the editor's own markers and references to page nodes.
@@ -780,11 +823,14 @@ export function openComposer({
     if (open.length) notices.unshift(open.length === 1
       ? "Your call: this could help, but it won’t be included unless you say so."
       : "Your call: these could help, but they won’t be included unless you say so.");
+    const offerPrivate = sending && delivery.audience === "public" && canMark() && !secure &&
+      (await import("./security.js")).offerPrivate;
     const verb = !sending ? "Save" : delivery.email ? "Write email" : "Send";
     return confirmDraft({
       message, types, root, notices, proceed: verb + " anyway",
       customize(panel) {
         if (open.length) suggested.showChoices(panel, open, verb);
+        if (offerPrivate) offerPrivate(root, panel, () => { markNext = true; });
       },
     });
   };
@@ -921,6 +967,8 @@ export function openComposer({
       lockDraft();
       retry.disabled = false;
       $("#close").disabled = false;
+      if (markNext) markSecurity(true);
+      markNext = false;
     }
     if (handedOver) {
       // The person still has to send it, so the draft stays open.
@@ -1035,9 +1083,13 @@ export function openComposer({
        * Send somewhere else, and ask what that place wants to know. Pass no
        * delivery to say why there isn't one, or that a lookup is under way.
        * Pass text to replace what “To” says. Leave it out while someone types.
+       * Pass security, with the route once it is known, while the report is about
+       * a security problem.
        */
-      setDestination(next, { form, missing, checking, text } = {}) {
+      setDestination(next, { form, missing, checking, text, security } = {}) {
         delivery = next;
+        if (Boolean(secure) !== Boolean(security)) prepared = undefined;
+        secure = security;
         if (text !== undefined) destination.set(text);
         showDestination({ missing, checking });
         if (form === asked) return;
@@ -1055,6 +1107,7 @@ export function openComposer({
             : files.findIndex(item => item.file === block.file)),
           files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
           answers: suggested.given(),
+          security: Boolean(secure),
         };
       },
       restore({ subject, subjectSource, blocks, files: saved, answers = [] }) {

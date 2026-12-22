@@ -21,6 +21,11 @@
     },
     "form": {"$ref": "form.schema.json", "description": "What the receiver would like to know."},
     "email": {"type": "string", "pattern": "^[^\\s@<>,;:]+@[^\\s@<>,;:]+$", "description": "A mailbox, used only if send is missing."},
+    "security": {
+      "type": "string",
+      "anyOf": [{"pattern": "^[^\\s@<>,;:/]+@[^\\s@<>,;:/]+$"}, {"pattern": "^https://[^\\s@]+$"}],
+      "description": "Where to report a security problem privately: an email address or a web page."
+    },
     "tracker": {
       "type": "object",
       "description": "Where a reporter can follow reports.",

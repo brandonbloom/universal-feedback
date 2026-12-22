@@ -224,6 +224,11 @@ dialog {
   color: var(--muted);
   font-size: 13px;
 }
+#security {
+  min-height: 0;
+  padding: 2px 6px;
+  font-size: 13px;
+}
 #target strong {
   font-weight: 600;
 }

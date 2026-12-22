@@ -30,6 +30,8 @@ Anyone can read the file, so use an address you’re happy to make public.
 - Open the file’s address in a browser. It should load directly, without a redirect. Some hosts skip folders whose names start with a dot until you change a setting.
 - Browsers also need your site’s permission to let another site read the file. Add the header `Access-Control-Allow-Origin: *` to this one file. The extension doesn’t need it when someone is already on your site.
 
+People may also need to tell you about a security problem without the whole world reading it. [Add a private contact](security.html#contact) for that.
+
 <h2 id="more">When you want more</h2>
 
 An email address may be all you ever need. You can also add a feedback form to your app, ask for details such as a version number, or run your own receiver. Each step [works without the next one](vision.html#adoption). UFB is an early version, so expect changes. It is free under the [MIT license](LICENSE.txt).

@@ -759,6 +759,7 @@ with sync_playwright() as playwright:
     fields = parse_qs(mail.query)
     assert mail.path == "sam@example.org" and fields["subject"] == ["The captions freeze."]
     assert fields["body"][0].startswith("The captions freeze.\r\n\r\nApp: Reader\r\nVersion: 2.4\r\n\r\nSent with UFB: https://")
+    expect(page.locator("#security")).to_have_count(0)
     page.get_by_role("checkbox", name="Mention UFB").uncheck()
     page.locator("#files").set_input_files({"name": "note.txt", "mimeType": "text/plain", "buffer": b"private note"})
     with page.expect_download() as download:
@@ -770,5 +771,35 @@ with sync_playwright() as playwright:
     assert file.get_filename() == "note.txt" and file.get_content().strip() == "private note"
     expect(page.locator("output")).to_contain_text("note.txt")
     expect(page.locator("#message")).to_have_value("The captions freeze.")
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+
+    # An owner can name a separate place for security problems. A public form then offers it.
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        window.sent = [];
+        await present({
+          selectedText: "", message: "Anyone can open my board",
+          delivery: {audience: "public", security: "security@example.org", send: async report => { sent.push(report.fields); }},
+        });
+    }""")
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Check your draft").get_by_role("button", name="Report it privately").click()
+    panel = page.get_by_role("region", name="Security problem")
+    expect(panel).to_contain_text("This goes to security@example.org.")
+    page.evaluate("window.mailed = undefined")
+    send.click()
+    page.wait_for_function("window.mailed")
+    assert "Security: yes" in parse_qs(urlparse(page.evaluate("mailed")).query)["body"][0]
+    panel.get_by_role("button", name="Not a security problem").click()
+    expect(panel).to_have_count(0)
+    page.locator("#more").click()
+    page.get_by_role("button", name="This is a security problem").click()
+    expect(panel).to_be_visible()
+    panel.get_by_role("button", name="Not a security problem").click()
+    page.locator("#send").click()
+    page.get_by_text("Send anyway").click()
+    expect(page.get_by_role("dialog", name="Feedback sent")).to_be_visible()
+    assert page.evaluate("sent.map(fields => fields.security ?? null)") == [None]
     assert not errors, errors
     browser.close()

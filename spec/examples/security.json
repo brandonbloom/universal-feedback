@@ -1,0 +1,130 @@
+[
+  {
+    "name": "email",
+    "text": "Contact: mailto:security@example.org\nExpires: 2099-01-01T00:00:00Z\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "web page",
+    "text": "Contact: https://example.org/report\nExpires: 2099-01-01T00:00:00Z\n",
+    "contact": {
+      "page": "https://example.org/report"
+    }
+  },
+  {
+    "name": "the first contact is preferred",
+    "text": "Contact: https://example.org/report\nContact: mailto:security@example.org\nExpires: 2099-01-01T00:00:00Z\n",
+    "contact": {
+      "page": "https://example.org/report"
+    }
+  },
+  {
+    "name": "a phone number comes last",
+    "text": "Contact: tel:+1-201-555-0123\nContact: mailto:security@example.org\nExpires: 2099-01-01T00:00:00Z\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "only a phone number",
+    "text": "Contact: tel:+1-201-555-0123\nExpires: 2099-01-01T00:00:00Z\n",
+    "contact": {
+      "phone": "+1-201-555-0123"
+    }
+  },
+  {
+    "name": "links",
+    "text": "Contact: mailto:security@example.org\nPolicy: https://example.org/policy\nEncryption: https://example.org/key.txt\nExpires: 2099-01-01T00:00:00Z\n",
+    "contact": {
+      "email": "security@example.org",
+      "policy": "https://example.org/policy",
+      "encryption": "https://example.org/key.txt"
+    }
+  },
+  {
+    "name": "a key that isn't a web page is left out",
+    "text": "Contact: mailto:security@example.org\nEncryption: openpgp4fpr:5f2de5521c63a801ab59ccb603d49de44b29100f\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "expired",
+    "text": "Contact: mailto:security@example.org\nExpires: 2020-01-01T00:00:00Z\n",
+    "contact": {
+      "email": "security@example.org",
+      "expired": true
+    }
+  },
+  {
+    "name": "no expiry date",
+    "text": "Contact: mailto:security@example.org\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "unusable expiry date",
+    "text": "Contact: mailto:security@example.org\nExpires: next year\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "bare email address",
+    "text": "Contact: security@example.org\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "mail link with a subject",
+    "text": "Contact: mailto:security@example.org?subject=Hello\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "comments, case and Windows line endings",
+    "text": "# Contact: mailto:old@example.org\r\n\r\ncontact:   mailto:security@example.org  \r\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "signed",
+    "text": "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nContact: mailto:security@example.org\nExpires: 2099-01-01T00:00:00Z\n-----BEGIN PGP SIGNATURE-----\n\niHUEARYKAB0\n-----END PGP SIGNATURE-----\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "insecure page is skipped",
+    "text": "Contact: http://example.org/report\nContact: mailto:security@example.org\n",
+    "contact": {
+      "email": "security@example.org"
+    }
+  },
+  {
+    "name": "page address with a password is skipped",
+    "text": "Contact: https://a:b@example.org/\n",
+    "contact": null
+  },
+  {
+    "name": "page on a private network is skipped",
+    "text": "Contact: https://192.168.1.1/report\n",
+    "contact": null
+  },
+  {
+    "name": "not a security.txt",
+    "text": "<!doctype html>\n<title>Not found</title>\n<p>Contact: us</p>\n",
+    "contact": null
+  },
+  {
+    "name": "empty",
+    "text": "",
+    "contact": null
+  }
+]

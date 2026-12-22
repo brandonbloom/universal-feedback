@@ -4,7 +4,8 @@ import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSucce
 import { bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
-import { findSite, readTracked, replyTracked, sendReport } from "../web/sink.js";
+import { offerPrivate, securityPanel, securityRoute } from "../web/security.js";
+import { findSecurityContact, findSite, readTracked, replyTracked, securityFile, sendReport } from "../web/sink.js";
 import {
   confirmDraft, feedbackReference, prepareReport, recipientNotices, reportFilename, sendProblem,
 } from "../web/draft.js";
@@ -115,13 +116,64 @@ const local = {
   name: "Local demo",
   later: true,
 };
-let selected, draftRecipient, formReady, lookupId = 0;
+// Where the draft goes now, and the usual destination that a security problem sets aside.
+// The place is a website that says nothing about feedback, which can still name a security contact.
+let selected, usual, place, secure;
+let draftRecipient, formReady, lookupId = 0;
 // Destinations used in this visit, newest first.
 let used = [];
 const placeName = ({ name, email, origin }) => email ?? (origin ? new URL(origin).host : name);
 // Only a built-in demo can be restored without a fresh discovery.
 function recipient() {
   return selected === local ? "local" : selected ? selected.email ?? new URL(selected.url).origin : null;
+}
+
+const waiting = { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
+
+/** Mark the draft as a security problem, or take the mark off and go back to the usual destination. */
+async function markSecurity(on) {
+  if (busy || imported) return;
+  secure = on ? {} : undefined;
+  draft = undefined;
+  if (on) await routeSecurity();
+  else {
+    to.set(usual ? placeName(usual) : place ?? "");
+    selectDestination(usual);
+    draftRecipient &&= recipient();
+  }
+  persist();
+  editor.focus();
+}
+
+// Only a marked draft makes us ask for security.txt.
+async function routeSecurity() {
+  const mark = secure, site = usual, page = site?.origin ?? place;
+  if (site === local) mark.route = { kind: "usual", say: "Marked as a security problem. This demo stays on your computer." };
+  else if (site?.email && !site.origin) mark.route = securityRoute({ typed: site.email });
+  else if (!page) mark.route = waiting;
+  else {
+    mark.route = undefined;
+    use(null, "");
+    const started = lookupId;
+    const contact = await findSecurityContact(page, site).catch(() => undefined);
+    if (started !== lookupId || secure !== mark) return;
+    mark.route = securityRoute({ contact, audience: site?.audience });
+    // Most sites don't let another page read the file, so offer to open it.
+    if (!contact || contact.from === "ufb.json")
+      mark.route.file = securityFile(page);
+  }
+  const { kind, contact } = mark.route;
+  if (kind === "email") to.set(contact.email);
+  use(kind === "email" ? { email: contact.email } : ["typed", "usual"].includes(kind) ? site : null, "");
+  if (hasContent()) draftRecipient = recipient();
+}
+
+function showSecurity() {
+  document.querySelector(".security")?.remove();
+  if (secure) $("notice").after(securityPanel(document, secure.route, {
+    undo: () => markSecurity(false),
+    message: () => [subject.value, editor.text].filter(Boolean).join("\n\n"),
+  }));
 }
 
 function showDestination(missing) {
@@ -139,7 +191,7 @@ function showDestination(missing) {
   }
   const audience = { public: "Public", private: "Private" }[selected?.audience];
   if (audience) target.append(named ? "· " : "", audience, " · ");
-  target.append(selected ? address : missing || "Choose a destination to send this, or save a copy.");
+  target.append(selected ? address : missing ?? "Choose a destination to send this, or save a copy.");
   if (selected?.privacy) {
     const link = element("a", "Privacy policy");
     link.href = selected.privacy;
@@ -147,6 +199,14 @@ function showDestination(missing) {
     link.rel = "noopener noreferrer";
     target.append(" · ", link);
   }
+  if (!secure && !imported) {
+    const mark = element("button", "Security problem?");
+    mark.className = "plain";
+    mark.id = "security";
+    mark.onclick = () => markSecurity(true);
+    target.append(" ", mark);
+  }
+  showSecurity();
 
   let notice = "";
   if (!selected);
@@ -163,6 +223,12 @@ function showDestination(missing) {
 }
 
 function selectDestination(destination, missing) {
+  usual = destination;
+  if (secure) routeSecurity();
+  else use(destination, missing);
+}
+
+function use(destination, missing) {
   ++lookupId;
   selected = destination;
   showDestination(missing);
@@ -182,6 +248,7 @@ function askDetails(given) {
 }
 
 function routeDraft(destination, missing, typing) {
+  place = undefined;
   selectDestination(destination, missing);
   // A prepared draft holds answers to the last destination's questions.
   if (!imported) draft = undefined;
@@ -214,8 +281,14 @@ async function lookUp(text) {
   }
   if (started !== lookupId) return false;
   if (destination) await pick(destination);
-  else showDestination(missing);
-  return Boolean(destination);
+  else if (secure && !text.includes("@")) {
+    place = text;
+    await routeSecurity();
+  } else {
+    if (!text.includes("@")) place = text;
+    showDestination(missing);
+  }
+  return Boolean(selected);
 }
 
 function values() {
@@ -268,12 +341,14 @@ function snapshot(manual) {
     answers: suggested.given(),
     includeContext,
     recipient: recipient(),
+    security: Boolean(secure),
     originalRecipient: draftRecipient,
     files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
     draft,
     imported,
     manual,
-    receipts: manual ? [] : receipts,
+    // Details of a security problem shouldn’t linger on this device after it is reported.
+    receipts: manual ? [] : receipts.filter(receipt => receipt.sent?.fields.security !== "yes"),
   };
 }
 
@@ -333,6 +408,8 @@ function restore() {
   const demo = saved.recipient === "local" && !hosted;
   const address = saved.recipient && saved.recipient !== "local" ? saved.recipient : "";
   const email = typedMailbox(address);
+  secure = saved.security ? {} : undefined;
+  place = undefined;
   to.set(demo ? local.name : address.replace("https://", ""));
   selectDestination(demo ? local : email ? { email } : null, address
     ? "Press Enter in “To” to check this website again." : "Choose where to send the restored draft.");
@@ -423,6 +500,11 @@ function replaceable() {
 
 function reset() {
   imported = false;
+  if (secure) {
+    secure = undefined;
+    to.set(usual ? placeName(usual) : place ?? "");
+    selectDestination(usual);
+  }
   fill({}, [""], []);
   changed();
   render();
@@ -441,8 +523,12 @@ $("edit").onclick = () => {
     return;
   }
   imported = false;
+  const marked = context.security === "yes";
+  if (marked) delete context.security;
   changed();
   render();
+  showDestination();
+  if (marked) markSecurity(true);
 };
 
 async function run(action) {
@@ -468,8 +554,14 @@ async function load(file) {
   const result = await openReport(file);
   if (!replaceable()) return;
   draft = result;
-  draftRecipient = recipient();
   imported = true;
+  // The report carries its own mark.
+  if (secure) {
+    secure = undefined;
+    to.set(usual ? placeName(usual) : place ?? "");
+  }
+  selectDestination(usual);
+  draftRecipient = recipient();
   const { blocks, items } = reportItems(draft, splitMessage);
   fill(draft.fields, blocks, items);
   await askDetails([]);
@@ -538,6 +630,7 @@ async function prepare() {
       ...(includeContext && context),
       subject: subject.value.trim() ? subject.value : undefined,
       ...suggested.details?.values(),
+      ...(secure && { security: "yes" }),
     },
     items: media.items,
   });
@@ -580,6 +673,7 @@ async function checkEvidence(sending = false) {
     message, types, notices, proceed: verb + " anyway",
     customize(panel) {
       if (open.length) suggested.showChoices(panel, open, verb);
+      if (sending && selected?.audience === "public" && !secure && !imported) offerPrivate(document, panel, () => { markNext = true; });
     },
   });
 }
@@ -667,8 +761,9 @@ $("modal").onclose = () => {
   $("history").replaceChildren();
   $("note").value = "";
 };
-$("send").onclick = () =>
-  run(async () => {
+let markNext = false;
+$("send").onclick = async () => {
+  await run(async () => {
     if (!(await checkEvidence(true))) return;
     await prepare();
     if (!selected) throw Error("Choose a destination.");
@@ -694,6 +789,9 @@ $("send").onclick = () =>
     reset();
     showSuccessfulSend($("status"), id, own);
   });
+  if (markNext) markSecurity(true);
+  markNext = false;
+};
 
 // Receipt media is loaded on demand and never included in draft persistence.
 const receiptPreviews = new Set();

@@ -73,3 +73,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does each question get its own ID? | No. The hosted tracker has them today. | 5 | People answer the wrong question |
 | Can a guest follow a report? | Yes, by a private link given once. A repeat never reveals it. | 1 | Guests often lose the link |
 | Are drafts sent by whichever device is last? | No. Send must match the version the reporter saw. | 1 | |
+| What makes a report a security report? | The reporter says so, and it carries `security: yes`. Severity, CVE numbers and deadlines stay out. | Brandon approved the plan, 5 | |
+| Where does a security report go? | `security.txt` first, then `security` in `ufb.json`, then a private destination. Never a public one without a warning. | Brandon asked for both files, 4 | Sites keep the two files different |
+| Which ways of finding and reaching someone must a client support? | A typed email address and saving. The rest, such as `security.txt` or GitHub, are optional. | Brandon called these optional modules, 2 | |
+| Does the composer guess that a report is about security? | No. It never reads the words to decide. | 1, 5 | |

@@ -703,6 +703,79 @@ def narrate(browser, base, folder):
     assert not errors, errors
 
 
+def security(browser, base, folder):
+    page = browser.new_page()
+    page.set_default_timeout(4000)
+    errors, asked = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    source(page, base)
+    files = {"https://public.test/.well-known/ufb.json": json.dumps(
+                 {"name": "Board", "audience": "public", "send": {"url": "/in"}, "security": "security@public.test"}),
+             "https://bare.test/.well-known/security.txt": "Contact: https://bare.test/report\n"}
+
+    def site(route):
+        asked.append(route.request.url)
+        text = files.get(route.request.url)
+        # Most sites don't let another page read security.txt.
+        route.fulfill(status=200 if text else 404, headers=CORS if text else {}, body=text or "")
+
+    page.route(re.compile(r"https://\w+\.test/"), site)
+    page.goto(base + "/app/")
+    ui = page.locator
+    panel = page.get_by_role("region", name="Security problem")
+    undo = page.get_by_role("button", name="Not a security problem")
+
+    def go(address):
+        ui("#to").fill(address)
+        ui("#to").press("Enter")
+
+    # The question before a public report offers the private way.
+    go("public.test")
+    expect(ui("#target")).to_contain_text("Board · Public")
+    ui("#message").fill("Anyone can open my board")
+    ui("#send").click()
+    assert not any("security.txt" in url for url in asked)
+    page.get_by_role("button", name="Report it privately").click()
+    expect(panel).to_contain_text("This goes to security@public.test, from the site’s ufb.json.")
+    expect(panel.get_by_role("link", name="Check their security.txt")).to_have_attribute(
+        "href", "https://public.test/.well-known/security.txt")
+    expect(ui("#to")).to_have_value("security@public.test")
+    expect(ui("#send")).to_have_text("Write email")
+    ui("#more").click()
+    with page.expect_download() as event:
+        ui("#save").click()
+    assert unpack(event.value.path())[0]["security"] == "yes"
+    undo.click()
+    expect(ui("#to")).to_have_value("public.test")
+    expect(ui("#target")).to_contain_text("Board · Public")
+
+    # A site can have a security contact and nothing for other feedback.
+    go("bare.test")
+    expect(ui("#target")).to_contain_text("doesn’t say where to send feedback")
+    page.get_by_role("button", name="Security problem?").click()
+    expect(panel.get_by_role("link", name="Open bare.test")).to_have_attribute("href", "https://bare.test/report")
+    expect(ui("#send")).to_be_disabled()
+    go("none.test")
+    expect(panel).to_contain_text("No private contact was found")
+    expect(ui("#send")).to_be_disabled()
+    ui("#to").fill("sam@example.net")
+    expect(panel).to_contain_text("the address you typed")
+    expect(ui("#send")).to_be_enabled()
+
+    # The mark survives a saved draft, and starting over drops it.
+    ui("#more").click()
+    ui("#save-draft").click()
+    expect(ui("#storage")).to_contain_text("Draft saved")
+    page.reload()
+    ui("#restore").click()
+    expect(panel).to_contain_text("the address you typed")
+    page.on("dialog", lambda dialog: dialog.accept())
+    ui("#clear").click()
+    expect(panel).to_have_count(0)
+    assert not errors, errors
+    page.close()
+
+
 NOTE_ID = "94939d95-4cd7-4099-8ea0-6b7cfbf0483e"
 
 
@@ -732,6 +805,7 @@ def main():
                 browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"))
                 exercise(browser, base, folder)
                 narrate(browser, base, folder)
+                security(browser, base, folder)
                 browser.close()
         finally:
             receiver.terminate()

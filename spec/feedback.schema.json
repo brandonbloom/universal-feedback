@@ -16,6 +16,7 @@
     "os": {"$ref": "#/$defs/line", "description": "The reporter's operating system and its version."},
     "browser": {"$ref": "#/$defs/line", "description": "The reporter's browser and its version."},
     "device": {"$ref": "#/$defs/line", "description": "The reporter's device."},
+    "security": {"const": "yes", "description": "The reporter believes this is a security problem."},
     "via": {"$ref": "#/$defs/line", "description": "The tool that made the report, with its version."},
     "files": {"type": "array", "items": {"$ref": "#/$defs/file"}, "description": "Extra details about files."}
   },

@@ -41,6 +41,7 @@ present({ delivery: { email: "feedback@example.org" } });
 | `url` | Takes the report. The default is `/feedback`. |
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
 | `audience` | `"public"` or `"private"`. A public one shows a warning and asks before sending. |
+| `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
 | `notice` | Your own warning, such as “This creates a public issue.” |
 | `maxBytes`, `later` | The largest request you accept, and whether files can follow the message. |
 | `transport` | A function like `fetch`, to [use your site's session](#sender). |

@@ -167,6 +167,7 @@ class Popup:
 
     def __init__(self, browser, sites, setup="", context=None, size=(540, 580)):
         self.sites, self.lookups, self.posts, self.answers = sites, [], [], []
+        self.security = {}  # An origin and its security.txt.
         self.context = context or browser.new_context(viewport={"width": size[0], "height": size[1]})
         self.page = self.context.new_page()
         self.page.set_default_timeout(8000)
@@ -194,6 +195,11 @@ class Popup:
             if site is None:
                 return route.fulfill(status=404, headers=CORS)
             return route.fulfill(json=site, headers=CORS)
+        if request.url.endswith("/.well-known/security.txt"):
+            assert request.method == "GET" and "cookie" not in request.headers and "referer" not in request.headers
+            self.lookups.append(request.url)
+            text = self.security.get(f"{url.scheme}://{url.netloc}")
+            return route.fulfill(status=200 if text else 404, headers=CORS, body=text or "")
         if site is None:
             return route.abort()
         if request.method == "OPTIONS":
@@ -437,6 +443,72 @@ def delivery(browser):
     mail.done()
 
 
+def security(browser):
+    site = {"name": "Board", "audience": "public", "send": {"url": "/feedback"}}
+    popup = Popup(browser, {"https://site.test": site, "https://inside.test": {"audience": "private", "send": {"url": "/in"}},
+                            "https://listed.test": {**site, "security": "https://listed.test/report"}})
+    popup.security = {"https://site.test": "Contact: mailto:security@site.test\nPolicy: https://site.test/policy\n"
+                                           "Expires: 2020-01-01T00:00:00Z\n",
+                      "https://bare.test": "Contact: security@bare.test\n"}
+    page, panel = popup.page, popup.page.get_by_role("region", name="Security problem")
+    mark, undo = popup.button("Security problem?"), popup.button("Not a security problem")
+    page.locator("#more").click()
+    page.locator("#remember").check()
+    page.keyboard.press("Escape")
+
+    # The question before a public report offers the private way. Nothing reads security.txt until then.
+    popup.message.fill("Anyone can open my board")
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Check your draft").get_by_role("button", name="Report it privately").click()
+    expect(panel).to_contain_text("security@site.test, from the site’s security.txt. That file has expired")
+    expect(panel.get_by_role("link", name="Their policy")).to_have_attribute("href", "https://site.test/policy")
+    expect(page.locator("#to")).to_have_value("security@site.test")
+    expect(page.locator("#notice")).to_have_count(0)
+    assert popup.lookups[-1] == "https://site.test/.well-known/security.txt" and len(popup.lookups) == 2
+    popup.button("Write email").click()
+    page.wait_for_function("window.mailed")
+    assert "Security: yes" in unquote(page.evaluate("mailed")) and not popup.posts
+    assert page.evaluate("localStorage.getItem('ufb.exports')") is None
+    assert popup.save()[0]["security"] == "yes"
+
+    # Taking the mark off goes back to the site.
+    undo.click()
+    expect(panel).to_have_count(0)
+    expect(page.locator("#to")).to_have_value("site.test")
+    expect(page.locator("#where")).to_contain_text("Public")
+    assert "security" not in popup.save()[0]
+
+    # A typed address wins. Sites without any feedback description still count.
+    mark.click()
+    page.locator("#to").fill("sam@example.net")
+    expect(panel).to_contain_text("the address you typed")
+    expect(popup.button("Write email")).to_be_enabled()
+    popup.find("bare.test")
+    expect(page.locator("#to")).to_have_value("security@bare.test")
+    popup.find("listed.test")
+    expect(panel.get_by_role("link", name="Open listed.test")).to_have_attribute("href", "https://listed.test/report")
+    expect(page.locator("#send")).to_be_hidden()
+    popup.find("inside.test")
+    expect(panel).to_contain_text("usual private address")
+    page.locator("#send").click()
+    expect(page.get_by_role("heading", name="sent")).to_be_visible()
+    (url, body), = popup.posts
+    assert url == "https://inside.test/in" and b'security: "yes"' in body
+
+    # With no private contact, a public site gets nothing.
+    del popup.security["https://site.test"]
+    popup.open()
+    popup.message.fill("Anyone can open my board")
+    mark.click()
+    expect(panel).to_contain_text("No private contact was found")
+    expect(page.locator("#send")).to_be_hidden()
+    popup.find("127.0.0.1")
+    expect(page.locator("#send")).to_be_hidden()
+    assert not any("127.0.0.1" in url for url in popup.lookups)
+    assert len(popup.posts) == 1
+    popup.done()
+
+
 def dogfood(browser):
     popup = Popup(browser, {}, f"window.activePage = {json.dumps(DOCS + 'index.html?q=secret#private')};" + """
       window.posts = [];
@@ -622,7 +694,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     executable = os.getenv("CHROMIUM") or shutil.which("chromium")
     chosen = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     browser = p.chromium.launch(executable_path=executable)
-    for check in (writing, delivery, dogfood, drafts, limits):
+    for check in (writing, delivery, security, dogfood, drafts, limits):
         if not chosen or check.__name__ in chosen:
             check(browser)
             print(check.__name__, "OK")
