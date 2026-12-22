@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 	bolt "go.etcd.io/bbolt"
 )
@@ -57,8 +57,8 @@ func check(t *testing.T, r *Receiver, method, path string, data []byte, status i
 	return w.Body.Bytes()
 }
 
-func synthetic(data []byte) ufb.Manifest {
-	a := ufb.Artifact{
+func synthetic(data []byte) legacy.Manifest {
+	a := legacy.Artifact{
 		ID:        uuid.New(),
 		Name:      "private.txt",
 		Profile:   "file",
@@ -66,11 +66,11 @@ func synthetic(data []byte) ufb.Manifest {
 		Size:      int64(len(data)),
 		SHA256:    fmt.Sprintf("%x", sha256.Sum256(data)),
 	}
-	return ufb.Manifest{
-		Version:   ufb.Version,
+	return legacy.Manifest{
+		Version:   legacy.Version,
 		ID:        uuid.New(),
 		Message:   "synthetic",
-		Artifacts: []ufb.Artifact{a},
+		Artifacts: []legacy.Artifact{a},
 	}
 }
 
@@ -80,7 +80,7 @@ func TestConcurrentRetries(t *testing.T) {
 	m := synthetic(data)
 	path := collection + "/" + m.ID.String()
 	part := path + "/" + m.Artifacts[0].Path() + "?offset=0"
-	n := ufb.Note{ID: uuid.New(), Message: "synthetic note"}
+	n := legacy.Note{ID: uuid.New(), Message: "synthetic note"}
 	race := func(method, url string, body []byte, success, retry int) {
 		t.Helper()
 		results := make(chan *httptest.ResponseRecorder, 8)
@@ -111,7 +111,7 @@ func TestConcurrentRetries(t *testing.T) {
 	n.Message = "changed"
 	check(t, r, "POST", path+"/notes", encode(t, n), 409)
 	race("PUT", part, data, 200, 409)
-	var got ufb.Submission
+	var got legacy.Submission
 	if err := json.Unmarshal(check(t, r, "GET", path, nil, 200), &got); err != nil || len(got.Notes) != 1 || !got.Transfers[0].Complete {
 		t.Fatal(got, err)
 	}
@@ -143,7 +143,7 @@ func TestLateReviewAndUpgrade(t *testing.T) {
 	check(t, r, "POST", collection, encode(t, m), 200)
 	check(t, r, "PUT", part+"?offset=0", data[:3], 200)
 	check(t, r, "PUT", path+"/"+binary.Path()+"?offset=0", []byte{0}, 200)
-	note := ufb.Note{ID: uuid.New(), Message: "sample@example.invalid"}
+	note := legacy.Note{ID: uuid.New(), Message: "sample@example.invalid"}
 	check(t, r, "POST", path+"/notes", encode(t, note), 200)
 	review := func(status string) []byte {
 		t.Helper()
@@ -214,9 +214,9 @@ func TestLateReviewAndUpgrade(t *testing.T) {
 
 func TestAdmissionAndHistory(t *testing.T) {
 	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
-	submit := func(status int) ufb.Manifest {
+	submit := func(status int) legacy.Manifest {
 		m := synthetic([]byte("x"))
-		m.Artifacts[0].Size = ufb.MaxBytes
+		m.Artifacts[0].Size = legacy.MaxBytes
 		check(t, r, "POST", collection, encode(t, m), status)
 		return m
 	}
@@ -228,7 +228,7 @@ func TestAdmissionAndHistory(t *testing.T) {
 	rejected := submit(507)
 	check(t, r, "POST", collection, encode(t, first), 200)
 	check(t, r, "GET", collection+"/"+rejected.ID.String(), nil, 404)
-	var history []ufb.Submission
+	var history []legacy.Submission
 	if err := json.Unmarshal(check(t, r, "GET", collection+"?limit=1", nil, 200), &history); err != nil || len(history) != 1 || history[0].ID != last.ID {
 		t.Fatal(history, err)
 	}
@@ -236,7 +236,7 @@ func TestAdmissionAndHistory(t *testing.T) {
 	check(t, r, "PUT", path+"/"+last.Artifacts[0].Path()+"?offset=0", []byte("x"), 200)
 	check(t, r, "DELETE", path, nil, 204)
 	check(t, r, "POST", collection, encode(t, rejected), 200)
-	n := ufb.Note{Message: strings.Repeat("x", 16384)}
+	n := legacy.Note{Message: strings.Repeat("x", 16384)}
 	notes := collection + "/" + first.ID.String() + "/notes"
 	for range 7 {
 		n.ID = uuid.New()
@@ -335,23 +335,23 @@ func TestFragmentRecovery(t *testing.T) {
 
 func TestLegacySchemaRetry(t *testing.T) {
 	r := openTest(t, filepath.Join(t.TempDir(), "test.db"))
-	m := ufb.NewDraft("message").Manifest
-	legacy := []byte(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"message","artifacts":[]}`, ufb.Version, m.ID))
-	if !bytes.Equal(LocalManifest(m), legacy) {
+	m := legacy.NewDraft("message").Manifest
+	older := []byte(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"message","artifacts":[]}`, legacy.Version, m.ID))
+	if !bytes.Equal(LocalManifest(m), older) {
 		t.Fatal("local fingerprint encoding changed")
 	}
 	current := encode(t, m)
-	if !bytes.Contains(current, []byte(`"$schema":"`+ufb.ManifestSchema+`"`)) || bytes.Contains(current, []byte(`"ufb":`)) {
+	if !bytes.Contains(current, []byte(`"$schema":"`+legacy.ManifestSchema+`"`)) || bytes.Contains(current, []byte(`"ufb":`)) {
 		t.Fatal("missing canonical schema")
 	}
-	receipt := check(t, r, "POST", collection, legacy, 200)
+	receipt := check(t, r, "POST", collection, older, 200)
 	if !bytes.Equal(receipt, check(t, r, "POST", collection, current, 200)) {
 		t.Fatal("receipt changed on retry")
 	}
-	for _, key := range []string{`"$schema":null,`, `"$schema":"` + ufb.ManifestSchema + `",`} {
-		check(t, r, "POST", collection, []byte("{"+key+string(legacy[1:])), 422)
+	for _, key := range []string{`"$schema":null,`, `"$schema":"` + legacy.ManifestSchema + `",`} {
+		check(t, r, "POST", collection, []byte("{"+key+string(older[1:])), 422)
 	}
-	check(t, r, "POST", collection, bytes.Replace(current, []byte(ufb.ManifestSchema), []byte(ufb.FeedbackSchema), 1), 422)
+	check(t, r, "POST", collection, bytes.Replace(current, []byte(legacy.ManifestSchema), []byte(legacy.FeedbackSchema), 1), 422)
 	m.Message = "changed"
 	check(t, r, "POST", collection, encode(t, m), 409)
 }

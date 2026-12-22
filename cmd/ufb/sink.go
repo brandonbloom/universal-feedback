@@ -12,7 +12,7 @@ import (
 	"github.com/brandonbloom/universal-feedback/sink"
 )
 
-// serveSink runs the draft one-way receiver on loopback.
+// serveSink runs a receiver on loopback.
 func serveSink(args []string) error {
 	flags := flag.NewFlagSet("sink", flag.ContinueOnError)
 	port := flags.Int("port", 8788, "loopback port")
@@ -20,6 +20,7 @@ func serveSink(args []string) error {
 	name := flags.String("name", "", "who receives the feedback")
 	audience := flags.String("audience", "", "public or private")
 	formPath := flags.String("form", "", "JSON file listing details to ask for")
+	tracker := flags.Bool("tracker", false, "let people on this computer follow, answer and remove reports")
 	anyOrigin := flags.Bool("any-origin", false, "let web pages on every site send reports")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -48,7 +49,7 @@ func serveSink(args []string) error {
 	}
 	server := http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", *port),
-		Handler:           &sink.Handler{Store: store, Name: *name, Audience: *audience, Form: form, AnyOrigin: *anyOrigin},
+		Handler:           &sink.Handler{Store: store, Name: *name, Audience: *audience, Form: form, Tracker: *tracker, AnyOrigin: *anyOrigin},
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 	}

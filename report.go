@@ -1,6 +1,6 @@
-// Package sink implements the draft sink spec in spec/sink.md. It takes
-// feedback reports and offers no way to read them back over the network.
-package sink
+// Package ufb writes, reads and sends UFB feedback reports. The format is in
+// spec/sink.md and spec/tracker.md.
+package ufb
 
 import (
 	"archive/zip"
@@ -10,30 +10,72 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
 )
 
-const markdownName = "feedback.md"
+// Edition is the edition of the spec this package follows.
+const Edition = "2026.12.22"
+
+// MaxUnpacked is a sensible limit on the unpacked size of a bundle.
+const MaxUnpacked = 128 << 20
+
+// MarkdownName is the file every bundle has.
+const MarkdownName = "feedback.md"
 
 // maxEntries bounds the bookkeeping a small ZIP can cause.
 const maxEntries = 10_000
+
+// opener reads one file of a bundle from its start.
+type opener func() (io.ReadCloser, error)
 
 // Report is a valid report. Front matter values are text, lists or maps of text.
 type Report struct {
 	Fields   map[string]any
 	Message  string
 	Markdown []byte
-	// Later holds the files the sender will upload after the report.
+	// Later holds the files that follow the report and aren't in it.
 	Later []File
 	// entries are the other files in the bundle, by path.
-	entries map[string]*zip.File
+	entries map[string]opener
+	// listed is the front matter's files list, by path.
+	listed map[string]File
+	close  func() error
+}
+
+// Field returns a front matter value, or "" if it is missing or isn't text.
+func (r *Report) Field(name string) string {
+	s, _ := r.Fields[name].(string)
+	return s
+}
+
+// Paths lists the files that come with feedback.md, in order.
+func (r *Report) Paths() []string { return slices.Sorted(maps.Keys(r.entries)) }
+
+// Open reads one of the files in Paths.
+func (r *Report) Open(path string) (io.ReadCloser, error) {
+	if open := r.entries[path]; open != nil {
+		return open()
+	}
+	return nil, fmt.Errorf("the report has no file %q", path)
+}
+
+// Listed returns the files list from the front matter, which only covers files
+// that needed extra details.
+func (r *Report) Listed() []File { return slices.Collect(maps.Values(r.listed)) }
+
+// Close releases the file a report was opened from.
+func (r *Report) Close() error {
+	if r.close == nil {
+		return nil
+	}
+	return r.close()
 }
 
 // File describes one file from the front matter's files list.
@@ -45,7 +87,7 @@ type File struct {
 }
 
 // ErrInvalid marks a report that breaks the spec. ErrTooLarge marks one that is
-// bigger than this sink accepts.
+// bigger than its receiver accepts.
 var (
 	ErrInvalid  = errors.New("invalid report")
 	ErrTooLarge = errors.New("report is too large")
@@ -68,8 +110,12 @@ func ParseMarkdown(data []byte) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	return r, r.check(nil)
+	return r, r.check()
 }
+
+// ReadMarkdown reads the feedback.md of a bundle without looking at its files. Use
+// it only for a report that was checked before.
+func ReadMarkdown(data []byte) (*Report, error) { return parseMarkdown(data) }
 
 // ParseBundle reads a report from a ZIP. The source must stay open while the
 // report is in use. limit bounds the unpacked size.
@@ -82,48 +128,55 @@ func ParseBundle(source io.ReaderAt, size, limit int64) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	head := entries[markdownName]
+	return assemble(entries, limit)
+}
+
+// assemble checks a bundle whose files are known. limit bounds their total size.
+func assemble(entries map[string]opener, limit int64) (*Report, error) {
+	head := entries[MarkdownName]
 	if head == nil {
-		return nil, invalid("%s is missing", markdownName)
+		return nil, invalid("%s is missing", MarkdownName)
 	}
-	delete(entries, markdownName)
+	delete(entries, MarkdownName)
 	var data bytes.Buffer
-	n, err := copyEntry(&data, head, limit)
+	room := limit
+	n, err := copyEntry(&data, MarkdownName, head, room)
 	if err != nil {
 		return nil, err
 	}
+	room -= n
 	r, err := parseMarkdown(data.Bytes())
 	if err != nil {
 		return nil, err
 	}
 	r.entries = entries
-	return r, r.check(func(want map[string]File) error {
-		room := limit - n
-		for path, entry := range entries {
-			sum := sha256.New()
-			n, err := copyEntry(sum, entry, room)
-			if err != nil {
-				return err
+	if err := r.check(); err != nil {
+		return nil, err
+	}
+	for _, path := range r.Paths() {
+		sum := sha256.New()
+		n, err := copyEntry(sum, path, entries[path], room)
+		if err != nil {
+			return nil, err
+		}
+		room -= n
+		if f, ok := r.listed[path]; ok {
+			if f.Size >= 0 && f.Size != n {
+				return nil, invalid("%q has the wrong size", path)
 			}
-			room -= n
-			if f, ok := want[path]; ok {
-				if f.Size >= 0 && f.Size != n {
-					return invalid("%q has the wrong size", path)
-				}
-				if f.SHA256 != "" && f.SHA256 != hex.EncodeToString(sum.Sum(nil)) {
-					return invalid("%q has the wrong contents", path)
-				}
+			if f.SHA256 != "" && f.SHA256 != hex.EncodeToString(sum.Sum(nil)) {
+				return nil, invalid("%q has the wrong contents", path)
 			}
 		}
-		return nil
-	})
+	}
+	return r, nil
 }
 
-func listEntries(archive *zip.Reader) (map[string]*zip.File, error) {
+func listEntries(archive *zip.Reader) (map[string]opener, error) {
 	if len(archive.File) > maxEntries {
 		return nil, ErrTooLarge
 	}
-	entries := map[string]*zip.File{}
+	entries := map[string]opener{}
 	tops := map[string]bool{}
 	for _, f := range archive.File {
 		// Clutter that ordinary tools add when someone zips a folder by hand.
@@ -136,15 +189,15 @@ func listEntries(archive *zip.Reader) (map[string]*zip.File, error) {
 		if entries[f.Name] != nil {
 			return nil, invalid("%q appears twice", f.Name)
 		}
-		entries[f.Name] = f
+		entries[f.Name] = f.Open
 		top, _, _ := strings.Cut(f.Name, "/")
 		tops[top] = true
 	}
-	if entries[markdownName] == nil && len(tops) == 1 {
-		inner := map[string]*zip.File{}
-		for name, f := range entries {
+	if entries[MarkdownName] == nil && len(tops) == 1 {
+		inner := map[string]opener{}
+		for name, open := range entries {
 			_, rest, _ := strings.Cut(name, "/")
-			inner[rest] = f
+			inner[rest] = open
 		}
 		return inner, nil
 	}
@@ -152,10 +205,10 @@ func listEntries(archive *zip.Reader) (map[string]*zip.File, error) {
 }
 
 // copyEntry unpacks one entry, trusting neither its declared size nor checksum.
-func copyEntry(w io.Writer, f *zip.File, limit int64) (int64, error) {
-	r, err := f.Open()
+func copyEntry(w io.Writer, name string, open opener, limit int64) (int64, error) {
+	r, err := open()
 	if err != nil {
-		return 0, invalid("%q can't be read", f.Name)
+		return 0, invalid("%q can't be read", name)
 	}
 	defer r.Close()
 	n, err := io.Copy(w, io.LimitReader(r, limit+1))
@@ -163,14 +216,14 @@ func copyEntry(w io.Writer, f *zip.File, limit int64) (int64, error) {
 		return n, ErrTooLarge
 	}
 	if err != nil {
-		return n, invalid("%q can't be read", f.Name)
+		return n, invalid("%q can't be read", name)
 	}
 	return n, nil
 }
 
 func parseMarkdown(data []byte) (*Report, error) {
 	if !utf8.Valid(data) {
-		return nil, invalid("%s is not UTF-8", markdownName)
+		return nil, invalid("%s is not UTF-8", MarkdownName)
 	}
 	r := &Report{Markdown: data, Fields: map[string]any{}}
 	text := strings.TrimPrefix(string(data), "\ufeff")
@@ -273,25 +326,28 @@ func plain(n *yaml.Node) (any, error) {
 }
 
 // check applies the rules that span the message, the files list and the files.
-func (r *Report) check(contents func(map[string]File) error) error {
+func (r *Report) check() error {
 	listed, err := r.files()
 	if err != nil {
 		return err
 	}
-	want := map[string]File{}
-	paths := []string{markdownName}
+	r.listed = map[string]File{}
+	paths := []string{MarkdownName}
 	for path := range r.entries {
 		paths = append(paths, path)
 	}
 	for _, f := range listed {
-		if _, ok := want[f.Path]; ok {
+		if _, ok := r.listed[f.Path]; ok {
 			return invalid("%q is listed twice", f.Path)
 		}
-		want[f.Path] = f
+		r.listed[f.Path] = f
+		if r.entries[f.Path] != nil || f.Path == MarkdownName {
+			continue
+		}
 		if f.Later {
 			r.Later = append(r.Later, f)
 			paths = append(paths, f.Path)
-		} else if r.entries[f.Path] == nil && f.Path != markdownName {
+		} else {
 			return invalid("%q is listed but isn't in the report", f.Path)
 		}
 	}
@@ -304,9 +360,6 @@ func (r *Report) check(contents func(map[string]File) error) error {
 	}
 	if !evidence && strings.TrimSpace(r.Message) == "" {
 		return invalid("there is no message and no file")
-	}
-	if contents != nil {
-		return contents(want)
 	}
 	return nil
 }
@@ -383,7 +436,7 @@ func checkPaths(paths []string) error {
 		if (parts[0] == "attachments" || parts[0] == "data") && len(parts) != 2 {
 			return invalid("%q must be directly inside its folder", path)
 		}
-		folded[i] = cases.Fold().String(norm.NFC.String(path))
+		folded[i] = fold(path)
 		if seen[folded[i]] {
 			return invalid("%q matches another name", path)
 		}

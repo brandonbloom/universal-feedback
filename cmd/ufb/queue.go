@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -21,7 +21,7 @@ import (
 // The dogfood operator has a separate tool set from the producer. Only the
 // reviewed top-level message can cross the queue boundary as actionable text.
 type feedbackQueue struct {
-	client ufb.Client
+	client legacy.Client
 	dir    string
 }
 
@@ -56,7 +56,7 @@ func queueServer(origin, dir string) (*mcp.Server, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("queue directory must be private (0700)")
 	}
-	q := feedbackQueue{ufb.Client{Origin: origin}, dir}
+	q := feedbackQueue{legacy.Client{Origin: origin}, dir}
 	s := mcp.NewServer(&mcp.Implementation{Name: "UFB dogfood queue", Version: "0.1.0"}, nil)
 	local := false
 	mcp.AddTool(s, &mcp.Tool{Name: "poll_feedback", Description: "Review pending local feedback. Only approved messages include text.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &local}}, q.poll)
@@ -84,16 +84,16 @@ func fingerprint(fields ...any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
 }
 
-func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
+func (q feedbackQueue) classify(s legacy.Submission) (queueItem, error) {
 	id := s.ID.String()
 	if s.ID == uuid.Nil || s.Manifest.ID != s.ID || s.Manifest.Validate() != nil || len(s.Transfers) != len(s.Manifest.Artifacts) {
 		return queueItem{}, errors.New("invalid feedback queue entry")
 	}
 	item := queueItem{ID: id, Status: "unverified", Attachments: len(s.Manifest.Artifacts), Notes: len(s.Notes)}
 	manifest := receiver.LocalManifest(s.Manifest)
-	var legacy json.RawMessage
+	var older json.RawMessage
 	if s.Manifest.Subject != "" {
-		legacy = titleManifest(manifest)
+		older = titleManifest(manifest)
 	}
 	marker := filepath.Join(q.dir, "approved", id+".sha256")
 	var proof []byte
@@ -114,8 +114,8 @@ func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 			if raw, err := os.ReadFile(path); err == nil {
 				if string(raw) == receiver.LocalSenderProof(s.Receipt, s.Manifest) {
 					item.Status = "approved"
-				} else if legacy != nil {
-					if old, err := fingerprint(s.Receipt, legacy); err == nil && string(raw) == old {
+				} else if older != nil {
+					if old, err := fingerprint(s.Receipt, older); err == nil && string(raw) == old {
 						item.Status = "approved"
 					}
 				}
@@ -134,8 +134,8 @@ func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 	if err != nil {
 		return item, err
 	}
-	if legacy != nil {
-		item.priorRevision, err = fingerprint(q.client.Origin, s.Receipt, legacy, item.Status)
+	if older != nil {
+		item.priorRevision, err = fingerprint(q.client.Origin, s.Receipt, older, item.Status)
 		if err != nil {
 			return item, err
 		}
@@ -147,7 +147,7 @@ func (q feedbackQueue) classify(s ufb.Submission) (queueItem, error) {
 	}
 	if item.Status == "approved" {
 		item.Message = s.Manifest.Message
-		var review ufb.Screening
+		var review legacy.Screening
 		review.ScanText([]byte(item.Message))
 		if len(review.Flags) > 0 || item.Message == "" {
 			item.Status = "needs_review"
@@ -169,7 +169,7 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 	}
 	page.HistoryLimited = len(history) >= 50
 	seen := map[string]bool{}
-	add := func(s ufb.Submission) error {
+	add := func(s legacy.Submission) error {
 		item, err := q.classify(s)
 		if err != nil {
 			return err
@@ -219,7 +219,7 @@ func (q feedbackQueue) poll(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 				continue
 			}
 			report, err := q.client.Read(ctx, id)
-			if errors.Is(err, ufb.StatusError(404)) || errors.Is(err, ufb.StatusError(410)) {
+			if errors.Is(err, legacy.StatusError(404)) || errors.Is(err, legacy.StatusError(410)) {
 				continue
 			}
 			if err != nil {

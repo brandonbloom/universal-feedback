@@ -1,3 +1,5 @@
+// Package sink receives feedback reports as spec/sink.md describes. It can also
+// be a small tracker for one person on their own computer, as in spec/tracker.md.
 package sink
 
 import (
@@ -8,13 +10,19 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	ufb "github.com/brandonbloom/universal-feedback"
 )
 
 // Store keeps each report in a folder that a person can open without software:
@@ -22,16 +30,28 @@ import (
 //	<dir>/<id>/report/feedback.md
 //	<dir>/<id>/report/attachments/...
 //	<dir>/<id>/receipt.json
+//	<dir>/<id>/replies/<id>/...
 //
 // The receipt holds upload addresses, so the folder must stay private.
 type Store struct {
 	dir string
-	mu  sync.Mutex // Serializes changes to stored reports.
+	mu  *sync.Mutex // Serializes changes to stored reports.
+}
+
+var idPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// Stored says how a report was kept.
+type Stored struct {
+	ID     string
+	Number int
+	// Uploads are the secrets for files that haven't arrived, by path.
+	Uploads map[string]string
 }
 
 type receipt struct {
 	Received time.Time         `json:"received"`
-	Files    map[string]string `json:"files"`             // SHA-256 of what was sent, by path.
+	Number   int               `json:"number"`            // Counts up from 1.
+	Files    map[string]string `json:"files"`             // SHA-256 by path, without later files.
 	Uploads  map[string]string `json:"uploads,omitempty"` // Upload secret by path, for later files.
 }
 
@@ -40,6 +60,8 @@ var (
 	ErrConflict = errors.New("this id was already used for a different report")
 	// ErrRemoved means the report with this ID was deleted by the receiver.
 	ErrRemoved = errors.New("the report with this id was removed")
+	// ErrNoReport means nothing is stored under an ID.
+	ErrNoReport = errors.New("there is no report at this address")
 	// ErrNoUpload means an upload address is unknown.
 	ErrNoUpload = errors.New("unknown upload address")
 )
@@ -49,19 +71,18 @@ func OpenStore(dir string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "incoming"), 0o700); err != nil {
 		return nil, err
 	}
-	return &Store{dir: dir}, nil
+	return &Store{dir: dir, mu: new(sync.Mutex)}, nil
 }
 
 func (s *Store) path(id string, parts ...string) string {
 	return filepath.Join(append([]string{s.dir, id}, parts...)...)
 }
 
-// Add stores a report durably, or finds the one already stored under its ID. It
-// returns the upload secrets of files that haven't arrived.
-func (s *Store) Add(r *Report) (map[string]string, error) {
-	id, _ := r.Fields["id"].(string)
+// Add stores a report durably, or finds the one already stored under its ID.
+func (s *Store) Add(r *ufb.Report) (*Stored, error) {
+	id := r.Field("id")
 	if id == "" {
-		id = newID()
+		id = ufb.NewID()
 	}
 	staged, err := os.MkdirTemp(filepath.Join(s.dir, "incoming"), "")
 	if err != nil {
@@ -69,14 +90,27 @@ func (s *Store) Add(r *Report) (map[string]string, error) {
 	}
 	defer os.RemoveAll(staged)
 	next := receipt{Received: time.Now().UTC(), Files: map[string]string{}}
+	for _, f := range r.Listed() {
+		if f.Later {
+			if next.Uploads == nil {
+				next.Uploads = map[string]string{}
+			}
+			next.Uploads[f.Path] = id + "." + rand.Text()
+		}
+	}
 	if err := next.unpack(r, filepath.Join(staged, "report")); err != nil {
 		return nil, err
 	}
-	for _, f := range r.Later {
-		if next.Uploads == nil {
-			next.Uploads = map[string]string{}
-		}
-		next.Uploads[f.Path] = id + "." + rand.Text()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := os.Lstat(s.path(id)); err == nil {
+		return s.repeat(id, next, filepath.Join(staged, "report"))
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if next.Number, err = s.nextNumber(); err != nil {
+		return nil, err
 	}
 	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
@@ -88,35 +122,47 @@ func (s *Store) Add(r *Report) (map[string]string, error) {
 	if err := syncTree(staged); err != nil {
 		return nil, err
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, err := os.Lstat(s.path(id)); err == nil {
-		return s.repeat(id, next.Files)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
 	if err := os.Rename(staged, s.path(id)); err != nil {
 		return nil, err
 	}
-	return next.Uploads, syncPath(s.dir)
+	stored, err := s.stored(id, &next)
+	return stored, errors.Join(err, syncPath(s.dir))
 }
 
-func (r *receipt) unpack(report *Report, dir string) error {
+// nextNumber counts removed reports too, so a number never names two reports.
+func (s *Store) nextNumber() (int, error) {
+	ids, err := s.ids()
+	return len(ids) + 1, err
+}
+
+func (s *Store) ids() ([]string, error) {
+	entries, err := os.ReadDir(s.dir)
+	var ids []string
+	for _, e := range entries {
+		if idPattern.MatchString(e.Name()) {
+			ids = append(ids, e.Name())
+		}
+	}
+	return ids, err
+}
+
+func (r *receipt) unpack(report *ufb.Report, dir string) error {
 	write := func(name string, source io.Reader) error {
 		target := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			return err
 		}
 		sum, err := writeFile(target, source)
-		r.Files[name] = sum
+		if _, later := r.Uploads[name]; !later {
+			r.Files[name] = sum
+		}
 		return err
 	}
-	if err := write(markdownName, bytes.NewReader(report.Markdown)); err != nil {
+	if err := write(ufb.MarkdownName, bytes.NewReader(report.Markdown)); err != nil {
 		return err
 	}
-	for name, entry := range report.entries {
-		source, err := entry.Open()
+	for _, name := range report.Paths() {
+		source, err := report.Open(name)
 		if err != nil {
 			return err
 		}
@@ -129,37 +175,70 @@ func (r *receipt) unpack(report *Report, dir string) error {
 	return nil
 }
 
-// repeat answers a report whose ID is taken. The caller holds the lock.
-func (s *Store) repeat(id string, files map[string]string) (map[string]string, error) {
-	if _, err := os.Lstat(s.path(id, "removed")); err == nil {
-		return nil, ErrRemoved
-	}
+// repeat answers a report whose ID is taken, and takes any files that were still
+// missing. The caller holds the lock.
+func (s *Store) repeat(id string, next receipt, staged string) (*Stored, error) {
 	old, err := s.receipt(id)
 	if err != nil {
 		return nil, err
 	}
-	if len(old.Files) != len(files) {
+	if !maps.Equal(old.Files, next.Files) {
 		return nil, ErrConflict
 	}
-	for path, sum := range files {
-		if old.Files[path] != sum {
-			return nil, ErrConflict
+	stored, err := s.stored(id, old)
+	if err != nil {
+		return nil, err
+	}
+	for path := range stored.Uploads {
+		// The reader has checked its contents against the same feedback.md.
+		err := s.place(id, path, filepath.Join(staged, filepath.FromSlash(path)))
+		if err == nil {
+			delete(stored.Uploads, path)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
 		}
 	}
-	missing := map[string]string{}
-	for path, secret := range old.Uploads {
+	return stored, nil
+}
+
+// place moves a file into a stored report.
+func (s *Store) place(id, path, from string) error {
+	if _, err := os.Lstat(from); err != nil {
+		return err
+	}
+	target := s.path(id, "report", filepath.FromSlash(path))
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return err
+	}
+	if err := os.Rename(from, target); err != nil {
+		return err
+	}
+	return syncTree(s.path(id, "report"))
+}
+
+func (s *Store) stored(id string, r *receipt) (*Stored, error) {
+	stored := &Stored{ID: id, Number: r.Number, Uploads: map[string]string{}}
+	for path, secret := range r.Uploads {
 		if _, err := os.Lstat(s.path(id, "report", filepath.FromSlash(path))); errors.Is(err, fs.ErrNotExist) {
-			missing[path] = secret
+			stored.Uploads[path] = secret
 		} else if err != nil {
 			return nil, err
 		}
 	}
-	return missing, nil
+	return stored, nil
 }
 
 func (s *Store) receipt(id string) (*receipt, error) {
+	if !idPattern.MatchString(id) {
+		return nil, ErrNoReport
+	}
+	if _, err := os.Lstat(s.path(id, "removed")); err == nil {
+		return nil, ErrRemoved
+	}
 	data, err := os.ReadFile(s.path(id, "receipt.json"))
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNoReport
+	} else if err != nil {
 		return nil, err
 	}
 	var r receipt
@@ -188,7 +267,7 @@ func (s *Store) Upload(secret string, body io.Reader) error {
 		return err
 	}
 	if sum != want.SHA256 {
-		return invalid("the file doesn't match the size and sha256 in the report")
+		return fmt.Errorf("%w: the file doesn't match the size and sha256 in the report", ufb.ErrInvalid)
 	}
 
 	s.mu.Lock()
@@ -196,50 +275,34 @@ func (s *Store) Upload(secret string, body io.Reader) error {
 	if _, err := s.promised(id, secret); err != nil {
 		return err // Removed while the file was arriving.
 	}
-	target := s.path(id, "report", filepath.FromSlash(want.Path))
-	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-		return err
-	}
-	if err := os.Rename(staged.Name(), target); err != nil {
-		return err
-	}
-	return syncTree(s.path(id, "report"))
+	return s.place(id, want.Path, staged.Name())
 }
 
 // promised finds the file an upload secret belongs to.
-func (s *Store) promised(id, secret string) (File, error) {
-	if _, err := os.Lstat(s.path(id, "removed")); err == nil {
-		return File{}, ErrRemoved
-	}
+func (s *Store) promised(id, secret string) (ufb.File, error) {
 	r, err := s.receipt(id)
-	if errors.Is(err, fs.ErrNotExist) {
-		return File{}, ErrNoUpload
+	if errors.Is(err, ErrNoReport) {
+		return ufb.File{}, ErrNoUpload
 	} else if err != nil {
-		return File{}, err
+		return ufb.File{}, err
 	}
 	for path, have := range r.Uploads {
 		if subtle.ConstantTimeCompare([]byte(have), []byte(secret)) != 1 {
 			continue
 		}
-		data, err := os.ReadFile(s.path(id, "report", markdownName))
+		data, err := os.ReadFile(s.path(id, "report", ufb.MarkdownName))
 		if err != nil {
-			return File{}, err
+			return ufb.File{}, err
 		}
-		report, err := parseMarkdown(data)
+		report, err := ufb.ParseMarkdown(data)
 		if err != nil {
-			return File{}, err
+			return ufb.File{}, err
 		}
-		files, err := report.files()
-		if err != nil {
-			return File{}, err
-		}
-		for _, f := range files {
-			if f.Path == path {
-				return f, nil
-			}
+		if i := slices.IndexFunc(report.Later, func(f ufb.File) bool { return f.Path == path }); i >= 0 {
+			return report.Later[i], nil
 		}
 	}
-	return File{}, ErrNoUpload
+	return ufb.File{}, ErrNoUpload
 }
 
 // Remove deletes a report's contents and keeps only its ID, so sending it again
@@ -250,7 +313,7 @@ func (s *Store) Remove(id string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := os.Lstat(s.path(id)); err != nil {
+	if _, err := s.receipt(id); err != nil {
 		return err
 	}
 	if _, err := writeFile(s.path(id, "removed"), strings.NewReader("")); err != nil {
@@ -259,21 +322,15 @@ func (s *Store) Remove(id string) error {
 	if err := syncPath(s.path(id)); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(s.path(id, "report")); err != nil {
-		return err
+	for _, folder := range []string{"report", "replies"} {
+		if err := os.RemoveAll(s.path(id, folder)); err != nil {
+			return err
+		}
 	}
 	if err := os.Remove(s.path(id, "receipt.json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return syncPath(s.path(id))
-}
-
-func newID() string {
-	var b [16]byte
-	rand.Read(b[:])
-	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
-	h := hex.EncodeToString(b[:])
-	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
 // writeFile writes and syncs a private file and returns its SHA-256.

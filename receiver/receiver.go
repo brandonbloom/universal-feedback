@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 	bolt "go.etcd.io/bbolt"
 )
@@ -30,8 +30,8 @@ type Receiver struct {
 }
 
 type record struct {
-	ufb.Submission
-	Review   ufb.Screening
+	legacy.Submission
+	Review   legacy.Screening
 	Files    map[uuid.UUID]fileReview
 	ErasedAt string
 }
@@ -54,7 +54,7 @@ func Open(path string, site http.Handler) (*Receiver, error) {
 	}
 	r.mux.HandleFunc("GET /.well-known/ufb.json", func(w http.ResponseWriter, req *http.Request) {
 		respond(w, map[string]any{
-			"$schema": "https://brandonbloom.github.io/universal-feedback/spec/" + ufb.Version + "/destination.schema.json",
+			"$schema": "https://brandonbloom.github.io/universal-feedback/spec/" + legacy.Version + "/destination.schema.json",
 			"delivery": []map[string]any{
 				{"method": "resumable", "url": "/ufb", "auth": "none", "accepts": []string{"text", "files"}},
 				{"method": "form", "url": "/ufb/form", "auth": "none", "accepts": []string{"text", "files"}, "maxBodyBytes": formLimit},
@@ -63,10 +63,10 @@ func Open(path string, site http.Handler) (*Receiver, error) {
 		})
 	})
 	r.mux.HandleFunc("GET /ufb", func(w http.ResponseWriter, req *http.Request) {
-		respond(w, ufb.Capabilities{
-			Version:    ufb.Version,
-			MaxBytes:   ufb.MaxBytes,
-			ChunkBytes: ufb.ChunkSize,
+		respond(w, legacy.Capabilities{
+			Version:    legacy.Version,
+			MaxBytes:   legacy.MaxBytes,
+			ChunkBytes: legacy.ChunkSize,
 			Features:   []string{"form-upload", "history", "offset-upload", "notes", "excision", "privacy-review"},
 		})
 	})
@@ -147,9 +147,9 @@ func (r *Receiver) serveHTTP(w http.ResponseWriter, req *http.Request, docs bool
 		return
 	}
 	if req.Method == "POST" || req.Method == "PUT" {
-		limit := int64(ufb.MaxManifest)
+		limit := int64(legacy.MaxManifest)
 		if req.Method == "PUT" {
-			limit = ufb.ChunkSize
+			limit = legacy.ChunkSize
 		} else if req.URL.Path == "/ufb/form" {
 			limit = formLimit
 		}
@@ -193,7 +193,7 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(413)
 		return
 	}
-	m, err := ufb.ParseManifest(raw)
+	m, err := legacy.ParseManifest(raw)
 	if err != nil {
 		w.WriteHeader(422)
 		return
@@ -202,8 +202,8 @@ func (r *Receiver) accept(w http.ResponseWriter, req *http.Request) {
 }
 
 // Store a declaration or a complete form in one transaction.
-func (r *Receiver) store(w http.ResponseWriter, req *http.Request, m ufb.Manifest, parts map[uuid.UUID][]byte) {
-	var receipt ufb.Receipt
+func (r *Receiver) store(w http.ResponseWriter, req *http.Request, m legacy.Manifest, parts map[uuid.UUID][]byte) {
+	var receipt legacy.Receipt
 	created := false
 	status := 200
 	err := r.db.Update(func(tx *bolt.Tx) error {
@@ -218,19 +218,19 @@ func (r *Receiver) store(w http.ResponseWriter, req *http.Request, m ufb.Manifes
 			} else {
 				old, _ := json.Marshal(v.Manifest)
 				next, _ := json.Marshal(m)
-				if !bytes.Equal(old, next) || (parts != nil && slices.ContainsFunc(v.Transfers, func(t ufb.Transfer) bool { return !t.Complete })) {
+				if !bytes.Equal(old, next) || (parts != nil && slices.ContainsFunc(v.Transfers, func(t legacy.Transfer) bool { return !t.Complete })) {
 					status = 409
 				}
 			}
 			return nil
 		}
 		created = true
-		receipt = ufb.Receipt{ID: m.ID, Received: time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")}
-		v := record{Submission: ufb.Submission{
+		receipt = legacy.Receipt{ID: m.ID, Received: time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")}
+		v := record{Submission: legacy.Submission{
 			Receipt:   receipt,
 			Manifest:  m,
-			Notes:     []ufb.Note{},
-			Transfers: []ufb.Transfer{},
+			Notes:     []legacy.Note{},
+			Transfers: []legacy.Transfer{},
 		}}
 		h := tx.Bucket(historyBucket)
 		if h.Sequence()+v.reservation() > inboxBudget {
@@ -250,7 +250,7 @@ func (r *Receiver) store(w http.ResponseWriter, req *http.Request, m ufb.Manifes
 		}
 		v.Review.ScanText(normalized)
 		for _, a := range m.Artifacts {
-			t := ufb.Transfer{ID: a.ID}
+			t := legacy.Transfer{ID: a.ID}
 			if parts != nil {
 				data := parts[a.ID]
 				if err := appendChunk(b, a.ID, 0, data); err != nil {
@@ -285,7 +285,7 @@ func (r *Receiver) history(w http.ResponseWriter, req *http.Request) {
 		}
 		limit = n
 	}
-	reports := []ufb.Submission{}
+	reports := []legacy.Submission{}
 	err := r.db.View(func(tx *bolt.Tx) error {
 		c := tx.Bucket(historyBucket).Cursor()
 		for k, id := c.Last(); k != nil && len(reports) < limit; k, id = c.Prev() {
@@ -363,7 +363,7 @@ func (r *Receiver) report(w http.ResponseWriter, req *http.Request) {
 				return err
 			}
 			status = 204
-			return save(empty, record{Submission: ufb.Submission{Receipt: v.Receipt}, ErasedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+			return save(empty, record{Submission: legacy.Submission{Receipt: v.Receipt}, ErasedAt: time.Now().UTC().Format(time.RFC3339Nano)})
 		case "POST":
 			result, status, err = v.addNote(b, raw)
 			return err
@@ -396,7 +396,7 @@ func (r *Receiver) report(w http.ResponseWriter, req *http.Request) {
 }
 
 func (v *record) addNote(b *bolt.Bucket, raw []byte) (any, int, error) {
-	n, err := ufb.ParseNote(raw)
+	n, err := legacy.ParseNote(raw)
 	if err != nil {
 		return nil, 422, nil
 	}
@@ -428,7 +428,7 @@ func (v *record) artifact(b *bolt.Bucket, req *http.Request, raw []byte) (any, i
 	if err != nil {
 		return nil, 422, nil
 	}
-	i := slices.IndexFunc(v.Manifest.Artifacts, func(a ufb.Artifact) bool { return a.ID == part })
+	i := slices.IndexFunc(v.Manifest.Artifacts, func(a legacy.Artifact) bool { return a.ID == part })
 	if i < 0 {
 		return nil, 404, nil
 	}
@@ -469,7 +469,7 @@ func (v *record) artifact(b *bolt.Bucket, req *http.Request, raw []byte) (any, i
 }
 
 // Commit the reset even though this HTTP request failed.
-func (v *record) resetUpload(b *bolt.Bucket, progress *ufb.Transfer) (any, int, error) {
+func (v *record) resetUpload(b *bolt.Bucket, progress *legacy.Transfer) (any, int, error) {
 	progress.Offset = 0
 	if err := clearChunks(b, progress.ID); err != nil {
 		return nil, 500, err
@@ -479,7 +479,7 @@ func (v *record) resetUpload(b *bolt.Bucket, progress *ufb.Transfer) (any, int, 
 
 var errDigest = errors.New("digest mismatch")
 
-func payload(b *bolt.Bucket, a ufb.Artifact) ([]byte, error) {
+func payload(b *bolt.Bucket, a legacy.Artifact) ([]byte, error) {
 	data := make([]byte, 0, a.Size)
 	c := b.Cursor()
 	for k, v := c.Seek(a.ID[:]); bytes.HasPrefix(k, a.ID[:]); k, v = c.Next() {

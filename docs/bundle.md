@@ -23,7 +23,7 @@ The [front matter schema](spec/2026.12.20/feedback.schema.json) checks the heade
 
 Use UTF-8. The first line and the first subsequent line containing exactly `---` enclose the front matter. LF and CRLF are both valid. Apply the [YAML rules](bundle.html#encoding) below. Omit `message` from the header. Everything after the closing line becomes `message`, including blank lines, later horizontal rules and any final newline. A heading stays part of the message. Use `subject` for the subject.
 
-The [Go CLI](cli.html#markdown) can turn this file into a ZIP for other clients. The ZIP uses `feedback.yaml` with the body in `message`. The same [manifest schema](spec/2026.12.20/manifest.schema.json) applies to the combined fields. Both the header and the encoded ZIP manifest must fit the manifest limit.
+A ZIP of the same report uses `feedback.yaml` with the body in `message`. The same [manifest schema](spec/2026.12.20/manifest.schema.json) applies to the combined fields. Both the header and the encoded ZIP manifest must fit the manifest limit.
 
 ### Packaging linked files
 
@@ -155,8 +155,8 @@ The root manifest and `artifacts/<uuid>` paths belong to the bundle format. Coll
 
 ## Archive capabilities
 
-Every complete archive supports offline inspection, listing individual artifacts and checking integrity. Readers can open a single payload without extracting its neighbors. The [Go SDK](go.html) also supports a local view over multiple bundles. A layer adds evidence without changing earlier files. Layer order and links between submissions are outside the wire draft.
+Every complete archive supports offline inspection, listing individual artifacts and checking integrity. Readers can open a single payload without extracting its neighbors.
 
 ## Why ZIP?
 
-A ZIP directory lets a reader jump straight to the manifest or a selected log without walking past a large video. Stored entries also make byte ranges easy to read. Tar works well for sequential streams but needs a scan or a separate index for random access. UFB already transfers large files independently over HTTP. Keep ZIP for offline use. The [Go SDK](go.html) exposes the same paths as a read-only filesystem.
+A ZIP directory lets a reader jump straight to the manifest or a selected log without walking past a large video. Stored entries also make byte ranges easy to read. Tar works well for sequential streams but needs a scan or a separate index for random access. UFB already transfers large files independently over HTTP. Keep ZIP for offline use.

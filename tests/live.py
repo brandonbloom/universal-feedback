@@ -43,7 +43,8 @@ async def agent(base):
         await session.initialize()
         result = await session.call_tool("draft_feedback", {"message": "Agent note"})
         assert not result.isError, result
-        key = result.structuredContent["manifest"]["id"]
+        key = result.structuredContent["draft_id"]
+        assert result.structuredContent["destination"]["send"] == base + "/feedback"
         preview = await session.call_tool("review_feedback", {"draft_id": key})
         assert preview.structuredContent == result.structuredContent
         exported = await session.call_tool("export_feedback", {"draft_id": key})
@@ -51,7 +52,7 @@ async def agent(base):
         result = await session.call_tool("send_feedback", {"draft_id": key})
         assert result.structuredContent["id"] == key
         result = await session.call_tool("read_feedback", {"id": key})
-        assert result.structuredContent["manifest"]["message"] == "Agent note"
+        assert result.structuredContent["messageCount"] == 0
         print("MCP draft, send, read OK")
 
 
@@ -334,7 +335,6 @@ def web(base, tmp):
         path = tmp / "web.ufb"
         event.value.save_as(path)
         m, parts = unpack(path)
-        subprocess.run(["bin/ufb", "verify", path], check=True)
         assert len(parts) == 4 and all(
             b"private sample" not in part for part in parts.values()
         )
@@ -368,7 +368,7 @@ def web(base, tmp):
         page.locator("article").first.get_by_text("Append").click()
         page.get_by_text("Another thought").wait_for()
         subprocess.run(
-            ["bin/ufb", "send", path], env=dict(os.environ, UFB_URL=base), check=True
+            [sys.executable, "-m", "ufb", "send", path], env=dict(os.environ, UFB_URL=base), check=True
         )
         assert len(client.request("history")) == 3
         assert all(
@@ -389,11 +389,45 @@ def web(base, tmp):
         )
 
 
-def run(tmp, use_go=False):
+def local_address():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    base = f"http://127.0.0.1:{port}"
+    return port, f"http://127.0.0.1:{port}"
+
+
+def new_format(tmp):
+    """Run the Go CLI and MCP server against the Go sink."""
+    port, base = local_address()
+    proc = subprocess.Popen(
+        ["bin/ufb", "sink", "-tracker", "-port", str(port), "-dir", str(tmp / "feedback")]
+    )
+    try:
+        with httpx.Client(trust_env=False, transport=httpx.HTTPTransport(retries=8)) as http:
+            assert http.get(base + "/.well-known/ufb.json").is_success
+        asyncio.run(agent(base))
+        bundle = tmp / "go.ufb"
+        subprocess.run(
+            ["bin/ufb", "pack", "-message", "File from Go", "-system", bundle], check=True
+        )
+        ufb = lambda *args: json.loads(
+            subprocess.run(
+                ["bin/ufb", *args], env=dict(os.environ, UFB_URL=base), check=True, stdout=subprocess.PIPE
+            ).stdout
+        )
+        sent = ufb("send", bundle)
+        assert ufb("send", bundle) == sent
+        subprocess.run(["bin/ufb", "reply", sent["report"], "-"], input=b"More", check=True)
+        assert [m["text"] for m in ufb("read", sent["report"])["messages"]] == ["More"]
+        assert len(ufb("reports")) == 2
+        print("Go CLI and MCP server with the new format OK")
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def run(tmp, use_go=False):
+    port, base = local_address()
     env = dict(os.environ, UFB_DB=str(tmp / "test.db"), UFB_TEST_URL=base)
     proc = subprocess.Popen(
         ["bin/ufb", "serve", "-port", str(port), "-db", str(tmp / "go.db")]
@@ -426,7 +460,6 @@ def run(tmp, use_go=False):
             methods = {entry["method"] for entry in site.json()["delivery"]}
             assert methods == ({"form", "resumable"} if use_go else {"resumable"})
             assert http.get(base + "/ufb/submissions", headers={"Origin": "https://example.test"}).status_code == 403
-        asyncio.run(agent(base))
         subprocess.run(
             ["swift", "test", "--disable-sandbox"], cwd="swift", env=env, check=True
         )
@@ -434,18 +467,6 @@ def run(tmp, use_go=False):
             i["manifest"]["app"] == "Swift" for i in Client(base).request("history")
         )
         web(base, tmp)
-        # Go export -> Python unpack -> Go send -> Python read on each receiver.
-        bundle = tmp / ("go.ufb" if use_go else "python.ufb")
-        subprocess.run(
-            ["bin/ufb", "pack", "-message", "File from Go", "-system", str(bundle)],
-            check=True,
-        )
-        manifest, parts = unpack(bundle)
-        assert len(parts) == 1
-        subprocess.run(
-            ["bin/ufb", "send", str(bundle)], env=dict(env, UFB_URL=base), check=True
-        )
-        assert Client(base).read(manifest.id).transfers[0].complete
     finally:
         proc.terminate()
         proc.wait(timeout=10)
@@ -453,5 +474,6 @@ def run(tmp, use_go=False):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as root:
+        new_format(Path(root))
         run(Path(root))
         run(Path(root), use_go=True)

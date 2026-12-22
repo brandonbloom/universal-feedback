@@ -22,10 +22,10 @@ python spec/conformance.py http://127.0.0.1:8788
 
 It generates one request per example, then runs the HTTP rules in `hurl/`. `bash ci/sink.sh` does all of this on Linux, including fetching Hurl.
 
-`ufb sink -form form.json` publishes a form, for trying a composer against it.
+`ufb sink -form form.json` publishes a form, for trying a composer against it. `ufb sink -tracker` also serves the reporter's side of the tracker spec.
 
 ## The older format
 
-`2026.12.20/` and `profiles.json` describe what the SDKs, apps and other receivers still use. `contract.py` generates part of it. Delete each piece once nothing uses it.
+`2026.12.20/` and `profiles.json` describe what the web, Python, Swift and Android SDKs, the apps and the other receivers still use. In Go, `legacy/` reads it. `contract.py` generates part of it. Delete each piece once nothing uses it.
 
 Still to write: the tracker's API description, annotations, and the generators for SDK types and reference docs.

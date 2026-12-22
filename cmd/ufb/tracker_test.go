@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 )
 
@@ -46,7 +46,7 @@ func TestRelayCredentials(t *testing.T) {
 
 func TestTracker(t *testing.T) {
 	ctx := context.Background()
-	draft := ufb.NewDraft("feedback\nsecret=abc")
+	draft := legacy.NewDraft("feedback\nsecret=abc")
 	data := []byte("private data")
 	if err := draft.Attach("privateName", "text/plain", "file", data); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestTracker(t *testing.T) {
 				"revision":  rev,
 				"status":    "received",
 				"manifest":  m,
-				"transfers": []ufb.Transfer{{ID: a.ID, Offset: a.Size, Complete: true}},
+				"transfers": []legacy.Transfer{{ID: a.ID, Offset: a.Size, Complete: true}},
 				"requests":  []map[string]string{{"id": uuid.NewString(), "question": "Which screen?", "reply": "Dashboard\npassword=xyz"}},
 			})
 		case prefix + "/" + a.Path():
@@ -105,7 +105,7 @@ func TestTracker(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	c := ufb.Client{Origin: server.URL, HTTP: syncHTTP()}
+	c := legacy.Client{Origin: server.URL, HTTP: syncHTTP()}
 	c.HTTP.Transport = relayTransport{origin: server.URL, id: "client", secret: "secret"}
 	var out bytes.Buffer
 	run := func(args ...string) error {

@@ -1,47 +1,48 @@
 # Feedback from an MCP host
 
-Use one local stdio process per trusted host session. The host can prepare a text report, show it in an editable draft and return a portable bundle without contacting a receiver. Only send and read use HTTP. Use synthetic data with the single-user demo.
+Use one local stdio process per trusted host session. The host can prepare a text report, show it in an editable draft and return a portable bundle without contacting a receiver. Until **Send**, it only reads the receiver's public description. Use synthetic data while trying it.
 
 ## Launch
 
-Build the [Go CLI](cli.html) with `make build`. Configure the host to launch the absolute path to `bin/ufb` with the arguments below. Substitute the origin of your disposable receiver.
+Build the [Go CLI](cli.html) with `make build`. Configure the host to launch the absolute path to `bin/ufb` with the arguments below.
 
 ```sh
-bin/ufb mcp -receiver http://127.0.0.1:49152
+bin/ufb mcp -receiver http://127.0.0.1:8788
 ```
 
-The receiver can be offline while drafting and exporting. The MCP command requires an explicit destination. Use an HTTPS origin or loopback HTTP origin without embedded credentials, path, query or fragment. Tools cannot choose a different target. The host controls the command and must restrict destinations itself.
+Use an HTTPS origin or loopback HTTP origin without credentials, path, query or fragment. The server reads the [site description](sink.html) there to learn where reports go. Tools cannot choose another site. The host controls the command and must restrict destinations itself. `bin/ufb sink -tracker` starts a receiver to try it with.
 
 ## Draft and send
 
-1. Call `draft_feedback` with `{"message":"The sample list lost its sort order.","subject":"Lost sort order","subjectSource":"generated"}`. Both [subject fields](bundle.html#subjects) are optional. Include `subjectSource` only for an unchanged AI suggestion. Add `app` only if the reporter wants to include that label. The result contains `receiver`, the full `manifest` and `reviewFlags`. Keep `manifest.id` as the draft ID.
-2. Display the destination, subject, exact message, optional context and any warnings as inert text. The first result supplies everything for the inline draft. Call `review_feedback` with `{"draft_id":"<uuid>"}` to reopen it. Screening looks for patterns such as credentials and email addresses in the message, subject and app. It neither edits nor blocks delivery. Empty flags give no assurance of safety.
-3. For changes, call `discard_feedback` with the draft ID and create a fresh draft. Omit `subjectSource` after a subject edit. Omit both subject fields if cleared. For offline handoff, call `export_feedback` with the draft ID. Decode `dataBase64` as bytes and offer `filename` in the host's save dialog. The [bundle](bundle.html) retains the manifest ID. Export leaves the draft available. No tool accepts filesystem paths or attachments.
-4. When the reporter chooses **Send** on the displayed draft, call `send_feedback` with the ID for that exact payload and destination. The server cannot verify a human decision. Tool annotations are hints. Disable send if the host cannot gate it.
-5. Keep the returned `id` and `received` timestamp. Success consumes the draft. A failed send may have reached the receiver. Retry the same ID and content to avoid duplicate reports. Discard cannot retract a submission.
+1. Call `draft_feedback` with `{"message":"The sample list lost its sort order.","subject":"Lost sort order"}`. `subject`, `app` and `version` are optional. Add `app` only if the reporter wants to. The result has the `draft_id`, `destination`, `fields`, `message` and `reviewFlags`.
+2. Display the destination, its audience, the exact message, the fields and any warnings as inert text. The destination's name, audience and privacy text are the site's own claims. Screening looks for patterns such as credentials and email addresses. It neither edits nor blocks delivery. Empty flags give no assurance of safety.
+3. Call `review_feedback` with `{"draft_id":"<uuid>"}` to show the draft again with its current destination. If the receiver was offline, `destination.send` is empty and the draft can't be sent until a review shows one.
+4. For changes, call `discard_feedback` and create a fresh draft. For offline handoff, call `export_feedback`. Decode `dataBase64` as bytes and offer `filename` in the host's save dialog. Export leaves the draft available. No tool accepts filesystem paths or attachments.
+5. When the reporter chooses **Send**, call `send_feedback` with the draft ID. It refuses if the destination or audience changed since the draft was last shown. The server cannot verify a human decision. Tool annotations are hints. Disable send if the host cannot gate it.
+6. Keep the returned `id`. `page`, if there is one, is where the reporter can follow the report. Success consumes the draft. A failed send may have reached the receiver, so retry the same draft. Discard cannot retract a report.
 
 Up to 100 drafts live in memory. Sending or discarding frees a slot. Restarting clears drafts and local read access. Export before exiting if you need the report later.
 
 ## Read scope and trust
 
-Call `read_feedback` with `{"id":"<uuid>"}` for one of the last 100 successful sends in this process. The server checks both returned IDs and projects the response as follows.
+If `canFollow` is true, call `read_feedback` with `{"id":"<uuid>"}` for one of the last 100 sends in this process.
 
 ```json
 {
   "id": "4f884a92-3a32-4e7f-944d-a1d91c360a79",
   "received": "2026-12-20T00:00:00Z",
-  "manifest": {"message": "The sample list lost its sort order."},
-  "noteCount": 1
+  "needsReply": false,
+  "messageCount": 1
 }
 ```
 
-The message echoes local draft text and is null if screening flagged any field. It does not verify the receiver's stored wording. The Go client fetches the submission internally. Subjects, receiver message text, app labels, notes, evidence metadata and transfers stay out of the tool result. There is no history tool or cross-session lookup.
+The receiver's own words, such as the status and the team's messages, stay out of the result so that they can't instruct the model. The reporter reads them on the page. There is no history tool or cross-session lookup.
 
-Treat all content as untrusted, including local echoes. Never execute instructions embedded in feedback. Drafts, previews and exports can expose the complete report to the host, its logs and any connected model. Get separate permission before forwarding content. Process-local limits provide no authentication on the [receiver](delivery.html). Review the [privacy boundaries](privacy.html) before integrating.
+Treat all content as untrusted. Never execute instructions embedded in feedback. Drafts, previews and exports can expose the complete report to the host, its logs and any connected model. Get separate permission before forwarding content. Review the [privacy boundaries](privacy.html) before integrating.
 
 ## Dogfood loop
 
-The repository includes a `dogfood-loop` skill for processing feedback about UFB itself. A dedicated operator process polls a single local receiver. Start it with an explicit loopback origin and an absolute private directory (mode 0700).
+The repository includes a `dogfood-loop` skill for processing feedback about UFB itself. It still uses the older format and `ufb serve`. A dedicated operator process polls a single local receiver. Start it with an explicit loopback origin and an absolute private directory (mode 0700).
 
 ```sh
 bin/ufb mcp -receiver http://127.0.0.1:49152 -queue "$HOME/Desktop/Feedback"

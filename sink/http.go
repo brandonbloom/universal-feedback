@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
-)
 
-// Edition is the draft of the spec this package follows.
-const Edition = "2026.12.22"
+	ufb "github.com/brandonbloom/universal-feedback"
+)
 
 const (
 	defaultMaxBytes    = 32 << 20
@@ -32,6 +32,10 @@ type Handler struct {
 	// PublicURL is the sink's own origin, such as https://feedback.example.net.
 	// Empty means the address each request was sent to.
 	PublicURL string
+	// Tracker lets reporters follow, answer and remove reports. It treats whoever
+	// can reach it as the reporter of everything, so it only answers requests from
+	// this computer.
+	Tracker bool
 	// AnyOrigin lets web pages on every site send reports.
 	AnyOrigin bool
 	// MaxBytes bounds a request, and MaxUnpacked what a bundle unpacks to and the
@@ -66,15 +70,18 @@ func (h *Handler) origin(req *http.Request) string {
 func (h *Handler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
-	secret, upload := strings.CutPrefix(req.URL.Path, "/up/")
+	secret, late := strings.CutPrefix(req.URL.Path, "/up/")
 	allow, serve := "", func() error { return nil }
 	switch {
 	case req.URL.Path == "/.well-known/ufb.json":
 		allow, serve = "GET", func() error { return h.describe(w, req) }
 	case req.URL.Path == "/feedback":
 		allow, serve = "POST", func() error { return h.send(w, req) }
-	case upload:
-		allow, serve = "PUT", func() error { return h.upload(w, req, secret) }
+	case h.Tracker && (req.URL.Path == "/" || req.URL.Path == "/reports" || strings.HasPrefix(req.URL.Path, "/reports/")):
+		h.track(w, req)
+		return
+	case late:
+		allow, serve = "PUT", func() error { return upload(w, req, h.Store, secret) }
 	default:
 		problem(w, http.StatusNotFound, "There is nothing at this address.")
 		return
@@ -100,7 +107,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 func (h *Handler) describe(w http.ResponseWriter, req *http.Request) error {
 	site := map[string]any{
-		"ufb": Edition,
+		"ufb": ufb.Edition,
 		"send": map[string]any{
 			"url":      h.origin(req) + "/feedback",
 			"accepts":  []string{"text/markdown", "application/zip"},
@@ -116,65 +123,87 @@ func (h *Handler) describe(w http.ResponseWriter, req *http.Request) error {
 	if len(h.Form) > 0 {
 		site["form"] = h.Form
 	}
+	if h.Tracker {
+		site["tracker"] = map[string]any{"page": h.origin(req) + "/", "reports": h.origin(req) + "/reports"}
+	}
 	return answer(w, site)
 }
 
 var errType = errors.New("send text/markdown or application/zip")
 
 func (h *Handler) send(w http.ResponseWriter, req *http.Request) error {
+	stored, err := h.receive(w, req, h.Store)
+	if err != nil {
+		return err
+	}
+	result := map[string]any{}
+	if h.Tracker {
+		result["ref"] = "#" + strconv.Itoa(stored.Number)
+		result["report"] = h.origin(req) + "/reports/" + stored.ID
+		result["page"] = h.origin(req) + "/reports/" + stored.ID + "/page"
+	}
+	return accepted(w, result, stored, h.origin(req)+"/up/")
+}
+
+// accepted confirms a stored report, with an address for each missing file.
+func accepted(w http.ResponseWriter, result map[string]any, stored *Stored, prefix string) error {
+	if len(stored.Uploads) > 0 {
+		uploads := map[string]string{}
+		for path, secret := range stored.Uploads {
+			uploads[path] = prefix + secret
+		}
+		result["uploads"] = uploads
+	}
+	if len(result) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	return answer(w, result)
+}
+
+// receive reads a report from a request and stores it.
+func (h *Handler) receive(w http.ResponseWriter, req *http.Request, store *Store) (*Stored, error) {
 	kind, params, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	charset := params["charset"]
 	if err != nil || kind != "text/markdown" && kind != "application/zip" || charset != "" && !strings.EqualFold(charset, "utf-8") {
-		return errType
+		return nil, errType
 	}
 	body := http.MaxBytesReader(w, req.Body, h.maxBytes())
-	var report *Report
+	var report *ufb.Report
 	if kind == "text/markdown" {
 		data, err := io.ReadAll(body)
 		if err != nil {
-			return readError(err)
+			return nil, readError(err)
 		}
-		if report, err = ParseMarkdown(data); err != nil {
-			return err
+		if report, err = ufb.ParseMarkdown(data); err != nil {
+			return nil, err
 		}
 	} else {
 		// A ZIP's index is at its end, so the bundle has to land somewhere first.
 		file, err := os.CreateTemp(filepath.Join(h.Store.dir, "incoming"), "")
 		if err != nil {
-			return err
+			return nil, err
 		}
 		defer os.Remove(file.Name())
 		defer file.Close()
 		size, err := io.Copy(file, body)
 		if err != nil {
-			return readError(err)
+			return nil, readError(err)
 		}
-		if report, err = ParseBundle(file, size, h.maxUnpacked()); err != nil {
-			return err
+		if report, err = ufb.ParseBundle(file, size, h.maxUnpacked()); err != nil {
+			return nil, err
 		}
 	}
 	for _, f := range report.Later {
 		if f.Size > h.maxUnpacked() {
-			return ErrTooLarge
+			return nil, ufb.ErrTooLarge
 		}
 	}
-	missing, err := h.Store.Add(report)
-	if err != nil {
-		return err
-	}
-	if len(missing) == 0 {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	}
-	uploads := map[string]string{}
-	for path, secret := range missing {
-		uploads[path] = h.origin(req) + "/up/" + secret
-	}
-	return answer(w, map[string]any{"uploads": uploads})
+	return store.Add(report)
 }
 
-func (h *Handler) upload(w http.ResponseWriter, req *http.Request, secret string) error {
-	if err := h.Store.Upload(secret, req.Body); err != nil {
+func upload(w http.ResponseWriter, req *http.Request, store *Store, secret string) error {
+	if err := store.Upload(secret, req.Body); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -191,7 +220,7 @@ var errRead = errors.New("the request ended early")
 func readError(err error) error {
 	var large *http.MaxBytesError
 	if errors.As(err, &large) {
-		return ErrTooLarge
+		return ufb.ErrTooLarge
 	}
 	return errors.Join(errRead, err)
 }
@@ -201,12 +230,13 @@ func fail(w http.ResponseWriter, err error) {
 		err  error
 		code int
 	}{
-		{ErrInvalid, http.StatusBadRequest},
+		{ufb.ErrInvalid, http.StatusBadRequest},
 		{errRead, http.StatusBadRequest},
 		{ErrNoUpload, http.StatusNotFound},
+		{ErrNoReport, http.StatusNotFound},
 		{ErrConflict, http.StatusConflict},
 		{ErrRemoved, http.StatusGone},
-		{ErrTooLarge, http.StatusRequestEntityTooLarge},
+		{ufb.ErrTooLarge, http.StatusRequestEntityTooLarge},
 		{errType, http.StatusUnsupportedMediaType},
 	} {
 		if errors.Is(err, known.err) {

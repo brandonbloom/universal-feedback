@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 	bolt "go.etcd.io/bbolt"
 )
@@ -26,13 +26,13 @@ func TestDelivery(t *testing.T) {
 	}
 	r, s := start()
 	ctx := context.Background()
-	c := ufb.Client{Origin: s.URL}
+	c := legacy.Client{Origin: s.URL}
 	caps, err := c.Capabilities(ctx)
-	if err != nil || caps.Version != ufb.Version || caps.ChunkBytes != ufb.ChunkSize {
+	if err != nil || caps.Version != legacy.Version || caps.ChunkBytes != legacy.ChunkSize {
 		t.Fatal(caps, err)
 	}
-	d := ufb.NewDraft("report")
-	data := bytes.Repeat([]byte("!"), ufb.ChunkSize+2)
+	d := legacy.NewDraft("report")
+	data := bytes.Repeat([]byte("!"), legacy.ChunkSize+2)
 	copy(data, "token=synthetic ")
 	if err := d.Attach("sample.txt", "text/plain", "file", data); err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	b, err := ufb.OpenBundle(path)
+	b, err := legacy.OpenBundle(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestDelivery(t *testing.T) {
 	if !bytes.Equal(request("GET", part, nil, 200), data) {
 		t.Fatal("download mismatch")
 	}
-	n := ufb.Note{ID: uuid.New(), Message: "update"}
+	n := legacy.Note{ID: uuid.New(), Message: "update"}
 	for range 2 {
 		if err = c.Append(ctx, m.ID, n); err != nil {
 			t.Fatal(err)
