@@ -14,7 +14,7 @@ export FEEDBACK_TEST_PORT
 "$FEEDBACK_TEST_CLI" serve -site "" -dir "$tmp/feedback" -port "$FEEDBACK_TEST_PORT" &
 server=$!
 for attempt in {1..50}; do
-    [[ -f "$tmp/test.db" ]] && break
+    curl -fs -o /dev/null "http://127.0.0.1:$FEEDBACK_TEST_PORT/.well-known/ufb.json" && break
     sleep 0.1
 done
 kill -0 "$server"
