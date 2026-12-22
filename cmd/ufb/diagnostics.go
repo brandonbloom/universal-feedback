@@ -1,14 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"mime"
 	"os"
-	"path/filepath"
 	"runtime"
+	"unicode/utf8"
 
 	ufb "github.com/brandonbloom/universal-feedback"
 )
@@ -62,31 +62,33 @@ const (
 	core       = "go-core"
 )
 
-func isDump(a ufb.Artifact) bool {
-	return a.Profile == goroutines || a.Profile == core
-}
+// Dumps are data files, so their paths say what they are.
+func isDump(path string) bool { return path == "data/"+goroutines+".txt" || isCore(path) }
+func isCore(path string) bool { return path == "data/"+core+".bin" }
 
 func reviewedDumps(flags *flag.FlagSet) *bool {
 	return flags.Bool("reviewed-dumps", false, "confirm review of all selected Go dumps for this operation (may expose secrets and process memory)")
 }
 
-type attachment struct {
-	Path    string
-	Profile string
+func addDump(d *ufb.Draft, profile string, data []byte) error {
+	if profile == core {
+		return d.AddData(core+".bin", data)
+	}
+	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+		return errors.New("go-goroutines requires UTF-8 text without NUL bytes")
+	}
+	return d.AddData(goroutines+".txt", data)
 }
 
-func (a attachment) read(remaining int64) ([]byte, error) {
-	info, err := os.Stat(a.Path)
+func readFile(path string, remaining int64) ([]byte, error) {
+	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("expected regular file %q", a.Path)
+		return nil, fmt.Errorf("expected regular file %q", path)
 	}
-	if info.Size() > remaining {
-		return nil, fmt.Errorf("%q exceeds remaining bundle budget of %d bytes", a.Path, remaining)
-	}
-	f, err := os.Open(a.Path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -95,34 +97,11 @@ func (a attachment) read(remaining int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(data) == 0 || int64(len(data)) > remaining {
-		return nil, fmt.Errorf("empty or oversized attachment %q", a.Path)
+	if len(data) == 0 {
+		return nil, fmt.Errorf("%q is empty", path)
+	}
+	if int64(len(data)) > remaining {
+		return nil, fmt.Errorf("%q doesn't fit in the %d bytes left in the report", path, remaining)
 	}
 	return data, nil
-}
-
-func (a attachment) attach(d *ufb.Draft, remaining int64) error {
-	data, err := a.read(remaining)
-	if err != nil {
-		return err
-	}
-	name := filepath.Base(a.Path)
-	kind := "application/octet-stream"
-	switch a.Profile {
-	case goroutines:
-		name = "goroutines.txt"
-		kind = "text/plain"
-		if !ufb.CanScan(ufb.Artifact{MediaType: kind}, data) {
-			return errors.New("go-goroutines requires UTF-8 text without NUL bytes")
-		}
-	case core:
-		name = "core.bin"
-	case "file":
-		if media, _, err := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(name))); err == nil {
-			kind = media
-		}
-	default:
-		return errors.New("unknown attachment profile")
-	}
-	return d.Attach(name, kind, a.Profile, data)
 }

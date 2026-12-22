@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 	"github.com/google/uuid"
 )
@@ -37,10 +37,10 @@ func TestOperatorQueue(t *testing.T) {
 	if _, err := queueServer(server.URL, dir); err != nil {
 		t.Fatal(err)
 	}
-	q := feedbackQueue{ufb.Client{Origin: server.URL}, dir}
+	q := feedbackQueue{legacy.Client{Origin: server.URL}, dir}
 	ctx := context.Background()
-	send := func(message string) ufb.Manifest {
-		d := ufb.NewDraft(message)
+	send := func(message string) legacy.Manifest {
+		d := legacy.NewDraft(message)
 		if _, err := q.client.Submit(ctx, d.Manifest); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestOperatorQueue(t *testing.T) {
 		}
 		return p.Items
 	}
-	proof := func(m ufb.Manifest, body string) {
+	proof := func(m legacy.Manifest, body string) {
 		path := filepath.Join(dir, "approved", m.ID.String()+".sha256")
 		if err := os.WriteFile(path, []byte(fmt.Sprintf("%x\n", sha256.Sum256([]byte(body)))), 0600); err != nil {
 			t.Fatal(err)
@@ -94,7 +94,7 @@ func TestOperatorQueue(t *testing.T) {
 	if err := resolve(item, "landed", sha); err != nil {
 		t.Fatal(err)
 	}
-	if err := q.client.Append(ctx, m.ID, ufb.Note{ID: uuid.New(), Message: "untrusted follow-up"}); err != nil {
+	if err := q.client.Append(ctx, m.ID, legacy.Note{ID: uuid.New(), Message: "untrusted follow-up"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(poll()) != 0 {
@@ -117,12 +117,12 @@ func TestOperatorQueue(t *testing.T) {
 }
 
 func TestPendingReport(t *testing.T) {
-	d := ufb.NewDraft("pending")
+	d := legacy.NewDraft("pending")
 	if err := d.Attach("a.txt", "text/plain", "file", []byte("a")); err != nil {
 		t.Fatal(err)
 	}
 	q := feedbackQueue{dir: t.TempDir()}
-	s := ufb.Submission{Receipt: ufb.Receipt{ID: d.Manifest.ID}, Manifest: d.Manifest, Transfers: []ufb.Transfer{{ID: d.Manifest.Artifacts[0].ID}}}
+	s := legacy.Submission{Receipt: legacy.Receipt{ID: d.Manifest.ID}, Manifest: d.Manifest, Transfers: []legacy.Transfer{{ID: d.Manifest.Artifacts[0].ID}}}
 	item, err := q.classify(s)
 	if err != nil || item.Status != "uploading" || item.Message != "" {
 		t.Fatal(item, err)
@@ -143,17 +143,17 @@ func TestTitleRevisionCompatibility(t *testing.T) {
 	defer r.Close()
 	server := httptest.NewServer(r)
 	defer server.Close()
-	q := feedbackQueue{ufb.Client{Origin: server.URL}, dir}
-	m := ufb.NewDraft("Synthetic").Manifest
+	q := feedbackQueue{legacy.Client{Origin: server.URL}, dir}
+	m := legacy.NewDraft("Synthetic").Manifest
 	m.Subject = "Example"
 	m.SubjectSource = "generated"
 	receipt, err := q.client.Submit(t.Context(), m)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := ufb.Submission{Receipt: receipt, Manifest: m}
+	s := legacy.Submission{Receipt: receipt, Manifest: m}
 	// Serialize a historical record independently of the compatibility code.
-	legacy := json.RawMessage(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"Synthetic","title":"Example","titleSource":"generated","artifacts":[]}`, ufb.Version, m.ID))
+	legacy := json.RawMessage(fmt.Sprintf(`{"ufb":"%s","id":"%s","message":"Synthetic","title":"Example","titleSource":"generated","artifacts":[]}`, legacy.Version, m.ID))
 	hash := func(values ...any) string {
 		data, err := json.Marshal(values)
 		if err != nil {

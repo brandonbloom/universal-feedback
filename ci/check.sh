@@ -72,16 +72,16 @@ case "$project" in
     python -m examples.python ;;
   go|cli|receiver)
     case "$project" in
-      go) package=. ;;
+      go) package=". ./legacy" ;;
       cli) package=./cmd/ufb ;;
       receiver) package=./receiver ;;
     esac
     if [[ "$project" == go ]]; then go run ./examples/go; fi
     if [[ "$suite" == basic ]]; then
-      go test -short "$package"
+      go test -short $package
     else
-      go vet "$package"
-      go test -race "$package"
+      go vet $package
+      go test -race $package
     fi ;;
   swift)
     swift test --package-path swift

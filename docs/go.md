@@ -1,6 +1,6 @@
 # Go SDK
 
-The root package reads and writes bundles. The [CLI](cli.html) uses the same API. Run `go doc -all .` in the checkout for exported types and methods.
+The root package writes, reads and sends reports as the [sink spec](sink.html) and [tracker spec](tracker.html) describe. The [CLI](cli.html) uses the same API. Run `go doc -all .` in the checkout for exported types and methods.
 
 <h2 id="go-embedding">Embedding</h2>
 
@@ -10,115 +10,77 @@ Run the [Little List example](https://github.com/brandonbloom/universal-feedback
 go run ./examples/go
 ```
 
-Little List creates a draft about reordering tasks and attaches a synthetic activity log. It records actions without task text. The example saves a bundle in a temporary directory, reopens it and prints the privacy checks and file path. Open the file in [Bundle Studio](web-app.html) to inspect it. Nothing is sent.
+Little List writes a report about reordering tasks and attaches a synthetic activity log. It records actions without task text. The example prints the privacy flags and saves a bundle in a temporary directory. Nothing is sent. A bundle is an ordinary ZIP file, so any unzip tool opens it.
 
-## Send an existing bundle
-
-Open a reviewed file and keep it open until delivery finishes. Submit accepts the declaration. Resume streams the remaining bytes, even after a process restart.
+## Write a report
 
 ```go
-import (
-    "context"
-
-    ufb "github.com/brandonbloom/universal-feedback"
-)
-
-func send(ctx context.Context, path string, origin string) (ufb.Receipt, error) {
-    bundle, err := ufb.OpenBundle(path)
-    if err != nil {
-        return ufb.Receipt{}, err
-    }
-    defer bundle.Close()
-    client := ufb.Client{Origin: origin}
-    receipt, err := client.Submit(ctx, bundle.Manifest())
-    if err != nil {
-        return ufb.Receipt{}, err
-    }
-    return receipt, client.Resume(ctx, bundle)
-}
+draft := ufb.NewDraft("Captions stop after the ad.")
+draft.Fields["subject"] = "Captions freeze"
+draft.Fields["app"] = "Player"
+path := draft.Attach("Screenshot 12.png", pixels)
+draft.Message += "\n\n" + ufb.Place(path, "The frozen caption") + "\n\nReloading helps."
 ```
 
-## Read files directly
+`Attach` keeps the file's own name and changes only what some systems can't store. It returns the path in the bundle, so show that name to the reporter. `Place` puts the file between two paragraphs. Files that the message doesn't place follow it.
 
-`OpenBundle` checks the entire inventory and hashes every file before returning a read-only `fs.FS`. Keep the backing file unchanged. Use the artifact path derived from its ID. Its display name is untrusted.
+`Fields` takes any name. Use the [fields in the spec](sink.html) where they fit. `AddData` adds a file that answers a named request, such as `system.json`.
 
-```go
-for _, artifact := range bundle.Manifest().Artifacts {
-    data, err := fs.ReadFile(bundle, artifact.Path())
-    if err != nil {
-        return err
-    }
-    // Inspect data according to the artifact's profile.
-    fmt.Println(artifact.Profile, len(data))
-}
-```
+Call `draft.WriteTo(w)` to save a bundle, or `draft.Report()` to check it, screen it and send it. Each draft has an ID, so sending it again is safe.
 
-## Run the receiver
-
-Use `bin/ufb serve` for the demo. The receiver package exposes an HTTP handler with a bbolt database. Close the handler after stopping HTTP service. Keep this single-user inbox on loopback. The Go and Python receivers use separate storage formats.
-
-## Layered inspection
-
-Call `ufb.Layers(base, addendum)` to obtain a read-only `fs.FS` over open bundles. Use `fs.WalkDir` to enumerate the combined inventory. Keep the original bundles open until the last read. See the [CLI example](cli.html) for naming and collision rules.
-
-Each manifest appears under `layers/0001-<report-id>/feedback.yaml`, numbered in argument order. Artifact paths stay unchanged. Repeated report IDs and duplicate artifact paths fail construction. Closing any source makes subsequent opens on the view fail with `fs.ErrClosed`. A layer can expose private data even if another layer omits it. Only combine sources the reader may inspect.
-
-## Draft and screen locally
-
-The Go SDK reads legacy `title` and `titleSource` fields as `subject` and `subjectSource`. A manifest must use one spelling throughout. New bundles use the subject fields.
-
-Start with `ufb.NewDraft(message)`. Set `draft.Manifest.Subject` for an optional [subject](bundle.html#subjects). Set `draft.Manifest.SubjectSource` to `"generated"` only for an unchanged AI suggestion. Clear the source with `""` when the reporter edits or removes the subject. Call `draft.Attach` for evidence the reporter chooses to include. A file alone is enough. Both `draft.Review()` and `bundle.Review()` return local checks without network access. To save locally, call `draft.WriteToZIP(w)` and close the destination yourself.
+## Send a report
 
 ```go
-checks, err := draft.Review()
+var client ufb.Client
+site, err := client.Discover(ctx, "https://example.org/some/page")
 if err != nil {
     return err
 }
-for _, check := range checks {
-    fmt.Println(check.Location, check.Index, check.Status, check.Flags)
+// Show site.Name, site.Send.URL and site.Audience before sending.
+sent, err := client.Send(ctx, site, report)
+```
+
+`Discover` reads the site's own description of where feedback goes. It sends no cookies or credentials, follows no redirects, and refuses a public site that points into the reporter's own network. When `site.Send.URL` is empty, `site.Email` holds a mailbox instead.
+
+`Send` posts the Markdown alone when there are no files. If the bundle is larger than the site accepts and the site takes files later, the message goes first and the files follow. `sent.Missing` lists files that still have to arrive. If the message arrived but a file failed, both `sent` and the error are set. Send the same report again to finish it.
+
+Set `client.HTTP` to add sign-in. Discovery never uses it.
+
+## Follow a report
+
+A [tracker](tracker.html) also answers with addresses. `sent.Page` is for people. `sent.Report` works with the client.
+
+```go
+report, err := client.Read(ctx, sent.Report)
+err = client.Reply(ctx, sent.Report, answer) // The answer is a report too.
+err = client.Remove(ctx, sent.Report)
+```
+
+`client.Reports(ctx, site.Tracker.Reports)` lists the reporter's own reports.
+
+## Read a report
+
+```go
+report, err := ufb.Open("feedback.ufb", ufb.MaxUnpacked)
+if err != nil {
+    return err
+}
+defer report.Close()
+fmt.Println(report.Field("subject"), report.Message)
+for _, path := range report.Paths() {
+    file, err := report.Open(path)
+    // ...
 }
 ```
 
-The manifest check covers the subject, message, context and attachment labels. Attachment indexes start at one in manifest order. The rules flag categories such as email and credentials without returning matches. An unchecked file needs manual inspection. A screened file can still contain secrets, especially in encoded text. Review reads one attachment at a time into memory.
+`Open` takes a .ufb file, a `feedback.md` or an unpacked folder. It checks everything before it returns and bounds the unpacked size. Use `ParseBundle` or `ParseMarkdown` for data from elsewhere. Unknown fields stay in `Fields`. Treat all of it as untrusted.
 
-Show the editable subject, message, destination, selected evidence and warnings in the draft. Call Submit when the reporter chooses **Send**. After acceptance, `client.Privacy(ctx, receipt.ID)` fetches the receiver's optional `privacy-review` results, including pending uploads and notes. Its rules may differ from the local checks.
+## Look for private data
 
-## Suggest evidence before Send
+`report.Screen()` runs on this device. It names the kinds of private data it finds in each file, such as `email` or `credential`, and lists the files that only a person can check. It misses plenty, so an empty answer proves nothing.
 
-After an explicit destination lookup, call `client.DiscoverSendChecks(ctx)`. This public GET uses the configured origin and ignores `client.HTTP` to omit delivery credentials. If you already have the [descriptor](discovery.html), use `ufb.ParseSendChecks(data)` instead. Both require `ufb.DestinationSchema` and at most 32 KiB. Keep the results with that origin and discard them when the destination changes. Discovery errors leave local checks available.
+## Receive reports
 
-```go
-checks := ufb.SendChecks{
-    Local: []ufb.SendCheck{{
-        ID: "screen", IfMissing: "image",
-        WhenContains: "layout", Message: "Include a screenshot?",
-    }},
-    Discovered: discovered,
-}
-findings := checks.Evaluate(draft.Manifest)
-```
+The `sink` package is an HTTP handler that stores each report as a folder. Set `Tracker` to let people on the same computer follow what they sent. See [the receiver guide](receiver.html).
 
-Evaluation runs offline. Each source allows up to 16 rules. Larger lists are ignored. The first valid rule per ID wins within each source. Local findings come first. An omitted literal matches any message. Otherwise matching uses an ASCII case-insensitive substring. A rule can suggest a nonblank `message`, any `file`, or an `image` or `video` by media type.
-
-Show each `finding.Check.Message` as plain text. Label findings with `finding.Discovered` using the destination origin. Offer Cancel to return to editing or Continue to proceed with ordinary validation and privacy safeguards. Submit never performs discovery or runs these advisories.
-
-## Progress and retry
-
-Replace the final Resume call in the send example to display receiver-confirmed bytes across all artifacts.
-
-```go
-err = client.ResumeWithProgress(ctx, bundle, func(p ufb.Progress) {
-    fmt.Printf("%d / %d bytes confirmed\n", p.Confirmed, p.Total)
-})
-return receipt, err
-```
-
-The callback runs synchronously after checking the remote manifest and all offsets, then after each valid chunk acknowledgment. Message-only reports need just Submit and produce no progress callbacks. Cancel through the context. Keep the bundle open and unchanged throughout delivery.
-
-If the receipt was lost, repeat Submit with the identical manifest. After an interrupted upload or a PUT conflict, call Resume again to read fresh offsets. Use `errors.Is(err, ufb.StatusError(409))` to recognize conflicts. A conflict during Submit means the ID already names different content. Stop and inspect the source on a manifest mismatch or HTTP 422. The SDK does not schedule retries.
-
-## Reading an unpacked bundle
-
-`ufb.ParseMarkdown(data)` reads a [Markdown bundle](bundle.html#markdown) into a validated manifest. It preserves the message and performs no file or network access. To pack a text report, use `draft := ufb.Draft{Manifest: manifest}` and call `draft.WriteToZIP(w)`. Supply any declared files in `draft.Parts` keyed by artifact UUID.
-
-`OpenBundle` accepts a ZIP file or a directory containing `feedback.yaml`. It snapshots directory contents in memory before verification. The writer quotes strings, including dates, leading zeros and merge-like text. The reader expects one UTF-8 document with unique string keys and positive decimal sizes. It rejects anchors, aliases, merge keys and custom tags. Use explicit `null` only for nullable fields. HTTP delivery uses JSON in either case.
+The `legacy` package reads the older bundle format for this project's own queue. New code shouldn't use it.

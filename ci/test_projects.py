@@ -36,9 +36,10 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
         self.assertEqual(affected(".agents/skills/dogfood-loop/SKILL.md"), {"dogfood"})
         self.assertEqual(affected("receiver/form.go"), {"receiver", "cli"})
-        self.assertEqual(affected("archive.go"), {"go", "receiver", "cli"})
+        self.assertEqual(affected("draft.go"), {"go", "sink", "cli"})
+        self.assertEqual(affected("legacy/client.go"), {"go", "receiver", "cli", "dogfood"})
 
-    def test_draft_sink(self):
+    def test_sink(self):
         self.assertEqual(affected("sink/store.go"), {"sink", "cli"})
         self.assertEqual(affected("sink/sink_test.go"), {"sink"})
         self.assertEqual(affected("cmd/ufb/sink.go"), {"sink", "cli"})

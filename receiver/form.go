@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 )
 
@@ -25,7 +25,7 @@ func (r *Receiver) form(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(415)
 		return
 	}
-	draft := ufb.NewDraft("")
+	draft := legacy.NewDraft("")
 	if keys := req.Header.Values("Idempotency-Key"); len(keys) > 0 {
 		id, err := uuid.Parse(keys[0])
 		if len(keys) != 1 || err != nil || id == uuid.Nil || id.String() != keys[0] {

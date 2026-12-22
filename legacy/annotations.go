@@ -1,4 +1,4 @@
-package ufb
+package legacy
 
 import (
 	"encoding/json"

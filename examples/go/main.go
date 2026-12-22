@@ -11,40 +11,34 @@ import (
 
 func main() {
 	draft := ufb.NewDraft("Can I drag a task to the top of the list?")
-	draft.Manifest.Subject = "Reorder tasks"
-	draft.Manifest.App = "Little List"
-	draft.Manifest.ReportingApp = "Little List"
-	draft.Manifest.ReportingAppVersion = "0.1.0"
+	draft.Fields["subject"] = "Reorder tasks"
+	draft.Fields["app"] = "Little List"
+	draft.Fields["version"] = "0.1.0"
 
 	// Record actions without copying task text.
-	activity := []byte("Add task\nToggle task\n")
-	if err := draft.Attach("activity.txt", "text/plain", "file", activity); err != nil {
+	draft.Attach("activity.txt", []byte("Add task\nToggle task\n"))
+
+	report, err := draft.Report()
+	if err != nil {
 		log.Fatal(err)
 	}
+	checks, err := report.Screen()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(report.Field("subject"), "—", report.Message)
+	fmt.Println("Files:", report.Paths())
+	fmt.Println("Privacy flags:", checks.Flags)
+
 	file, err := os.CreateTemp("", "reorder-tasks-*.ufb")
 	if err != nil {
 		log.Fatal(err)
 	}
-	writeErr := draft.WriteToZIP(file)
-	closeErr := file.Close()
-	if writeErr != nil {
-		log.Fatal(writeErr)
-	}
-	if closeErr != nil {
-		log.Fatal(closeErr)
-	}
-	bundle, err := ufb.OpenBundle(file.Name())
-	if err != nil {
+	if _, err := draft.WriteTo(file); err != nil {
 		log.Fatal(err)
 	}
-	defer bundle.Close()
-	checks, err := bundle.Review()
-	if err != nil {
+	if err := file.Close(); err != nil {
 		log.Fatal(err)
 	}
-	report := bundle.Manifest()
-	fmt.Println(report.Subject, "—", report.Message)
-	fmt.Println("Attachment:", report.Artifacts[0].Name)
-	fmt.Println("Privacy checks:", checks)
 	fmt.Println("Saved:", file.Name())
 }

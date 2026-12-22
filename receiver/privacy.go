@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"slices"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/google/uuid"
 	bolt "go.etcd.io/bbolt"
 )
@@ -20,7 +20,7 @@ type privacyCheck struct {
 }
 
 func textCheck(location string, index int, data []byte) privacyCheck {
-	review := ufb.Screening{Flags: []string{}}
+	review := legacy.Screening{Flags: []string{}}
 	review.ScanText(data)
 	return privacyCheck{Location: location, Index: index, Status: "screened", Flags: review.Flags}
 }
@@ -31,14 +31,14 @@ const screeningVersion = 1
 type fileReview struct {
 	Version   int
 	Digest    string
-	Screening ufb.Screening
+	Screening legacy.Screening
 }
 
-func (v *record) screen(a ufb.Artifact, data []byte) fileReview {
+func (v *record) screen(a legacy.Artifact, data []byte) fileReview {
 	f := fileReview{
 		Version:   screeningVersion,
 		Digest:    a.SHA256,
-		Screening: ufb.Screening{Flags: []string{}},
+		Screening: legacy.Screening{Flags: []string{}},
 	}
 	f.Screening.ScanFile(a, data)
 	if v.Files == nil {
@@ -116,7 +116,7 @@ func (r *Receiver) privacy(w http.ResponseWriter, req *http.Request) {
 		}
 		if tx.Writable() {
 			// Replace the legacy aggregate only after every complete file was verified or cached.
-			v.Review = ufb.Screening{}
+			v.Review = legacy.Screening{}
 			for _, check := range checks {
 				if check.Status == "unchecked" {
 					v.Review.Unchecked++

@@ -425,8 +425,7 @@
         "abc"
       ]
     ],
-    "accept": false,
-    "why": "1.4"
+    "accept": true
   },
   {
     "name": "late file without a checksum",
@@ -558,5 +557,20 @@
       "browser": "Safari 26.1",
       "steps": "Opened it.\nPressed play.\n"
     }
+  },
+  {
+    "name": "late file is there with the wrong contents",
+    "entries": [
+      [
+        "feedback.md",
+        "---\nfiles:\n  - path: attachments/a.log\n    size: 3\n    sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n    later: true\n---\nHi\n"
+      ],
+      [
+        "attachments/a.log",
+        "abd"
+      ]
+    ],
+    "accept": false,
+    "why": "1.4"
   }
 ]

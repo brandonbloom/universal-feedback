@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/brandonbloom/universal-feedback/legacy"
 	"github.com/brandonbloom/universal-feedback/receiver"
 )
 
@@ -39,10 +39,10 @@ func TestOperatorEvidence(t *testing.T) {
 		r.ServeHTTP(w, req)
 	}))
 	defer server.Close()
-	q := feedbackQueue{client: ufb.Client{Origin: server.URL}, dir: dir}
+	q := feedbackQueue{client: legacy.Client{Origin: server.URL}, dir: dir}
 	ctx := context.Background()
-	send := func(message string) ufb.Submission {
-		d := ufb.NewDraft(message)
+	send := func(message string) legacy.Submission {
+		d := legacy.NewDraft(message)
 		for _, a := range []struct{ kind, data string }{
 			{"text/plain", "Keep this\nAuthorization: Bearer fake\nuser@example.test\nOK"},
 			{"application/octet-stream", "hidden"},
@@ -59,7 +59,7 @@ func TestOperatorEvidence(t *testing.T) {
 			t.Fatal(err)
 		}
 		file.Close()
-		b, err := ufb.OpenBundle(file.Name())
+		b, err := legacy.OpenBundle(file.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,7 +105,7 @@ func TestOperatorEvidence(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "approved"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []ufb.Submission{report, send("")} {
+	for _, s := range []legacy.Submission{report, send("")} {
 		marker := filepath.Join(dir, "approved", s.ID.String()+".sha256")
 		if err := os.WriteFile(marker, []byte(fmt.Sprintf("%x", sha256.Sum256([]byte(s.Manifest.Message)))), 0600); err != nil {
 			t.Fatal(err)
@@ -186,7 +186,7 @@ func TestEvidenceSanitizing(t *testing.T) {
 }
 
 func TestEvidenceUnknownCollector(t *testing.T) {
-	for _, a := range []ufb.Artifact{
+	for _, a := range []legacy.Artifact{
 		{Profile: "logs", MediaType: "text/plain"},
 		{Profile: "file", Source: "private", MediaType: "image/png"},
 	} {
@@ -197,11 +197,11 @@ func TestEvidenceUnknownCollector(t *testing.T) {
 }
 
 func TestScreenshotProfile(t *testing.T) {
-	if evidenceKind(ufb.Artifact{Profile: "screenshot", MediaType: "image/png"}) != "image" {
+	if evidenceKind(legacy.Artifact{Profile: "screenshot", MediaType: "image/png"}) != "image" {
 		t.Fatal("expected screened image")
 	}
 	for kind, reason := range map[string]string{"video/mp4": "video", "audio/mp4": "audio", "image/heic": "unsupported image format or size"} {
-		if previewReason(ufb.Artifact{Profile: "file", MediaType: kind}) != reason {
+		if previewReason(legacy.Artifact{Profile: "file", MediaType: kind}) != reason {
 			t.Fatal("expected type-only reason")
 		}
 	}

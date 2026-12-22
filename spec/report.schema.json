@@ -81,6 +81,11 @@
           },
           "text": {
             "type": "string"
+          },
+          "bundle": {
+            "type": "string",
+            "description": "Where to download the message with its files, if it has any.",
+            "format": "uri"
           }
         }
       }

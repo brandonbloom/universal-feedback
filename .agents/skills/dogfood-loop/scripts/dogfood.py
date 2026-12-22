@@ -10,10 +10,13 @@ import json
 import os
 from pathlib import Path
 import sys
+import urllib.request
 from uuid import UUID
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+SCHEMA = "https://brandonbloom.github.io/universal-feedback/spec/2026.12.20/manifest.schema.json"
 
 
 @asynccontextmanager
@@ -63,25 +66,30 @@ def summary(raw):
 
 
 async def send_log(data, origin, pending):
+    # The local queue still takes the older format, so the producer only screens
+    # the summary and picks its ID.
     async with connect(operator=False) as producer:
-        draft = await invoke(producer, "draft_feedback", data)
-        manifest = draft["manifest"]
-        if (draft["receiver"] != origin or draft["reviewFlags"] != []
-                or any(manifest.get(k) != v for k, v in data.items())):
-            raise ValueError("Unsafe draft")
-        key = str(UUID(manifest["id"]))
-        # A new producer session cannot retry the original draft ID. Reserve
-        # it before the first network write, even if the receipt gets lost.
-        with pending.open("x") as record:
-            record.write(key)
-            record.flush()
-            os.fsync(record.fileno())
-        receipt = await invoke(producer, "send_feedback", {"draft_id": key})
-        if receipt["id"] != key:
+        draft = await invoke(producer, "draft_feedback", {
+            k: data[k] for k in ("subject", "message", "app")
+        })
+    if draft["reviewFlags"] or draft["message"] != data["message"]:
+        raise ValueError("Unsafe draft")
+    key = str(UUID(draft["draft_id"]))
+    # Reserve the ID before the first network write, even if the receipt gets lost.
+    with pending.open("x") as record:
+        record.write(key)
+        record.flush()
+        os.fsync(record.fileno())
+    request = urllib.request.Request(
+        origin.rstrip("/") + "/ufb/submissions",
+        data=json.dumps(dict(data, id=key, artifacts=[], **{"$schema": SCHEMA})).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    # The operator server has checked that this is a loopback origin.
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with direct.open(request, timeout=30) as response:
+        if json.load(response)["id"] != key:
             raise ValueError("Unexpected receipt")
-        result = await invoke(producer, "read_feedback", {"id": key})
-        if result["id"] != key or result["manifest"]["message"] != data["message"]:
-            raise ValueError("Cannot verify delivery")
 
 
 async def log(data):
