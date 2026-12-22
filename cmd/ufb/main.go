@@ -36,7 +36,7 @@ Send reports and follow them. UFB_URL names the site (default http://127.0.0.1:8
   ufb remove ADDRESS
 
 Receive reports on this computer.
-  ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-form FILE] [-any-origin]
+  ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-form FILE] [-max-bytes N] [-any-origin]
   ufb mcp -receiver SITE
 
 Older format, for this project's own queue and inbox.
