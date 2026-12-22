@@ -25,6 +25,7 @@ targetTemplates:
         inputFiles:
           - $(SRCROOT)/../../web/archive.js
           - $(SRCROOT)/../../web/client.js
+          - $(SRCROOT)/../../web/message.js
           - $(SRCROOT)/../../web/discovery.js
           - $(SRCROOT)/../../web/routes.js
           - $(SRCROOT)/../../web/annotations.js
@@ -36,6 +37,7 @@ targetTemplates:
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/archive.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/client.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/message.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/discovery.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/routes.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/web/annotations.js
@@ -57,3 +59,4 @@ targetTemplates:
           cp "$SCRIPT_INPUT_FILE_7" "$SCRIPT_OUTPUT_FILE_7"
           cp "$SCRIPT_INPUT_FILE_8" "$SCRIPT_OUTPUT_FILE_8"
           cp "$SCRIPT_INPUT_FILE_9" "$SCRIPT_OUTPUT_FILE_9"
+          cp "$SCRIPT_INPUT_FILE_10" "$SCRIPT_OUTPUT_FILE_10"

@@ -50,8 +50,20 @@ $("#give").onclick = () =>
     reportingApp: "Little List",
     reportingAppVersion: "0.1.0",
     visualFeedback: true,
+    suggestions: [{
+      label: "Activity log",
+      why: "Shows what you did just before, without your task names.",
+      important: true,
+      collect: log.collect,
+    }],
+    form: [{
+      label: "Where it happened",
+      fields: [
+        { name: "platform", label: "Platform" },
+        { name: "browser", label: "Browser", when: { platform: ["web"] } },
+      ],
+    }],
     collectors: [
-      { label: "Activity log", collect: log.collect },
       { label: "Page outline", collect: () => outline($("#tasks")) },
     ],
   });

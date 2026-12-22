@@ -104,8 +104,8 @@ def docs_feedback(browser):
         return getSelection().toString();
     }""")
     button.click()
-    assert page.locator("#suggestions pre").inner_text() == snippet
-    page.locator("#include").click()
+    assert page.locator("#suggestions .quote").inner_text() == snippet
+    page.get_by_role("button", name="Include Selected text").click()
     message = page.get_by_label("Message", exact=True)
     message.fill("Synthetic docs feedback")
     message.drop({"files": [
@@ -173,7 +173,7 @@ def docs_feedback(browser):
         page.locator("#tab:not([hidden])").wait_for(state="attached")
         page.locator("#add-tool").click()
         page.get_by_role("button", name="Add tab screenshot").click()
-        page.get_by_role("button", name="Remove screenshot.png").wait_for()
+        page.get_by_role("button", name="Actions for screenshot.png").wait_for()
         assert page.evaluate("shares") == 1
         with page.expect_download() as export:
             save_bundle(page)
@@ -271,7 +271,7 @@ def web(base, tmp):
             menu = page.locator("#docs-menu")
             assert menu.is_visible()
             groups = menu.locator(".topic")
-            assert groups.count() == 5
+            assert groups.count() == 6
             assert groups.filter(has_text="Contributors").get_by_text("Storybook").count() == 1
             assert groups.filter(has_text="macOS app").get_by_text("Storybook").count() == 0
             assert menu.locator("[aria-current]").inner_text() == "macOS app"
@@ -312,7 +312,7 @@ def web(base, tmp):
         page.get_by_text("Send feedback", exact=True).click()
         page.get_by_label("Message", exact=True).fill("Browser note sam sample")
         page.locator("#add-tool").click()
-        page.get_by_text("+ Activity log").click()
+        page.get_by_role("button", name="Include Activity log").click()
         page.locator("#add-tool").click()
         page.get_by_text("+ Page outline").click()
         page.locator("input[type=file]").set_input_files(
@@ -335,7 +335,7 @@ def web(base, tmp):
         event.value.save_as(path)
         m, parts = unpack(path)
         subprocess.run(["bin/ufb", "verify", path], check=True)
-        assert len(parts) == 3 and all(
+        assert len(parts) == 4 and all(
             b"private sample" not in part for part in parts.values()
         )
         assert m.message == "Browser note [removed] sample"

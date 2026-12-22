@@ -38,7 +38,7 @@ A Markdown file with an explicit inventory needs the declared bytes to be comple
 
 <h2 id="placed-media">Pictures inside the message</h2>
 
-A reporter can tell a story in steps, with a picture after each one. The message holds the order. Each placed picture or video is a Markdown image in its own paragraph.
+A reporter can tell a story in steps, with a picture after each one. The message holds the order. Each placed picture is a Markdown image in its own paragraph. A video is an ordinary Markdown link in its own paragraph. Readers accept either form.
 
 ```markdown
 I searched for “garden” and got one task.

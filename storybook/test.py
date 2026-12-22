@@ -89,7 +89,7 @@ with sync_playwright() as p:
                 expect(frame.locator("#generated")).to_be_visible()
                 frame.locator("#subject").fill("Sorting clears the search field")
                 expect(frame.locator("#generated")).to_be_hidden()
-            frame.locator("#exclude").click()
+            frame.get_by_role("button", name="Leave out Selected text").click()
             frame.locator("button.send").first.click()
             expect(frame.locator("output")).to_have_text("Feedback sent")
             expect(frame.locator("#details")).to_have_text(re.compile(r"#\d+"))
