@@ -23,6 +23,8 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ufb.archive import unpack
 from ufb.client import Client
+from ufb.report import Report, read as read_report
+from ufb.sink import Client as NewClient
 from ufb.model import MANIFEST_SCHEMA, VERSION
 
 
@@ -420,7 +422,21 @@ def new_format(tmp):
         subprocess.run(["bin/ufb", "reply", sent["report"], "-"], input=b"More", check=True)
         assert [m["text"] for m in ufb("read", sent["report"])["messages"]] == ["More"]
         assert len(ufb("reports")) == 2
-        print("Go CLI and MCP server with the new format OK")
+        with NewClient() as client:
+            site = client.find(base)
+            report = Report.new("File from Python", subject="Interchange")
+            report.attach("Größe #1.txt", b"abc")
+            answer = client.send(site, report)
+            assert client.send(site, report) == answer and not answer["missing"]
+            client.reply(answer["report"], Report.new("More"))
+            tracked = client.read(answer["report"])
+            assert [m["text"] for m in tracked["messages"]] == ["More"]
+            assert len(list(client.reports(site["tracker"]["reports"]))) == 3
+            with httpx.Client(trust_env=False) as http:
+                copy = read_report(http.get(tracked["bundle"]).content)
+            assert copy.files == report.files and copy.dumps() == report.dumps()
+            client.remove(answer["report"])
+        print("Go CLI, MCP server and Python SDK with the new format OK")
     finally:
         proc.terminate()
         proc.wait(timeout=10)
