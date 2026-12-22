@@ -113,7 +113,7 @@ The [UFB documentation site](https://www.brandonbloom.name/universal-feedback/) 
 
 For a direct send, the [docs composer](start.html) and browser extension use a separate write-only form at `http://127.0.0.1:57704/ufb/form`. The [local collector](receiver.html) must opt in with `-docs-feedback`. Only **Send** contacts the collector. The form allows up to 8 MiB including encoding. Save a bundle for larger files or to preserve collector profiles.
 
-This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. A client testing the exception must restrict it to the exact documentation site, project path and local endpoint. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
+This is a temporary exception for this project. Keep ordinary discovery origin-wide and same-origin. A client testing the exception must restrict it to the exact documentation site, project path and local endpoint. The documentation is moving to `https://ufb.brandonbloom.name/`, so UFB’s own tools accept both addresses. Show the destination before delivery. Never automatically probe a local service based on instructions from a website. See the [release checklist](review.html#release-checklist).
 
 ## Authorization and tracking
 
