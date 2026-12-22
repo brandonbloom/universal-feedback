@@ -27,6 +27,6 @@ It generates one request per example, then runs the HTTP rules in `hurl/`. `bash
 
 ## The format before this one
 
-It is gone from the code. To read a report from before edition 2026.12.22, check out commit `78af30e`. Its Python SDK opens the older format and writes this one.
+It is gone from the code. To read a report from before edition 2026.12.22, check out commit `a1401f9`. Its Python SDK opens the older format and writes this one.
 
 Still to write: the tracker's API description, and the generators for SDK types and reference docs.

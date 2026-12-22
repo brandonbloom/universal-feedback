@@ -139,8 +139,8 @@ def changes():
 
 def runner(job):
     if job in APPLE:
-        # Paid macOS runners cost ten times Linux ones, so use our own.
-        return "mac-vm"
+        # GitHub's standard runners are free in public repositories. Never use a self-hosted one here.
+        return "xcode-27"
     if job == "quick":
         return "ubuntu-slim"
     # Hurl's Linux build needs libxml2.so.2, which Ubuntu 26.04 dropped.
