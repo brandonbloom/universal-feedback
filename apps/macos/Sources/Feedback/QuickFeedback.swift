@@ -229,6 +229,7 @@ final class QuickFeedback: NSObject {
     private func moveToFullForm() {
         guard let model, !model.busy, !model.capture.active else { return }
         end()
+        model.cursor.focus = model.cursor.position ?? MessagePosition(offset: .max)
         expand?(model)
     }
 

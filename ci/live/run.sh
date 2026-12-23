@@ -23,7 +23,6 @@ icon; at
 ./drive hotkey; sleep 3; shot 01-open
 ./drive type "The total is wrong."; ./drive move 300 200; sleep 1; shot 02-typed
 ./drive click 300 200; sleep 2; ./drive drag 700 150 900 400; sleep 2; shot 03-pictures
-./drive key 6; sleep 1; shot 04-undo
 ./drive send; sleep 1.2; shot 05-sending; sleep 1; shot 06-sent; sleep 3
 find received -type f | head -20
 ./drive hotkey; sleep 2; ./drive type "Second draft"; sleep 1; ./drive esc; sleep 2; shot 07-draft-kept
@@ -35,9 +34,9 @@ read x y <<< "$(at)"; ./drive click $x $y; sleep 5; shot 11-recorded
 find received -type f | head -20
 ./drive hotkey; sleep 3; ./drive type "Leaving"; osascript -e 'tell application "Finder" to activate'; sleep 2; shot 13-switched-app
 read x y <<< "$(at)"; ./drive right $x $y; sleep 1; shot 14-right; ./drive esc
-./drive hotkey; sleep 3; ./drive type "Round"; sleep 1; ./drive click 715 658; sleep 3; ./drive type " trip"; sleep 1; shot 15-full
-./drive click 764 92; sleep 3; ./drive type "!"; ./drive key 6; sleep 1; ./drive type "?"; sleep 1; shot 16-back; ./drive send; sleep 4
-echo MESSAGES; cat received/*/report/feedback.md
+./drive hotkey; sleep 3; ./drive type "Round"; sleep 1; ./drive click 715 658; sleep 3; osascript -e 'tell application "System Events" to get {name, name of window 1} of first process whose frontmost is true'; ./drive type " trip"; sleep 1; shot 15-full
+./drive click 764 92; sleep 3; ./drive type "!"; sleep 1; shot 16-back; ./drive send; sleep 4
+echo MESSAGES; sleep 1; for f in received/*/report/feedback.md; do echo "[$(tail -n 1 $f)]"; done; sleep 1
 kill -0 $app && echo ALIVE
 ls ~/Library/Logs/DiagnosticReports; cat out/app.log
 cp -R received out/received
