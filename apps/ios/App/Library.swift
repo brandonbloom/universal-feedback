@@ -7,13 +7,17 @@ struct Entry: Identifiable {
     let status: String
     let reference: UUID?
     let tracked: HouseholdReport?
-    /// Where a finished report went, to suggest it again.
+    /// A finished destination or a repository chosen for a saved draft.
     let destination: String?
 
     init(_ report: Report) {
         reference = report.receipt == nil ? nil : report.frozen?.id
         tracked = HouseholdReport(report)
-        destination = report.delivered && !Household.matches(try? report.origin()) ? report.destination : nil
+        if let repository = report.repository {
+            destination = report.security ? nil : repository.name
+        } else {
+            destination = report.delivered && !Household.matches(try? report.origin()) ? report.destination : nil
+        }
         id = report.id
         title = report.title
         modified = report.modified
@@ -52,6 +56,7 @@ struct Entry: Identifiable {
 
     func save(_ report: Report) throws {
         var copy = report
+        if let repository = copy.repository { copy.destination = repository.url.absoluteString }
         copy.modified = Date()
         try JSONEncoder().encode(copy).write(to: folder.appending(path: copy.id.uuidString),
                                            options: [.atomic, .completeFileProtection])
@@ -115,7 +120,7 @@ struct Entry: Identifiable {
         }
         var copy = report
         // Don't automatically persist credentials pasted into an unfinished URL.
-        if copy.email == nil, (try? copy.origin()) == nil { copy.destination = "" }
+        if copy.repository == nil, copy.email == nil, (try? copy.origin()) == nil { copy.destination = "" }
         try library.save(copy)
         active = true
     }

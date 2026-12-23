@@ -2,6 +2,8 @@
 
 **Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](extension.html#browsers).
 
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable.
+
 ## Start a draft
 
 1. Tap **New feedback**. Write a message, use **Add** to choose photos or files, or tap **Paste** to add an image. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.

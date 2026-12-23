@@ -150,9 +150,18 @@ struct Report: Codable, Identifiable, MessageDraft {
         files.removeAll { $0.id == file.id }
     }
 
+    /// A local match only. No repository access or issue delivery is implied.
+    var repository: DestinationMatch? {
+        guard frozen == nil else { return nil }
+        return DestinationPlugin.github.matches(destination).first
+    }
+
     /// The text after “To”.
     var destinationText: String {
-        get { Household.matches(try? origin()) ? Household.name : destination }
+        get {
+            if destination.hasPrefix("ufb+github://"), let repository { return repository.name }
+            return Household.matches(try? origin()) ? Household.name : destination
+        }
         set {
             guard newValue != destinationText else { return }
             let words = newValue.trimmingCharacters(in: .whitespacesAndNewlines)

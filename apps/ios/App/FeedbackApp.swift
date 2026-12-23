@@ -276,6 +276,7 @@ struct Editor: View {
     /// The site to ask for its private contact. It may be a repository page.
     private var securitySite: String? {
         guard report.security, !locked, !household, report.email == nil else { return nil }
+        if let repository = report.repository { return "https://github.com/" + repository.name }
         let text = report.destination.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.contains(".") && !text.contains("@") ? text : nil
     }
@@ -298,7 +299,7 @@ struct Editor: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("To").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("Email address or website", text: $report.destinationText)
+                    TextField("Email, website or repository", text: $report.destinationText)
                         .fontWeight(.semibold)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .keyboardType(.emailAddress).textContentType(.emailAddress).submitLabel(.next)
@@ -334,6 +335,9 @@ struct Editor: View {
                     SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
                                   copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
                                   undo: { report.security = false })
+                } else if let repository = report.repository, !addressing {
+                    Text("GitHub Issues · \(repository.name) · Sending unavailable")
+                        .font(.caption).foregroundStyle(.secondary)
                 } else if placeName == nil, !addressing, !report.destination.isEmpty {
                     Text("Finish the email address or website to send this.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -417,8 +421,13 @@ struct Editor: View {
     }
 
     private var destinationSuggestions: [DestinationSuggestion] {
-        let recent = library.recentDestinations().map {
-            DestinationSuggestion(title: $0, icon: $0.contains("@") ? "envelope" : "globe", chosen: $0 == report.destination)
+        let recent = library.recentDestinations().map { address in
+            if let match = DestinationPlugin.github.matches(address).first {
+                return DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: "arrow.up.right.square",
+                                             chosen: match.url == report.repository?.url, address: match.url.absoluteString)
+            }
+            return DestinationSuggestion(title: address, icon: address.contains("@") ? "envelope" : "globe",
+                                         chosen: address == report.destination)
         }
         let all = [DestinationSuggestion(title: Household.name, icon: "house", chosen: household)] + recent
         // The destination that was there is something to change, not something to search for.
@@ -426,12 +435,12 @@ struct Editor: View {
     }
 
     private func choose(_ suggestion: DestinationSuggestion) {
-        report.destinationText = suggestion.title
+        report.destinationText = suggestion.address ?? suggestion.title
         finishAddress()
     }
 
     private func finishAddress() {
-        guard placeName != nil || securitySite != nil else {
+        guard placeName != nil || report.repository != nil || securitySite != nil else {
             addressing = true
             return
         }
@@ -446,6 +455,9 @@ struct Editor: View {
             DispatchQueue.main.async {
                 UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
             }
+        } else if let repository = report.repository {
+            report.destination = repository.url.absoluteString
+            useHousehold = false
         } else if placeName != nil, report.destination != previousDestination {
             useHousehold = household // New drafts start with the household only while it is the choice.
         }
@@ -552,7 +564,7 @@ struct Editor: View {
                             }
                         }
                         .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(busy || (!needsLogin && !locked && report.subject?.valid == false))
+                        .disabled(busy || (!report.security && report.repository != nil) || (!needsLogin && !locked && report.subject?.valid == false))
                     }
                 }
             }

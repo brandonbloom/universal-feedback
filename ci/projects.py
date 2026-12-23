@@ -23,6 +23,8 @@ def affected(path):
         return {"sink"} if path.endswith("_test.go") else {"sink", "cli"}
     if path == "ci/sink.sh":
         return {"sink"}
+    if path == "spec/examples/destinations.json":
+        return {"docs", "swift", "web"}
     if path.startswith("spec/"):
         return {"docs", "sink"}
     if path == "cmd/ufb/sink.go":

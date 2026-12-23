@@ -245,6 +245,24 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(draft.email, "sam@example.org")
     }
 
+    @MainActor func testRepositoryRecoveryKeepsOnlyTheCanonicalDestination() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = Library(folder: folder)
+        try library.reload()
+        var draft = Report(message: "Sample", destination: "https://github.com/Owner/Repo/issues/new?body=private")
+        var recovery = DraftRecovery()
+        try recovery.update(draft, dirty: true, in: library)
+        let saved = try library.load(draft.id)
+        XCTAssertEqual(saved.destination, "ufb+github://github.com/owner/repo")
+        XCTAssertEqual(saved.destinationText, "owner/repo")
+        XCTAssertThrowsError(try saved.origin())
+        XCTAssertEqual(library.recentDestinations(), ["owner/repo"])
+        draft.security = true
+        try library.save(draft)
+        XCTAssertTrue(library.recentDestinations().isEmpty)
+    }
+
     @MainActor func testSuggestsOnlyFinishedDestinations() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

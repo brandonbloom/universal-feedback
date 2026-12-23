@@ -162,7 +162,7 @@ def spec_source(slug):
     """Read a spec page, pointing its links at the built pages and schemas."""
     text = Path(f"spec/{slug}.md").read_text()
     text = re.sub(r"\]\(([a-z]+)\.md", r"](\1.html", text)
-    return re.sub(r"\]\(([a-z.]+\.json)\)", r"](spec/\1)", text)
+    return re.sub(r"\]\(((?:examples/)?[a-z.]+\.json)\)", r"](spec/\1)", text)
 
 
 search_button = Path("site/search.html").read_text()

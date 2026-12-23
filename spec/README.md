@@ -1,6 +1,7 @@
 # The UFB spec
 
 - [Sink spec](sink.md): the bundle, sending it, finding where to send it, and asking for details
+- [Destination resolution](destinations.md) and [matcher examples](examples/destinations.json) for independent composers
 - [Tracker spec](tracker.md): following a report, replying, removing it, and saved drafts
 - [Identity spec](identity.md): asking or requiring to know who is writing, signing in, and proof from a device
 - [Decision log](decisions.md): what was decided, why, and what would reopen it. It is a working document, so it stays off the site.
@@ -9,7 +10,7 @@
 - [security.txt examples](examples/security.json): what a composer finds in each file
 - [Composer examples](examples/composer.json): how a message splits into text and files, and which form fields show
 
-Every JSON file here is published with the site, along with the sink, tracker and identity specs.
+Every JSON file here is published with the site, along with the sink, destination, tracker and identity specs.
 
 Run `python spec/check.py` to check the schemas and every example. The checker is a small reader written only from the spec.
 
