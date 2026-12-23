@@ -508,6 +508,16 @@ def security(browser):
     page.locator("#to").fill("sam@example.net")
     expect(panel).to_contain_text("the address you typed")
     expect(popup.button("Write email")).to_be_enabled()
+    before = popup.lookups[:]
+    popup.find("owner/repo")
+    expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
+        "href", "https://github.com/owner/repo/security")
+    expect(page.locator("#send")).to_be_hidden()
+    assert popup.lookups == before
+    undo.click()
+    expect(page.locator("#where")).to_contain_text("GitHub Issues")
+    mark.click()
+    expect(panel.get_by_role("link", name="Open github.com")).to_be_visible()
     popup.find("bare.test")
     expect(page.locator("#to")).to_have_value("security@bare.test")
     popup.find("listed.test")

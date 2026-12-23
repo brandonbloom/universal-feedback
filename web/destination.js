@@ -43,7 +43,7 @@ function github(text) {
     if (rest.some(part => !part || /^(?:\.|\.\.)$|[\/\\]/.test(decodeURIComponent(part)))) return;
   } catch { return; }
   const title = (owner + "/" + repo).toLowerCase();
-  return { title, url: "ufb+github://github.com/" + title };
+  return { title, url: "ufb+github://github.com/" + title, page: "https://github.com/" + title };
 }
 
 function website(text) {
@@ -52,7 +52,6 @@ function website(text) {
     const site = new URL(text.includes("://") ? text : "https://" + text);
     if (!["https:", "http:"].includes(site.protocol) || site.username || site.password) return;
     if (!text.includes("://") && !site.hostname.includes(".") && site.hostname !== "localhost") return;
-    if (site.hostname === "github.com" && github(text)) return;
     return { title: site.host, url: site.origin };
   } catch { /* Still typing. */ }
 }
@@ -74,7 +73,7 @@ export const destinationPlugins = [
     match: github,
   },
   {
-    id: "website", name: "Website", scheme: "https",
+    id: "website", name: "Website", scheme: "https", fallback: true,
     patterns: ["example.org", "https://example.org/page"],
     match: website,
   },
@@ -92,10 +91,12 @@ export function resolveDestinations(input, registry = destinationPlugins) {
     if (match) matches.push({ plugin, ...match });
   }
   const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  matches.sort((a, b) => compare(a.plugin.name, b.plugin.name) || compare(a.title, b.title) ||
+  const specific = matches.filter(item => !item.plugin.fallback);
+  const choices = specific.length ? specific : matches;
+  choices.sort((a, b) => compare(a.plugin.name, b.plugin.name) || compare(a.title, b.title) ||
     compare(a.url, b.url) || compare(a.plugin.id, b.plugin.id));
   const seen = new Set();
-  return matches.filter(({ url }) => !seen.has(url) && seen.add(url));
+  return choices.filter(({ url }) => !seen.has(url) && seen.add(url));
 }
 
 function unavailable(matches) {
@@ -114,7 +115,7 @@ function unavailable(matches) {
  * @param {object} host
  * @param {Array} [host.registry] Local destination plugins.
  * @param {() => {title: string, detail?: string, pick: () => any}[]} host.suggestions
- * @param {(text: string, missing?: string) => void} host.edited Called for every change.
+ * @param {(text: string, missing?: string, place?: object) => void} host.edited Called for every change. A resolved place may still have a private security contact.
  * @param {(text: string) => Promise<boolean>} host.enter Look up finished text. Returns whether it worked.
  * @param {() => void} host.done Someone chose a destination with the keyboard or from the list.
  */
@@ -190,10 +191,10 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
     const missing = unavailable(matches);
     if (missing) {
       input.value = match.title;
-      edited(input.value, missing);
+      edited(input.value, missing, { ...match, missing });
       return true;
     }
-    return enter(match.url);
+    return enter(match.plugin.id === "website" ? text : match.url);
   }
   async function choose(item) {
     hide();

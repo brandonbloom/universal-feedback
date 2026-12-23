@@ -774,6 +774,15 @@ def security(browser, base, folder):
     expect(ui("#to")).to_have_value("public.test")
     expect(ui("#target")).to_contain_text("Board · Public")
 
+    go("https://github.com/Owner/Repo/issues")
+    page.get_by_role("button", name="Security problem?").click()
+    expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
+        "href", "https://github.com/owner/repo/security")
+    expect(ui("#send")).to_be_disabled()
+    undo.click()
+    expect(ui("#to")).to_have_value("owner/repo")
+    expect(ui("#target")).to_contain_text("GitHub Issues")
+
     # A site can have a security contact and nothing for other feedback.
     go("bare.test")
     expect(ui("#target")).to_contain_text("doesn’t say where to send feedback")
