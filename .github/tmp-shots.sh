@@ -1,5 +1,6 @@
 # Temporary: build the sample app, drive it, and print the pictures and a video. Pass "before" for the old look.
 set -eu
+t() { perl -e 'my $s=shift; my $p=fork; if(!$p){setpgrp(0,0); exec @ARGV or exit 127} $SIG{ALRM}=sub{kill "KILL",-$p; warn "GAVE UP @ARGV\n"; exit 124}; alarm $s; waitpid $p,0; exit($?>>8)' "$@"; }
 which=$1 phase=$2
 if [ "$phase" = prepare ]; then
 command -v xcodegen || brew install xcodegen >/dev/null
@@ -48,17 +49,17 @@ P
 xcodegen generate --spec apps/ios/project.yml >/dev/null
 exit
 fi
-id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
+id=$(t 60 xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl list devices available | grep "$id"
-run() { perl -e 'alarm shift; exec @ARGV' 420 xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
+run() { t 300 xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
 case $phase in
 build)
 run build-for-testing > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
 ;;
 screens)
-xcrun simctl boot "$id" || true; perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$id" | tail -3 || true
-xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+t 90 xcrun simctl boot "$id" || true; t 200 xcrun simctl bootstatus "$id" | tail -3 || true
+date; t 30 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+t 30 xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 run test-without-building -only-testing:FeedbackUITests/Screens > /tmp/tour.log 2>&1 || true
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
 { grep -E "error:|Executed" /tmp/tour.log || true; } | sort -u | head -20
@@ -75,16 +76,17 @@ lipo -archs $app/Feedback; codesign -v --deep $app; du -sh $app
 echo "BEGIN app.zip"; base64 -b 120 -i /tmp/app.zip; echo "END app.zip"
 ;;
 tour)
-xcrun simctl boot "$id" || true; perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$id" | tail -3 || true
-xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-(perl -e 'alarm shift; exec @ARGV' 400 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 & echo $! > /tmp/rec)
+t 90 xcrun simctl boot "$id" || true; t 200 xcrun simctl bootstatus "$id" | tail -3 || true
+date; t 30 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+t 30 xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+perl -e 'alarm shift; exec @ARGV' 400 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 &
+echo $! > /tmp/rec; date
 run test-without-building -only-testing:FeedbackUITests/Tour > /tmp/tour.log 2>&1 || true
-kill -INT "$(cat /tmp/rec)" || true; sleep 5
+date; kill -INT "$(cat /tmp/rec)" || true; sleep 5
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log || true
 sed '/^BEGIN /,/^END /d' /tmp/tour.log | tail -60 | cut -c1-300
 cat /tmp/rec.log; ls -la /tmp/tour.mp4 || exit 0
-perl -e 'alarm shift; exec @ARGV' 60 avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
+t 60 avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
 echo "BEGIN tour.mp4"; base64 -b 120 -i /tmp/small.mp4; echo "END tour.mp4"
 ;;
 esac
