@@ -2,8 +2,10 @@ import SwiftUI
 import UFB
 
 extension DestinationPlugin {
+    var icon: DestinationIcon { DestinationIcon(rawValue: id) ?? .other }
+
     static let localReceiver = DestinationPlugin(
-        id: "local", name: "Local receiver", scheme: "http",
+        id: "local", name: DestinationIcon.local.name, scheme: "http",
         patterns: ["127.0.0.1:port", "http://127.0.0.1:port"]
     ) { text in
         guard let match = text.wholeMatch(of: #/(?:http:\/\/)?127\.0\.0\.1:(\d+)/?/#),
@@ -23,10 +25,12 @@ struct DestinationSettings: View {
         Form {
             Section {
                 ForEach(plugins, id: \.id) { plugin in
-                    DisclosureGroup(plugin.name) {
+                    DisclosureGroup {
                         ForEach(plugin.patterns, id: \.self) { pattern in
                             Text(verbatim: pattern).monospaced().textSelection(.enabled)
                         }
+                    } label: {
+                        Label(plugin.name, systemImage: plugin.icon.symbol)
                     }
                 }
             } header: {

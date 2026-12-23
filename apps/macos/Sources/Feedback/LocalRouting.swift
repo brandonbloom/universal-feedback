@@ -55,6 +55,14 @@ extension Composer {
 
     var pendingMatches: [DestinationMatch] { unfinished.map(matches) ?? [] }
 
+    var matchedPlugin: DestinationPlugin? {
+        if receiver != nil { return .localReceiver }
+        if email != nil { return .email }
+        let choices = external.map { [$0] } ?? pendingMatches
+        guard choices.count == 1, let match = choices.first else { return nil }
+        return plugins.first { $0.id == match.pluginID }
+    }
+
     /// Invalidate the old recipient immediately. Keep a pasted or partially typed URL intact
     /// until the person finishes editing, even when its prefix already names a repository.
     func enterDestination(_ text: String) {
@@ -88,7 +96,7 @@ extension Composer {
     private func suggestion(_ match: DestinationMatch) -> DestinationSuggestion {
         let plugin = plugins.first { $0.id == match.pluginID }
         return DestinationSuggestion(title: "\(plugin?.name ?? match.pluginID) · \(match.name)",
-                                     icon: "arrow.up.right.square", chosen: external?.url == match.url,
+                                     icon: (plugin?.icon ?? .other).symbol, chosen: external?.url == match.url,
                                      address: match.url.absoluteString)
     }
 
@@ -99,14 +107,14 @@ extension Composer {
         if choices.count > 1 { return choices.map(suggestion) }
         var seen = Set<String>()
         let addresses = recentAddresses().filter { seen.insert($0.lowercased()).inserted }
-        var all = addresses.map { DestinationSuggestion(title: $0, icon: "envelope", chosen: $0 == email) }
+        var all = addresses.map { DestinationSuggestion(title: $0, icon: DestinationIcon.email.symbol, chosen: $0 == email) }
         for entry in draftEntries {
             guard let url = entry.externalURL, seen.insert(url.absoluteString).inserted,
                   let match = restoredDestination(url) else { continue }
             all.append(suggestion(match))
         }
         if let presetPort {
-            all.insert(DestinationSuggestion(title: presetName, icon: "desktopcomputer",
+            all.insert(DestinationSuggestion(title: presetName, icon: DestinationIcon.local.symbol,
                                              chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
         }
         // The list has to fit in the smallest window. Typing finds the rest.
@@ -120,28 +128,25 @@ extension Composer {
         return match
     }
 
-    var destinationHint: String {
+    /// A recognized but unsupported address fails immediately. Wait for Return or blur
+    /// before treating an incomplete address as an error.
+    func destinationError(editing: Bool) -> String? {
+        guard receiver == nil, email == nil, !destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !canFindSecurity, !searchingSecurity, securityRoute == nil else { return nil }
         let choices = pendingMatches
+        if editing && external == nil && choices.count != 1 { return nil }
         if choices.count > 1 { return "Choose a destination from the list." }
-        if let match = external ?? choices.first, match.pluginID != DestinationPlugin.website.id {
-            if draft.security, match.pluginID == DestinationPlugin.github.id, securityRoute == nil {
-                return "Press Return to look for a private contact on GitHub."
+        if let match = external ?? choices.first {
+            if match.pluginID == DestinationPlugin.website.id {
+                return "This app can’t look up websites yet. Enter an email address instead."
             }
             let name = plugins.first { $0.id == match.pluginID }?.name ?? match.pluginID
             return "Can’t send to \(name). Save a bundle or choose another destination."
         }
-        guard let text = unfinished?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
-            return "Enter an email address to send, or save offline."
+        if let text = unfinished, text.contains(","), text.contains("@") {
+            return "Send to one email address at a time."
         }
-        if draft.security, !text.contains("@"), text.contains(".") {
-            return securityRoute == nil ? "Press Return to look for this site’s private contact."
-                : "To send from this app, enter an email address you trust."
-        }
-        if !text.contains("@"), text.contains(".") {
-            return "This app can’t look up websites yet. Enter an email address instead."
-        }
-        if text.contains(","), text.contains("@") { return "Send to one email address at a time." }
-        return "Finish the email address to send, or save offline."
+        return "Unrecognized destination. Check the address or save a copy."
     }
 }
 

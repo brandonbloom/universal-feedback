@@ -2,8 +2,16 @@ import { validateMailbox } from "./mail.js";
 import { adoptStyles } from "./draft-media.js";
 
 const css = `
-  .to-field{display:flex;align-items:center;gap:8px;min-width:0}
+  .to-field{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
   .to-field label{color:var(--muted);font-size:13px;margin:0}
+  .to-field .destination-icon{flex:none;color:var(--muted);margin-right:-7px}
+  .destination-icon svg{display:block}
+  .to-field input[aria-invalid=true],.to-field .destination-error{color:light-dark(#b52027,#ff9898)}
+  .to-field .destination-error{padding:4px;min-width:30px;min-height:30px;background:none}
+  .destination-error-detail{position:absolute;z-index:5;right:0;top:100%;max-width:min(300px,100%);
+    padding:8px 10px;background:var(--paper);color:var(--ink);font-size:13px;overflow-wrap:anywhere;
+    border:1px solid var(--edge);border-radius:8px;box-shadow:0 6px 24px #16233533}
+  .destination-error:not(:hover,:focus)+.destination-error-detail,.destination-error[hidden]+.destination-error-detail{display:none}
   .to-field input{flex:1;min-width:0;border:0;border-radius:6px;background:transparent;padding:6px;font-weight:600}
   .to-field input::placeholder{font-weight:400}
   .places{position:fixed;inset:auto;margin:0;padding:4px;width:min(360px,94vw);box-sizing:border-box;color:var(--ink);
@@ -59,6 +67,7 @@ function website(text) {
 export const destinationPlugins = [
   {
     id: "email", name: "Email", scheme: "mailto",
+    icon: "M2 4h16v12H2z M2 4l8 6 8-6",
     patterns: ["name@example.org", "mailto:name@example.org"],
     match(text) {
       const title = typedMailbox(text);
@@ -67,6 +76,7 @@ export const destinationPlugins = [
   },
   {
     id: "github", name: "GitHub Issues", scheme: "ufb+github",
+    icon: "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M9 10a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
     patterns: ["owner/repo", "github.com/owner/repo", "https://github.com/owner/repo",
       ...Array.from(repositoryPages, page => "github.com/owner/repo/" + page),
       "ufb+github://github.com/owner/repo"],
@@ -74,6 +84,7 @@ export const destinationPlugins = [
   },
   {
     id: "website", name: "Website", scheme: "https", fallback: true,
+    icon: "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M2 10h16 M10 2c-5 4-5 12 0 16c5-4 5-12 0-16",
     patterns: ["example.org", "https://example.org/page"],
     match: website,
   },
@@ -113,23 +124,63 @@ function unavailable(matches) {
  * there while the field says something else. A missing message prevents delivery.
  * @param {HTMLElement} container
  * @param {object} host
+ * @param {string} [host.localName] Display name of the built-in local receiver.
  * @param {Array} [host.registry] Local destination plugins.
  * @param {() => {title: string, detail?: string, pick: () => any}[]} host.suggestions
  * @param {(text: string, missing?: string, place?: object) => void} host.edited Called for every change. A resolved place may still have a private security contact.
  * @param {(text: string) => Promise<boolean>} host.enter Look up finished text. Returns whether it worked.
  * @param {() => void} host.done Someone chose a destination with the keyboard or from the list.
  */
-export function mountDestination(container, { suggestions, edited, enter, done, registry }) {
+export function mountDestination(container, { suggestions, edited, enter, done, registry, localName }) {
   adoptStyles(container.getRootNode(), css);
   container.classList.add("to-field");
   container.innerHTML = `<label for="to">To</label>
+    <span class="destination-icon" role="img" hidden>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none"
+        stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path/></svg>
+    </span>
     <input id="to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="places"
       inputmode="email" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false"
       placeholder="Email, website or repository">
+    <button type="button" class="destination-error" hidden aria-label="Destination error" aria-describedby="destination-error">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="10" cy="10" r="8"/><path d="M10 6v5m0 3v.1"/>
+      </svg>
+    </button>
+    <div class="destination-error-detail" id="destination-error" role="tooltip"></div>
     <div id="places" class="places" role="listbox" aria-label="Suggested destinations" popover="manual"></div>`;
   const input = container.querySelector("input"), list = container.querySelector(".places");
   let items = [], active = -1, unresolved = false;
 
+  const warning = container.querySelector(".destination-error"), detail = container.querySelector("#destination-error");
+  warning.onclick = () => warning.focus(); // Touch and Safari don't always focus buttons on tap.
+  warning.onkeydown = event => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      input.focus();
+    }
+  };
+  function error(message) {
+    warning.hidden = !message;
+    detail.textContent = message ?? "";
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-errormessage", detail.id);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-errormessage");
+    }
+  }
+  const icon = container.querySelector(".destination-icon");
+  function showPlugin(plugin) {
+    icon.hidden = !plugin;
+    if (!plugin) return;
+    icon.title = plugin.name;
+    icon.setAttribute("aria-label", plugin.name);
+    // A plugin can supply path data, never markup or a remote image.
+    icon.querySelector("path").setAttribute("d", plugin.icon ?? "M2 3h8l8 8-7 7-9-9z M6 7h.1");
+  }
   function hide() {
     if (list.matches(":popover-open")) list.hidePopover();
     input.setAttribute("aria-expanded", "false");
@@ -184,14 +235,17 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
     if (matches.length > 1) return false;
     unresolved = false;
     const match = matches[0];
+    showPlugin(match?.plugin);
     if (!match) {
-      edited(text, text.includes("@") ? "Enter an email address, such as sam@example.org." : "Check the destination address.");
+      error(text.includes("@") ? "Enter an email address, such as sam@example.org." : "Check the destination address.");
+      edited(text, "");
       return false;
     }
     const missing = unavailable(matches);
     if (missing) {
       input.value = match.title;
-      edited(input.value, missing, { ...match, missing });
+      error(missing);
+      edited(input.value, "", { ...match, missing });
       return true;
     }
     return enter(match.plugin.id === "website" ? text : match.url);
@@ -208,7 +262,12 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
   input.onclick = show;
   input.oninput = () => {
     unresolved = true;
-    edited(input.value, unavailable(resolveDestinations(input.value, registry)));
+    const matches = resolveDestinations(input.value, registry);
+    showPlugin(matches.length === 1 && matches[0].plugin);
+    error();
+    const hint = matches.length > 1 ? unavailable(matches)
+      : matches[0]?.plugin.id === "website" ? "Press Enter to ask this website where its feedback goes." : "";
+    edited(input.value, hint);
     show();
   };
   input.onblur = () => {
@@ -241,10 +300,14 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
     }
   };
   return {
-    input,
+    input, error,
     /** Show a destination that didn't come from typing. */
-    set(text) {
+    set(text, plugin) {
       unresolved = false;
+      error();
+      const matches = resolveDestinations(text, registry);
+      if (localName && text === localName) showPlugin({ name: localName, icon: "M2 3h16v11H2z M10 14v3 M6 17h8" });
+      else showPlugin(plugin ?? (matches.length === 1 && matches[0].plugin));
       if (input.value !== text) input.value = text;
     },
   };

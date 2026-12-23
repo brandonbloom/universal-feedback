@@ -233,6 +233,39 @@ final class DestinationTests: XCTestCase {
         XCTAssertNil(try restored.sendWarning(for: site))
     }
 
+    func testDestinationIconTracksTheCurrentAddress() {
+        var draft = Report.newDraft(useHousehold: true)
+        XCTAssertEqual(draft.destinationIcon, .household)
+        draft.destinationText = "sam@example.org"
+        XCTAssertEqual(draft.destinationIcon, .email)
+        draft.destinationText = "example.org"
+        XCTAssertEqual(draft.destinationIcon, .website)
+        draft.destinationText = "http://127.0.0.1:57704"
+        XCTAssertEqual(draft.destinationIcon, .local)
+        draft.destinationText = "owner/repo"
+        XCTAssertEqual(draft.destinationIcon, .github)
+        draft.destinationText = "owner/"
+        XCTAssertNil(draft.destinationIcon)
+        draft.destinationText = ""
+        XCTAssertNil(draft.destinationIcon)
+    }
+
+    func testDestinationErrorOnlyAfterEditingAnOrdinaryAddress() {
+        var draft = Report(destination: " ")
+        XCTAssertNil(draft.destinationError(editing: false))
+        draft.destinationText = "owner/"
+        XCTAssertNil(draft.destinationError(editing: true))
+        XCTAssertNotNil(draft.destinationError(editing: false))
+        draft.destinationText = "owner/repo"
+        XCTAssertNil(draft.destinationError(editing: true))
+        XCTAssertTrue(draft.destinationError(editing: false)?.contains("GitHub Issues") == true)
+        draft.security = true
+        XCTAssertNil(draft.destinationError(editing: false))
+        draft.security = false
+        draft.destinationText = "sam@example.org"
+        XCTAssertNil(draft.destinationError(editing: false))
+    }
+
     func testTypingTheHouseholdName() {
         var draft = Report.newDraft(useHousehold: true)
         XCTAssertEqual(draft.destinationText, "Fulbloom household")
@@ -256,6 +289,7 @@ final class DestinationTests: XCTestCase {
         let saved = try library.load(draft.id)
         XCTAssertEqual(saved.destination, "ufb+github://github.com/owner/repo")
         XCTAssertEqual(saved.destinationText, "owner/repo")
+        XCTAssertEqual(saved.destinationIcon, .github)
         XCTAssertThrowsError(try saved.origin())
         XCTAssertEqual(library.recentDestinations(), ["owner/repo"])
         draft.security = true

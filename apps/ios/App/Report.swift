@@ -156,6 +156,25 @@ struct Report: Codable, Identifiable, MessageDraft {
         return DestinationPlugin.github.matches(destination).first
     }
 
+    /// The destination recognized by the composer, independent of delivery availability.
+    var destinationIcon: DestinationIcon? {
+        if repository != nil { return .github }
+        if email != nil { return .email }
+        guard let site = try? origin() else { return nil }
+        if Household.matches(site) { return .household }
+        return site.scheme == "http" ? .local : .website
+    }
+
+    /// The reason this completed address cannot receive an ordinary report.
+    func destinationError(editing: Bool) -> String? {
+        guard !editing, !security, !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        switch destinationIcon {
+        case .github: return "Can’t send to GitHub Issues. Save a copy or choose another destination."
+        case nil: return "Enter a destination or save a copy."
+        default: return nil
+        }
+    }
+
     /// The text after “To”.
     var destinationText: String {
         get {
