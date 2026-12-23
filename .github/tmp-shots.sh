@@ -1,7 +1,7 @@
 # Temporary: build the sample app, drive it, and print the pictures and a video. Pass "before" for the old look.
 set -euo pipefail
-which=$1
-step() { echo "== $(date -u +%T) $*"; }
+which=$1 phase=$2
+if [ "$phase" = prepare ]; then
 command -v xcodegen || brew install xcodegen >/dev/null
 if [ "$which" = before ]; then git rm -rq --cached apps/ios; rm -rf apps/ios apps/macos; git checkout 5fb4730 -- apps/ios apps/macos; fi
 cp apps/ios/Share/ShareViewController.swift apps/ios/App/TmpShare.swift
@@ -46,24 +46,29 @@ schemes:
 open(p,'w').write(s)
 P
 xcodegen generate --spec apps/ios/project.yml >/dev/null
-id=$(xcrun simctl list devices available | grep -E "iPhone 1[78] ?(Pro )?\(" | head -1 | grep -oE '[0-9A-F-]{36}')
+exit
+fi
+id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl list devices available | grep "$id"
-run() { xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
-step build
+run() { perl -e 'alarm shift; exec @ARGV' 420 xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
+case $phase in
+build)
 run build-for-testing > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
-step screens
+;;
+screens)
 run test-without-building -only-testing:FeedbackUITests/Screens > /tmp/tour.log 2>&1 || true
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
 grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
-[ "$which" = after ] || exit 0
-step tour
+;;
+tour)
 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 &
 rec=$!
 run test-without-building -only-testing:FeedbackUITests/Tour > /tmp/tour.log 2>&1 || true
 kill -INT $rec || true; sleep 5
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
 grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
-step video
 ls -la /tmp/tour.mp4 || exit 0
 avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
 echo "BEGIN tour.mp4"; base64 -b 120 -i /tmp/small.mp4; echo "END tour.mp4"
+;;
+esac

@@ -17,4 +17,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: bash .github/tmp-shots.sh ${{ matrix.which }}
+      - name: prepare
+        run: bash .github/tmp-shots.sh ${{ matrix.which }} prepare
+      - name: build
+        run: bash .github/tmp-shots.sh ${{ matrix.which }} build
+      - name: screens
+        run: bash .github/tmp-shots.sh ${{ matrix.which }} screens
+      - name: tour
+        run: bash .github/tmp-shots.sh ${{ matrix.which }} tour
+        if: matrix.which == 'after'
