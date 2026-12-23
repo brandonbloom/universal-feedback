@@ -1,5 +1,6 @@
 import { openEmail } from "../web/mail.js";
-import { destinationDetails, mountDestination, typedMailbox } from "../web/destination.js";
+import { mountDestination, typedMailbox } from "../web/destination.js";
+import { destinationDetails } from "../web/destination-details.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
 import { action, bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
 import { icon } from "../web/icons.js";
@@ -220,7 +221,7 @@ function showDestination(missing) {
     mark.id = "security";
     choices.push(mark);
   }
-  $("about").replaceChildren(...(selected || place) && choices.length ? destinationDetails({
+  $("about").replaceChildren(...(selected || place) && choices.length ? destinationDetails(document, {
     name: selected?.name, address: selected?.url, audience: selected?.audience, privacy: selected?.privacy,
     quiet: !selected || demo || Boolean(email), choices,
   }) : []);

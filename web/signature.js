@@ -1,6 +1,6 @@
 /** @module signature */
 import { adoptStyles, iconAction } from "./draft-media.js";
-import { credit } from "./mail.js";
+import { credit } from "./message.js";
 
 const css = `
   #signature{display:flex;align-items:center;gap:4px;margin:0 0 8px;color:var(--muted);font-size:14px}

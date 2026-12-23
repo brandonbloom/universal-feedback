@@ -63,11 +63,16 @@ export function excerpt(file) {
   return pre;
 }
 
-/** Adopt styles without an inline style element, which a host's policy may forbid. */
+const sheets = new Map();
+
+/** Adopt styles once, without an inline style element, which a host's policy may forbid. */
 export function adoptStyles(root, css) {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(css);
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  if (!sheets.has(css)) {
+    sheets.set(css, new CSSStyleSheet());
+    sheets.get(css).replaceSync(css);
+  }
+  const sheet = sheets.get(css);
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 }
 
 /**

@@ -25,7 +25,7 @@ feedbackButton.onclick = () => present({
 
 Reports go to `/feedback` on your own site, in the format the [sink spec](sink.html) describes. A few lines of server code are enough to take them.
 
-`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. The composer shows them on one line beside **Include app details**, such as “Reader 1.2.0 / Player”, and people can leave them out. It never adds the page's address or title by itself.
+`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. The composer shows them on one line beside **App details**, such as “Reader 1.2.0 / Player”, and people can leave them out. It never adds the page's address or title by itself.
 
 Set `subjectSource` to `"generated"` if software suggested the subject. The composer marks it until the person edits it. The mark isn't sent.
 
@@ -255,7 +255,7 @@ Choose the paperclip or drop one or more files onto the open draft. Check the pr
 
 Choose the camera, then **Record screen**, and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **Include app details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
+Clear **App details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
 
 Open **More actions** beside **Send** and choose **Save a copy** to download the report without sending it. It is a Markdown file, or a `.ufb` ZIP if there are other files. Sending the unchanged draft keeps its ID. After an edit, it is a separate report.
 

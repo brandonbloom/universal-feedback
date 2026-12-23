@@ -1,5 +1,5 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./draft-fields.js";
-import { destinationDetails } from "./destination.js";
+import { destinationDetails } from "./destination-details.js";
 import { action, isMedia, mountMedia } from "./draft-media.js";
 import { askedBy, mountFrom } from "./from.js";
 import { icon } from "./icons.js";
@@ -391,7 +391,7 @@ export function openComposer({
       if (choices.length || delivery && !delivery.email || delivery?.privacy) {
         const to = document.createElement("div");
         to.id = "target";
-        to.append(...destinationDetails({
+        to.append(...destinationDetails(root, {
           name: delivery?.name, audience: delivery?.audience, privacy: delivery?.privacy, choices,
           address: delivery?.email ? undefined : recipient(true),
           quiet: !delivery || Boolean(delivery.email),
