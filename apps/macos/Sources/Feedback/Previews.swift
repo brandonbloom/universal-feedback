@@ -190,10 +190,10 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
 #Preview("Picture comments") {
     let file = try! Evidence(image: sampleScreenshot(rows: 4), name: "Results")
     return MediaCommentEditor(target: file, notes: [
-        FileNote(file: file.id, comment: "This row shows up twice.", x: 0.62, y: 0.52),
-        FileNote(file: file.id, comment: "The filter I chose is gone.", x: 0.34, y: 0.17),
+        FileNote(file: file.id, comment: "This row shows up twice.", x: 0.62, y: 0.59),
+        FileNote(file: file.id, comment: "The filter I chose is gone.", x: 0.5, y: 0.26),
         FileNote(file: file.id, comment: "It happens on every search.")
-    ]) { _ in }
+    ]) { _ in }.frame(width: 860, height: 540)
 }
 
 #Preview("Recent feedback") {

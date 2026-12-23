@@ -193,7 +193,7 @@ final class Samples: NSObject, NSWindowDelegate {
             let picture = model.draft.files[0].id
             if screen == .pictures {
                 model.draft.notes = [FileNote(file: picture, comment: "This row shows up twice.", x: 0.62, y: 0.6),
-                                     FileNote(file: picture, comment: "The filter I chose is gone.", x: 0.36, y: 0.2),
+                                     FileNote(file: picture, comment: "The filter I chose is gone.", x: 0.5, y: 0.35),
                                      FileNote(file: picture, comment: "It happens on every search.")]
             }
             if screen == .email { model.email = "sam@example.org" }
