@@ -1,20 +1,23 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { assertion, attest } from "./appattest.mjs";
-import { readJSON } from "./storage.mjs";
+import { readJSON, site } from "./storage.mjs";
 import { linking } from "./tracker.mjs";
 
 /** Phones send without a sign-in, by proving that they run a genuine copy of the app.
+ * This is `apple-app-attest` in spec/identity.md.
  * Cloudflare Access lets anyone reach /device/, so everything here needs its own proof. */
 const prefix = "/device/";
 const bundleID = "com.fulbloom.ufb";
 const minutes = 60;
-const lifetimes = { challenge: 5 * minutes, session: 15 * minutes, link: 10 * minutes };
+// App versions up to 0.2 ask for a "session". It is a token too, but for the tracker's
+// ordinary addresses, because those apps add /device themselves.
+const lifetimes = { challenge: 5 * minutes, token: 15 * minutes, session: 15 * minutes, link: 10 * minutes };
 
 const now = () => Math.floor(Date.now() / 1000);
 const sha256 = text => createHash("sha256").update(text).digest();
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
-const problem = (status, detail) => Response.json({ status, detail },
-  { status, headers: { ...headers, "Content-Type": "application/problem+json" } });
+const problem = (status, detail) => Response.json({ status, detail }, { status, headers: { ...headers,
+  "Content-Type": "application/problem+json", ...status === 401 && { "WWW-Authenticate": "Bearer" } } });
 
 const sign = (secret, words) => createHmac("sha256", Buffer.from(secret, "hex")).update(words).digest("base64url");
 
@@ -70,7 +73,7 @@ async function register(db, app, sent) {
   return new Response(null, { status: 204, headers });
 }
 
-async function start(db, app, sent) {
+async function start(db, app, sent, purpose) {
   const device = await find(db, sent.subject);
   if (!device) return problem(404, "This phone isn't known here.");
   const counter = passes(() => assertion(sent.proof, { ...sent, app, publicKey: Buffer.from(device.public_key, "base64") }));
@@ -79,9 +82,20 @@ async function start(db, app, sent) {
   const { meta } = await db.prepare("UPDATE devices SET counter=? WHERE subject=? AND counter<?")
     .bind(counter, sent.subject, counter).run();
   if (!meta.changes) return unconfirmed();
-  return Response.json({ token: await issue(db, "session", sent.subject), seconds: lifetimes.session,
-    reporter: device.subject, person: device.person ?? undefined }, { headers });
+  const token = await issue(db, purpose, sent.subject);
+  const names = { reporter: device.subject, person: device.person ?? undefined };
+  return Response.json(purpose === "session" ? { token, seconds: lifetimes.session, ...names } :
+    { access_token: token, token_type: "Bearer", expires_in: lifetimes.token, ...names }, { headers });
 }
+
+/** What any app may read before it proves itself. */
+const description = origin => ({
+  ...site(origin, origin + "/device"),
+  identity: {
+    required: true, resource: origin + prefix,
+    device: { "apple-app-attest": { url: origin + prefix } },
+  },
+});
 
 /** Answer a request under /device/. `next` serves the tracker to an identity. */
 export async function deviceRoute(request, env, next) {
@@ -92,14 +106,16 @@ export async function deviceRoute(request, env, next) {
   const route = request.method + " " + url.pathname.slice(prefix.length);
 
   if (route === "GET challenge") return Response.json({ challenge: await issue(db, "challenge") }, { headers });
-  if (route === "POST keys" || route === "POST session") {
+  if (["POST keys", "POST token", "POST session"].includes(route)) {
     const sent = await prove(request, db);
     if (!sent) return problem(400, "Ask for a new challenge.");
-    return (route === "POST keys" ? register : start)(db, app, sent);
+    return route === "POST keys" ? register(db, app, sent) : start(db, app, sent, route.slice("POST ".length));
   }
 
   const [, token] = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "") ?? [];
-  const subject = await redeem(db, "session", token);
+  if (!token && route === "GET .well-known/ufb.json") return Response.json(description(url.origin), { headers });
+  const older = await redeem(db, "session", token);
+  const subject = older ?? await redeem(db, "token", token);
   const device = subject && await find(db, subject);
   if (!device) return problem(401, "Confirm this phone first.");
   if (route === "POST link") {
@@ -111,7 +127,8 @@ export async function deviceRoute(request, env, next) {
   const [, path] = /^\/device(\/(?:\.well-known\/ufb\.json|feedback|reports(?:\/.*)?))$/.exec(url.pathname) ?? [];
   if (!path) return problem(404, "There is nothing at this address.");
   url.pathname = path;
-  return next(new Request(url, request), { kind: "user", subject: device.person ?? device.subject });
+  return next(new Request(url, request), { kind: "user", subject: device.person ?? device.subject,
+    prefix: older ? "" : "/device" });
 }
 
 /** Let someone who signed in say that a phone is theirs. Its reports become theirs too. */
