@@ -77,9 +77,6 @@ final class Composer: ObservableObject {
     @Published var foundSecurity: FoundSecurity?
     @Published var searchingSecurity = false
     var recentAddresses: () -> [String] = { [] }
-    @Published var mentionsUFB = UserDefaults.standard.object(forKey: EmailMessage.mentionKey) as? Bool ?? true {
-        didSet { UserDefaults.standard.set(mentionsUFB, forKey: EmailMessage.mentionKey) }
-    }
     var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
     /// Someone is dragging files over the message.
@@ -301,6 +298,9 @@ struct Editor: View {
     var connection = Connection.direct
     /// Moves the draft to Quick Feedback.
     var compact: (() -> Void)?
+    /// Moves the draft from the feedback window to a window of its own.
+    var popOut: (() -> Void)?
+    var settings: () -> Void = {}
     let dismiss: () -> Void
     @State private var inspection: Evidence?
     @State private var recording: Evidence?
@@ -365,10 +365,16 @@ struct Editor: View {
                     .help("Continue in Quick Feedback")
                     .disabled(model.capture.active || model.busy)
             }
-            Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
-                .keyboardShortcut("n")
-                .help("New Draft (⌘N)")
-                .disabled(model.capture.active || model.busy)
+            if let popOut {
+                Button("Open in a Window", systemImage: "macwindow.on.rectangle", action: popOut)
+                    .help("Continue in its own window")
+                    .disabled(model.capture.active || model.busy)
+            } else {
+                Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
+                    .keyboardShortcut("n")
+                    .help("New Draft (⌘N)")
+                    .disabled(model.capture.active || model.busy)
+            }
         }
     }
 
@@ -457,6 +463,7 @@ struct Editor: View {
                         RemoveButton(name: "app details") { model.includesAppDetails = false }
                     }
                 }
+                if model.email != nil { SignatureLine(draft: $model.draft) }
                 suggestions
             }
             .disabled(model.capture.active)
@@ -537,7 +544,10 @@ struct Editor: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.capture.active { CaptureControls(model: model) { inspection = $0 }.padding(.horizontal, 7) }
-            notes.padding(.horizontal, 7)
+            // Everything here is about sending, so it sits with the button.
+            Group { notes }
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 7)
             HStack(spacing: 2) {
                 if !settled {
                     Group {
@@ -545,6 +555,7 @@ struct Editor: View {
                             .keyboardShortcut("a", modifiers: [.command, .shift])
                             .help("Add Files… (⇧⌘A)")
                         CaptureMenu(model: model)
+                        if model.email != nil { SignatureMenu(draft: $model.draft, settings: settings) }
                     }
                     .font(.system(size: 15))
                     .buttonStyle(QuietIconStyle(size: 32))
@@ -559,12 +570,9 @@ struct Editor: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if model.email != nil {
-            EmailNotes(model: model)
-        } else if let error = model.destinationError(editing: addressing && !search.submitted) {
+        if let error = model.destinationError(editing: addressing && !search.submitted) {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 12)
                 Button("Save Bundle…") { Task { await model.exportBundle() } }
                     .buttonStyle(.link)
                     .disabled(!model.canSave)

@@ -23,6 +23,7 @@ struct DestinationSettings: View {
 
     var body: some View {
         Form {
+            SignatureSettings()
             Section {
                 ForEach(plugins, id: \.id) { plugin in
                     DisclosureGroup {
@@ -40,7 +41,7 @@ struct DestinationSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 370)
+        .frame(width: 460, height: 560)
     }
 }
 

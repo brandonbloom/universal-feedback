@@ -46,7 +46,7 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 
 <h2 id="compose">Use the full form</h2>
 
-1. Open the full form with the arrows in [Quick Feedback](#quick), or choose **New Draft…** in the feedback window.
+1. Open the full form with the arrows in [Quick Feedback](#quick), or choose **New Feedback** in the feedback window.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose the paperclip (Shift-Command-A). One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 3. Type a **Subject** if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
 4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
@@ -114,7 +114,7 @@ The composer then closes and lists the report under **Sent feedback**. It can’
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
-The last line says “Sent with UFB” with a link, which is the same for everyone. Clear the checkbox above **Open Email** to leave it out of this and later emails.
+Your signature comes last. The original one says “Sent with UFB” with a link, which is the same for everyone. To leave it out of one email, point at it and click **×**. The signature button beside the camera brings it back. Choose **Signature Settings…** there to write your own, or to stop adding one to new emails.
 
 <img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with Open Email">
 
@@ -143,7 +143,7 @@ Choose **Show All Feedback** from the menu bar. Use **Search feedback** (Command
 
 Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. Point at a draft and choose the trash button, or right-click it, to delete the draft and its local attachments after confirmation. This also removes its retry information.
 
-**Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, subject, selected app details, email address or receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
+Pick a draft in the list to write in it right there. **New Feedback** (Command-N) starts another. To move the draft you’re writing to a window of its own, click the windows button in the toolbar. A draft is open in one place at a time, and **Edit Here** brings it back. Drafts include the message, subject, selected app details, email address or receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
 Under **Sent feedback**, select a report to read its subject, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 

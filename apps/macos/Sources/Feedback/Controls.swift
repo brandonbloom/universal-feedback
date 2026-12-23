@@ -159,16 +159,28 @@ struct SuggestionRow<Picture: View>: View {
     }
 }
 
+extension CGSize {
+    /// The windows’ first sizes. After that they open the way the person left them.
+    static let draftWindow = CGSize(width: 720, height: 640)
+    static let feedbackWindow = CGSize(width: 1060, height: 700)
+}
+
 extension NSWindow {
     /// A window whose SwiftUI content supplies the toolbar.
-    convenience init<Content: View>(feedback content: Content, title: String, size: CGSize) {
+    /// - Parameter name: Remembers the size and place that the person chooses.
+    convenience init<Content: View>(feedback content: Content, title: String, size: CGSize, name: String? = nil) {
         let hosting = NSHostingController(rootView: content)
         hosting.sceneBridgingOptions = [.toolbars]
         self.init(contentViewController: hosting)
         self.title = title
         toolbarStyle = .unified
         isReleasedWhenClosed = false
-        setContentSize(size)
+        let room = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.insetBy(dx: 20, dy: 40).size ?? size
+        setContentSize(CGSize(width: min(size.width, room.width), height: min(size.height, room.height)))
         center()
+        if let name {
+            setFrameUsingName(name)
+            setFrameAutosaveName(name)
+        }
     }
 }

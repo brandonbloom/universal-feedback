@@ -26,7 +26,7 @@ final class QuickState {
 final class QuickFeedback: NSObject {
     let state = QuickState()
     /// The draft in the form. Set from the moment someone asks for the form until it closes, also while recording.
-    private(set) var model: Composer?
+    private(set) var model: Composer? { didSet { if (model == nil) != (oldValue == nil) { didMove?() } } }
     private var opening: Task<Void, Never>?
     private var form: QuickPanel?
     private var screens: [(frozen: FrozenScreen, panel: QuickPanel, view: FrozenScreenView)] = []
@@ -38,6 +38,8 @@ final class QuickFeedback: NSObject {
     var expand: ((Composer) -> Void)?
     var allow: ((Composer, CGRect?) -> Void)?
     var didClose: ((Composer) -> Void)?
+    /// Called when the form takes a draft or lets go of it.
+    var didMove: (() -> Void)?
 
     var isOpen: Bool { model != nil }
     var connection = Connection.direct

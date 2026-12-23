@@ -27,7 +27,7 @@ private func composerPreview(failed: Bool = false) -> some View {
         model.destination = LocalReceiver.endpoint(port: model.port)
         model.status = "Delivery unconfirmed. Check the receiver and retry."
     }
-    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 640)
 }
 
 private struct FrozenPreview: NSViewRepresentable {
@@ -72,7 +72,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.finishDestination()
     model.draft.message = "The search results disappear when I go back."
     model.cursor.focus = nil
-    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 640)
 }
 
 #Preview("Quick Feedback") {
@@ -117,7 +117,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
     model.cursor.focus = nil
     model.email = "sam@example.org"
-    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 640)
 }
 #Preview("Security problem") {
     let model = Composer()
@@ -127,7 +127,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.cursor.focus = nil
     let contact = SecurityContact("https://example.org/security")!
     model.foundSecurity = FoundSecurity(place: model.unfinished!, route: .contact(contact))
-    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 640)
 }
 #Preview("Screen access") {
     let model = Composer()
@@ -135,7 +135,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
     model.capture.suggest(target: .current(1), permitted: { false })
     model.cursor.focus = nil
-    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 640)
 }
 
 #Preview("Screen access guide") {
@@ -163,10 +163,28 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
     let history = HistorySelection()
     history.entries = [sent("82d1c1e9-217a-431e-980f-f1e16f534135", at: 1700000000,
                             subject: "Results scroll position", "The results list scrolls back to the top.", files: [file])]
-    return HistoryView(history: history, composer: Composer(), openDraft: {})
+    return HistoryView(history: history, composer: Composer())
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
-        .frame(width: 760, height: 460)
+        .frame(width: 1060, height: 700)
+}
+
+#Preview("Draft in the feedback window") {
+    let composer = Composer()
+    composer.configureReceiver(port: "57704", approval: nil)
+    composer.draft.message = "Every result is in the list two times."
+    composer.draft.title = FeedbackTitle(text: "Search results appear twice")
+    composer.draftEntries = [DraftEntry(id: composer.localID, title: "Search results appear twice",
+                                        modified: Date(timeIntervalSince1970: 1700100000), retry: false, fileCount: 0)]
+    composer.cursor.focus = nil
+    let history = HistorySelection()
+    history.entries = [sent("0a1b2c3d-217a-431e-980f-f1e16f534135", at: 1700000000,
+                            subject: "Search filters reset on return", "Search loses my filters when I go back to the results.")]
+    history.writing = true
+    return HistoryView(history: history, composer: composer)
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+        .frame(width: 1060, height: 700)
 }
 
 #Preview("Recent feedback") {
@@ -185,9 +203,9 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
         DraftEntry(id: UUID(), title: "Collection page won’t load",
                    modified: Date(timeIntervalSince1970: 1700050000), retry: true, fileCount: 1)
     ]
-    return HistoryView(history: history, composer: composer, openDraft: {})
+    return HistoryView(history: history, composer: composer)
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
-        .frame(width: 760, height: 460)
+        .frame(width: 1060, height: 700)
 }
 #endif
