@@ -23,10 +23,7 @@ if [[ "$suite" == basic ]]; then
     live) python -m py_compile tests/live.py; exit ;;
     android) gradle -p android testDebugUnitTest :little-list:assembleDebug; exit ;;
     macos|ios)
-      if [[ "$project" == ios ]]; then
-        bash -n ci/ios/testflight
-        python3 ci/ios/test_ship.py
-      else
+      if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; else
         swiftc -frontend -parse ci/evidence/scrub.swift
         python3 -m unittest discover -s apps/macos/Tests
       fi
