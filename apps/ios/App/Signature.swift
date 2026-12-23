@@ -27,11 +27,15 @@ struct SignatureLine: View {
     @Binding var report: Report
     @AppStorage(Signature.textKey) private var text = EmailMessage.mention
     @AppStorage(Signature.usualKey) private var usual = true
+    /// Web addresses read better without their beginnings. The email has them in full.
+    private var shown: String {
+        text.replacingOccurrences(of: #"https://(\S+?)/?(?=\s|$)"#, with: "$1", options: .regularExpression)
+    }
 
     var body: some View {
         if report.signed ?? usual, !text.allSatisfy(\.isWhitespace) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(verbatim: text).font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: shown).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Signature: \(text)")
                 RemoveButton(name: "signature") { report.signed = false }

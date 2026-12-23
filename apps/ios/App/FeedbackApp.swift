@@ -150,7 +150,11 @@ private struct FeedbackList: View {
                     Button {
                         do { presentation.selected = try library.load(entry.id) }
                         catch { presentation.error = error.localizedDescription }
-                    } label: { EntryRow(entry: entry, session: session) }
+                    } label: {
+                        // A button would otherwise tint the whole row.
+                        EntryRow(entry: entry, session: session).foregroundStyle(Color.primary)
+                    }
+                    .listRowBackground(colors == .dark ? Color.white.opacity(0.07) : Color(.secondarySystemGroupedBackground))
                     .swipeActions { delete(entry) }
                     .contextMenu { delete(entry) }
                 }
@@ -709,7 +713,7 @@ struct Editor: View {
                 do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
                 await suggestTitle()
             }
-            .navigationTitle(report.delivered ? "Sent Feedback" : locked ? "Unconfirmed" : "New Feedback")
+            .navigationTitle(report.delivered ? "Sent Feedback" : locked ? "Unconfirmed" : onlySaves ? "Feedback" : "New Feedback")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
