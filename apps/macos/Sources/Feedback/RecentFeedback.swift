@@ -235,7 +235,10 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     }
 
     @objc func openHistory() {
-        if detail == nil, let composer = content?.composer { history.writing = composer.hasDraft }
+        if detail == nil, let composer = content?.composer {
+            history.writing = composer.hasDraft
+            if composer.hasDraft { composer.cursor.focus = composer.cursor.position ?? MessagePosition(offset: .max) }
+        }
         present()
     }
 
@@ -304,6 +307,15 @@ struct HistoryView: View {
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if working { ProgressView().controlSize(.small) }
+            if history.writing, history.elsewhere == nil {
+                Group {
+                    Button("Quick Feedback", systemImage: "arrow.down.right.and.arrow.up.left", action: actions.compact)
+                        .help("Continue in Quick Feedback")
+                    Button("Open in a Window", systemImage: "macwindow.on.rectangle", action: actions.popOut)
+                        .help("Continue in its own window")
+                }
+                .disabled(composer.capture.active || composer.busy)
+            }
             Button { startFresh() } label: {
                 Label("New Feedback", systemImage: "square.and.pencil").labelStyle(.titleAndIcon)
             }
@@ -438,8 +450,7 @@ struct HistoryView: View {
                 if place == .window { Button("Edit Here", action: actions.bringBack) }
             }
         } else {
-            Editor(model: composer, connection: connection, compact: actions.compact, popOut: actions.popOut,
-                   settings: actions.settings) {
+            Editor(model: composer, connection: connection, settings: actions.settings, showsTools: false) {
                 if !composer.hasDraft { history.writing = false }
             }
         }

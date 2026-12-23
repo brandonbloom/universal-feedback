@@ -298,9 +298,9 @@ struct Editor: View {
     var connection = Connection.direct
     /// Moves the draft to Quick Feedback.
     var compact: (() -> Void)?
-    /// Moves the draft from the feedback window to a window of its own.
-    var popOut: (() -> Void)?
     var settings: () -> Void = {}
+    /// The feedback window has its own toolbar, with the same choices.
+    var showsTools = true
     let dismiss: () -> Void
     @State private var inspection: Evidence?
     @State private var recording: Evidence?
@@ -337,7 +337,7 @@ struct Editor: View {
         }
         .frame(minWidth: 480, minHeight: 380)
         .background(Color(nsColor: .textBackgroundColor))
-        .toolbar { tools }
+        .toolbar { if showsTools { tools } }
         .disabled(model.busy)
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
@@ -365,16 +365,10 @@ struct Editor: View {
                     .help("Continue in Quick Feedback")
                     .disabled(model.capture.active || model.busy)
             }
-            if let popOut {
-                Button("Open in a Window", systemImage: "macwindow.on.rectangle", action: popOut)
-                    .help("Continue in its own window")
-                    .disabled(model.capture.active || model.busy)
-            } else {
-                Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
-                    .keyboardShortcut("n")
-                    .help("New Draft (⌘N)")
-                    .disabled(model.capture.active || model.busy)
-            }
+            Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
+                .keyboardShortcut("n")
+                .help("New Draft (⌘N)")
+                .disabled(model.capture.active || model.busy)
         }
     }
 

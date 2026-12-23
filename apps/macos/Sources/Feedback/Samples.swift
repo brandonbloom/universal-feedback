@@ -131,8 +131,8 @@ final class Samples: NSObject, NSWindowDelegate {
                            id: current, port: composer.port)
             try store.select(current)
             await composer.restoreDrafts(from: store)
-            composer.cursor.focus = nil
-            history.writing = !UserDefaults.standard.bool(forKey: "UFBSampleReport")
+            composer.cursor.focus = MessagePosition(offset: .max)
+            history.writing = true
         }
         return HistoryView(history: history, composer: composer, actions: DraftActions(
             popOut: { [weak self] in self?.popOut(composer) },

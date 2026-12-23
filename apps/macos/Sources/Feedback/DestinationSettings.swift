@@ -38,10 +38,11 @@ struct DestinationSettings: View {
                 Text("Destination plugins")
             } footer: {
                 Text("Expand a plugin to see the addresses it recognizes in To. GitHub issues can’t be sent from this app yet.")
+                    .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 560)
+        .frame(width: 460, height: 510)
     }
 }
 

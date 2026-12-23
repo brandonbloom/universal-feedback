@@ -77,7 +77,7 @@ struct SignatureSettings: View {
         } header: {
             Text("Email signature")
         } footer: {
-            Text("You can still add it to one email, or leave it out.")
+            Text("You can still add it to one email, or leave it out.").frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
