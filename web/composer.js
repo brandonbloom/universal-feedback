@@ -108,7 +108,7 @@ export function openComposer({
   #split>#more{min-width:42px;padding:0;border-radius:0 9px 9px 0;border-left:1px solid var(--on-brand)}
   #actions{position:absolute;bottom:calc(100% + 5px);right:0;min-width:160px;padding:4px;
     background:var(--paper);border:1px solid var(--edge);border-radius:12px;box-shadow:0 4px 16px #16233526}
-  #actions button{width:100%;color:var(--ink);background:transparent}
+  #actions button{width:100%;justify-content:start;white-space:nowrap;color:var(--ink);background:transparent}
   #actions button:hover{background:var(--tint)}
   #results pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
   .composer>output{display:block;color:var(--ink);font-size:14px;flex:none}
