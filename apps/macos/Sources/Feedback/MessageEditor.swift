@@ -55,17 +55,23 @@ final class MessageTextView: NSTextView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        if let window {
+            NotificationCenter.default.addObserver(self, selector: #selector(takeFocus),
+                                                   name: NSWindow.didBecomeKeyNotification, object: window)
+        }
         takeFocus()
     }
 
-    func takeFocus() {
+    @objc func takeFocus() {
         guard let cursor = model?.cursor, let focus = cursor.focus, focus.after == after,
               isEditable, let window else { return }
-        cursor.position = focus
         // The view tree is still updating here. A new draft replaces this view, so the
-        // request stays set until a view that is still in the window takes it.
+        // request stays set until a view that is still in the window takes it. A closed window
+        // keeps its views, so it must not take the caret from a form that is open.
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.window === window, cursor.focus == focus else { return }
+            guard let self, self.window === window, window.isVisible, cursor.focus == focus else { return }
+            cursor.position = focus
             cursor.focus = nil
             window.makeFirstResponder(self)
             let range = NSRange(location: min(focus.offset, (string as NSString).length), length: 0)

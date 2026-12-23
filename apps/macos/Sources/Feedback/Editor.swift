@@ -11,6 +11,12 @@ final class Composer: ObservableObject {
     var revision = 0
     var replacingDraft = false
     var needsSave = false
+    /// When the draft last changed or opened.
+    var activity = Date()
+    /// The draft that is still active while a new, empty one is open.
+    var setAside: UUID?
+    /// The question that this draft answers.
+    @Published var question: Question?
 
     @Published var draft = Draft() {
         didSet {
@@ -85,7 +91,7 @@ final class Composer: ObservableObject {
     func suggestTitle(whileBusy: Bool = false) async {
         let id = localID
         let message = draft.message
-        guard (!busy || whileBusy), draft.title == nil, report == nil,
+        guard (!busy || whileBusy), question == nil, draft.title == nil, report == nil,
               let title = await titles.suggestion(for: MessageDocument.words(message)),
               !Task.isCancelled, (!busy || whileBusy), id == localID, draft.title == nil, report == nil, draft.message == message else { return }
         draft.title = title
@@ -99,6 +105,8 @@ final class Composer: ObservableObject {
         needsSave = false
         draftError = nil
         localID = UUID()
+        setAside = nil
+        question = nil
         capture.reset()
         titles.clear()
         draft = Draft()
@@ -203,7 +211,8 @@ final class Composer: ObservableObject {
                 let draftID = draft.id
                 let screenshotID = capture.automatic?.id
                 let snapshot = try draft.review()
-                let custom = url.port.map(String.init) != presetPort
+                // An answer goes where its report went.
+                let custom = question == nil && url.port.map(String.init) != presetPort
                 let changed = draft.originalPort.map { $0 != port } ?? false
                 let name = receiverName
                 let checks = await Task.detached {
@@ -262,12 +271,15 @@ final class Composer: ObservableObject {
         }
         status = "Checking receiver…"
         do {
-            let delivery = try await reviewed.send(to: url, using: connection) { result in
+            let stored: @Sendable (Delivery) async -> Void = { result in
                 await MainActor.run {
                     self.receipt = result
                     self.status = "Transferring files…"
                 }
             }
+            let delivery: Delivery
+            if let question { delivery = try await reviewed.answer(question, using: connection, stored: stored) }
+            else { delivery = try await reviewed.send(to: url, using: connection, stored: stored) }
             if let approval, approval.endpoint == url { try approval.record(reviewed.report) }
             didSend?(reviewed, delivery)
             status = "Sent."
@@ -281,6 +293,8 @@ final class Composer: ObservableObject {
 struct Editor: View {
     @Environment(\.colorScheme) private var colors
     @ObservedObject var model: Composer
+    /// Moves the draft to Quick Feedback.
+    var compact: (() -> Void)?
     let dismiss: () -> Void
     @State private var inspection: Evidence?
     @State private var recording: Evidence?
@@ -349,6 +363,12 @@ struct Editor: View {
                 .keyboardShortcut("n")
                 .help("New Draft")
                 .disabled(model.capture.active)
+            if let compact {
+                Button("Quick Feedback", systemImage: "arrow.down.right.and.arrow.up.left", action: compact)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("Continue in Quick Feedback")
+                    .disabled(model.capture.active)
+            }
         }
     }
 

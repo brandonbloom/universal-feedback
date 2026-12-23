@@ -52,7 +52,21 @@ enum ScreenAccess {
         defaults.set(date, forKey: requestKey)
     }
 
-    static func forgetRequest(in defaults: UserDefaults = .standard) { defaults.removeObject(forKey: requestKey) }
+    static func forgetRequest(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: requestKey)
+        defaults.removeObject(forKey: quickKey)
+    }
+
+    // Which form asked, so the next launch returns to the same one.
+    private static let quickKey = "screenAccessFromQuickFeedback"
+
+    /// - Parameter new: Nothing was written yet, so the saved draft is not the one to return to.
+    static func returnToQuickFeedback(new: Bool, in defaults: UserDefaults = .standard) { defaults.set(new, forKey: quickKey) }
+
+    /// Nil if the full form asked.
+    static func returnsToNewQuickFeedback(in defaults: UserDefaults = .standard) -> Bool? {
+        defaults.object(forKey: quickKey) as? Bool
+    }
 
     static func requestedRecently(now: Date = Date(), in defaults: UserDefaults = .standard) -> Bool {
         guard let date = defaults.object(forKey: requestKey) as? Date else { return false }
@@ -81,7 +95,7 @@ extension ScreenAccess {
 /// Finds the System Settings window. Window bounds need no permission.
 @MainActor
 enum SettingsWindow {
-    static let bundleID = "com.apple.systempreferences"
+    nonisolated static let bundleID = "com.apple.systempreferences"
 
     static var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
     static var isFrontmost: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID }

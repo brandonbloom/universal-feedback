@@ -195,6 +195,16 @@ struct ReviewedDraft: Sendable {
     }
 }
 
+extension ReviewedDraft {
+    /// Answer the team. The answer joins the conversation about the first report.
+    func answer(_ question: Question, using connection: Connection,
+                stored: @Sendable (Delivery) async -> Void) async throws -> Delivery {
+        let delivery = try await connection.send(report, to: Site.Destination(url: question.address, later: true), stored: stored)
+        guard delivery.missing.isEmpty else { throw Problem("Receiver has not confirmed all attachments.") }
+        return delivery
+    }
+}
+
 /// A typed port always means this Mac.
 enum LocalReceiver {
     static func endpoint(port: String) -> URL? {

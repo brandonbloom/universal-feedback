@@ -1,0 +1,53 @@
+import Foundation
+import UFB
+
+/// Something the team asked about a sent report.
+struct Question: Equatable, Identifiable {
+    let report: UUID
+    /// Where the report lives. An answer goes there too.
+    let address: URL
+    let title: String
+    let text: String
+    var id: UUID { report }
+}
+
+/// What the team wrote about a sent report that the person hasn’t dealt with.
+struct WaitingReply: Equatable, Identifiable {
+    let report: UUID
+    let title: String
+    let text: String
+    /// Set while the team needs an answer.
+    let question: Question?
+    var id: UUID { report }
+
+    init?(_ tracked: TrackedReport, about entry: SentFeedback) {
+        guard let address = entry.report else { return nil }
+        let messages = tracked.messages ?? []
+        let replies = messages.filter(\.isFromTeam)
+        let text = replies.last?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // Someone who just answered is waiting for the team, whatever the tracker says.
+        let asks = tracked.needsReply == true && messages.last?.isFromTeam ?? true
+        guard asks || replies.count > entry.repliesRead ?? replies.count else { return nil }
+        report = entry.id
+        title = entry.title
+        self.text = text.isEmpty ? asks ? "The team needs more from you." : "New reply" : text
+        question = asks ? Question(report: entry.id, address: address, title: entry.title, text: self.text) : nil
+    }
+}
+
+extension RecentFeedback {
+    /// Ask the receivers on this Mac about recent reports. A receiver that doesn’t answer changes nothing.
+    func checkReplies(using connection: Connection = .direct) async {
+        for entry in entries {
+            guard let address = entry.report, LocalReceiver.isLocal(address),
+                  let tracked = try? await connection.report(address) else { continue }
+            noteReplies(tracked, to: entry.id)
+        }
+    }
+}
+
+extension LocalReceiver {
+    static func isLocal(_ url: URL) -> Bool {
+        url.port.flatMap { endpoint(port: String($0)) }.map { owns(url, at: $0) } == true
+    }
+}

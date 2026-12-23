@@ -6,6 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **[Quick Feedback](macos.html#quick) on the Mac.** Click the menu bar icon or press ⌥⇧⌘F. The screen freezes, and you can write, click windows and drag over areas in one small form. Hold Option to record. **New Feedback with Screenshot…** is gone.
+- The Mac menu bar icon shows an unsent draft, a waiting reply, a running recording and a delivered report. Answer the team’s questions from its menu. **Open…** is now **Show All Feedback**, and **Clear…** moved into that window.
 - In the [Mac app](macos.html#email), **Open Email** closes the composer and keeps the report under **Sent feedback**. **I Sent It** is gone. If your mail app can’t take files, the composer names them first.
 - **To** puts the best match first in every app. On the Mac it shows the rest of the match in gray. Press Tab to take a suggestion. A finished address no longer brings back the whole list.
 - **Report a [security problem](security.html) privately.** Choose **Security problem?** in the browser extension or Bundle Studio, or **This Is a Security Problem** in the [Mac](macos.html#security) and [iPhone](ios.html#security) apps. UFB finds the site’s private contact in its `security.txt` or `ufb.json`. A web form can name its own with `delivery.security`.

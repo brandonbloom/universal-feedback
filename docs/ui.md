@@ -25,7 +25,7 @@ An app can mark a suggestion as **important**, such as a log that would help but
 
 **Send** also stops when something looks wrong: the message mentions a screenshot that isn’t there, or the report will be public.
 
-Include a screenshot from the start only when the person began by asking for one, as in **New Feedback with Screenshot**. Otherwise suggest it.
+Include a screenshot from the start only when the person began by asking for one, as in clicking a window in [Quick Feedback](#quick-feedback). Otherwise suggest it.
 
 ### Who chooses the destination
 
@@ -62,15 +62,17 @@ Show detail fields such as steps, build or browser only when the app or site ask
 
 ## Quick Feedback
 
-**Quick Feedback** is a small form over whatever the person is looking at. It takes words, pictures or both, then gets out of the way. The full form holds everything else, such as subjects, detail fields, suggestions and files. This is the design for the Mac app, which doesn’t have it yet.
+**Quick Feedback** is a small form over whatever the person is looking at. It takes words, pictures or both, then gets out of the way. The full form holds everything else, such as subjects, detail fields, suggestions and files. Only the [Mac app](macos.html#quick) has it.
 
 - Start with the cursor in the message. Someone can type, click a window or drag over an area, in any order and more than once. Holding Option records instead.
 - Freeze the screen when the form opens, so an open menu or a passing message can still be captured. Recording shows the live screen.
 - **Send** works from here, with the same checks as the full form. When a check needs a closer look, open the full form with everything in place.
 - Moving to the full form and back keeps the words and pictures. Closing either one keeps the draft.
+- Pictures wait beside the message as thumbnails. Writing between pictures is for the full form.
+- If someone switches to another app, close the form and keep the draft. A picture must never cover the real screen.
 - Answer a team’s question in the same form, with the question above the message.
 
-Clicking the menu bar icon opens Quick Feedback. If there’s an active draft or an unanswered question, it opens the menu with those first and **New Feedback…** below. Right-click always opens the menu. The keyboard shortcut always starts new feedback.
+Clicking the menu bar icon opens Quick Feedback. If there’s an active draft, an unanswered question or an unread reply, it opens the menu with those first and **New Feedback…** below. Right-click always opens the menu. The keyboard shortcut always starts new feedback.
 
 ### One active draft
 

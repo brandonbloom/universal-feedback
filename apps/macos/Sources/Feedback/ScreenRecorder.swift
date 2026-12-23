@@ -23,14 +23,13 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegat
 
     // One MP4 per display. Keep them private until ScreenCaptureKit has
     // finalized every file, then import all or none into the in-memory draft.
-    func record(_ filters: [SCContentFilter], limit: Int,
+    func record(_ filters: [SCContentFilter], area: CGRect? = nil, limit: Int,
                 shouldStop: (Int) -> Bool, finishing: () -> Void) async throws -> [Evidence] {
         let directory = try CaptureDirectory()
         defer { withExtendedLifetime(directory) {} }
         var urls: [URL] = []
         for filter in filters {
-            let configuration = try ScreenCapture.configuration(size: filter.contentRect.size,
-                                                                 scale: CGFloat(filter.pointPixelScale), video: true)
+            let configuration = try ScreenCapture.configuration(for: filter, area: area, video: true)
             let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
             let recording = SCRecordingOutputConfiguration()
             recording.outputURL = directory.url.appendingPathComponent("Recording-\(UUID()).mp4")

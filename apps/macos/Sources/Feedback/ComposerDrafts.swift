@@ -7,7 +7,7 @@ actor DraftLibrary {
     init(_ store: DraftStore) { self.store = store }
 
     func entries() throws -> [DraftEntry] { try store.entries() }
-    func selected() throws -> UUID? { try store.selected() }
+    func selected() throws -> (id: UUID, since: Date)? { try store.selection() }
 
     func write(_ draft: Draft?, id: UUID, port: String, email: String?, retry: Bool) throws -> [DraftEntry] {
         try Task.checkCancellation()
@@ -21,9 +21,9 @@ actor DraftLibrary {
         return try store.entries()
     }
 
-    func open(_ id: UUID) throws -> (draft: Draft, port: String, email: String?, retry: Bool) {
+    func open(_ id: UUID, selecting: Bool) throws -> (draft: Draft, port: String, email: String?, retry: Bool) {
         let result = try store.load(id)
-        try store.select(id)
+        if selecting { try store.select(id) }
         return result
     }
 
@@ -45,12 +45,19 @@ extension Composer {
         defer { busy = false }
         do {
             draftEntries = try await storage.entries()
-            if let id = try await storage.selected() { try await loadDraft(id, from: storage) }
+            guard let (id, since) = try await storage.selected() else { return }
+            if draftEntries.contains(where: { $0.id == id && $0.retry }) || Self.isActive(since: since) {
+                // Restarting the app is not a change to the draft.
+                try await loadDraft(id, from: storage, selecting: false)
+                activity = since
+            } else { try await storage.deselect() }
         } catch { draftError = "Could not restore local drafts. Check the drafts folder." }
     }
 
     func draftChanged() {
         guard library != nil, !replacingDraft else { return }
+        activity = Date()
+        if hasDraft { setAside = nil }
         revision += 1
         needsSave = true
         autosave?.cancel()
@@ -101,13 +108,14 @@ extension Composer {
         if await flushDraft() { dismiss() }
     }
 
-    private func loadDraft(_ id: UUID, from library: DraftLibrary) async throws {
-        let saved = try await library.open(id)
+    private func loadDraft(_ id: UUID, from library: DraftLibrary, selecting: Bool = true) async throws {
+        let saved = try await library.open(id, selecting: selecting)
         let snapshot = saved.retry ? try saved.draft.review() : nil
         reset()
         replacingDraft = true
         defer { replacingDraft = false }
         localID = id
+        activity = Date()
         draft = saved.draft
         port = saved.port
         if let address = saved.email {
@@ -137,15 +145,18 @@ extension Composer {
         }
     }
 
+    /// - Parameter keepingActive: The current draft stays the active one until this one has something in it.
     @discardableResult
-    func newDraft(suggestCapture: Bool = true) async -> Bool {
+    func newDraft(suggestCapture: Bool = true, keepingActive: Bool = false) async -> Bool {
         guard !busy, !capture.active else { return false }
         busy = true
         defer { busy = false }
         guard await flushDraft() else { return false }
+        let previous = library != nil && hasDraft ? localID : setAside
         do {
-            try await library?.deselect()
+            if !keepingActive { try await library?.deselect() }
             reset()
+            if keepingActive { setAside = previous }
             busy = false
             if suggestCapture { didStartDraft?() }
             return true
@@ -164,38 +175,49 @@ extension Composer {
         return true
     }
 
-    // Capture first. A cancelled or unsuccessful capture must not switch the
-    // selected draft, and automatic suggestions must not fire a second time.
-    func quickScreenshot(captureDisplay: @MainActor () async throws -> [Evidence]) async -> Bool {
-        guard !busy, !capture.active else { return false }
-        guard library != nil else {
-            status = "Draft storage isn’t ready. Try New Feedback with Screenshot again after drafts load."
-            return true
+    /// An empty form is not a draft. Closing it untouched brings back the draft it replaced.
+    func returnToActiveDraft() async {
+        guard !hasDraft, let id = setAside else { return }
+        setAside = nil
+        guard draftEntries.contains(where: { $0.id == id }) else { return }
+        let since = activity
+        if await openDraft(id) { activity = since }
+    }
+
+    /// Unsent feedback stops being the active draft after a day without a change.
+    static func isActive(since: Date, now: Date = Date()) -> Bool { now.timeIntervalSince(since) < 24 * 60 * 60 }
+
+    /// Keep an old draft, but stop bringing it up. Unconfirmed deliveries still need Retry.
+    func retireDraft(now: Date = Date()) async {
+        guard hasDraft, report == nil, library != nil, !Self.isActive(since: activity, now: now) else { return }
+        await newDraft(suggestCapture: false)
+    }
+
+    /// A few words to recognize the draft by.
+    var snippet: String {
+        let text = [draft.title?.value, MessageDocument.words(draft.message)].compactMap { $0 }
+            .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.first { !$0.isEmpty }
+        guard let text else {
+            return draft.files.isEmpty ? "No message yet" : draft.files.count == 1 ? "1 file" : "\(draft.files.count) files"
         }
-        busy = true
-        defer { busy = false }
-        do {
-            try Task.checkCancellation()
-            let images = try await captureDisplay()
-            try Task.checkCancellation()
-            var fresh = Draft()
-            try fresh.addCaptured(images)
-            if images.count == 1 { fresh.place(images[0], at: nil) }
-            guard await flushDraft() else {
-                draftError = "Couldn’t save your existing draft. It remains open. Check local storage and try again."
-                return !Task.isCancelled
-            }
-            try Task.checkCancellation()
-            reset()
-            port = presetPort ?? ""
-            draft = fresh
-            return true
-        } catch {
-            guard !Task.isCancelled, !(error is CancellationError) else { return false }
-            status = (error as? Problem)?.localizedDescription ??
-                "No screenshot. Check Screen Recording access and try again."
-            return true
+        return text.count > 44 ? String(text.prefix(43)) + "…" : text
+    }
+
+    /// Continue the answer to a question, or start one. Its draft is stored under the report it answers.
+    func openAnswer(to question: Question, in store: DraftStore) async -> Bool {
+        await restoreDrafts(from: store)
+        guard let port = question.address.port else { return false }
+        if draftEntries.contains(where: { $0.id == question.report }) {
+            guard await openDraft(question.report) else { return false }
+        } else if localID != question.report {
+            guard await newDraft(suggestCapture: false) else { return false }
+            localID = question.report
         }
+        replacingDraft = true
+        defer { replacingDraft = false }
+        self.port = String(port)
+        self.question = question
+        return true
     }
 
     @discardableResult

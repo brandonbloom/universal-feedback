@@ -4,15 +4,47 @@
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
+<h2 id="quick">Quick Feedback</h2>
+
+Click the menu bar icon, or press Option-Shift-Command-F from any app. The screen freezes and a small form opens over it.
+
+<img class="screen" src="screens/mac-quick.png" alt="Quick Feedback over a frozen screen, with a message and two pictures">
+
+1. Write what happened. The cursor is already in the message.
+2. Click a window or drag over an area to add a picture. Do it as often as you like, before or after you write. The buttons add the front window or the whole screen. Click a thumbnail to look closer, or **×** to remove it.
+3. Choose **Send** or press Command-Return. If a [check](#send) needs an answer first, it appears in the form.
+
+The picture is of the moment you opened the form, so it can catch an open menu or a message that has since gone. A click on a window shows it as it looked, including anything in front of it. The frozen screen stays in memory until the form closes. Only the parts you pick go into the draft.
+
+- **Record.** Hold Option, or choose the video button, then click a window or drag over an area. The form steps aside while it records the live screen without sound for up to 30 seconds. Click the red timer in the menu bar to stop. This needs macOS 15 or later.
+- **Use the full form.** The arrows beside **Send** open the [full form](#compose) with everything in place, where you can add files, a subject or another destination. The arrows at its top right bring you back.
+- **Come back later.** Press Escape, choose **×** or switch to another app. The form closes and keeps your draft.
+- **Without [screen access](#screen-access)**, the form still opens for writing. Choose **Allow** to add pictures.
+
+### In the menu bar
+
+Clicking the icon opens the menu instead when something waits for you. Right-click always opens the menu.
+
+| Icon | Meaning |
+| --- | --- |
+| Dot | The team replied to your feedback or asked a question. Choose a question to answer it in Quick Feedback. |
+| Pencil | You have an unsent draft from the last day. Choose **Continue Your Draft**. |
+| Red timer | A recording is running. Click it to stop. |
+| Check mark | Your feedback arrived. It shows the receiver’s number for a few seconds. |
+
+**New Feedback…** always starts fresh and keeps your other draft. Hold Option to record instead. The app looks for replies once a minute, only from receivers on this Mac.
+
+## The Dock
+
 The app appears in the Dock and Command-Tab switcher while the composer or feedback library is open. Close both windows to return to menu bar mode. Switching back to the app never starts a capture.
 
 ## Siri and Shortcuts
 
 Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. Leave **Message** blank or pass the result of **Dictate Text**. The app saves the active draft before opening a new one. This shortcut skips automatic screenshot and app suggestions. Review the draft and choose **Send** to deliver.
 
-## Compose feedback
+<h2 id="compose">Use the full form</h2>
 
-1. Open the speech bubbles menu and choose **Compose Feedback…**. If the menu shows **⌥⇧⌘F**, you can also press Option-Shift-Command-F.
+1. Open the full form with the arrows in [Quick Feedback](#quick), or choose **New Draft…** in the feedback window.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose **Add → Choose Files…**. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
 4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
@@ -29,7 +61,7 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 ## Capture the screen
 
-Choose **New Feedback with Screenshot…** in the menu bar to capture the display under the pointer before the composer opens. The app saves any existing draft separately and attaches the screenshot to a new editable draft. Nothing is sent. Choose **Cancel Capture** in the menu while capture is running to keep the original draft. If screen access is off, the app helps you [turn it on](#screen-access) first, then takes the screenshot.
+[Quick Feedback](#quick) is the fastest way to add pictures and recordings. The full form has its own controls.
 
 With screen recording access, a new draft can suggest a screenshot of the display under the pointer. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
 
@@ -39,7 +71,7 @@ With screen recording access, a new draft can suggest a screenshot of the displa
 
 <h3 id="screen-access">Turn on screen access</h3>
 
-Choose **Allow** beside **Screen Recording** in a draft. System Settings opens with a small panel at the bottom of its window. Drag **Feedback** from the panel into the list above and confirm with your password or Touch ID. The app restarts itself if macOS needs that for the change to apply. Your draft comes back with a screenshot suggestion, leaving System Settings out of the picture.
+Choose **Allow** in Quick Feedback, or beside **Screen Recording** in the full form. System Settings opens with a small panel at the bottom of its window. Drag **Feedback** from the panel into the list above and confirm with your password or Touch ID. The app restarts itself if macOS needs that for the change to apply. Your draft comes back, leaving System Settings out of the picture.
 
 - If macOS asks to quit and reopen Feedback, either answer works.
 - Choose the back arrow to return without changing anything, or **×** in the draft to skip screenshots for now.
@@ -52,9 +84,9 @@ On macOS 15 or later, **Stop** adds the recording to the draft. **Cancel** or cl
 
 Each capture can add up to 64 MiB within the draft’s file limits. If a capture exceeds those limits, the app discards the entire capture. Try a shorter clip or a single window.
 
-## Save or send
+<h2 id="send">Save or send</h2>
 
-Edits and selected attachments save automatically on this Mac. Closing the window or quitting keeps the active draft. Open the composer again to resume it. **New Draft** saves the previous draft and starts a blank one.
+Edits and selected attachments save automatically on this Mac. Closing the window or quitting keeps the active draft. Choose **Continue Your Draft** in the menu bar to resume it. After a day without a change, the draft waits in the feedback window instead. **New Draft** saves the previous draft and starts a blank one.
 
 Open the arrow beside **Send** or **Retry** for two ways to save.
 
@@ -101,7 +133,7 @@ These reports stay out of **Sent feedback**. A saved draft stays until you send 
 
 ## Drafts and sent feedback
 
-Choose **Open…** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
+Choose **Show All Feedback** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
 Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
 
@@ -111,8 +143,8 @@ Under **Sent feedback**, select a report to read its subject, message, date and 
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and attachment filename">
 
-Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there, where you can also answer. If the receiver is unavailable, the local summary remains readable. Choose **Retry** to check again. Reports sent by earlier versions show only the local summary.
+Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there, or **Answer…** if the team asked something. If the receiver is unavailable, the local summary remains readable. Choose **Retry** to check again. Reports sent by earlier versions show only the local summary.
 
 The local history stores subjects, messages, report IDs, dates, email addresses, receiver addresses and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents.
 
-Choose **Recent Feedback → Clear Local History…** to clear the list. Reports at the receiver and local automation records remain intact.
+Choose **Clear…** beside **Sent feedback** to clear the list. Reports at the receiver and local automation records remain intact.

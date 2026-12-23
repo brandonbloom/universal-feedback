@@ -65,6 +65,7 @@ out = Path("dist")
 out.mkdir(exist_ok=True)
 # Publish only reviewed synthetic fixtures. Avoid copying test output or user drafts.
 screens = {
+    "mac-quick": "apps/macos/Snapshots/Feedback/Previews/Quick Feedback/mac.{scheme}.png",
     "mac-draft": "apps/macos/Snapshots/Feedback/Previews/Draft/mac.{scheme}.png",
     "mac-email": "apps/macos/Snapshots/Feedback/Previews/Email/mac.{scheme}.png",
     "mac-sent": "apps/macos/Snapshots/Feedback/Previews/Sent feedback/mac.{scheme}.png",
