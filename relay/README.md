@@ -48,10 +48,12 @@ Remove either one to turn it off. The app then asks people to sign in. [device.m
 
 - `GET /device/challenge` gives out words to sign. They work for five minutes.
 - `POST /device/keys` accepts a new key if [Apple's certificate](appattest.mjs) says that it was made by this app, installed from TestFlight. iOS versions that don't say how the app was installed are accepted too, so check this before an App Store release.
-- `POST /device/session` returns a token for 15 minutes if the key signed the words. The count in each signature must grow, so a copy is worthless.
+- `POST /device/token` returns a token for 15 minutes if the key signed the words. The count in each signature must grow, so a copy is worthless.
+- `POST /device/session` does the same for app versions up to 0.2. Its answer has other field names, and the addresses it leads to leave out `/device`, because those versions add it. Remove it once nobody uses them.
+- `GET /device/.well-known/ufb.json` describes all this to anyone, as the [identity spec](../spec/identity.md#72-apple-app-attest) says.
 - `POST /device/link` returns a page address for the browser. It works for ten minutes.
 
-With a token, the phone reaches the site description, `/feedback` and `/reports` under `/device`, and nothing else. It has its own reporter identifier until its owner signs in at the link and confirms. Then its reports move to that person, and it acts for them. This proves which phone sent a report, not who held it.
+With a token, the phone reaches `/feedback` and `/reports` under `/device`, and nothing else. It has its own reporter identifier until its owner signs in at the link and confirms. Then its reports move to that person, and it acts for them. This proves which phone sent a report, not who held it.
 
 To remove a lost phone, delete its row from `devices`. Its access ends at once. If the app is still on it, it comes back as a new phone that reaches nothing old. The log says why a proof was refused.
 

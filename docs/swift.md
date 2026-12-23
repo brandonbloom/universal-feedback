@@ -96,6 +96,29 @@ Keep the report until `send` returns with nothing in `missing`. Sending the same
 
 `Connection.direct` uses no cookies, saved passwords or cache, and follows no redirects. Use `.direct { sent, total in … }` to show progress. To add your app's sign-in, make your own `Connection` and refuse redirects in it too.
 
+## Sign in
+
+Some sites ask who is writing, and a few require it. `site.identity` says which, and `why`. Most sites have none, so you can skip this. The [identity spec](identity.html) has the rules for what to show.
+
+Offer the sign-in beside the destination, and start it only when the person asks. Nothing about the report is sent.
+
+```swift
+let app = ClientApp(name: "Example", address: URL(string: "https://example.app/app.json"),
+                    redirect: URL(string: "app.example:/signed-in")!)
+let service = try await LoginService.find(for: destination.url, identity: site.identity)
+// Show the site, its reason and service.host first.
+let request = try await service.start(as: app)
+// Open request.page in ASWebAuthenticationSession, never in your own web view.
+let signIn = try await request.finish(returnedURL)
+let connection = Connection.direct.signedIn(signIn)
+```
+
+`address` is a page with your app's [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so that login services can recognize it without registration. If a service doesn't read those, the app registers itself. A service that allows neither throws `SignInError.unavailable`.
+
+`signedIn` adds the token only to addresses that the sign-in covers. Show the person that it goes along, and let them leave it off unless the site requires it. `site.personal(for:)` reads what the site has for this person, such as their name in `person`. It can't change where a report goes.
+
+Keep a `SignIn` in the Keychain, and never in a draft or a log. When it `expires(within: 60)`, or after a 401, replace it with `renewed()`. If that throws `SignInError.ended`, offer to sign in again. To sign out, delete it and call `revoke()`. If a site answers 401 without having said that it wants a sign-in, pass the `RefusedReport` to `find` instead of `identity`.
+
 ## Follow a report
 
 A [tracker](tracker.html) answers with a `report` address. Keep it private, because it may work for anyone who has it.

@@ -36,6 +36,10 @@ public struct Site: Sendable, Equatable {
     public var security: SecurityContact?
     /// The reporter's own reports as a web page, and for ``Connection/reports(_:)``.
     public var trackerPage, reports: URL?
+    /// Nil if the site doesn't ask who is writing.
+    public var identity: Identity?
+    /// Who is signed in, for display. Only ``personal(for:using:)`` gives it.
+    public internal(set) var person: String?
 
     /// Find out where a site takes feedback. Only the site's origin is contacted.
     /// Call this when the person opens feedback.
@@ -63,15 +67,8 @@ public struct Site: Sendable, Equatable {
         }
         func link(_ value: Any?) -> URL? { text(value).flatMap { try? resolve($0, from: base) } }
 
-        // Hidden characters could make a name read as something else.
-        name = text(site["name"]).map { name in
-            String(String.UnicodeScalarView(name.unicodeScalars.map { scalar in
-                switch scalar.properties.generalCategory {
-                case .control, .format, .lineSeparator, .paragraphSeparator: " "
-                default: scalar
-                }
-            }))
-        }
+        name = (site["name"] as? String).flatMap(plainText)
+        person = (site["person"] as? String).flatMap(plainText)
         audience = text(site["audience"]).flatMap(Audience.init)
         privacy = link(site["privacy"])
         security = text(site["security"]).flatMap { SecurityContact($0) }
@@ -89,7 +86,19 @@ public struct Site: Sendable, Equatable {
         } else {
             throw InvalidReport("This site doesn’t say where to send feedback.")
         }
+        identity = (site["identity"] as? [String: Any]).map { Identity($0, send: send?.url, from: base) }
     }
+}
+
+/// One line to show. Hidden characters could make it read as something else.
+func plainText(_ value: String) -> String? {
+    let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? nil : String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
+        switch scalar.properties.generalCategory {
+        case .control, .format, .lineSeparator, .paragraphSeparator: " "
+        default: scalar
+        }
+    }))
 }
 
 /// What a receiver said after storing a report.

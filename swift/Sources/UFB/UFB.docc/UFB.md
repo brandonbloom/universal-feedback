@@ -61,6 +61,15 @@ Keep the same report across retries.
 - ``Delivery``
 - ``RefusedReport``
 
+### Sign in
+
+- ``Identity``
+- ``ClientApp``
+- ``LoginService``
+- ``SignInRequest``
+- ``SignIn``
+- ``SignInError``
+
 ### Follow
 
 - ``TrackedReport``

@@ -102,7 +102,7 @@ async function receive(request) {
   return report;
 }
 
-async function submit(request, env, subject) {
+async function submit(request, env, subject, base) {
   const report = await receive(request);
   const id = report.fields.id ?? crypto.randomUUID();
   const bodies = new Map();
@@ -125,7 +125,7 @@ async function submit(request, env, subject) {
       const arrived = progress.filter(file => !file.keys.length && bodies.has(file.path));
       for (const file of arrived) file.keys = [await stage(env, row.storage_id, bodies.get(file.path))];
       if (arrived.length) await save(env.DB, row, { progress: JSON.stringify(progress) });
-      return accepted(request, { ...row, progress: JSON.stringify(progress) });
+      return accepted(base, { ...row, progress: JSON.stringify(progress) });
     }
     const storageID = crypto.randomUUID();
     const progress = [];
@@ -137,20 +137,20 @@ async function submit(request, env, subject) {
       .bind(storageID, id, subject, new Date().toISOString(), manifest, JSON.stringify(progress),
         crypto.randomUUID(), now()).run();
     const stored = await find(env.DB, id, subject);
-    if (stored?.storage_id === storageID) return accepted(request, stored);
+    if (stored?.storage_id === storageID) return accepted(base, stored);
   }
   throw new Problem(503, "Try again.");
 }
 
-function addresses(request, id) {
-  const { origin } = new URL(request.url);
-  return { report: `${origin}/reports/${id}`, page: `${origin}/tracker/${id}` };
+/** The page is for a browser, which signs in. Only `base` differs for a phone. */
+function addresses(base, id) {
+  return { report: `${base}/reports/${id}`, page: `${new URL(base).origin}/tracker/${id}` };
 }
 
 const waiting = row => JSON.parse(row.progress).filter(file => !file.keys.length).map(file => file.path);
 
-function accepted(request, row) {
-  const { report, page } = addresses(request, row.id);
+function accepted(base, row) {
+  const { report, page } = addresses(base, row.id);
   const paths = waiting(row);
   return json({
     ref: "#" + row.number, report, page,
@@ -197,24 +197,24 @@ async function bundle(env, row) {
 }
 
 /** What spec/tracker.md says about a report. */
-function describe(request, row, messages) {
+function describe(base, row, messages) {
   return {
-    ...addresses(request, row.id), id: row.id, ref: "#" + row.number,
+    ...addresses(base, row.id), id: row.id, ref: "#" + row.number,
     subject: JSON.parse(row.manifest).subject,
     received: row.received, status: labels[row.status], needsReply: row.status === "needs_info",
-    missing: waiting(row), bundle: addresses(request, row.id).report + "/bundle",
+    missing: waiting(row), bundle: addresses(base, row.id).report + "/bundle",
     messages: messages ? JSON.parse(row.requests) : undefined,
   };
 }
 
-async function history(request, db, subject) {
+async function history(request, db, subject, base) {
   const after = new URL(request.url).searchParams.get("after");
   const cursor = after === null ? undefined : await owned(db, after, subject);
   const { results } = await db.prepare(`SELECT * FROM reports WHERE subject=? AND ${current}
     AND (received,storage_id) < (?,?) ORDER BY received DESC,storage_id DESC LIMIT 51`)
     .bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "").all();
   const more = results.length > 50 && results.pop();
-  return { reports: results.map(row => describe(request, row, false)), next: more ? "?after=" + results.at(-1).id : undefined };
+  return { reports: results.map(row => describe(base, row, false)), next: more ? "?after=" + results.at(-1).id : undefined };
 }
 
 /** Add to the conversation. Repeating a message is safe. */
@@ -256,32 +256,33 @@ async function remove(db, row) {
   return new Response(null, { status: 204, headers });
 }
 
-function site(request) {
-  const { origin } = new URL(request.url);
-  return json({
+/** The site description. A phone reaches the same things under a `base` of its own. */
+export function site(origin, base) {
+  return {
     name: "Private feedback", audience: "private", privacy: origin + "/security",
-    send: { url: origin + "/feedback", accepts: ["text/markdown", "application/zip"], maxBytes, later: true },
-    tracker: { page: origin + "/tracker", reports: origin + "/reports" },
-  });
+    send: { url: base + "/feedback", accepts: ["text/markdown", "application/zip"], maxBytes, later: true },
+    tracker: { page: origin + "/tracker", reports: base + "/reports" },
+  };
 }
 
-async function userRoute(request, env, subject) {
+async function userRoute(request, env, subject, prefix) {
   const { DB: db } = env;
   const { origin, pathname } = new URL(request.url);
   const { method } = request;
+  const base = origin + prefix;
   // Another site must not use this person's sign-in to change anything.
   const from = request.headers.get("Origin");
   check(method === "GET" || from === null || from === origin, 403, "Another site can't do this.");
   if (method === "GET") {
-    if (pathname === "/.well-known/ufb.json") return site(request);
+    if (pathname === "/.well-known/ufb.json") return json(site(origin, base));
     if (pathname === "/security") return security();
-    if (pathname === "/" || pathname === "/tracker") return tracker(await history(request, db, subject));
+    if (pathname === "/" || pathname === "/tracker") return tracker(await history(request, db, subject, base));
     if (pathname === "/reports") {
-      const { reports, next } = await history(request, db, subject);
-      return json({ reports, next: next && origin + "/reports" + next });
+      const { reports, next } = await history(request, db, subject, base);
+      return json({ reports, next: next && base + "/reports" + next });
     }
   }
-  if (pathname === "/feedback" && method === "POST") return submit(request, env, subject);
+  if (pathname === "/feedback" && method === "POST") return submit(request, env, subject, base);
 
   const [, folder, id, part, name] = /^\/(tracker|reports)\/([^/]+)(?:\/([a-z]+)(?:\/([^/]+))?)?$/.exec(pathname) ?? [];
   check(folder, 404, missing);
@@ -289,10 +290,10 @@ async function userRoute(request, env, subject) {
   const route = [method, folder, part].filter(Boolean).join(" ");
   if (route === "GET tracker") {
     const { message, files } = JSON.parse(row.manifest);
-    return detail({ ...describe(request, row, true), message, files });
+    return detail({ ...describe(base, row, true), message, files });
   }
   if (route === "POST tracker reply") return answerForm(request, db, row);
-  if (route === "GET reports") return json(describe(request, row, true));
+  if (route === "GET reports") return json(describe(base, row, true));
   if (route === "POST reports") return answer(request, db, row);
   if (route === "DELETE reports") return remove(db, row);
   if (route === "GET reports bundle") return bundle(env, row);
@@ -385,7 +386,7 @@ export async function handle(request, env, identity) {
     }
     check(identity?.kind === "user" && typeof identity.subject === "string" && identity.subject, 403, "Sign in first.");
     check(!sync, 404, missing);
-    return await userRoute(request, env, identity.subject);
+    return await userRoute(request, env, identity.subject, identity.prefix ?? "");
   } catch (error) {
     const status = error instanceof InvalidReport ? 400 : error instanceof ReportTooLarge ? 413 : error.status;
     if (!status) throw error;

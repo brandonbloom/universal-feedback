@@ -90,18 +90,19 @@ function setup(t) {
   const post = (path, value) => call(path, { method: "POST", body: JSON.stringify(value), type: "application/json" });
   const challenge = async () => (await (await call("/device/challenge")).json()).challenge;
   const accept = device => db.prepare("INSERT INTO devices VALUES(?,?,0,0,NULL)").run(device.subject, device.spki.toString("base64"));
-  const session = async device => {
+  const start = async (device, step = "token") => {
     const text = await challenge();
-    return post("/device/session", { key: device.key, challenge: text, proof: device.prove(text) });
+    return post("/device/" + step, { key: device.key, challenge: text, proof: device.prove(text) });
   };
   const known = async (...options) => {
     const device = phone(...options);
     accept(device);
-    return { ...device, ...await (await session(device)).json() };
+    const answer = await (await start(device)).json();
+    return { ...device, ...answer, token: answer.access_token };
   };
   const link = (url, person, options) => linkRoute(request(url, options), env, person);
   const as = (path, subject) => handle(request(path), env, { kind: "user", subject });
-  return { db, env, call, post, challenge, accept, session, known, link, as };
+  return { db, env, call, post, challenge, accept, start, known, link, as };
 }
 
 const text = "text/markdown";
@@ -111,16 +112,52 @@ test("a genuine phone sends and follows its own feedback", async t => {
   const one = await known("one"), two = await known("two");
   assert.equal(one.reporter, one.subject);
   assert.equal(one.person, undefined);
+  assert.deepEqual([one.token_type, one.expires_in], ["Bearer", 900]);
   const site = await (await call("/device/.well-known/ufb.json", one)).json();
-  assert.equal(site.send.url, origin + "/feedback");
-  const sent = await call("/device/feedback", { ...one, method: "POST", body: "Hello", type: text });
+  // Everything that the token works for is under the resource.
+  assert.equal(site.send.url, origin + "/device/feedback");
+  const file = "---\nfiles:\n  - path: attachments/a.txt\n    later: \"true\"\n" +
+    `    sha256: ${"0".repeat(64)}\n    size: "1"\n---\nHello`;
+  const sent = await call(site.send.url, { ...one, method: "POST", body: file, type: text });
   assert.equal(sent.status, 200);
-  const { report } = await sent.json();
-  assert.ok(report.startsWith(origin + "/reports/"));
-  const address = report.replace(origin, "/device");
+  const { report: address, page, uploads } = await sent.json();
+  assert.ok(address.startsWith(origin + "/device/reports/"));
+  assert.ok(uploads["attachments/a.txt"].startsWith(address + "/files/"));
+  assert.ok(page.startsWith(origin + "/tracker/"));
+  const { reports } = await (await call(site.tracker.reports, one)).json();
+  assert.deepEqual(reports.map(item => item.report), [address]);
   assert.equal((await call(address, one)).status, 200);
   assert.equal((await call(address, two)).status, 404);
-  assert.equal((await call(address)).status, 401);
+  const refused = await call(address);
+  assert.deepEqual([refused.status, refused.headers.get("WWW-Authenticate")], [401, "Bearer"]);
+});
+
+test("anyone can read how to prove a phone", async t => {
+  const { call } = setup(t);
+  const answer = await call("/device/.well-known/ufb.json");
+  assert.equal(answer.status, 200);
+  const { send, identity } = await answer.json();
+  assert.deepEqual(identity, { required: true, resource: origin + "/device/",
+    device: { "apple-app-attest": { url: origin + "/device/" } } });
+  assert.ok(send.url.startsWith(identity.resource));
+  assert.equal((await call("/device/.well-known/ufb.json", { token: "made.up" })).status, 401);
+});
+
+test("the first app version keeps working", async t => {
+  const { call, accept, start, known } = setup(t);
+  const one = phone("one");
+  accept(one);
+  const { token, seconds, reporter } = await (await start(one, "session")).json();
+  assert.deepEqual([seconds, reporter], [900, one.subject]);
+  const described = await call("/device/.well-known/ufb.json", { token });
+  assert.equal(described.headers.get("X-UFB-Reporter"), one.subject);
+  // It adds /device to each address itself.
+  assert.equal((await described.json()).send.url, origin + "/feedback");
+  const { report } = await (await call("/device/feedback", { token, method: "POST", body: "Hello", type: text })).json();
+  assert.ok(report.startsWith(origin + "/reports/"));
+  assert.equal((await call(report.replace(origin, "/device"), { token })).status, 200);
+  const two = await known("two");
+  assert.equal((await call(report.replace(origin, "/device"), two)).status, 404);
 });
 
 test("a phone reaches nothing else", async t => {
@@ -135,27 +172,27 @@ test("a phone reaches nothing else", async t => {
 });
 
 test("proofs work once, for this app, from TestFlight", async t => {
-  const { post, challenge, accept, session } = setup(t);
+  const { post, challenge, accept, start } = setup(t);
   const device = phone("one");
-  assert.equal((await session(device)).status, 404);
+  assert.equal((await start(device)).status, 404);
   accept(device);
   const words = await challenge();
   const sent = { key: device.key, challenge: words, proof: device.prove(words) };
-  assert.equal((await post("/device/session", sent)).status, 200);
-  assert.equal((await post("/device/session", sent)).status, 403);
-  assert.equal((await post("/device/session", { ...sent, proof: device.prove("other") })).status, 403);
-  assert.equal((await post("/device/session", { ...sent, challenge: "made.up" })).status, 400);
-  assert.equal((await post("/device/session", { ...sent, proof: "AAAA" })).status, 403);
-  assert.equal((await post("/device/session", null)).status, 400);
+  assert.equal((await post("/device/token", sent)).status, 200);
+  assert.equal((await post("/device/token", sent)).status, 403);
+  assert.equal((await post("/device/token", { ...sent, proof: device.prove("other") })).status, 403);
+  assert.equal((await post("/device/token", { ...sent, challenge: "made.up" })).status, 400);
+  assert.equal((await post("/device/token", { ...sent, proof: "AAAA" })).status, 403);
+  assert.equal((await post("/device/token", null)).status, 400);
   assert.equal((await post("/device/keys", sent)).status, 403);
   for (const [options, status] of [[{ from: "1234567890.com.example" }, 403], [{ category: 4 }, 403],
     [{ category: 3 }, 403], [{ category: 0 }, 200]]) {
     const other = phone("other", options);
     accept(other);
-    assert.equal((await session(other)).status, status, JSON.stringify(options));
+    assert.equal((await start(other)).status, status, JSON.stringify(options));
   }
   const impostor = { ...phone("two"), key: device.key };
-  assert.equal((await session(impostor)).status, 403);
+  assert.equal((await start(impostor)).status, 403);
   assert.throws(() => assertion(Buffer.alloc(0), {}));
 });
 
@@ -175,7 +212,7 @@ test("tokens end, and are good for one purpose", async t => {
 });
 
 test("a person links their phone and gets its feedback", async t => {
-  const { call, known, session, link, as } = setup(t);
+  const { call, known, start, link, as } = setup(t);
   const one = await known("one"), person = "a".repeat(64), other = "b".repeat(64);
   await call("/device/feedback", { ...one, method: "POST", body: "Before", type: text });
   const { url } = await (await call("/device/link", { ...one, method: "POST" })).json();
@@ -189,7 +226,7 @@ test("a person links their phone and gets its feedback", async t => {
   assert.equal((await (await as("/reports", person)).json()).reports.length, 2);
   assert.equal((await (await call("/device/reports", one)).json()).reports.length, 2);
   // The phone keeps its own name, so the app can match what it sent before.
-  const renewed = await (await session(one)).json();
+  const renewed = await (await start(one)).json();
   assert.deepEqual([renewed.reporter, renewed.person], [one.subject, person]);
   assert.match(await (await link(url, other, { method: "POST", from: origin })).text(), /already linked/);
   assert.match(await (await link(url, person)).text(), /Phone linked/);

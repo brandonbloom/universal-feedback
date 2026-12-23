@@ -111,6 +111,9 @@ public struct RefusedReport: LocalizedError, Equatable {
     public let status: Int
     /// The receiver's explanation. Show it as plain text and say who it is from.
     public let detail: String?
+    /// Where a 401 says how to sign in, for ``LoginService/find(for:identity:refusal:using:)``.
+    public internal(set) var resourceMetadata: URL?
+    var scope: String?
     public var errorDescription: String? { "The receiver answered \(status)." }
 }
 
@@ -126,10 +129,24 @@ extension Connection {
         let (data, response) = try await perform(request)
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            throw RefusedReport(status: response.statusCode, detail: problem?["detail"] as? String)
+            var refusal = RefusedReport(status: response.statusCode, detail: problem?["detail"] as? String)
+            if response.statusCode == 401, let challenge = response.value(forHTTPHeaderField: "WWW-Authenticate"),
+               challenge.range(of: #"\bbearer\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                refusal.resourceMetadata = parameter("resource_metadata", in: challenge).flatMap { try? resolve($0, from: url) }
+                refusal.scope = parameter("scope", in: challenge)
+            }
+            throw refusal
         }
         return data
     }
+}
+
+/// Read name="value" from a header.
+private func parameter(_ name: String, in header: String) -> String? {
+    guard let found = header.range(of: #"(?<![\w-])\#(name)\s*=\s*("[^"]*"|[^\s,"]+)"#,
+                                   options: [.regularExpression, .caseInsensitive]) else { return nil }
+    let value = header[found].drop { $0 != "=" }.dropFirst().trimmingCharacters(in: CharacterSet(charactersIn: " \t\""))
+    return value.isEmpty ? nil : value
 }
 
 /// Require HTTPS, or HTTP on this device.
