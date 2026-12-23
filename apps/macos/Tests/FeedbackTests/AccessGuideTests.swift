@@ -45,6 +45,22 @@ final class AccessGuideTests: XCTestCase {
         XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: -700, dy: 0), visible: screen)))
     }
 
+    func testPromptOverSettingsIsNoticed() {
+        func window(_ id: CGWindowID, pid: Int32, _ frame: CGRect) -> [String: Any] {
+            [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid,
+             kCGWindowBounds as String: frame.dictionaryRepresentation]
+        }
+        let settings = window(1, pid: 10, CGRect(x: 100, y: 100, width: 740, height: 800))
+        let prompt = window(2, pid: 20, CGRect(x: 340, y: 400, width: 260, height: 300))
+        XCTAssertTrue(SettingsWindow.isCovered(1, in: [prompt, settings], pid: 30))
+        XCTAssertFalse(SettingsWindow.isCovered(1, in: [settings, prompt], pid: 30), "Behind the window")
+        XCTAssertFalse(SettingsWindow.isCovered(1, in: [prompt, settings], pid: 20), "The guide itself")
+        let pane = window(3, pid: 20, CGRect(x: 319, y: 100, width: 521, height: 800))
+        let screen = window(4, pid: 20, CGRect(x: 0, y: 0, width: 1512, height: 982))
+        XCTAssertFalse(SettingsWindow.isCovered(1, in: [pane, screen, settings], pid: 30))
+        XCTAssertFalse(SettingsWindow.isCovered(1, in: [], pid: 30))
+    }
+
     func testGuideFliesFromTheButtonToTheDock() {
         let button = CGRect(x: 100, y: 700, width: 60, height: 24), dock = CGRect(x: 600, y: 200, width: 520, height: 104)
         XCTAssertEqual(GuideLayout.progress(after: 0), 0)
