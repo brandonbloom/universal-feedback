@@ -181,18 +181,16 @@ extension MediaCommentEditor {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: target.info.name).font(.headline).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
-                    ScrollView {
-                        VStack(spacing: 2) {
-                            ForEach(Array(comments.enumerated()), id: \.element.id) { index, note in
-                                CommentRow(number: index + 1, note: note, selected: editing == note.id) {
-                                    choose(note)
-                                } remove: {
-                                    notes.removeAll { $0.id == note.id }
-                                    if editing == note.id { clear() }
-                                }
+                    List(selection: Binding(get: { editing }, set: { id in
+                        if let note = comments.first(where: { $0.id == id }) { choose(note) }
+                    })) {
+                        ForEach(Array(comments.enumerated()), id: \.element.id) { index, note in
+                            CommentRow(number: index + 1, note: note, selected: editing == note.id) {
+                                notes.removeAll { $0.id == note.id }
+                                if editing == note.id { clear() }
                             }
-                        }.padding(.horizontal, 8)
-                    }
+                        }
+                    }.listStyle(.sidebar).scrollContentBackground(.hidden)
                     Divider()
                     entry.padding(16)
                 }
@@ -313,7 +311,6 @@ private struct CommentRow: View {
     let number: Int
     let note: FileNote
     let selected: Bool
-    let choose: () -> Void
     let remove: () -> Void
     @State private var hovering = false
 
@@ -328,25 +325,19 @@ private struct CommentRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Button(action: choose) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: "\(number)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                        .frame(minWidth: 14)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let time { Text(verbatim: time).font(.caption).foregroundStyle(.secondary) }
-                        Text(verbatim: note.comment).multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).help("Edit this comment")
+            Text(verbatim: "\(number)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                .frame(minWidth: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                if let time { Text(verbatim: time).font(.caption).foregroundStyle(.secondary) }
+                Text(verbatim: note.comment)
+            }
+            Spacer(minLength: 0)
             Button("Remove", systemImage: "trash", action: remove)
                 .labelStyle(.iconOnly).buttonStyle(QuietIconStyle(size: 20))
                 .help("Remove this comment")
                 .opacity(hovering || selected ? 1 : 0)
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
-        .background(.primary.opacity(selected ? 0.1 : hovering ? 0.05 : 0),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.vertical, 3).contentShape(Rectangle())
         .onHover { hovering = $0 }
     }
 }
