@@ -7,7 +7,7 @@
   "properties": {
     "ufb": {"type": "string", "pattern": "^\\d{4}\\.\\d{2}\\.\\d{2}$", "description": "The edition of the spec the site followed. For information only."},
     "name": {"type": "string", "minLength": 1, "description": "Who receives the feedback, for display."},
-    "audience": {"enum": ["public", "private"], "description": "Whether anyone may read reports."},
+    "audience": {"enum": ["public", "private"], "description": "Who can read reports. Public includes anyone who signs up. Private means only people the receiver has chosen."},
     "privacy": {"type": "string", "format": "uri-reference", "description": "Link to the privacy policy."},
     "send": {
       "type": "object",

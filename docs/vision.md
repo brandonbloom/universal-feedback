@@ -82,7 +82,7 @@ Privacy is the deliberate exception to preservation. If a screenshot exposed som
 
 <h2 id="trust-and-audience">Who will see my feedback?</h2>
 
-**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. A [site description](sink.html) can say whether reports are public or private. It does not yet say how they will be used or who they are forwarded to.
+**Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. A [site description](sink.html) can say whether reports are public or private. The sink spec defines this [visibility](sink.html#32-who-can-read-a-report). A description does not yet say how reports will be used or who they are forwarded to.
 
 Show two independent facts beside **Send**.
 
