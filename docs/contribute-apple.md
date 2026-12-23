@@ -14,6 +14,14 @@ Only one copy owns the menu bar item. Save any draft and quit the running copy b
 
 To open a blank composer with a local receiver port prefilled, append `-UFBPort 57704` to the run command, substituting your test port. This setting lasts for one launch. Review the destination before sending.
 
+### Try every screen by hand
+
+Debug builds can open every screen with made-up feedback. This mode saves nothing, sends nothing and never captures your screen. It can run next to your real app.
+
+```sh
+swift run --package-path apps/macos Feedback -UFBSamples YES
+```
+
 ## Mac dogfooding
 
 For an opt-in dogfood session, launch with both `-UFBPort 57704` and `-UFBApprovalDirectory "$HOME/Desktop/Feedback/approved"`. Use a trusted receiver and a private parent directory that already exists. At the configured loopback port, **Send** also lets Codex act on the message. The composer indicates when this applies. Attachments provide context only.

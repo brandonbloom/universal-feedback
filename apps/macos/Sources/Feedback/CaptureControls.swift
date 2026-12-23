@@ -184,6 +184,8 @@ struct CaptureMenu: View {
         } label: {
             Label("Capture", systemImage: "camera")
         }
+        .menuStyle(.button).menuIndicator(.hidden)
+        .help("Capture the screen")
         .fixedSize()
     }
 
@@ -219,9 +221,9 @@ struct CaptureControls: View {
         } else if capture.preparing {
             ProgressView("Preparing screenshot…").controlSize(.small)
         } else if capture.needsPermission {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: "camera.viewfinder").font(.system(size: 26)).foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                    .frame(width: 64).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Screen Recording").font(.callout.weight(.semibold))
                     Text("Let Feedback suggest a screenshot of what you’re reporting.")
@@ -235,7 +237,7 @@ struct CaptureControls: View {
                 .background { ScreenAnchor(view: allow) }
                 .help("Open System Settings to allow Screen Recording")
                 Button("Not now", systemImage: "xmark") { capture.dismissSuggestion() }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Not now")
+                    .buttonStyle(QuietIconStyle(size: 26)).help("Not now")
             }
         } else if let notice = capture.notice {
             HStack {
@@ -246,21 +248,17 @@ struct CaptureControls: View {
             }
         }
         if !capture.active, let file = capture.automatic, let image = NSImage(data: file.bytes) {
-            HStack {
+            SuggestionRow(title: "Screenshot", detail: "Your screen when you started this draft", name: "screenshot",
+                          add: { capture.addSuggestion(to: model) }, dismiss: { capture.excludeSuggestion(from: model) }) {
                 Button { inspect(file) } label: {
-                    Image(nsImage: image).resizable().scaledToFit().frame(width: 96, height: 54)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.separator) }
                 }
                 .buttonStyle(.plain)
+                .help("Look closer")
                 .accessibilityLabel("Enlarge screenshot preview")
-                Text("Screenshot")
-                Spacer()
-                Button("Add screenshot", systemImage: "plus") { capture.addSuggestion(to: model) }
-                    .help("Add screenshot")
-                Button("Dismiss screenshot", systemImage: "xmark") { capture.excludeSuggestion(from: model) }
-                    .help("Dismiss screenshot")
             }
-            .labelStyle(.iconOnly)
         }
     }
 }

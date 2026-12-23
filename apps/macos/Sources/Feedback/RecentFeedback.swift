@@ -9,7 +9,7 @@ struct SentFeedback: Codable, Identifiable {
     let files: [String]
     let email: String?
     /// Where the receiver keeps the report, if it can show it again.
-    let report: URL?
+    var report: URL?
     /// How many replies the person has seen. Entries from before replies were tracked have none.
     var repliesRead: Int?
 
@@ -205,12 +205,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         guard let content else { return }
         Task { await content.composer.refreshDrafts() }
         if detail == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: content))
-            window.isReleasedWhenClosed = false
+            let window = NSWindow(feedback: content, title: "Feedback", size: NSSize(width: 780, height: 500))
             window.delegate = self
-            window.title = "Universal Feedback"
-            window.setContentSize(NSSize(width: 760, height: 460))
-            window.center()
             detail = window
         }
         if detail?.isKeyWindow == true { history.focusRequest += 1 }
@@ -222,6 +218,7 @@ struct HistoryView: View {
     @Bindable var history: HistorySelection
     @ObservedObject var composer: Composer
     let openDraft: () -> Void
+    var connection = Connection.direct
 
     @FocusState private var listFocused: Bool
     @FocusState private var searchFocused: Bool
@@ -232,81 +229,15 @@ struct HistoryView: View {
     var actionTitle: String { composer.hasDraft ? "Resume Draft" : "New Feedback…" }
 
     var body: some View {
-        let drafts = composer.draftEntries.filter { $0.matches(history.query) }
-        let sent = history.matches
-        VStack(spacing: 0) {
-            HStack {
-                Text("Feedback").font(.title2.bold())
-                TextField("Search feedback", text: $history.search)
-                    .focused($searchFocused)
-                    .frame(maxWidth: 220)
-                    .onKeyPress(.escape) {
-                        history.search = ""
-                        listFocused = true
-                        return .handled
-                    }
-                if !history.search.isEmpty {
-                    Button { history.search = "" } label: {
-                        Label("Clear search", systemImage: "xmark.circle.fill").labelStyle(.iconOnly)
-                    }.buttonStyle(.plain)
-                }
-                Spacer()
-                if working { ProgressView().controlSize(.small) }
-                if composer.hasDraft {
-                    Button("New Draft…") { startFresh() }
-                        .keyboardShortcut("n", modifiers: [.command, .shift])
-                }
-                Button {
-                    if composer.hasDraft { openDraft() } else { startFresh() }
-                } label: {
-                    Label(actionTitle, systemImage: "square.and.pencil")
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut("n", modifiers: .command)
-            }
-            .disabled(working || composer.busy)
-            .padding(16)
-            Divider()
-            HSplitView {
-                List(selection: $history.selection) {
-                    Section("Drafts") {
-                        if drafts.isEmpty {
-                            Text(history.query.isEmpty ? "No saved drafts" : "No matching drafts").foregroundStyle(.secondary).selectionDisabled()
-                        }
-                        ForEach(drafts) { entry in
-                            draftRow(entry).selectionDisabled()
-                        }
-                    }
-                    Section {
-                        if sent.isEmpty {
-                            Text(history.failure ? "Local history unavailable" : history.query.isEmpty ? "No sent feedback" : "No matching reports")
-                                .foregroundStyle(.secondary).selectionDisabled()
-                        }
-                        ForEach(sent) { entry in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: entry.title).lineLimit(2)
-                                Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
-                            }.padding(.vertical, 4).tag(entry.id)
-                        }
-                    } header: {
-                        HStack {
-                            Text("Sent feedback")
-                            Spacer()
-                            if !history.entries.isEmpty {
-                                Button("Clear…") { history.clear?() }
-                                    .buttonStyle(.borderless).font(.caption)
-                                    .help("Clear the list of sent feedback on this Mac")
-                            }
-                        }
-                    }
-                }
-                .accessibilityLabel("Drafts and sent feedback")
-                .focused($listFocused)
-                .onChange(of: history.focusRequest, initial: true) { listFocused = true }
-                .frame(minWidth: 220, idealWidth: 265, maxWidth: 360)
-                reports
-            }.frame(minWidth: 580, minHeight: 300)
+        NavigationSplitView {
+            sidebar.navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 360)
+        } detail: {
+            reports
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .textBackgroundColor))
         }
+        .frame(minWidth: 620, minHeight: 340)
+        .toolbar { tools }
         .onKeyPress(keys: ["f"]) { key in
             guard key.modifiers == .command else { return .ignored }
             searchFocused = true
@@ -331,39 +262,95 @@ struct HistoryView: View {
         }
     }
 
-    private func draftRow(_ entry: DraftEntry) -> some View {
-        let current = composer.localID == entry.id
-        return HStack {
+    @ToolbarContentBuilder private var tools: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if working { ProgressView().controlSize(.small) }
+            if composer.hasDraft {
+                Button("New Draft…", systemImage: "plus") { startFresh() }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                    .help("New Draft… (⇧⌘N)")
+                    .disabled(working || composer.busy)
+            }
             Button {
-                perform("Couldn’t open the draft.") { await composer.openDraft(entry.id) }
+                if composer.hasDraft { openDraft() } else { startFresh() }
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: entry.title).font(.body).lineLimit(2)
-                    Text(entry.modified.formatted()).foregroundStyle(.secondary)
-                    HStack(spacing: 6) {
-                        if current { Text("Current").bold() }
-                        if entry.retry { Text("Retry").foregroundStyle(.orange) }
-                        if entry.fileCount > 0 {
-                            Label("\(entry.fileCount)", systemImage: "paperclip")
-                                .accessibilityLabel("Attachments: \(entry.fileCount)")
-                        }
+                Label(actionTitle, systemImage: "square.and.pencil").labelStyle(.titleAndIcon)
+            }
+            .keyboardShortcut("n", modifiers: .command)
+            .help("\(actionTitle) (⌘N)")
+            .disabled(working || composer.busy)
+        }
+    }
+
+    private var sidebar: some View {
+        let drafts = composer.draftEntries.filter { $0.matches(history.query) }
+        let sent = history.matches
+        return List(selection: $history.selection) {
+            if !drafts.isEmpty {
+                Section("Drafts") {
+                    ForEach(drafts) { entry in
+                        DraftRow(entry: entry, current: composer.localID == entry.id) {
+                            perform("Couldn’t open the draft.") { await composer.openDraft(entry.id) }
+                        } delete: { pendingDeletion = entry }
+                            .disabled(working || composer.busy)
+                            .selectionDisabled()
                     }
                 }
-                .font(.caption)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .help("Open draft")
-            Button(role: .destructive) { pendingDeletion = entry } label: {
-                Label("Delete draft “\(entry.title)”", systemImage: "trash")
-                    .labelStyle(.iconOnly)
+            Section {
+                if sent.isEmpty {
+                    Text(history.failure ? "Local history unavailable" : history.query.isEmpty ? "Nothing sent yet" : "No matching reports")
+                        .foregroundStyle(.secondary).selectionDisabled()
+                }
+                ForEach(sent) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(verbatim: entry.date.brief)
+                            if let email = entry.email { Text(verbatim: "· \(email)").lineLimit(1).truncationMode(.middle) }
+                            if !entry.files.isEmpty { FileCount(count: entry.files.count) }
+                        }.font(.callout).foregroundStyle(.secondary)
+                    }.padding(.vertical, 4).tag(entry.id)
+                }
+            } header: {
+                HStack {
+                    Text("Sent feedback")
+                    Spacer()
+                    if !history.entries.isEmpty {
+                        Button("Clear…") { history.clear?() }
+                            .buttonStyle(.borderless).font(.caption).padding(.trailing, 8)
+                            .help("Clear the list of sent feedback on this Mac")
+                    }
+                }
             }
-            .buttonStyle(.borderless)
-            .help("Delete draft…")
         }
-        .disabled(working || composer.busy)
-        .padding(.vertical, 4)
+        .listStyle(.sidebar)
+        .accessibilityLabel("Drafts and sent feedback")
+        .focused($listFocused)
+        .onChange(of: history.focusRequest, initial: true) { listFocused = true }
+        .safeAreaInset(edge: .top, spacing: 0) { searchField }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Search feedback", text: $history.search)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onKeyPress(.escape) {
+                    history.search = ""
+                    listFocused = true
+                    return .handled
+                }
+            if !history.search.isEmpty {
+                Button { history.search = "" } label: {
+                    Label("Clear search", systemImage: "xmark.circle.fill").labelStyle(.iconOnly)
+                }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 8).frame(height: 28)
+        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 10).padding(.vertical, 8)
     }
 
     private func startFresh() {
@@ -387,42 +374,118 @@ struct HistoryView: View {
 
     @ViewBuilder private var reports: some View {
         if history.entries.isEmpty {
-            ContentUnavailableView(history.failure ? "Local history unavailable" : "No sent feedback",
-                                   systemImage: "tray",
+            ContentUnavailableView(history.failure ? "Local history unavailable" : "Nothing sent yet",
+                                   systemImage: history.failure ? "exclamationmark.triangle" : "paperplane",
                                    description: Text("Up to ten recent reports appear here on this Mac."))
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry, didRead: history.didRead).id(entry.id)
+            SentFeedbackView(entry: entry, connection: connection, didRead: history.didRead).id(entry.id)
         } else {
-            Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            ContentUnavailableView("Select a report", systemImage: "text.bubble")
         }
+    }
+}
+
+/// A draft in the list. Delete shows up under the pointer, and is always in the menu.
+private struct DraftRow: View {
+    let entry: DraftEntry
+    let current: Bool
+    let open: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
+                    HStack(spacing: 5) {
+                        if entry.retry { Text("Retry").foregroundStyle(.orange).fontWeight(.medium) }
+                        if current { Text("Current").foregroundStyle(.tint).fontWeight(.medium) }
+                        Text(verbatim: entry.modified.brief).foregroundStyle(.secondary)
+                        if entry.fileCount > 0 { FileCount(count: entry.fileCount).foregroundStyle(.secondary) }
+                    }.font(.callout)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Open draft")
+            Button("Delete draft “\(entry.title)”", systemImage: "trash", role: .destructive, action: delete)
+                .buttonStyle(QuietIconStyle(size: 24))
+                .help("Delete draft…")
+                .opacity(hovering ? 1 : 0)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Open Draft", action: open)
+            Button("Delete Draft…", role: .destructive, action: delete)
+        }
+    }
+}
+
+private struct FileCount: View {
+    let count: Int
+
+    var body: some View {
+        // As text, the paperclip follows the row’s color when it is selected.
+        Text("\(Image(systemName: "paperclip"))\u{2009}\(count)").monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Attachments: \(count)")
+    }
+}
+
+extension Date {
+    /// The time for today, and the day for anything older.
+    var brief: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(self) { return formatted(date: .omitted, time: .shortened) }
+        if calendar.isDateInYesterday(self) { return "Yesterday" }
+        let day = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        return formatted(calendar.isDate(self, equalTo: Date(), toGranularity: .year) ? day : day.year())
     }
 }
 
 struct SentFeedbackView: View {
     let entry: SentFeedback
+    var connection = Connection.direct
     var didRead: ((UUID, TrackedReport) -> Void)?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let subject = entry.subject { Text(verbatim: subject).font(.headline) }
-                Text(entry.date.formatted()).foregroundStyle(.secondary)
-                if let email = entry.email { Text(verbatim: "To \(email)") } else { ReportReference(id: entry.id) }
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }
+                    Text(verbatim: [entry.email.map { "To \($0)" }, entry.date.formatted(date: .abbreviated, time: .shortened)]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
+                    .font(.title3)
                 if !entry.files.isEmpty {
-                    Divider()
-                    Text("Attachments").bold()
-                    Text(verbatim: entry.files.joined(separator: "\n"))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Attachments").font(.callout.weight(.semibold))
+                        ForEach(Array(entry.files.enumerated()), id: \.offset) { _, name in
+                            Label { Text(verbatim: name).lineLimit(1).truncationMode(.middle) } icon: {
+                                Image(systemName: "paperclip").foregroundStyle(.secondary)
+                            }.font(.callout)
+                        }
+                    }
                 }
                 if let report = entry.report {
-                    ReportStatus(address: report, didLoad: { didRead?(entry.id, $0) }) { tracked in
+                    ReportStatus(address: report, connection: connection, didLoad: { didRead?(entry.id, $0) }) { tracked in
                         if let question = WaitingReply(tracked, about: entry)?.question {
                             Button("Answer…") { MenuAgent.running?.answer(question) }
                         }
                     }.id(report)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
+                if entry.email == nil {
+                    Divider()
+                    ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(22).textSelection(.enabled)
         }.frame(minWidth: 320, minHeight: 200)
     }
 }

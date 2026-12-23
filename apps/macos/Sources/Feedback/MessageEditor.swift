@@ -5,6 +5,8 @@ struct MessageEditor: NSViewRepresentable {
     @ObservedObject var model: Composer
     var after: UUID?
     var minimumHeight: CGFloat = 0
+    /// Take whatever height is left over.
+    var fills = false
 
     func makeNSView(context: Context) -> MessageTextView {
         let text = MessageTextView(frame: .zero)
@@ -36,7 +38,8 @@ struct MessageEditor: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: MessageTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
-        return CGSize(width: width, height: max(minimumHeight, nsView.height(fitting: width)))
+        let needed = max(minimumHeight, nsView.height(fitting: width))
+        return CGSize(width: width, height: fills ? max(needed, proposal.height ?? needed) : needed)
     }
 }
 
@@ -78,6 +81,19 @@ final class MessageTextView: NSTextView {
             setSelectedRange(range)
             scrollRangeToVisible(range)
         }
+    }
+
+    /// Whether a point is in the space below the text, where the closest character is a poor guess.
+    private func isBelowText(_ point: NSPoint) -> Bool {
+        guard let container = textContainer, let layoutManager else { return false }
+        return point.y > textContainerInset.height + layoutManager.usedRect(for: container).maxY
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard event.clickCount == 1, !event.modifierFlags.contains(.shift), isEditable,
+              isBelowText(convert(event.locationInWindow, from: nil)) else { return super.mouseDown(with: event) }
+        window?.makeFirstResponder(self)
+        setSelectedRange(NSRange(location: (string as NSString).length, length: 0))
     }
 
     private func remember(_ offset: Int) { model?.cursor.position = MessagePosition(after: after, offset: offset) }
@@ -134,11 +150,23 @@ final class MessageTextView: NSTextView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        fileOperation(sender) ?? super.draggingEntered(sender)
+        guard let operation = fileOperation(sender) else { return super.draggingEntered(sender) }
+        model?.receivingFiles = operation == .copy
+        return operation
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         fileOperation(sender) ?? super.draggingUpdated(sender)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        model?.receivingFiles = false
+        super.draggingExited(sender)
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        model?.receivingFiles = false
+        super.draggingEnded(sender)
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
@@ -149,7 +177,8 @@ final class MessageTextView: NSTextView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let operation = fileOperation(sender) else { return super.performDragOperation(sender) }
         guard operation == .copy else { return false }
-        remember(characterIndexForInsertion(at: convert(sender.draggingLocation, from: nil)))
+        let point = convert(sender.draggingLocation, from: nil)
+        remember(isBelowText(point) ? (string as NSString).length : characterIndexForInsertion(at: point))
         return attachFiles(from: sender.draggingPasteboard)
     }
 

@@ -82,6 +82,8 @@ final class Composer: ObservableObject {
     }
     var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
+    /// Someone is dragging files over the message.
+    @Published var receivingFiles = false
     @Published var status = ""
     @Published var receipt: Delivery?
     @Published var sent = false
@@ -295,17 +297,17 @@ final class Composer: ObservableObject {
 }
 
 struct Editor: View {
-    @Environment(\.colorScheme) private var colors
     @ObservedObject var model: Composer
+    var connection = Connection.direct
     /// Moves the draft to Quick Feedback.
     var compact: (() -> Void)?
     let dismiss: () -> Void
     @State private var inspection: Evidence?
     @State private var recording: Evidence?
     @State private var annotating: Evidence?
-    @State private var showingSubject = false
-    @State private var hidingSubject = false
     @State private var appOpen = false
+    /// The height between the fields and the footer.
+    @State private var space: CGFloat = 0
     @State private var showingFrom = false
     @FocusState private var editingSubject: Bool
     @FocusState private var addressing: Bool
@@ -313,25 +315,29 @@ struct Editor: View {
 
     private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
     private var showsFrom: Bool { showingFrom || model.draft.from != nil || model.email != nil }
-    private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
+    /// The report no longer changes, even if it still has to arrive.
+    private var settled: Bool { model.report != nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            header.padding(.horizontal, 18).padding(.vertical, 10)
+            header
             Divider()
             Group { if let report = model.report { delivery(report) } else { draft } }
-                .overlay(alignment: .topLeading) {
-                    if addressing, !search.closed {
-                        DestinationSuggestions(suggestions: model.destinationSuggestions(for: search.typed),
-                                               highlighted: search.highlighted, choose: choose)
-                            .padding(.leading, 27).padding(.top, 4)
-                    }
-                }
+                .overlay { if model.receivingFiles { DropHint() } }
             Divider()
-            footer.padding(.horizontal, 18).padding(.vertical, 11)
+            footer.padding(.horizontal, DraftLayout.margin - 7).padding(.vertical, 10)
         }
-        .frame(minWidth: 480, minHeight: 480)
+        .overlay(alignment: .topLeading) {
+            // Over everything below To, so the message stays put.
+            if addressing, !search.closed {
+                DestinationSuggestions(suggestions: model.destinationSuggestions(for: search.typed),
+                                       highlighted: search.highlighted, choose: choose)
+                    .padding(.leading, DraftLayout.margin + DraftLayout.label - 18).padding(.top, DraftLayout.row + 2)
+            }
+        }
+        .frame(minWidth: 480, minHeight: 380)
         .background(Color(nsColor: .textBackgroundColor))
+        .toolbar { tools }
         .disabled(model.busy)
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
@@ -352,31 +358,54 @@ struct Editor: View {
         .id(model.localID)
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            DestinationField(model: model, focused: $addressing, search: $search,
-                             choose: choose, leave: leaveDestination)
-            if model.report == nil && !hasSubject {
-                Button("Subject", systemImage: "plus") {
-                    showingSubject = true
-                    hidingSubject = false
-                    editingSubject = true
-                }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
-            }
-            Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
-                .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .keyboardShortcut("n")
-                .help("New Draft")
-                .disabled(model.capture.active)
+    @ToolbarContentBuilder private var tools: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
             if let compact {
                 Button("Quick Feedback", systemImage: "arrow.down.right.and.arrow.up.left", action: compact)
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
                     .help("Continue in Quick Feedback")
-                    .disabled(model.capture.active)
+                    .disabled(model.capture.active || model.busy)
+            }
+            Button("New Draft", systemImage: "square.and.pencil") { Task { await model.newDraft() } }
+                .keyboardShortcut("n")
+                .help("New Draft (⌘N)")
+                .disabled(model.capture.active || model.busy)
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            DestinationField(model: model, focused: $addressing, search: $search,
+                             choose: choose, leave: leaveDestination)
+            if settled {
+                if model.draft.from != nil {
+                    line
+                    FieldRow(label: "From") { Label(model.sender.text, systemImage: model.sender.icon) }
+                }
+            } else if showsFrom {
+                line
+                FromLine(sender: model.sender, clear: model.sender.alwaysKnown ? nil : { model.draft.from = nil },
+                         rename: { model.draft.from = $0 }) {}
+            }
+            if !settled {
+                line
+                FieldRow(label: "Subject") {
+                    FeedbackTitleField(title: $model.draft.title, prompt: "Optional")
+                        .textFieldStyle(.plain).fontWeight(.medium)
+                        .focused($editingSubject)
+                        .onSubmit { leaveDestination() }
+                    if model.draft.title?.text.isEmpty == false {
+                        // An explicitly cleared subject never gets another suggestion.
+                        RemoveButton(name: "subject") { model.draft.title = FeedbackTitle(text: "") }
+                    }
+                }
+            } else if let title = model.report?.draft.title?.value {
+                line
+                FieldRow(label: "Subject") { Text(verbatim: title).fontWeight(.medium).textSelection(.enabled) }
             }
         }
     }
+
+    private var line: some View { Divider().padding(.horizontal, DraftLayout.margin) }
 
     private func choose(_ suggestion: DestinationSuggestion?) {
         if let suggestion {
@@ -401,33 +430,15 @@ struct Editor: View {
     private var draft: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if showsFrom {
-                    FromLine(sender: model.sender, clear: model.sender.alwaysKnown ? nil : { model.draft.from = nil },
-                             rename: { model.draft.from = $0 }) {}
-                    Divider()
-                }
                 if model.draft.security {
                     SecurityPanel(route: model.securityRoute, searching: model.searchingSecurity,
                                   copy: { model.copyMessage() }, undo: { model.markSecurity(false) })
                 }
-                if hasSubject {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading) {
-                            FeedbackTitleField(title: $model.draft.title)
-                                .textFieldStyle(.plain).font(.title3.weight(.semibold))
-                                .focused($editingSubject)
-                        }
-                        RemoveButton(name: "subject") {
-                            // An explicitly cleared subject never gets another suggestion.
-                            model.draft.title = FeedbackTitle(text: "")
-                            hidingSubject = true
-                        }
-                    }
-                    Divider()
-                }
                 let comments = model.draft.commentCounts
+                let last = model.draft.document.blocks.last?.id
                 MessageBlocks(draft: $model.draft, comments: comments, open: { opener($0) }) { after, _ in
-                    MessageEditor(model: model, after: after, minimumHeight: model.draft.document.blocks.isEmpty ? 110 : 0)
+                    // The last text box takes the space that is left. A click or a drop anywhere there lands in it.
+                    MessageEditor(model: model, after: after, minimumHeight: last == nil ? 80 : 0, fills: after == last)
                 } actions: { actions($0) }
                 .font(.title3)
                 AttachmentShelves(files: model.draft.files, placed: model.draft.document, comments: comments,
@@ -449,8 +460,10 @@ struct Editor: View {
                 suggestions
             }
             .disabled(model.capture.active)
-            .padding(18)
+            .padding(DraftLayout.margin)
+            .frame(minHeight: space, alignment: .top)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { space = $0 }
     }
 
     private func opener(_ file: Evidence) -> (() -> Void)? {
@@ -471,26 +484,22 @@ struct Editor: View {
             VStack(alignment: .leading, spacing: 8) {
                 if pending {
                     HStack {
-                        Text("Suggested").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                        Text("Suggested").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         Spacer()
                         if suggestedApp != nil && screenshot != nil {
                             Button("Add all") {
                                 model.capture.addSuggestion(to: model)
                                 if model.capture.choice == .included { model.includesAppDetails = true }
-                            }.buttonStyle(.link)
+                            }.buttonStyle(.link).font(.callout)
                         }
                     }
                 }
                 CaptureControls(model: model) { inspection = $0 }
                 if let app = suggestedApp {
-                    HStack {
-                        Text(verbatim: app.text).font(.callout)
-                        Spacer()
-                        Button("Add app details", systemImage: "plus") { model.includesAppDetails = true }
-                            .help("Add app details")
-                        Button("Dismiss app details", systemImage: "xmark") { model.suggestion = nil }
-                            .help("Dismiss app details")
-                    }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                    SuggestionRow(title: app.text, detail: "The app you were using", name: "app details",
+                                  add: { model.includesAppDetails = true }, dismiss: { model.suggestion = nil }) {
+                        Image(systemName: "macwindow").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
                 }
             }
             .padding(12)
@@ -502,24 +511,22 @@ struct Editor: View {
         let draft = reviewed.draft
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let title = draft.title?.value { Text(verbatim: title).font(.title3.bold()) }
                 if !draft.message.isEmpty {
                     MessageReading(message: draft.message, files: draft.files, comments: draft.commentCounts, open: { opener($0) }) { preview($0) }
+                        .font(.title3)
                 }
                 AttachmentShelves(files: draft.files, placed: draft.document,
                                   comments: draft.commentCounts, open: { opener($0) }, remove: nil,
                                   actions: { preview($0) }, detail: { _ in EmptyView() })
                 Divider()
-                if draft.from != nil {
-                    let sender = Sender(name: draft.from)
-                    LabeledContent("From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
+                Group {
+                    if let app = draft.app { LabeledContent("App", value: app.text) }
+                    ReportReference(id: reviewed.report.id)
+                    if let receipt = model.receipt { Text(verbatim: ["Report received", receipt.ref].compactMap { $0 }.joined(separator: " · ")) }
                 }
-                LabeledContent("App", value: draft.app?.text ?? "Excluded")
-                ReportReference(id: reviewed.report.id)
-                if let receipt = model.receipt { Text(verbatim: ["Report received", receipt.ref].compactMap { $0 }.joined(separator: " · ")) }
-                Button("Edit") { model.edit() }
+                .font(.callout).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(DraftLayout.margin)
         }
     }
 
@@ -529,24 +536,24 @@ struct Editor: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
-            notes
-            HStack(spacing: 14) {
-                if model.report == nil {
-                    Menu("Add", systemImage: "plus") {
-                        Button("Choose Files…", systemImage: "paperclip") { model.choose() }
+            if model.capture.active { CaptureControls(model: model) { inspection = $0 }.padding(.horizontal, 7) }
+            notes.padding(.horizontal, 7)
+            HStack(spacing: 2) {
+                if !settled {
+                    Group {
+                        Button("Add Files…", systemImage: "paperclip") { model.choose() }
+                            .keyboardShortcut("a", modifiers: [.command, .shift])
+                            .help("Add Files… (⇧⌘A)")
                         CaptureMenu(model: model)
                     }
-                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden)
-                    .fixedSize()
+                    .font(.system(size: 15))
+                    .buttonStyle(QuietIconStyle(size: 32))
                     .disabled(model.capture.active)
+                } else if !model.busy, !model.sent {
+                    Button("Edit") { model.edit() }.padding(.leading, 7)
                 }
-                if model.email == nil, let producer = model.draft.producer {
-                    Text("Sent with \(producer.name) \(producer.version)").font(.caption).foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                sendControl
+                Spacer(minLength: 8)
+                sendControl.padding(.trailing, 7)
             }
         }
     }
@@ -554,64 +561,56 @@ struct Editor: View {
     @ViewBuilder private var notes: some View {
         if model.email != nil {
             EmailNotes(model: model)
+        } else if let error = model.destinationError(editing: addressing && !search.submitted) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                Button("Save Bundle…") { Task { await model.exportBundle() } }
+                    .buttonStyle(.link)
+                    .disabled(!model.canSave)
+            }
+            .font(.callout)
         } else if model.approvesMessage {
             Text("Codex can act on your message. Attachments are context only.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if model.receiver != nil, model.port != model.presetPort {
-            Text("Only use a receiver you trust on this Mac.").font(.caption).foregroundStyle(.secondary)
+            Text("Only use a receiver you trust on this Mac.").font(.callout).foregroundStyle(.secondary)
         }
-        if let error = model.draftError { Text(error).foregroundStyle(.red) }
+        if let error = model.draftError { problem(error) }
         if !model.status.isEmpty {
-            HStack {
-                if model.busy { ProgressView().controlSize(.small) }
-                Text(model.status)
-            }
+            // The button already shows that it is sending. A delivery that stops needs a look.
+            if model.destination == nil || model.sent {
+                HStack {
+                    if model.busy { ProgressView().controlSize(.small) }
+                    Text(model.status)
+                }.font(.callout).foregroundStyle(.secondary)
+            } else if !model.busy { problem(model.status) }
         }
     }
 
+    private func problem(_ text: String) -> some View {
+        Label { Text(verbatim: text).fixedSize(horizontal: false, vertical: true) } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+        }.font(.callout)
+    }
+
     private var sendControl: some View {
-        HStack(spacing: 0) {
-            Button { send() } label: {
-                Label(model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry",
-                      systemImage: model.email != nil ? "envelope.fill" :
-                        model.destination == nil ? "paperplane.fill" : "arrow.clockwise")
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 14)
+        SendControl(model: model) { send() } options: {
+            Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
+                .keyboardShortcut("s")
+                .disabled(!model.hasDraft || model.sent)
+            Button("Save Bundle…") { Task { await model.exportBundle() } }
+                .disabled(!model.canSave)
+            Divider()
+            Button("Say Who This Is From") { showingFrom = true }
+                .disabled(showsFrom || settled)
+            Toggle("This Is a Security Problem", isOn: Binding(
+                get: { model.draft.security }, set: { model.markSecurity($0) }))
+                .disabled(settled)
+            if let producer = model.draft.producer, model.email == nil {
+                Section { Text("Includes “Sent with \(producer.name) \(producer.version)”") }
             }
-            .buttonStyle(SendSegmentStyle())
-            .keyboardShortcut(.return, modifiers: .command)
-            .disabled(model.sent || model.draft.title?.valid == false ||
-                      model.searchingSecurity || (model.receiver == nil && model.email == nil) || model.capture.preparing)
-            Rectangle().fill(colors.feedbackBackground.opacity(0.45)).frame(width: 1, height: 18)
-            Menu {
-                Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
-                    .keyboardShortcut("s")
-                    .disabled(!model.hasDraft || model.sent)
-                Button("Save Bundle…") { Task { await model.exportBundle() } }
-                    .disabled(model.capture.preparing || model.draft.title?.valid == false || !model.hasDraft)
-                Divider()
-                Button("Say Who This Is From") { showingFrom = true }
-                    .disabled(showsFrom || model.report != nil)
-                Toggle("This Is a Security Problem", isOn: Binding(
-                    get: { model.draft.security }, set: { model.markSecurity($0) }))
-                    .disabled(model.report != nil)
-            } label: {
-                Label("More options", systemImage: "chevron.down")
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.button)
-            .buttonStyle(SendSegmentStyle())
-            .menuIndicator(.hidden)
-            .help("More options")
         }
-        .foregroundStyle(colors.feedbackBackground)
-        .background(colors.feedbackForeground)
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .opacity(model.busy || model.capture.active ? 0.55 : 1)
-        .fixedSize()
         .disabled(model.capture.active)
         .alert("Send checks", isPresented: Binding(
             get: { model.sendChecks != nil },
@@ -631,19 +630,22 @@ struct Editor: View {
     private func send(confirmed: LocalSendChecks? = nil) {
         Task {
             if model.email != nil { await model.openEmail(confirmed: confirmed, dismiss: dismiss) }
-            else { await model.sendDraft(confirmed: confirmed, dismiss: dismiss) }
+            else { await model.sendDraft(connection: connection, confirmed: confirmed, dismiss: dismiss) }
         }
     }
 }
 
-private struct SendSegmentStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(height: 32)
-            .background(.black.opacity(configuration.isPressed ? 0.15 : 0))
-            .opacity(enabled ? 1 : 0.5)
-            .contentShape(Rectangle())
+private struct DropHint: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(alignment: .bottom) {
+                Text("Drop to add to your feedback").font(.callout.weight(.medium))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule()).padding(14)
+            }
+            .padding(6)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

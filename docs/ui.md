@@ -4,7 +4,7 @@ People open Feedback in the middle of doing something else. Help them say what h
 
 ## Composer anatomy
 
-A draft reads from top to bottom: **To** in a standalone composer, an optional subject, the message, details, media, files and suggestions. **Add** and **Send** stay in reach while the rest scrolls. Open menus over the draft so the message stays put.
+A draft reads from top to bottom: **To** in a standalone composer, an optional subject, the message, details, media, files and suggestions. **Add** and **Send** stay in reach while the rest scrolls. On the Mac, **Add** is two buttons, one for files and one for capturing the screen. Open menus over the draft so the message stays put.
 
 ### Tell the story with pictures
 
@@ -41,7 +41,7 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable.
 - While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
-- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Let people finish typing before flagging an incomplete address.
+- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Where there is room, also say near **Send** why it is off and offer what still works, such as saving a bundle. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
 ### From appears when it matters

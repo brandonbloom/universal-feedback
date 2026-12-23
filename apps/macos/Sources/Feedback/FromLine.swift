@@ -57,8 +57,7 @@ struct FromLine<Accounts: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Text("From").foregroundStyle(.secondary).accessibilityHidden(true)
+            FromRow {
                 Menu {
                     accounts
                     if let clear { Button("No Name", systemImage: "person.crop.circle.dashed", action: clear) }
@@ -88,11 +87,14 @@ struct FromLine<Accounts: View>: View {
                 .accessibilityLabel("From")
                 .accessibilityValue(sender.known == nil && sender.name != nil && !sender.isAnonymous
                                     ? "\(sender.text), typed name" : sender.text)
-                Spacer(minLength: 0)
             }
             if let note = sender.brokenPromise ? Sender.brokenPromiseNote : note {
                 Text(verbatim: note).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    #if os(macOS)
+                    .padding(.leading, DraftLayout.margin + DraftLayout.label).padding(.trailing, DraftLayout.margin)
+                    .padding(.bottom, 8)
+                    #endif
             }
         }
         .alert("Who is this from?", isPresented: $typing) {
@@ -100,5 +102,21 @@ struct FromLine<Accounts: View>: View {
             Button("Done") { rename(Sender.name(typed: typed)) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Type anything, such as Sam from the front desk. The person who reads this can’t check it.") }
+    }
+}
+
+private struct FromRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        #if os(macOS)
+        FieldRow(label: "From") { content }
+        #else
+        HStack(spacing: 8) {
+            Text("From").foregroundStyle(.secondary).accessibilityHidden(true)
+            content
+            Spacer(minLength: 0)
+        }
+        #endif
     }
 }

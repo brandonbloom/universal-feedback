@@ -27,7 +27,7 @@ private func composerPreview(failed: Bool = false) -> some View {
         model.destination = LocalReceiver.endpoint(port: model.port)
         model.status = "Delivery unconfirmed. Check the receiver and retry."
     }
-    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
 }
 
 private struct FrozenPreview: NSViewRepresentable {
@@ -72,7 +72,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.finishDestination()
     model.draft.message = "The search results disappear when I go back."
     model.cursor.focus = nil
-    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
 }
 
 #Preview("Quick Feedback") {
@@ -117,7 +117,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
     model.cursor.focus = nil
     model.email = "sam@example.org"
-    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
 }
 #Preview("Security problem") {
     let model = Composer()
@@ -127,7 +127,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.cursor.focus = nil
     let contact = SecurityContact("https://example.org/security")!
     model.foundSecurity = FoundSecurity(place: model.unfinished!, route: .contact(contact))
-    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
 }
 #Preview("Screen access") {
     let model = Composer()
@@ -135,7 +135,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
     model.capture.suggest(target: .current(1), permitted: { false })
     model.cursor.focus = nil
-    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+    return Editor(model: model, dismiss: {}).frame(width: 580, height: 540)
 }
 
 #Preview("Screen access guide") {
