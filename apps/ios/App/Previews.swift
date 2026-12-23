@@ -43,6 +43,12 @@ private func editorPreview(delivered: Bool) -> some View {
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
 }
+#Preview("GitHub destination") {
+    let report = Report(message: "When I go back, the search filters reset.",
+                        destination: "ufb+github://github.com/example/board")
+    let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    return Editor(report: report, library: library, session: HouseholdSession())
+}
 #Preview("Security problem") {
     var report = Report(
         id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
