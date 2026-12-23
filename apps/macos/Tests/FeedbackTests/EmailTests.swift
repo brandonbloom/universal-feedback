@@ -33,6 +33,27 @@ final class EmailTests: XCTestCase {
         }
     }
 
+    @MainActor func testFromSaysWhatTheReaderLearns() async throws {
+        let model = Composer()
+        model.draft.message = "Sample"
+        let id = model.draft.id
+        model.draft.from = "Night shift"
+        XCTAssertNotEqual(model.draft.id, id)
+        XCTAssertEqual(model.sender.text, "Night shift")
+        XCTAssertTrue(try email(model.draft).body.hasSuffix("From: Night shift"))
+        model.email = "sam@example.org"
+        XCTAssertEqual(model.sender.text, "Your email address, as Night shift")
+
+        let app = FakeMail()
+        model.mailApp = app
+        model.draft.from = Sender.anonymous
+        await model.openEmail {}
+        XCTAssertEqual(model.status, Sender.brokenPromiseNote)
+        XCTAssertTrue(app.opened.isEmpty)
+        model.email = nil
+        XCTAssertFalse(model.sender.brokenPromise)
+    }
+
     func testReadsLikeAnOrdinaryEmail() throws {
         var draft = Draft()
         draft.message = "I opened the board."

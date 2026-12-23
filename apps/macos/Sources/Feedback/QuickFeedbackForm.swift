@@ -34,6 +34,7 @@ struct QuickFeedbackForm: View {
                     .help("Close and keep the draft")
             }
             files
+            from
             notices
             toolbar
         }
@@ -153,6 +154,19 @@ struct QuickFeedbackForm: View {
                 Text(verbatim: text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if model.report != nil, !model.busy, !model.sent { Button("Edit") { model.edit() }.buttonStyle(.link) }
             }
+        }
+    }
+
+    /// The full form has the choices. This only says what the reader will learn.
+    @ViewBuilder private var from: some View {
+        if model.email != nil || model.draft.from != nil {
+            Button(action: expand) {
+                Label { Text(verbatim: "From \(model.sender.text)") } icon: { Image(systemName: model.sender.icon) }
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary)
+            .disabled(model.question != nil)
+            .help("Change who this is from in the full form")
         }
     }
 

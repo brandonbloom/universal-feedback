@@ -34,6 +34,18 @@ If you don’t have an account in Apple’s Mail app, UFB opens your default mai
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
+<h2 id="from">Say who it’s from</h2>
+
+Most feedback needs no name, so the draft doesn’t ask for one. To add one, tap the ellipsis beside **Send**, choose **Say Who This Is From**, then tap the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name.
+
+**From** also appears by itself when it matters: when you write an email, when the destination learns your account or this device, or when a website asks who is writing. **Anonymous** isn’t offered where the receiver would know anyway.
+
+If a website asks, tap **Sign In…**. The app says which login page it will open, and opens it in the system’s browser window, so your passkeys and saved passwords work. Signing in sends nothing from your draft and can’t change where it goes. If the site only asks, you can send without an account. If it needs one, **Send** offers the same sign-in.
+
+A line with a checked person shows the account that the site will see. To leave it off one report, choose **No Name**. To sign out everywhere, tap **Accounts** in the feedback list. Each website has its own sign-in, and never hears about the others. Tokens stay in this device’s Keychain.
+
+An interrupted report keeps the account it started with. If the site refuses an account, the report stays on your device.
+
 <h2 id="security">Report a security problem</h2>
 
 Tap the ellipsis beside **Send** and choose **This Is a Security Problem**. The warning before a public report offers this too. Nothing is sent. If **To** holds a website, the app looks for the site’s private contact in its `security.txt` and `ufb.json`, and shows what it found.
@@ -68,11 +80,11 @@ Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits an
 
 For the private household test, tap **To**, choose **Fulbloom household**, then **Send**. You don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of UFB from TestFlight, and a key in this device identifies it from then on. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference.
 
-If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft locally and asks for your household account. Sign out from the feedback library. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
+If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft locally and opens the household’s login in the browser. Sign out under **Accounts** in the feedback list. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
 
 The household tracker stores your feedback and a stable identifier for your account or device in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
-To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). When you tap **Send**, the app reads that description. It asks you to confirm if the feedback goes to another domain, if anyone can read it, or if the site doesn’t say who can. If the site takes feedback by email, the app tells you the address.
+To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). The app reads that description when you choose the site, and again when you tap **Send**. Reading it says nothing about your draft. The app asks you to confirm if the feedback goes to another domain, if anyone can read it, or if the site doesn’t say who can. If the site takes feedback by email, the app tells you the address.
 
 Keep the app open during transfer. The app saves the report and locks its contents and destination before it sends anything. It never follows redirects. **Sent** means the receiver confirmed the report and every file.
 

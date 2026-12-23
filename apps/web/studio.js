@@ -4,6 +4,7 @@ import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSucce
 import { bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
+import { mountFrom } from "../web/from.js";
 import { offerPrivate, securityPanel, securityRoute } from "../web/security.js";
 import { findSecurityContact, findSite, readTracked, replyTracked, securityFile, sendReport } from "../web/sink.js";
 import {
@@ -74,6 +75,10 @@ const to = mountDestination($("to-field"), {
   enter: lookUp,
   done: () => editor.focus(),
 });
+
+const from = mountFrom(document, changed);
+$("where").after(from.element);
+$("say-from").onclick = () => from.open();
 
 // App details arrive with a report. Nobody is asked to type them.
 let context = {}, includeContext = true, mention = true;
@@ -208,6 +213,8 @@ function showDestination(missing) {
     target.append(" ", mark);
   }
   showSecurity();
+  from.learns(selected?.email && "Your email address",
+    selected?.identity && (selected.identity.why ?? "This site asks who is writing."));
 
   let notice = "";
   if (!selected);
@@ -275,7 +282,9 @@ async function lookUp(text) {
     try {
       // Anyone can get an email, whether or not they know about UFB.
       const { send, ...site } = await findSite(text);
-      destination = { ...send, ...site };
+      if (site.identity?.required)
+        missing = "This site needs to know who is writing, and Studio can’t sign in there. Enter an email address, or save a copy.";
+      else destination = { ...send, ...site };
     } catch {
       missing = "This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.";
     }
@@ -293,11 +302,11 @@ async function lookUp(text) {
 }
 
 function values() {
-  return { message: editor.text, subject: subject.value, subjectSource: title.source, ...context };
+  return { message: editor.text, subject: subject.value, subjectSource: title.source, ...context, ...(from.value && { from: from.value }) };
 }
 
 function hasContent() {
-  return Boolean(draft || files.length || editor.text || subject.value || suggested.details?.edited);
+  return Boolean(draft || files.length || editor.text || subject.value || from.value || suggested.details?.edited);
 }
 
 function write(state) {
@@ -466,10 +475,17 @@ function mediaPreview(file) {
 function fill(data, blocks, items) {
   const { ufb, id, time, files: listed, subject: heading, subjectSource, message, ...others } = data;
   context = others;
+  takeFrom();
   includeContext = true;
   subject.readOnly = imported;
   title.fill(typeof heading === "string" ? heading : undefined, subjectSource);
   media.set(blocks, items);
+}
+
+// A saved report shows its own From among its details.
+function takeFrom() {
+  from.value = imported ? undefined : context.from;
+  if (!imported) delete context.from;
 }
 
 function render() {
@@ -478,6 +494,7 @@ function render() {
   title.readOnly = imported;
   $("add-tool").hidden = imported;
   $("edit").hidden = !imported;
+  $("say-from").hidden = imported;
   $("metadata").hidden = !draft;
   $("json").textContent = draft?.markdown ?? "";
   renderContext();
@@ -526,6 +543,7 @@ $("edit").onclick = () => {
   imported = false;
   const marked = context.security === "yes";
   if (marked) delete context.security;
+  takeFrom();
   changed();
   render();
   showDestination();
@@ -630,6 +648,7 @@ async function prepare() {
     fields: {
       ...(includeContext && context),
       subject: subject.value.trim() ? subject.value : undefined,
+      from: from.value,
       ...suggested.details?.values(),
       ...(secure && { security: "yes" }),
     },
@@ -765,6 +784,7 @@ $("modal").onclose = () => {
 let markNext = false;
 $("send").onclick = async () => {
   await run(async () => {
+    if (from.problem && !imported) throw Error(from.problem);
     if (!(await checkEvidence(true))) return;
     await prepare();
     if (!selected) throw Error("Choose a destination.");

@@ -1,5 +1,6 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./draft-fields.js";
 import { action, bindMenu, isMedia, mountMedia } from "./draft-media.js";
+import { mountFrom } from "./from.js";
 import { mountSuggestions } from "./suggestions.js";
 import {
   confirmDraft, feedbackReference, missingEvidence, nextFeedbackNumber, prepareReport, recipientNotices,
@@ -185,6 +186,7 @@ export function openComposer({
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
   </button>
   <div id="actions" hidden><button type="button" id="export">Save a copy</button>
+  <button type="button" id="say-from">Say who this is from</button>
   <button type="button" id="mark-security" hidden>This is a security problem</button></div>
   </div></footer></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
@@ -263,7 +265,14 @@ export function openComposer({
     onError: error => { status.textContent = error; },
   });
   const emailNotice = "They’ll see your email address, like any email.";
-  const { via, ...about } = fields;
+  const { via, from: name, ...about } = fields;
+  const from = mountFrom(root, edited);
+  from.value = name;
+  $("form").insertBefore(from.element, $("#scroll"));
+  $("#say-from").onclick = () => {
+    showActions(false);
+    from.open();
+  };
   let includeApp = true, includeVia = true, mention = true;
   // The mark for a security problem, and the owner's destination to come back to.
   let secure, usual, markNext = false, panels = 0;
@@ -340,9 +349,12 @@ export function openComposer({
       if (nowhere) caption.textContent = missing ?? "";
       else if (audience) to.append(...(named ? ["· " + audience + " ", address] : [address, " · " + audience]));
       else {
-        const unstated = document.createElement("small");
-        unstated.textContent = delivery.email ? emailNotice : "It hasn’t said who can read reports.";
-        to.append(address, unstated);
+        to.append(address);
+        if (!delivery.email) {
+          const unstated = document.createElement("small");
+          unstated.textContent = "It hasn’t said who can read reports.";
+          to.append(unstated);
+        }
       }
       if (delivery?.privacy) {
         const policy = document.createElement("a");
@@ -373,8 +385,10 @@ export function openComposer({
       row.append(to);
       if (!tool) row.append($("#add-subject"));
     }
-    const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.") ||
-      (delivery?.email && !standalone && emailNotice);
+    if (standalone) $("#where").append(from.element);
+    from.learns(delivery?.email ? "Your email address" : delivery?.from, delivery?.email ? emailNotice
+      : delivery?.identity && (delivery.identity.why ?? "This site asks who is writing."));
+    const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.");
     if (warning) {
       const notice = document.createElement("p");
       notice.id = "notice";
@@ -676,6 +690,7 @@ export function openComposer({
     $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
     $("#send").disabled = $("#add-tool").disabled = $("#add-subject").disabled = $("fieldset").disabled;
     $("#send").disabled ||= !delivery;
+    from.disabled = $("#say-from").disabled = $("fieldset").disabled;
     for (const mark of root.querySelectorAll("#security, #mark-security")) mark.disabled = $("fieldset").disabled;
     if (tool) {
       if (destination) destination.input.disabled = $("fieldset").disabled;
@@ -777,6 +792,7 @@ export function openComposer({
       message: editor.blocks(),
       fields: {
         subject: textFields().subject,
+        from: from.value,
         ...(includeApp && about),
         ...(includeVia && { via }),
         ...suggested.details?.values(),
@@ -936,6 +952,10 @@ export function openComposer({
     retry.disabled = true;
     let receipt, handedOver;
     try {
+      if (!frozen && from.problem) {
+        status.textContent = from.problem;
+        return;
+      }
       if (!frozen && !(await checkEvidence(true))) return;
       frozen ??= await draft();
       if (delivery.email) {
@@ -1004,7 +1024,7 @@ export function openComposer({
   function dismiss() {
     if (busy || !dialog.open) return;
     if (proposal) return finishPreview(false);
-    const hasDraft = heading.value || editor.text || files.length ||
+    const hasDraft = heading.value || editor.text || files.length || from.value ||
       annotations.length || suggested.details?.edited || frozen;
     if (!hasDraft || dialog.classList.contains("sent")) return dialog.close();
 
@@ -1077,7 +1097,7 @@ export function openComposer({
         };
       },
       get empty() {
-        return !(heading.value || editor.text || files.length || suggested.given().length);
+        return !(heading.value || editor.text || files.length || from.value || suggested.given().length);
       },
       /**
        * Send somewhere else, and ask what that place wants to know. Pass no
@@ -1107,15 +1127,17 @@ export function openComposer({
             : files.findIndex(item => item.file === block.file)),
           files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
           answers: suggested.given(),
+          from: from.value,
           security: Boolean(secure),
         };
       },
-      restore({ subject, subjectSource, blocks, files: saved, answers = [] }) {
+      restore({ subject, subjectSource, from: name, blocks, files: saved, answers = [] }) {
         if (frozen) reopen();
         generation++;
         const items = saved.map(item => ({ ...item }));
         suggested.clear();
         title.fill(subject || undefined, subjectSource);
+        from.value = name;
         media.set(blocks.map(block => typeof block === "string" ? block : items[block]), items);
         asked = undefined;
         formReady = suggested.ask(undefined, {}, answers);

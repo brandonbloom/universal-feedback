@@ -82,6 +82,11 @@ extension LocalSendChecks {
 }
 
 extension Composer {
+    /// A receiver on this Mac doesn’t ask who is writing, but an email shows its address.
+    var sender: Sender {
+        email == nil ? Sender(name: draft.from) : Sender(known: .email, name: draft.from, alwaysKnown: true)
+    }
+
     func useEmail(_ value: String) {
         guard destination == nil, !busy, let address = EmailMessage.address(value) else { return }
         external = nil
@@ -92,6 +97,10 @@ extension Composer {
     /// Hand the draft to the person’s own mail app. From then on it counts as sent.
     func openEmail(confirmed: LocalSendChecks? = nil, dismiss: () -> Void) async {
         guard !busy, !capture.active, !capture.preparing, report == nil, let address = email else { return }
+        guard !sender.brokenPromise else {
+            status = Sender.brokenPromiseNote
+            return
+        }
         guard let reviewed = await handOver(to: address, confirmed: confirmed) else { return }
         didSend?(reviewed, nil)
         if library != nil {

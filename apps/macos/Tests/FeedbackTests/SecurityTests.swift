@@ -77,11 +77,13 @@ final class SecurityTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = marked("sam@example.org")
+        model.draft.from = "Night shift"
         let store = DraftStore(directory: folder.appendingPathComponent("Drafts"))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         try store.save(model.draft, id: model.localID, port: "50123", email: model.email)
         let saved = try store.load(model.localID).draft
         XCTAssertTrue(saved.security)
+        XCTAssertEqual(saved.from, "Night shift")
         XCTAssertEqual(saved.id, model.draft.id)
 
         let history = RecentFeedback(directory: folder)

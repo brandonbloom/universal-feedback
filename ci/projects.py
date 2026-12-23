@@ -96,7 +96,7 @@ def affected(path):
         if path in {"web/extension.js", "web/package.json"}:
             return {"web", "extension", "storybook", *APPLE}
         if p.name in {
-            "composer.js", "destination.js", "draft-fields.js", "draft-media.js", "form.js", "mask-editor.js",
+            "composer.js", "destination.js", "draft-fields.js", "draft-media.js", "form.js", "from.js", "mask-editor.js",
             "media-editor.js", "message-editor.js", "privacy.js", "security.js", "suggestions.js",
         }:
             return WEB

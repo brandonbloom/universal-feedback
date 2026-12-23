@@ -1,0 +1,90 @@
+/** @module from */
+import { adoptStyles } from "./draft-media.js";
+
+const anonymous = "anonymous";
+const css = `
+  #from{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;flex:1 0 100%;padding:4px 0;font-size:14px}
+  #from label{color:var(--muted);font-size:13px}
+  #from select{width:auto;max-width:100%;padding:4px 8px;font-size:14px;border-radius:8px}
+  #from input{flex:1 1 140px;padding:4px 8px;font-size:14px;border-radius:8px}
+  #from small{flex:1 0 100%;margin:0;font-size:12px}
+  @media(max-width:520px){#from :is(select,input){font-size:16px}}`;
+
+/** One line of text, or undefined. Anyone who types “Anonymous” means it. */
+function clean(text) {
+  const words = typeof text === "string" ? [...text.trim().replace(/\s+/g, " ")].slice(0, 100).join("") : "";
+  return words.toLowerCase() === anonymous ? anonymous : words || undefined;
+}
+
+/**
+ * The From line: who a report comes from. It hides itself until it matters.
+ * @param {ShadowRoot|Document} root Where the line will be, for its styles.
+ * @param {Function} changed Called when the person changes it.
+ * @returns {object} element, value for the report's from field, problem if that can't be
+ * true at this destination, open() to show the line, disabled, and learns().
+ */
+export function mountFrom(root, changed) {
+  adoptStyles(root, css);
+  const element = document.createElement("div");
+  element.id = "from";
+  element.innerHTML = `<label for="from-kind">From</label><select id="from-kind"></select>
+    <input id="from-name" aria-label="Name" maxlength="100" placeholder="Such as Sam from the front desk" autocomplete="off">
+    <small role="status"></small>`;
+  const select = element.querySelector("select"), input = element.querySelector("input"), note = element.querySelector("small");
+  let kind = "", opened = false, known, why;
+  const line = {
+    element,
+    get value() { return kind === "name" ? clean(input.value) : kind || undefined; },
+    set value(next) {
+      next = clean(next);
+      kind = !next ? "" : next === anonymous ? anonymous : "name";
+      input.value = kind === "name" ? next : "";
+      opened = false;
+      render();
+    },
+    get problem() {
+      return known && line.value === anonymous
+        ? "This destination learns who you are, so the report can’t be anonymous. Choose something else in From." : undefined;
+    },
+    open() {
+      opened = true;
+      render();
+      select.focus();
+    },
+    set disabled(off) { select.disabled = input.disabled = off; },
+    /**
+     * Say what the destination learns by itself, such as an email address or the
+     * account that the page is signed in to, and why the line matters there.
+     */
+    learns(account, reason) {
+      known = account;
+      why = reason;
+      render();
+    },
+  };
+  function render() {
+    const choices = known ? [["", known], ["name", known + ", as…"]] : [["", "No name"], ["name", "A name…"]];
+    // Never offer a promise that the destination would break.
+    if (!known || kind === anonymous) choices.push([anonymous, "Anonymous"]);
+    select.replaceChildren(...choices.map(([value, text]) => new Option(text, value)));
+    select.value = kind;
+    input.hidden = kind !== "name";
+    note.textContent = line.problem ?? why ?? "";
+    note.hidden = !note.textContent;
+    element.hidden = !(opened || kind || known || why);
+  }
+  select.onchange = () => {
+    kind = select.value;
+    opened = true;
+    render();
+    if (kind === "name") input.focus();
+    changed();
+  };
+  input.oninput = () => {
+    note.textContent = line.problem ?? why ?? "";
+    note.hidden = !note.textContent;
+    changed();
+  };
+  render();
+  return line;
+}

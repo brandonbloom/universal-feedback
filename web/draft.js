@@ -100,7 +100,8 @@ export function reportFilename(report) {
 
 /** Describe a failed send. A receiver's own words come first. */
 export function sendProblem(error) {
-  return typeof error.detail === "string" && error.detail.trim() ? error.detail.slice(0, 500) : error.message;
+  if (typeof error.detail === "string" && error.detail.trim()) return error.detail.slice(0, 500);
+  return error.status === 401 ? "The receiver needs to know who you are. Sign in there and try again, or save a copy." : error.message;
 }
 
 /**

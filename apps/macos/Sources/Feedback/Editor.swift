@@ -306,11 +306,13 @@ struct Editor: View {
     @State private var showingSubject = false
     @State private var hidingSubject = false
     @State private var appOpen = false
+    @State private var showingFrom = false
     @FocusState private var editingSubject: Bool
     @FocusState private var addressing: Bool
     @State private var search = DestinationSearch()
 
     private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
+    private var showsFrom: Bool { showingFrom || model.draft.from != nil || model.email != nil }
     private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
 
     var body: some View {
@@ -399,6 +401,11 @@ struct Editor: View {
     private var draft: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if showsFrom {
+                    FromLine(sender: model.sender, clear: model.sender.alwaysKnown ? nil : { model.draft.from = nil },
+                             rename: { model.draft.from = $0 }) {}
+                    Divider()
+                }
                 if model.draft.security {
                     SecurityPanel(route: model.securityRoute, searching: model.searchingSecurity,
                                   copy: { model.copyMessage() }, undo: { model.markSecurity(false) })
@@ -503,6 +510,10 @@ struct Editor: View {
                                   comments: draft.commentCounts, open: { opener($0) }, remove: nil,
                                   actions: { preview($0) }, detail: { _ in EmptyView() })
                 Divider()
+                if draft.from != nil {
+                    let sender = Sender(name: draft.from)
+                    LabeledContent("From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
+                }
                 LabeledContent("App", value: draft.app?.text ?? "Excluded")
                 ReportReference(id: reviewed.report.id)
                 if let receipt = model.receipt { Text(verbatim: ["Report received", receipt.ref].compactMap { $0 }.joined(separator: " · ")) }
@@ -581,6 +592,8 @@ struct Editor: View {
                 Button("Save Bundle…") { Task { await model.exportBundle() } }
                     .disabled(model.capture.preparing || model.draft.title?.valid == false || !model.hasDraft)
                 Divider()
+                Button("Say Who This Is From") { showingFrom = true }
+                    .disabled(showsFrom || model.report != nil)
                 Toggle("This Is a Security Problem", isOn: Binding(
                     get: { model.draft.security }, set: { model.markSecurity($0) }))
                     .disabled(model.report != nil)

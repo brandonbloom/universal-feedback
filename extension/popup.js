@@ -221,14 +221,18 @@ function showDestination(missing, text) {
     shown = undefined;
     return draft.setDestination(undefined, { missing, text, security: secure, checking: secure && !route });
   }
-  const { send, email, name, audience, privacy, form, tab } = site;
+  const { send, email, name, audience, privacy, form, identity, tab } = site;
   // A few sites take text only.
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
   if (shown?.site === site && shown.possible === possible && shown.secure === secure) return;
   shown = { site, possible, secure };
+  if (identity?.required) return draft.setDestination(undefined, {
+    missing: "This site needs to know who is writing, and the extension can’t sign in there. Enter an email address, or save a copy.",
+    form, text, security: secure,
+  });
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form, text, security: secure });
   draft.setDestination({
-    name, audience, privacy, email, url: send?.url,
+    name, audience, privacy, email, identity, url: send?.url,
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
