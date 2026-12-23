@@ -1,8 +1,12 @@
-# Temporary: build the sample app, photograph every screen and print the pictures.
+# Temporary: build the sample app, drive it, and print the pictures and a video. Pass "before" for the old look.
 set -euo pipefail
+which=$1
+step() { echo "== $(date -u +%T) $*"; }
 command -v xcodegen || brew install xcodegen >/dev/null
+if [ "$which" = before ]; then git rm -rq --cached apps/ios; rm -rf apps/ios apps/macos; git checkout 5fb4730 -- apps/ios apps/macos; fi
 cp apps/ios/Share/ShareViewController.swift apps/ios/App/TmpShare.swift
-python3 - <<'P'
+python3 - "$which" <<'P'
+import sys
 p='apps/ios/App/FeedbackApp.swift'; s=open(p).read()
 s=s.replace("WindowGroup { FeedbackList() }","WindowGroup { TmpRoot() }",1)
 s+='''
@@ -13,33 +17,53 @@ struct TmpRoot: View {
         return [NSItemProvider(contentsOf: url)!]
     }()
     var body: some View {
-        if UserDefaults.standard.string(forKey: "UFBTmp") == "share" {
+        if UserDefaults.standard.string(forKey: "UFBSampleScreen") == "share" {
             Color.gray.sheet(isPresented: .constant(true)) { ShareView(providers: Self.shared) { _ in } }
         } else { FeedbackList() }
     }
 }
 '''
 open(p,'w').write(s)
+p='apps/ios/project.yml'; s=open(p).read()
+i=s.index("schemes:")
+s=s[:i]+"""  FeedbackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [../../.github/tmp-ui]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.fulbloom.ufb.uitests
+    dependencies:
+      - target: Feedback
+schemes:
+  Tour:
+    build:
+      targets:
+        Feedback: all
+        FeedbackUITests: [test]
+    test:
+      targets: [FeedbackUITests]
+"""+s[i+9:]
+open(p,'w').write(s)
 P
 xcodegen generate --spec apps/ios/project.yml >/dev/null
 id=$(xcrun simctl list devices available | grep -E "iPhone 1[78] ?(Pro )?\(" | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl list devices available | grep "$id"
-xcrun simctl boot "$id"
-xcodebuild build -project apps/ios/Feedback.xcodeproj -scheme Feedback -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
-app=$(find /tmp/dd/Build/Products -maxdepth 2 -name Feedback.app | head -1)
-xcrun simctl bootstatus "$id" -b >/dev/null
-xcrun simctl install "$id" "$app"
-bundle=com.fulbloom.ufb.prototype
-xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-mkdir -p /tmp/shots
-xcrun simctl launch "$id" $bundle -UFBSamples YES >/dev/null; sleep 12
-for look in light dark; do
-  xcrun simctl ui "$id" appearance $look; sleep 1
-  for screen in list new draft email github account asks security unconfirmed sent share; do
-    xcrun simctl launch --terminate-running-process "$id" $bundle -UFBSamples YES -UFBSampleScreen $screen -UFBTmp $screen >/dev/null
-    sleep 5
-    xcrun simctl io "$id" screenshot --type=png "/tmp/shots/$screen-$look.png" >/dev/null 2>&1
-    sips -Z 1748 -s format jpeg -s formatOptions 80 "/tmp/shots/$screen-$look.png" --out "/tmp/shots/$screen-$look.jpg" >/dev/null
-    echo "BEGIN $screen-$look.jpg"; base64 -b 120 -i "/tmp/shots/$screen-$look.jpg"; echo "END $screen-$look.jpg"
-  done
-done
+run() { xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
+step build
+run build-for-testing > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
+step screens
+run test-without-building -only-testing:FeedbackUITests/Screens > /tmp/tour.log 2>&1 || true
+sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
+grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
+[ "$which" = after ] || exit 0
+step tour
+xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 &
+rec=$!
+run test-without-building -only-testing:FeedbackUITests/Tour > /tmp/tour.log 2>&1 || true
+kill -INT $rec || true; sleep 5
+sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
+grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
+step video
+ls -la /tmp/tour.mp4 || exit 0
+avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
+echo "BEGIN tour.mp4"; base64 -b 120 -i /tmp/small.mp4; echo "END tour.mp4"
