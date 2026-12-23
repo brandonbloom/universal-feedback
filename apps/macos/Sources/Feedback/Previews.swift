@@ -187,6 +187,15 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
         .frame(width: 1060, height: 700)
 }
 
+#Preview("Picture comments") {
+    let file = try! Evidence(image: sampleScreenshot(rows: 4), name: "Results")
+    return MediaCommentEditor(target: file, notes: [
+        FileNote(file: file.id, comment: "This row shows up twice.", x: 0.62, y: 0.52),
+        FileNote(file: file.id, comment: "The filter I chose is gone.", x: 0.34, y: 0.17),
+        FileNote(file: file.id, comment: "It happens on every search.")
+    ]) { _ in }
+}
+
 #Preview("Recent feedback") {
     let history = HistorySelection()
     history.entries = [

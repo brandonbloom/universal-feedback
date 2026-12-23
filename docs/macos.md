@@ -57,7 +57,7 @@ The reporting app name and version identify Feedback itself. They travel with ne
 
 Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. Click an image to enlarge it or choose **Inspect…** beside any file. **Save As…** saves a copy of the attachment from the draft, even offline. If a file changes on disk, remove it and select it again to include those changes.
 
-Choose **Annotate…** from a media item’s menu to comment on an image, video or audio file. Pick a point on an image or enter a time in seconds for a recording. Add an end time for a range. You can edit or remove comments before sending. Removing the file removes its comments.
+Choose **Annotate…** from a media item’s menu to comment on an image, video or audio file. Click an image to point at something, or enter a time in seconds for a recording. Add an end time for a range. Numbers tie the comments to their points. Select a comment or its number to edit it. Removing the file removes its comments.
 
 The app sends filenames, file contents and embedded metadata unchanged. Choose up to 16 nonempty files totaling at most 128 MiB.
 

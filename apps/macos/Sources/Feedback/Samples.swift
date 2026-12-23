@@ -190,6 +190,12 @@ final class Samples: NSObject, NSWindowDelegate {
             model.draft.place(model.draft.files[0], at: nil)
             model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
             model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
+            let picture = model.draft.files[0].id
+            if screen == .pictures {
+                model.draft.notes = [FileNote(file: picture, comment: "This row shows up twice.", x: 0.62, y: 0.6),
+                                     FileNote(file: picture, comment: "The filter I chose is gone.", x: 0.36, y: 0.2),
+                                     FileNote(file: picture, comment: "It happens on every search.")]
+            }
             if screen == .email { model.email = "sam@example.org" }
         case .github:
             model.enterDestination("github.com/example/catalog/issues")
