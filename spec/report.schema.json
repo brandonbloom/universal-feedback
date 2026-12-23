@@ -35,6 +35,10 @@
       "description": "When the report was stored.",
       "format": "date-time"
     },
+    "audience": {
+      "enum": ["public", "private"],
+      "description": "Who can read this report, if it isn't what the site description says."
+    },
     "status": {
       "type": "string",
       "description": "A few words for the reporter to read."
