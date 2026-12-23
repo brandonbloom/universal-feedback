@@ -1,5 +1,5 @@
 # Temporary: build the sample app, drive it, and print the pictures and a video. Pass "before" for the old look.
-set -euo pipefail
+set -eu
 which=$1 phase=$2
 if [ "$phase" = prepare ]; then
 command -v xcodegen || brew install xcodegen >/dev/null

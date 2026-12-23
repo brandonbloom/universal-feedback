@@ -1,5 +1,5 @@
 # Temporary: photograph every sample screen with SwiftBook. Pass "before" for the old look.
-set -euo pipefail
+set -eu
 which=$1
 if [ "$which" = before ]; then git rm -rq --cached apps/ios; rm -rf apps/ios apps/macos; git checkout 5fb4730 -- apps/ios apps/macos; fi
 cd apps/ios
@@ -43,7 +43,7 @@ open('App/Previews.swift','a').write('''
 ''')
 P
 perl -e 'alarm shift; exec @ARGV' 900 swift run swiftbook test --device iphone -j 1 --record all > /tmp/book.log 2>&1 || true
-grep -E "error:" /tmp/book.log | sort -u | head -30; tail -15 /tmp/book.log
+{ grep -E "error:" /tmp/book.log || true; } | sort -u | head -30; tail -40 /tmp/book.log | cut -c1-400
 find Snapshots -name '*.png' | sort | while read -r f; do
   n=$(basename "$(dirname "$f")"); look=light; case $f in *dark*) look=dark;; esac
   sips -s format jpeg -s formatOptions 82 "$f" --out /tmp/x.jpg >/dev/null
