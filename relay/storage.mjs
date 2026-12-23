@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { InvalidReport, packReport, readReport, ReportTooLarge } from "../web/report.js";
-import { detail, labels, security, tracker } from "./tracker.mjs";
+import { detail, labels, security, tracker, trouble } from "./tracker.mjs";
 
 const maxBytes = 32 << 20;
 const maxText = 512 << 10;
@@ -180,10 +180,24 @@ async function upload(request, env, row, index) {
   return new Response(null, { status: 204, headers });
 }
 
-async function download(env, row, path) {
+/** Name a picture's type from its first bytes, never from what the sender says. */
+async function pictureType(blob) {
+  const start = Buffer.from(await blob.slice(0, 12).arrayBuffer()).toString("latin1");
+  if (start.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
+  if (start.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (/^GIF8[79]a/.test(start)) return "image/gif";
+  if (/^RIFF[^]{4}WEBP$/.test(start)) return "image/webp";
+}
+
+/** Send a file to save. With `show`, a picture can appear in the report's page. */
+async function download(env, row, path, show = false) {
   const file = JSON.parse(row.progress).find(file => file.path === path);
   check(file?.keys.length, 404, missing);
-  return new Response(await fetchFile(env.FILES, file), { headers: { ...headers,
+  const body = await fetchFile(env.FILES, file);
+  const type = show && await pictureType(body);
+  if (type) return new Response(body, { headers: { ...headers, "Content-Type": type, "Content-Disposition": "inline",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox", "Cross-Origin-Resource-Policy": "same-origin" } });
+  return new Response(body, { headers: { ...headers,
     "Content-Type": "application/octet-stream", "Content-Security-Policy": "sandbox",
     "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(path.split("/").at(-1)).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16))}` } });
 }
@@ -207,14 +221,45 @@ function describe(base, row, messages) {
   };
 }
 
-async function history(request, db, subject, base) {
-  const after = new URL(request.url).searchParams.get("after");
-  const cursor = after === null ? undefined : await owned(db, after, subject);
+const words = "coalesce(json_extract(manifest,'$.subject'),'') || ' ' || coalesce(json_extract(manifest,'$.message'),'')";
+
+/** Read up to 50 of someone's reports, newest first, after the one with the id `after` or from the row `from`. */
+async function history(db, subject, { after, from, query = "" }) {
+  const cursor = from ?? (after ? await owned(db, after, subject) : undefined);
   const { results } = await db.prepare(`SELECT * FROM reports WHERE subject=? AND ${current}
-    AND (received,storage_id) < (?,?) ORDER BY received DESC,storage_id DESC LIMIT 51`)
-    .bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "").all();
+    AND (received,storage_id) ${from ? "<=" : "<"} (?,?)
+    AND (?='' OR '#' || number = '#' || ltrim(?,'#') OR instr(lower(${words}), lower(?)))
+    ORDER BY received DESC,storage_id DESC LIMIT 51`)
+    .bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "", query, query, query).all();
   const more = results.length > 50 && results.pop();
-  return { reports: results.map(row => describe(base, row, false)), next: more ? "?after=" + results.at(-1).id : undefined };
+  return { rows: results, next: more ? results.at(-1).id : undefined };
+}
+
+function pageItem(base, row) {
+  const { message, files } = JSON.parse(row.manifest);
+  return { ...describe(base, row, true), message, files };
+}
+
+/** What the pages show beside a report. `row` is the open one, if any. */
+async function listing(request, db, subject, base, row) {
+  const { searchParams } = new URL(request.url);
+  const query = (searchParams.get("q") ?? "").trim().slice(0, 200);
+  const after = searchParams.get("after") ?? undefined;
+  let from;
+  let { rows, next } = await history(db, subject, { after, query });
+  // Someone can follow a link to a report that is too old for the first page.
+  if (row && !query && !rows.some(({ id }) => id === row.id) && row.status !== "needs_info")
+    ({ rows, next } = await history(db, subject, { from: from = row }));
+  const part = Boolean(after || from);
+  const { results: waiting } = part || query ? { results: [] } : await db.prepare(`SELECT * FROM reports
+    WHERE subject=? AND ${current} AND status='needs_info' ORDER BY received DESC,storage_id DESC LIMIT 50`).bind(subject).all();
+  const link = (after, q = query) => {
+    const text = String(new URLSearchParams({ ...after && { after }, ...q && { q } }));
+    return text && "?" + text;
+  };
+  const items = list => list.map(row => pageItem(base, row));
+  return { reports: items(rows), waiting: items(waiting), query, part, next: next && link(next),
+    here: link(from ? undefined : after), zone: request.cf?.timezone };
 }
 
 /** Add to the conversation. Repeating a message is safe. */
@@ -247,7 +292,7 @@ async function answerForm(request, db, row) {
   const form = new URLSearchParams(await (await readBody(request, 64 << 10)).text());
   check(uuid.test(form.get("id")), 400, "Reply from the report's own page.");
   await reply(db, row, form.get("id"), form.get("text") ?? "");
-  return new Response(null, { status: 303, headers: { ...headers, Location: "/tracker/" + row.id } });
+  return new Response(null, { status: 303, headers: { ...headers, Location: `/tracker/${row.id}#reply` } });
 }
 
 async function remove(db, row) {
@@ -276,10 +321,13 @@ async function userRoute(request, env, subject, prefix) {
   if (method === "GET") {
     if (pathname === "/.well-known/ufb.json") return json(site(origin, base));
     if (pathname === "/security") return security();
-    if (pathname === "/" || pathname === "/tracker") return tracker(await history(request, db, subject, base));
+    if (pathname === "/" || pathname === "/tracker") {
+      const list = await listing(request, db, subject, base);
+      return tracker({ ...list, open: list.waiting[0] ?? list.reports[0] });
+    }
     if (pathname === "/reports") {
-      const { reports, next } = await history(request, db, subject, base);
-      return json({ reports, next: next && base + "/reports" + next });
+      const { rows, next } = await history(db, subject, { after: new URL(request.url).searchParams.get("after") });
+      return json({ reports: rows.map(row => describe(base, row, false)), next: next && `${base}/reports?after=${next}` });
     }
   }
   if (pathname === "/feedback" && method === "POST") return submit(request, env, subject, base);
@@ -288,10 +336,7 @@ async function userRoute(request, env, subject, prefix) {
   check(folder, 404, missing);
   const row = await owned(db, id, subject);
   const route = [method, folder, part].filter(Boolean).join(" ");
-  if (route === "GET tracker") {
-    const { message, files } = JSON.parse(row.manifest);
-    return detail({ ...describe(base, row, true), message, files });
-  }
+  if (route === "GET tracker") return detail(pageItem(base, row), await listing(request, db, subject, base, row));
   if (route === "POST tracker reply") return answerForm(request, db, row);
   if (route === "GET reports") return json(describe(base, row, true));
   if (route === "POST reports") return answer(request, db, row);
@@ -299,7 +344,7 @@ async function userRoute(request, env, subject, prefix) {
   if (route === "GET reports bundle") return bundle(env, row);
   if (part === "files" && folder === "reports" && name) {
     const path = decodePath(name);
-    if (method === "GET") return download(env, row, path);
+    if (method === "GET") return download(env, row, path, new URL(request.url).searchParams.has("show"));
     const index = JSON.parse(row.manifest).files.findIndex(file => file.path === path);
     check(index >= 0, 404, missing);
     if (method === "PUT") return upload(request, env, row, index);
@@ -390,6 +435,8 @@ export async function handle(request, env, identity) {
   } catch (error) {
     const status = error instanceof InvalidReport ? 400 : error instanceof ReportTooLarge ? 413 : error.status;
     if (!status) throw error;
+    // Someone is looking at this in a browser.
+    if (identity?.kind === "user" && /^\/($|tracker)/.test(new URL(request.url).pathname)) return trouble(status, error.message);
     return Response.json({ status, detail: error.message },
       { status, headers: { ...headers, "Content-Type": "application/problem+json" } });
   }

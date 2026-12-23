@@ -1,3 +1,5 @@
+import { splitMessage } from "../web/message.js";
+
 /** What reporters read for each status. */
 export const labels = {
   received: "Received",
@@ -12,113 +14,290 @@ function escape(text) {
     .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-function page(title, content, allowReply = false) {
+const mark = `<svg class="mark" aria-hidden="true" viewBox="0 0 240 240" fill="currentColor"><path fill-rule="evenodd" d="M85 17H155Q159 17 159 21V62Q159 66 155 66H85Q81 66 81 62V21Q81 17 85 17ZM95.84 34.5h14v14h-14ZM130.16 34.5h14v14h-14ZM61 74H179Q181 74 181 76V174Q181 196 159 196H126L88 229V196H81Q59 196 59 174V76Q59 74 61 74ZM86.5 115.5h67v12h-67ZM86.5 142.5h43v12h-43Z"/></svg>`;
+const icon = path => `<svg class="icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+const icons = {
+  back: icon("M12 4 6 10l6 6"),
+  file: icon("M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5v-9.5ZM11.5 2.5v4h4"),
+  lock: icon("M5.5 9h9A1.5 1.5 0 0 1 16 10.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9ZM6.8 9V6.2a3.2 3.2 0 0 1 6.4 0V9"),
+  search: icon("M13 13l4 4M14.5 8.75a5.75 5.75 0 1 1-11.5 0 5.75 5.75 0 0 1 11.5 0Z"),
+};
+
+const style = `
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#162335, #f3f1eb);
+  --quiet: light-dark(#5b6470, #a3abb6);
+  --paper: light-dark(#fff, #141d2a);
+  --side: light-dark(#f6f5f1, #1b2635);
+  --line: light-dark(#1623351f, #f3f1eb24);
+  --hover: light-dark(#1623350d, #f3f1eb0f);
+  --chosen: light-dark(#1623351c, #f3f1eb24);
+  --field: light-dark(#16233512, #f3f1eb17);
+  --blue: light-dark(#0a5bc4, #7db7ff);
+  --blue-soft: light-dark(#e3effd, #20395a);
+  --orange: light-dark(#a84300, #ffae66);
+  --orange-soft: light-dark(#fdebdc, #4b3220);
+  --green: light-dark(#17693a, #7fd6a0);
+  --green-soft: light-dark(#def3e5, #1d4231);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; color: var(--ink); background: var(--paper); overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
+a { color: var(--blue); text-underline-offset: .18em; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+.icon { width: 1.25rem; height: 1.25rem; flex: none; }
+.mark { width: 1.25rem; height: 1.6rem; flex: none; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.quiet { color: var(--quiet); font-size: .875rem; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; }
+.bar a { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: inherit; font-weight: 600; text-decoration: none; }
+.bar a:hover { color: var(--blue); }
+.bar h1 { font-size: inherit; }
+.bar .lock { justify-content: center; min-width: 2.75rem; margin-right: -.75rem; color: var(--quiet); }
+
+.side { background: var(--side); padding: 0 1rem 2rem; }
+.top { position: sticky; top: 0; z-index: 1; background: var(--side); padding-bottom: .5rem; }
+.search { display: flex; align-items: center; gap: .5rem; padding: 0 .6rem; border-radius: .6rem; background: var(--field); color: var(--quiet); }
+.search:focus-within { outline: 2px solid var(--blue); }
+.search input { flex: 1; min-width: 0; padding: .5rem 0; font: inherit; color: var(--ink); background: none; border: 0; outline: 0; }
+.side h2 { margin: 1rem .6rem .25rem; font-size: .8125rem; font-weight: 600; color: var(--quiet); }
+.side li a { display: block; padding: .5rem .6rem; border-radius: .6rem; color: inherit; text-decoration: none; }
+.side li a:hover { background: var(--hover); }
+.side li a:active, .side a[aria-current] { background: var(--chosen); }
+.side bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 500; line-height: 1.35; }
+.side .quiet { display: block; margin-top: .1rem; }
+.side p, .more { display: block; padding: .6rem; }
+/* Opening a report that is already in view leaves the list where it is. */
+#here { scroll-margin-top: 65vh; }
+.side .asked, .asked { color: var(--orange); font-weight: 600; }
+.moving { color: var(--blue); font-weight: 600; }
+.fixed { color: var(--green); font-weight: 600; }
+
+.pane { padding: 0 1.25rem 3rem; }
+.pane > * { max-width: 44rem; margin-inline: auto; }
+.pane .title { font-size: 1.5rem; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; margin-top: .6rem; }
+.pill { padding: .15rem .65rem; border-radius: 1rem; font-size: .8125rem; font-weight: 600; background: var(--field); }
+.pill.asked { background: var(--orange-soft); }
+.pill.moving { background: var(--blue-soft); }
+.pill.fixed { background: var(--green-soft); }
+.message { white-space: pre-wrap; unicode-bidi: plaintext; }
+.story { display: grid; gap: 1rem; margin-top: 1.5rem; justify-items: start; }
+.picture { display: block; border-radius: .6rem; }
+.picture img { display: block; max-width: 100%; max-height: 32rem; border-radius: .6rem; box-shadow: 0 0 0 1px var(--line); }
+.gallery { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.gallery .picture img { height: 8rem; min-width: 4rem; object-fit: cover; background: var(--field); }
+.files { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.file { display: flex; align-items: center; gap: .6rem; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .6rem; color: inherit; font-size: .9375rem; text-decoration: none; }
+a.file:hover { background: var(--hover); }
+.file .icon { color: var(--quiet); }
+.talk { display: grid; gap: 1rem; margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.talk article { justify-self: start; max-width: 85%; }
+.talk .mine { justify-self: end; }
+.talk header { padding: 0 .9rem .2rem; font-size: .8125rem; color: var(--quiet); }
+.talk .mine header { text-align: right; }
+.talk .message { width: fit-content; padding: .6rem .9rem; border-radius: 1.1rem; border-bottom-left-radius: .3rem; background: var(--blue-soft); }
+.talk .mine .message { width: fit-content; margin-left: auto; border-radius: 1.1rem; border-bottom-right-radius: .3rem; background: var(--field); }
+.reply { display: flex; align-items: flex-end; gap: .4rem; margin-top: 1.5rem; padding: .35rem; border: 1px solid var(--line); border-radius: 1rem; }
+.reply:focus-within { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.reply textarea { flex: 1; min-width: 0; min-height: 2.5rem; max-height: 16rem; padding: .5rem .65rem; resize: none; field-sizing: content; font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+@supports not (field-sizing: content) { .reply textarea { height: 4.5rem; } }
+textarea::placeholder, input::placeholder { color: var(--quiet); opacity: 1; }
+button { min-height: 2.5rem; padding: 0 1.1rem; font: inherit; font-weight: 600; color: var(--paper); background: var(--ink); border: 0; border-radius: .7rem; cursor: pointer; }
+button:hover { opacity: .88; }
+button:active { transform: scale(.97); }
+.reply:has(textarea:placeholder-shown) button { color: var(--quiet); background: var(--field); }
+.end { margin-top: 1.5rem; }
+
+.plain h1 { margin-top: 1rem; font-size: 1.5rem; line-height: 1.25; }
+.plain h2 { margin-top: 1.75rem; font-size: 1.0625rem; }
+.plain p, .plain form { margin-top: .6rem; }
+
+@media (max-width: 51.99rem) {
+  .list .pane, .report .side { display: none; }
+  .list { background: var(--side); }
+  .side { min-height: 100dvh; }
+  .side a[aria-current]:not(:hover, :active) { background: none; }
+  .report .pane { padding-bottom: 2rem; }
+}
+@media (min-width: 52rem) {
+  .list, .report { display: grid; grid-template-columns: 21rem minmax(0, 1fr); height: 100dvh; }
+  .side, .list .pane, .report .pane { overflow-y: auto; }
+  .side { border-right: 1px solid var(--line); view-transition-name: reports; }
+  .list .pane, .report .pane { padding: 2.25rem 2.5rem 3rem; }
+  :not(.plain) > .pane > * { margin-inline: 0; }
+  .list .pane .bar, .report .pane .bar { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .14s; }
+  .side li a, button { transition: background-color .12s, color .12s, transform .12s; }
+}`;
+
+/** Every page is inert: no scripts, and pictures only from this tracker. */
+function page(title, kind, content, { status = 200, forms = kind !== "plain" } = {}) {
   return new Response(`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · UFB</title>
-<style>
-:root {
-  color-scheme: light dark;
-  --ink: #162335;
-  --paper: #f3f1eb;
-  color: var(--ink);
-  background: var(--paper);
-}
-@media (prefers-color-scheme: dark) {
-  :root { --ink: #f3f1eb; --paper: #162335; }
-}
-nav svg { vertical-align: middle; margin-right: .4rem; }
-body { font: 1rem/1.55 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 0 5% 3rem; overflow-wrap: anywhere; }
-nav, .meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; }
-nav, li { border-bottom: 1px solid #8886; }
-nav a { padding: 1rem 0; }
-a { color: var(--ink); text-underline-offset: .18em; }
-:focus-visible { outline: 3px solid; outline-offset: 3px; }
-article { border-top: 1px solid #8886; padding: 1rem 0; }
-textarea, button { font: inherit; padding: .65rem; border-radius: .45rem; }
-textarea { display: block; width: 100%; box-sizing: border-box; margin: .5rem 0; }
-button { background: var(--ink); color: var(--paper); border: 0; cursor: pointer; }
-h1 { font-size: 1.8rem; line-height: 1.25; margin-top: 2rem; }
-h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
-ul { list-style: none; padding: 0; }
-li a { display: block; padding: 1rem 0; font-weight: 600; text-decoration: none; }
-li a:hover { text-decoration: underline; }
-.meta { font-size: .93rem; font-weight: normal; margin-top: .35rem; color: var(--ink); }
-.message { white-space: pre-wrap; unicode-bidi: plaintext; }
-</style></head><body>
-<nav><a href="/tracker"><svg aria-hidden="true" width="24" height="32" viewBox="0 0 240 240" fill="currentColor"><path fill-rule="evenodd" d="M85 17H155Q159 17 159 21V62Q159 66 155 66H85Q81 66 81 62V21Q81 17 85 17ZM95.84 34.5h14v14h-14ZM130.16 34.5h14v14h-14ZM61 74H179Q181 74 181 76V174Q181 196 159 196H126L88 229V196H81Q59 196 59 174V76Q59 74 61 74ZM86.5 115.5h67v12h-67ZM86.5 142.5h43v12h-43Z"/></svg>My feedback</a><a href="/security">Security &amp; privacy</a></nav>
-<main>${content}</main></body></html>`, { headers: {
+<style>${style}</style></head><body class="${kind}">
+${content}</body></html>`, { status, headers: {
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action '${allowReply ? "self" : "none"}'; frame-ancestors 'none'`,
+    "Content-Security-Policy": `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action '${forms ? "self" : "none"}'; frame-ancestors 'none'`,
     // A same-origin POST needs its Origin header for the reply handler.
-    "Referrer-Policy": allowReply ? "same-origin" : "no-referrer",
+    "Referrer-Policy": forms ? "same-origin" : "no-referrer",
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
   } });
 }
 
-function metadata({ received, status, needsReply }) {
-  return `<span class="meta"><strong>${needsReply ? "Needs your reply" : escape(status)}</strong>
-    <time datetime="${escape(received)}">${new Date(received).toUTCString()}</time></span>`;
+const back = (here = "") => `<div class="bar"><a href="/tracker${escape(here)}">${icons.back}My feedback</a></div>`;
+
+function plain(title, content, options) {
+  return page(title, "plain", `<main class="pane">${back()}<h1>${title}</h1>${content}</main>`, options);
 }
 
-export function tracker({ reports, next }) {
-  const rows = reports.map(item => `<li><a href="/tracker/${encodeURIComponent(item.id)}">
-    <bdi>${escape(item.subject ?? "Report " + item.ref)}</bdi>${metadata(item)}</a></li>`);
-  return page("My feedback", `<h1>My feedback</h1>
-    <p>Authorized agents can read your reports and download attachments.</p>
-    ${rows.length ? `<ul>${rows.join("")}</ul>` : "<p>No reports yet.</p>"}
-    ${next ? `<a href="/tracker${escape(next)}">Older reports →</a>` : ""}`);
+/** Say when something happened, in the reader's time zone. */
+function when(time, zone = "UTC", short = false) {
+  const date = new Date(time);
+  const format = options => new Intl.DateTimeFormat("en-US", { timeZone: zone, ...options }).format(date);
+  const day = value => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(value);
+  const full = format({ dateStyle: "medium" }) + " at " + format({ timeStyle: "short" });
+  let text = full;
+  if (short) {
+    const today = day(new Date());
+    // Counting calendar days this way stays right when clocks change.
+    const age = (Date.parse(today) - Date.parse(day(date))) / 864e5;
+    text = age === 0 ? format({ timeStyle: "short" }) : age === 1 ? "Yesterday" :
+      today.slice(0, 4) === day(date).slice(0, 4) ? format({ month: "short", day: "numeric" }) : format({ dateStyle: "medium" });
+  }
+  return `<time datetime="${escape(time)}" title="${escape(full + " " + zone)}">${text}</time>`;
 }
 
-function entry({ time, from, text }) {
-  return `<article><strong>${from === "team" ? "Question" : "Your reply"}</strong> · ${new Date(time).toUTCString()}
+const tones = { [labels.in_progress]: "moving", [labels.resolved]: "fixed" };
+
+function state({ status, needsReply }) {
+  return { text: needsReply ? "Needs your reply" : status, tone: needsReply ? "asked" : tones[status] ?? "" };
+}
+
+/** A report without a subject goes by its first words. */
+function name({ subject, ref, message, files }) {
+  const words = subject ?? splitMessage(message, files.map(file => file.path)).find(({ text }) => text)?.text.trim().split("\n")[0];
+  return words ? words.slice(0, 200) : "Report " + ref;
+}
+
+function sidebar({ reports = [], waiting = [], next, here = "", query = "", part = false, zone }, current, top) {
+  const row = (item, i, items) => {
+    const { text, tone } = state(item);
+    // The heading already says who is waiting, and everyone expects Received.
+    const label = items === waiting || text === labels.received ? "" : `<span class="${tone}">${escape(text)}</span> · `;
+    const chosen = item.id === current;
+    return `<li${chosen ? ` id="here"` : ""}><a ${chosen ? `aria-current="${top ? "true" : "page"}" ` : ""}href="/tracker/${encodeURIComponent(item.id)}${escape(here)}#here">
+      <bdi>${escape(name(item))}</bdi><span class="quiet">${label}${when(item.received, zone, true)}</span></a></li>`;
+  };
+  const group = (title, items) => items.length ? `<h2${items === waiting ? ` class="asked"` : ""}>${title}</h2><ul>${items.map(row).join("")}</ul>` : "";
+  const sent = reports.filter(item => !waiting.some(({ id }) => id === item.id));
+  const home = `<a href="/tracker">${mark}My feedback</a>`;
+  return `<nav class="side" aria-label="My feedback">
+    <div class="top"><div class="bar">${top ? `<h1>${home}</h1>` : home}
+      <a class="lock" href="/security" title="Security &amp; privacy" aria-label="Security &amp; privacy">${icons.lock}</a></div>
+      <form class="search" role="search" action="/tracker">${icons.search}
+        <input type="search" name="q" value="${escape(query)}" maxlength="200" placeholder="Search feedback" aria-label="Search feedback" enterkeyhint="search"></form></div>
+    ${part ? `<a class="more" href="/tracker${query ? "?q=" + encodeURIComponent(query) : ""}">Newest reports</a>` : ""}
+    ${group("Needs your reply", waiting)}
+    ${group(query ? "Results" : "Sent", sent)}
+    ${reports.length || waiting.length ? "" : query ? `<p>Nothing matches “${escape(query)}”. <a href="/tracker">Show all</a></p>` : "<p>No reports yet.</p>"}
+    ${next ? `<a class="more" href="/tracker${escape(next)}">Older reports</a>` : ""}</nav>`;
+}
+
+function size(bytes) {
+  const [amount, unit] = bytes < 1e3 ? [bytes, "byte"] : bytes < 1e6 ? [bytes / 1e3, "kilobyte"] : [bytes / 1e6, "megabyte"];
+  return new Intl.NumberFormat("en-US", { style: "unit", unit, unitDisplay: unit === "byte" ? "long" : "short",
+    maximumFractionDigits: unit === "megabyte" ? 1 : 0 }).format(amount);
+}
+
+const picture = /\.(png|jpe?g|gif|webp)$/i;
+
+function attachment({ id, missing }, { path, size: bytes }, label) {
+  const title = escape(path.split("/").at(-1));
+  const address = `/reports/${encodeURIComponent(id)}/files/${encodeURIComponent(path)}`;
+  if (missing.includes(path)) return `<span class="file">${icons.file}<span><bdi>${title}</bdi> <span class="quiet">hasn’t arrived yet</span></span></span>`;
+  if (picture.test(path)) return `<a class="picture" href="${address}?show"><img src="${address}?show" alt="${escape(label || path.split("/").at(-1))}" loading="lazy"></a>`;
+  return `<a class="file" href="${address}" download>${icons.file}<span><bdi>${title}</bdi> <span class="quiet">${size(bytes)}</span></span></a>`;
+}
+
+function entry({ time, from, text }, zone, asking) {
+  const team = from === "team";
+  return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Team" : "You"}</strong> · ${when(time, zone)}</header>
     <p class="message">${escape(text)}</p></article>`;
 }
 
-/** Show one report, as spec/tracker.md describes it, with its message and files. */
-export function detail(item) {
-  const { id, ref, subject, message, files, missing, messages, needsReply } = item;
-  const links = files.map(({ path, size }) => {
-    const name = `<bdi>${escape(path.split("/").at(-1))}</bdi>`;
-    return missing.includes(path) ? `<li>${name} hasn’t arrived yet</li>` :
-      `<li><a href="/reports/${encodeURIComponent(id)}/files/${encodeURIComponent(path)}" download>
-      Download ${name} <span class="meta">${escape(size)} bytes</span></a></li>`;
+function report(item, { here, zone }, heading) {
+  const { id, ref, subject, message, files, messages, status, needsReply } = item;
+  const { text, tone } = state(item);
+  const byPath = new Map(files.map(file => [file.path, file]));
+  const story = splitMessage(message, [...byPath.keys()]).map(({ text, file, label }) => {
+    if (text !== undefined) return `<p class="message">${escape(text)}</p>`;
+    const placed = byPath.get(file);
+    byPath.delete(file);
+    return attachment(item, placed, label);
   });
-  return page("Report", `<h1><bdi>${escape(subject ?? "Report " + ref)}</bdi></h1>
-    ${metadata(item)}
-    ${message.trim() ? `<h2>Message</h2><p class="message">${escape(message)}</p>` : ""}
-    ${links.length ? `<h2>Files</h2><ul>${links.join("")}</ul>` : ""}
-    ${messages.length ? `<h2>Conversation</h2>${messages.map(entry).join("")}` : ""}
-    <form method="post" action="/tracker/${encodeURIComponent(id)}/reply">
+  const rest = [...byPath.values()];
+  const shown = rest.filter(({ path }) => picture.test(path) && !item.missing.includes(path));
+  const others = rest.filter(file => !shown.includes(file));
+  const group = (kind, list) => list.length ? `<div class="${kind}">${list.map(file => attachment(item, file)).join("")}</div>` : "";
+  const prompt = needsReply ? "Your reply" : [labels.resolved, labels.closed].includes(status) ? "Reply to reopen" : "Add a message";
+  return `<main class="pane">${back(here)}
+    <${heading} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${heading}>
+    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${when(item.received, zone)} · ${escape(ref)}</span></div>
+    ${story.length ? `<div class="story">${story.join("")}</div>` : ""}
+    ${group("gallery", shown)}${group("files", others)}
+    ${messages.length ? `<section class="talk" aria-label="Conversation">${messages.map((message, i) => entry(message, zone, needsReply && i === messages.length - 1)).join("")}</section>` : ""}
+    <form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply">
       <input type="hidden" name="id" value="${crypto.randomUUID()}">
-      <label for="reply">${needsReply ? "Your reply" : "Add a message"}</label>
-      <textarea id="reply" name="text" rows="3" maxlength="16384" required></textarea>
-      <p>Authorized agents can read it. Leave out passwords and private details.</p>
+      <textarea name="text" rows="1" maxlength="16384" placeholder="${prompt}" aria-label="${prompt}" required></textarea>
       <button type="submit">Send</button>
     </form>
-    <p>Report <code>${escape(ref)}</code> · <a href="/reports/${encodeURIComponent(id)}/bundle" download>Download a copy</a></p>`, true);
+    <p class="end quiet"><a href="/reports/${encodeURIComponent(id)}/bundle" download>Download a copy</a></p></main>`;
+}
+
+/** List reports. A wide window also has room for one of them, `open`. */
+export function tracker(list) {
+  const { open } = list;
+  return page("My feedback", open ? "list" : "list empty",
+    sidebar(list, open?.id, true) + (open ? report(open, list, "h2") : `<main class="pane"></main>`));
+}
+
+/** Show one report, as spec/tracker.md describes it, with its message and files. */
+export function detail(item, list = {}) {
+  return page(escape(name(item)), "report", sidebar(list, item.id, false) + report(item, list, "h1"));
+}
+
+/** Say why a page can't be shown. */
+export function trouble(status, text) {
+  return plain(status === 404 ? "Nothing here" : status === 410 ? "Report removed" : "That didn’t work",
+    `<p>${escape(text)}</p>`, { status });
 }
 
 /** Ask someone who signed in whether a phone is theirs, or say how that went. */
 export function linking(state) {
   const words = {
-    ask: `<h1>Is this your phone?</h1>
-      <p>Link it only if you just tapped <strong>Link to My Account</strong> in UFB on your own phone.</p>
+    ask: ["Is this your phone?", `<p>Link it only if you just tapped <strong>Link to My Account</strong> in UFB on your own phone.</p>
       <p>Feedback sent from it will appear under your account. Anyone who can unlock the phone can send, read, answer and remove your feedback.</p>
-      <form method="post"><button type="submit">Link this phone</button></form>`,
-    done: `<h1>Phone linked</h1><p>Go back to UFB. Feedback from the phone is in <a href="/tracker">My feedback</a>.</p>`,
-    expired: `<h1>This link has expired</h1><p>Tap <strong>Link to My Account</strong> in UFB again.</p>`,
-    taken: `<h1>This phone is already linked</h1><p>It belongs to someone else’s account. Ask Brandon to change that.</p>`,
+      <form method="post"><button type="submit">Link this phone</button></form>`],
+    done: ["Phone linked", `<p>Go back to UFB. Feedback from the phone is in <a href="/tracker">My feedback</a>.</p>`],
+    expired: ["This link has expired", `<p>Tap <strong>Link to My Account</strong> in UFB again.</p>`],
+    taken: ["This phone is already linked", `<p>It belongs to someone else’s account. Ask Brandon to change that.</p>`],
   };
-  return page("Link a phone", words[state], state === "ask");
+  return plain(...words[state], { forms: state === "ask" });
 }
 
 export function security() {
-  return page("Security &amp; privacy", `<h1>Security &amp; privacy</h1>
-    <h2>Who can see my feedback?</h2>
+  return plain("Security &amp; privacy", `<h2>Who can see my feedback?</h2>
     <p>Cloudflare Access checks your household sign-in. You can send, read, answer and remove your own reports. Sharing a report link does not grant another family member access.</p>
     <p>The iPhone app can send without a sign-in. Apple confirms that it is a genuine copy from TestFlight, and a key in that phone identifies it from then on. The phone reaches only its own feedback, until you link it to your account. After that, it reaches yours too.</p>
     <p>Authorized agents use a separate service identity. They can list reports across the household, read messages and metadata, download original files on demand, ask questions, read replies and update status. That identity cannot submit reports as you. Infrastructure administrators can access stored data.</p>

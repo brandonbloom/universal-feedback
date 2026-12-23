@@ -26,6 +26,12 @@ Failing tests stop the deploy. [deploy.mjs](deploy.mjs) then:
 
 The old Worker runs briefly against the new schema, so add columns in one release and stop using old ones in a later one. After two quick merges, check that the newest commit is live. To deploy by hand, run `npm ci`, `npm test` and `npm run deploy` in `relay` with `CLOUDFLARE_API_TOKEN` set. The first deployment needs its Worker, database, bucket and Access set up first.
 
+## Changing the pages
+
+`npm run samples` opens the pages with made-up reports at `http://localhost:8790/tracker`. Everything stays in memory. Use it for pictures and for trying things, never the live tracker.
+
+[tracker.mjs](tracker.mjs) draws the pages without scripts, and their content security policy blocks any. A wide window shows the list beside a report, and a phone shows one at a time. Times use the time zone that Cloudflare reports for the visitor. PNG, JPEG, GIF and WebP files appear in the page if their first bytes match. Everything else downloads.
+
 ## Upgrading from the older format
 
 Migration 4 adds a report number and changes no stored report. Older reports stay in the database, but nobody sees them until someone converts them: rewrite `manifest`, `progress` and `requests` as the migration describes, then set `number`. The R2 objects can stay as they are, because a file may have several, in order. Take a D1 export first. Older senders can't use the new version, so update the iPhone app at about the same time.
