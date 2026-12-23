@@ -616,8 +616,8 @@ struct Editor: View {
             } else {
                 .website
             }
-            return DestinationSuggestion(title: address, icon: icon,
-                                         chosen: address == report.destination)
+            return DestinationSuggestion(title: address.replacingOccurrences(of: "^https://", with: "", options: .regularExpression),
+                                         icon: icon, chosen: address == report.destination, address: address)
         }
         let all = [DestinationSuggestion(title: Household.name, icon: .household, chosen: household)] + recent
         // The destination that was there is something to change, not something to search for.

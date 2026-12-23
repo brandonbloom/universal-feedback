@@ -7,7 +7,9 @@ final class Tour: XCTestCase {
         app.launchArguments = ["-UFBSamples", "YES"]
         app.launch()
         sleep(2)
-        app.buttons["New Feedback"].firstMatch.tap(); sleep(1); shot("tour-1-new")
+        app.buttons["New Feedback"].firstMatch.tap(); sleep(1)
+        if app.buttons["Continue"].waitForExistence(timeout: 2) { app.buttons["Continue"].tap(); sleep(1) }
+        shot("tour-1-new")
         app.typeText("The search results disappear when I go back.")
         sleep(1)
         let field = app.textFields.firstMatch

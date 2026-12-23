@@ -56,12 +56,28 @@ build)
 run build-for-testing > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
 ;;
 screens)
+xcrun simctl boot "$id" || true; perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$id" | tail -3 || true
+xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 run test-without-building -only-testing:FeedbackUITests/Screens > /tmp/tour.log 2>&1 || true
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
-grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
+{ grep -E "error:|Executed" /tmp/tour.log || true; } | sort -u | head -20
+;;
+package)
+# The app to try, with made-up feedback and no sending. It runs in Simulator.
+app=/tmp/try/Feedback.app; mkdir -p /tmp/try; cp -R /tmp/dd/Build/Products/Debug-iphonesimulator/Feedback.app $app
+plutil -replace UFBSamples -bool true $app/Info.plist
+codesign -d --entitlements /tmp/ent.plist --xml $app 2>/dev/null || true
+plutil -p /tmp/ent.plist || true
+codesign -f -s - --preserve-metadata=entitlements $app
+lipo -archs $app/Feedback; codesign -v --deep $app; du -sh $app
+(cd /tmp/try && ditto -c -k --keepParent Feedback.app /tmp/app.zip); ls -la /tmp/app.zip
+echo "BEGIN app.zip"; base64 -b 120 -i /tmp/app.zip; echo "END app.zip"
 ;;
 tour)
-xcrun simctl boot "$id"; perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$id" | tail -3 || true
+xcrun simctl boot "$id" || true; perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$id" | tail -3 || true
+xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 (perl -e 'alarm shift; exec @ARGV' 400 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 & echo $! > /tmp/rec)
 run test-without-building -only-testing:FeedbackUITests/Tour > /tmp/tour.log 2>&1 || true
 kill -INT "$(cat /tmp/rec)" || true; sleep 5

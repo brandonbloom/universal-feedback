@@ -32,3 +32,16 @@ jobs:
         run: bash .github/tmp-shots.sh after build
       - name: tour
         run: bash .github/tmp-shots.sh after tour
+
+      - name: package
+        if: always()
+        run: bash .github/tmp-shots.sh after package
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: swift test --package-path apps/macos 2>&1 | grep -vE "^\[|passed|started" | tail -80

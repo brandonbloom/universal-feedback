@@ -55,6 +55,7 @@ enum Samples {
             (Report(message: "Can I sort the list by date?", destination: "https://board.example"), 50),
             (sent("Search filters reset on return", "Search loses my filters when I go back to the results."), 2),
             (sent("Checkout button hidden", "The checkout button is under the keyboard on my phone.", to: "support@shop.example"), 28),
+            (sent("Sorting by date", "Sorting by date would help me find new results.", to: "sam@example.org"), 24 * 3),
             (sent("Results scroll position", "The results list scrolls back to the top."), 24 * 5),
         ]
         try? FileManager.default.createDirectory(at: library.folder, withIntermediateDirectories: true)
