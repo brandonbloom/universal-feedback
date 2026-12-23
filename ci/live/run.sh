@@ -35,6 +35,9 @@ read x y <<< "$(at)"; ./drive click $x $y; sleep 5; shot 11-recorded
 find received -type f | head -20
 ./drive hotkey; sleep 3; ./drive type "Leaving"; osascript -e 'tell application "Finder" to activate'; sleep 2; shot 13-switched-app
 read x y <<< "$(at)"; ./drive right $x $y; sleep 1; shot 14-right; ./drive esc
+./drive hotkey; sleep 3; ./drive type "Round"; sleep 1; ./drive click 715 658; sleep 3; ./drive type " trip"; sleep 1; shot 15-full
+./drive click 764 92; sleep 3; ./drive type "!"; ./drive key 6; sleep 1; ./drive type "?"; sleep 1; shot 16-back; ./drive send; sleep 4
+echo MESSAGES; cat received/*/report/feedback.md
 kill -0 $app && echo ALIVE
 ls ~/Library/Logs/DiagnosticReports; cat out/app.log
 cp -R received out/received
