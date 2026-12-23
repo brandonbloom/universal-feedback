@@ -156,6 +156,12 @@ To pause it, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.testflight`. M
 
 The app targets iOS 17 or later. Use synthetic data with a trusted test receiver and a separate test database.
 
+### Xcode Cloud
+
+Use `apps/ios/Feedback.xcodeproj` and the shared `Feedback` scheme. Generate the project locally before opening Xcode for setup. On the cloud builder, `apps/ios/ci_scripts/ci_post_clone.sh` verifies the pinned XcodeGen download and regenerates the project. To test this step in a clean checkout, run `CI_PRIMARY_REPOSITORY_PATH="$PWD" apps/ios/ci_scripts/ci_post_clone.sh` at the repository root.
+
+Start with a manual build without distribution. Keep the full CI release check and use only one uploader for a given build.
+
 ### Run in Simulator
 
 From the repository root, use Xcode and XcodeGen (tested with 2.49.1). Choose an installed simulator name.
