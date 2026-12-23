@@ -27,8 +27,8 @@ Clicking the icon opens the menu instead when something waits for you. Right-cli
 
 | Icon | Meaning |
 | --- | --- |
-| Pencil | You have an unsent draft from the last day. Choose **Continue Your Draft**. |
 | Dot | The team replied to your feedback or asked a question. Choose a question to answer it in Quick Feedback. |
+| Pencil | You have an unsent draft from the last day. Choose **Continue Your Draft**. |
 | Red timer | A recording is running. Click it to stop. |
 | Check mark | Your feedback arrived. It shows the receiver’s number for a few seconds. |
 

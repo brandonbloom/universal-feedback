@@ -207,7 +207,6 @@ struct QuickFeedbackForm: View {
         .keyboardShortcut(.return, modifiers: .command)
         .help("Send (⌘↩)")
         .disabled(!model.canSend)
-        .opacity(model.canSend ? 1 : 0.45)
     }
 
     private func send(confirmed: LocalSendChecks? = nil) {

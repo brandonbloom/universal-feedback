@@ -93,8 +93,8 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
         Image(nsImage: .feedbackMark(draft: false, waiting: false)).resizable().frame(width: 80, height: 80)
         Image(nsImage: .feedbackMark(draft: true, waiting: false)).resizable().frame(width: 80, height: 80)
         Image(nsImage: .feedbackMark(draft: false, waiting: true)).resizable().frame(width: 80, height: 80)
-        Image(nsImage: .feedbackMark(draft: true, waiting: true)).resizable().frame(width: 80, height: 80)
-        Image(nsImage: .feedbackMark(draft: true, waiting: true))
+        Image(nsImage: .feedbackMark(draft: true, waiting: false))
+        Image(nsImage: .feedbackMark(draft: false, waiting: true))
     }
     .padding(24)
 }

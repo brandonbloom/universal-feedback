@@ -53,7 +53,7 @@ enum MenuIcon: Equatable {
 }
 
 extension NSImage {
-    /// The mark with a pencil for an active draft and a dot for something to read.
+    /// The mark with a dot for something to read, or else a pencil for an active draft. Both would crowd it.
     @MainActor static func feedbackMark(draft: Bool, waiting: Bool) -> NSImage {
         let mark = feedbackMark
         guard draft || waiting else { return mark }
@@ -64,10 +64,10 @@ extension NSImage {
                 NSBezierPath(ovalIn: circle).fill()
                 NSGraphicsContext.current?.compositingOperation = .sourceOver
             }
-            if draft, let pencil = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: 9, weight: .heavy)) {
+            if !waiting, let pencil = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 11, weight: .black)) {
                 clear(CGRect(x: bounds.maxX - 11.5, y: -1, width: 12.5, height: 12.5))
-                pencil.draw(in: CGRect(x: bounds.maxX - 9.5, y: 0.5, width: 9, height: 9))
+                pencil.draw(in: CGRect(x: bounds.maxX - 9.5, y: 0, width: 10, height: 10))
             }
             if waiting {
                 clear(CGRect(x: bounds.maxX - 8.5, y: bounds.maxY - 8.5, width: 9.5, height: 9.5))
