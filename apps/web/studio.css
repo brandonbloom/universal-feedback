@@ -601,6 +601,7 @@ dialog > :is(header, footer) {
 }
 #note {
   flex: 1;
+  resize: none;
   field-sizing: content;
   max-height: 200px;
 }
@@ -610,8 +611,8 @@ dialog > :is(header, footer) {
 #modal #progress:empty {
   margin: 0;
 }
-#modal #progress {
-  color: var(--warning);
+#modal #progress.problem {
+  color: var(--danger);
 }
 
 @media (max-width: 520px) {

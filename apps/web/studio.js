@@ -610,6 +610,7 @@ async function run(action) {
   busy = true;
   const focused = document.activeElement;
   $("status").textContent = $("progress").textContent = "";
+  $("progress").className = "";
   // Leave the status out, so that it can still be announced.
   const locked = document.querySelectorAll("main > :not(#composer), #composer > :not(footer), footer > :not(#status, #reason)");
   for (const part of locked) part.inert = true;
@@ -617,7 +618,9 @@ async function run(action) {
   try {
     await action();
   } catch (error) {
-    $($("modal").open ? "progress" : "status").textContent = error.message;
+    const place = $($("modal").open ? "progress" : "status");
+    place.textContent = error.message;
+    if (place === $("progress")) place.className = "problem";
   } finally {
     busy = false;
     for (const part of locked) part.inert = false;
