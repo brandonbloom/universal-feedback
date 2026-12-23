@@ -31,7 +31,8 @@ A tracker with nothing more than a web page is complete. The composer shows the 
 
 A tracker MUST check who is asking before it shows, changes or removes anything. A reporter sees only their own reports. An `id`, a `ref` or a copy of the bundle is never enough.
 
-- **Signed in:** a website can use its own session. For other software, a 401 SHOULD point to sign-in with [OAuth protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728).
+- **Signed in:** a website can use its own session. Other software signs in as the [identity spec](identity.md) describes, and a 401 SHOULD point the way.
+- **From a known device:** a tracker can also accept [proof from a device](identity.md#7-proof-from-a-device). Then the device is the reporter.
 - **Not signed in:** a tracker MAY give `page` and `report` addresses that are hard to guess and work for that one report. The sender keeps them private.
 
 Anyone with a copy of a bundle can send it again. So when an unsigned report is repeated, the answer MUST leave out `page` and `report`. A guest who loses the first answer loses the link, but the report is still delivered.

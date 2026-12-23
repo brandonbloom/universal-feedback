@@ -2,7 +2,7 @@
 
 Edition 2026.12.22, unstable. The SDKs, apps and receivers in this project use it. Nothing outside does yet, so it can still change.
 
-A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has [its own spec](tracker.md). Sending is the same for both.
+A **sink** accepts feedback and gives nothing back. It is the smallest complete UFB receiver. A **tracker** is a sink that also lets people follow their reports, and has [its own spec](tracker.md). Sending is the same for both. Neither needs to know who is writing. For one that does, there is the [identity spec](identity.md).
 
 MUST, SHOULD and MAY have their [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) meanings.
 
@@ -162,7 +162,7 @@ If `size` or `sha256` is given, a reader MUST check it. A listed file that is ne
 
 ### 1.5 Reading safely
 
-Everything in a report is untrusted. A reader MUST NOT run a file, load remote content or render raw HTML from the message by default. No field proves who sent a report, and no ID gives access to one.
+Everything in a report is untrusted. A reader MUST NOT run a file, load remote content or render raw HTML from the message by default. No field proves who sent a report, and no ID gives access to one. For proof, see the [identity spec](identity.md).
 
 ## 2. Sending
 
@@ -190,7 +190,8 @@ Nothing is sent until the reporter chooses to send, and the composer MUST first 
 | --- | --- | --- |
 | Any 2xx | The report is safely stored | Say it was sent. The body may be empty. |
 | 400 | The report is invalid | Keep the draft and show the problem |
-| 401, 403 | Sign-in or permission is needed | Keep the draft |
+| 401 | The receiver needs to know who this is | Keep the draft, and offer to sign in if the sender can. See the [identity spec](identity.md). |
+| 403 | This person or device may not send here | Keep the draft and show the reason |
 | 409 | This ID was already used for different content | Keep the draft. Give it a new ID only if the reporter wants to send it again. |
 | 410 | A report with this ID was removed | Don't send it again |
 | 413 | Too large | Offer to remove files or save the bundle |
@@ -303,6 +304,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | `email` | A mailbox, for a site with no sink. Used only if `send` is missing. |
 | `security` | Where to report a security problem privately: an email address or an `https` web page. See 3.1. |
 | `tracker` | Where a reporter can follow reports. See the [tracker spec](tracker.md). |
+| `identity` | Whether the receiver would like to know who is writing, or has to. See the [identity spec](identity.md). |
 
 A sender looks only at the page's own origin, and only when the reporter opens feedback or asks for a destination. It sends no cookies, doesn't follow redirects, and stops reading at 32 KiB. It ignores fields it doesn't know.
 

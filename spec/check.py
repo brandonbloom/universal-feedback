@@ -254,6 +254,8 @@ def main():
                             for part in (HERE / "tracker.md").read_text().split("```json\n")[1:])
     Draft202012Validator(load("report.schema.json")).validate(report)
     SITE.validate(description | site)
+    for part in (HERE / "identity.md").read_text().split("```json\n")[1:]:
+        SITE.validate(description | json.loads(part.split("```")[0]))
     if not answer.keys() <= report.keys():
         raise ValueError("The answer to a report uses fields the report doesn't have")
     failed = 0

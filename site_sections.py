@@ -16,6 +16,7 @@ groups = {
     "Specification": {
         "sink": "Sink",
         "tracker": "Tracker",
+        "identity": "Identity",
         "content": "Content types",
         "annotations": "Annotations",
         "privacy": "Privacy",
@@ -47,7 +48,7 @@ groups = {
 }
 
 # These pages live in spec/. The decision log is a working document, so only a preview includes it.
-spec = {"sink", "tracker"}
+spec = {"sink", "tracker", "identity"}
 preview = os.getenv("UFB_PREVIEW") == "1"
 if preview:
     spec.add("decisions")
