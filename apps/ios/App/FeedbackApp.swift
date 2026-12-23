@@ -219,6 +219,7 @@ struct Editor: View {
     @FocusState private var addressing: Bool
     @State private var previousDestination = ""
     @State private var showingDestination = false
+    @State private var showingDestinationError = false
     @State private var viewing: Attachment?
     @State private var annotating: Attachment?
     @State private var detailsExpanded = false
@@ -378,18 +379,40 @@ struct Editor: View {
     private var draft: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                HStack(spacing: 4) {
+                    let icon = report.destinationIcon
+                    let failure = report.destinationError(editing: addressing)
                     Text("To").foregroundStyle(.secondary).accessibilityHidden(true)
+                    if let icon {
+                        Image(systemName: icon.symbol)
+                            .imageScale(.small)
+                            .foregroundStyle(.secondary)
+                            .help(icon.name)
+                            .accessibilityHidden(true)
+                    }
                     TextField("Email, website or repository", text: $report.destinationText)
                         .fontWeight(.semibold)
+                        .foregroundStyle(failure == nil ? Color.primary : .red)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .keyboardType(.emailAddress).textContentType(.emailAddress).submitLabel(.next)
                         .focused($addressing)
-                        .accessibilityLabel("To")
+                        .accessibilityLabel(icon.map { "To, " + $0.name } ?? "To")
                         .onSubmit { finishAddress() }
                         .onChange(of: addressing) { changedAddressFocus() }
                         .frame(minHeight: 44)
-                    if placeName != nil {
+                    if let failure {
+                        Button { showingDestinationError = true } label: {
+                            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Destination error")
+                        .accessibilityValue(failure)
+                        .help(failure)
+                        .popover(isPresented: $showingDestinationError) {
+                            Text(failure).padding().frame(maxWidth: 300)
+                                .presentationCompactAdaptation(.popover)
+                        }
+                    } else if placeName != nil {
                         Button("Destination details", systemImage: "info.circle") { showingDestination = true }
                             .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
                     }
@@ -416,11 +439,6 @@ struct Editor: View {
                     SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
                                   copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
                                   undo: { report.security = false })
-                } else if let repository = report.repository, !addressing {
-                    Text("GitHub Issues · \(repository.name) · Sending unavailable")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else if placeName == nil, !addressing, !report.destination.isEmpty {
-                    Text("Finish the email address or website to send this.").font(.caption).foregroundStyle(.secondary)
                 }
                 if showsFrom, !addressing { fromLine }
                 Divider()
@@ -502,13 +520,20 @@ struct Editor: View {
     private var destinationSuggestions: [DestinationSuggestion] {
         let recent = library.recentDestinations().map { address in
             if let match = DestinationPlugin.github.matches(address).first {
-                return DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: "arrow.up.right.square",
+                return DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: DestinationIcon.github.symbol,
                                              chosen: match.url == report.repository?.url, address: match.url.absoluteString)
             }
-            return DestinationSuggestion(title: address, icon: address.contains("@") ? "envelope" : "globe",
+            let icon: DestinationIcon = if EmailMessage.address(address) != nil {
+                .email
+            } else if address.hasPrefix("http://") {
+                .local
+            } else {
+                .website
+            }
+            return DestinationSuggestion(title: address, icon: icon.symbol,
                                          chosen: address == report.destination)
         }
-        let all = [DestinationSuggestion(title: Household.name, icon: "house", chosen: household)] + recent
+        let all = [DestinationSuggestion(title: Household.name, icon: DestinationIcon.household.symbol, chosen: household)] + recent
         // The destination that was there is something to change, not something to search for.
         return DestinationSuggestion.matching(report.destination == previousDestination ? "" : report.destinationText, in: all)
     }
@@ -519,10 +544,6 @@ struct Editor: View {
     }
 
     private func finishAddress() {
-        guard placeName != nil || report.repository != nil || securitySite != nil else {
-            addressing = true
-            return
-        }
         cursor.focus = cursor.position ?? MessagePosition()
         addressing = false
     }

@@ -234,7 +234,7 @@ final class EmailTests: XCTestCase {
         XCTAssertEqual(model.destinationText, "alex@example.org")
         model.enterDestination("sam@example.org, alex@example.org")
         XCTAssertNil(model.email)
-        XCTAssertEqual(model.destinationHint, "Send to one email address at a time.")
+        XCTAssertEqual(model.destinationError(editing: false), "Send to one email address at a time.")
         model.enterDestination("")
         XCTAssertNil(model.email)
         XCTAssertNil(model.receiver)

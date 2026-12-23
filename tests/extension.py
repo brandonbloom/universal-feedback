@@ -365,7 +365,7 @@ def delivery(browser):
     for address, problem in (("missing.test", "Enter an email address instead"), ("sam@example", "Enter an email address"),
                              ("127.0.0.1:57704", "public website"), ("printer.local", "public website")):
         popup.find(address)
-        expect(page.locator("#target")).to_contain_text(problem)
+        expect(page.locator("#destination-error")).to_contain_text(problem)
         # Nothing can go to the last destination while the field names another.
         expect(send).to_be_hidden()
     assert not any("127.0.0.1" in url or "printer" in url for url in popup.lookups)
@@ -386,6 +386,8 @@ def delivery(browser):
     # A site that takes only text can have answers, but not files.
     popup.open()
     popup.find("text.test")
+    icon = page.locator(".destination-icon")
+    expect(icon).to_have_accessible_name("Website")
     expect(page.locator("#form")).to_be_visible()
     popup.message.fill("Words")
     expect(send).to_be_enabled()
@@ -396,7 +398,8 @@ def delivery(browser):
     popup.button("Remove selection.txt").click()
     expect(send).to_be_enabled()
     page.locator("#to").fill("")
-    expect(page.locator("#where")).to_contain_text("save a copy")
+    expect(page.locator(".destination-error")).to_be_hidden()
+    expect(icon).to_be_hidden()
     expect(send).to_be_hidden()
     expect(page.locator("#export")).to_be_visible()
 
@@ -405,11 +408,15 @@ def delivery(browser):
     popup.message.fill("Keep this")
     for address in ("ufb+github://github.com/owner/repo?query", "ufb+other://github.com/owner/repo"):
         popup.find(address)
-        expect(page.locator("#where")).to_contain_text("Check the destination address")
+        expect(page.locator("#destination-error")).to_contain_text("Check the destination address")
         expect(send).to_be_hidden()
     popup.find("ufb+github://github.com/owner/repo")
     expect(page.locator("#to")).to_have_value("owner/repo")
-    expect(page.locator("#where")).to_contain_text("GitHub Issues")
+    expect(icon).to_have_accessible_name("GitHub Issues")
+    expect(page.locator("#to")).to_have_attribute("aria-invalid", "true")
+    page.locator(".destination-error").click()
+    expect(page.locator("#destination-error")).to_be_visible()
+    expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
     expect(send).to_be_hidden()
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
@@ -424,7 +431,7 @@ def delivery(browser):
     asking.page.get_by_label("Name", exact=True).fill("Sam")
     assert asking.save()[0]["from"] == "Sam"
     asking.find("members.test")
-    expect(asking.page.locator("#target")).to_contain_text("needs to know who is writing")
+    expect(asking.page.locator("#destination-error")).to_contain_text("needs to know who is writing")
     expect(asking.page.locator("#send")).to_be_hidden()
     assert not asking.posts
     asking.done()
@@ -531,7 +538,7 @@ def security(browser):
     expect(page.locator("#send")).to_be_hidden()
     assert popup.lookups == before
     undo.click()
-    expect(page.locator("#where")).to_contain_text("GitHub Issues")
+    expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
     mark.click()
     expect(panel.get_by_role("link", name="Open github.com")).to_be_visible()
     popup.find("bare.test")

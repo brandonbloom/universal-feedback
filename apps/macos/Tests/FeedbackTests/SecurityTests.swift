@@ -47,7 +47,7 @@ final class SecurityTests: XCTestCase {
         XCTAssertEqual(model.securityRoute?.page?.absoluteString, "https://github.com/example/board/security")
         XCTAssertNil(model.email)
         XCTAssertNil(model.receiver)
-        XCTAssertFalse(model.destinationHint.contains("Press Return"))
+        XCTAssertNil(model.destinationError(editing: false))
 
         model.enterDestination("example.org")
         XCTAssertNil(model.securityRoute)

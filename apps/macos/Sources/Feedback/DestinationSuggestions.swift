@@ -1,4 +1,32 @@
 import SwiftUI
+import UFB
+
+/// The kind of address recognized in To, independent of delivery availability.
+enum DestinationIcon: String {
+    case github, email, website, local, household, other
+
+    var symbol: String {
+        switch self {
+        case .github: "dot.circle"
+        case .email: "envelope"
+        case .website: "globe"
+        case .local: "desktopcomputer"
+        case .household: "house"
+        case .other: "arrow.up.right.square"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .github: DestinationPlugin.github.name
+        case .email: DestinationPlugin.email.name
+        case .website: DestinationPlugin.website.name
+        case .local: "Local receiver"
+        case .household: "Household"
+        case .other: "Other destination"
+        }
+    }
+}
 
 /// Somewhere to send a draft. A plugin can supply an address distinct from its label.
 struct DestinationSuggestion: Equatable {

@@ -61,16 +61,20 @@ const suggested = mountSuggestions({
 });
 bindMenu($("add-tool"), $("tools"), () => busy);
 bindMenu($("more"), $("actions"), () => busy, true);
+const local = {
+  url: location.origin + "/feedback",
+  name: "Local demo",
+  later: true,
+};
 const to = mountDestination($("to-field"), {
+  localName: local.name,
   suggestions: () => [
     ...(hosted ? [] : [{ title: local.name, detail: "A receiver on this computer, for sample data", pick: () => pick(local) }]),
     ...used.map(place => ({ title: placeName(place), pick: () => pick(place) })),
   ],
   edited(text, missing, resolved) {
-    if (missing) return routeDraft(null, missing, true, resolved);
-    const email = typedMailbox(text);
-    routeDraft(email ? { email } : null, text.trim() && (text.includes("@") ? "Finish the email address to send this."
-      : "Press Enter to ask this website where its feedback goes."), true);
+    const email = !missing && typedMailbox(text);
+    routeDraft(email ? { email } : null, missing, true, resolved);
   },
   enter: lookUp,
   done: () => editor.focus(),
@@ -117,11 +121,6 @@ function renderContext() {
   section.hidden = !section.childElementCount;
 }
 
-const local = {
-  url: location.origin + "/feedback",
-  name: "Local demo",
-  later: true,
-};
 // Where the draft goes now, and the usual destination that a security problem sets aside.
 // A website or a resolved destination without delivery can still name a security contact.
 let selected, usual, place, secure;
@@ -143,7 +142,7 @@ async function markSecurity(on) {
   draft = undefined;
   if (on) await routeSecurity();
   else {
-    to.set(usual ? placeName(usual) : place?.title ?? place ?? "");
+    to.set(usual ? placeName(usual) : place?.title ?? place ?? "", place?.plugin);
     selectDestination(usual, place?.missing);
     draftRecipient &&= recipient();
   }
@@ -153,6 +152,7 @@ async function markSecurity(on) {
 
 // Only a marked draft makes us ask for security.txt.
 async function routeSecurity() {
+  to.error();
   const mark = secure, site = usual, page = site?.origin ?? place?.page ?? (typeof place === "string" ? place : null);
   if (site === local) mark.route = { kind: "usual", say: "Marked as a security problem. This demo stays on your computer." };
   else if (site?.email && !site.origin) mark.route = securityRoute({ typed: site.email });
@@ -184,6 +184,10 @@ function showSecurity() {
 
 function showDestination(missing) {
   const target = $("target");
+  if (!secure && place?.missing) {
+    to.error(place.missing);
+    missing = "";
+  }
   target.replaceChildren();
   // “To” already shows an email address.
   const address = element("bdi", selected?.url ?? "");
@@ -295,7 +299,8 @@ async function lookUp(text) {
     await routeSecurity();
   } else {
     if (!text.includes("@")) place = text;
-    showDestination(missing);
+    to.error(missing);
+    showDestination("");
   }
   return Boolean(selected);
 }
@@ -519,7 +524,7 @@ function reset() {
   imported = false;
   if (secure) {
     secure = undefined;
-    to.set(usual ? placeName(usual) : place?.title ?? place ?? "");
+    to.set(usual ? placeName(usual) : place?.title ?? place ?? "", place?.plugin);
     selectDestination(usual, place?.missing);
   }
   fill({}, [""], []);
@@ -576,7 +581,7 @@ async function load(file) {
   // The report carries its own mark.
   if (secure) {
     secure = undefined;
-    to.set(usual ? placeName(usual) : place?.title ?? place ?? "");
+    to.set(usual ? placeName(usual) : place?.title ?? place ?? "", place?.plugin);
   }
   selectDestination(usual, place?.missing);
   draftRecipient = recipient();

@@ -30,10 +30,19 @@ const autosave = menu.querySelector("#autosave");
 const saveDraft = menu.querySelector("#save-draft");
 const retention = menu.querySelector("#retention");
 
+// Our own docs send to the collector on this computer, through the page.
+const docs = {
+  name: "Local collector", audience: "private", docs: true,
+  send: { url: "http://127.0.0.1:57704/feedback", accepts: ["text/markdown", "application/zip"], maxBytes: 16 * 1024 ** 2 },
+};
+
+let to;
 const tool = {
   header: openButton,
   menu,
-  mountDestination: container => mountDestination(container, { suggestions, edited, enter, done: () => tool.draft.focus() }),
+  mountDestination: container => to = mountDestination(container, {
+    localName: docs.name, suggestions, edited, enter, done: () => tool.draft.focus(),
+  }),
   capture: captureTab,
   markSecurity,
   captureLabel: "Screenshot of this tab",
@@ -48,11 +57,6 @@ composer.addEventListener("close", () => window.close());
 
 /* ---------- Destination ---------- */
 
-// Our own docs send to the collector on this computer, through the page.
-const docs = {
-  name: "Local collector", audience: "private", docs: true,
-  send: { url: "http://127.0.0.1:57704/feedback", accepts: ["text/markdown", "application/zip"], maxBytes: 16 * 1024 ** 2 },
-};
 // What the chosen site published or the address someone typed, and the tab it
 // belongs to, if any. The shown one is what the composer has now.
 let site, shown;
@@ -130,13 +134,17 @@ function markSecurity(on) {
   }
   secure = undefined;
   ++lookupId;
-  if (place?.missing) return showDestination(place.missing, place.title);
-  showDestination(site || !place ? "Enter an email address or website, or save a copy."
+  if (place?.missing) {
+    showDestination("", place.title);
+    return to.error(place.missing);
+  }
+  showDestination(site || !place ? "Enter a destination or save a copy."
     : "This site doesn’t say where to send feedback. Any email address works.", site ? placeName(site) : undefined);
 }
 
 // Only a marked draft makes us read security.txt.
 async function routeSecurity() {
+  to.error();
   const mark = secure, from = site;
   if (from?.email && !from.origin) mark.route = securityRoute({ typed: from.email });
   else if (from?.docs) mark.route = securityRoute(from);
@@ -170,10 +178,7 @@ function edited(text, missing, resolved) {
   if (secure && resolved?.page) return routeSecurity();
   if (secure) secure.route = email ? securityRoute({ typed: email })
     : { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
-  if (missing) return showDestination(missing);
-  showDestination(!text.trim() ? "Enter an email address or website, or save a copy."
-    : text.includes("@") ? "Finish the email address to send this."
-    : "Press Enter to ask this website where its feedback goes.");
+  showDestination(missing);
 }
 
 async function enter(address) {
@@ -189,8 +194,10 @@ async function enter(address) {
       await routeSecurity();
       return Boolean(secure?.route?.contact);
     }
-    if (lookupId === started + 1) showDestination(error instanceof TypeError || !error.message
-      ? "Couldn’t find where this site takes feedback." : error.message);
+    if (lookupId === started + 1) {
+      to.error(error instanceof TypeError || !error.message ? "Couldn’t find where this site takes feedback." : error.message);
+      showDestination("");
+    }
     return false;
   }
 }
@@ -226,10 +233,10 @@ function showDestination(missing, text) {
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
   if (shown?.site === site && shown.possible === possible && shown.secure === secure) return;
   shown = { site, possible, secure };
-  if (identity?.required) return draft.setDestination(undefined, {
-    missing: "This site needs to know who is writing, and the extension can’t sign in there. Enter an email address, or save a copy.",
-    form, text, security: secure,
-  });
+  if (identity?.required) {
+    draft.setDestination(undefined, { missing: "", form, text, security: secure });
+    return to.error("This site needs to know who is writing, and the extension can’t sign in there. Enter an email address, or save a copy.");
+  }
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form, text, security: secure });
   draft.setDestination({
     name, audience, privacy, email, identity, url: send?.url,

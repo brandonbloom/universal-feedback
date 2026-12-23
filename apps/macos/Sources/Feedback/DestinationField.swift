@@ -7,6 +7,7 @@ struct DestinationSearch: Equatable {
     var typed: String?
     var highlighted: Int?
     var closed = false
+    var submitted = false
     /// What “To” said before they typed. Escape puts it back.
     var original: String?
 }
@@ -21,6 +22,7 @@ struct DestinationField: View {
     /// Go to the message, whatever “To” says.
     let leave: () -> Void
     @State private var inspecting = false
+    @State private var showingError = false
 
     private var suggestions: [DestinationSuggestion] {
         search.closed ? [] : model.destinationSuggestions(for: search.typed)
@@ -35,6 +37,7 @@ struct DestinationField: View {
     }
 
     var body: some View {
+        let error = model.destinationError(editing: focused && !search.submitted)
         HStack(spacing: 8) {
             Text("To").foregroundStyle(.secondary)
             if model.destination != nil {
@@ -42,8 +45,15 @@ struct DestinationField: View {
                 details
                 Spacer()
             } else {
+                if let plugin = model.matchedPlugin {
+                    Image(systemName: plugin.icon.symbol)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(plugin.name)
+                        .help(plugin.name)
+                }
                 TextField("Email address or repository", text: Binding(get: { model.destinationText }, set: { enter($0) }))
                     .textFieldStyle(.plain).fontWeight(.semibold)
+                    .foregroundStyle(error == nil ? Color.primary : Color.red)
                     // No email content type. macOS would offer the person’s own address over this list.
                     .autocorrectionDisabled()
                     .overlay(alignment: .leading) {
@@ -86,6 +96,19 @@ struct DestinationField: View {
                             search = DestinationSearch()
                         }
                     }
+                if let error {
+                    Button { showingError.toggle() } label: {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+                    }
+                    .buttonStyle(.plain)
+                    .help(error)
+                    .accessibilityLabel("Destination error")
+                    .accessibilityValue(error)
+                    .popover(isPresented: $showingError) {
+                        Text(verbatim: error).frame(width: 240, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true).padding()
+                    }
+                }
                 details
                 Button("Show suggestions", systemImage: "chevron.down") {
                     let open = focused && !suggestions.isEmpty
@@ -131,7 +154,10 @@ struct DestinationField: View {
         return .handled
     }
 
-    private func submit() { choose(highlighted) }
+    private func submit() {
+        search.submitted = true
+        choose(highlighted)
+    }
 
     @ViewBuilder private var details: some View {
         if let endpoint = model.receiver {

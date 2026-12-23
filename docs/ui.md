@@ -39,7 +39,9 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 
 - Suggest the destinations this person already has: the open site, the preset and recent addresses kept on the device. Narrow the list as they type, with the best matches first. Picking one works by pointer, keyboard and touch.
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
+- Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable.
 - While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
+- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
 ### From appears when it matters
