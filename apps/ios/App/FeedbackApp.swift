@@ -38,7 +38,14 @@ import UFB
 }
 
 @main struct FeedbackApp: App {
+    var body: some Scene {
+        WindowGroup { FeedbackList() }
+    }
+}
+
+private struct FeedbackList: View {
     @Environment(\.scenePhase) private var phase
+    // An App's color scheme doesn't follow the device, so read it in a view.
     @Environment(\.colorScheme) private var colors
     @AppStorage("householdDestination") private var useHousehold = false
     @State private var session = HouseholdSession()
@@ -52,88 +59,86 @@ import UFB
                 $0.reference?.uuidString.localizedCaseInsensitiveContains(search) == true
         }
     }
-    var body: some Scene {
+    var body: some View {
         @Bindable var presentation = presentation
-        return WindowGroup {
-            NavigationStack {
-                List(matches) { entry in
-                    Button {
-                        do { presentation.selected = try library.load(entry.id) }
-                        catch { presentation.error = error.localizedDescription }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(entry.title).lineLimit(2).foregroundStyle(.primary)
-                            HStack {
-                                Text(entry.status)
-                                Spacer()
-                                Text(entry.modified, style: .date).foregroundStyle(.secondary)
-                            }.font(.caption)
-                            if let tracked = entry.tracked {
-                                ReplyBadge(report: tracked, session: session)
-                            }
-                        }
-                    }
-                    .swipeActions {
-                        Button("Delete", role: .destructive) { presentation.deleting = entry }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-                .background(colors.feedbackBackground)
-                .searchable(text: $search, prompt: "Subject, status or reference")
-                .overlay {
-                    if !search.isEmpty && matches.isEmpty {
-                        ContentUnavailableView.search(text: search)
-                    } else if library.entries.isEmpty {
-                        ContentUnavailableView {
-                            VStack {
-                                Image("Gus").resizable().scaledToFit().frame(height: 112)
-                                    .foregroundStyle(colors.feedbackForeground).accessibilityHidden(true)
-                                Text("No feedback yet")
-                            }
-                        } description: {
-                            Text("Write a note or pick a file. Drafts stay on this device.")
+        return NavigationStack {
+            List(matches) { entry in
+                Button {
+                    do { presentation.selected = try library.load(entry.id) }
+                    catch { presentation.error = error.localizedDescription }
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(entry.title).lineLimit(2).foregroundStyle(.primary)
+                        HStack {
+                            Text(entry.status)
+                            Spacer()
+                            Text(entry.modified, style: .date).foregroundStyle(.secondary)
+                        }.font(.caption)
+                        if let tracked = entry.tracked {
+                            ReplyBadge(report: tracked, session: session)
                         }
                     }
                 }
-                .navigationTitle("Feedback")
-                .toolbar {
-                    if session.signedIn, session.account?.access.onDevice == false {
-                        Button("Sign out of Fulbloom", systemImage: "rectangle.portrait.and.arrow.right") {
-                            session.signOut()
+                .swipeActions {
+                    Button("Delete", role: .destructive) { presentation.deleting = entry }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(colors.feedbackBackground)
+            .searchable(text: $search, prompt: "Subject, status or reference")
+            .overlay {
+                if !search.isEmpty && matches.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                } else if library.entries.isEmpty {
+                    ContentUnavailableView {
+                        VStack {
+                            Image("Gus").resizable().scaledToFit().frame(height: 112)
+                                .foregroundStyle(colors.feedbackForeground).accessibilityHidden(true)
+                            Text("No feedback yet")
                         }
+                    } description: {
+                        Text("Write a note or pick a file. Drafts stay on this device.")
                     }
                 }
-                .safeAreaInset(edge: .bottom) {
-                    Button { presentation.selected = Report.newDraft(useHousehold: useHousehold) } label: {
-                        Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
+            }
+            .navigationTitle("Feedback")
+            .toolbar {
+                if session.signedIn, session.account?.access.onDevice == false {
+                    Button("Sign out of Fulbloom", systemImage: "rectangle.portrait.and.arrow.right") {
+                        session.signOut()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(colors.feedbackForeground)
-                    .foregroundStyle(colors.feedbackBackground)
-                    .controlSize(.large).padding()
                 }
-                .task {
-                    do { try library.reload() }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button { presentation.selected = Report.newDraft(useHousehold: useHousehold) } label: {
+                    Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(colors.feedbackForeground)
+                .foregroundStyle(colors.feedbackBackground)
+                .controlSize(.large).padding()
+            }
+            .task {
+                do { try library.reload() }
+                catch { presentation.error = error.localizedDescription }
+            }
+            .task(id: phase) {
+                guard phase == .active else { return }
+                presentation.receive(SharedInbox(), useHousehold: useHousehold)
+                // Look for questions about what was sent before.
+                if library.entries.contains(where: { $0.tracked != nil }) { await session.resume() }
+            }
+            .sheet(item: $presentation.selected) { report in
+                Editor(report: report, library: library, session: session)
+            }
+            .confirmationDialog("Delete only the local copy?", isPresented: .presenting($presentation.deleting),
+                                titleVisibility: .visible, presenting: presentation.deleting) { entry in
+                Button("Delete", role: .destructive) {
+                    do { try library.delete(entry.id) }
                     catch { presentation.error = error.localizedDescription }
                 }
-                .task(id: phase) {
-                    guard phase == .active else { return }
-                    presentation.receive(SharedInbox(), useHousehold: useHousehold)
-                    // Look for questions about what was sent before.
-                    if library.entries.contains(where: { $0.tracked != nil }) { await session.resume() }
-                }
-                .sheet(item: $presentation.selected) { report in
-                    Editor(report: report, library: library, session: session)
-                }
-                .confirmationDialog("Delete only the local copy?", isPresented: .presenting($presentation.deleting),
-                                    titleVisibility: .visible, presenting: presentation.deleting) { entry in
-                    Button("Delete", role: .destructive) {
-                        do { try library.delete(entry.id) }
-                        catch { presentation.error = error.localizedDescription }
-                    }
-                }
-                .failure($presentation.error)
             }
+            .failure($presentation.error)
         }
     }
 }
