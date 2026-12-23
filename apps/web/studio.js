@@ -65,7 +65,8 @@ const to = mountDestination($("to-field"), {
     ...(hosted ? [] : [{ title: local.name, detail: "A receiver on this computer, for sample data", pick: () => pick(local) }]),
     ...used.map(place => ({ title: placeName(place), pick: () => pick(place) })),
   ],
-  edited(text) {
+  edited(text, missing) {
+    if (missing) return routeDraft(null, missing, true);
     const email = typedMailbox(text);
     routeDraft(email ? { email } : null, text.trim() && (text.includes("@") ? "Finish the email address to send this."
       : "Press Enter to ask this website where its feedback goes."), true);

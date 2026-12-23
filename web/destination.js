@@ -21,25 +21,110 @@ export function typedMailbox(text) {
   } catch { /* Not finished, or a website. */ }
 }
 
+const reservedOwners = new Set([
+  "settings", "orgs", "users", "search", "topics", "marketplace", "login", "notifications",
+  "features", "explore", "sponsors", "collections", "enterprise", "about", "apps", "organizations",
+]);
+const repositoryPages = new Set(["issues", "pull", "tree", "blob", "releases", "commit", "discussions", "actions"]);
+
+function github(text) {
+  // Inspect the original path. URL parsing collapses dot segments and default ports.
+  if (/[\s\p{Cc}]/u.test(text)) return;
+  const web = /^(?:https:\/\/)?github\.com\//i.test(text);
+  const canonical = /^ufb\+github:\/\/github\.com\//i.test(text);
+  let path = text.replace(/^(?:(?:https|ufb\+github):\/\/)?github\.com\//i, "");
+  if (web) path = path.split(/[?#]/, 1)[0];
+  if (!canonical) path = path.replace(/\/$/, "");
+  const [owner, repo, ...rest] = path.split("/");
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(owner) || reservedOwners.has(owner.toLowerCase()) ||
+      !repo || !/^[a-z0-9_.-]{1,100}$/i.test(repo) || repo === "." || repo === ".." || /\.git$/i.test(repo)) return;
+  if (rest.length && (!web || !repositoryPages.has(rest[0]))) return;
+  try {
+    if (rest.some(part => !part || /^(?:\.|\.\.)$|[\/\\]/.test(decodeURIComponent(part)))) return;
+  } catch { return; }
+  const title = (owner + "/" + repo).toLowerCase();
+  return { title, url: "ufb+github://github.com/" + title };
+}
+
+function website(text) {
+  if (text.includes("@") || /\s/.test(text)) return;
+  try {
+    const site = new URL(text.includes("://") ? text : "https://" + text);
+    if (!["https:", "http:"].includes(site.protocol) || site.username || site.password) return;
+    if (!text.includes("://") && !site.hostname.includes(".") && site.hostname !== "localhost") return;
+    if (site.hostname === "github.com" && github(text)) return;
+    return { title: site.host, url: site.origin };
+  } catch { /* Still typing. */ }
+}
+
+export const destinationPlugins = [
+  {
+    id: "email", name: "Email", scheme: "mailto",
+    patterns: ["name@example.org", "mailto:name@example.org"],
+    match(text) {
+      const title = typedMailbox(text);
+      if (title) return { title, url: "mailto:" + title };
+    },
+  },
+  {
+    id: "github", name: "GitHub Issues", scheme: "ufb+github",
+    patterns: ["owner/repo", "github.com/owner/repo", "https://github.com/owner/repo",
+      ...Array.from(repositoryPages, page => "github.com/owner/repo/" + page),
+      "ufb+github://github.com/owner/repo"],
+    match: github,
+  },
+  {
+    id: "website", name: "Website", scheme: "https",
+    patterns: ["example.org", "https://example.org/page"],
+    match: website,
+  },
+];
+
+/** Local candidates only. The host still checks website permissions and discovers the sink. */
+export function resolveDestinations(input, registry = destinationPlugins) {
+  const text = input.trim();
+  if (!text) return [];
+  const scheme = /^(mailto|ufb\+[^:]*):/i.exec(text)?.[1].toLowerCase();
+  const matches = [];
+  for (const plugin of registry) {
+    if (scheme && plugin.scheme !== scheme) continue;
+    const match = plugin.match(text);
+    if (match) matches.push({ plugin, ...match });
+  }
+  const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  matches.sort((a, b) => compare(a.plugin.name, b.plugin.name) || compare(a.title, b.title) ||
+    compare(a.url, b.url) || compare(a.plugin.id, b.plugin.id));
+  const seen = new Set();
+  return matches.filter(({ url }) => !seen.has(url) && seen.add(url));
+}
+
+function unavailable(matches) {
+  if (matches.length > 1) return "Choose a destination.";
+  const match = matches[0];
+  if (match && !["email", "website"].includes(match.plugin.id))
+    return `${match.plugin.name} · Sending to ${match.title} isn’t available. You can save a copy.`;
+}
+
 /**
  * “To”, as in a mail app: type an address, or pick a suggestion from the list under it.
  *
- * The host decides what the text means. It must drop the last destination in
- * edited(), so a draft can't go there while the field says something else.
+ * The host must drop the last destination in edited(), so a draft can't go
+ * there while the field says something else. A missing message prevents delivery.
  * @param {HTMLElement} container
  * @param {object} host
+ * @param {Array} [host.registry] Local destination plugins.
  * @param {() => {title: string, detail?: string, pick: () => any}[]} host.suggestions
- * @param {(text: string) => void} host.edited Called for every change.
+ * @param {(text: string, missing?: string) => void} host.edited Called for every change.
  * @param {(text: string) => Promise<boolean>} host.enter Look up finished text. Returns whether it worked.
  * @param {() => void} host.done Someone chose a destination with the keyboard or from the list.
  */
-export function mountDestination(container, { suggestions, edited, enter, done }) {
+export function mountDestination(container, { suggestions, edited, enter, done, registry }) {
   adoptStyles(container.getRootNode(), css);
   container.classList.add("to-field");
   container.innerHTML = `<label for="to">To</label>
     <input id="to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="places"
       inputmode="email" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false"
-      placeholder="Email address or website">
+      placeholder="Email, website or repository">
     <div id="places" class="places" role="listbox" aria-label="Suggested destinations" popover="manual"></div>`;
   const input = container.querySelector("input"), list = container.querySelector(".places");
   let items = [], active = -1, unresolved = false;
@@ -60,10 +145,16 @@ export function mountDestination(container, { suggestions, edited, enter, done }
     const text = input.value.trim(), words = text.toLowerCase();
     // The destination that was there is something to change, not something to search for.
     const search = unresolved && words, complete = typedMailbox(text);
+    const matches = search ? resolveDestinations(text, registry) : [];
+    const ambiguous = matches.length > 1;
     const title = item => item.title.toLowerCase();
     items = suggestions().filter(item => !search || title(item).includes(words) && (title(item) !== words || !complete));
     if (search) items.sort((a, b) => title(b).startsWith(words) - title(a).startsWith(words)); // Best matches first.
-    if (search && !words.includes("@") && words.includes(".") && !items.some(item => item.title === words))
+    if (unavailable(matches)) {
+      items = matches.map(match => ({
+        title: match.title, detail: match.plugin.name, pick: () => submit(text, [match]),
+      }));
+    } else if (search && matches[0]?.plugin.id === "website" && words.includes(".") && !items.some(item => item.title === words))
       items.push({ title: text, detail: "Ask this website where its feedback goes", pick: () => submit(text) });
     list.replaceChildren(...items.map((item, index) => {
       const option = document.createElement("div");
@@ -86,11 +177,23 @@ export function mountDestination(container, { suggestions, edited, enter, done }
     list.style.top = box.bottom + 2 + "px";
     input.setAttribute("aria-expanded", "true");
     // Return keeps a finished address, even if a longer one starts the same way.
-    highlight(search && !complete ? 0 : -1);
+    highlight(search && !complete && !ambiguous ? 0 : -1);
   }
-  async function submit(text) {
+  async function submit(text, matches = resolveDestinations(text, registry)) {
+    if (matches.length > 1) return false;
     unresolved = false;
-    return enter(text);
+    const match = matches[0];
+    if (!match) {
+      edited(text, text.includes("@") ? "Enter an email address, such as sam@example.org." : "Check the destination address.");
+      return false;
+    }
+    const missing = unavailable(matches);
+    if (missing) {
+      input.value = match.title;
+      edited(input.value, missing);
+      return true;
+    }
+    return enter(match.url);
   }
   async function choose(item) {
     hide();
@@ -104,7 +207,7 @@ export function mountDestination(container, { suggestions, edited, enter, done }
   input.onclick = show;
   input.oninput = () => {
     unresolved = true;
-    edited(input.value);
+    edited(input.value, unavailable(resolveDestinations(input.value, registry)));
     show();
   };
   input.onblur = () => {
@@ -131,6 +234,7 @@ export function mountDestination(container, { suggestions, edited, enter, done }
       event.preventDefault();
       if (active >= 0) return choose(items[active]);
       const text = input.value.trim();
+      if (unresolved && resolveDestinations(text, registry).length > 1) return show();
       hide();
       if (text && await submit(text)) done();
     }

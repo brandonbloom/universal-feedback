@@ -66,6 +66,15 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     .frame(width: size.width, height: size.height)
 }
 
+#Preview("GitHub destination") {
+    let model = Composer()
+    model.enterDestination("github.com/example/catalog/issues")
+    model.finishDestination()
+    model.draft.message = "The search results disappear when I go back."
+    model.cursor.focus = nil
+    return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
+}
+
 #Preview("Quick Feedback") {
     quickPreview { model in
         model.draft.message = "The filters are gone when I come back from a result."

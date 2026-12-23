@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Somewhere to send a draft. Choosing it is the same as typing its title.
+/// Somewhere to send a draft. A plugin can supply an address distinct from its label.
 struct DestinationSuggestion: Equatable {
     let title: String
     let icon: String
     var chosen = false
+    var address: String?
 
     /// The best matches first. What is already typed in full isn’t a suggestion.
     static func matching(_ text: String, in all: [DestinationSuggestion]) -> [DestinationSuggestion] {
@@ -31,7 +32,7 @@ struct DestinationSuggestions: View {
     var body: some View {
         if !suggestions.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(suggestions.enumerated()), id: \.element.title) { index, suggestion in
+                ForEach(Array(suggestions.enumerated()), id: \.offset) { index, suggestion in
                     Row(suggestion: suggestion, highlighted: index == highlighted) { choose(suggestion) }
                 }
             }

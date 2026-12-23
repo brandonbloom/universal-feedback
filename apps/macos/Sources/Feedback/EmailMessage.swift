@@ -39,11 +39,7 @@ struct EmailMessage: Identifiable, Sendable {
 
     /// One ASCII mailbox with no display name or header syntax, matching web/mail.js.
     static func address(_ text: String) -> String? {
-        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.lowercased().hasPrefix("mailto:") { text.removeFirst(7) }
-        let pattern = #"\A(?=.{1,64}@)[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}\z"#
-        guard text.utf8.count <= 254, text.range(of: pattern, options: .regularExpression) != nil else { return nil }
-        return text
+        DestinationPlugin.email.matches(text).first?.name
     }
 
     private static func firstWords(_ message: String) -> String? {

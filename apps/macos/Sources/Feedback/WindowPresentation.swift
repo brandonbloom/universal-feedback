@@ -1,6 +1,6 @@
 import AppKit
 
-// Track only our two top-level windows. Sheets, status items and invisible
+// Track only our top-level windows. Sheets, status items and invisible
 // AppKit implementation windows should never keep the Dock icon alive.
 struct FeedbackWindows {
     private var open = Set<ObjectIdentifier>()
@@ -15,7 +15,7 @@ struct FeedbackWindows {
 enum FeedbackAppPolicy {
     private static var windows = FeedbackWindows()
 
-    /// True while the composer or a sent report is open, even if minimized or hidden.
+    /// True while a feedback or settings window is open, even if minimized or hidden.
     static var hasOpenWindow: Bool { windows.policy == .regular }
 
     static func show(_ window: NSWindow) {

@@ -3,7 +3,7 @@ import UFB
 
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }
-    var receiver: URL? { destination ?? (email == nil && unfinished == nil ? LocalReceiver.endpoint(port: port) : nil) }
+    var receiver: URL? { destination ?? (email == nil && external == nil && unfinished == nil ? LocalReceiver.endpoint(port: port) : nil) }
     var presetName: String { approval == nil ? "Local feedback" : "Codex on this Mac" }
     var receiverName: String {
         if approvesMessage { return "Codex on this Mac" }
@@ -21,6 +21,7 @@ extension Composer {
     func useCustomPort(_ value: String) {
         guard destination == nil, !busy, LocalReceiver.endpoint(port: value) != nil else { return }
         email = nil
+        external = nil
         unfinished = nil
         port = value
     }
@@ -28,6 +29,7 @@ extension Composer {
     func usePreset() {
         guard destination == nil, !busy, let presetPort else { return }
         email = nil
+        external = nil
         unfinished = nil
         port = presetPort
     }
@@ -36,37 +38,73 @@ extension Composer {
     var destinationText: String {
         if let unfinished { return unfinished }
         if let email { return email }
+        if let external { return external.name }
         guard let receiver else { return "" }
         if approvesMessage || port == presetPort { return receiverName }
         return "127.0.0.1:\(receiver.port ?? 0)"
     }
 
-    /// Use the text as soon as it names a destination. Until then there is none,
-    /// so a draft can’t go to the last one while the field says something else.
+    private func matches(_ text: String) -> [DestinationMatch] {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Copied from a mail app: Sam <sam@example.org>
+        if let match = words.wholeMatch(of: #/[^<>]*<([^<>]+)>/#) {
+            return DestinationPlugin.email.matches(String(match.1))
+        }
+        return DestinationPlugin.matches(words, in: plugins)
+    }
+
+    var pendingMatches: [DestinationMatch] { unfinished.map(matches) ?? [] }
+
+    /// Invalidate the old recipient immediately. Keep a pasted or partially typed URL intact
+    /// until the person finishes editing, even when its prefix already names a repository.
     func enterDestination(_ text: String) {
         guard destination == nil, !busy, text != destinationText else { return }
-        var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Copied from a mail app: Sam <sam@example.org>
-        if let match = words.wholeMatch(of: #/[^<>]*<([^<>]+)>/#) { words = String(match.1) }
-        if EmailMessage.address(words) != nil {
-            useEmail(words)
-        } else if presetPort != nil, words.caseInsensitiveCompare(presetName) == .orderedSame {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if presetPort != nil, words.caseInsensitiveCompare(presetName) == .orderedSame {
             usePreset()
-        } else if let match = words.wholeMatch(of: #/(?:http://)?127\.0\.0\.1:(\d+)/?/#),
-                  LocalReceiver.endpoint(port: String(match.1)) != nil {
-            useCustomPort(String(match.1))
-        } else {
-            email = nil
-            unfinished = text
+            return
         }
+        let choices = matches(words)
+        if choices.count == 1, let match = choices.first {
+            if match.pluginID == DestinationPlugin.email.id { return useEmail(match.name) }
+            if match.pluginID == DestinationPlugin.localReceiver.id, let port = match.url.port {
+                return useCustomPort(String(port))
+            }
+        }
+        email = nil
+        external = nil
+        unfinished = text
+    }
+
+    func finishDestination() {
+        guard !busy, destination == nil else { return }
+        let choices = pendingMatches
+        guard choices.count == 1, let match = choices.first,
+              match.pluginID != DestinationPlugin.website.id else { return }
+        external = match
+        unfinished = nil
+    }
+
+    private func suggestion(_ match: DestinationMatch) -> DestinationSuggestion {
+        let plugin = plugins.first { $0.id == match.pluginID }
+        return DestinationSuggestion(title: "\(plugin?.name ?? match.pluginID) · \(match.name)",
+                                     icon: "arrow.up.right.square", chosen: external?.url == match.url,
+                                     address: match.url.absoluteString)
     }
 
     /// - Parameter typed: Nil until the person types. A destination that is already there
     ///   is something to change, not something to search for.
     func destinationSuggestions(for typed: String?) -> [DestinationSuggestion] {
+        let choices = pendingMatches
+        if choices.count > 1 { return choices.map(suggestion) }
         var seen = Set<String>()
         let addresses = recentAddresses().filter { seen.insert($0.lowercased()).inserted }
         var all = addresses.map { DestinationSuggestion(title: $0, icon: "envelope", chosen: $0 == email) }
+        for entry in draftEntries {
+            guard let url = entry.externalURL, seen.insert(url.absoluteString).inserted,
+                  let match = restoredDestination(url) else { continue }
+            all.append(suggestion(match))
+        }
         if let presetPort {
             all.insert(DestinationSuggestion(title: presetName, icon: "desktopcomputer",
                                              chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
@@ -75,7 +113,23 @@ extension Composer {
         return Array(DestinationSuggestion.matching(typed ?? "", in: all).prefix(8))
     }
 
+    func restoredDestination(_ url: URL) -> DestinationMatch? {
+        let choices = matches(url.absoluteString)
+        guard choices.count == 1, let match = choices.first, match.url == url,
+              match.url.scheme?.hasPrefix("ufb+") == true else { return nil }
+        return match
+    }
+
     var destinationHint: String {
+        let choices = pendingMatches
+        if choices.count > 1 { return "Choose a destination from the list." }
+        if let match = external ?? choices.first, match.pluginID != DestinationPlugin.website.id {
+            if draft.security, match.pluginID == DestinationPlugin.github.id, securityRoute == nil {
+                return "Press Return to look for a private contact on GitHub."
+            }
+            let name = plugins.first { $0.id == match.pluginID }?.name ?? match.pluginID
+            return "Can’t send to \(name). Save a bundle or choose another destination."
+        }
         guard let text = unfinished?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             return "Enter an email address to send, or save offline."
         }
@@ -111,21 +165,28 @@ extension Composer {
 
     var securityRoute: SecurityRoute? {
         guard draft.security else { return nil }
-        if let foundSecurity, unfinished == foundSecurity.place || foundSecurity.route.email != nil && foundSecurity.route.email == email {
+        if let foundSecurity, securityPlace == foundSecurity.place || foundSecurity.route.email != nil && foundSecurity.route.email == email {
             return foundSecurity.route
         }
         if let email { return .chosen(email) }
         return receiver == nil ? nil : .chosen(receiverName == "Custom local receiver" ? "a receiver on this Mac" : receiverName)
     }
 
-    var canFindSecurity: Bool {
-        guard draft.security, !searchingSecurity, let text = unfinished else { return false }
-        return !text.contains("@") && text.contains(".")
+    private var securityPlace: String? {
+        let choices = pendingMatches
+        guard choices.count <= 1 else { return nil }
+        if let match = external ?? choices.first, match.pluginID == DestinationPlugin.github.id {
+            return "https://github.com/" + match.name
+        }
+        guard let text = unfinished, !text.contains("@"), text.contains(".") else { return nil }
+        return text
     }
+
+    var canFindSecurity: Bool { draft.security && !searchingSecurity && securityPlace != nil }
 
     /// Ask the site in “To” for its private contact. An email address replaces the site there.
     func findSecurity(using connection: Connection = .direct) async {
-        guard canFindSecurity, !busy, let place = unfinished else { return }
+        guard canFindSecurity, !busy, let place = securityPlace else { return }
         searchingSecurity = true
         defer { searchingSecurity = false }
         let draftID = localID
@@ -134,7 +195,7 @@ extension Composer {
         catch { route = .none }
         // This app sends to websites only by email.
         if route == .usual { route = .none }
-        guard localID == draftID, draft.security, unfinished == place else { return }
+        guard localID == draftID, draft.security, securityPlace == place else { return }
         if let address = route.email { useEmail(address) }
         foundSecurity = FoundSecurity(place: place, route: route)
     }

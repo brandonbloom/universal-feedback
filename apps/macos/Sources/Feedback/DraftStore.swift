@@ -7,6 +7,7 @@ struct DraftEntry: Identifiable, Sendable {
     let retry: Bool
     let fileCount: Int
     var searchable: [String] = []
+    var externalURL: URL?
 
     func matches(_ query: String) -> Bool {
         query.isEmpty || title.localizedStandardContains(query) ||
@@ -45,13 +46,15 @@ struct DraftStore: Sendable {
         let files: [Part]
         let notes: [FileNote]?
         var security: Bool?
+        var externalURL: URL?
 
         func entry(_ id: UUID) -> DraftEntry {
             let text = title?.value ?? MessageDocument.words(message).trimmingCharacters(in: .whitespacesAndNewlines)
             let label = text.isEmpty ? files.first?.artifact.name ?? "No subject" : text
             return DraftEntry(id: id, title: String(label.prefix(100)).split(whereSeparator: \.isWhitespace)
                 .joined(separator: " "), modified: modified, retry: retry, fileCount: files.count,
-                searchable: [title?.value ?? "", message] + files.map { $0.artifact.name })
+                searchable: [title?.value ?? "", message] + files.map { $0.artifact.name },
+                externalURL: security == true ? nil : externalURL)
         }
     }
 
@@ -153,16 +156,16 @@ struct DraftStore: Sendable {
     }
 
     @discardableResult
-    func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, retry: Bool = false) throws -> DraftEntry {
+    func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, externalURL: URL? = nil, retry: Bool = false) throws -> DraftEntry {
         if retry {
-            guard LocalReceiver.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
+            guard externalURL == nil, LocalReceiver.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
         let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app?.name,
                             version: draft.app?.version,
                             port: port, originalPort: draft.originalPort, email: email, retry: retry, modified: Date(),
                             files: draft.files.map { Part(artifact: $0.info, isRecording: $0.isRecording) },
-                            notes: draft.notes, security: draft.security)
+                            notes: draft.notes, security: draft.security, externalURL: externalURL)
         let data = try JSONEncoder().encode(record)
         guard data.count <= metadataLimit else { throw Problem("Draft text is too long to save.") }
         try prepare()
@@ -192,7 +195,7 @@ struct DraftStore: Sendable {
         return record.entry(id)
     }
 
-    func load(_ id: UUID) throws -> (draft: Draft, port: String, email: String?, retry: Bool) {
+    func load(_ id: UUID) throws -> (draft: Draft, port: String, email: String?, externalURL: URL?, retry: Bool) {
         try privateDirectory(directory, create: false)
         let folder = directory.appendingPathComponent(id.uuidString)
         let saved = try record(in: folder)
@@ -210,10 +213,10 @@ struct DraftStore: Sendable {
                           security: saved.security ?? false,
                           files: files, notes: saved.notes ?? [])
         if saved.retry {
-            guard LocalReceiver.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
+            guard saved.externalURL == nil, LocalReceiver.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
-        return (draft, saved.port, saved.email.map { EmailMessage.address($0) ?? "" }, saved.retry)
+        return (draft, saved.port, saved.email.map { EmailMessage.address($0) ?? "" }, saved.externalURL, saved.retry)
     }
 
     func delete(_ id: UUID) throws {

@@ -68,6 +68,9 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
+    var plugins = DestinationPlugin.macPlugins
+    /// Resolved, but without direct delivery in this app.
+    @Published var external: DestinationMatch? { didSet { draftChanged() } }
     /// What the person typed after “To” while it isn’t a destination yet. Nothing can be sent until it is.
     @Published var unfinished: String? { didSet { draftChanged() } }
     /// What a site answered, and the text it was asked about.
@@ -111,6 +114,7 @@ final class Composer: ObservableObject {
         titles.clear()
         draft = Draft()
         email = nil
+        external = nil
         unfinished = nil
         foundSecurity = nil
         cursor.position = nil
@@ -373,7 +377,10 @@ struct Editor: View {
     }
 
     private func choose(_ suggestion: DestinationSuggestion?) {
-        if let suggestion { model.enterDestination(suggestion.title) }
+        if let suggestion {
+            model.enterDestination(suggestion.address ?? suggestion.title)
+        }
+        model.finishDestination()
         if model.canFindSecurity {
             search.closed = true
             Task { await model.findSecurity() }

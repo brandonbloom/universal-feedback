@@ -1,0 +1,45 @@
+import SwiftUI
+import UFB
+
+extension DestinationPlugin {
+    static let localReceiver = DestinationPlugin(
+        id: "local", name: "Local receiver", scheme: "http",
+        patterns: ["127.0.0.1:port", "http://127.0.0.1:port"]
+    ) { text in
+        guard let match = text.wholeMatch(of: #/(?:http:\/\/)?127\.0\.0\.1:(\d+)/?/#),
+              let endpoint = LocalReceiver.endpoint(port: String(match.1)) else { return [] }
+        return [("127.0.0.1:\(match.1)", endpoint)]
+    }
+
+    static var macPlugins: [DestinationPlugin] {
+        (builtIns + [.localReceiver]).sorted { $0.name < $1.name }
+    }
+}
+
+struct DestinationSettings: View {
+    let plugins: [DestinationPlugin]
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(plugins, id: \.id) { plugin in
+                    DisclosureGroup(plugin.name) {
+                        ForEach(plugin.patterns, id: \.self) { pattern in
+                            Text(verbatim: pattern).monospaced().textSelection(.enabled)
+                        }
+                    }
+                }
+            } header: {
+                Text("Destination plugins")
+            } footer: {
+                Text("Expand a plugin to see the addresses it recognizes in To. GitHub issues can’t be sent from this app yet.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460, height: 370)
+    }
+}
+
+#if DEBUG
+#Preview("Destination settings") { DestinationSettings(plugins: DestinationPlugin.macPlugins) }
+#endif

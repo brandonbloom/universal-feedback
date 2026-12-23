@@ -400,6 +400,20 @@ def delivery(browser):
     expect(send).to_be_hidden()
     expect(page.locator("#export")).to_be_visible()
 
+    # A repository address clears delivery without probing GitHub or losing the draft.
+    before = popup.lookups[:]
+    popup.message.fill("Keep this")
+    for address in ("ufb+github://github.com/owner/repo?query", "ufb+other://github.com/owner/repo"):
+        popup.find(address)
+        expect(page.locator("#where")).to_contain_text("Check the destination address")
+        expect(send).to_be_hidden()
+    popup.find("ufb+github://github.com/owner/repo")
+    expect(page.locator("#to")).to_have_value("owner/repo")
+    expect(page.locator("#where")).to_contain_text("GitHub Issues")
+    expect(send).to_be_hidden()
+    expect(popup.message).to_have_value("Keep this")
+    assert popup.lookups == before
+
     # A page that changed under the popup never gets the report.
     popup.open()
     popup.message.fill("Late")

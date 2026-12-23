@@ -161,13 +161,14 @@ async function routeSecurity() {
 const placeName = ({ docs, email, origin, name }) => docs ? name : email ?? new URL(origin).host;
 
 // Typing drops the last destination, so nothing can go there by mistake.
-function edited(text) {
+function edited(text, missing) {
   ++lookupId;
-  const email = typedMailbox(text);
+  const email = !missing && typedMailbox(text);
   site = email && { email };
   place = undefined;
   if (secure) secure.route = email ? securityRoute({ typed: email })
     : { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
+  if (missing) return showDestination(missing);
   showDestination(!text.trim() ? "Enter an email address or website, or save a copy."
     : text.includes("@") ? "Finish the email address to send this."
     : "Press Enter to ask this website where its feedback goes.");

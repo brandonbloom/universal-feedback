@@ -246,6 +246,13 @@ final class MessageDocumentTests: XCTestCase {
         try await type("ale")
         try press("\u{1b}", 53)
         try await wait { model.email == "sam@example.or" && window.firstResponder is MessageTextView }
+
+        try await type("https://github.com/Owner/Repo/issues/123")
+        XCTAssertNil(model.email)
+        XCTAssertNil(model.receiver)
+        try press("\r", 36)
+        try await wait { model.destinationText == "owner/repo" && window.firstResponder is MessageTextView }
+        XCTAssertEqual(model.external?.url.absoluteString, "ufb+github://github.com/owner/repo")
     }
 
     @MainActor
