@@ -27,6 +27,10 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does the recipient have to take part? | No. This is the key feature. Someone can type any email address and send feedback, and UFB shows only in small ways, such as one optional line with a link. | |
 | What is all this for? | A no-brainer choice for businesses and hobbyists, fully self-hosted, that makes feedback channels discoverable and standard instead of always bespoke. | |
 | How does the format change? | Editions are named by date. Once stable, they only add and never break compatibility. | |
+| Do people have to say who they are? | No. Some receivers may require it. Most will be open, and encourage it. | |
+| When does someone sign in? | At either of two times: when choosing a destination, which can bring suggestions and questions, or when sending, if the receiver enforces access. | |
+| How does an app introduce itself to a login service? | With a public web address that describes it, so nobody registers every app everywhere. | |
+| Is proof from a device part of the standard? | As an optional extension, as standard as possible. Anything that only works for one platform is labeled as such. | |
 | Can an email be read as a report? | Yes. Any inbox can then be a receiver. The exact mapping is still a proposal. | Real emails read badly |
 
 ## Proposed
@@ -66,7 +70,15 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does a report say what was declined? | No. | 1 | |
 | Why name `platform`, `os`, `browser` and `device`? | So a composer can fill them in for any site that asks. | 1 | |
 | Are `component`, `traceId` and `subjectSource` fields? | No. Unknown fields are kept, so an app can still add them. | 5 | Two receivers need one |
-| How does a receiver ask for sign-in? | 401, pointing to OAuth metadata where software needs it. | 4 | |
+| How does a receiver ask for sign-in? | `identity` in the site description to ask, or to warn that it is required. A 401 pointing to OAuth metadata to insist. | Brandon's asking and requiring, 4 | |
+| Does choosing a destination open a login? | No. The composer offers it, and the reporter starts it. | 1 | |
+| What can a signed-in description change? | The form, tracker and limits. Never where the report goes or who can read it. | 1 | A receiver needs separate inboxes for each person |
+| Does signing in send any of the draft? | No, not even the subject. | 1 | |
+| Must a composer show that a report carries an identity? | Yes, before Send, and it can be left out unless it is required. | 1 | |
+| Which address does a token work for? | Every address under the receiver's resource, by whole path segments. RFC 9728 asks for an exact match, and an update to it is proposed. | 2, 4 | The update is rejected |
+| What is the standard proof from a device? | The IETF draft for client attestation: the app's maker vouches, so receivers never deal with Apple or Google. | Brandon's "as standard as possible", 4 | It stalls |
+| Why keep a separate Apple proof? | It needs no service from the app's maker, which suits an app that reports to its own maker. | 2 | The standard one is as easy to run |
+| Does one device key work for several receivers? | No. That would let them compare notes. | 1 | |
 | What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
 | Is there a fixed list of statuses? | No. `status` is a few words, plus `needsReply`. Brandon's notes rule out a required workflow. | 5 | Clients need to sort by status |
 | What is a reply? | Another report, sent to the first one's address. | 4, 5 | |

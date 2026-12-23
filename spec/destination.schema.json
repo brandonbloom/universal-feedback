@@ -26,6 +26,22 @@
       "anyOf": [{"pattern": "^[^\\s@<>,;:/]+@[^\\s@<>,;:/]+$"}, {"pattern": "^https://[^\\s@]+$"}],
       "description": "Where to report a security problem privately: an email address or a web page."
     },
+    "identity": {
+      "type": "object",
+      "description": "Whether the receiver would like to know who is writing, or has to.",
+      "properties": {
+        "required": {"type": "boolean", "description": "Whether a report without identity is refused. Missing means false."},
+        "why": {"type": "string", "minLength": 1, "description": "One line on what the reporter gets out of it."},
+        "resource": {"type": "string", "pattern": "^https://[^\\s@?#]+$", "description": "The receiver's OAuth resource identifier."},
+        "site": {"type": "string", "format": "uri-reference", "minLength": 1, "description": "Where a signed-in person gets a description made for them."},
+        "device": {
+          "type": "object",
+          "additionalProperties": {"type": "object"},
+          "description": "The kinds of proof from a device that the receiver accepts, each with its settings."
+        }
+      }
+    },
+    "person": {"type": "string", "minLength": 1, "description": "Who is signed in, for display. Only in a description made for one person."},
     "tracker": {
       "type": "object",
       "description": "Where a reporter can follow reports.",
