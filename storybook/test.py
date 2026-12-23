@@ -56,7 +56,7 @@ with sync_playwright() as p:
         dark = story.endswith("-dark")
         if group == "composer":
             expect(frame.locator("dialog").first).to_have_css(
-                "background-color", "rgb(33, 49, 69)" if dark else "rgb(255, 255, 255)")
+                "background-color", "rgb(31, 34, 38)" if dark else "rgb(255, 255, 255)")
         elif group == "studio":
             expect(frame.locator("html")).to_have_css(
                 "background-color", "rgb(22, 35, 53)" if dark else "rgb(243, 241, 235)")
@@ -97,16 +97,16 @@ with sync_playwright() as p:
                 frame.locator("#subject").fill("Sorting clears the search field")
                 expect(frame.locator("#generated")).to_be_hidden()
             frame.get_by_role("button", name="Leave out Selected text").click()
-            frame.locator("button.send").first.click()
+            frame.locator("#send").click()
             expect(frame.locator("output")).to_have_text("Feedback sent")
             expect(frame.locator("#details")).to_have_text(re.compile(r"#\d+"))
         else:
             expect(frame.locator("dialog.composer")).to_have_css(
-                "background-color", "rgb(33, 49, 69)" if dark else "rgb(255, 255, 255)")
+                "background-color", "rgb(31, 34, 38)" if dark else "rgb(255, 255, 255)")
             expect(frame.locator("#where")).to_contain_text("Reading list · Private")
             if "capture" in story:
                 expect(frame.locator(".placed img")).to_be_visible()
-            frame.get_by_role("button", name="Open…").click()
+            frame.get_by_role("button", name="Drafts and history").click()
             frame.get_by_role("button", name="Back to draft").click()
             expect(frame.locator("#recent")).to_be_hidden()
             frame.locator("#send").click()
