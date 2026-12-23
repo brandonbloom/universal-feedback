@@ -13,14 +13,14 @@ The sink spec's words and compatibility promise apply here too.
 | Kind | What the receiver learns | Set by |
 | --- | --- | --- |
 | Nothing | Someone sent this | The default |
-| A `reply` address or a name | What the reporter typed. Anyone can type anything. | [`feedback.md`](sink.md#11-feedbackmd) |
+| A `from` name or a `reply` address | What the reporter typed. Anyone can type anything. | [`feedback.md`](sink.md#11-feedbackmd) |
 | An ordinary email | An address. Its mail server may vouch for the domain, and for little else. | [Reading an email](sink.md#6-reading-an-email-as-a-report) |
 | A device | A genuine copy of an app sent this, and it is the same copy as last time. Not who held it. | [Section 7](#7-proof-from-a-device) |
 | A signed-in person | An account that the receiver, or a login service it trusts, recognizes | Sections 3 to 6 |
 
 A receiver that only wants a way to write back should ask for `reply` in its [form](sink.md#4-asking-for-details). That needs no login and no more of this page.
 
-Identity belongs to a delivery, never to the report. It isn't written in `feedback.md`, and a copy of the bundle doesn't carry it.
+Verified identity belongs to a delivery, never to the report. It isn't written in `feedback.md`, and a copy of the bundle doesn't carry it. What the reporter says about themselves, in `from` and `reply`, is part of the report like any other words of theirs.
 
 ## 2. Asking and requiring
 
@@ -107,7 +107,7 @@ Content-Type: application/problem+json
 {"status": 401, "detail": "Sign in to send feedback to Example Labs."}
 ```
 
-**What a resource covers.** A resource covers an address if both have the same scheme, host and port, and the resource's path is the start of the address's path, matched by whole segments. So `https://feedback.example.net/` covers every address on that host. The sender MUST check that the metadata's own `resource` covers the address it is about to use. RFC 9728 asks for an exact match after a 401. A [proposed update](https://datatracker.ietf.org/doc/draft-mcguinness-oauth-rfc9728bis/) has the rule used here, which one receiver with several addresses needs.
+**What a resource covers.** A resource covers an address if both have the same scheme, host and port, and the resource's path is the start of the address's path, matched by whole segments. So `https://feedback.example.net/` covers every address on that host. Receivers that share a host with others, such as `https://feedback.example.net/alice/`, MUST name their own path, or their tokens could go to a neighbor. The sender MUST check that the metadata's own `resource` covers the address it is about to use. RFC 9728 asks for an exact match after a 401. A [proposed update](https://datatracker.ietf.org/doc/draft-mcguinness-oauth-rfc9728bis/) has the rule used here, which one receiver with several addresses needs.
 
 **Scopes.** Ask for the `scope` in the 401, or else the metadata's `scopes_supported`, or else none. UFB defines no scopes of its own.
 
@@ -132,7 +132,7 @@ A receiver SHOULD use a login service that supports the second. The app's name i
 ## 5. What the reporter sees
 
 - **Who is asking.** Before a login opens, the composer shows the destination, its `why` as plain text, and the login service's domain.
-- **What goes with the report.** Beside Send, the composer shows the account or device that the receiver will learn about. If there is none, it says nothing more.
+- **What goes with the report.** A **From** line shows the account or device that the receiver will learn about. See 5.1.
 - **A way out.** If identity is only asked for, sending without it is as easy as sending with it, also for someone who is signed in. A composer MUST NOT add identity to a report because the reporter once signed in for another reason without showing it, or drop it without saying so.
 - **Sign out.** The composer lists its sign-ins, and lets the reporter end each one. That deletes the tokens, and [revokes](https://www.rfc-editor.org/rfc/rfc7009) them if the service can.
 
@@ -140,9 +140,36 @@ A composer keeps tokens in the system's protected storage, separately for each r
 
 Each receiver has its own sign-in. A composer MUST NOT tell one receiver about another, or use one identifier for several.
 
+### 5.1 The From line
+
+**From** sits beside **To**, as in a mail app. It is the one place that says who the report comes from. Most reports come from nobody in particular, so most of the time it is hidden.
+
+A composer MUST show it when any of these is true:
+
+- An account or a device will be verified with this report.
+- The receiver asks for identity, or requires it.
+- The report has a `from` field.
+- It will leave from an account of the reporter's that the recipient sees, such as their email address.
+
+Otherwise the composer hides it, and SHOULD let the reporter bring it up. An embedded composer for people who are already signed in shows it too, even if it can't be changed there.
+
+| The reporter chooses | The report says | The receiver can verify |
+| --- | --- | --- |
+| Nothing | No `from` | Nothing |
+| A name they type, such as `Sam from the front desk` | `from: Sam from the front desk` | Nothing |
+| **Anonymous** | `from: anonymous` | Nothing |
+| An account, or this device | No `from`, unless they also type one | The account or device |
+
+- A composer MUST NOT fill in `from` by itself. It can suggest a name, as for any other field.
+- It MUST show a typed name differently from a verified account, and so must whoever displays the report.
+- **Anonymous is a choice, not just an empty field.** It tells the receiver not to ask who this was. Choosing it also takes the account, the device and `reply` off the report. The reporter can add `reply` again.
+- If the receiver requires identity, or the report goes by email, **Anonymous** can't keep that promise. The composer MUST NOT offer it there. Someone who still wants to be called something else can type a name, and the line shows both: "sam@example.org, as Night shift".
+- **Anonymous** covers what the composer sends. It doesn't hide the network address, or what the message and pictures give away. A composer MUST NOT promise more.
+
 ## 6. What the receiver does
 
-- **Keep proof apart from claims.** Store the verified account or device beside the report, and show it apart from what the report says. A `reply` address isn't verified because the sender signed in with some account.
+- **Keep proof apart from claims.** Store the verified account or device beside the report, and show it apart from what the report says. A `from` name or a `reply` address isn't verified because the sender signed in with some account.
+- **Respect `from: anonymous`.** Don't try to work out who it was, and don't ask the reporter to say.
 - **Knowing isn't allowing.** Who may send, read or change what is the receiver's own policy. A sender only needs the right answer: 401 for "who are you?" and 403 for "not you".
 - **Check every request**, including the later files, the tracker and `identity.site`. Upload addresses are the exception, because they are [hard to guess](sink.md#23-files-that-arrive-later) and only add one file.
 - **Check that a token was made for this receiver**, not just that it is valid.
@@ -209,6 +236,7 @@ Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST ma
 | `identity` in a site description, and signing in | Not built. The iPhone app has a sign-in for one private tracker only. |
 | `apple-app-attest` | Built for that tracker, before this page. Its last step is named `session`, its answer has other field names, and its tokens work only under `/device/`. |
 | `oauth-client-attestation` | Not built |
+| The From line | Not built. The SDKs keep and show a `from` field, as they do any field they don't know. |
 
 ## 9. Why it works this way
 
@@ -218,4 +246,5 @@ Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST ma
 - **The receiver's answer is the rule.** The description helps a composer ask at a good time. It can be out of date or missing, and the 401 still works.
 - **OAuth, not something of ours.** Login services, libraries and system browsers support it already. What is left for UFB is where to start and what to show.
 - **A signed-in description can't move the report.** Otherwise a receiver could show one destination to everyone and another after the login, when people check less.
+- **From is hidden until it matters.** A line that is nearly always empty would make people wonder whether they have to fill it in. A line that appears only when there is something to know gets read.
 - **Devices are an extension.** A proof needs an app maker and a platform to vouch for it. A new composer from a stranger can't have one, and it must not be shut out of ordinary receivers.

@@ -70,6 +70,7 @@ Every field is optional.
 | `app` | The product the feedback is about. |
 | `version` | The version of that product. |
 | `url` | The page the feedback is about. |
+| `from` | Who the reporter says they are, in their own words, such as `Sam` or `anonymous`. Never proof. See the [From line](identity.md#51-the-from-line). |
 | `reply` | An email address the reporter agreed to share for replies. |
 | `platform` | Where the product was running: `web`, `ios`, `android`, `macos`, `windows`, `linux` or another word. |
 | `os`, `browser`, `device` | The reporter's system, browser and device, such as `iOS 26.1`. |
@@ -241,7 +242,7 @@ A report can go to any email address. The person who gets it doesn't need UFB, o
 | --- | --- |
 | Subject | `subject`, or the first words of the message |
 | Text | The message. Where it places a file, the file's name in square brackets |
-| After the message | The details the reporter chose to include, one to a line, such as `Version: 2.4`. Never `ufb`, `id`, `files` or `via`. |
+| After the message | The details the reporter chose to include, one to a line, such as `Version: 2.4`. Never `ufb`, `id`, `files` or `via`. A `from` name goes here too, as `From: Night shift`. |
 | Attachments | Every file in `attachments/` and `data/`, under its own name, except [comments](#5-comments-on-files-and-pages) |
 | Last line | Optionally, one short line that mentions UFB, with a link |
 
@@ -481,6 +482,7 @@ An email is not a bundle. This section says how to turn one into a bundle.
 | Text | The message |
 | Attachments | Files in `attachments/`, with names made safe as in section 1.2 |
 | `Reply-To`, or else `From` | `reply` |
+| The name in `From`, if it has one | `from`, unless the details below give one |
 | `Date` | `time`. It is when the email was written, the closest there is. |
 | `Message-ID` | `id`: the [version 5 UUID](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-5) of its [`mid:` address](https://www.rfc-editor.org/rfc/rfc2392) in the URL namespace, so reading the same email twice gives the same report |
 

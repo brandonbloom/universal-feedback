@@ -42,6 +42,16 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
+### From appears when it matters
+
+Most feedback comes from nobody in particular, so keep **From** hidden. Show it under **To** when the receiver will learn an account or device, when it asks who is writing, or when the person wants to say.
+
+- Offer the choices in one menu: no name, a typed name, **Anonymous**, and any account signed in for this destination.
+- Make a verified account look different from a typed name.
+- Leave **Anonymous** out where the receiver would know anyway, such as in email.
+
+The [identity spec](identity.html#51-the-from-line) has the rules. No app has this line yet.
+
 ### A private way for security problems
 
 Offer **Security problem?** beside the destination, and again in the question before a public report. Marking a draft changes where it goes, never what it says, and sends nothing.
