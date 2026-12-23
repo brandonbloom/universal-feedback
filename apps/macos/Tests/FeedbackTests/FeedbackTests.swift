@@ -162,7 +162,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertEqual(verify.terminationStatus, 0)
         let index = folder.deletingLastPathComponent().appendingPathComponent("history")
         let recent = RecentFeedback(directory: index)
-        recent.install(in: NSMenu(), composer: model) {}
+        recent.install(in: NSMenu(), composer: model, actions: DraftActions())
         let lost = Connection { request in
             let answer = try await Connection.direct.perform(request)
             if request.httpMethod == "POST" { throw URLError(.networkConnectionLost) }
