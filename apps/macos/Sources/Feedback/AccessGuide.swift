@@ -11,11 +11,14 @@ enum GuideLayout {
     private static let sidebar: CGFloat = 219
     private static let overhang: CGFloat = 32
     private static let inset: CGFloat = 8
+    // System Settings opens about this tall. In a taller window, stay up near
+    // the list rather than sinking to the bottom edge.
+    private static let reach: CGFloat = 625
 
     static func dock(in settings: CGRect, visible: CGRect) -> CGRect {
         let width = max(420, settings.width - sidebar + overhang - inset)
         let x = settings.maxX - inset - width
-        let y = settings.minY + inset
+        let y = settings.maxY - min(settings.height, reach) + inset
         return CGRect(x: min(max(x, visible.minX + inset), max(visible.minX + inset, visible.maxX - width - inset)),
                       y: max(y, visible.minY + inset), width: width, height: height)
     }
@@ -37,12 +40,36 @@ enum GuideLayout {
     }
 }
 
+/// Trails the window it follows on a spring. Window positions arrive in uneven
+/// steps during a drag, and the spring turns them into one fluid motion.
+struct GuideFollower {
+    private static let response: TimeInterval = 0.2
+    private(set) var frame: CGRect
+    private var velocity = CGVector.zero
+
+    init(_ frame: CGRect) { self.frame = frame }
+
+    mutating func follow(_ target: CGRect, for elapsed: TimeInterval) {
+        frame.size = target.size
+        (frame.origin.x, velocity.dx) = Self.spring(frame.minX, velocity.dx, to: target.minX, for: elapsed)
+        (frame.origin.y, velocity.dy) = Self.spring(frame.minY, velocity.dy, to: target.minY, for: elapsed)
+    }
+
+    /// Solves a critically damped spring exactly, so any frame rate looks the same.
+    private static func spring(_ value: CGFloat, _ velocity: CGFloat, to target: CGFloat,
+                               for elapsed: TimeInterval) -> (CGFloat, CGFloat) {
+        let speed = 2 * CGFloat.pi / response, time = CGFloat(elapsed), decay = exp(-speed * time)
+        let offset = value - target, push = velocity + speed * offset
+        let next = (offset + push * time) * decay, pace = (velocity - speed * push * time) * decay
+        return abs(next) < 0.1 && abs(pace) < 1 ? (target, 0) : (target + next, pace)
+    }
+}
+
 @MainActor @Observable
 final class GuideState {
     enum Step { case drag, turnOn, done }
     var step: Step
     var dragging = false
-    var progress: CGFloat = 1
 
     init(step: Step = .drag) { self.step = step }
 }
@@ -51,61 +78,81 @@ final class GuideState {
 /// window, holding the app ready to drag into the list. The panel follows the
 /// window and leaves by itself once access is on.
 @MainActor
-final class AccessGuide {
+final class AccessGuide: NSObject {
     static let shared = AccessGuide()
 
     private var state = GuideState()
     private var panel: NSPanel?
-    private var timer: Timer?
+    private var link: CADisplayLink?
+    private var activity: NSObjectProtocol?
     private var opening: Task<Void, Never>?
+    private var checking: Task<Void, Never>?
+    private var granted: @Sendable () -> Bool = { ScreenAccess.granted }
     private var completion: ((Bool) -> Void)?
     private var source: CGRect?
     private var opened = Date()
-    private var arrived: Date?
-    private var leaving: (date: Date, granted: Bool)?
-    private var dock: CGRect?
+    private var settings = SettingsTracker()
     private var seenSettings = false
-    private var ticks = 0
+    private var follower: GuideFollower?
+    /// Time spent on the current flight. A slow frame pauses it, never skips it.
+    private var flight: TimeInterval = 0
+    private var landed = false
+    private var leaving: Bool?
+    private var shown: TimeInterval?
+    private var frames = 0
 
     var active: Bool { completion != nil }
 
     /// Calls back with true once access is on, or false if the person goes back
     /// or quits System Settings. `source` is the button to fly from, on screen.
-    func present(from source: CGRect?, completion: @escaping (Bool) -> Void) {
+    func present(from source: CGRect?, granted: @escaping @Sendable () -> Bool = { ScreenAccess.granted },
+                 completion: @escaping (Bool) -> Void) {
         cancel()
-        guard !ScreenAccess.granted else { return completion(true) }
+        guard !granted() else { return completion(true) }
+        self.granted = granted
         self.completion = completion
         self.source = source
         opened = Date()
         ScreenAccess.rememberRequest()
+        // System Settings covers the composer, and macOS slows down covered apps.
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                                                         reason: "Following System Settings")
         opening = Task { [weak self] in
             await ScreenAccess.clearStaleEntry()
             guard !Task.isCancelled, let self else { return }
             NSWorkspace.shared.open(ScreenAccess.pane)
             self.panel = self.makePanel()
-            let timer = Timer(timeInterval: 1 / 60, repeats: true) { _ in
-                MainActor.assumeIsolated { AccessGuide.shared.tick() }
-            }
+            // Ask the screen, because a hidden panel's own link never runs.
+            let link = (NSScreen.main ?? NSScreen.screens.first)?
+                .displayLink(target: self, selector: #selector(self.step(_:)))
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
             // Keep following while a menu or a drag runs its own event loop.
-            RunLoop.main.add(timer, forMode: .common)
-            self.timer = timer
+            link?.add(to: .main, forMode: .common)
+            self.link = link
         }
     }
 
     func cancel() {
         opening?.cancel()
         opening = nil
-        timer?.invalidate()
-        timer = nil
+        checking?.cancel()
+        checking = nil
+        link?.invalidate()
+        link = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
         panel?.orderOut(nil)
         panel = nil
         completion = nil
         state = GuideState()
-        arrived = nil
-        leaving = nil
-        dock = nil
+        settings = SettingsTracker()
         seenSettings = false
-        ticks = 0
+        follower = nil
+        flight = 0
+        landed = false
+        leaving = nil
+        shown = nil
+        frames = 0
     }
 
     private func finish(_ granted: Bool) {
@@ -117,7 +164,8 @@ final class AccessGuide {
     private func leave(granted: Bool) {
         guard leaving == nil else { return }
         if !granted { ScreenAccess.forgetRequest() }
-        leaving = (Date(), granted)
+        leaving = granted
+        flight = 0
     }
 
     private func makePanel() -> NSPanel {
@@ -130,48 +178,72 @@ final class AccessGuide {
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: AccessGuideView(state: state) { [weak self] in
+        let card = NSHostingView(rootView: AccessGuideView(state: state) { [weak self] in
             self?.leave(granted: false)
         }.padding(GuideLayout.margin))
+        // Scale a finished picture of the card in flight. Drawing it at every size stutters.
+        let stage = NSView()
+        stage.wantsLayer = true
+        card.autoresizingMask = [.width, .height]
+        stage.addSubview(card)
+        panel.contentView = stage
         return panel
     }
 
-    private func tick() {
-        guard let panel, completion != nil else { return }
-        ticks += 1
-        if ticks % 15 == 0, state.step != .done, leaving == nil, ScreenAccess.granted {
-            state.step = .done
+    /// Asks off the main thread, so a slow answer never holds up a frame.
+    private func checkAccess() {
+        guard checking == nil, state.step != .done, leaving == nil else { return }
+        checking = Task { [granted, state] in
+            let on = await Task.detached { granted() }.value
+            guard !Task.isCancelled else { return }
+            checking = nil
+            guard on, self.state === state, leaving == nil else { return }
+            withAnimation(.snappy) { state.step = .done }
             // Leave the confirmation up long enough to notice.
-            Timer.scheduledTimer(withTimeInterval: 0.9, repeats: false) { [weak self, state] _ in
-                MainActor.assumeIsolated {
-                    guard let self, self.state === state else { return }
-                    self.leave(granted: true)
-                }
-            }
+            try? await Task.sleep(for: .seconds(0.9))
+            if self.state === state { leave(granted: true) }
         }
-        if let window = SettingsWindow.frame() {
-            seenSettings = true
-            let screen = NSScreen.screens.max { area($0.frame, window) < area($1.frame, window) }
-            dock = GuideLayout.dock(in: window, visible: screen?.visibleFrame ?? window)
-        } else if seenSettings ? !SettingsWindow.isRunning : Date().timeIntervalSince(opened) > 30 {
-            return finish(false)
-        }
-        if let leaving {
-            let progress = animates ? 1 - GuideLayout.progress(after: Date().timeIntervalSince(leaving.date)) : 0
-            guard progress > 0.02, let dock else { return finish(leaving.granted) }
-            return place(panel, dock: dock, progress: progress)
-        }
-        // Another app or a password prompt is in front. Come back afterward.
-        guard let dock, SettingsWindow.frame() != nil,
-              SettingsWindow.isFrontmost || state.dragging || state.step == .done else {
-            return panel.orderOut(nil)
-        }
-        let start = arrived ?? Date()
-        arrived = start
-        place(panel, dock: dock, progress: animates ? GuideLayout.progress(after: Date().timeIntervalSince(start)) : 1)
     }
 
-    private var animates: Bool { source != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    @objc private func step(_ link: CADisplayLink) {
+        guard let panel, completion != nil else { return }
+        let elapsed = min(1 / 30, max(0, link.targetTimestamp - (shown ?? link.timestamp)))
+        shown = link.targetTimestamp
+        if frames % 24 == 0 { checkAccess() }
+        frames += 1
+        let top = NSScreen.screens.first?.frame.height ?? 0
+        let window = settings.next().map { CGRect(x: $0.minX, y: top - $0.maxY, width: $0.width, height: $0.height) }
+        if window != nil {
+            seenSettings = true
+        } else if seenSettings ? !SettingsWindow.isRunning : Date().timeIntervalSince(opened) > 30 {
+            return finish(leaving ?? false)
+        }
+        if let window {
+            let screen = NSScreen.screens.max { area($0.frame, window) < area($1.frame, window) }
+            let dock = GuideLayout.dock(in: window, visible: screen?.visibleFrame ?? window)
+            if follower == nil || !moves { follower = GuideFollower(dock) } else { follower?.follow(dock, for: elapsed) }
+        }
+        flight += elapsed
+        if let leaving {
+            let progress = animates ? 1 - GuideLayout.progress(after: flight) : 0
+            guard progress > 0.02, let follower else { return finish(leaving) }
+            return place(panel, dock: follower.frame, progress: progress)
+        }
+        // Another app or a password prompt is in front. Come back afterward.
+        guard window != nil, let follower,
+              SettingsWindow.isFrontmost || state.dragging || state.step == .done else {
+            panel.orderOut(nil)
+            self.follower = nil
+            return
+        }
+        // Fly in once. After a password prompt, the panel is simply back.
+        if !panel.isVisible { flight = landed ? GuideLayout.flight : 0 }
+        landed = landed || flight >= GuideLayout.flight
+        place(panel, dock: follower.frame, progress: animates ? GuideLayout.progress(after: flight) : 1)
+    }
+
+    private var moves: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var animates: Bool { source != nil && moves }
 
     private func area(_ a: CGRect, _ b: CGRect) -> CGFloat {
         let shared = a.intersection(b)
@@ -182,8 +254,20 @@ final class AccessGuide {
         let center = GuideLayout.center(from: source ?? dock, to: dock, progress: progress)
         let frame = CGRect(x: center.x - dock.width / 2, y: center.y - dock.height / 2, width: dock.width, height: dock.height)
             .insetBy(dx: -GuideLayout.margin, dy: -GuideLayout.margin)
-        if state.progress != progress { state.progress = progress }
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        if let layer = panel.contentView?.layer {
+            // The layer scales around its corner, so shift it back to the center.
+            let scale = 0.25 + 0.75 * progress, shift = (1 - scale) / 2
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.sublayerTransform = progress == 1 ? CATransform3DIdentity : CATransform3DScale(
+                CATransform3DMakeTranslation(frame.width * shift, frame.height * shift, 0), scale, scale, 1)
+            CATransaction.commit()
+        }
+        let opacity = min(1, progress * 3)
+        if panel.alphaValue != opacity { panel.alphaValue = opacity }
+        // Moving alone needs no redraw.
+        if panel.frame.size != frame.size { panel.setFrame(frame, display: true) }
+        else if panel.frame.origin != frame.origin { panel.setFrameOrigin(frame.origin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 }
@@ -221,8 +305,10 @@ struct AccessGuideView: View {
                     }
                     .overlay {
                         DragSource(app: app) { dragging, dropped in
-                            state.dragging = dragging
-                            if dropped, state.step == .drag { state.step = .turnOn }
+                            withAnimation(.snappy(duration: 0.25)) {
+                                state.dragging = dragging
+                                if dropped, state.step == .drag { state.step = .turnOn }
+                            }
                         }
                         .disabled(state.step == .done)
                     }
@@ -234,8 +320,6 @@ struct AccessGuideView: View {
         .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.12)) }
         .compositingGroup()
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-        .scaleEffect(0.25 + 0.75 * state.progress)
-        .opacity(min(1, Double(state.progress) * 3))
     }
 
     @ViewBuilder private var marker: some View {
@@ -276,7 +360,8 @@ struct GuideApp {
         // `swift run` has no bundle, only an executable.
         let url = (bundle.bundleURL.pathExtension == "app" ? bundle.bundleURL : bundle.executableURL ?? bundle.bundleURL)
             .resolvingSymlinksInPath()
-        return GuideApp(url: url, name: url.deletingPathExtension().lastPathComponent,
+        let name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+        return GuideApp(url: url, name: name ?? url.deletingPathExtension().lastPathComponent,
                         icon: NSWorkspace.shared.icon(forFile: url.path))
     }()
 }
@@ -287,7 +372,7 @@ private struct AppRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(nsImage: app.icon).resizable().frame(width: 24, height: 24)
-            Text(verbatim: app.name).font(.system(size: 13))
+            Text(verbatim: app.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 6)

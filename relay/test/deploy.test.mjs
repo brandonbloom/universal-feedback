@@ -22,6 +22,11 @@ test("a deploy keeps the live settings and leaves the domain alone", () => {
   assert.ok(!("routes" in config));
 });
 
+test("a deploy keeps the app's team if there is one", () => {
+  const team = { type: "plain_text", name: "APP_TEAM", text: "1234567890" };
+  assert.equal(configure("tracker", "account", [...live, team]).vars.APP_TEAM, "1234567890");
+});
+
 test("a deploy stops when a setting is missing or would be dropped", () => {
   for (const { name } of live) {
     assert.throws(() => configure("tracker", "account", live.filter((b) => b.name !== name)), new RegExp(name));
