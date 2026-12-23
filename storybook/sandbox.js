@@ -108,7 +108,6 @@
       rest.dispatchEvent(new Event("input", { bubbles: true }));
     }
     if (location.search === "?details") {
-      document.querySelector("#add-subject").click();
       document.querySelector("#subject").value = "Sorting clears search";
       const to = document.querySelector("#to");
       to.value = "books.example";

@@ -85,6 +85,6 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 2. In **To**, look up a website, then type an email address. Pick each again from the suggestions with the keyboard. Confirm that a lookup sends no draft data and that **Write email** opens the mail app.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
 4. Inspect the file and masked pixels in [Studio](web-app.html). Check the file with `bin/ufb inspect feedback.ufb`.
-5. Turn on **Remember what I send**, save again and inspect **Open…**. Check that clearing history preserves the download.
+5. Turn on **Remember what I send**, save again and inspect **Drafts and history**. Check that clearing history preserves the download.
 
 Verify toolbar invocation, permission prompts, screenshot support and downloads on each platform. The shared Chromium tests cannot establish Safari behavior.

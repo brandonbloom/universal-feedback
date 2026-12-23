@@ -3,34 +3,37 @@
     15px/1.45 system-ui,
     sans-serif;
   color: var(--ink);
-  background: var(--soft);
+  background: var(--page);
   color-scheme: light;
+  --labels: 64px;
+  --page: #f3f1eb;
   --ink: #162335;
-  --soft: #f3f1eb;
+  --soft: #f5f6f7;
   --paper: white;
   --muted: #536170;
   --notice: #fff2da;
   --warning: #854020;
   --danger: #b52027;
-  --edge: #dadddd;
+  --edge: #dfe3e6;
   --brand: #162335;
   --on-brand: #f3f1eb;
-  --tint: #e9ecee;
+  --tint: #eceef1;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --ink: #f3f1eb;
-    --soft: #162335;
-    --paper: #213145;
-    --muted: #bcc5cf;
+    --page: #15171a;
+    --ink: #f0f1f3;
+    --soft: #2a2e33;
+    --paper: #1f2226;
+    --muted: #a9b0b9;
     --notice: #382b21;
     --warning: #ffbc90;
     --danger: #ff9898;
-    --edge: #475566;
-    --brand: #f3f1eb;
-    --on-brand: #162335;
-    --tint: #334457;
+    --edge: #3b4047;
+    --brand: #f0f1f3;
+    --on-brand: #1b1d21;
+    --tint: #343940;
   }
 }
 * {
@@ -44,7 +47,6 @@
   outline-offset: 2px;
 }
 /* The caret already shows where someone is typing. */
-#subject:focus-visible,
 #title:focus-visible,
 #heading:focus-visible {
   outline: none;
@@ -259,7 +261,6 @@ dialog {
   letter-spacing: 0;
 }
 #where {
-  padding-bottom: 5px;
   border-bottom: 1px solid var(--edge);
 }
 .to-row {
@@ -270,51 +271,12 @@ dialog {
   flex: 1;
 }
 #about {
-  min-width: 34px;
-  min-height: 34px;
-  margin-right: -7px;
-  padding: 0;
+  flex: none;
+  margin-right: -8px;
 }
 #target {
-  padding: 0 0 4px 30px;
+  padding: 0 0 8px var(--labels);
   color: var(--muted);
-  font-size: 13px;
-}
-#target.public {
-  color: var(--warning);
-}
-#inspector {
-  position: fixed;
-  inset: auto;
-  margin: 4px 0 0;
-  width: min(320px, 94vw);
-  padding: 14px 16px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  box-shadow: 0 8px 34px #16233533;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-#inspector:popover-open {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-#inspector :empty {
-  display: none;
-}
-#receiver {
-  font-size: 15px;
-}
-#address {
-  color: var(--muted);
-  font: 12px/1.5 ui-monospace, monospace;
-  user-select: all;
-}
-#security {
-  margin-top: 6px;
   font-size: 13px;
 }
 #message-box #message:last-child {
@@ -346,23 +308,8 @@ dialog {
 .fact > :first-child {
   color: var(--muted);
 }
-#signature {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 38px;
-  color: var(--muted);
-  font-size: 14px;
-}
-#unsign {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-}
-@media (hover: hover) {
-  #signature:not(:hover, :focus-within) #unsign {
-    opacity: 0;
-  }
+.imported #edit {
+  margin-left: 8px;
 }
 .imported #message-box #message:last-child {
   min-height: 90px;
@@ -377,16 +324,16 @@ dialog {
   bottom: 0;
   z-index: 1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin: 0 -20px;
-  padding: 9px 20px 12px;
+  padding: 9px 20px 12px 12px;
   background: var(--paper);
   border-top: 1px solid var(--edge);
   border-radius: 0 0 18px 18px;
 }
 .split {
+  flex: none;
   display: flex;
   margin-left: auto;
 }
@@ -418,13 +365,23 @@ dialog {
   color: var(--ink);
 }
 
-/* Problems sit right above the button that deals with them. */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Problems sit beside the button that deals with them. They appear while someone
+   reaches for that button, so they never move it. */
 #status,
 #reason {
-  flex: 1 0 100%;
-  padding-bottom: 4px;
+  flex: 1 1 0;
+  order: 1;
+  padding: 0 8px;
   text-align: right;
+  text-wrap: balance;
   font-size: 13px;
+  line-height: 1.35;
   color: var(--danger);
   overflow-wrap: anywhere;
 }
@@ -434,11 +391,7 @@ dialog {
 #reason {
   color: var(--muted);
 }
-/* Success is quiet: it fits beside Send and moves nothing. */
 #status:has(> span) {
-  flex: 1 1 0;
-  order: 1;
-  padding: 0 8px 0 0;
   color: var(--muted);
 }
 .split {
@@ -667,7 +620,7 @@ dialog > :is(header, footer) {
   }
   #composer > footer {
     margin-inline: -14px;
-    padding-inline: 14px;
+    padding-inline: 8px 14px;
     gap: 0;
   }
   button {
@@ -693,6 +646,17 @@ dialog > :is(header, footer) {
     width: 54px;
     margin-right: 4px;
     padding-right: 8px;
+  }
+  /* No room in the row, so lay it over the end of the draft. */
+  :is(#status:not(:has(> span)), #reason):not(:empty) {
+    position: absolute;
+    inset: auto 0 100%;
+    padding: 8px 14px;
+    background: var(--paper);
+    border-top: 1px solid var(--edge);
+  }
+  #composer > footer:has(:is(#status:not(:has(> span)), #reason):not(:empty)) {
+    border-top-color: transparent;
   }
   #storage {
     padding-left: 26px;

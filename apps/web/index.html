@@ -23,7 +23,7 @@
         <h1>Bundle Studio</h1>
         <small class="tag">Alpha</small>
         <button id="open" class="plain" aria-haspopup="dialog">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 6v4.3l2.8 1.7"/></svg>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 2.2-5.1L3 7M3 3v4h4M10 6v4.3l2.8 1.7"/></svg>
           Recent
         </button>
         <button id="open-file" class="plain" title="Open a saved report">
@@ -45,18 +45,9 @@
         <div id="where">
           <div class="to-row">
             <div id="to-field"></div>
-            <button id="about" class="plain" aria-label="Destination details" title="Destination details">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 9.3v4.2M10 6.5v.1"/></svg>
-            </button>
+            <div id="about"></div>
           </div>
           <div id="target" role="status"></div>
-        </div>
-        <div id="inspector" role="group" aria-label="Destination details">
-          <strong id="receiver"></strong>
-          <bdi id="address" dir="ltr"></bdi>
-          <p id="notice"></p>
-          <a id="policy" target="_blank" rel="noopener noreferrer">Privacy policy</a>
-          <button id="security">Security problem?</button>
         </div>
         <div id="draft-fields"></div>
         <div id="form" hidden></div>
@@ -67,15 +58,10 @@
           <summary>What is sent</summary>
           <pre id="json"></pre>
         </details>
-        <div id="signature" hidden>
-          <span></span>
-          <button id="unsign" class="plain" aria-label="Leave out the signature" title="Leave out">×</button>
-        </div>
         <footer>
           <p id="status" role="status"></p>
           <p id="reason" role="status"></p>
-          <button id="add-tool" class="plain">＋ Add</button>
-          <button id="add-subject" class="plain">＋ Subject</button>
+          <div id="toolbar"></div>
           <button hidden id="edit">Edit as new draft</button>
           <div class="split">
             <button class="send" id="send">Send</button>

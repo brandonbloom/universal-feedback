@@ -1,18 +1,27 @@
 import { validateMailbox } from "./mail.js";
-import { adoptStyles } from "./draft-media.js";
+import { adoptStyles, bindPopover } from "./draft-media.js";
+import { icon } from "./icons.js";
 
 const css = `
-  .to-field{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
-  .to-field label{color:var(--muted);font-size:13px;margin:0}
-  .to-field .destination-icon{flex:none;color:var(--muted);margin-right:-7px}
+  .to-field{position:relative;display:flex;align-items:center;min-width:0;min-height:40px}
+  .to-field label{flex:none;width:var(--labels,64px);color:var(--muted);font-size:14px;margin:0}
+  .to-field .place{display:flex;align-items:center;flex:1;min-width:0;height:30px;border-radius:15px;cursor:text}
+  .to-field .place.chosen:not(:has(input:focus)){flex:0 1 auto;padding:0 12px 0 10px;background:var(--tint);cursor:pointer}
+  .to-field .place.chosen:not(:has(input:focus)) input{cursor:pointer;text-overflow:ellipsis}
+  .to-field .place.wrong:not(:has(input:focus)){padding-right:2px;background:light-dark(#fdebec,#4a2a2d)}
+  .to-field .place.chosen:not(:has(input:focus),.wrong):hover{box-shadow:inset 0 0 0 1px var(--edge)}
+  .to-field .destination-icon{flex:none;color:var(--muted);margin-right:6px}
+  .to-field .wrong .destination-icon{color:inherit}
+  .to-field .wrong{color:light-dark(#b52027,#ff9898)}
   .destination-icon svg{display:block}
   .to-field input[aria-invalid=true],.to-field .destination-error{color:light-dark(#b52027,#ff9898)}
-  .to-field .destination-error{padding:4px;min-width:30px;min-height:30px;background:none}
-  .destination-error-detail{position:absolute;z-index:5;right:0;top:100%;max-width:min(300px,100%);
+  .to-field .destination-error{flex:none;padding:0;min-width:28px;min-height:28px;border-radius:50%;background:none}
+  .destination-error-detail{position:absolute;z-index:5;left:var(--labels,64px);top:100%;max-width:min(320px,100%);
     padding:8px 10px;background:var(--paper);color:var(--ink);font-size:13px;overflow-wrap:anywhere;
     border:1px solid var(--edge);border-radius:8px;box-shadow:0 6px 24px #16233533}
   .destination-error:not(:hover,:focus)+.destination-error-detail,.destination-error[hidden]+.destination-error-detail{display:none}
-  .to-field input{flex:1;min-width:0;border:0;border-radius:6px;background:transparent;padding:6px;font-weight:600}
+  .to-field input{flex:1;min-width:0;border:0;border-radius:0;outline:none;background:transparent;padding:0;font-size:14px;font-weight:500}
+  .to-field .chosen:not(:has(input:focus)) input{flex:0 1 auto;field-sizing:content}
   .to-field input::placeholder{font-weight:400}
   .places{position:fixed;inset:auto;margin:0;padding:4px;width:min(360px,94vw);box-sizing:border-box;color:var(--ink);
     background:var(--paper);border:1px solid var(--edge);border-radius:10px;box-shadow:0 6px 24px #16233533}
@@ -20,6 +29,15 @@ const css = `
   .places [role=option]:hover,.places [aria-selected=true]{background:var(--tint)}
   .places small{display:block;margin:0;font-size:12px;color:var(--muted)}
   @media (pointer:coarse){.places [role=option]{padding-block:12px}}
+  .about-button{flex:none;gap:5px;min-height:30px;padding:4px 8px;font-size:13px;font-weight:400}
+  .about-button.public{color:light-dark(#8a4b10,#ffbf85)}
+  .about{width:min(320px,94vw);padding:14px 16px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+  .about:popover-open{display:block}
+  .about strong{color:var(--ink);font-size:14px;font-weight:600}
+  .about>div{margin:0 0 6px}
+  .about a{color:var(--brand)}
+  .about button{margin:4px 0 0 -12px}
+  @media (max-width:520px){.to-field input{font-size:16px}}
   @media (forced-colors:active){.places [aria-selected=true]{outline:2px solid Highlight}}`;
 
 /** The mailbox this text names, if it is complete. */
@@ -115,7 +133,7 @@ function unavailable(matches) {
   if (matches.length > 1) return "Choose a destination.";
   const match = matches[0];
   if (match && !["email", "website"].includes(match.plugin.id))
-    return `${match.plugin.name} · Sending to ${match.title} isn’t available. You can save a copy.`;
+    return `Can’t send to ${match.plugin.name} from here. Save a copy or choose another destination.`;
 }
 
 /**
@@ -136,7 +154,7 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
   adoptStyles(container.getRootNode(), css);
   container.classList.add("to-field");
   container.innerHTML = `<label for="to">To</label>
-    <span class="destination-icon" role="img" hidden>
+    <div class="place"><span class="destination-icon" role="img" hidden>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none"
         stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path/></svg>
     </span>
@@ -149,10 +167,16 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
         <circle cx="10" cy="10" r="8"/><path d="M10 6v5m0 3v.1"/>
       </svg>
     </button>
-    <div class="destination-error-detail" id="destination-error" role="tooltip"></div>
+    <div class="destination-error-detail" id="destination-error" role="tooltip"></div></div>
     <div id="places" class="places" role="listbox" aria-label="Suggested destinations" popover="manual"></div>`;
   const input = container.querySelector("input"), list = container.querySelector(".places");
+  const place = container.querySelector(".place");
   let items = [], active = -1, unresolved = false;
+  function shape() {
+    place.classList.toggle("chosen", Boolean(input.value.trim()));
+    input.size = Math.max(1, input.value.length); // Where field-sizing isn't supported.
+  }
+  place.onclick = event => { if (!event.target.closest("button, input")) input.focus(); };
 
   const warning = container.querySelector(".destination-error"), detail = container.querySelector("#destination-error");
   warning.onclick = () => warning.focus(); // Touch and Safari don't always focus buttons on tap.
@@ -165,6 +189,8 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
   function error(message) {
     warning.hidden = !message;
     detail.textContent = message ?? "";
+    place.classList.toggle("wrong", Boolean(message));
+    api.onproblem?.(message);
     if (message) {
       input.setAttribute("aria-invalid", "true");
       input.setAttribute("aria-errormessage", detail.id);
@@ -248,6 +274,7 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
     const missing = unavailable(matches);
     if (missing) {
       input.value = match.title;
+      shape();
       error(missing);
       edited(input.value, "", { ...match, missing });
       return true;
@@ -266,6 +293,7 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
   input.onclick = show;
   input.oninput = () => {
     unresolved = true;
+    shape();
     const matches = resolveDestinations(input.value, registry);
     showPlugin(matches.length === 1 && matches[0].plugin);
     error();
@@ -303,8 +331,10 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
       if (text && await submit(text)) done();
     }
   };
-  return {
+  const api = {
     input, error,
+    /** What is wrong with this destination, if anything. Set onproblem to hear of changes. */
+    get problem() { return detail.textContent; },
     /** Show a destination that didn't come from typing. */
     set(text, plugin) {
       unresolved = false;
@@ -313,6 +343,57 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
       if (localName && text === localName) showPlugin({ name: localName, icon: "M2 3h16v11H2z M10 14v3 M6 17h8" });
       else showPlugin(plugin ?? (matches.length === 1 && matches[0].plugin));
       if (input.value !== text) input.value = text;
+      shape();
     },
   };
+  return api;
+}
+
+/**
+ * Who can read reports, as a button that opens the rest: name, address, policy
+ * and other choices about this destination.
+ * @param {object} place
+ * @param {string} [place.name]
+ * @param {string} [place.address]
+ * @param {string} [place.audience] public or private.
+ * @param {string} [place.privacy] Address of the privacy policy.
+ * @param {boolean} [place.quiet] Don't mention a missing audience, as for an email address.
+ * @param {HTMLElement[]} [place.choices] Buttons to add at the end.
+ * @returns {HTMLElement[]} The button and its popover.
+ */
+export function destinationDetails({ name, address, audience, privacy, quiet, choices = [] }) {
+  const trigger = document.createElement("button"), about = document.createElement("div");
+  const said = { public: "Public", private: "Private" }[audience];
+  const label = said ?? (quiet ? "" : "Readers not stated");
+  trigger.type = "button";
+  trigger.className = "plain about-button" + (audience === "public" ? " public" : "");
+  trigger.innerHTML = icon(audience === "public" ? "globe" : audience === "private" ? "lock" : "info", 15);
+  trigger.append(label);
+  trigger.title = "About this destination";
+  trigger.setAttribute("aria-label", (label ? label + ". " : "") + trigger.title);
+  about.className = "tool-menu about";
+  const line = (...parts) => {
+    const row = document.createElement("div");
+    row.append(...parts);
+    about.append(row);
+  };
+  const isolated = (tag, text) => {
+    const el = document.createElement(tag), inner = document.createElement("bdi");
+    inner.textContent = text;
+    el.append(inner);
+    return el;
+  };
+  if (name) line(isolated("strong", name), said ? " · " + said : "");
+  if (address) line(isolated("span", address));
+  if (audience === "public") line("Anyone can read reports.");
+  else if (audience === "private") line("Only a limited group can read reports.");
+  else if (!quiet) line("It hasn’t said who can read reports.");
+  if (privacy) {
+    const policy = document.createElement("a");
+    Object.assign(policy, { textContent: "Privacy policy", href: privacy, target: "_blank", rel: "noreferrer" });
+    line(policy);
+  }
+  about.append(...choices);
+  bindPopover(trigger, about, undefined, true);
+  return [trigger, about];
 }

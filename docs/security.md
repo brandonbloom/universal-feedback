@@ -5,7 +5,7 @@ Found a hole that could hurt people if everyone knew about it? Report it private
 <h2 id="report">Report one privately</h2>
 
 1. Write your feedback as usual in the [browser extension](extension.html), [Bundle Studio](web-app.html), or the [Mac](macos.html#security) or [iPhone](ios.html#security) app.
-2. Choose **Security problem?** beside the destination. In the Mac and iPhone apps, it is in the menu beside **Send**. If you’re about to send a public report, the last check offers this too.
+2. In the browser extension, open the details at the end of **To** and choose **Security problem?**. In Bundle Studio, do the same. In the Mac and iPhone apps, it is in the menu beside **Send**. If you’re about to send a public report, the last check offers this too.
 3. UFB looks for the site’s private contact and shows what it found. Nothing is sent yet.
 4. Check the address, then send. Choose **Not a security problem** to go back to the usual destination.
 

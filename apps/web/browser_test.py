@@ -64,13 +64,11 @@ def exercise(browser, base, folder):
         expect(page.locator("dialog.ask")).to_have_count(0)
 
     def about(text):
-        ui("#about").click()
-        expect(ui("#inspector")).to_contain_text(text)
+        ui(".about-button").click()
+        expect(ui(".about")).to_contain_text(text)
         page.keyboard.press("Escape")
 
     def add_subject(text):
-        if ui("#add-subject").is_visible():
-            ui("#add-subject").click()
         ui("#subject").fill(text)
 
     def route(domain):
@@ -81,7 +79,7 @@ def exercise(browser, base, folder):
         ui("#to").press("Enter")
 
     page.emulate_media(color_scheme="dark")
-    expect(ui("#composer")).to_have_css("background-color", "rgb(33, 49, 69)")
+    expect(ui("#composer")).to_have_css("background-color", "rgb(31, 34, 38)")
     page.emulate_media(color_scheme="light")
     expect(ui("#composer")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(ui("#target")).to_be_hidden()
@@ -92,11 +90,8 @@ def exercise(browser, base, folder):
     icon = ui(".destination-icon")
     expect(icon).to_have_accessible_name("Local demo")
     expect(icon).to_be_visible()
-    expect(ui("#subject")).to_be_hidden()
-    ui("#add-tool").click()
-    expect(ui("#tools")).to_be_visible()
     with page.expect_file_chooser() as chooser:
-        page.get_by_role("button", name="Attach", exact=True).click()
+        page.get_by_role("button", name="Attach files").click()
     chooser.value.set_files([])
     assert ui("#message").evaluate("""el => {
         const clipboardData = new DataTransfer();
@@ -127,7 +122,7 @@ def exercise(browser, base, folder):
     for _ in range(2):
         ui("#items button[aria-label^=Remove]").first.click()
     expect(ui("#items")).to_be_empty()
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
@@ -139,7 +134,7 @@ def exercise(browser, base, folder):
     ui("#save").click()
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#message")).to_have_value("See attached screenshot")
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#record").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     page.evaluate("""() => {
@@ -162,12 +157,12 @@ def exercise(browser, base, folder):
         return stream;
       };
     }""")
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
     expect(ui("#story video")).to_have_count(0)
     assert page.evaluate("track.readyState") == "ended"
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#record").click()
     page.evaluate("window.sampleFrames")
     page.get_by_text("Stop recording").click()
@@ -243,7 +238,7 @@ def exercise(browser, base, folder):
     agree("Delete draft")
     expect(ui("#title")).to_have_text("Saved report")
     expect(ui("#title")).to_be_focused()
-    expect(ui("#add-tool")).to_be_hidden()
+    expect(ui("#toolbar")).to_be_hidden()
     expect(ui("#subject")).to_have_value("Example")
     expect(ui("#subject")).not_to_be_editable()
     ui("#metadata summary").click()
@@ -490,12 +485,12 @@ def exercise(browser, base, folder):
     who.select_option("Your email address")
     expect(ui("#signature")).to_contain_text("Sent with UFB")
     ui("#signature").hover()
-    ui("#unsign").click()
+    ui("#signature button").click()
     expect(ui("#signature")).to_be_hidden()
     ui("#more").click()
     ui("#sign").click()
     expect(ui("#signature")).to_be_visible()
-    ui("#unsign").focus()
+    ui("#signature button").focus()
     page.keyboard.press("Enter")
     ui("#files").set_input_files(dict(name="log.txt", mimeType="text/plain", buffer=b"line"))
     with page.expect_download() as event:
@@ -538,8 +533,9 @@ def exercise(browser, base, folder):
     expect(ui("#message")).to_be_focused()
     about("read or delete")
     look_up("sample.test")
-    expect(ui("#target")).to_have_text("<b>Reports</b> · This site hasn’t said who can read reports")
-    expect(ui("#target b")).to_have_count(0)
+    expect(ui(".about-button")).to_have_text("Readers not stated")
+    about("<b>Reports</b>")
+    expect(ui(".about b")).to_have_count(0)
     about("https://sample.test/submit")
     ui("#message").fill("token: sample-value")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"abc"))
@@ -734,9 +730,10 @@ def narrate(browser, base, folder):
     expect(ui("#form")).to_be_hidden()
 
     send_to("list.test")
-    expect(ui("#target")).to_contain_text("Little List · Public")
-    ui("#about").click()
-    expect(ui("#notice")).to_have_text("Anyone can read this report.")
+    expect(ui(".about-button")).to_have_text("Public")
+    ui(".about-button").click()
+    expect(ui(".about")).to_contain_text("Little List · Public")
+    expect(ui(".about")).to_contain_text("Anyone can read reports.")
     page.keyboard.press("Escape")
     expect(ui("#form summary")).to_contain_text("web, Chrom")
     page.get_by_label("Steps").fill("Sorted by title")
@@ -745,7 +742,7 @@ def narrate(browser, base, folder):
     expect(ui("#form strong")).to_have_text("From your draft")
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
     expect(page.get_by_label("Browser")).to_have_count(0)
-    expect(page.locator("#policy")).to_have_attribute("href", "https://other.test/privacy")
+    expect(page.get_by_role("link", name="Privacy policy", include_hidden=True)).to_have_attribute("href", "https://other.test/privacy")
     send_to("list.test")
     expect(ui("#form strong")).to_have_text("Where it happened")
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
@@ -828,7 +825,7 @@ def security(browser, base, folder):
 
     # The question before a public report offers the private way.
     go("public.test")
-    expect(ui("#target")).to_contain_text("Board · Public")
+    expect(ui(".about-button")).to_have_text("Public")
     ui("#message").fill("Anyone can open my board")
     ui("#send").click()
     assert not any("security.txt" in url for url in asked)
@@ -844,10 +841,10 @@ def security(browser, base, folder):
     assert unpack(event.value.path())[0]["security"] == "yes"
     undo.click()
     expect(ui("#to")).to_have_value("public.test")
-    expect(ui("#target")).to_contain_text("Board · Public")
+    expect(ui(".about-button")).to_have_text("Public")
 
     go("https://github.com/Owner/Repo/issues")
-    ui("#about").click()
+    ui(".about-button").click()
     page.get_by_role("button", name="Security problem?").click()
     expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
         "href", "https://github.com/owner/repo/security")
@@ -859,7 +856,7 @@ def security(browser, base, folder):
     # A site can have a security contact and nothing for other feedback.
     go("bare.test")
     expect(ui("#destination-error")).to_contain_text("doesn’t say where to send feedback")
-    ui("#about").click()
+    ui(".about-button").click()
     page.get_by_role("button", name="Security problem?").click()
     expect(panel.get_by_role("link", name="Open bare.test")).to_have_attribute("href", "https://bare.test/report")
     expect(ui("#send")).to_be_disabled()

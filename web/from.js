@@ -3,12 +3,12 @@ import { adoptStyles } from "./draft-media.js";
 
 const anonymous = "anonymous";
 const css = `
-  #from{display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap;flex:1 0 100%;padding:4px 0;font-size:14px}
-  #from label{color:var(--muted);font-size:13px}
+  #from{display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap;min-height:40px;padding:4px 0;border-bottom:1px solid var(--edge);font-size:14px}
+  #from label{flex:none;width:calc(var(--labels,64px) - 6px);color:var(--muted)}
   #from select{width:auto;max-width:100%;padding:4px;margin-left:-4px;font-size:14px;border-radius:8px;border-color:transparent;field-sizing:content}
   #from select:hover{border-color:var(--edge)}
-  #from input{flex:1 1 140px;padding:4px 8px;font-size:14px;border-radius:8px}
-  #from small{flex:0 1 auto;margin:0;font-size:12px}
+  #from input{flex:1 1 140px;padding:4px 10px;font-size:14px;border-color:transparent;border-radius:8px;background:var(--soft)}
+  #from small{flex:1 0 100%;margin:0 0 4px var(--labels,64px);font-size:12px}
   @media(max-width:520px){#from :is(select,input){font-size:16px}}`;
 
 /** One line of text, or undefined. Anyone who types “Anonymous” means it. */

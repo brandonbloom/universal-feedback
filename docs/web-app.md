@@ -8,13 +8,13 @@ In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.h
 
 ## Write a draft
 
-Write what you noticed. Choose **Add → Attach**, drop files onto the page or paste an image. One picture or video goes into the message at the cursor, and you can keep writing after it. Several at once go into the **Media** gallery below. Everything else goes under **Files**. Dropping a single `.ufb` or report opens it. Use **Attach** to include it as a file instead.
+Write what you noticed. Choose the paperclip, drop files onto the page or paste an image. One picture or video goes into the message at the cursor, and you can keep writing after it. Several at once go into the **Media** gallery below. Everything else goes under **Files**. Dropping a single `.ufb` or report opens it. Use the paperclip to include it as a file instead.
 
 Open a picture’s menu to move it up or down, take it out of the message, comment on it, cover private details or remove it. You can also drag it. Removing a picture keeps the words around it.
 
-Choose **＋ Subject** for a short summary that helps you find the report later. It travels with your feedback.
+Add a **Subject** if you want a short summary that helps you find the report later. It travels with your feedback.
 
-**Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose **Add → Attach** to attach an existing screenshot. Check the names and previews in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
+The camera button offers **Screenshot** and **Record screen**. **Screenshot** asks for permission, takes one frame and stops sharing. If capture fails, choose the paperclip to attach an existing screenshot. Check the names and previews in the draft. Remove anything private. Studio sends whole files, even when a preview shows only the beginning or is unavailable.
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
@@ -29,7 +29,7 @@ Choose **Annotate…** in the menu of an image or video. Pick a point on an imag
 
 ## Choose who gets it
 
-Type anyone's email address in **To**. For a website, type its address and press Return. Studio asks it where feedback goes, without sending your draft, and shows its name and who can read reports. Choose the info button at the end of **To** for the address and the privacy policy. Addresses you used since opening the page appear as suggestions. If the site hasn’t said who can read reports, Studio says so. These are the site’s own claims, and Studio can’t verify them.
+Type anyone's email address in **To**. For a website, type its address and press Return. Studio asks it where feedback goes, without sending your draft, and shows who can read reports at the end of the line, such as **Private**. Choose that for the site’s name, address and privacy policy. Addresses you used since opening the page appear as suggestions. If the site hasn’t said who can read reports, Studio says so. These are the site’s own claims, and Studio can’t verify them.
 
 A site can [ask for details](web.html#form), such as the steps you took. Every field is optional. Studio fills in your browser if the site asks for it, and shows the value on a collapsed line. Open the line to correct it, or choose **×** to leave it out. If you change the destination, Studio keeps your answers and shows any that the new site didn’t ask for.
 
@@ -37,7 +37,7 @@ For an email address, or a site that only takes email, choose **Open email**. A 
 
 To add your name, open the menu beside **Send** and choose **Say who this is from**. Type any name or choose **Anonymous**. Studio can’t sign in to a site that needs to know who is writing.
 
-If you found a security problem, choose the info button in **To**, then **Security problem?**, to [report it privately](security.html).
+If you found a security problem, choose the button at the end of **To**, then **Security problem?**, to [report it privately](security.html).
 
 Use sample data with the **Local demo** suggestion because anyone with access to that receiver can read its reports.
 
@@ -55,7 +55,7 @@ These checks run on your device and can miss private information. **Cancel** kee
 
 The receiver gets one report with your message, answers and files, in the [format](sink.html) that saved copies use.
 
-Choose the number in **Feedback #1 sent** to open the reference, or find it again in **Recent**. The number counts sends in this tab. The confirmation stays open while you read the reference or hover over it. Otherwise it disappears after three seconds with the tab visible. If the reference is shortened, choose **Full reference** in the report details to see the complete value. If the receiver gives no reference, Studio labels it **from your draft**. If delivery fails, the reason appears above **Retry**. Choose it without editing. The receiver won't store it twice. Editing creates a separate report.
+Choose the number in **Feedback #1 sent** to open the reference, or find it again in **Recent**. The number counts sends in this tab. The confirmation stays open while you read the reference or hover over it. Otherwise it disappears after three seconds with the tab visible. If the reference is shortened, choose **Full reference** in the report details to see the complete value. If the receiver gives no reference, Studio labels it **from your draft**. If delivery fails, the reason appears beside **Retry**. Choose it without editing. The receiver won't store it twice. Editing creates a separate report.
 
 ## Open a saved report
 

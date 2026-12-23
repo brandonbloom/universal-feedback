@@ -105,5 +105,5 @@ export function offerPrivate(root, dialog, mark) {
     dialog.close();
     mark();
   };
-  dialog.append(button);
+  dialog.querySelector(".line.end").before(button);
 }

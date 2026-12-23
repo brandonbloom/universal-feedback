@@ -1,7 +1,9 @@
-import { credit, openEmail } from "../web/mail.js";
-import { mountDestination, typedMailbox } from "../web/destination.js";
+import { openEmail } from "../web/mail.js";
+import { destinationDetails, mountDestination, typedMailbox } from "../web/destination.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
-import { bindMenu, bindPopover, isMedia, mountMedia } from "../web/draft-media.js";
+import { action, bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
+import { icon } from "../web/icons.js";
+import { mountSignature } from "../web/signature.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
 import { askedBy, mountFrom } from "../web/from.js";
@@ -32,9 +34,9 @@ async function attach(chosen) {
   await run(async () => { items = await add(chosen.map(file => ({ file }))); });
   return items;
 }
-mountDraftFields($("draft-fields"), { onFiles: attach });
+mountDraftFields($("draft-fields"), { toolbar: $("toolbar"), onFiles: attach, locked: () => busy });
 const subject = $("subject");
-const title = mountSubject({ field: subject, add: $("add-subject"), changed });
+const title = mountSubject({ field: subject, changed });
 const media = mountMedia({
   surface: $("composer"),
   first: $("message"),
@@ -59,13 +61,7 @@ const suggested = mountSuggestions({
   changed,
   report: text => { $("status").textContent = text; },
 });
-bindMenu($("add-tool"), $("tools"), () => busy);
 bindMenu($("more"), $("actions"), () => busy, true);
-bindPopover($("about"), $("inspector"), () => busy, true);
-$("security").onclick = () => {
-  $("inspector").hidePopover();
-  markSecurity(true);
-};
 const local = {
   url: location.origin + "/feedback",
   name: "Local demo",
@@ -85,26 +81,16 @@ const to = mountDestination($("to-field"), {
   done: () => editor.focus(),
 });
 
+to.onproblem = () => renderSend();
 const from = mountFrom(document, changed);
-$("where").after(from.element);
+$("where").after(from.element, $("subject-row"));
+// Leaving the signature out changes the email, not the report.
+const signature = mountSignature(document, { add: $("sign"), changed: () => editor.focus() });
+$("context").after(signature.element);
 $("say-from").onclick = () => from.open();
 
 // App details arrive with a report. Nobody is asked to type them.
-let context = {}, includeContext = true, mention = true;
-const signing = on => () => {
-  mention = on;
-  renderSignature();
-  editor.focus();
-};
-$("sign").onclick = signing(true);
-$("unsign").onclick = signing(false);
-$("signature").querySelector("span").textContent = credit;
-/** The signature sits where it will in the email. */
-function renderSignature() {
-  const email = Boolean(selected?.email);
-  $("signature").hidden = !email || !mention;
-  $("sign").hidden = !email || mention;
-}
+let context = {}, includeContext = true;
 const known = { url: "URL", os: "OS", time: "Written" };
 /** Name a detail the way an email does. */
 function caption(name) {
@@ -211,42 +197,33 @@ function showSecurity() {
   }));
 }
 
-// Why this draft can't be sent, when finishing the address won't fix it. With save,
-// the place was recognized and a saved copy is the way to get a report there.
-let trouble, failed = false;
+// Whether the place in “To” insists on an account, which Studio doesn’t have.
+let needsAccount = false, failed = false;
 
 function showDestination(missing) {
   const target = $("target");
   if (!secure && place?.missing) {
     to.error(place.missing);
-    trouble = { say: `Can’t send to ${place.plugin.name} from here.`, save: true };
     missing = "";
   }
-  if (secure || selected) trouble = undefined;
-  const { name, audience, email, privacy } = selected ?? {};
-  const site = selected && selected !== local && !email;
-  // “To” already names an email address or the demo. A site gives its own name.
-  target.replaceChildren();
-  if (site) {
-    if (name) target.append(element("bdi", name), " · ");
-    target.append({ public: "Public", private: "Private" }[audience] ?? "This site hasn’t said who can read reports");
-    if (selected.accepts && !selected.accepts.includes("application/zip")) target.append(" · Text only, without files");
-  } else if (!selected) target.append(missing ?? "");
-  target.classList.toggle("public", site && audience === "public");
+  const email = selected?.email, demo = selected === local;
+  target.textContent = selected
+    ? selected.accepts && !selected.accepts.includes("application/zip") ? "Takes text only, without files" : ""
+    : missing ?? "";
   target.hidden = !target.textContent;
 
-  $("receiver").textContent = name ?? email ?? place?.title ?? (typeof place === "string" ? place : "");
-  $("address").textContent = selected?.url ?? "";
-  $("notice").textContent = !selected ? "" : selected === local
-    ? "Anyone with access to this demo receiver can read or delete your feedback."
-    : email ? "They’ll see your email address, like any email. You send it from your mail app."
-    : audience === "public" ? "Anyone can read this report."
-    : audience === "private" ? "The site says reports are private."
-    : "This site hasn’t said who can read reports.";
-  $("policy").hidden = !privacy;
-  if (privacy) $("policy").href = privacy;
-  $("security").hidden = Boolean(secure) || imported;
-  $("about").hidden = !selected && !place;
+  const choices = [];
+  if (demo) choices.push(element("div", "Anyone with access to this demo receiver can read or delete your feedback."));
+  if (email) choices.push(element("div", "They’ll see your email address, like any email. You send it from your mail app."));
+  if (!secure && !imported) {
+    const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
+    mark.id = "security";
+    choices.push(mark);
+  }
+  $("about").replaceChildren(...(selected || place) && choices.length ? destinationDetails({
+    name: selected?.name, address: selected?.url, audience: selected?.audience, privacy: selected?.privacy,
+    quiet: !selected || demo || Boolean(email), choices,
+  }) : []);
   showSecurity();
   from.learns(email && "Your email address", { reason: askedBy(selected?.identity) });
   renderSend();
@@ -254,11 +231,16 @@ function showDestination(missing) {
 
 /** One main button: what this draft can do next. */
 function renderSend() {
-  const save = Boolean(trouble?.save);
-  $("send").textContent = save ? "Save a copy" : failed ? "Retry" : selected?.email ? "Open email" : "Send";
+  const save = !selected && !secure && Boolean(place?.missing || needsAccount);
+  const [name, text] = save ? ["", "Save a copy"] : failed ? ["retry", "Retry"]
+    : selected?.email ? ["mail", "Open email"] : ["send", "Send"];
+  $("send").innerHTML = name && icon(name, 16);
+  $("send").append(text);
   $("send").disabled = !hasContent() || !(selected || save);
   $("save").hidden = save;
-  $("reason").textContent = $("status").textContent ? "" : trouble?.say ?? "";
+  $("reason").textContent = $("status").textContent || selected || secure ? "" : to.problem;
+  signature.email = Boolean(selected?.email);
+  signature.locked = busy;
   $("clear").hidden = !imported && !hasContent();
   $("clear").textContent = imported ? "Close" : "Start over";
 }
@@ -274,7 +256,6 @@ function use(destination, missing) {
   selected = destination;
   showDestination(missing);
   renderContext();
-  renderSignature();
 }
 
 // Ask what the new destination wants. Keep the answers so far, even any that it
@@ -288,8 +269,7 @@ function askDetails(given) {
 }
 
 function routeDraft(destination, missing, typing, resolved) {
-  trouble = undefined;
-  failed = false;
+  needsAccount = failed = false;
   place = resolved;
   selectDestination(destination, missing);
   // A prepared draft holds answers to the last destination's questions.
@@ -310,14 +290,14 @@ async function lookUp(text) {
   routeDraft(null, "Checking…");
   const started = lookupId;
   const email = typedMailbox(text);
-  let destination = email && { email }, missing, needsAccount;
+  let destination = email && { email }, missing, account = false;
   if (!email && text.includes("@")) missing = "Check the email address.";
   else if (!email) {
     try {
       // Anyone can get an email, whether or not they know about UFB.
       const { send, ...site } = await findSite(text);
-      needsAccount = site.identity?.required;
-      if (needsAccount)
+      account = Boolean(site.identity?.required);
+      if (account)
         missing = "This site needs to know who is writing, and Studio can’t sign in there. Enter an email address, or save a copy.";
       else destination = { ...send, ...site };
     } catch {
@@ -332,8 +312,7 @@ async function lookUp(text) {
   } else {
     if (!text.includes("@")) place = text;
     to.error(missing);
-    trouble = needsAccount ? { say: "This site needs you to sign in, and Studio can’t.", save: true }
-      : { say: missing };
+    needsAccount = account;
     showDestination("");
   }
   return Boolean(selected);
@@ -538,7 +517,7 @@ function render() {
   $("title").textContent = imported ? "Saved report" : "New feedback";
   $("composer").classList.toggle("imported", imported);
   title.readOnly = imported;
-  $("add-tool").hidden = imported;
+  $("toolbar").hidden = imported;
   $("edit").hidden = !imported;
   $("say-from").hidden = imported;
   $("metadata").hidden = !imported;
@@ -880,14 +859,14 @@ $("modal").onclose = () => {
 };
 let markNext = false;
 $("send").onclick = async () => {
-  if (trouble?.save) return saveCopy();
+  if ($("save").hidden) return saveCopy();
   await run(async () => {
     if (from.problem && !imported) throw Error(from.problem);
     if (!(await checkEvidence(true))) return;
     await prepare();
     if (!selected) throw Error("Choose a destination.");
     if (selected.email) {
-      $("status").textContent = await openEmail({ to: selected.email, report: draft, mention });
+      $("status").textContent = await openEmail({ to: selected.email, report: draft, mention: signature.included });
       remember(selected);
       return;
     }

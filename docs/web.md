@@ -132,7 +132,7 @@ await present({
 });
 ```
 
-The editor opens when the reporter chooses **Annotate page**. The design tools preview wording, color and spacing locally. Reporters can review the proposed values and remove a suggestion before sending. Opening the editor does not grant screen capture access.
+The editor opens when the reporter chooses **Annotate page**, beside the camera. The design tools preview wording, color and spacing locally. Reporters can review the proposed values and remove a suggestion before sending. Opening the editor does not grant screen capture access.
 
 Comments travel in the report as [data/annotations.json](annotations.html).
 
@@ -140,7 +140,7 @@ Comments travel in the report as [data/annotations.json](annotations.html).
 
 `present()` checks the page selection before loading the dialog. To capture a selection that the button would clear on focus, call `selectedPageText()` from the embed module on pointer down and pass the result as `selectedText` when opening the draft. Use an empty string to disable the suggestion. The helper skips form fields, editable regions, hidden or private containers marked with `hidden`, `aria-hidden="true"` or `data-ufb-private`, and selections longer than 16,384 UTF-16 code units. It never reads the clipboard.
 
-Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. An undecided suggestion stays out, and **Send** doesn’t stop to ask. A dismissed one moves to the **Add** menu. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
+Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. An undecided suggestion stays out, and **Send** doesn’t stop to ask. A dismissed one moves to the **+** menu beside **Send**. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
 
 <h2 id="suggestions">Suggest your own files</h2>
 
@@ -251,9 +251,9 @@ Supply your own controls and download handler. Request capture only on user acti
 
 ## Edit and save locally
 
-Choose **Add → Attach** or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
+Choose the paperclip or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
 
-Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
+Choose the camera, then **Record screen**, and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
 Clear **Include app details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
 
@@ -263,7 +263,7 @@ The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#
 
 The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The composer stores only the counter in session storage. If storage is unavailable, reloading the page resets the count.
 
-Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
+Click outside the dialog, press Escape or choose **×** to close it. If you have unsent feedback, choose **Keep writing** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
 
 After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
