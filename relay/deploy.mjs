@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const here = new URL("./", import.meta.url);
 const variables = ["ACCESS_TEAM", "ACCESS_AUD", "SYNC_AUD"];
+// Without it, phones have to sign in.
+const optional = ["APP_TEAM"];
 const secrets = ["SERVICE_ID", "HOUSEHOLD_EMAILS"];
 
 /** Build the Wrangler configuration from what the live Worker already uses. */
@@ -18,7 +20,7 @@ export function configure(name, account, bindings) {
   const database = find("d1", "DB");
   const id = database.database_id ?? database.id;
   if (!id) throw new Error("The live DB binding has no database ID");
-  const known = new Set([...variables, ...secrets, "DB", "FILES"]);
+  const known = new Set([...variables, ...optional, ...secrets, "DB", "FILES"]);
   const extra = bindings.filter((b) => !known.has(b.name)).map((b) => b.name);
   if (extra.length) throw new Error(`Deploying would drop these bindings: ${extra.join(", ")}`);
   // Leaving out routes keeps the custom domain, and Access in front of it, as they are.
@@ -26,7 +28,8 @@ export function configure(name, account, bindings) {
     name, account_id: account, main: "worker.mjs",
     compatibility_date: "2026-12-01", compatibility_flags: ["nodejs_compat"],
     workers_dev: false, preview_urls: false,
-    vars: Object.fromEntries(variables.map((key) => [key, find("plain_text", key).text])),
+    vars: Object.fromEntries([...variables, ...bindings.map((b) => b.name).filter((name) => optional.includes(name))]
+      .map((key) => [key, find("plain_text", key).text])),
     d1_databases: [{ binding: "DB", database_name: name, database_id: id, migrations_dir: "migrations" }],
     r2_buckets: [{ binding: "FILES", bucket_name: find("r2_bucket", "FILES").bucket_name }],
     triggers: { crons: ["0 * * * *"] },

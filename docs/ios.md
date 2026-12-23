@@ -64,9 +64,11 @@ Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits an
 
 **Save bundle…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving a draft or exporting a bundle works offline.
 
-For the private household test, tap **To**, choose **Fulbloom household**, then **Sign In** at the top right. This saves the draft locally. Use your own household email and the one-time code. Tap **Send** at the top right when ready. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference. Sign out from the feedback library. Sign in with the original account to retry a partially sent report.
+For the private household test, tap **To**, choose **Fulbloom household**, then **Send**. You don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of UFB from TestFlight, and a key in this device identifies it from then on. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference.
 
-The household tracker stores your feedback and a stable account identifier in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
+If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft locally and asks for your household account. Sign out from the feedback library. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
+
+The household tracker stores your feedback and a stable identifier for your account or device in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
 To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). When you tap **Send**, the app reads that description. It asks you to confirm if the feedback goes to another domain, if anyone can read it, or if the site doesn’t say who can. If the site takes feedback by email, the app tells you the address.
 
@@ -84,9 +86,11 @@ Search **Feedback** by subject, reference or status, such as **Draft** or **Sent
 
 ## Answer a question
 
-Open a **Sent** household report and tap **Sign In to check for questions** if needed. Use the account that sent the feedback. When signed in, the app checks visible reports for unanswered questions when you return to the app. A note appears next to **Sent** when a reply is needed.
+The app checks visible reports for unanswered questions when you return to the app. A note appears next to **Sent** when a reply is needed.
 
-Tap **Open tracker to view and reply** in the report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the note. Other destinations don’t show it.
+To read and answer questions in the browser, the tracker needs to know that this device is yours. Open a **Sent** household report and tap **Link to My Account**. Sign in to Fulbloom in the browser and tap **Link this phone**. You do this once. What the device already sent moves to your account.
+
+Then tap **Open tracker to view and reply** in any household report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the note. Other destinations don’t show it.
 
 ## Inspect a sent report
 

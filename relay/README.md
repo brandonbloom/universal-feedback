@@ -1,6 +1,6 @@
 # Private feedback tracker
 
-The Worker is the private tracker at `https://feedback.fulbloom.com`. It follows the [sink](../spec/sink.md) and [tracker](../spec/tracker.md) specs, for people who sign in with Cloudflare Access.
+The Worker is the private tracker at `https://feedback.fulbloom.com`. It follows the [sink](../spec/sink.md) and [tracker](../spec/tracker.md) specs, for people who sign in with Cloudflare Access and for phones that run a genuine copy of the UFB app.
 
 Fulbloom Cloud owns Access policy, bindings, credential rotation and recovery. The Worker imports `web/report.js`, so deploy from the whole checkout, on Node 24. Disable previews and workers.dev.
 
@@ -32,10 +32,28 @@ Migration 4 adds a report number and changes no stored report. Older reports sta
 
 ## Boundaries
 
-- Require Access on the whole hostname. Use a family policy and a separate service-only application on `/sync/*`. Configure `ACCESS_TEAM` (slug), distinct `ACCESS_AUD` and `SYNC_AUD`, exact service client ID `SERVICE_ID` and private comma-separated `HOUSEHOLD_EMAILS` from the family allowlist. Refresh the allowlist on membership changes. Never log request bodies, cookies, assertions or credentials.
-- Someone who signed in can send, read, answer and remove only their own reports. The opaque `X-UFB-Reporter` header on `/.well-known/ufb.json` lets an app bind a retry to the same account. Even that description needs sign-in. Keep the native cookie scoped to the exact origin.
-- D1 holds each `feedback.md`, the conversation, a pseudonymous account identifier and the status. Private R2 holds files. A report has at most 512 KiB of text and 32 MiB in total. Files that never arrive are listed as missing. Hourly cleanup deletes only objects that no report refers to. Removing a report leaves its ID, number and dates.
+- Require Access on the whole hostname, except `/device/*` once phones may send without a sign-in. Use a family policy and a separate service-only application on `/sync/*`. Configure `ACCESS_TEAM` (slug), distinct `ACCESS_AUD` and `SYNC_AUD`, exact service client ID `SERVICE_ID` and private comma-separated `HOUSEHOLD_EMAILS` from the family allowlist. Refresh the allowlist on membership changes. Never log request bodies, cookies, assertions or credentials.
+- Someone who signed in can send, read, answer and remove only their own reports. The opaque `X-UFB-Reporter` header on `/.well-known/ufb.json` lets an app bind a retry to the same account. Even that description needs a sign-in or a confirmed phone. Keep the native cookie scoped to the exact origin.
+- D1 holds each `feedback.md`, the conversation, a pseudonymous account or phone identifier and the status. Private R2 holds files. A report has at most 512 KiB of text and 32 MiB in total. Files that never arrive are listed as missing. Hourly cleanup deletes only objects that no report refers to. Removing a report leaves its ID, number and dates.
 - A reply is text. To send more files, send a new report.
+
+## Phones without a sign-in
+
+The iPhone app proves itself with Apple's [App Attest](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity) instead of signing in. This is off until both are done:
+
+1. Set the Worker variable `APP_TEAM` to the ten-character Apple team ID of `com.fulbloom.ufb`. Deploys keep it.
+2. Add an Access application for `/device/*` on this hostname with a Bypass policy for everyone.
+
+Remove either one to turn it off. The app then asks people to sign in. [device.mjs](device.mjs) does its own checks, because anyone can reach that path:
+
+- `GET /device/challenge` gives out words to sign. They work for five minutes.
+- `POST /device/keys` accepts a new key if [Apple's certificate](appattest.mjs) says that it was made by this app, installed from TestFlight. iOS versions that don't say how the app was installed are accepted too, so check this before an App Store release.
+- `POST /device/session` returns a token for 15 minutes if the key signed the words. The count in each signature must grow, so a copy is worthless.
+- `POST /device/link` returns a page address for the browser. It works for ten minutes.
+
+With a token, the phone reaches the site description, `/feedback` and `/reports` under `/device`, and nothing else. It has its own reporter identifier until its owner signs in at the link and confirms. Then its reports move to that person, and it acts for them. This proves which phone sent a report, not who held it.
+
+To remove a lost phone, delete its row from `devices`. Its access ends at once. If the app is still on it, it comes back as a new phone that reaches nothing old. The log says why a proof was refused.
 
 ## Agent access
 

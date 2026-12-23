@@ -27,36 +27,78 @@ enum Household {
     static func isLoginFailure(_ error: Error) -> Bool {
         if case Issue.signedOut = error { return true }
         guard let status = (error as? RefusedReport)?.status else { return false }
-        return (300...399).contains(status) || status == 401 || status == 403
+        return isLoginStatus(status)
+    }
+
+    static func isLoginStatus(_ status: Int) -> Bool {
+        (300...399).contains(status) || status == 401 || status == 403
     }
 }
 
-/// The household sign-in, which goes only to the household’s own tracker.
+/// A sign-in or a confirmed device, which goes only to the household’s own tracker.
 struct HouseholdAccess: Sendable {
+    private enum Proof { case cookie(String), device(String) }
     let sessionID = UUID()
-    private let token: String
+    private let proof: Proof
     private let expiry: Date?
-    var expired: Bool { expiry.map { $0 <= Date() } ?? false }
+    var expired: Bool { expires(within: 0) }
+    var onDevice: Bool { if case .device = proof { true } else { false } }
+
+    func expires(within seconds: TimeInterval) -> Bool {
+        expiry.map { $0 <= Date().addingTimeInterval(seconds) } ?? false
+    }
+
+    // Letters, digits, "-", "." and "_" can’t add anything to a header.
+    private static func plain(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) ||
+            (97...122).contains($0) || [45, 46, 95].contains($0) }
+    }
 
     init?(cookie: HTTPCookie) {
         guard cookie.name == "CF_Authorization", let host = Household.origin.host,
               cookie.domain == host || cookie.domain == "." + host,
-              cookie.isSecure, cookie.path == "/", !cookie.value.isEmpty,
-              cookie.value.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) ||
-                  (97...122).contains($0) || [45, 46, 95].contains($0) }) else { return nil }
-        token = cookie.value
+              cookie.isSecure, cookie.path == "/", Self.plain(cookie.value) else { return nil }
+        proof = .cookie(cookie.value)
         expiry = cookie.expiresDate
         if expired { return nil }
     }
 
+    init?(deviceToken: String, seconds: TimeInterval) {
+        guard Self.plain(deviceToken), seconds > 0 else { return nil }
+        proof = .device(deviceToken)
+        expiry = Date().addingTimeInterval(seconds)
+    }
+
     func authorized(_ request: URLRequest) throws -> URLRequest {
-        guard Household.matches(request.url), let path = request.url?.path,
-              path == Household.login.path || path == "/feedback" || path.hasPrefix("/reports/")
+        guard Household.matches(request.url), let url = request.url,
+              url.path == Household.login.path || url.path == "/feedback" || url.path.hasPrefix("/reports/")
         else { throw Issue.endpoint }
         guard !expired else { throw Issue.signedOut }
         var result = request
-        result.setValue("CF_Authorization=" + token, forHTTPHeaderField: "Cookie")
+        switch proof {
+        case .cookie(let token):
+            result.setValue("CF_Authorization=" + token, forHTTPHeaderField: "Cookie")
+        case .device(let token):
+            // Devices use the same addresses, in a part of the tracker that needs no sign-in.
+            guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { throw Issue.endpoint }
+            parts.percentEncodedPath = "/device" + parts.percentEncodedPath
+            result.url = parts.url
+            result.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
         return result
+    }
+
+    /// Ask for the page that links this device to an account.
+    func link(using connection: Connection = .direct) async throws -> URL {
+        struct Answer: Decodable { let url: URL }
+        guard case .device(let token) = proof else { throw Issue.unconfirmed }
+        var request = URLRequest(url: DeviceAccess.address("link"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (data, response) = try await connection.perform(request)
+        guard response.statusCode == 200, let url = try? JSONDecoder().decode(Answer.self, from: data).url,
+              Household.matches(url), url.path == "/link" else { throw Issue.unconfirmed }
+        return url
     }
 
     func connection(progress: (@Sendable (Int, Int) -> Void)? = nil) -> Connection {
@@ -65,18 +107,78 @@ struct HouseholdAccess: Sendable {
     }
 }
 
+struct HouseholdAccount: Sendable {
+    let access: HouseholdAccess
+    let reporter: String
+    /// Whose device this is, once someone has linked it to their account.
+    var person: String?
+
+    func owns(_ reporter: String?) -> Bool { reporter != nil && (reporter == self.reporter || reporter == person) }
+
+    /// A report that was started before the device was linked keeps its name.
+    func reporter(for report: Report) -> String {
+        guard let started = report.householdReporter, owns(started) else { return reporter }
+        return started
+    }
+}
+
 @MainActor @Observable final class HouseholdSession {
-    private(set) var account: (access: HouseholdAccess, reporter: String)?
+    private(set) var account: HouseholdAccount?
+    /// Nil once this device can’t be confirmed, so the person has to sign in.
+    private var device: DeviceAccess?
+    private var opening: Task<HouseholdAccount, Error>?
+    /// The person went to the browser to link this device.
+    private(set) var linking = false
     var signedIn: Bool { account?.access.expired == false }
+    var usesDevice: Bool { device != nil }
+    var needsSignIn: Bool { !signedIn && device == nil }
+
+    init(device: DeviceAccess? = AppAttest.system.map { DeviceAccess(attest: $0) }) { self.device = device }
 
     func signOut() { account = nil }
+
+    /// Be ready to send. Confirms the device if nobody signed in.
+    func connect(renewing: Bool = false) async throws {
+        if let account, !account.access.expires(within: 300), !(renewing && account.access.onDevice) { return }
+        guard let device else {
+            if signedIn { return }
+            throw Issue.signedOut
+        }
+        // Two keys for one device would split its reports.
+        let task = opening ?? Task { try await device.open() }
+        opening = task
+        defer { opening = nil }
+        do { account = try await task.value }
+        catch {
+            if DeviceAccess.isFinal(error) {
+                self.device = nil
+                throw Issue.signedOut
+            }
+            throw error is URLError ? error : Issue.unconfirmed
+        }
+    }
+
+    /// The page where the person says that this device is theirs.
+    func linkAddress() async throws -> URL {
+        try await connect()
+        guard let access = account?.access else { throw Issue.signedOut }
+        let url = try await access.link()
+        linking = true
+        return url
+    }
+
+    /// Check for the result of linking when the person comes back.
+    func resume() async {
+        try? await connect(renewing: linking)
+        if account?.person != nil { linking = false }
+    }
 
     func verify(_ candidate: HouseholdAccess) async throws {
         let (_, response) = try await candidate.connection().perform(URLRequest(url: Household.login))
         guard response.statusCode == 200, let reporter = response.value(forHTTPHeaderField: "X-UFB-Reporter"),
               Household.validReporter(reporter) else { throw Issue.signedOut }
         try Task.checkCancellation()
-        account = (candidate, reporter)
+        account = HouseholdAccount(access: candidate, reporter: reporter)
     }
 }
 
@@ -174,7 +276,7 @@ struct ReplyBadge: View {
     @State private var failed = false
 
     var body: some View {
-        let active = phase == .active && session.signedIn && session.account?.reporter == report.reporter
+        let active = phase == .active && session.signedIn && session.account?.owns(report.reporter) == true
         VStack(alignment: .leading) {
             if active && waiting {
                 Label("A question needs your reply", systemImage: "bubble.left.fill")
@@ -189,7 +291,7 @@ struct ReplyBadge: View {
             failed = false
             guard active, let account = session.account else { return }
             do {
-                let result = try await report.needsReply(using: account.access.connection(), reporter: account.reporter)
+                let result = try await report.needsReply(using: account.access.connection(), reporter: report.reporter)
                 if !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID { waiting = result }
             } catch {
                 guard !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID else { return }
