@@ -212,7 +212,7 @@ extension MediaCommentEditor {
                     .disabled(unfinished || editing != nil && !pending)
             }.padding(.horizontal, 16).padding(.vertical, 12)
         }
-        .frame(width: image ? 860 : 440, height: image ? 540 : 420)
+        .frame(width: image ? 800 : 440, height: image ? 540 : 420)
         .onAppear { writing = true }
     }
 
