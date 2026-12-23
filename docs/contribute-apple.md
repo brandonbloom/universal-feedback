@@ -134,18 +134,6 @@ On a trusted Mac, set `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC
 3. Run `ci/ios/testflight upload`. It rebuilds with a UTC build number, checks the signed app and extension, then uploads to Apple. Start separate builds in different minutes.
 4. Check processing and any compliance prompts in App Store Connect. Confirm the build reaches the intended internal testers. Test on a physical device with an HTTPS test receiver. Loopback on a phone points to that phone.
 
-### Automatic TestFlight builds
-
-A login job on the release Mac uploads main when the iPhone app changes. It needs the [Mac updater](#automatic-updates) and the TestFlight settings above, and ships only commits that the updater's trust gate accepted. From a checkout of main, give it the last commit that is already on TestFlight:
-
-```sh
-python3 ci/ios/ship.py --install COMMIT
-```
-
-Every ten minutes it looks for a change to the app. Once main has been quiet for 20 minutes it starts the full CI run on that commit, and uploads if every job passes. It leaves at least two hours between uploads, because testers hear about each build. If CI fails, or the upload fails three times, it shows a notification and waits for the next commit. Look in `testflight.log` under `~/Library/Application Support/UFB/Dogfood`.
-
-To pause it, run `launchctl bootout gui/$(id -u)/com.fulbloom.ufb.testflight`. Move its file out of `~/Library/LaunchAgents` to keep it off after login. Changes to `ship.py` take effect after installing again.
-
 ### Remaining design checks
 
 - Offer bounded diagnostics with source and time range.
@@ -160,7 +148,14 @@ The app targets iOS 17 or later. Use synthetic data with a trusted test receiver
 
 Use `apps/ios/Feedback.xcodeproj` and the shared `Feedback` scheme. Generate the project locally before opening Xcode for setup. On the cloud builder, `apps/ios/ci_scripts/ci_post_clone.sh` verifies the pinned XcodeGen download and regenerates the project. To test this step in a clean checkout, run `CI_PRIMARY_REPOSITORY_PATH="$PWD" apps/ios/ci_scripts/ci_post_clone.sh` at the repository root.
 
-Start with a manual build without distribution. Keep the full CI release check and use only one uploader for a given build.
+For TestFlight, the workflow on main needs:
+
+- A start condition for changes to `apps/ios`, `apps/safari`, `apps/macos/Sources/Feedback`, `extension`, `swift` or `web`, with auto-cancel on.
+- A **Test** action for iOS that must pass. It runs the `FeedbackTests` target in the `Feedback` scheme. Pull requests only parse the Swift, so this and the archive are what stop a broken build.
+- An **Archive** action for iOS with **TestFlight (Internal Testing Only)**.
+- A **TestFlight Internal Testing** post-action for the tester group.
+
+Apple signs these builds, so the workflow needs no key. Xcode Cloud numbers builds 1, 2, 3 within a version. The [script above](#testflight) uses much larger UTC build numbers, so use one uploader for each version. Raise `MARKETING_VERSION` in `apps/ios/project.yml` before switching between them. Version 0.2.0 is for Xcode Cloud.
 
 ### Run in Simulator
 
