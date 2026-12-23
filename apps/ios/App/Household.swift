@@ -146,6 +146,13 @@ struct HouseholdAccount: Sendable {
         self.signIns = signIns ?? .shared
     }
 
+    static var app: HouseholdSession {
+        #if DEBUG
+        if Samples.requested { return HouseholdSession(device: nil) }
+        #endif
+        return HouseholdSession()
+    }
+
     /// What the tracker will learn about who sent a report.
     var sender: Sender.Known? {
         let person = account.map { !$0.access.onDevice || $0.person != nil }

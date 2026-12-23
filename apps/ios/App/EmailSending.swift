@@ -159,6 +159,9 @@ struct EmailHandoff: ViewModifier {
     }
 
     private func open(_ message: EmailMessage) {
+        #if DEBUG
+        if Samples.requested { return sent() }
+        #endif
         if MailComposer.available {
             composing = message
         } else if !message.files.isEmpty {

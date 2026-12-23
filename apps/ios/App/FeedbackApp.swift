@@ -13,7 +13,16 @@ import UFB
     var error: String?
 
     init(library: Library) { self.library = library }
-    convenience init() { self.init(library: Library()) }
+    convenience init() {
+        #if DEBUG
+        if Samples.requested {
+            self.init(library: Samples.library())
+            selected = Samples.screen
+            return
+        }
+        #endif
+        self.init(library: Library())
+    }
 
     func compose(_ message: String, useHousehold: Bool) throws {
         guard selected == nil, deleting == nil, error == nil else { throw DraftIntentError.unavailable }
@@ -49,7 +58,7 @@ private struct FeedbackList: View {
     // An App's color scheme doesn't follow the device, so read it in a view.
     @Environment(\.colorScheme) private var colors
     @AppStorage("householdDestination") private var useHousehold = false
-    @State private var session = HouseholdSession()
+    @State private var session = HouseholdSession.app
     private let signIns = SignIns.shared
     @State private var showingAccounts = false
     @State private var presentation = FeedbackPresentation.shared
@@ -611,12 +620,12 @@ struct Editor: View {
             }
             .task(id: addressing ? nil : securitySite) {
                 guard !addressing, let place = securitySite, foundSecurity?.place != place else { return }
-                let route = (try? await SecurityRoute.find(place)) ?? .none
+                let route = (try? await SecurityRoute.find(place, using: .app)) ?? .none
                 if !Task.isCancelled { foundSecurity = (place, route) }
             }
             .task(id: addressing || locked ? nil : website) {
                 guard !addressing, !locked, let website,
-                      let site = try? await Site.find(website), !Task.isCancelled else { return }
+                      let site = try? await Site.find(website, using: .app), !Task.isCancelled else { return }
                 found = (website, site)
                 if let signIn = signIn(for: site) { await identify(signIn, at: site) }
             }
@@ -986,7 +995,7 @@ struct Editor: View {
         defer { busy = false }
         let identity = household ? Household.identity : site?.identity
         do {
-            let service = try await LoginService.find(for: address, identity: identity, refusal: refusal)
+            let service = try await LoginService.find(for: address, identity: identity, refusal: refusal, using: .app)
             offer = SignInOffer(service: service, place: household ? Household.name : site?.name ?? address.host() ?? "",
                                 why: identity?.why)
         } catch SignInError.unavailable {
@@ -1000,9 +1009,9 @@ struct Editor: View {
         status = "Signing in"
         defer { busy = false }
         do {
-            let request = try await offer.service.start(as: .ufb)
+            let request = try await offer.service.start(as: .ufb, using: .app)
             let returned = try await browser.authenticate(using: request.page, callbackURLScheme: request.returnScheme)
-            let signIn = try await request.finish(returned)
+            let signIn = try await request.finish(returned, using: .app)
             try signIns.add(signIn)
             if household { return try await session.verify(signIn) }
             if !locked {
@@ -1017,7 +1026,7 @@ struct Editor: View {
     /// Ask who is signed in, to show it in From. This tells the site nothing about the draft.
     private func identify(_ signIn: SignIn, at site: Site) async {
         guard let current = try? await signIns.current(signIn.id),
-              let own = try? await site.personal(for: current) else { return }
+              let own = try? await site.personal(for: current, using: .app) else { return }
         signIns.name(signIn.id, person: own.person)
     }
 
@@ -1113,7 +1122,7 @@ struct Editor: View {
         var site: Site
         if let known = confirmed?.site { site = known }
         else {
-            site = try await Site.find(origin.absoluteString)
+            site = try await Site.find(origin.absoluteString, using: .app)
             found = (origin.absoluteString, site)
         }
         if route == .usual, site.audience != .private {
@@ -1135,7 +1144,7 @@ struct Editor: View {
         if let known = account {
             let current = try await signIns.current(known.id)
             account = current
-            if let own = try? await site.personal(for: current) {
+            if let own = try? await site.personal(for: current, using: .app) {
                 site = own
                 signIns.name(current.id, person: own.person)
             }
@@ -1144,7 +1153,7 @@ struct Editor: View {
             pendingSend = PendingSend(draft: draft, site: site, signIn: account?.id, warning: warning)
             return true
         }
-        let direct = Connection.direct(progress: progress)
+        let direct = Connection.app(progress: progress)
         func attempt() async throws {
             try await draft.send(to: site, using: account.map { direct.signedIn($0) } ?? direct,
                                  as: account.map { SentAs(signIn: $0.id, name: accountName($0)) }, checkpoint: store)

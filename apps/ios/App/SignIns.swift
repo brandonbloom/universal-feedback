@@ -46,7 +46,12 @@ struct SignInVault {
 
 /// The accounts this person signed in to, one for each receiver. No receiver hears about another.
 @MainActor @Observable final class SignIns {
-    static let shared = SignIns()
+    static let shared: SignIns = {
+        #if DEBUG
+        if Samples.requested { return SignIns(vault: Samples.vault, connection: Samples.connection) }
+        #endif
+        return SignIns()
+    }()
     private(set) var all: [SignIn]
     private let vault: SignInVault
     private let connection: Connection
