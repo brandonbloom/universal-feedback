@@ -60,6 +60,33 @@ Show detail fields such as steps, build or browser only when the app or site ask
 - A field or group can depend on another answer. If **Platform** is Web, **Browser** can appear. Leave out the answers to fields that are no longer shown.
 - Collapse the answers that software already filled in, and show their values on the collapsed line. The person can open, correct or remove it.
 
+## Quick Feedback
+
+**Quick Feedback** is a small form over whatever the person is looking at. It takes words, pictures or both, then gets out of the way. The full form holds everything else, such as subjects, detail fields, suggestions and files. This is the design for the Mac app, which doesn’t have it yet.
+
+- Start with the cursor in the message. Someone can type, click a window or drag over an area, in any order and more than once. Holding Option records instead.
+- Freeze the screen when the form opens, so an open menu or a passing message can still be captured. Recording shows the live screen.
+- **Send** works from here, with the same checks as the full form. When a check needs a closer look, open the full form with everything in place.
+- Moving to the full form and back keeps the words and pictures. Closing either one keeps the draft.
+- Answer a team’s question in the same form, with the question above the message.
+
+Clicking the menu bar icon opens Quick Feedback. If there’s an active draft or an unanswered question, it opens the menu with those first and **New Feedback…** below. Right-click always opens the menu. The keyboard shortcut always starts new feedback.
+
+### One active draft
+
+The **active draft** is the unsent feedback someone is most likely to come back to. There is at most one. Only the active draft marks the menu bar icon, appears in the menu and changes what a click does. All other drafts wait in the feedback window.
+
+| A draft becomes active when | It stops being active when |
+| --- | --- |
+| Someone adds words, a picture or a file to new feedback | It is sent or deleted |
+| Someone reopens it from the feedback window | Another draft becomes active |
+| | A day passes without a change |
+
+- An empty form is not a draft. Opening new feedback and closing it untouched leaves the active draft as it was.
+- A draft that stops being active is kept, unless it was sent or deleted. Say nothing about the change.
+- A report whose delivery is unconfirmed stays active past a day, because it still needs **Retry**.
+- An unfinished answer belongs to its question. It is never the active draft.
+
 ## Write for the next action
 
 Before adding an explanation, try removing the decision that needs explaining. Use words people recognize.
