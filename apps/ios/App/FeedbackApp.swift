@@ -97,7 +97,7 @@ import UFB
                 }
                 .navigationTitle("Feedback")
                 .toolbar {
-                    if session.signedIn {
+                    if session.signedIn, session.account?.access.onDevice == false {
                         Button("Sign out of Fulbloom", systemImage: "rectangle.portrait.and.arrow.right") {
                             session.signOut()
                         }
@@ -119,6 +119,8 @@ import UFB
                 .task(id: phase) {
                     guard phase == .active else { return }
                     presentation.receive(SharedInbox(), useHousehold: useHousehold)
+                    // Look for questions about what was sent before.
+                    if library.entries.contains(where: { $0.tracked != nil }) { await session.resume() }
                 }
                 .sheet(item: $presentation.selected) { report in
                     Editor(report: report, library: library, session: session)
@@ -186,6 +188,7 @@ struct Editor: View {
 
     private var household: Bool { Household.matches(try? report.origin()) }
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     private struct PendingSend {
         let draft: Report
         let site: Site?
@@ -222,7 +225,7 @@ struct Editor: View {
     }
 
     private var locked: Bool { report.frozen != nil }
-    private var needsLogin: Bool { household && !session.signedIn }
+    private var needsLogin: Bool { household && session.needsSignIn }
     private var dirty: Bool { saved.risksLosingEdits(in: report) }
 
     private var showingConfirmation: Bool {
@@ -704,21 +707,45 @@ struct Editor: View {
 
     private func tracking(_ tracked: HouseholdReport) -> some View {
         Section {
-            if !session.signedIn {
+            if session.needsSignIn {
                 Button("Sign In to check for questions") { signingIn = true }
-            } else if session.account?.reporter != tracked.reporter {
-                Text("Sign out in the feedback library and sign back in with the account that sent this report.")
+            } else if !session.signedIn {
+                Button("Check for questions") { Task { await reach { try await session.connect() } } }
             } else {
-                VStack(alignment: .leading) {
-                    ReplyBadge(report: tracked, session: session, showFailure: true)
+                let owned = session.account?.owns(tracked.reporter) == true
+                if owned { ReplyBadge(report: tracked, session: session, showFailure: true) }
+                if linkable {
+                    Button("Link to My Account") {
+                        Task { await reach { openURL(try await session.linkAddress()) } }
+                    }
+                } else if owned {
                     Link("Open tracker to view and reply", destination: tracked.tracker)
+                } else if session.usesDevice {
+                    Text("Another account sent this. Open the tracker with that account to follow it.")
+                } else {
+                    Text("Sign out in the feedback library and sign back in with the account that sent this report.")
                 }
             }
         } header: {
             Text("Follow-up")
         } footer: {
-            Text("The tracker opens in your browser. Use the same account there. The app does not share its sign-in with your browser.")
+            Text(linkable
+                ? "Your browser opens and asks you to sign in to Fulbloom. After you link this device once, you can read and answer questions about its feedback there."
+                : "The tracker opens in your browser. Use the same account there. The app does not share its sign-in with your browser.")
         }
+    }
+
+    /// This device sends as itself until someone links it.
+    private var linkable: Bool {
+        session.signedIn && session.account?.access.onDevice == true && session.account?.person == nil
+    }
+
+    private func reach(_ action: () async throws -> Void) async {
+        guard !busy else { return }
+        busy = true
+        status = "Contacting Fulbloom"
+        defer { busy = false }
+        do { try await action() } catch { self.error = error.localizedDescription }
     }
 
     private var destination: some View {
@@ -726,8 +753,13 @@ struct Editor: View {
             if household {
                 Label("Fulbloom household", systemImage: "house")
                 Text(verbatim: report.destination).textSelection(.enabled)
-                if session.signedIn {
+                if session.signedIn, session.account?.access.onDevice == false {
                     Label("Signed in", systemImage: "checkmark.circle")
+                } else if session.usesDevice {
+                    if !report.delivered {
+                        Text("You don’t need to sign in. Apple confirms to Fulbloom that this is a genuine copy of UFB.")
+                            .foregroundStyle(.secondary)
+                    }
                 } else if !report.delivered {
                     Text("Tap Sign In to save this draft and verify your account before sending.")
                         .foregroundStyle(.secondary)
@@ -739,7 +771,7 @@ struct Editor: View {
             if locked { Text("To") }
         } footer: {
             if household {
-                Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account.")
+                Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account or device.")
             } else if report.email != nil, !locked {
                 Text("Your mail app sends an ordinary email with your words and files. The person who gets it doesn’t need UFB. \(EmailMessage.addressNote)")
             } else if !locked, let origin = try? report.origin() {
@@ -854,8 +886,12 @@ struct Editor: View {
                 return
             }
             let origin = try draft.origin()
-            let account = Household.matches(origin) ? session.account : nil
-            if account == nil, Household.matches(origin) { throw Issue.signedOut }
+            var account: HouseholdAccount?
+            if Household.matches(origin) {
+                status = "Contacting Fulbloom"
+                try await session.connect()
+                account = session.account
+            }
             status = "Contacting \(origin.host ?? "the site")"
             let progress: @Sendable (Int, Int) -> Void = { sent, total in
                 guard total > 0 else { return }
@@ -878,7 +914,7 @@ struct Editor: View {
                 pendingSend = PendingSend(draft: draft, site: site, warning: warning)
                 return
             }
-            try await draft.send(to: site, using: connection, reporter: account?.reporter) { update in
+            try await draft.send(to: site, using: connection, reporter: account?.reporter(for: draft)) { update in
                 if update.delivered { try finish(update) } else { try save(update) }
                 report = update
             }
@@ -889,7 +925,8 @@ struct Editor: View {
         } catch {
             if household, Household.isLoginFailure(error) {
                 session.signOut()
-                self.error = Issue.signedOut.localizedDescription
+                self.error = (session.usesDevice ? Issue.unconfirmed : .signedOut).localizedDescription
+                if !locked { perform { try save(report) } }
             } else if let refusal = error as? RefusedReport {
                 self.error = refusal.status == 404 && report.frozen == nil
                     ? "This site doesn’t say where to send feedback. Try an email address, or save a bundle."

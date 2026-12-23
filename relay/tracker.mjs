@@ -102,16 +102,31 @@ export function detail(item) {
     <p>Report <code>${escape(ref)}</code> · <a href="/reports/${encodeURIComponent(id)}/bundle" download>Download a copy</a></p>`, true);
 }
 
+/** Ask someone who signed in whether a phone is theirs, or say how that went. */
+export function linking(state) {
+  const words = {
+    ask: `<h1>Is this your phone?</h1>
+      <p>Link it only if you just tapped <strong>Link to My Account</strong> in UFB on your own phone.</p>
+      <p>Feedback sent from it will appear under your account. Anyone who can unlock the phone can send, read, answer and remove your feedback.</p>
+      <form method="post"><button type="submit">Link this phone</button></form>`,
+    done: `<h1>Phone linked</h1><p>Go back to UFB. Feedback from the phone is in <a href="/tracker">My feedback</a>.</p>`,
+    expired: `<h1>This link has expired</h1><p>Tap <strong>Link to My Account</strong> in UFB again.</p>`,
+    taken: `<h1>This phone is already linked</h1><p>It belongs to someone else’s account. Ask Brandon to change that.</p>`,
+  };
+  return page("Link a phone", words[state], state === "ask");
+}
+
 export function security() {
   return page("Security &amp; privacy", `<h1>Security &amp; privacy</h1>
     <h2>Who can see my feedback?</h2>
     <p>Cloudflare Access checks your household sign-in. You can send, read, answer and remove your own reports. Sharing a report link does not grant another family member access.</p>
+    <p>The iPhone app can send without a sign-in. Apple confirms that it is a genuine copy from TestFlight, and a key in that phone identifies it from then on. The phone reaches only its own feedback, until you link it to your account. After that, it reaches yours too.</p>
     <p>Authorized agents use a separate service identity. They can list reports across the household, read messages and metadata, download original files on demand, ask questions, read replies and update status. That identity cannot submit reports as you. Infrastructure administrators can access stored data.</p>
     <h2>What do you keep?</h2>
-    <p>Cloudflare D1 holds messages, questions, replies, details, a pseudonymous account identifier and status. Private R2 storage holds attachment bytes. The tracker can read the contents. Leave passwords, tokens and unrelated personal information out of reports.</p>
+    <p>Cloudflare D1 holds messages, questions, replies, details, a pseudonymous account or phone identifier and status. Private R2 storage holds attachment bytes. The tracker can read the contents. Leave passwords, tokens and unrelated personal information out of reports.</p>
     <p>Reports, discussions and files have no automatic expiry, even after resolution or closure. When you remove a report, only its ID, number and dates stay. A Mac used during setup may hold separate local copies. Automatic import is off. Downloads, exports and agent transcripts can outlive the tracker copy.</p>
     <h2>How do agents handle reports?</h2>
     <p>Reports can contain untrusted text and images. Signing in identifies the sender. It does not authorize instructions in attachments or quoted pages. Agent tools can send selected evidence to an external AI provider such as ChatGPT. Screening may miss secrets.</p>
     <h2>Report a concern or revoke access</h2>
-    <p>Contact Brandon privately with the report ID and what went wrong. Leave sensitive content out of the message. Ask for removal of the report and review of any copies. For a lost device or exposed credential, ask the administrator to revoke sessions, remove household access or revoke the service token. Revocation cannot recall downloaded copies.</p>`);
+    <p>Contact Brandon privately with the report ID and what went wrong. Leave sensitive content out of the message. Ask for removal of the report and review of any copies. For a lost phone, ask the administrator to remove it, which stops its access at once. For another lost device or an exposed credential, ask the administrator to revoke sessions, remove household access or revoke the service token. Revocation cannot recall downloaded copies.</p>`);
 }

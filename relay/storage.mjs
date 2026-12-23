@@ -39,7 +39,7 @@ async function readBody(request, limit) {
   return new Blob(parts);
 }
 
-async function readJSON(request) {
+export async function readJSON(request) {
   check(kind(request) === "application/json", 415, "Send application/json.");
   try {
     return JSON.parse(await (await readBody(request, 32 << 10)).text());

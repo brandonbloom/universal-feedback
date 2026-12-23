@@ -7,6 +7,7 @@ enum Issue: String, LocalizedError {
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
     case account = "Sign in with the Fulbloom account that started this delivery, or copy it to a new draft."
     case signedOut = "Sign in to Fulbloom again to send. Your report is saved."
+    case unconfirmed = "Couldn’t confirm this device with Fulbloom. Try again."
     case moved = "This site now sends feedback somewhere else. Copy this to a new draft to send it there."
     case incomplete = "The receiver has not confirmed all files. Retry to check again."
     var errorDescription: String? { rawValue }
