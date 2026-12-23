@@ -14,7 +14,7 @@ python -m playwright install chromium
 make serve
 ```
 
-Open the [local site](http://127.0.0.1:8787/) or [Bundle studio](http://127.0.0.1:8787/app/). The receiver keeps each report as a folder in `feedback`, in the working directory.
+Open the [local site](http://127.0.0.1:8787/) or [Bundle Studio](http://127.0.0.1:8787/app/). The receiver keeps each report as a folder in `feedback`, in the working directory.
 
 In a second shell, use the [Go CLI](cli.html) to generate a sample for **Open a report**.
 

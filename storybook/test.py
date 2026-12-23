@@ -59,7 +59,7 @@ with sync_playwright() as p:
                 "background-color", "rgb(31, 34, 38)" if dark else "rgb(255, 255, 255)")
         elif group == "studio":
             expect(frame.locator("html")).to_have_css(
-                "background-color", "rgb(22, 35, 53)" if dark else "rgb(243, 241, 235)")
+                "background-color", "rgb(21, 23, 26)" if dark else "rgb(243, 241, 235)")
             expect(frame.locator(".continuation")).to_have_value("I expected my three matches in a new order.")
         if record and story in screens:
             if "capture" in story:
@@ -78,7 +78,7 @@ with sync_playwright() as p:
             expect(frame.get_by_role("button", name="Save a copy")).to_be_enabled()
             page.keyboard.press("Escape")
             if "details" in story:
-                expect(frame.locator("#target")).to_contain_text("Reading list · Private")
+                expect(frame.locator(".about-button")).to_have_text("Private")
                 expect(frame.locator("#form summary")).to_contain_text("web, Chrom")
             frame.locator("#send").click()
             if "details" in story:

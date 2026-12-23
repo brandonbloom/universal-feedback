@@ -86,7 +86,7 @@ Choose the arrow beside **Send** and turn on **Remember what I send**. The clock
 
 On the [hosted documentation](https://ufb.brandonbloom.name/) and the local docs at `localhost:8787` or `127.0.0.1:8787`, **Send** goes to the collector at `127.0.0.1:57704/feedback` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save a copy** still works.
 
-To see reports in the local receiver, choose the clock at the top and **Open local Studio**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
+To see reports in the local receiver, choose the clock at the top and **Open local Studio**. Choose **Restore draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
 ## What stays private
 
