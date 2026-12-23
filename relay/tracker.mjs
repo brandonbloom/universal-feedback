@@ -155,7 +155,8 @@ ${content}</body></html>`, { status, headers: {
   } });
 }
 
-const back = (here = "") => `<div class="bar"><a href="/tracker${escape(here)}">${icons.back}My feedback</a></div>`;
+const privacy = `<a class="lock" href="/security" title="Security &amp; privacy" aria-label="Security &amp; privacy">${icons.lock}</a>`;
+const back = (here = "") => `<div class="bar"><a href="/tracker${escape(here)}">${icons.back}My feedback</a>${privacy}</div>`;
 
 function plain(title, content, options) {
   return page(title, "plain", `<main class="pane">${back()}<h1>${title}</h1>${content}</main>`, options);
@@ -204,7 +205,7 @@ function sidebar({ reports = [], waiting = [], next, here = "", query = "", part
   const home = `<a href="/tracker">${mark}My feedback</a>`;
   return `<nav class="side" aria-label="My feedback">
     <div class="top"><div class="bar">${top ? `<h1>${home}</h1>` : home}
-      <a class="lock" href="/security" title="Security &amp; privacy" aria-label="Security &amp; privacy">${icons.lock}</a></div>
+      ${privacy}</div>
       <form class="search" role="search" action="/tracker">${icons.search}
         <input type="search" name="q" value="${escape(query)}" maxlength="200" placeholder="Search feedback" aria-label="Search feedback" enterkeyhint="search"></form></div>
     ${part ? `<a class="more" href="/tracker${query ? "?q=" + encodeURIComponent(query) : ""}">Newest reports</a>` : ""}
