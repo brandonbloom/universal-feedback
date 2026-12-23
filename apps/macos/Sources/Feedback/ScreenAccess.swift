@@ -95,7 +95,7 @@ extension ScreenAccess {
 /// Finds the System Settings window. Window bounds need no permission.
 @MainActor
 enum SettingsWindow {
-    static let bundleID = "com.apple.systempreferences"
+    nonisolated static let bundleID = "com.apple.systempreferences"
 
     static var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
     static var isFrontmost: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID }

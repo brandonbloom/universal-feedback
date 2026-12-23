@@ -54,7 +54,9 @@ final class QuickFeedbackTests: XCTestCase {
 
     func testWindowListLeavesOutOursAndMenus() {
         func window(_ id: Int, pid: Int, layer: Int = 0, x: Double, size: Double = 300) -> [String: Any] {
-            [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
+            // The window server reports bridged numbers.
+            [kCGWindowNumber as String: NSNumber(value: id), kCGWindowOwnerPID as String: NSNumber(value: pid),
+             kCGWindowLayer as String: NSNumber(value: layer),
              kCGWindowOwnerName as String: "App \(id)", kCGWindowAlpha as String: 1.0,
              kCGWindowBounds as String: ["X": x, "Y": 50.0, "Width": size, "Height": size]]
         }

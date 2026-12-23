@@ -141,7 +141,9 @@ enum ScreenCapture {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { throw Problem("Could not create a screenshot.") }
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationImageMaxPixelSize: maxPixels] as CFDictionary)
+        // The limit would also enlarge a smaller image.
+        let scaling = max(image.width, image.height) > maxPixels ? [kCGImageDestinationImageMaxPixelSize: maxPixels] : [:]
+        CGImageDestinationAddImage(destination, image, scaling as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw Problem("Could not create a screenshot.") }
         return try Evidence(image: data as Data, name: "Screenshot-\(UUID())")
     }
