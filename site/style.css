@@ -679,6 +679,8 @@ aside {
   header .wrap { padding-inline: 8px }
 }
 
+.github svg { display: block }
+
 #search-open:not([hidden]) {
   display: inline-flex;
   align-items: center;
@@ -722,9 +724,14 @@ aside {
 @media (max-width: 940px) {
   #search-open span { display: none }
 }
+@media (min-width: 831px) and (max-width: 940px) {
+  .links { gap: 24px }
+}
 @media (max-width: 720px) {
   #search-open:not([hidden]) { padding: 8px 3px }
   header .links { gap: 8px }
+  /* The footer keeps its GitHub link where the header has no room. */
+  header .github { display: none }
   .brand img { width: 85px }
 }
 @media (max-width: 480px) {
