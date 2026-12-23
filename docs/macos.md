@@ -2,6 +2,8 @@
 
 **Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable. Open **Settings** to see which addresses each destination plugin recognizes.
+
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
 <h2 id="quick">Quick Feedback</h2>

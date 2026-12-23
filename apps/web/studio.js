@@ -65,7 +65,8 @@ const to = mountDestination($("to-field"), {
     ...(hosted ? [] : [{ title: local.name, detail: "A receiver on this computer, for sample data", pick: () => pick(local) }]),
     ...used.map(place => ({ title: placeName(place), pick: () => pick(place) })),
   ],
-  edited(text) {
+  edited(text, missing, resolved) {
+    if (missing) return routeDraft(null, missing, true, resolved);
     const email = typedMailbox(text);
     routeDraft(email ? { email } : null, text.trim() && (text.includes("@") ? "Finish the email address to send this."
       : "Press Enter to ask this website where its feedback goes."), true);
@@ -117,7 +118,7 @@ const local = {
   later: true,
 };
 // Where the draft goes now, and the usual destination that a security problem sets aside.
-// The place is a website that says nothing about feedback, which can still name a security contact.
+// A website or a resolved destination without delivery can still name a security contact.
 let selected, usual, place, secure;
 let draftRecipient, formReady, lookupId = 0;
 // Destinations used in this visit, newest first.
@@ -137,8 +138,8 @@ async function markSecurity(on) {
   draft = undefined;
   if (on) await routeSecurity();
   else {
-    to.set(usual ? placeName(usual) : place ?? "");
-    selectDestination(usual);
+    to.set(usual ? placeName(usual) : place?.title ?? place ?? "");
+    selectDestination(usual, place?.missing);
     draftRecipient &&= recipient();
   }
   persist();
@@ -147,7 +148,7 @@ async function markSecurity(on) {
 
 // Only a marked draft makes us ask for security.txt.
 async function routeSecurity() {
-  const mark = secure, site = usual, page = site?.origin ?? place;
+  const mark = secure, site = usual, page = site?.origin ?? place?.page ?? (typeof place === "string" ? place : null);
   if (site === local) mark.route = { kind: "usual", say: "Marked as a security problem. This demo stays on your computer." };
   else if (site?.email && !site.origin) mark.route = securityRoute({ typed: site.email });
   else if (!page) mark.route = waiting;
@@ -247,8 +248,8 @@ function askDetails(given) {
   return formReady;
 }
 
-function routeDraft(destination, missing, typing) {
-  place = undefined;
+function routeDraft(destination, missing, typing, resolved) {
+  place = resolved;
   selectDestination(destination, missing);
   // A prepared draft holds answers to the last destination's questions.
   if (!imported) draft = undefined;
@@ -502,8 +503,8 @@ function reset() {
   imported = false;
   if (secure) {
     secure = undefined;
-    to.set(usual ? placeName(usual) : place ?? "");
-    selectDestination(usual);
+    to.set(usual ? placeName(usual) : place?.title ?? place ?? "");
+    selectDestination(usual, place?.missing);
   }
   fill({}, [""], []);
   changed();
@@ -558,9 +559,9 @@ async function load(file) {
   // The report carries its own mark.
   if (secure) {
     secure = undefined;
-    to.set(usual ? placeName(usual) : place ?? "");
+    to.set(usual ? placeName(usual) : place?.title ?? place ?? "");
   }
-  selectDestination(usual);
+  selectDestination(usual, place?.missing);
   draftRecipient = recipient();
   const { blocks, items } = reportItems(draft, splitMessage);
   fill(draft.fields, blocks, items);

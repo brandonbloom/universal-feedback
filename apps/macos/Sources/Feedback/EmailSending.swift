@@ -84,6 +84,7 @@ extension LocalSendChecks {
 extension Composer {
     func useEmail(_ value: String) {
         guard destination == nil, !busy, let address = EmailMessage.address(value) else { return }
+        external = nil
         email = address
         unfinished = nil
     }

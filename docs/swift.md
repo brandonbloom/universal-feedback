@@ -54,6 +54,22 @@ files[FileComment.path] = try FileComment.encode(comments)
 
 A point is a fraction of the picture as it is displayed, from the top left. For a recording, pass `start` and optionally `end` in milliseconds.
 
+## Recognize an address
+
+A standalone composer can add its own [destination plugin](destinations.html). For example, a project with one support board could recognize a short name and a canonical address.
+
+```swift
+let board = DestinationPlugin(id: "org.example.board", name: "Example Board",
+                              scheme: "ufb+example", patterns: ["@board", "ufb+example://example.org/board"]) { text in
+    let address = "ufb+example://example.org/board"
+    guard text == "@board" || text == address, let url = URL(string: address) else { return [] }
+    return [("Example Board", url)]
+}
+let choices = DestinationPlugin.matches("@board", in: DestinationPlugin.builtIns + [board])
+```
+
+Use the same plugin list to show supported patterns and resolve input. Ask the person to choose if several recipients match. The host supplies any delivery behavior separately. Apps with a fixed receiver can skip matching.
+
 ## Send a report
 
 ```swift

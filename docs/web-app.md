@@ -2,6 +2,8 @@
 
 [Open Bundle studio](app/) to write feedback, open a saved report or send it. You can work offline once the page loads. Reloading requires a connection to the site.
 
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable.
+
 <img class="screen" src="screens/studio.png" alt="Bundle Studio with a picture between two paragraphs, a To line and a Send button">
 
 ## Write a draft

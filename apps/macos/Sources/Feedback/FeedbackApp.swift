@@ -5,7 +5,15 @@ import Carbon.HIToolbox
 @main
 struct FeedbackApp: App {
     @NSApplicationDelegateAdaptor(MenuAgent.self) var agent
-    var body: some Scene { Settings { EmptyView() } }
+    var body: some Scene {
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") { agent.showSettings() }
+                        .keyboardShortcut(",")
+                }
+            }
+    }
 }
 
 // Launch Services can start a second build from another checkout. Hold the
@@ -67,6 +75,18 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         window.center()
         return window
     }()
+
+    private lazy var settingsWindow: NSWindow = {
+        let view = DestinationSettings(plugins: model.plugins)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = "Settings"
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }()
+
+    @objc func showSettings() { settingsWindow.presentFeedbackWindow() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let identifier = "com.fulbloom.ufb.mac"
@@ -157,6 +177,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         }
         recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         #if DEBUG
         replay.target = self
         menu.addItem(replay)
@@ -437,7 +458,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc private func cancelCapture() { for draft in [model, answers] { draft.capture.cancel() } }
 
     func windowWillClose(_ notification: Notification) {
-        FeedbackAppPolicy.close(window)
+        guard let closing = notification.object as? NSWindow else { return }
+        FeedbackAppPolicy.close(closing)
+        guard closing === window else { return }
         model.capture.reset()
         ScreenAccess.forgetRequest()
         guard !model.busy, !quick.isOpen else { return }

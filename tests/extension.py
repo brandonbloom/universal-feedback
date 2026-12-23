@@ -400,6 +400,20 @@ def delivery(browser):
     expect(send).to_be_hidden()
     expect(page.locator("#export")).to_be_visible()
 
+    # A repository address clears delivery without probing GitHub or losing the draft.
+    before = popup.lookups[:]
+    popup.message.fill("Keep this")
+    for address in ("ufb+github://github.com/owner/repo?query", "ufb+other://github.com/owner/repo"):
+        popup.find(address)
+        expect(page.locator("#where")).to_contain_text("Check the destination address")
+        expect(send).to_be_hidden()
+    popup.find("ufb+github://github.com/owner/repo")
+    expect(page.locator("#to")).to_have_value("owner/repo")
+    expect(page.locator("#where")).to_contain_text("GitHub Issues")
+    expect(send).to_be_hidden()
+    expect(popup.message).to_have_value("Keep this")
+    assert popup.lookups == before
+
     # A page that changed under the popup never gets the report.
     popup.open()
     popup.message.fill("Late")
@@ -494,6 +508,16 @@ def security(browser):
     page.locator("#to").fill("sam@example.net")
     expect(panel).to_contain_text("the address you typed")
     expect(popup.button("Write email")).to_be_enabled()
+    before = popup.lookups[:]
+    popup.find("owner/repo")
+    expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
+        "href", "https://github.com/owner/repo/security")
+    expect(page.locator("#send")).to_be_hidden()
+    assert popup.lookups == before
+    undo.click()
+    expect(page.locator("#where")).to_contain_text("GitHub Issues")
+    mark.click()
+    expect(panel.get_by_role("link", name="Open github.com")).to_be_visible()
     popup.find("bare.test")
     expect(page.locator("#to")).to_have_value("security@bare.test")
     popup.find("listed.test")

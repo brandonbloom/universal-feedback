@@ -1,0 +1,102 @@
+[
+  {
+    "input": "Owner/Repo",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "  owner/repo  ",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "github.com/OWNER/Repo",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "https://github.com/owner/repo/",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "https://github.com/owner/repo/issues",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "github.com/owner/repo/issues/new?body=ignored#fragment",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "https://github.com/owner/repo/blob/main/README.md",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "github.com/owner/repo/pull/42",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "ufb+github://github.com/owner/repo",
+    "github": "ufb+github://github.com/owner/repo"
+  },
+  {
+    "input": "github.com",
+    "github": null
+  },
+  {
+    "input": "github.com/settings/profile",
+    "github": null
+  },
+  {
+    "input": "github.com/orgs/example",
+    "github": null
+  },
+  {
+    "input": "https://github.com/user",
+    "github": null
+  },
+  {
+    "input": "https://github.com/owner/repo/unknown",
+    "github": null
+  },
+  {
+    "input": "https://github.com.example.org/owner/repo",
+    "github": null
+  },
+  {
+    "input": "https://name@github.com/owner/repo",
+    "github": null
+  },
+  {
+    "input": "https://github.com:444/owner/repo",
+    "github": null
+  },
+  {
+    "input": "owner/..",
+    "github": null
+  },
+  {
+    "input": "owner/repo/tree/main",
+    "github": null
+  },
+  {
+    "input": "https://github.com/%6fwner/repo",
+    "github": null
+  },
+  {
+    "input": "ufb+github://github.com/owner/repo?token=no",
+    "github": null
+  },
+  {
+    "input": "ufb+github://example.org/owner/repo",
+    "github": null
+  },
+  {
+    "input": "owner/repo.git",
+    "github": null
+  },
+  {
+    "input": "sam@example.org",
+    "github": null
+  },
+  {
+    "input": "example.org/path",
+    "github": null
+  }
+]

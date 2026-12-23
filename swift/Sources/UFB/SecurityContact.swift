@@ -65,7 +65,8 @@ public struct SecurityContact: Sendable, Equatable {
     /// A public repository’s own page for security reports.
     init?(repository page: URL) {
         let parts = page.path.split(separator: "/").map(String.init)
-        guard page.host?.lowercased() == "github.com", parts.count > 1, !Self.notOwners.contains(parts[0]) else { return nil }
+        guard page.host?.lowercased() == "github.com", parts.count > 1,
+              !DestinationPlugin.reservedGitHubOwners.contains(parts[0].lowercased()) else { return nil }
         let name = parts[1].hasSuffix(".git") ? String(parts[1].dropLast(4)) : parts[1]
         guard let url = URL(string: "https://github.com/")?.appendingPathComponent(parts[0])
             .appendingPathComponent(name).appendingPathComponent("security") else { return nil }
@@ -92,11 +93,6 @@ public struct SecurityContact: Sendable, Equatable {
         if let listed, case .phone = listed.way { return site?.security ?? listed }
         return listed ?? site?.security
     }
-
-    private static let notOwners: Set = [
-        "about", "apps", "collections", "enterprise", "explore", "features", "login", "marketplace",
-        "notifications", "orgs", "search", "settings", "sponsors", "topics", "users",
-    ]
 
     private static func mailbox(_ text: String) -> String? {
         let bare = text.lowercased().hasPrefix("mailto:") ? String(text.dropFirst(7)) : text

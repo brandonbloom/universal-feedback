@@ -318,7 +318,7 @@ To use `email`, a sender follows section 2.6.
 
 **Destinations that haven't adopted UFB.** A standalone composer SHOULD accept a web address or an email address from the reporter. An email address always works. If a website has no description, the composer says so, and offers to send an email or save the report.
 
-**Other ways to find and reach someone.** Finding a recipient and delivering to them are separate. A standalone composer can support any of these ways, and others:
+**Other ways to find and reach someone.** [Finding a recipient](destinations.md) and delivering to them are separate. A standalone composer can support any of these ways, and others:
 
 | Job | Ways |
 | --- | --- |

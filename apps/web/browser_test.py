@@ -389,6 +389,31 @@ def exercise(browser, base, folder):
     # An address works as soon as it is complete, and stops working when it isn't.
     route("sam@example.org")
     expect(ui("#send")).to_be_enabled()
+    # Add an overlapping matcher to exercise the same field with two integrations.
+    page.evaluate("""async () => {
+        const { destinationPlugins } = await import("/web/destination.js");
+        destinationPlugins.push({
+            id: "another", name: "Another", scheme: "ufb+another",
+            match: text => text === "owner/repo" ? {title: text, url: "ufb+another://owner/repo"} : undefined,
+        });
+    }""")
+    look_up("owner/repo")
+    expect(ui("#send")).to_be_disabled()
+    expect(ui("#target")).to_contain_text("Choose a destination")
+    options = ui("#places [role=option]")
+    expect(options).to_have_text(["owner/repoAnother", "owner/repoGitHub Issues"])
+    expect(ui("#places [aria-selected=true]")).to_have_count(0)
+    ui("#to").press("Tab")
+    expect(ui("#target")).to_contain_text("Choose a destination")
+    ui("#to").focus()
+    ui("#to").press("ArrowDown")
+    ui("#to").press("Enter")
+    expect(ui("#target")).to_contain_text("Another")
+    expect(ui("#send")).to_be_disabled()
+    look_up("https://github.com/Owner/Repo/issues/new?body=ignored")
+    expect(ui("#to")).to_have_value("owner/repo")
+    expect(ui("#target")).to_contain_text("GitHub Issues")
+    expect(ui("#send")).to_be_disabled()
     route("sam@exam")
     expect(ui("#send")).to_be_disabled()
     route("sam@example.org")
@@ -748,6 +773,15 @@ def security(browser, base, folder):
     undo.click()
     expect(ui("#to")).to_have_value("public.test")
     expect(ui("#target")).to_contain_text("Board · Public")
+
+    go("https://github.com/Owner/Repo/issues")
+    page.get_by_role("button", name="Security problem?").click()
+    expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
+        "href", "https://github.com/owner/repo/security")
+    expect(ui("#send")).to_be_disabled()
+    undo.click()
+    expect(ui("#to")).to_have_value("owner/repo")
+    expect(ui("#target")).to_contain_text("GitHub Issues")
 
     # A site can have a security contact and nothing for other feedback.
     go("bare.test")

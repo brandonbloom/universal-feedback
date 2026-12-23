@@ -9,10 +9,10 @@ actor DraftLibrary {
     func entries() throws -> [DraftEntry] { try store.entries() }
     func selected() throws -> (id: UUID, since: Date)? { try store.selection() }
 
-    func write(_ draft: Draft?, id: UUID, port: String, email: String?, retry: Bool) throws -> [DraftEntry] {
+    func write(_ draft: Draft?, id: UUID, port: String, email: String?, externalURL: URL?, retry: Bool) throws -> [DraftEntry] {
         try Task.checkCancellation()
         if let draft {
-            try store.save(draft, id: id, port: port, email: email, retry: retry)
+            try store.save(draft, id: id, port: port, email: email, externalURL: externalURL, retry: retry)
             try store.select(id)
         } else {
             try store.delete(id)
@@ -21,7 +21,7 @@ actor DraftLibrary {
         return try store.entries()
     }
 
-    func open(_ id: UUID, selecting: Bool) throws -> (draft: Draft, port: String, email: String?, retry: Bool) {
+    func open(_ id: UUID, selecting: Bool) throws -> (draft: Draft, port: String, email: String?, externalURL: URL?, retry: Bool) {
         let result = try store.load(id)
         if selecting { try store.select(id) }
         return result
@@ -80,7 +80,9 @@ extension Composer {
         do {
             let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
                                                   // Leave out unfinished text. It can hold anything, such as a pasted password.
-                                                  email: unfinished == nil ? email : "",
+                                                  // Older versions see an empty address, so they never fall back to the local receiver.
+                                                  email: unfinished == nil && external == nil ? email : "",
+                                                  externalURL: external?.url,
                                                   retry: destination != nil)
             guard !Task.isCancelled, version == revision else { return false }
             draftEntries = entries
@@ -103,6 +105,7 @@ extension Composer {
 
     func saveDraft(dismiss: () -> Void) async {
         guard !busy, !capture.active, hasDraft, library != nil else { return }
+        finishDestination()
         busy = true
         defer { busy = false }
         if await flushDraft() { dismiss() }
@@ -118,7 +121,10 @@ extension Composer {
         activity = Date()
         draft = saved.draft
         port = saved.port
-        if let address = saved.email {
+        if let url = saved.externalURL {
+            external = restoredDestination(url)
+            if external == nil { unfinished = "" }
+        } else if let address = saved.email {
             if address.isEmpty { unfinished = "" } else { email = address }
         }
         suggestion = saved.draft.app

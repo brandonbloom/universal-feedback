@@ -42,7 +42,7 @@ struct DestinationField: View {
                 details
                 Spacer()
             } else {
-                TextField("Email address", text: Binding(get: { model.destinationText }, set: { enter($0) }))
+                TextField("Email address or repository", text: Binding(get: { model.destinationText }, set: { enter($0) }))
                     .textFieldStyle(.plain).fontWeight(.semibold)
                     // No email content type. macOS would offer the person’s own address over this list.
                     .autocorrectionDisabled()
@@ -59,7 +59,7 @@ struct DestinationField: View {
                     }
                     .focused($focused)
                     .accessibilityLabel("To")
-                    .accessibilityHint("Type an email address, or use the arrow keys for suggestions")
+                    .accessibilityHint("Type an email address or repository, or use the arrow keys for suggestions")
                     .onSubmit { submit() }
                     .onKeyPress(.downArrow) { move(1) }
                     .onKeyPress(.upArrow) { move(-1) }
@@ -67,7 +67,7 @@ struct DestinationField: View {
                     .onKeyPress(.rightArrow) { completion != nil && cursorAtEnd ? accept() : .ignored }
                     .onKeyPress(.escape) {
                         guard focused else { return .ignored }
-                        if let original = search.original, !original.isEmpty { model.enterDestination(original) }
+                        if let original = search.original { model.enterDestination(original) }
                         leave()
                         return .handled
                     }
@@ -82,6 +82,7 @@ struct DestinationField: View {
                                 }
                             }
                         } else {
+                            model.finishDestination()
                             search = DestinationSearch()
                         }
                     }
@@ -106,11 +107,12 @@ struct DestinationField: View {
 
     private func enter(_ text: String) {
         guard text != model.destinationText else { return }
-        let original = search.original ?? model.destinationText
+        let original = search.original ?? model.external?.url.absoluteString ?? model.destinationText
         model.enterDestination(text)
         search = DestinationSearch(typed: model.destinationText, original: original)
         // Return keeps a finished address or site, even if a longer one starts the same way.
-        if !(model.unfinished ?? "").isEmpty, !model.canFindSecurity, !suggestions.isEmpty { search.highlighted = 0 }
+        if !(model.unfinished ?? "").isEmpty, model.pendingMatches.isEmpty,
+           !model.canFindSecurity, !suggestions.isEmpty { search.highlighted = 0 }
     }
 
     private func move(_ step: Int) -> KeyPress.Result {

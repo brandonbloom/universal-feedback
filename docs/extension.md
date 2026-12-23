@@ -2,6 +2,8 @@
 
 The extension provides a [standalone composer](model.html#feedback-entry), even on sites without a feedback form. Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. It works in Chrome, Safari and other [browsers](#browsers).
 
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable.
+
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
 
 <h2 id="browsers">Browser compatibility</h2>

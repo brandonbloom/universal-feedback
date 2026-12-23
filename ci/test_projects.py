@@ -14,6 +14,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/ios/Snapshots/Proof/phone.dark.png"), {"docs"})
         self.assertEqual(affected("apps/macos/Snapshots/Proof/mac.light.png"), {"docs"})
         self.assertEqual(affected("storybook/Snapshots/popup.png"), {"docs"})
+        self.assertEqual(affected("spec/examples/destinations.json"), {"docs", "swift", "web"})
         self.assertEqual(affected("docs/ios.md"), {"docs"})
         self.assertEqual(affected("build.py"), {"docs"})
         self.assertEqual(affected("extension/build.py"), {"extension"})

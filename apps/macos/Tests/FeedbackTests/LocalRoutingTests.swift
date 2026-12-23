@@ -163,3 +163,79 @@ extension LocalRoutingTests {
         XCTAssertTrue(model.status.contains("somewhere else"))
     }
 }
+
+extension LocalRoutingTests {
+    @MainActor
+    func testRepositoryChoiceIsLocalAndOnlyTheCanonicalURLSurvives() async throws {
+        let model = await start("50123")
+        model.draft.message = "Example"
+        model.enterDestination("https://github.com/Owner/Repo/issues/12?token=private#body")
+        XCTAssertNil(model.receiver)
+        XCTAssertNil(model.email)
+        model.finishDestination()
+        XCTAssertEqual(model.destinationText, "owner/repo")
+        XCTAssertTrue(model.destinationHint.contains("GitHub Issues"))
+        let probe = PortProbe()
+        await model.sendDraft(connection: probe.connection) { XCTFail() }
+        let requests = await probe.ports
+        XCTAssertTrue(requests.isEmpty)
+        XCTAssertNil(model.destination)
+        let id = model.localID
+        await model.flushDraft()
+        let saved = try store.load(id)
+        XCTAssertEqual(saved.externalURL?.absoluteString, "ufb+github://github.com/owner/repo")
+        XCTAssertEqual(saved.email, "")
+        let data = try Data(contentsOf: scratch.appendingPathComponent("Drafts/\(id.uuidString)/draft.json"))
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("private"))
+
+        let restored = await start("50124")
+        XCTAssertEqual(restored.destinationText, "owner/repo")
+        XCTAssertNil(restored.receiver)
+        XCTAssertNil(restored.email)
+        await restored.newDraft()
+        let recent = try XCTUnwrap(restored.destinationSuggestions(for: "repo").first)
+        XCTAssertEqual(recent.address, saved.externalURL?.absoluteString)
+        restored.enterDestination(try XCTUnwrap(recent.address))
+        restored.finishDestination()
+        XCTAssertEqual(restored.external?.url, saved.externalURL)
+        restored.enterDestination("sam@example.org")
+        XCTAssertNil(restored.external)
+        XCTAssertEqual(restored.email, "sam@example.org")
+        await restored.flushDraft()
+    }
+
+    @MainActor
+    func testAmbiguousDestinationsHaveNoDefault() async throws {
+        let model = await start("50123")
+        let address = URL(string: "ufb+alternative://example.org/owner/repo")!
+        model.plugins.append(DestinationPlugin(id: "alternative", name: "Alternative", scheme: "ufb+alternative",
+                                               patterns: ["owner/repo"]) { text in
+            text == "owner/repo" || text == address.absoluteString ? [("owner/repo", address)] : []
+        })
+        model.enterDestination("owner/repo")
+        model.finishDestination()
+        XCTAssertNil(model.receiver)
+        XCTAssertNil(model.email)
+        XCTAssertNil(model.external)
+        XCTAssertEqual(model.unfinished, "owner/repo")
+        let options = model.destinationSuggestions(for: "owner/repo")
+        XCTAssertEqual(options.map(\.title), ["Alternative · owner/repo", "GitHub Issues · owner/repo"])
+        model.enterDestination(try XCTUnwrap(options.last?.address))
+        model.finishDestination()
+        XCTAssertEqual(model.external?.pluginID, "github")
+        XCTAssertNil(model.receiver)
+        await model.flushDraft()
+    }
+
+    @MainActor
+    func testSecurityRepositoryIsExcludedFromSuggestions() async throws {
+        let model = await start("50123")
+        model.draft.message = "Sample"
+        model.markSecurity(true)
+        model.enterDestination("owner/repo")
+        model.finishDestination()
+        XCTAssertTrue(model.canFindSecurity)
+        await model.newDraft()
+        XCTAssertTrue(model.destinationSuggestions(for: "repo").isEmpty)
+    }
+}
