@@ -86,6 +86,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does one device key work for several receivers? | No. That would let them compare notes. | 1 | |
 | What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
 | What does private promise? | That the receiver chose the people who can read it. Anywhere a stranger can join is public. | 1 | Sites need to say "members can read this" |
+| What is the field called? | `visibility`, the same word as the idea. It is still `audience` until the SDKs, apps and spec change together. | Brandon's word, no outside users yet | |
 | Is there a visibility between public and private? | No. A sender treats a value it doesn't know as not stated, so one can be added later. | 5 | The same |
 | Must public be labeled in the draft? | No. It works like an unknown place: a symbol, and words at Send. | Brandon's answer on unknown places | Reporters are surprised |
 | How long does a trusted place stay trusted? | Until its address, where it sends or its visibility changes. | 1 | |
