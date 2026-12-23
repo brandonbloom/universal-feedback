@@ -35,9 +35,12 @@ final class AccessGuideTests: XCTestCase {
         let dock = GuideLayout.dock(in: settings, visible: screen)
         XCTAssertTrue(settings.contains(dock))
         XCTAssertEqual(dock.maxX, settings.maxX - 8)
-        XCTAssertEqual(dock.minY, settings.minY + 8)
-        let tall = CGRect(x: 400, y: 100, width: 715, height: 800)
-        XCTAssertEqual(tall.maxY - GuideLayout.dock(in: tall, visible: screen).maxY, 513)
+        for height in [CGFloat(600), 800] {
+            let window = CGRect(x: 400, y: 100, width: 715, height: height)
+            XCTAssertEqual(window.maxY - GuideLayout.dock(in: window, visible: screen).maxY, 436)
+        }
+        let short = CGRect(x: 400, y: 100, width: 715, height: 500)
+        XCTAssertEqual(GuideLayout.dock(in: short, visible: screen).minY, short.minY + 8)
         XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: 700, dy: -400), visible: screen)))
         XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: -700, dy: 0), visible: screen)))
     }
