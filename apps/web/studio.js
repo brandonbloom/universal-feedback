@@ -217,7 +217,7 @@ function showDestination(missing) {
     target.append(" ", mark);
   }
   showSecurity();
-  from.learns(selected?.email && "Your email address", askedBy(selected?.identity));
+  from.learns(selected?.email && "Your email address", { reason: askedBy(selected?.identity) });
 
   let notice = "";
   if (!selected);

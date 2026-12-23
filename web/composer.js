@@ -353,11 +353,9 @@ export function openComposer({
       else if (audience) to.append(...(named ? ["· " + audience + " ", address] : [address, " · " + audience]));
       else {
         to.append(address);
-        if (!delivery.email) {
-          const unstated = document.createElement("small");
-          unstated.textContent = "It hasn’t said who can read reports.";
-          to.append(unstated);
-        }
+        const unstated = document.createElement("small");
+        unstated.textContent = delivery.email ? emailNotice : "It hasn’t said who can read reports.";
+        to.append(unstated);
       }
       if (delivery?.privacy) {
         const policy = document.createElement("a");
@@ -389,8 +387,10 @@ export function openComposer({
       if (!tool) row.append($("#add-subject"));
     }
     if (standalone) $("#where").append(from.element);
-    from.learns(delivery?.email ? "Your email address" : delivery?.from, delivery?.email ? emailNotice : askedBy(delivery?.identity));
-    const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.");
+    if (delivery?.email) from.learns("Your email address");
+    else from.learns(delivery?.from, { reason: askedBy(delivery?.identity), surprising: Boolean(delivery?.from) });
+    const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.") ||
+      (delivery?.email && !standalone && emailNotice);
     if (warning) {
       const notice = document.createElement("p");
       notice.id = "notice";

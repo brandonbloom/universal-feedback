@@ -38,7 +38,7 @@ If you don’t have an account in Apple’s Mail app, UFB opens your default mai
 
 Most feedback needs no name, so the draft doesn’t ask for one. To add one, tap the ellipsis beside **Send**, choose **Say Who This Is From**, then tap the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name.
 
-**From** also appears by itself when it matters: when you write an email, when the destination learns your account or this device, or when a website asks who is writing. **Anonymous** isn’t offered where the receiver would know anyway.
+**From** also appears by itself when it matters: when the destination learns your account or this device, or when a website asks who is writing. **Anonymous** isn’t offered where the receiver would know anyway.
 
 If a website asks, tap **Sign In…**. The app says which login page it will open, and opens it in the system’s browser window, so your passkeys and saved passwords work. Signing in sends nothing from your draft and can’t change where it goes. If the site only asks, you can send without an account. If it needs one, **Send** offers the same sign-in.
 

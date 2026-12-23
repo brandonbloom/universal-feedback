@@ -124,7 +124,7 @@ Apple Mail receives the files directly. Other mail apps don’t accept files thi
 
 <h2 id="from">Say who it’s from</h2>
 
-To add your name, open the menu beside **Send** and choose **Say Who This Is From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. For an email, **From** says that the person will see your address, so **Anonymous** isn’t offered.
+To add your name, open the menu beside **Send** and choose **Say Who This Is From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. The person who gets an email always sees your address, so **Anonymous** isn’t offered there.
 
 <h2 id="security">Report a security problem</h2>
 

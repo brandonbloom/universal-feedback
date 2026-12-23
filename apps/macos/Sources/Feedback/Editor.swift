@@ -312,7 +312,7 @@ struct Editor: View {
     @State private var search = DestinationSearch()
 
     private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
-    private var showsFrom: Bool { showingFrom || model.draft.from != nil || model.email != nil }
+    private var showsFrom: Bool { showingFrom || model.draft.from != nil }
     private var hasSubject: Bool { !hidingSubject && (showingSubject || model.draft.title != nil) }
 
     var body: some View {

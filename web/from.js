@@ -37,7 +37,7 @@ export function mountFrom(root, changed) {
     <input id="from-name" aria-label="Name" maxlength="100" placeholder="Such as Sam from the front desk" autocomplete="off">
     <small role="status"></small>`;
   const select = element.querySelector("select"), input = element.querySelector("input"), note = element.querySelector("small");
-  let kind = "", opened = false, known, why;
+  let kind = "", opened = false, shown = false, known, why;
   const line = {
     element,
     get value() { return kind === "name" ? clean(input.value) : kind || undefined; },
@@ -60,11 +60,13 @@ export function mountFrom(root, changed) {
     set disabled(off) { select.disabled = input.disabled = off; },
     /**
      * Say what the destination learns by itself, such as an email address or the
-     * account that the page is signed in to, and why the line matters there.
+     * account that the page is signed in to, and what to say beside it.
+     * Only surprising should bring the line up without being asked.
      */
-    learns(account, reason) {
+    learns(account, { reason, surprising = false } = {}) {
       known = account;
       why = reason;
+      shown = surprising;
       render();
     },
   };
@@ -77,7 +79,7 @@ export function mountFrom(root, changed) {
     input.hidden = kind !== "name";
     note.textContent = line.problem ?? why ?? "";
     note.hidden = !note.textContent;
-    element.hidden = !(opened || kind || known || why);
+    element.hidden = !(opened || kind || shown);
   }
   select.onchange = () => {
     kind = select.value;
