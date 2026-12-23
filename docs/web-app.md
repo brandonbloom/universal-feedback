@@ -35,6 +35,8 @@ A site can [ask for details](web.html#form), such as the steps you took. Every f
 
 For an email address, or a site that only takes email, choose **Write email**. A short message opens in your mail app. With files, Studio downloads `feedback.eml`, a draft for your mail app with the files attached. Check the sending account before you send. If the files are missing, attach them yourself. The recipient gets an ordinary email with your address on it. Clear **Mention UFB** to leave out the one line about how it was made.
 
+To add your name, open the menu beside **Send** and choose **Say who this is from**. Type any name or choose **Anonymous**. Studio can’t sign in to a site that needs to know who is writing.
+
 If you found a security problem, choose **Security problem?** to [report it privately](security.html).
 
 Use sample data with the **Local demo** suggestion because anyone with access to that receiver can read its reports.

@@ -414,6 +414,21 @@ def delivery(browser):
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
 
+    # A site that only asks who is writing gets reports without a sign-in. One that has to know doesn't.
+    asking = Popup(browser, {
+        "https://site.test": {"audience": "private", "send": {"url": "/in"}, "identity": {"why": "Hear when it is <b>fixed</b>."}},
+        "https://members.test": {"send": {"url": "/in"}, "identity": {"required": True}}})
+    expect(asking.page.locator("#from")).to_contain_text("Hear when it is <b>fixed</b>.")
+    asking.message.fill("Sample")
+    asking.page.get_by_role("combobox", name="From").select_option("A name…")
+    asking.page.get_by_label("Name", exact=True).fill("Sam")
+    assert asking.save()[0]["from"] == "Sam"
+    asking.find("members.test")
+    expect(asking.page.locator("#target")).to_contain_text("needs to know who is writing")
+    expect(asking.page.locator("#send")).to_be_hidden()
+    assert not asking.posts
+    asking.done()
+
     # A page that changed under the popup never gets the report.
     popup.open()
     popup.message.fill("Late")
@@ -460,11 +475,11 @@ def delivery(browser):
     to.press("Tab")
     expect(to).to_have_value("sam@example.net")
     to.fill("sam@example.ne")
-    expect(mail.page.get_by_role("option")).to_have_text(["sam@example.net"])
+    expect(mail.page.locator("#places [role=option]")).to_have_text(["sam@example.net"])
     to.press("Enter")
     expect(to).to_have_value("sam@example.ne")
     to.fill("sam@example.net")
-    expect(mail.page.get_by_role("option")).to_have_count(0)
+    expect(mail.page.locator("#places [role=option]")).to_have_count(0)
     mail.done()
 
 
@@ -505,6 +520,7 @@ def security(browser):
 
     # A typed address wins. Sites without any feedback description still count.
     mark.click()
+    expect(popup.message).to_be_focused()  # The lookup moves the focus when it ends.
     page.locator("#to").fill("sam@example.net")
     expect(panel).to_contain_text("the address you typed")
     expect(popup.button("Write email")).to_be_enabled()

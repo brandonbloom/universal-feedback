@@ -4,7 +4,7 @@ import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSucce
 import { bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
-import { mountFrom } from "../web/from.js";
+import { askedBy, mountFrom } from "../web/from.js";
 import { offerPrivate, securityPanel, securityRoute } from "../web/security.js";
 import { findSecurityContact, findSite, readTracked, replyTracked, securityFile, sendReport } from "../web/sink.js";
 import {
@@ -213,8 +213,7 @@ function showDestination(missing) {
     target.append(" ", mark);
   }
   showSecurity();
-  from.learns(selected?.email && "Your email address",
-    selected?.identity && (selected.identity.why ?? "This site asks who is writing."));
+  from.learns(selected?.email && "Your email address", askedBy(selected?.identity));
 
   let notice = "";
   if (!selected);

@@ -6,7 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
-- **From on iPhone.** The [iPhone app](ios.html#from) can say who a report is from: a name you type, **Anonymous** or an account. The line stays hidden until it matters. If a website asks who is writing, sign in with your browser. **Accounts** lists every sign-in.
+- **Say who a report is from.** Type a name or choose **Anonymous** in the [iPhone](ios.html#from) and [Mac](macos.html#from) apps, the [web composer](web.html#from), the [browser extension](extension.html#destination) and [Bundle Studio](web-app.html). The **From** line stays hidden until it matters.
+- **Sign in from iPhone.** If a website asks who is writing, the [iPhone app](ios.html#from) opens its login in your browser. **Accounts** lists every sign-in. The household tracker’s own sign-in page now opens there too.
 - The [Swift SDK](swift.html#sign-in) can sign in to a receiver that asks who is writing, as the [identity spec](identity.html) describes. The household tracker's check of a phone follows that spec too. iPhone builds from before this keep working.
 - The [report format](sink.html) has an optional `from` field, for a name or `anonymous`. The [identity spec](identity.html#51-the-from-line) describes a **From** line that stays hidden until it matters.
 - The new [identity spec](identity.html) says how a receiver can ask people to sign in, or require it, and how an app can prove that it is genuine. Most receivers need neither.

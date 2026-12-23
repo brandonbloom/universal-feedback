@@ -50,7 +50,7 @@ Most feedback comes from nobody in particular, so keep **From** hidden. Show it 
 - Make a verified account look different from a typed name.
 - Leave **Anonymous** out where the receiver would know anyway, such as in email.
 
-The [identity spec](identity.html#51-the-from-line) has the rules. The iPhone app has this line. The others don’t yet.
+The [identity spec](identity.html#51-the-from-line) has the rules. Every composer has this line, and the iPhone app can sign in. The web composers can’t, so they say so when a site asks, and offer a saved copy when it insists.
 
 ### A private way for security problems
 

@@ -383,6 +383,11 @@ def exercise(browser, base, folder):
     page.route("https://nothing.test/**", lambda route: route.fulfill(headers=CORS, status=404))
     look_up("nothing.test")
     expect(ui("#target")).to_contain_text("Enter an email address instead")
+    page.route("https://members.test/**", lambda route: route.fulfill(headers=CORS, json={
+        "send": {"url": "/in"}, "identity": {"required": True}}))
+    look_up("members.test")
+    expect(ui("#target")).to_contain_text("needs to know who is writing")
+    expect(ui("#send")).to_be_disabled()
     look_up("mail.test")
     expect(ui("#to")).to_have_value("feedback@example.org")
     # Nobody has to publish anything to get an email.
@@ -424,9 +429,14 @@ def exercise(browser, base, folder):
     add_subject(subject)
     ui("#message").fill("Test email")
     expect(ui("#send")).to_have_text("Write email")
+    who = page.get_by_role("combobox", name="From")
+    who.select_option("Your email address, as…")
+    page.get_by_label("Name", exact=True).fill("Night shift")
     ui("#send").click()
     expect(ui("#status")).to_contain_text("Send the email from there")
     assert page.evaluate("mailed").startswith("mailto:sam@example.org?subject=Playback")
+    assert "From%3A%20Night%20shift" in page.evaluate("mailed")
+    who.select_option("Your email address")
     page.get_by_label("Mention UFB").uncheck()
     ui("#files").set_input_files(dict(name="log.txt", mimeType="text/plain", buffer=b"line"))
     with page.expect_download() as event:

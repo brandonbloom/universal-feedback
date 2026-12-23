@@ -83,7 +83,7 @@ with sync_playwright() as playwright:
     }""")
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
-        "report.js", "message.js", "message-editor.js",
+        "report.js", "message.js", "message-editor.js", "from.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -752,6 +752,8 @@ with sync_playwright() as playwright:
     }""")
     expect(page.locator("#where")).to_contain_text("To sam@example.org")
     expect(page.locator("#where")).to_contain_text("They’ll see your email address")
+    who = page.get_by_role("combobox", name="From")
+    expect(who.locator("option")).to_have_text(["Your email address", "Your email address, as…"])
     send = page.get_by_role("button", name="Write email", exact=True)
     send.click()
     expect(page.locator("output")).to_contain_text("Send the email from there")
@@ -771,6 +773,50 @@ with sync_playwright() as playwright:
     assert file.get_filename() == "note.txt" and file.get_content().strip() == "private note"
     expect(page.locator("output")).to_contain_text("note.txt")
     expect(page.locator("#message")).to_have_value("The captions freeze.")
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+
+    # From stays hidden until it matters, and then says what the receiver learns.
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        window.sent = [];
+        window.show = extra => present({
+          selectedText: "", message: "Sample",
+          ...extra, delivery: {send: async report => { sent.push(report.fields); }, ...extra?.delivery},
+        });
+        await show();
+    }""")
+    expect(who).to_have_count(0)
+    page.locator("#more").click()
+    page.get_by_role("button", name="Say who this is from").click()
+    expect(who).to_be_focused()
+    who.select_option("A name…")
+    page.get_by_label("Name", exact=True).fill("  Night   shift ")
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    page.evaluate("show()")
+    page.locator("#more").click()
+    page.get_by_role("button", name="Say who this is from").click()
+    who.select_option("Anonymous")
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    assert page.evaluate("sent.map(fields => fields.from)") == ["Night shift", "anonymous"]
+
+    # Someone who is signed in to the site sees that, and gets no promise that it would break.
+    page.evaluate("""show({fields: {from: "Anonymous"}, delivery: {from: "sam@example.org"}})""")
+    expect(page.locator("#from")).to_contain_text("can’t be anonymous")
+    page.locator("#send").click()
+    expect(page.locator("output")).to_contain_text("can’t be anonymous")
+    assert len(page.evaluate("sent")) == 2
+    who.select_option("sam@example.org")
+    expect(who.locator("option")).to_have_text(["sam@example.org", "sam@example.org, as…"])
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    assert page.evaluate("'from' in sent[2]") is False
     page.locator("dialog.composer").evaluate("dialog => dialog.close()")
     expect(page.locator("dialog.composer")).to_have_count(0)
 

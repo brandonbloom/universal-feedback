@@ -5,7 +5,8 @@ const anonymous = "anonymous";
 const css = `
   #from{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;flex:1 0 100%;padding:4px 0;font-size:14px}
   #from label{color:var(--muted);font-size:13px}
-  #from select{width:auto;max-width:100%;padding:4px 8px;font-size:14px;border-radius:8px}
+  #from select{width:auto;max-width:100%;padding:4px 6px;font-size:14px;border-radius:8px;border-color:transparent}
+  #from select:hover{border-color:var(--edge)}
   #from input{flex:1 1 140px;padding:4px 8px;font-size:14px;border-radius:8px}
   #from small{flex:1 0 100%;margin:0;font-size:12px}
   @media(max-width:520px){#from :is(select,input){font-size:16px}}`;
@@ -14,6 +15,11 @@ const css = `
 function clean(text) {
   const words = typeof text === "string" ? [...text.trim().replace(/\s+/g, " ")].slice(0, 100).join("") : "";
   return words.toLowerCase() === anonymous ? anonymous : words || undefined;
+}
+
+/** What to say beside From if a site asks for an account. These composers can't sign in to one. */
+export function askedBy(identity) {
+  return identity && `This site asks who is writing${identity.why ? `: “${identity.why}”` : "."} You can’t sign in from here.`;
 }
 
 /**

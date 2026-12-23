@@ -122,6 +122,10 @@ Apple Mail receives the files directly. Other mail apps don’t accept files thi
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
 
+<h2 id="from">Say who it’s from</h2>
+
+To add your name, open the menu beside **Send** and choose **Say Who This Is From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. For an email, **From** says that the person will see your address, so **Anonymous** isn’t offered.
+
 <h2 id="security">Report a security problem</h2>
 
 Open the menu beside **Send** and choose **This Is a Security Problem**. Nothing is sent. The composer then says where your report goes.

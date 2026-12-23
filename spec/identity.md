@@ -233,10 +233,10 @@ Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST ma
 | --- | --- |
 | Keeping the draft after a 401 or 403 | Built. The iPhone app then offers to sign in. Other senders treat them like any other refusal. |
 | Following a report as a guest or a signed-in person | Built, as in the [tracker spec](tracker.md#2-access) |
-| `identity` in a site description, and signing in | Built in the Swift SDK and the iPhone app. |
+| `identity` in a site description, and signing in | Built in the Swift SDK and the iPhone app. The web composers say when a site asks or insists, and can't sign in. |
 | `apple-app-attest` | Built in one private tracker and the iPhone app. App versions up to 0.2 use an older form, with a last step named `session`. |
 | `oauth-client-attestation` | Not built |
-| The From line | Built in the iPhone app. The SDKs keep and show a `from` field, as they do any field they don't know. |
+| The From line | Built in the web, Mac and iPhone composers, except the Android sample. The SDKs keep and show a `from` field, as they do any field they don't know. |
 
 ## 9. Why it works this way
 

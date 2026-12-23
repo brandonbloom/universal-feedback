@@ -1,6 +1,6 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./draft-fields.js";
 import { action, bindMenu, isMedia, mountMedia } from "./draft-media.js";
-import { mountFrom } from "./from.js";
+import { askedBy, mountFrom } from "./from.js";
 import { mountSuggestions } from "./suggestions.js";
 import {
   confirmDraft, feedbackReference, missingEvidence, nextFeedbackNumber, prepareReport, recipientNotices,
@@ -70,6 +70,8 @@ export function openComposer({
   #scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 14px;scrollbar-width:thin}
   #where{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;margin:0 20px;padding:4px 0 6px;border-bottom:1px solid var(--edge);flex:none}
   #where>div{flex:1 1 200px;min-width:0}
+  #where>#from{flex:1 0 100%;order:1;padding-bottom:0}
+  form>#from{margin:0 20px;flex:none}
   #where span,#where .address{color:var(--muted);font-size:13px}
   #where small{margin:0;font-size:12px}
   #where button{align-self:center}
@@ -149,7 +151,7 @@ export function openComposer({
     dialog{padding:16px;border-radius:16px}
     .composer>header,.composer>output:not(:empty),#proposal,form>footer{padding-inline:14px}
     #scroll{padding-inline:14px}
-    #where,#notice{margin-inline:14px}
+    #where,#notice,form>#from{margin-inline:14px}
     input,textarea,select{font-size:16px}
     #context label{flex-wrap:wrap}
     #context small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left}
@@ -386,8 +388,7 @@ export function openComposer({
       if (!tool) row.append($("#add-subject"));
     }
     if (standalone) $("#where").append(from.element);
-    from.learns(delivery?.email ? "Your email address" : delivery?.from, delivery?.email ? emailNotice
-      : delivery?.identity && (delivery.identity.why ?? "This site asks who is writing."));
+    from.learns(delivery?.email ? "Your email address" : delivery?.from, delivery?.email ? emailNotice : askedBy(delivery?.identity));
     const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.");
     if (warning) {
       const notice = document.createElement("p");

@@ -42,6 +42,7 @@ present({ delivery: { email: "feedback@example.org" } });
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
 | `audience` | `"public"` or `"private"`. A public one shows a warning and asks before sending. |
 | `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
+| `from` | The account that the receiver will know, for someone signed in to your site. The form shows it in [From](#from). |
 | `notice` | Your own warning, such as “This creates a public issue.” |
 | `maxBytes`, `later` | The largest request you accept, and whether files can follow the message. |
 | `transport` | A function like `fetch`, to [use your site's session](#sender). |
@@ -93,6 +94,18 @@ body {
   }
 }
 ```
+
+<h2 id="from">Say who it's from</h2>
+
+The form asks nobody for a name. Anyone who wants to give one can choose **Say who this is from** in the menu beside **Send**, then type a name or choose **Anonymous**. The report carries it as `from`, and nothing proves it.
+
+If your site already knows who is writing, say so. The form then shows the account, and doesn't offer **Anonymous**, because you would know anyway.
+
+```js
+present({ delivery: { from: account.email } });
+```
+
+This only shows the account. To know it for certain, take it from [your own session](#custom) on the server. The form also shows **From** if the report goes by email, or if `fields.from` suggests a name.
 
 <h2 id="email">Send by email</h2>
 
