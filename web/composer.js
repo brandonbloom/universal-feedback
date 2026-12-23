@@ -75,6 +75,7 @@ export function openComposer({
   #where span,#where .address{color:var(--muted);font-size:13px}
   #where small{margin:0;font-size:12px}
   #where button{align-self:center}
+  #where>#add-subject{min-height:0;padding-block:4px}
   #where bdi{unicode-bidi:isolate}
   #where strong{font-weight:600}
   #where a{color:var(--brand);font-size:13px}
