@@ -95,6 +95,8 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 - **Save Draft** (Command-S) saves immediately and closes the composer.
 - **Save Bundle…** saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
 
+If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save Bundle…**.
+
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
 Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.

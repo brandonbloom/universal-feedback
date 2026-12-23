@@ -209,7 +209,7 @@ struct QuickFeedbackForm: View {
                     .buttonStyle(QuietIconStyle())
                     .help("Open the full form")
             }
-            SendControl(model: model) { send() } options: {}
+            SendControl(model: model, save: nil) { send() } options: {}
         }
         .lineLimit(1)
     }

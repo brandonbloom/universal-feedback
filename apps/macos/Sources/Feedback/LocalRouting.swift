@@ -128,6 +128,13 @@ extension Composer {
         return match
     }
 
+    /// A destination this app recognizes but can’t send to. Saving a bundle is what’s left.
+    func unsendable(editing: Bool) -> DestinationMatch? {
+        guard destinationError(editing: editing) != nil else { return nil }
+        let choices = pendingMatches
+        return choices.count > 1 ? nil : external ?? choices.first
+    }
+
     /// A recognized but unsupported address fails immediately. Wait for Return or blur
     /// before treating an incomplete address as an error.
     func destinationError(editing: Bool) -> String? {
@@ -138,10 +145,10 @@ extension Composer {
         if choices.count > 1 { return "Choose a destination from the list." }
         if let match = external ?? choices.first {
             if match.pluginID == DestinationPlugin.website.id {
-                return "This app can’t look up websites yet. Enter an email address instead."
+                return "This app can’t look up websites yet. Save a bundle or enter an email address."
             }
             let name = plugins.first { $0.id == match.pluginID }?.name ?? match.pluginID
-            return "Can’t send to \(name). Save a bundle or choose another destination."
+            return "This app can’t send to \(name) yet. Save a bundle or choose another destination."
         }
         if let text = unfinished, text.contains(","), text.contains("@") {
             return "Send to one email address at a time."

@@ -54,25 +54,29 @@ struct QuietIconStyle: ButtonStyle {
 }
 
 /// The one button that finishes the draft. It can carry a menu of other ways to finish.
+/// Where the draft can’t be sent, it saves a bundle instead.
 struct SendControl<Options: View>: View {
     @Environment(\.colorScheme) private var colors
     @ObservedObject var model: Composer
+    /// Set when saving is the way to finish this draft.
+    let save: (() -> Void)?
     let send: () -> Void
     @ViewBuilder let options: Options
 
     private var sending: Bool { model.busy && model.destination != nil }
     /// Work in progress keeps its color. Only a draft that can’t go anywhere turns gray.
-    private var lit: Bool { model.canSend || model.busy }
+    private var lit: Bool { ready || model.busy }
+    private var ready: Bool { save == nil ? model.canSend : model.canSave }
     private var title: LocalizedStringKey {
-        sending ? "Sending…" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
+        sending ? "Sending…" : save != nil ? "Save Bundle…" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
     }
     private var symbol: String {
-        model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
+        save != nil ? "square.and.arrow.down" : model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
     }
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: send) {
+            Button(action: save ?? send) {
                 HStack(spacing: 7) {
                     if sending {
                         ProgressView().controlSize(.mini).environment(\.colorScheme, colors == .dark ? .light : .dark)
@@ -87,8 +91,8 @@ struct SendControl<Options: View>: View {
             }
             .buttonStyle(SendSegmentStyle())
             .keyboardShortcut(.return, modifiers: .command)
-            .help(model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
-            .disabled(!model.canSend)
+            .help(save != nil ? "Save Bundle (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
+            .disabled(!ready)
             if Options.self != EmptyView.self {
                 Rectangle().fill(ink.opacity(0.25)).frame(width: 1, height: 18)
                 Menu { options } label: {

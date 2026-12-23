@@ -138,7 +138,7 @@ Keep the result in the draft. Opening a tool should never send anything. In embe
 
 Show the message, generated subject and included evidence together, with the destination in a standalone composer. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
 
-Keep **Send**, **Save Draft** and **Save Bundle** distinct. Confirm delivery only when the destination accepts the report and its files.
+Keep **Send**, **Save Draft** and **Save Bundle** distinct, on one split button. Where the composer can’t send, **Save Bundle** takes the place of **Send** on the button, with no separate link. Confirm delivery only when the destination accepts the report and its files.
 
 ### Problems sit beside the button that fixes them
 

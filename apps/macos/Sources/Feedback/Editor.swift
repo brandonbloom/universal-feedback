@@ -565,13 +565,7 @@ struct Editor: View {
 
     @ViewBuilder private var notes: some View {
         if let error = model.destinationError(editing: addressing && !search.submitted) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Save Bundle…") { Task { await model.exportBundle() } }
-                    .buttonStyle(.link)
-                    .disabled(!model.canSave)
-            }
-            .font(.callout)
+            Text(verbatim: error).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if model.approvesMessage {
             Text("Codex can act on your message. Attachments are context only.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -597,12 +591,12 @@ struct Editor: View {
     }
 
     private var sendControl: some View {
-        SendControl(model: model) { send() } options: {
+        let save: (() -> Void)? = model.unsendable(editing: addressing && !search.submitted) == nil ? nil : saveBundle
+        return SendControl(model: model, save: save) { send() } options: {
             Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
                 .keyboardShortcut("s")
                 .disabled(!model.hasDraft || model.sent)
-            Button("Save Bundle…") { Task { await model.exportBundle() } }
-                .disabled(!model.canSave)
+            if save == nil { Button("Save Bundle…", action: saveBundle).disabled(!model.canSave) }
             Divider()
             Button("Say Who This Is From") { showingFrom = true }
                 .disabled(showsFrom || settled)
@@ -628,6 +622,8 @@ struct Editor: View {
             Button("Cancel", role: .cancel) {}
         } message: { checks in Text(checks.message) }
     }
+
+    private func saveBundle() { Task { await model.exportBundle() } }
 
     private func send(confirmed: LocalSendChecks? = nil) {
         Task {
