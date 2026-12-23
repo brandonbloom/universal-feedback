@@ -1,0 +1,21 @@
+name: Live
+on:
+  push:
+    branches: [claude/project-thread-bn5op0]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash ci/live/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: live
+          path: out
+          retention-days: 1

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import UFB
 import XCTest
 @testable import Feedback
@@ -79,6 +80,35 @@ final class QuickFeedbackTests: XCTestCase {
         XCTAssertFalse(model.capture.active)
         XCTAssertEqual(model.draft.files.map(\.id), [picture.id])
         XCTAssertEqual(model.draft.message, "Two things")
+    }
+
+    @MainActor
+    func testClosedWindowDoesNotTakeTheCaret() async throws {
+        let model = Composer()
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.titled],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: MessageEditor(model: model, minimumHeight: 80))
+            return window
+        }
+        func wait(_ done: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while !done(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertTrue(done())
+        }
+        let full = window()
+        full.makeKeyAndOrderFront(nil)
+        try await wait { model.cursor.focus == nil && full.firstResponder is MessageTextView }
+        full.orderOut(nil)
+        model.cursor.focus = MessagePosition()
+        model.draft.message = "Update the closed window"
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNotNil(model.cursor.focus)
+        let form = window()
+        form.makeKeyAndOrderFront(nil)
+        defer { form.close() }
+        try await wait { model.cursor.focus == nil && form.firstResponder is MessageTextView }
     }
 
     @MainActor
