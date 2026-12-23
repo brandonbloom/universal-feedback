@@ -77,15 +77,18 @@ echo "BEGIN app.zip"; base64 -b 120 -i /tmp/app.zip; echo "END app.zip"
 ;;
 tour)
 t 90 xcrun simctl boot "$id" || true; t 200 xcrun simctl bootstatus "$id" | tail -3 || true
-date; t 30 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+t 30 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
 t 30 xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-perl -e 'alarm shift; exec @ARGV' 400 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 &
-echo $! > /tmp/rec; date
+if [ "$RECORD" = yes ]; then
+perl -e 'alarm shift; exec @ARGV' 330 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 &
+echo $! > /tmp/rec
+fi; date
 run test-without-building -only-testing:FeedbackUITests/Tour > /tmp/tour.log 2>&1 || true
-date; kill -INT "$(cat /tmp/rec)" || true; sleep 5
+date; if [ -e /tmp/rec ]; then kill -INT "$(cat /tmp/rec)" || true; sleep 5; fi
+t 40 xcrun simctl shutdown all || true; pkill -9 -f CoreSimulator || true; date
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log || true
 sed '/^BEGIN /,/^END /d' /tmp/tour.log | tail -60 | cut -c1-300
-cat /tmp/rec.log; ls -la /tmp/tour.mp4 || exit 0
+cat /tmp/rec.log || true; ls -la /tmp/tour.mp4 || exit 0
 t 60 avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
 echo "BEGIN tour.mp4"; base64 -b 120 -i /tmp/small.mp4; echo "END tour.mp4"
 ;;

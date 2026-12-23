@@ -5,17 +5,32 @@ on:
 permissions:
   contents: read
 jobs:
-  snapshots:
+  package:
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: |
-          cd apps/ios; rm -rf Snapshots
-          perl -e 'alarm shift; exec @ARGV' 1200 swift run swiftbook test --device iphone -j 1 --record all > /tmp/book.log 2>&1 || true
-          tail -20 /tmp/book.log | cut -c1-300
-          find Snapshots -name '*.png' | while read -r f; do
-            echo "BEGIN $(echo "$f" | tr '/' '%')"; base64 -b 120 -i "$f"; echo "END x"
-          done
+          fetch-depth: 0
+      - run: bash .github/tmp-shots.sh after prepare
+      - run: bash .github/tmp-shots.sh after build
+      - run: bash .github/tmp-shots.sh after package
+  tour:
+    strategy:
+      fail-fast: false
+      matrix:
+        record: ['yes', 'no']
+    runs-on: xcode-27
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash .github/tmp-shots.sh after prepare
+      - run: bash .github/tmp-shots.sh after build
+      - env:
+          RECORD: ${{ matrix.record }}
+        timeout-minutes: 11
+        run: bash .github/tmp-shots.sh after tour
