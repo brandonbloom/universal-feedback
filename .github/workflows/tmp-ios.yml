@@ -17,12 +17,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - run: bash .github/tmp-book.sh ${{ matrix.which }}
+  tour:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: prepare
-        run: bash .github/tmp-shots.sh ${{ matrix.which }} prepare
+        run: bash .github/tmp-shots.sh after prepare
       - name: build
-        run: bash .github/tmp-shots.sh ${{ matrix.which }} build
-      - name: screens
-        run: bash .github/tmp-shots.sh ${{ matrix.which }} screens
+        run: bash .github/tmp-shots.sh after build
       - name: tour
-        run: bash .github/tmp-shots.sh ${{ matrix.which }} tour
-        if: matrix.which == 'after'
+        run: bash .github/tmp-shots.sh after tour

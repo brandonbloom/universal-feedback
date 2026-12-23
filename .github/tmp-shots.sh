@@ -61,14 +61,14 @@ sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
 grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
 ;;
 tour)
-xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 &
-rec=$!
+xcrun simctl boot "$id"; perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$id" | tail -3 || true
+(perl -e 'alarm shift; exec @ARGV' 400 xcrun simctl io "$id" recordVideo --codec h264 --force /tmp/tour.mp4 > /tmp/rec.log 2>&1 & echo $! > /tmp/rec)
 run test-without-building -only-testing:FeedbackUITests/Tour > /tmp/tour.log 2>&1 || true
-kill -INT $rec || true; sleep 5
-sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
-grep -E "error:|Executed" /tmp/tour.log | sort -u | head -20
-ls -la /tmp/tour.mp4 || exit 0
-avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
+kill -INT "$(cat /tmp/rec)" || true; sleep 5
+sed -n '/^BEGIN /,/^END /p' /tmp/tour.log || true
+sed '/^BEGIN /,/^END /d' /tmp/tour.log | tail -60 | cut -c1-300
+cat /tmp/rec.log; ls -la /tmp/tour.mp4 || exit 0
+perl -e 'alarm shift; exec @ARGV' 60 avconvert -p Preset960x540 -s /tmp/tour.mp4 -o /tmp/small.mp4 --replace || cp /tmp/tour.mp4 /tmp/small.mp4
 echo "BEGIN tour.mp4"; base64 -b 120 -i /tmp/small.mp4; echo "END tour.mp4"
 ;;
 esac
