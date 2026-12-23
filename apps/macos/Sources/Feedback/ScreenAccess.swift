@@ -93,29 +93,73 @@ extension ScreenAccess {
 #endif
 
 /// Finds the System Settings window. Window bounds need no permission.
-@MainActor
 enum SettingsWindow {
     nonisolated static let bundleID = "com.apple.systempreferences"
 
     static var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
     static var isFrontmost: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID }
 
-    static func frame() -> CGRect? {
+    /// The largest System Settings window on screen.
+    static func find() -> CGWindowID? {
         let owners = Set(NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).map(\.processIdentifier))
-        guard !owners.isEmpty, let primary = NSScreen.screens.first,
+        guard !owners.isEmpty,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                        kCGNullWindowID) as? [[String: Any]] else { return nil }
-        let frames = windows.compactMap { window -> CGRect? in
+        return windows.compactMap { window -> (id: CGWindowID, area: CGFloat)? in
             guard let owner = window[kCGWindowOwnerPID as String] as? pid_t, owners.contains(owner),
                   window[kCGWindowLayer as String] as? Int == 0,
-                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: bounds), frame.width > 400, frame.height > 240
-            else { return nil }
-            return frame
+                  let id = window[kCGWindowNumber as String] as? CGWindowID,
+                  let bounds = bounds(window), bounds.width > 400, bounds.height > 240 else { return nil }
+            return (id, bounds.width * bounds.height)
+        }.max { $0.area < $1.area }?.id
+    }
+
+    /// Asks about one window, which is quicker than listing them all. The
+    /// window server measures from the top of the primary display.
+    static func bounds(of id: CGWindowID) -> CGRect? {
+        var value = UnsafeRawPointer(bitPattern: UInt(id))
+        guard let ids = CFArrayCreate(nil, &value, 1, nil),
+              let window = (CGWindowListCreateDescriptionFromArray(ids) as? [[String: Any]])?.first,
+              window[kCGWindowIsOnscreen as String] as? Bool == true else { return nil }
+        return bounds(window)
+    }
+
+    private static func bounds(_ window: [String: Any]) -> CGRect? {
+        (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+    }
+}
+
+/// Looks up the window away from the main thread. A lookup is usually quick,
+/// but a slow one would otherwise freeze the panel mid-motion.
+final class SettingsTracker: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "SettingsTracker", qos: .userInteractive)
+    private let lock = NSLock()
+    private var bounds: CGRect?
+    private var busy = false
+    // Only used on the queue.
+    private var window: CGWindowID?
+    private var lookups = 0
+
+    /// Returns the latest known bounds and starts the next lookup.
+    func next() -> CGRect? {
+        lock.lock()
+        defer { lock.unlock() }
+        if !busy {
+            busy = true
+            queue.async { self.look() }
         }
-        // The window server measures from the top of the primary display.
-        return frames.max { $0.width * $0.height < $1.width * $1.height }.map {
-            CGRect(x: $0.minX, y: primary.frame.height - $0.maxY, width: $0.width, height: $0.height)
-        }
+        return bounds
+    }
+
+    private func look() {
+        // Someone can close the window and open another.
+        if window == nil || lookups % 30 == 0 { window = SettingsWindow.find() }
+        lookups += 1
+        let found = window.flatMap { SettingsWindow.bounds(of: $0) }
+        if found == nil { window = nil }
+        lock.lock()
+        bounds = found
+        busy = false
+        lock.unlock()
     }
 }

@@ -53,7 +53,8 @@ def prune(keep):
         except BlockingIOError:
             return
         for path in STATE.iterdir():
-            if re.fullmatch(r"[0-9a-f]{64}\.(app|ufb)", path.name) and path not in keep:
+            current = any(path == item or path in item.parents for item in keep)
+            if re.fullmatch(r"[0-9a-f]{64}(\.app|\.ufb|-app)", path.name) and not current:
                 subprocess.run(["rm", "-rf", str(path)], check=True)
 
 

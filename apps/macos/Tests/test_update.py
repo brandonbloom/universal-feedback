@@ -23,9 +23,10 @@ class UpdateTest(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def test_receiver_waits_for_the_app(self):
-        old, app, receiver = (self.state / (c * 64 + ext) for c, ext in (("a", ".app"), ("b", ".app"), ("c", ".ufb")))
-        for path in (old, app):
-            path.mkdir()
+        older, old, app, receiver = (self.state / (c * 64 + ext) for c, ext in (
+            ("d", ".app"), ("a", "-app/Feedback.app"), ("b", "-app/Feedback.app"), ("c", ".ufb")))
+        for path in (older, old, app):
+            path.mkdir(parents=True)
         receiver.touch()
         update.APP.symlink_to(app)
         update.RECEIVER.symlink_to(receiver)
@@ -42,7 +43,7 @@ class UpdateTest(unittest.TestCase):
             live.add(receiver)
             run.side_effect = None
             self.assertTrue(update.settle())
-        self.assertFalse(old.exists())
+        self.assertFalse(older.exists() or old.parent.exists())
         self.assertTrue(app.exists() and receiver.exists())
 
     def test_failed_commit_stops_retrying_until_main_moves(self):
