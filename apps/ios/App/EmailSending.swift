@@ -6,9 +6,9 @@ extension Report {
     var email: String? { EmailMessage.address(destination) }
 
     /// - Parameter contact: Where the site wants security problems, if that isn’t the address the person typed.
-    func emailMessage(mention: Bool, contact: String? = nil) throws -> EmailMessage? {
+    func emailMessage(signature: String?, contact: String? = nil) throws -> EmailMessage? {
         guard let email = email ?? contact else { return nil }
-        return EmailMessage(to: email, draft: self, fields: try written().fields, mention: mention)
+        return EmailMessage(to: email, draft: self, fields: try written().fields, signature: signature)
     }
 
     func emailWarning(_ message: EmailMessage) throws -> String? {

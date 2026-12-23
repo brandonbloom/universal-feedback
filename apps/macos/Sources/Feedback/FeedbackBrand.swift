@@ -8,6 +8,26 @@ extension ColorScheme {
     var feedbackBackground: Color { self == .dark ? Self.ink : Self.paper }
 }
 
+#if os(iOS)
+/// The one button that finishes what the screen is for.
+private struct MainButton: ViewModifier {
+    @Environment(\.colorScheme) private var colors
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(enabled ? AnyShapeStyle(colors.feedbackBackground) : AnyShapeStyle(.secondary))
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+            .tint(colors.feedbackForeground)
+    }
+}
+
+extension View {
+    /// Put `disabled` after this, so the button can look disabled.
+    func mainButton() -> some View { modifier(MainButton()) }
+}
+#endif
+
 #if os(macOS)
 extension NSImage {
     @MainActor static let feedbackMark: NSImage = {

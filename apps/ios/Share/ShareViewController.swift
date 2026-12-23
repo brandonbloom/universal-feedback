@@ -25,7 +25,6 @@ import SwiftUI
 struct ShareView: View {
     let providers: [NSItemProvider]
     let finish: (Bool) -> Void
-    @Environment(\.colorScheme) private var colors
     @State private var items: SharedItems?
     @State private var message = ""
     @State private var sharedText = ""
@@ -41,27 +40,31 @@ struct ShareView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
                     TextField("What happened?", text: $message, axis: .vertical)
-                        .lineLimit(3...12)
-                        .focused($writing)
-                } footer: {
-                    Text("Saves a draft on this device. Open UFB to check it and tap Send.")
+                        .lineLimit(3...).focused($writing)
+                    if loading {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+                    } else if !files.isEmpty {
+                        let pictures = files.filter { $0.type.hasPrefix("image/") }
+                        let others = files.filter { !$0.type.hasPrefix("image/") }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: pictures.count == 1 ? 260 : 140), spacing: 12, alignment: .top)],
+                                  spacing: 12) { ForEach(pictures) { picture($0, alone: pictures.count == 1) } }
+                        ForEach(others) { row($0) }
+                    }
                 }
-                if loading {
-                    ProgressView("Adding shared items")
-                } else if !files.isEmpty {
-                    Section { ForEach(files) { row($0) } }
-                }
+                .padding(.horizontal, 18).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.snappy, value: files.map(\.id))
             }
-            .scrollContentBackground(.hidden)
-            .background(colors.feedbackBackground)
-            .navigationTitle("New feedback")
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color(uiColor: .systemBackground))
+            .navigationTitle("New Feedback")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button("Cancel", systemImage: "xmark") {
                         if message == sharedText { cancel() } else { confirmCancel = true }
                     }
                     .confirmationDialog("Discard your message?", isPresented: $confirmCancel, titleVisibility: .visible) {
@@ -72,6 +75,7 @@ struct ShareView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save Draft", action: save)
                         .keyboardShortcut(.return, modifiers: .command)
+                        .mainButton()
                         .disabled(loading || empty)
                 }
             }
@@ -82,24 +86,29 @@ struct ShareView: View {
         }
     }
 
+    private func picture(_ file: SharedFile, alone: Bool) -> some View {
+        Group {
+            if let url = items?.url(file) { Thumbnail(url: url, height: alone ? 380 : 180) }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button("Remove \(file.name)", systemImage: "xmark") { items?.remove(file) }
+                .labelStyle(.iconOnly).font(.caption.weight(.bold)).buttonStyle(.plain)
+                .frame(width: 44, height: 44)
+                .background { Circle().fill(.regularMaterial).padding(8) }
+                .contentShape(Rectangle())
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private func row(_ file: SharedFile) -> some View {
-        VStack(alignment: .leading) {
-            if file.type.hasPrefix("image/"), let url = items?.url(file) {
-                Thumbnail(url: url, height: files.count == 1 ? 240 : 120)
-            }
-            HStack {
-                if !file.type.hasPrefix("image/") {
-                    Image(systemName: file.type.hasPrefix("video/") ? "video" : "doc").foregroundStyle(.secondary)
-                }
-                VStack(alignment: .leading) {
-                    Text(verbatim: file.name).lineLimit(2)
-                    Text(file.size.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Button("Remove \(file.name)", systemImage: "xmark.circle") { items?.remove(file) }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
+        HStack(spacing: 10) {
+            Image(systemName: file.type.hasPrefix("video/") ? "video" : "doc").foregroundStyle(.secondary).frame(width: 22)
+            Text(verbatim: file.name).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            Text(file.size.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+            Button("Remove \(file.name)", systemImage: "xmark") { items?.remove(file) }
+                .labelStyle(.iconOnly).font(.caption.weight(.semibold)).buttonStyle(.plain).foregroundStyle(.secondary)
+                .frame(width: 36, height: 44).contentShape(Rectangle())
         }
     }
 
@@ -147,12 +156,13 @@ private struct Thumbnail: View {
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit()
+                let shape = RoundedRectangle(cornerRadius: 9)
+                Image(uiImage: image).resizable().scaledToFit().clipShape(shape).overlay(shape.stroke(.separator))
             } else {
-                Image(systemName: "photo").foregroundStyle(.secondary)
+                Image(systemName: "photo").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 100)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: height)
+        .frame(maxHeight: height)
         .accessibilityHidden(true)
         .task {
             let url = url

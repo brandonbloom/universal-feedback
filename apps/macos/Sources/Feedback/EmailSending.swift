@@ -124,7 +124,8 @@ extension Composer {
             let mention = mentionsUFB
             let takesFiles = mailApp.takesFiles
             let (message, checks) = await Task.detached {
-                let message = EmailMessage(to: address, draft: snapshot.draft, fields: snapshot.report.fields, mention: mention)
+                let message = EmailMessage(to: address, draft: snapshot.draft, fields: snapshot.report.fields,
+                                           signature: mention ? EmailMessage.mention : nil)
                 return (message, LocalSendChecks(email: message, reviewed: snapshot, screenshotID: screenshotID,
                                                  takesFiles: takesFiles))
             }.value

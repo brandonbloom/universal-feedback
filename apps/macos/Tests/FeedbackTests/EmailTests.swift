@@ -21,7 +21,8 @@ final class EmailTests: XCTestCase {
 
     private func email(_ draft: Draft, mention: Bool = false) throws -> EmailMessage {
         let report = try draft.review()
-        return EmailMessage(to: "sam@example.org", draft: report.draft, fields: report.report.fields, mention: mention)
+        return EmailMessage(to: "sam@example.org", draft: report.draft, fields: report.report.fields,
+                            signature: mention ? EmailMessage.mention : nil)
     }
 
     func testAddresses() {

@@ -17,8 +17,10 @@ struct EmailMessage: Identifiable, Sendable {
     let to, subject, body: String
     let files: [File]
 
-    /// - Parameter fields: The report’s fields. The tool that made it stays out of the email.
-    init(to: String, draft: some MessageDraft, fields: [String: String], mention: Bool) {
+    /// - Parameters:
+    ///   - fields: The report’s fields. The tool that made it stays out of the email.
+    ///   - signature: The last lines, if the person wants any.
+    init(to: String, draft: some MessageDraft, fields: [String: String], signature: String?) {
         self.to = to
         // Mail apps save attachments by name, so two files can’t share one.
         let names = draft.paths.mapValues { String($0.dropFirst("attachments/".count)) }
@@ -32,7 +34,7 @@ struct EmailMessage: Identifiable, Sendable {
         parts.append(notes.joined(separator: "\n"))
         let details = [("From", fields["from"]), ("App", fields["app"]), ("Version", fields["version"]), ("Security", fields["security"])]
         parts.append(details.compactMap { label, value in value.map { "\(label): \($0)" } }.joined(separator: "\n"))
-        if mention { parts.append(Self.mention) }
+        if let signature { parts.append(signature) }
         body = parts.filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
         subject = fields["subject"] ?? Self.firstWords(MessageDocument.words(draft.message)) ?? "Feedback"
     }

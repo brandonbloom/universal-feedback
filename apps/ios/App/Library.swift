@@ -9,6 +9,12 @@ struct Entry: Identifiable {
     let tracked: HouseholdReport?
     /// A finished destination or a repository chosen for a saved draft.
     let destination: String?
+    /// The destination to show, if there is one yet.
+    let place: String?
+    let files: Int
+    let delivered: Bool
+    /// It was sent, but the receiver hasn’t said so.
+    let unconfirmed: Bool
 
     init(_ report: Report) {
         reference = report.receipt == nil ? nil : report.frozen?.id
@@ -18,6 +24,10 @@ struct Entry: Identifiable {
         } else {
             destination = report.delivered && !Household.matches(try? report.origin()) ? report.destination : nil
         }
+        place = report.destinationName.isEmpty ? nil : report.destinationName
+        files = report.files.count
+        delivered = report.delivered
+        unconfirmed = report.frozen != nil && !report.delivered
         id = report.id
         title = report.title
         modified = report.modified

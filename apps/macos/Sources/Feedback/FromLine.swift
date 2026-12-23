@@ -57,7 +57,7 @@ struct FromLine<Accounts: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            FromRow {
+            FieldRow(label: "From") {
                 Menu {
                     accounts
                     if let clear { Button("No Name", systemImage: "person.crop.circle.dashed", action: clear) }
@@ -74,7 +74,7 @@ struct FromLine<Accounts: View>: View {
                         Label { Text(verbatim: sender.text).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: sender.icon) }
                             .foregroundStyle(sender.known == nil && sender.name == nil ? .secondary : .primary)
                         #if !os(macOS)
-                        Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         #endif
                     }
                 }
@@ -94,6 +94,8 @@ struct FromLine<Accounts: View>: View {
                     #if os(macOS)
                     .padding(.leading, DraftLayout.margin + DraftLayout.label).padding(.trailing, DraftLayout.margin)
                     .padding(.bottom, 8)
+                    #else
+                    .fieldNote()
                     #endif
             }
         }
@@ -102,21 +104,5 @@ struct FromLine<Accounts: View>: View {
             Button("Done") { rename(Sender.name(typed: typed)) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Type anything, such as Sam from the front desk. The person who reads this can’t check it.") }
-    }
-}
-
-private struct FromRow<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        #if os(macOS)
-        FieldRow(label: "From") { content }
-        #else
-        HStack(spacing: 8) {
-            Text("From").foregroundStyle(.secondary).accessibilityHidden(true)
-            content
-            Spacer(minLength: 0)
-        }
-        #endif
     }
 }

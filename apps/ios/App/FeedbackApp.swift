@@ -74,62 +74,48 @@ private struct FeedbackList: View {
     var body: some View {
         @Bindable var presentation = presentation
         return NavigationStack {
-            List(matches) { entry in
-                Button {
-                    do { presentation.selected = try library.load(entry.id) }
-                    catch { presentation.error = error.localizedDescription }
-                } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(entry.title).lineLimit(2).foregroundStyle(.primary)
-                        HStack {
-                            Text(entry.status)
-                            Spacer()
-                            Text(entry.modified, style: .date).foregroundStyle(.secondary)
-                        }.font(.caption)
-                        if let tracked = entry.tracked {
-                            ReplyBadge(report: tracked, session: session)
-                        }
-                    }
-                }
-                .swipeActions {
-                    Button("Delete", role: .destructive) { presentation.deleting = entry }
-                }
+            List {
+                section("Drafts", matches.filter { !$0.delivered })
+                section("Sent", matches.filter(\.delivered))
             }
             .scrollContentBackground(.hidden)
             .background(colors.feedbackBackground)
-            .searchable(text: $search, prompt: "Subject, status or reference")
+            .animation(.default, value: matches.map(\.id))
+            .searchable(text: $search, prompt: "Search feedback")
             .overlay {
                 if !search.isEmpty && matches.isEmpty {
                     ContentUnavailableView.search(text: search)
                 } else if library.entries.isEmpty {
                     ContentUnavailableView {
-                        VStack {
+                        VStack(spacing: 16) {
                             Image("Gus").resizable().scaledToFit().frame(height: 112)
                                 .foregroundStyle(colors.feedbackForeground).accessibilityHidden(true)
                             Text("No feedback yet")
                         }
-                    } description: {
-                        Text("Write a note or pick a file. Drafts stay on this device.")
+                    } actions: {
+                        Button("New Feedback", action: compose).mainButton().controlSize(.large)
                     }
                 }
             }
             .navigationTitle("Feedback")
             .toolbar {
                 if !signIns.all.isEmpty {
-                    Button("Accounts", systemImage: "person.crop.circle") { showingAccounts = true }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Accounts", systemImage: "person.crop.circle") { showingAccounts = true }
+                    }
+                }
+                if #available(iOS 26, *) {
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                    ToolbarSpacer(.fixed, placement: .bottomBar)
+                } else {
+                    ToolbarItem(placement: .bottomBar) { Spacer() }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    Button("New Feedback", systemImage: "square.and.pencil", action: compose).keyboardShortcut("n")
                 }
             }
             .sheet(isPresented: $showingAccounts) {
                 SignInList(signIns: signIns) { if session.account?.access.onDevice == false { session.reset() } }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button { presentation.selected = Report.newDraft(useHousehold: useHousehold) } label: {
-                    Label("New feedback", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(colors.feedbackForeground)
-                .foregroundStyle(colors.feedbackBackground)
-                .controlSize(.large).padding()
             }
             .task {
                 do { try library.reload() }
@@ -153,6 +139,60 @@ private struct FeedbackList: View {
             }
             .failure($presentation.error)
         }
+    }
+
+    private func compose() { presentation.selected = Report.newDraft(useHousehold: useHousehold) }
+
+    @ViewBuilder private func section(_ title: LocalizedStringKey, _ entries: [Entry]) -> some View {
+        if !entries.isEmpty {
+            Section(title) {
+                ForEach(entries) { entry in
+                    Button {
+                        do { presentation.selected = try library.load(entry.id) }
+                        catch { presentation.error = error.localizedDescription }
+                    } label: { EntryRow(entry: entry, session: session) }
+                    .swipeActions { delete(entry) }
+                    .contextMenu { delete(entry) }
+                }
+            }
+        }
+    }
+
+    private func delete(_ entry: Entry) -> some View {
+        Button("Delete", systemImage: "trash", role: .destructive) { presentation.deleting = entry }
+    }
+}
+
+private struct EntryRow: View {
+    let entry: Entry
+    let session: HouseholdSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(verbatim: entry.title).fontWeight(.medium).lineLimit(2).foregroundStyle(.primary)
+                Spacer(minLength: 0)
+                Text(verbatim: entry.modified.brief).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+            }
+            HStack(spacing: 6) {
+                if entry.unconfirmed { Text("Unconfirmed").fontWeight(.medium).foregroundStyle(.orange) }
+                if let place = entry.place { Text(verbatim: place).lineLimit(1).truncationMode(.middle) }
+                else { Text("No destination") }
+                if entry.files > 0 {
+                    Label("\(entry.files)", systemImage: "paperclip").labelStyle(TightLabel())
+                        .accessibilityLabel(entry.files == 1 ? "1 file" : "\(entry.files) files")
+                }
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            if let tracked = entry.tracked { ReplyBadge(report: tracked, session: session) }
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon.imageScale(.small); configuration.title }
     }
 }
 
@@ -201,7 +241,6 @@ struct Editor: View {
     let session: HouseholdSession
     let signIns: SignIns
     @AppStorage("householdDestination") private var useHousehold = false
-    @AppStorage(EmailMessage.mentionKey) private var mentionsUFB = true
     @State private var emailing: EmailMessage?
     @State private var offer: SignInOffer?
     @Environment(\.webAuthenticationSession) private var browser
@@ -221,17 +260,17 @@ struct Editor: View {
     @State private var showingFrom = false
     /// What a site answered, and the text it was asked about.
     @State private var foundSecurity: (place: String, route: SecurityRoute)?
-    @State private var cursor = MessageCursor()
-    @State private var showingSubject = false
-    @State private var hidingSubject = false
-    @FocusState private var editingSubject: Bool
+    @State private var cursor: MessageCursor
+    @State private var focusRequest = 0
+    /// The height that the draft can fill.
+    @State private var space: CGFloat = 0
+    @State private var showingSignature = false
+    @State private var canPaste = false
     @FocusState private var addressing: Bool
     @State private var previousDestination = ""
     @State private var showingDestination = false
-    @State private var showingDestinationError = false
     @State private var viewing: Attachment?
     @State private var annotating: Attachment?
-    @State private var detailsExpanded = false
     @State private var picker = false
     @State private var choosePhoto = false
     @State private var photos: [PhotosPickerItem] = []
@@ -241,12 +280,17 @@ struct Editor: View {
     @State private var busy = false
     @State private var status = ""
     @State private var error: String?
+    /// Why the last try to send stopped. It stays beside the button.
+    @State private var problem: String?
 
     init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil,
          found: (place: String, site: Site)? = nil) {
         _found = State(initialValue: found)
         _report = State(initialValue: report)
         _saved = State(initialValue: DraftSnapshot(report))
+        // An empty draft starts in the message.
+        let empty = report.frozen == nil && report.message.isEmpty && report.files.isEmpty
+        _cursor = State(initialValue: MessageCursor(focus: empty ? MessagePosition() : nil))
         self.library = library
         self.session = session
         self.signIns = signIns ?? .shared
@@ -262,17 +306,20 @@ struct Editor: View {
 
     var body: some View {
         if showingConfirmation {
-            VStack(spacing: 20) {
-                Label("Feedback sent", systemImage: "checkmark.circle.fill")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 24) {
-                    Button("Details") { confirmation.showDetails() }
-                    Button("Done") { finishSend() }.buttonStyle(.borderedProminent)
+            VStack(spacing: 14) {
+                SentMark()
+                VStack(spacing: 4) {
+                    Text("Feedback sent").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: [report.destinationName, report.receipt?.ref].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
+                HStack(spacing: 12) {
+                    Button("Details") { confirmation.showDetails() }.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
+                    Button("Done") { finishSend() }.mainButton()
+                }.controlSize(.large).padding(.top, 6)
             }
             .padding()
-            .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(180)])
+            .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(270)])
             .task(id: phase == .active && !voiceOver) {
                 guard phase == .active, !voiceOver else { return }
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
@@ -359,7 +406,7 @@ struct Editor: View {
     private var fromLine: some View {
         let account = site?.send.flatMap { signIns.find(for: $0.url) }
         let asks = site?.identity?.resource != nil && emailTo == nil
-        return VStack(alignment: .leading, spacing: 4) {
+        return HStack(alignment: .top, spacing: 8) {
             FromLine(sender: sender, note: fromNote, clear: sender.alwaysKnown ? nil : {
                 report.from = nil
                 report.withholdsAccount = true
@@ -381,29 +428,23 @@ struct Editor: View {
                 }
             }
             if asks, account == nil {
-                Button("Sign In…") { Task { await offerSignIn() } }.font(.callout).buttonStyle(.borderless)
+                Button("Sign In…") { Task { await offerSignIn() } }
+                    .font(.callout.weight(.medium)).buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
+                    .controlSize(.small).fixedSize().frame(minHeight: DraftSpace.row)
             }
         }
     }
 
-    private var hasSubject: Bool { !hidingSubject && (showingSubject || report.subject != nil) }
+    /// The destination is known and nobody is changing it.
+    private var showsToken: Bool { !addressing && report.destinationIcon != nil }
 
-    private var draft: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 4) {
-                    let icon = report.destinationIcon
-                    let failure = report.destinationError(editing: addressing)
-                    Text("To").foregroundStyle(.secondary).accessibilityHidden(true)
-                    if let icon {
-                        DestinationGlyph(icon)
-                            .imageScale(.small)
-                            .foregroundStyle(.secondary)
-                            .help(icon.name)
-                            .accessibilityHidden(true)
-                    }
+    private var destinationField: some View {
+        let icon = report.destinationIcon
+        let failure = report.destinationError(editing: addressing)
+        return VStack(alignment: .leading, spacing: 0) {
+            FieldRow(label: "To") {
+                ZStack(alignment: .leading) {
                     TextField("Email, website or repository", text: $report.destinationText)
-                        .fontWeight(.semibold)
                         .foregroundStyle(failure == nil ? Color.primary : .red)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .keyboardType(.emailAddress).textContentType(.emailAddress).submitLabel(.next)
@@ -411,123 +452,155 @@ struct Editor: View {
                         .accessibilityLabel(icon.map { "To, " + $0.name } ?? "To")
                         .onSubmit { finishAddress() }
                         .onChange(of: addressing) { changedAddressFocus() }
-                        .frame(minHeight: 44)
-                    if let failure {
-                        Button { showingDestinationError = true } label: {
-                            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
-                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: DraftSpace.row)
+                        .opacity(showsToken ? 0 : 1)
+                    if showsToken, let icon {
+                        Button { addressing = true } label: {
+                            DestinationToken(name: report.destinationName, icon: icon, failed: failure != nil)
+                                .frame(minHeight: DraftSpace.row).contentShape(Rectangle())
                         }
-                        .accessibilityLabel("Destination error")
-                        .accessibilityValue(failure)
-                        .help(failure)
-                        .popover(isPresented: $showingDestinationError) {
-                            Text(failure).padding().frame(maxWidth: 300)
-                                .presentationCompactAdaptation(.popover)
-                        }
-                    } else if placeName != nil {
-                        Button("Destination details", systemImage: "info.circle") { showingDestination = true }
-                            .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
-                    }
-                    if !hasSubject {
-                        Button("Subject", systemImage: "plus") {
-                            showingSubject = true
-                            hidingSubject = false
-                            editingSubject = true
-                        }
-                        .font(.callout).foregroundStyle(.secondary).frame(minHeight: 44)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("To, \(icon.name), \(report.destinationName)")
+                        .accessibilityHint("Change the destination")
                     }
                 }
+                if failure == nil, placeName != nil, !addressing { destinationDetails }
+            }
+            if let failure {
+                Text(verbatim: failure).font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fieldNote().padding(.bottom, 12)
+            }
+        }
+        .padding(.horizontal, DraftSpace.margin)
+    }
+
+    private var destinationDetails: some View {
+        Button("Destination details", systemImage: "info.circle") { showingDestination = true }
+            .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).padding(.trailing, -12)
+    }
+
+    private var line: some View { Divider().padding(.leading, DraftSpace.margin) }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            destinationField
                 .overlay {
                     if addressing {
                         GeometryReader { field in
                             DestinationSuggestions(suggestions: destinationSuggestions) { choose($0) }
+                                .padding(.horizontal, DraftSpace.margin - 6)
                                 .offset(y: field.size.height)
                         }
                     }
                 }
                 .zIndex(1) // The suggestions float over the message.
-                .padding(.bottom, -10)
-                if report.security {
-                    SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
-                                  copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
-                                  undo: { report.security = false })
-                }
-                if showsFrom, !addressing { fromLine }
-                else if emailTo != nil { Text(EmailMessage.addressNote).font(.caption).foregroundStyle(.secondary) }
-                Divider()
-                if hasSubject {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            FeedbackTitleField(title: $report.subject).font(.headline).focused($editingSubject)
-                        }
-                        RemoveButton(name: "subject") {
-                            // An explicitly cleared subject never gets another suggestion.
-                            report.subject = FeedbackTitle(text: "")
-                            hidingSubject = true
-                        }
-                    }.padding(.vertical, -6)
-                    Divider()
-                }
-                let comments = report.commentCounts
-                MessageBlocks(draft: $report, comments: comments, open: { opener($0) }) { after, text in
-                    MessageEditor(text: text, after: after, cursor: cursor,
-                                  minimumHeight: report.document.blocks.isEmpty ? 130 : 0,
-                                  paste: pasteImages) { moveToGallery(after) }
-                } actions: { actions($0) }
-                AttachmentShelves(files: report.files, placed: report.document, comments: comments,
-                                  open: { opener($0) }, remove: { file in report.remove(file) },
-                                  actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
-                if !report.files.isEmpty {
-                    Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if emailTo != nil {
-                    Divider()
-                    Toggle(isOn: $mentionsUFB) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Mention UFB")
-                            if mentionsUFB {
-                                Text(verbatim: EmailMessage.mention).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                } else if let producer = report.producer {
-                    Divider()
-                    Shelf(title: "Reporting app", count: 2, open: $detailsExpanded) {
-                        LabeledContent("Name", value: producer.name)
-                        LabeledContent("Version", value: producer.version)
-                    }
-                }
-                if busy { ProgressView { Text(status) }.frame(maxWidth: .infinity) }
+            line
+            if showsFrom, !addressing {
+                fromLine.padding(.horizontal, DraftSpace.margin).padding(.bottom, fromNote == nil ? 0 : 12)
+                line
             }
-            .padding(.horizontal, 18).padding(.vertical, 6)
+            FieldRow(label: "Subject") {
+                VStack(alignment: .leading, spacing: 4) { FeedbackTitleField(title: $report.subject, prompt: "Optional").fontWeight(.medium) }
+                if report.subject?.text.isEmpty == false {
+                    // An explicitly cleared subject never gets another suggestion.
+                    RemoveButton(name: "subject") { report.subject = FeedbackTitle(text: "") }.padding(.trailing, -10)
+                }
+            }
+            .padding(.horizontal, DraftSpace.margin)
+            line
         }
+    }
+
+    private var draft: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                fields.zIndex(1)
+                VStack(alignment: .leading, spacing: 14) {
+                    if report.security {
+                        SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
+                                      copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
+                                      undo: { report.security = false })
+                    }
+                    let comments = report.commentCounts
+                    MessageBlocks(draft: $report, comments: comments, open: { opener($0) }) { after, text in
+                        MessageEditor(text: text, after: after, cursor: cursor, focusRequest: focusRequest,
+                                      paste: pasteImages) { moveToGallery(after) }
+                    } actions: { actions($0) }
+                    AttachmentShelves(files: report.files, placed: report.document, comments: comments,
+                                      open: { opener($0) }, remove: { file in report.remove(file) },
+                                      actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
+                    if !report.files.isEmpty {
+                        Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if emailTo != nil { SignatureLine(report: $report) }
+                }
+                .padding(.horizontal, DraftSpace.margin).padding(.top, 14)
+                // Tapping the empty space below continues the message.
+                Color.clear.frame(minHeight: 60, maxHeight: .infinity).contentShape(Rectangle())
+                    .onTapGesture {
+                        cursor.focus = report.document.end
+                        focusRequest += 1
+                    }
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: space, alignment: .top)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { space = $0 }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 20) {
-                Menu("Add", systemImage: "plus") {
-                    Button("Choose photos", systemImage: "photo") { choosePhoto = true }
-                    Button("Choose file", systemImage: "paperclip") { picker = true }
-                }.labelStyle(.titleAndIcon).fontWeight(.medium).frame(minHeight: 44)
-                Spacer()
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // Send is right above.
+            if let problem {
+                HStack(alignment: .firstTextBaseline) {
+                    Problem(text: problem)
+                    Spacer(minLength: 0)
+                    RemoveButton(name: "message") { self.problem = nil }.padding(.vertical, -12)
+                }
+                .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
+                .background(.bar)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { attachBar }
+        .animation(.snappy, value: problem)
+        .animation(.snappy, value: showsFrom)
+        .animation(.snappy, value: report.security)
+        .onAppear { canPaste = UIPasteboard.general.hasImages }
+        .onChange(of: phase) { canPaste = UIPasteboard.general.hasImages }
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            canPaste = UIPasteboard.general.hasImages
+        }
+        .onChange(of: DraftSnapshot(report)) { problem = nil }
+        .sheet(isPresented: $showingSignature) { SignatureSettings() }
+    }
+
+    private var attachBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
+                if busy {
+                    ProgressView { Text(status) }.progressViewStyle(TightProgress()).padding(.horizontal, 10).frame(minHeight: 44)
+                } else {
+                    Button("Add Photos", systemImage: "photo") { choosePhoto = true }.frame(width: 48, height: 44)
+                    Button("Add a File", systemImage: "paperclip") { picker = true }.frame(width: 48, height: 44)
+                    if emailTo != nil {
+                        SignatureMenu(report: $report) { showingSignature = true }.frame(width: 48, height: 44)
+                    }
+                }
+            }
+            .labelStyle(.iconOnly).imageScale(.large).tint(.primary)
+            .modifier(FloatingBar())
+            Spacer(minLength: 0)
+            // Only when there is a picture to paste. The system asks no question for this button.
+            if canPaste, !busy {
                 PasteButton(supportedContentTypes: [.image], payloadAction: pasteImages)
-                    .labelStyle(.titleAndIcon).buttonBorderShape(.capsule).controlSize(.small)
+                    .labelStyle(.titleAndIcon).buttonBorderShape(.capsule).tint(colors == .dark ? .accentColor : colors.feedbackForeground)
                     .accessibilityLabel("Paste images")
             }
-            .padding(.horizontal, 18).padding(.vertical, 4)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
         }
-        .sheet(isPresented: $showingDestination) {
-            NavigationStack {
-                Form { destination }
-                    .navigationTitle("Destination")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingDestination = false } }
-                    }
-            }.presentationDetents([.medium, .large])
-        }
+        .padding(.horizontal, DraftSpace.margin).padding(.vertical, 8)
+        .animation(.snappy, value: canPaste)
     }
 
     private var destinationSuggestions: [DestinationSuggestion] {
@@ -610,7 +683,7 @@ struct Editor: View {
             Group {
                 if locked { delivery } else { draft }
             }
-            .background(locked ? colors.feedbackBackground : Color(uiColor: .systemBackground))
+            .background(Color(uiColor: .systemBackground))
             .disabled(busy)
             .task(id: DraftSnapshot(report)) {
                 if dirty {
@@ -636,11 +709,11 @@ struct Editor: View {
                 do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
                 await suggestTitle()
             }
-            .navigationTitle(report.delivered ? "Sent" : locked ? "Delivery details" : "Draft")
+            .navigationTitle(report.delivered ? "Sent Feedback" : locked ? "Unconfirmed" : "New Feedback")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(locked ? "Done" : "Cancel") {
+                    Button("Close", systemImage: "xmark") {
                         if dirty { confirmClose = true } else { closeDiscardingEdits() }
                     }
                     .disabled(busy)
@@ -651,42 +724,23 @@ struct Editor: View {
                         Button("Keep Editing", role: .cancel) {}
                     }
                 }
-                if !report.delivered {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu("More options", systemImage: "ellipsis.circle") {
-                            if !locked {
-                                Button("Save Draft", systemImage: "tray.and.arrow.down") {
-                                    perform { try save(report); closing = true; dismiss() }
-                                }
-                                .disabled(!dirty && !library.entries.contains { $0.id == report.id })
-                                .keyboardShortcut("s")
-                            }
-                            saveBundle
-                            if !locked {
-                                Divider()
-                                if !showsFrom {
-                                    Button("Say Who This Is From", systemImage: "person.crop.circle") { showingFrom = true }
-                                }
-                                Toggle("This Is a Security Problem", systemImage: "lock.shield", isOn: $report.security)
-                            }
-                        }
-                        .disabled(busy)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(needsLogin ? "Sign In" : locked ? "Retry" : emailTo == nil ? "Send" : "Next") {
-                            if needsLogin {
-                                perform { try save(report) }
-                                Task { await offerSignIn() }
-                            } else if !locked && placeName == nil && securitySite == nil {
-                                addressing = true
-                            } else {
-                                Task { await send() }
-                            }
-                        }
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(busy || (!report.security && report.repository != nil) || (!needsLogin && !locked && report.subject?.valid == false))
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("More options", systemImage: moreIcon) { options }.disabled(busy)
                 }
+                if !locked {
+                    if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+                    ToolbarItem(placement: .confirmationAction) { mainAction }
+                }
+            }
+            .sheet(isPresented: $showingDestination) {
+                NavigationStack {
+                    Form { destination }
+                        .navigationTitle("Destination")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showingDestination = false } }
+                        }
+                }.presentationDetents([.medium, .large])
             }
             .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
@@ -760,74 +814,167 @@ struct Editor: View {
         }.interactiveDismissDisabled(dirty || recovery.active || busy)
     }
 
+    /// A toolbar button already has a circle around it on newer systems.
+    private var moreIcon: String { if #available(iOS 26, *) { "ellipsis" } else { "ellipsis.circle" } }
+
+    /// Where the app can’t send, saving takes the button.
+    private var onlySaves: Bool { !report.security && report.repository != nil }
+
+    @ViewBuilder private var mainAction: some View {
+        if onlySaves {
+            Button("Save Bundle") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
+        } else {
+            sendButton.keyboardShortcut(.return, modifiers: .command)
+        }
+    }
+
+    private var isEmpty: Bool { report.files.isEmpty && report.message.allSatisfy(\.isWhitespace) }
+
+    private var sendButton: some View {
+        Button(needsLogin ? "Sign In" : locked ? "Retry" : emailTo == nil ? "Send" : "Next") {
+            if needsLogin {
+                perform { try save(report) }
+                Task { await offerSignIn() }
+            } else if !locked && placeName == nil && securitySite == nil {
+                addressing = true
+            } else {
+                Task { await send() }
+            }
+        }
+        .mainButton()
+        .disabled(busy || (!needsLogin && !locked && (isEmpty || report.subject?.valid == false)))
+    }
+
+    @ViewBuilder private var options: some View {
+        if !locked {
+            Button("Save Draft", systemImage: "tray.and.arrow.down") {
+                perform { try save(report); closing = true; dismiss() }
+            }
+            .disabled(!dirty && !library.entries.contains { $0.id == report.id })
+            .keyboardShortcut("s")
+        }
+        if !onlySaves || locked { saveBundle }
+        if locked { copyButton } else {
+            Divider()
+            if !showsFrom {
+                Button("Say Who This Is From", systemImage: "person.crop.circle") { showingFrom = true }
+            }
+            Toggle("This Is a Security Problem", systemImage: "lock.shield", isOn: $report.security)
+            if let producer = report.producer, emailTo == nil {
+                Section { Text("Includes “Sent with \(producer.name) \(producer.version)”") }
+            }
+        }
+    }
+
+    private var copyButton: some View {
+        Button("Copy to New Draft", systemImage: "doc.on.doc") {
+            perform {
+                var draft = Report(subject: report.subject, message: report.message, files: report.files,
+                                   comments: report.comments, securityProblem: report.securityProblem,
+                                   from: report.from)
+                draft.signed = report.signed
+                try save(draft)
+                titles.clear()
+                problem = nil
+                report = draft
+            }
+        }
+    }
+
+    /// When the receiver got it, or when this device last touched it.
+    private var deliveryDate: Date {
+        report.receipt?.received.flatMap { try? Date($0, strategy: .iso8601) } ?? report.modified
+    }
+
     private var delivery: some View {
-        Form {
-            if let tracked = HouseholdReport(report) { tracking(tracked) }
-            destination
-            if report.from != nil || report.sentAs != nil {
-                let sender = Sender(known: report.sentAs.map { .init(name: $0.name, icon: Sender.account) }, name: report.from)
-                Section("From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
-            }
-            Section {
-                let message = report.frozen?.message ?? ""
-                if let title = report.frozen?.subject { Text(verbatim: title).font(.headline) }
-                if message.isEmpty { Text("Files only") }
-                else {
-                    MessageReading(message: message, files: report.files, comments: report.commentCounts, open: { opener($0) }) { saveFile($0) }
-                        .textSelection(.enabled)
-                }
-                if !report.files.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        AttachmentShelves(files: report.files, placed: MessageDocument(message),
-                                          comments: report.commentCounts, open: { opener($0) }, remove: nil,
-                                          actions: { saveFile($0) }, detail: { AttachmentPreview(file: $0) })
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let title = report.frozen?.subject {
+                        Text(verbatim: title).font(.title2.weight(.bold)).textSelection(.enabled)
                     }
-                    DisclosureGroup("Checksums") {
-                        ForEach(report.files) { file in
-                            VStack(alignment: .leading) {
-                                Text(verbatim: file.info.name).font(.caption)
-                                Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
-                            }
-                        }
+                    HStack(spacing: 8) {
+                        Text(report.delivered ? "Sent" : "Unconfirmed").fontWeight(.medium)
+                            .foregroundStyle(report.delivered ? Color.primary : .orange)
+                            .padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(report.delivered ? Color.accentColor.opacity(0.14) : .orange.opacity(0.14), in: Capsule())
+                        Text(deliveryDate, format: .dateTime.month(.abbreviated).day().year().hour().minute())
+                            .foregroundStyle(.secondary)
+                    }.font(.subheadline)
+                }
+                .padding(.horizontal, DraftSpace.margin).padding(.top, 8).padding(.bottom, 10)
+                FieldRow(label: "To") {
+                    DestinationToken(name: report.destinationName, icon: report.destinationIcon ?? .other)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("To, \(report.destinationName)")
+                    Spacer(minLength: 0)
+                    destinationDetails
+                }.padding(.horizontal, DraftSpace.margin)
+                line
+                if report.from != nil || report.sentAs != nil {
+                    let sender = Sender(known: report.sentAs.map { .init(name: $0.name, icon: Sender.account) }, name: report.from)
+                    FieldRow(label: "From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
+                        .padding(.horizontal, DraftSpace.margin)
+                    line
+                }
+                VStack(alignment: .leading, spacing: 18) {
+                    if let tracked = HouseholdReport(report) { tracking(tracked) }
+                    let message = report.frozen?.message ?? ""
+                    if !message.isEmpty {
+                        MessageReading(message: message, files: report.files, comments: report.commentCounts,
+                                       open: { opener($0) }) { saveFile($0) }
+                            .textSelection(.enabled)
                     }
+                    AttachmentShelves(files: report.files, placed: MessageDocument(message),
+                                      comments: report.commentCounts, open: { opener($0) }, remove: nil,
+                                      actions: { saveFile($0) }, detail: { AttachmentPreview(file: $0) })
+                    Divider()
+                    details
                 }
+                .padding(.horizontal, DraftSpace.margin).padding(.vertical, 16)
             }
-            if let producer = report.producer {
-                Section {
-                    DisclosureGroup("Reporting app", isExpanded: $detailsExpanded) {
-                        LabeledContent("Name", value: producer.name)
-                        LabeledContent("Version", value: producer.version)
-                    }
-                }
-            }
-            if let receipt = report.receipt {
-                Section("Receipt") {
-                    if let id = report.frozen?.id { ReportReference(id: id) }
-                    if let ref = receipt.ref { LabeledContent("At the receiver", value: ref) }
-                    if let received = receipt.received { Text(received) }
-                    Text(report.delivered ? "Sent" : "Awaiting receipt")
-                }
-            }
-            if busy { ProgressView { Text(status) } }
-            if report.delivered { saveBundle }
-            if !busy {
-                Button("Copy to new draft", systemImage: "doc.on.doc") {
-                    perform {
-                        let draft = Report(subject: report.subject, message: report.message, files: report.files,
-                                           comments: report.comments, securityProblem: report.securityProblem,
-                                           from: report.from)
-                        try save(draft)
-                        titles.clear()
-                        report = draft
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !report.delivered || busy { retryBar }
+        }
+        .animation(.snappy, value: problem)
+    }
+
+    /// What only matters when something needs looking up.
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let id = report.frozen?.id { ReportReference(id: id) }
+            if let ref = report.receipt?.ref { LabeledContent("At the receiver", value: ref) }
+            if let producer = report.producer { LabeledContent("Sent with", value: "\(producer.name) \(producer.version)") }
+            if !report.files.isEmpty {
+                DisclosureGroup("Checksums") {
+                    ForEach(report.files) { file in
+                        VStack(alignment: .leading) {
+                            Text(verbatim: file.info.name).font(.caption)
+                            Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                     }
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+        .font(.callout).foregroundStyle(.secondary).tint(.secondary)
+    }
+
+    private var retryBar: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if busy { ProgressView { Text(status) }.progressViewStyle(TightProgress()) }
+            else { Problem(text: problem ?? "Delivery unconfirmed. Retrying never sends it twice.") }
+            if !report.delivered { sendButton.controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
     private func tracking(_ tracked: HouseholdReport) -> some View {
-        Section {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Follow-up").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             if session.needsSignIn {
                 Button("Sign In to check for questions") { Task { await offerSignIn() } }
             } else if !session.signedIn {
@@ -847,13 +994,14 @@ struct Editor: View {
                     Text("Another account sent this. Sign out under Accounts in the feedback list, then sign in with that one.")
                 }
             }
-        } header: {
-            Text("Follow-up")
-        } footer: {
             Text(linkable
                 ? "Your browser opens and asks you to sign in to Fulbloom. After you link this device once, you can read and answer questions about its feedback there."
                 : "The tracker opens in your browser. Use the same account there. The app does not share its sign-in with your browser.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
     }
 
     /// This device sends as itself until someone links it.
@@ -888,8 +1036,6 @@ struct Editor: View {
             } else {
                 Text(verbatim: report.destination).textSelection(.enabled)
             }
-        } header: {
-            if locked { Text("To") }
         } footer: {
             if household {
                 Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account or device.")
@@ -1034,12 +1180,12 @@ struct Editor: View {
         guard !busy, !report.delivered else { return }
         let route = securityRoute
         if report.security, !locked, route?.sends != true {
-            error = route.map { $0.page == nil ? $0.message : "Open their page to report this. Your draft stays here." }
+            problem = route.map { $0.page == nil ? $0.message : "Open their page to report this. Your draft stays here." }
                 ?? "Still looking for a private contact. Try again in a moment."
             return
         }
         guard locked || !sender.brokenPromise else {
-            error = Sender.brokenPromiseNote
+            problem = Sender.brokenPromiseNote
             return
         }
         // Set when the site has to know who this is first.
@@ -1047,11 +1193,12 @@ struct Editor: View {
         var refusal: RefusedReport?
         let shown = signIn(for: site)?.id
         busy = true
+        problem = nil
         status = "Preparing feedback"
         do {
             if confirmed == nil { await suggestTitle() }
             let draft = confirmed?.draft ?? report
-            if let message = try draft.emailMessage(mention: mentionsUFB, contact: route?.email) {
+            if let message = try draft.emailMessage(signature: draft.signature(), contact: route?.email) {
                 if confirmed == nil, let warning = try draft.emailWarning(message) {
                     pendingSend = PendingSend(draft: draft, site: nil, signIn: nil, warning: warning)
                 } else { emailing = message }
@@ -1085,6 +1232,8 @@ struct Editor: View {
             } else { self.error = error.localizedDescription }
         }
         busy = false
+        problem = error
+        error = nil
         if asks { await offerSignIn(refusal: refusal) }
     }
 
@@ -1169,6 +1318,30 @@ struct Editor: View {
     }
 }
 
+
+/// A check that lands with a small bounce and a tap in the hand.
+private struct SentMark: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var landed = false
+
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(.green)
+            .scaleEffect(landed || still ? 1 : 0.4).opacity(landed || still ? 1 : 0)
+            .accessibilityHidden(true)
+            .sensoryFeedback(.success, trigger: landed)
+            .onAppear { withAnimation(.bouncy(duration: 0.45, extraBounce: 0.15)) { landed = true } }
+    }
+}
+
+/// A spinner and what it is waiting for, on one line.
+struct TightProgress: ProgressViewStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            configuration.label.font(.callout).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+}
 
 struct ExportDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.data] }

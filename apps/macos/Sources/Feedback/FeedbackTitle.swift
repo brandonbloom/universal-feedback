@@ -117,7 +117,8 @@ struct FeedbackTitleField: View {
                 Label("Generated on device", systemImage: "sparkles")
                     .labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).fixedSize()
                 #else
-                Text("Generated on device").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "sparkles").font(.callout).foregroundStyle(.secondary)
+                    .accessibilityLabel("Generated on device")
                 #endif
             }
         }

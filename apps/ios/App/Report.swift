@@ -93,6 +93,8 @@ struct Report: Codable, Identifiable, MessageDraft {
     var from: String? { didSet { if from != oldValue { edited() } } }
     /// Whether the person left their account off. A draft without an account doesn’t know either way.
     var withholdsAccount: Bool?
+    /// Whether an email carries the signature, if this draft differs from the settings. The report never says.
+    var signed: Bool?
     private(set) var sentAs: SentAs?
     /// The receiver refused whoever sent this, so the next try may come from someone else.
     private(set) var senderRefused: Bool?
@@ -205,6 +207,14 @@ struct Report: Codable, Identifiable, MessageDraft {
         }
     }
 
+    /// The destination as people say it, without the start of a web address.
+    var destinationName: String {
+        let text = destinationText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = ["https://", "http://"].first { text.lowercased().hasPrefix($0) } ?? ""
+        let name = text.dropFirst(start.count)
+        return String(name.hasSuffix("/") ? name.dropLast() : name)
+    }
+
     /// The site to look up. A bare domain means HTTPS.
     func origin() throws -> URL {
         let text = destination.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -299,6 +309,7 @@ struct DraftSnapshot: Equatable {
     private let security: Bool
     private let from: String?
     private let withholdsAccount: Bool
+    private let signed: Bool?
 
     init(_ report: Report) {
         message = report.message
@@ -310,13 +321,14 @@ struct DraftSnapshot: Equatable {
         security = report.security
         from = report.from
         withholdsAccount = report.withholdsAccount == true
+        signed = report.signed
     }
 
     func risksLosingEdits(in report: Report) -> Bool {
         guard report.frozen == nil else { return false }
         if message != report.message || destination != report.destination || files != report.files.map(\.id) ||
             notes != report.notes || security != report.security || from != report.from ||
-            withholdsAccount != (report.withholdsAccount == true) {
+            withholdsAccount != (report.withholdsAccount == true) || signed != report.signed {
             return true
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.

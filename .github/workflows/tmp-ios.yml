@@ -13,3 +13,17 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/tmp-shots.sh
+  tests:
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec apps/ios/project.yml
+          id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project apps/ios/Feedback.xcodeproj -scheme Feedback -destination "id=$id" CODE_SIGN_IDENTITY=- > /tmp/test.log 2>&1 || failed=1
+          grep -E "error:|failed|Executed" /tmp/test.log | sort -u | tail -60
+          exit ${failed:-0}
