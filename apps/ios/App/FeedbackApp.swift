@@ -233,7 +233,9 @@ struct Editor: View {
     @State private var status = ""
     @State private var error: String?
 
-    init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil) {
+    init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil,
+         found: (place: String, site: Site)? = nil) {
+        _found = State(initialValue: found)
         _report = State(initialValue: report)
         _saved = State(initialValue: DraftSnapshot(report))
         self.library = library

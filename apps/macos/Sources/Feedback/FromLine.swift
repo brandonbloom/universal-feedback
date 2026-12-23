@@ -71,12 +71,18 @@ struct FromLine<Accounts: View>: View {
                         Button("Anonymous", systemImage: "theatermasks") { rename(Sender.anonymous) }
                     }
                 } label: {
-                    Label { Text(verbatim: sender.text).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: sender.icon) }
-                        .foregroundStyle(sender.known == nil && sender.name == nil ? .secondary : .primary)
+                    HStack(spacing: 6) {
+                        Label { Text(verbatim: sender.text).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: sender.icon) }
+                            .foregroundStyle(sender.known == nil && sender.name == nil ? .secondary : .primary)
+                        #if !os(macOS)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+                        #endif
+                    }
                 }
                 #if os(macOS)
                 .menuStyle(.button).buttonStyle(.plain).fixedSize()
                 #else
+                .tint(.primary)
                 .frame(minHeight: 44)
                 #endif
                 .accessibilityLabel("From")
