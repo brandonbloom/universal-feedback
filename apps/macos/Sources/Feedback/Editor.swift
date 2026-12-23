@@ -548,8 +548,6 @@ struct Editor: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if model.receiver != nil, model.port != model.presetPort {
             Text("Only use a receiver you trust on this Mac.").font(.caption).foregroundStyle(.secondary)
-        } else if model.receiver == nil {
-            Text(model.destinationHint).font(.caption).foregroundStyle(.secondary)
         }
         if let error = model.draftError { Text(error).foregroundStyle(.red) }
         if !model.status.isEmpty {
