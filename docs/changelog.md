@@ -7,6 +7,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
 - The private tracker in `relay/` has a new look. The list stays beside the open report, questions that wait for you come first, and you can search. Pictures appear where the message puts them, and times are in your time zone.
+- The [sink spec](sink.html#32-who-can-read-a-report) explains **visibility**: who can read a report, what private and public promise, and what happens when a site changes from one to the other. The [tracker spec](tracker.html) covers replies.
 - The [Swift SDK](swift.html#sign-in) can sign in to a receiver that asks who is writing, as the [identity spec](identity.html) describes. The household tracker's check of a phone follows that spec too. iPhone builds from before this keep working.
 - The [report format](sink.html) has an optional `from` field, for a name or `anonymous`. The [identity spec](identity.html#51-the-from-line) describes a **From** line that stays hidden until it matters. Apps don't show it yet.
 - The new [identity spec](identity.html) says how a receiver can ask people to sign in, or require it, and how an app can prove that it is genuine. Most receivers need neither. Apps don't support it yet.
