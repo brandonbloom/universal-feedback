@@ -114,6 +114,26 @@ enum SettingsWindow {
         }.max { $0.area < $1.area }?.id
     }
 
+    /// Whether a prompt is open over the window, such as the one for Touch ID.
+    /// System Settings stays frontmost, so go by the prompt's place: in front,
+    /// smaller, and centered like a sheet.
+    static func isCovered(
+        _ id: CGWindowID,
+        in windows: [[String: Any]] = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                                 kCGNullWindowID) as? [[String: Any]] ?? [],
+        pid: pid_t = ProcessInfo.processInfo.processIdentifier
+    ) -> Bool {
+        // The list runs from front to back.
+        guard let index = windows.firstIndex(where: { $0[kCGWindowNumber as String] as? CGWindowID == id }),
+              let settings = bounds(windows[index]) else { return false }
+        return windows[..<index].contains { window in
+            guard window[kCGWindowOwnerPID as String] as? pid_t != pid,
+                  window[kCGWindowAlpha as String] as? Double ?? 1 > 0, let prompt = bounds(window) else { return false }
+            return prompt.width > 150 && prompt.height > 100 && prompt.width < settings.width
+                && abs(prompt.midX - settings.midX) < 4 && prompt.intersects(settings)
+        }
+    }
+
     /// Asks about one window, which is quicker than listing them all. The
     /// window server measures from the top of the primary display.
     static func bounds(of id: CGWindowID) -> CGRect? {
@@ -135,30 +155,35 @@ final class SettingsTracker: @unchecked Sendable {
     private let queue = DispatchQueue(label: "SettingsTracker", qos: .userInteractive)
     private let lock = NSLock()
     private var bounds: CGRect?
+    private var covered = false
     private var busy = false
     // Only used on the queue.
     private var window: CGWindowID?
     private var lookups = 0
 
-    /// Returns the latest known bounds and starts the next lookup.
-    func next() -> CGRect? {
+    /// Returns the latest known bounds, and whether a prompt covers the window,
+    /// and starts the next lookup.
+    func next() -> (bounds: CGRect?, covered: Bool) {
         lock.lock()
         defer { lock.unlock() }
         if !busy {
             busy = true
             queue.async { self.look() }
         }
-        return bounds
+        return (bounds, covered)
     }
 
     private func look() {
         // Someone can close the window and open another.
         if window == nil || lookups % 30 == 0 { window = SettingsWindow.find() }
+        // Listing every window is slower, so check for a prompt less often.
+        let prompt = lookups % 6 == 0 ? window.map { SettingsWindow.isCovered($0) } ?? false : nil
         lookups += 1
         let found = window.flatMap { SettingsWindow.bounds(of: $0) }
         if found == nil { window = nil }
         lock.lock()
         bounds = found
+        if let prompt { covered = prompt }
         busy = false
         lock.unlock()
     }

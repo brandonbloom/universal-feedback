@@ -67,16 +67,18 @@ struct GuideFollower {
 
 @MainActor @Observable
 final class GuideState {
-    enum Step { case drag, turnOn, done }
+    enum Step { case drag, done }
     var step: Step
     var dragging = false
+    /// The app is in the list, and macOS takes it from here.
+    var dropped = false
 
     init(step: Step = .drag) { self.step = step }
 }
 
 /// Opens Screen Recording in System Settings and docks a small panel to the
 /// window, holding the app ready to drag into the list. The panel follows the
-/// window and leaves by itself once access is on.
+/// window and vanishes once the app is dropped or access is on.
 @MainActor
 final class AccessGuide: NSObject {
     static let shared = AccessGuide()
@@ -97,6 +99,8 @@ final class AccessGuide: NSObject {
     /// Time spent on the current flight. A slow frame pauses it, never skips it.
     private var flight: TimeInterval = 0
     private var landed = false
+    /// Time since a drop with no password prompt up and access still off.
+    private var waiting: TimeInterval = 0
     private var leaving: Bool?
     private var shown: TimeInterval?
     private var frames = 0
@@ -150,6 +154,7 @@ final class AccessGuide: NSObject {
         follower = nil
         flight = 0
         landed = false
+        waiting = 0
         leaving = nil
         shown = nil
         frames = 0
@@ -198,6 +203,8 @@ final class AccessGuide: NSObject {
             guard !Task.isCancelled else { return }
             checking = nil
             guard on, self.state === state, leaving == nil else { return }
+            // After a drop the panel is already gone, so don't bring it back.
+            if state.dropped { return leave(granted: true) }
             withAnimation(.snappy) { state.step = .done }
             // Leave the confirmation up long enough to notice.
             try? await Task.sleep(for: .seconds(0.9))
@@ -212,7 +219,8 @@ final class AccessGuide: NSObject {
         if frames % 24 == 0 { checkAccess() }
         frames += 1
         let top = NSScreen.screens.first?.frame.height ?? 0
-        let window = settings.next().map { CGRect(x: $0.minX, y: top - $0.maxY, width: $0.width, height: $0.height) }
+        let (bounds, covered) = settings.next()
+        let window = bounds.map { CGRect(x: $0.minX, y: top - $0.maxY, width: $0.width, height: $0.height) }
         if window != nil {
             seenSettings = true
         } else if seenSettings ? !SettingsWindow.isRunning : Date().timeIntervalSince(opened) > 30 {
@@ -226,11 +234,18 @@ final class AccessGuide: NSObject {
         flight += elapsed
         if let leaving {
             let progress = animates ? 1 - GuideLayout.progress(after: flight) : 0
-            guard progress > 0.02, let follower else { return finish(leaving) }
+            guard progress > 0.02, panel.isVisible, !covered, let follower else { return finish(leaving) }
             return place(panel, dock: follower.frame, progress: progress)
         }
+        // If the person cancels the password prompt, offer the drag again.
+        if state.dropped {
+            waiting = covered || !SettingsWindow.isFrontmost ? 0 : waiting + elapsed
+            if waiting > 5 { state.dropped = false }
+        } else {
+            waiting = 0
+        }
         // Another app or a password prompt is in front. Come back afterward.
-        guard window != nil, let follower,
+        guard window != nil, !covered, !state.dropped, let follower,
               SettingsWindow.isFrontmost || state.dragging || state.step == .done else {
             panel.orderOut(nil)
             self.follower = nil
@@ -281,11 +296,12 @@ struct AccessGuideView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 8) {
+            HStack(spacing: 3) {
+                // Lines up with the Add button under the list.
                 marker.frame(width: 24, height: 28)
                 message.font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.leading, 46)
+            .padding(.leading, 51)
             HStack(spacing: 14) {
                 Button(action: back) {
                     Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
@@ -305,10 +321,8 @@ struct AccessGuideView: View {
                     }
                     .overlay {
                         DragSource(app: app) { dragging, dropped in
-                            withAnimation(.snappy(duration: 0.25)) {
-                                state.dragging = dragging
-                                if dropped, state.step == .drag { state.step = .turnOn }
-                            }
+                            if dropped { state.dropped = true }
+                            withAnimation(.snappy(duration: 0.25)) { state.dragging = dragging }
                         }
                         .disabled(state.step == .done)
                     }
@@ -343,8 +357,7 @@ struct AccessGuideView: View {
         let name = Text(verbatim: app.name).bold().foregroundStyle(.primary)
         let use = Text("Screenshots").bold().foregroundStyle(.primary)
         switch state.step {
-        case .drag: return Text("Drag \(name) to the list above to allow \(use)")
-        case .turnOn: return Text("Turn on \(name) in the list above to allow \(use)")
+        case .drag: return Text("Drag \(name) into the list above to allow \(use)")
         case .done: return Text("\(use) are on")
         }
     }

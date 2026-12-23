@@ -133,7 +133,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     let app = GuideApp(url: URL(fileURLWithPath: "/Applications/Feedback.app"), name: "Feedback",
                        icon: .feedbackMark)
     return VStack(spacing: 32) {
-        ForEach([GuideState.Step.drag, .turnOn, .done], id: \.self) { step in
+        ForEach([GuideState.Step.drag, .done], id: \.self) { step in
             AccessGuideView(state: GuideState(step: step), app: app, animatesArrow: false) {}
                 .frame(width: 512, height: GuideLayout.height)
         }
