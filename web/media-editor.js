@@ -1,3 +1,4 @@
+import { icon } from "./icons.js";
 // A detached draft keeps edits and removals reversible until Done.
 export function editMedia(root, media, name, initial) {
   const entries = structuredClone(initial);
@@ -53,7 +54,8 @@ export function editMedia(root, media, name, initial) {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "plain";
-      remove.textContent = "×";
+      remove.className = "plain icon-button";
+      remove.innerHTML = icon("close", 14);
       remove.setAttribute("aria-label", "Remove comment " + (i + 1));
       remove.onclick = () => {
         entries.splice(i, 1);

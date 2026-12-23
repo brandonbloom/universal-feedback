@@ -1,4 +1,5 @@
 /** @module form */
+import { icon } from "./icons.js";
 
 const name = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const reserved = new Set(["ufb", "id", "files"]);
@@ -120,7 +121,8 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
       pick.type = "button";
       pick.className = "plain";
       pick.dataset.field = field.name;
-      pick.textContent = "＋ " + field.label;
+      pick.innerHTML = icon("attach", 16);
+      pick.append(field.label);
       pick.onclick = () => chooseFile(field);
       row.append(pick);
     } else {
@@ -189,8 +191,8 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
         details.append(summary, ...known.map(control));
         const omit = document.createElement("button");
         omit.type = "button";
-        omit.className = "plain omit";
-        omit.textContent = "×";
+        omit.className = "plain icon-button omit";
+        omit.innerHTML = icon("close", 14);
         omit.setAttribute("aria-label", "Leave out " + title);
         omit.onclick = () => {
           for (const field of known) {
@@ -202,7 +204,10 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
           changed();
           summary.focus();
         };
-        section.append(details, omit);
+        const filled = document.createElement("div");
+        filled.className = "filled";
+        filled.append(details, omit);
+        section.append(filled);
       }
       container.append(section);
     });

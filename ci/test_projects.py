@@ -64,7 +64,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("storybook/package-lock.json"), {"storybook"})
         self.assertEqual(affected("apps/web/index.html"), {"studio", "storybook"})
         self.assertEqual(affected("web/draft-fields.js"), affected("web/draft.js"))
-        for name in ("composer", "destination", "draft-media", "form", "mask-editor", "media-editor", "suggestions"):
+        for name in ("composer", "destination", "draft-media", "form", "icons", "mask-editor", "media-editor", "signature", "suggestions"):
             self.assertEqual(affected(f"web/{name}.js"), affected("web/draft.js"))
         self.assertEqual(affected("web/collect.js"), {"docs", "web", "studio", "storybook"})
         self.assertEqual(affected("web/selection.js"), {"docs", "web", "extension", "storybook", "ios", "macos"})

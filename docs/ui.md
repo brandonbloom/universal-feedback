@@ -4,7 +4,7 @@ People open Feedback in the middle of doing something else. Help them say what h
 
 ## Composer anatomy
 
-A draft reads from top to bottom: **To** in a standalone composer, an optional subject, the message, details, media, files and suggestions. **Add** and **Send** stay in reach while the rest scrolls. On the Mac, **Add** is two buttons, one for files and one for capturing the screen. Open menus over the draft so the message stays put.
+A draft reads from top to bottom: **To** in a standalone composer, **From** if it matters, an optional **Subject**, the message, details, media, files and suggestions. Labels line up in one column. The buttons for files and capture stay in reach beside **Send** while the rest scrolls. Open menus over the draft so the message stays put.
 
 ### Tell the story with pictures
 
@@ -40,8 +40,10 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - Suggest the destinations this person already has: the open site, the preset and recent addresses kept on the device. Narrow the list as they type, with the best matches first. Picking one works by pointer, keyboard and touch.
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable. Use a service’s own mark where it has one, such as GitHub’s, because a generic symbol doesn’t say which service it is.
-- While the text is unfinished there is no destination, and **Send** is off. Never keep the last one behind it.
-- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Where there is room, also say near **Send** why it is off and offer what still works, such as saving a bundle. Let people finish typing before flagging an incomplete address.
+- While the text is unfinished there is no destination, and **Send** is gray. Never keep the last one behind it.
+- When the chosen place can’t take the draft, such as a repository, **Save a copy** takes over from **Send**. Say why right above it.
+- Show who can read reports at the end of the line, as in **Private** with a lock. It opens the name, exact address and privacy policy.
+- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Say the same above **Send**. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
 ### From appears when it matters
@@ -56,7 +58,7 @@ The [identity spec](identity.html#51-the-from-line) has the rules. Every compose
 
 ### A private way for security problems
 
-Offer **Security problem?** beside the destination, and again in the question before a public report. Marking a draft changes where it goes, never what it says, and sends nothing.
+Offer **Security problem?** in the details of the destination, and again in the question before a public report. Marking a draft changes where it goes, never what it says, and sends nothing.
 
 - Look for the site’s [security contact](sink.html) only after the person marks the draft. Show what was found and where it came from before anything is sent.
 - Never send a marked report to a public destination. If there is no private contact, say so and offer a typed address or a saved copy.
@@ -137,6 +139,16 @@ Keep the result in the draft. Opening a tool should never send anything. In embe
 Show the message, generated subject and included evidence together, with the destination in a standalone composer. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
 
 Keep **Send**, **Save Draft** and **Save Bundle** distinct. Confirm delivery only when the destination accepts the report and its files.
+
+### Problems sit beside the button that fixes them
+
+Put a failed send, or the reason for a gray **Send**, on the line above the button. Clear it once it no longer applies. Don’t announce what people can already see, such as a file they just attached. Tell screen readers instead.
+
+**Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
+
+### An email ends with a signature
+
+The line about UFB is a signature. Show it in gray where it will be sent, with an **×** that leaves it out of this draft. The menu beside **Send** brings it back.
 
 ## Let success be quiet
 

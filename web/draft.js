@@ -166,7 +166,8 @@ export async function confirmDraft({
     note.textContent = warning;
     dialog.append(note);
   }
-  dialog.append("Cancel to edit or continue with the draft as shown.", document.createElement("br"));
+  const buttons = document.createElement("div");
+  buttons.className = "line end";
   const cancel = document.createElement("button");
   const proceed = document.createElement("button");
   cancel.textContent = "Cancel";
@@ -174,7 +175,10 @@ export async function confirmDraft({
   cancel.type = proceed.type = "button";
   cancel.onclick = () => dialog.close();
   proceed.onclick = () => dialog.close("continue");
-  dialog.append(cancel, " ", proceed);
+  cancel.className = "plain";
+  proceed.className = "send";
+  buttons.append(cancel, proceed);
+  dialog.append(buttons);
   customize?.(dialog);
   root.append(dialog);
   try {

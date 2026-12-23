@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **A calmer [web composer](web.html) and [browser extension](extension.html).** **To**, **From** and **Subject** line up, files and capture are buttons beside **Send**, and problems appear right above the button that fixes them. **Send** waits until there is something to send, and Command-Return or Control-Enter sends. **Save a copy** takes over where the extension can’t send. The last line of an email is now a signature you can remove in place.
 - **Say who a report is from.** Type a name or choose **Anonymous** in the [iPhone](ios.html#from) and [Mac](macos.html#from) apps, the [web composer](web.html#from), the [browser extension](extension.html#destination) and [Bundle Studio](web-app.html). The **From** line stays hidden until it matters.
 - **Sign in from iPhone.** If a website asks who is writing, the [iPhone app](ios.html#from) opens its login in your browser. **Accounts** lists every sign-in. The household tracker’s own sign-in page now opens there too.
 - The [Swift SDK](swift.html#sign-in) can sign in to a receiver that asks who is writing, as the [identity spec](identity.html) describes. The household tracker's check of a phone follows that spec too. iPhone builds from before this keep working.

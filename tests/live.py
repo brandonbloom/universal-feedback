@@ -115,8 +115,7 @@ def docs_feedback(browser):
     ]})
     page.get_by_role("button", name="Remove remove.txt", exact=True).click()
     assert message.input_value() == "Synthetic docs feedback"
-    page.locator("#add-subject").click()
-    page.get_by_label("Subject (optional)").fill("Clarify the example")
+    page.get_by_label("Subject", exact=True).fill("Clarify the example")
     details = page.get_by_role("checkbox", name="Include app details", exact=True)
     assert details.is_checked()
     context = page.locator("#app-details").inner_text()
@@ -128,7 +127,7 @@ def docs_feedback(browser):
     saved = save(page)
     assert saved.files == {"attachments/notes.txt": b"Dropped notes", "attachments/selection.txt": snippet.encode()}
     assert len(posts) == 1
-    page.get_by_role("button", name="Retry delivery").click()
+    page.get_by_role("button", name="Retry").click()
     assert page.locator("#details").inner_text() == "#45"
     page.locator("#details").click()
     assert page.locator("#reference code").inner_text() == "docs-123"
@@ -162,7 +161,7 @@ def docs_feedback(browser):
         button.click()
         assert page.evaluate("shares") == 0
         page.locator("#tab:not([hidden])").wait_for(state="attached")
-        page.locator("#add-tool").click()
+        page.locator("#shoot").click()
         page.get_by_role("button", name="Add tab screenshot").click()
         page.get_by_role("button", name="Actions for screenshot.png").wait_for()
         assert page.evaluate("shares") == 1
@@ -282,10 +281,9 @@ def web(base):
         )
         page.get_by_text("Send feedback", exact=True).click()
         page.get_by_label("Message", exact=True).fill("Browser note sam sample")
-        page.locator("#add-tool").click()
         page.get_by_role("button", name="Include Activity log").click()
         page.locator("#add-tool").click()
-        page.get_by_text("+ Page outline").click()
+        page.get_by_role("button", name="Page outline", exact=True).click()
         page.locator("input[type=file]").set_input_files(
             {
                 "name": "big.txt",
