@@ -11,14 +11,14 @@ enum GuideLayout {
     private static let sidebar: CGFloat = 219
     private static let overhang: CGFloat = 32
     private static let inset: CGFloat = 8
-    // System Settings opens about this tall. In a taller window, stay up near
-    // the list rather than sinking to the bottom edge.
-    private static let reach: CGFloat = 625
+    // Just under a list of seven apps, measured on macOS 27. Nothing tells us
+    // where the list really ends without Accessibility access.
+    private static let listEnd: CGFloat = 436
 
     static func dock(in settings: CGRect, visible: CGRect) -> CGRect {
         let width = max(420, settings.width - sidebar + overhang - inset)
         let x = settings.maxX - inset - width
-        let y = settings.maxY - min(settings.height, reach) + inset
+        let y = max(settings.maxY - listEnd - height, settings.minY + inset)
         return CGRect(x: min(max(x, visible.minX + inset), max(visible.minX + inset, visible.maxX - width - inset)),
                       y: max(y, visible.minY + inset), width: width, height: height)
     }
