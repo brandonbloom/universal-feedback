@@ -47,7 +47,7 @@ struct DestinationField: View {
             } else {
                 HStack(spacing: 5) {
                     if let plugin = model.matchedPlugin {
-                        Image(systemName: plugin.icon.symbol)
+                        DestinationGlyph(plugin.icon)
                             .foregroundStyle(error == nil ? Color.secondary : Color.red)
                             .frame(width: 17)
                             .accessibilityLabel(plugin.name)

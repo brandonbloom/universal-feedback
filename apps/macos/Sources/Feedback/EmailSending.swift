@@ -149,15 +149,19 @@ extension Composer {
     }
 }
 
-/// The last line of an email, and the choice to leave it out. From already says what the person will learn.
+/// What an email shows the person, and the choice to leave out its last line.
 struct EmailNotes: View {
     @ObservedObject var model: Composer
 
     var body: some View {
-        Toggle(isOn: $model.mentionsUFB) {
-            Text(verbatim: "End with “\(EmailMessage.mention)”").lineLimit(1).truncationMode(.middle)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(EmailMessage.addressNote)
+            Toggle(isOn: $model.mentionsUFB) {
+                Text(verbatim: "End with “\(EmailMessage.mention)”").lineLimit(1).truncationMode(.middle)
+            }
+            .toggleStyle(.checkbox)
+            .accessibilityLabel("Mention UFB")
         }
-        .toggleStyle(.checkbox).font(.callout).foregroundStyle(.secondary)
-        .accessibilityLabel("Mention UFB")
+        .font(.callout).foregroundStyle(.secondary)
     }
 }

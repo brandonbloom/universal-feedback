@@ -386,7 +386,7 @@ struct Editor: View {
                     let failure = report.destinationError(editing: addressing)
                     Text("To").foregroundStyle(.secondary).accessibilityHidden(true)
                     if let icon {
-                        Image(systemName: icon.symbol)
+                        DestinationGlyph(icon)
                             .imageScale(.small)
                             .foregroundStyle(.secondary)
                             .help(icon.name)
@@ -522,7 +522,7 @@ struct Editor: View {
     private var destinationSuggestions: [DestinationSuggestion] {
         let recent = library.recentDestinations().map { address in
             if let match = DestinationPlugin.github.matches(address).first {
-                return DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: DestinationIcon.github.symbol,
+                return DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: .github,
                                              chosen: match.url == report.repository?.url, address: match.url.absoluteString)
             }
             let icon: DestinationIcon = if EmailMessage.address(address) != nil {
@@ -532,10 +532,10 @@ struct Editor: View {
             } else {
                 .website
             }
-            return DestinationSuggestion(title: address, icon: icon.symbol,
+            return DestinationSuggestion(title: address, icon: icon,
                                          chosen: address == report.destination)
         }
-        let all = [DestinationSuggestion(title: Household.name, icon: DestinationIcon.household.symbol, chosen: household)] + recent
+        let all = [DestinationSuggestion(title: Household.name, icon: .household, chosen: household)] + recent
         // The destination that was there is something to change, not something to search for.
         return DestinationSuggestion.matching(report.destination == previousDestination ? "" : report.destinationText, in: all)
     }

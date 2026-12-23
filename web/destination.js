@@ -76,7 +76,8 @@ export const destinationPlugins = [
   },
   {
     id: "github", name: "GitHub Issues", scheme: "ufb+github",
-    icon: "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M9 10a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+    // GitHub’s mark, from its MIT-licensed Octicons.
+    solid: true, icon: "M8.61 13.74C6.29 13.46 4.66 11.79 4.66 9.63C4.66 8.75 4.97 7.8 5.5 7.17C5.27 6.59 5.31 5.36 5.57 4.85C6.27 4.76 7.22 5.13 7.78 5.64C8.45 5.43 9.16 5.32 10.02 5.32C10.88 5.32 11.58 5.43 12.22 5.62C12.76 5.13 13.73 4.76 14.43 4.85C14.68 5.32 14.71 6.55 14.48 7.15C15.04 7.82 15.34 8.72 15.34 9.63C15.34 11.79 13.71 13.43 11.35 13.73C11.95 14.11 12.35 14.96 12.35 15.92L12.35 17.75C12.35 18.28 12.79 18.58 13.32 18.37C16.5 17.15 19 13.97 19 10.03C19 5.06 14.96 1 9.98 1C5.01 1 1 5.06 1 10.03C0.99 11.86 1.55 13.63 2.59 15.13C3.63 16.62 5.11 17.76 6.82 18.38C7.29 18.56 7.75 18.24 7.75 17.77L7.75 16.36C7.5 16.47 7.19 16.54 6.91 16.54C5.75 16.54 5.06 15.91 4.57 14.73C4.38 14.25 4.16 13.97 3.76 13.92C3.55 13.9 3.48 13.81 3.48 13.71C3.48 13.5 3.83 13.34 4.18 13.34C4.69 13.34 5.13 13.66 5.59 14.31C5.94 14.82 6.31 15.04 6.75 15.04C7.19 15.04 7.47 14.89 7.87 14.48C8.17 14.18 8.4 13.92 8.61 13.74z",
     patterns: ["owner/repo", "github.com/owner/repo", "https://github.com/owner/repo",
       ...Array.from(repositoryPages, page => "github.com/owner/repo/" + page),
       "ufb+github://github.com/owner/repo"],
@@ -179,7 +180,10 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
     icon.title = plugin.name;
     icon.setAttribute("aria-label", plugin.name);
     // A plugin can supply path data, never markup or a remote image.
-    icon.querySelector("path").setAttribute("d", plugin.icon ?? "M2 3h8l8 8-7 7-9-9z M6 7h.1");
+    const path = icon.querySelector("path");
+    path.setAttribute("d", plugin.icon ?? "M2 3h8l8 8-7 7-9-9z M6 7h.1");
+    path.setAttribute("fill", plugin.solid ? "currentColor" : "none");
+    path.setAttribute("stroke", plugin.solid ? "none" : "currentColor");
   }
   function hide() {
     if (list.matches(":popover-open")) list.hidePopover();
