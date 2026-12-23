@@ -5,7 +5,7 @@ shot() { screencapture -x "out/$1.png"; }
 sw_vers; system_profiler SPDisplaysDataType | grep -i resol
 xcrun swiftc -o drive ci/live/drive.swift || exit 1
 swift build --package-path apps/macos || exit 1
-go build -o ufb ./cmd/ufb || exit 1
+HOMEBREW_NO_AUTO_UPDATE=1 brew install -q go; go build -o ufb ./cmd/ufb || exit 1
 ./ufb serve -site "" -dir "$PWD/received" -port 57711 & 
 sleep 2
 osascript -e 'tell application "System Events" to get name of every process whose background only is false'
