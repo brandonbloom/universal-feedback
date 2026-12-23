@@ -30,6 +30,10 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Do people have to say who they are? | No. Some receivers may require it. Most will be open, and encourage it. | |
 | When does someone sign in? | At either of two times: when choosing a destination, which can bring suggestions and questions, or when sending, if the receiver enforces access. | |
 | How does an app introduce itself to a login service? | With a public web address that describes it, so nobody registers every app everywhere. | |
+| Can choosing a destination open a login by itself? | No. The app only offers it. | |
+| What does signing in early give away? | Nothing from the draft. It can't change where the report goes or who can read it. | |
+| How does a composer show that a report carries an identity? | As a **From** line, hidden most of the time, shown when it is relevant. The reporter can leave identity off unless it is required. | |
+| Can a reporter say who they are without proof? | Yes, as optional extra data, such as a name or anonymous. | |
 | Is proof from a device part of the standard? | As an optional extension, as standard as possible. Anything that only works for one platform is labeled as such. | |
 | Can an email be read as a report? | Yes. Any inbox can then be a receiver. The exact mapping is still a proposal. | Real emails read badly |
 
@@ -71,10 +75,9 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Why name `platform`, `os`, `browser` and `device`? | So a composer can fill them in for any site that asks. | 1 | |
 | Are `component`, `traceId` and `subjectSource` fields? | No. Unknown fields are kept, so an app can still add them. | 5 | Two receivers need one |
 | How does a receiver ask for sign-in? | `identity` in the site description to ask, or to warn that it is required. A 401 pointing to OAuth metadata to insist. | Brandon's asking and requiring, 4 | |
-| Does choosing a destination open a login? | No. The composer offers it, and the reporter starts it. | 1 | |
 | What can a signed-in description change? | The form, tracker and limits. Never where the report goes or who can read it. | 1 | A receiver needs separate inboxes for each person |
-| Does signing in send any of the draft? | No, not even the subject. | 1 | |
-| Must a composer show that a report carries an identity? | Yes, before Send, and it can be left out unless it is required. | 1 | |
+| Where does a typed From go? | A `from` field in the report. A verified account never goes there. | 1, 3 | |
+| What does Anonymous do? | Writes `from: anonymous`, and takes the account, device and `reply` off. It isn't offered where the receiver would know anyway. | 1 | |
 | Which address does a token work for? | Every address under the receiver's resource, by whole path segments. RFC 9728 asks for an exact match, and an update to it is proposed. | 2, 4 | The update is rejected |
 | What is the standard proof from a device? | The IETF draft for client attestation: the app's maker vouches, so receivers never deal with Apple or Google. | Brandon's "as standard as possible", 4 | It stalls |
 | Why keep a separate Apple proof? | It needs no service from the app's maker, which suits an app that reports to its own maker. | 2 | The standard one is as easy to run |
