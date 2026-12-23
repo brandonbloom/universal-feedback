@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        which: [before, after]
+        which: [after]
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
