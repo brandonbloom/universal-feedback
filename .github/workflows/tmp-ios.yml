@@ -1,0 +1,24 @@
+name: Temporary iPhone check
+on:
+  push:
+    branches: [claude/project-thread-p9h4k7]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          lfs: true
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec apps/ios/project.yml
+          xcrun simctl list devices available | grep iPhone | head -5
+          id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
+          set -o pipefail
+          xcodebuild test -project apps/ios/Feedback.xcodeproj -scheme Feedback -destination "id=$id" CODE_SIGN_IDENTITY=- > /tmp/test.log 2>&1 || failed=1
+          grep -E "error:|failed|passed|Executed|warning: .*(actor|Sendable|unused)" /tmp/test.log | sort -u | tail -150
+          exit ${failed:-0}

@@ -41,7 +41,8 @@ private actor Tracker {
             return try answer(request, [:], status: 200)
         }
         guard known.contains(key) else { return try answer(request, [:], status: 404) }
-        var session: [String: Any] = ["token": "session.token", "seconds": 900, "reporter": deviceReporter]
+        var session: [String: Any] = ["access_token": "some.token", "token_type": "Bearer", "expires_in": 900,
+                                      "reporter": deviceReporter]
         session["person"] = person
         return try answer(request, session)
     }
@@ -72,11 +73,11 @@ final class DeviceAccessTests: XCTestCase {
         _ = try await (first, second)
         XCTAssertEqual(session.account?.reporter, deviceReporter)
         var paths = await tracker.paths
-        XCTAssertEqual(paths, ["/device/challenge", "/device/keys", "/device/challenge", "/device/session"])
+        XCTAssertEqual(paths, ["/device/challenge", "/device/keys", "/device/challenge", "/device/token"])
 
         try await HouseholdSession(device: access(tracker)).connect()
         paths = await tracker.paths
-        XCTAssertEqual(paths.suffix(2), ["/device/challenge", "/device/session"])
+        XCTAssertEqual(paths.suffix(2), ["/device/challenge", "/device/token"])
         let made = await tracker.made
         XCTAssertEqual(made, 1)
     }
@@ -95,7 +96,7 @@ final class DeviceAccessTests: XCTestCase {
 
     @MainActor func testRefusalAsksForSignInAndTroubleDoesNot() async throws {
         let tracker = Tracker()
-        let session = HouseholdSession(device: access(tracker))
+        let session = HouseholdSession(device: access(tracker), signIns: SignIns(vault: .memory()))
         await tracker.refuse(503)
         do { try await session.connect(); XCTFail("Connected") } catch Issue.unconfirmed {}
         XCTAssertFalse(session.needsSignIn)
@@ -103,34 +104,51 @@ final class DeviceAccessTests: XCTestCase {
         await tracker.refuse(302)
         do { try await session.connect(); XCTFail("Connected") } catch Issue.signedOut {}
         XCTAssertTrue(session.needsSignIn)
-        XCTAssertTrue(HouseholdSession(device: nil).needsSignIn)
+        XCTAssertTrue(HouseholdSession(device: nil, signIns: SignIns(vault: .memory())).needsSignIn)
     }
 
     @MainActor func testLinkingKeepsEarlierReports() async throws {
         let tracker = Tracker()
         let session = HouseholdSession(device: access(tracker))
         try await session.connect()
+        XCTAssertEqual(session.sender?.name, "This device")
         XCTAssertEqual(session.account?.owns(personReporter), false)
         await tracker.link()
         try await session.connect(renewing: true)
         for reporter in [deviceReporter, personReporter] { XCTAssertEqual(session.account?.owns(reporter), true) }
         XCTAssertEqual(session.account?.owns(String(repeating: "c", count: 64)), false)
         XCTAssertEqual(session.account?.owns(nil), false)
+        // From says so before the next launch asks the tracker again.
+        XCTAssertEqual(HouseholdSession(device: access(tracker), signIns: SignIns(vault: .memory())).sender?.name, "Your Fulbloom account")
     }
 
     func testDeviceUsesItsPartOfTheTracker() throws {
         let access = try XCTUnwrap(HouseholdAccess(deviceToken: "a.b-c_1", seconds: 60))
         XCTAssertTrue(access.onDevice)
-        let file = "https://feedback.fulbloom.com/reports/1/files/attachments%2Fa.png"
+        let file = "https://feedback.fulbloom.com/device/reports/1/files/attachments%2Fa.png"
         let request = try access.authorized(URLRequest(url: XCTUnwrap(URL(string: file))))
-        XCTAssertEqual(request.url?.absoluteString, "https://feedback.fulbloom.com/device/reports/1/files/attachments%2Fa.png")
+        XCTAssertEqual(request.url?.absoluteString, file)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer a.b-c_1")
-        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
-        for other in ["https://example.org/feedback", "https://feedback.fulbloom.com/tracker"] {
+        for other in ["https://example.org/device/feedback", "https://feedback.fulbloom.com/feedback",
+                      "https://feedback.fulbloom.com/device/tracker"] {
             XCTAssertThrowsError(try access.authorized(URLRequest(url: XCTUnwrap(URL(string: other)))))
         }
         XCTAssertNil(HouseholdAccess(deviceToken: "a\r\nb", seconds: 60))
         XCTAssertNil(HouseholdAccess(deviceToken: "", seconds: 60))
+    }
+
+    func testDeviceReadsItsOwnDescription() async throws {
+        let access = try XCTUnwrap(HouseholdAccess(deviceToken: "token", seconds: 60))
+        let site = try await access.site(using: Connection { request in
+            XCTAssertEqual(request.url?.path, "/device/.well-known/ufb.json")
+            return try answer(request, ["send": ["url": "https://feedback.fulbloom.com/device/feedback"]])
+        })
+        XCTAssertEqual(site.send?.url.path, "/device/feedback")
+        // An older version may have started this delivery at the other address.
+        XCTAssertTrue(Household.sameInbox(URL(string: "https://feedback.fulbloom.com/feedback"), try XCTUnwrap(site.send?.url)))
+        for other in ["https://feedback.fulbloom.com/devicefeedback", "https://example.org/device/feedback"] {
+            XCTAssertFalse(Household.sameInbox(URL(string: other), try XCTUnwrap(site.send?.url)))
+        }
     }
 
     func testLinkGoesOnlyToTheTracker() async throws {

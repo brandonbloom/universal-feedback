@@ -181,7 +181,7 @@ To check it by hand, share a screenshot from the screenshot editor and from Phot
 
 ### Review iPhone screens with SwiftBook
 
-The [iOS guide](ios.html) uses light and dark images of the synthetic drafts and receipts in `App/Previews.swift`. The preview package pins SwiftBook 0.9.2 and requires Xcode 27 with an iOS 27 simulator. Verify all four images from the repository root.
+The [iOS guide](ios.html) uses light and dark images of the synthetic drafts and receipts in `App/Previews.swift`. The preview package pins SwiftBook 0.9.2 and requires Xcode 27 with an iOS 27 simulator. Verify all the images from the repository root.
 
 ```sh
 git lfs pull
