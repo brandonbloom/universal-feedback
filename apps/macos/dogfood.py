@@ -64,7 +64,11 @@ def build_app(work):
         for path in [*nested, product]:
             sign(path, "--preserve-metadata=identifier,entitlements,flags")
     run("codesign", "--verify", "--deep", "--strict", product)
-    return product
+    # Privacy settings show the file's name, so keep it readable.
+    folder = work / "app"
+    folder.mkdir()
+    product.rename(folder / product.name)
+    return folder
 
 
 def build_receiver(work):
@@ -111,7 +115,7 @@ def stage(revision=None):
     go = [name for name in root if name in GO_INPUTS or name.endswith(".go")]
     # The app watches its link, so finish both builds before moving either one.
     receiver = prepare(revision, go + STUDIO_INPUTS, ".ufb", build_receiver)
-    app = prepare(revision, APP_INPUTS, ".app", build_app)
+    app = prepare(revision, APP_INPUTS, "-app", build_app) / "Feedback.app"
     point(RECEIVER, receiver)
     point(APP, app)
     return revision

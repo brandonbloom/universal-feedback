@@ -35,6 +35,9 @@ final class AccessGuideTests: XCTestCase {
         let dock = GuideLayout.dock(in: settings, visible: screen)
         XCTAssertTrue(settings.contains(dock))
         XCTAssertEqual(dock.maxX, settings.maxX - 8)
+        XCTAssertEqual(dock.minY, settings.minY + 8)
+        let tall = CGRect(x: 400, y: 100, width: 715, height: 800)
+        XCTAssertEqual(tall.maxY - GuideLayout.dock(in: tall, visible: screen).maxY, 513)
         XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: 700, dy: -400), visible: screen)))
         XCTAssertTrue(screen.contains(GuideLayout.dock(in: settings.offsetBy(dx: -700, dy: 0), visible: screen)))
     }
@@ -46,5 +49,17 @@ final class AccessGuideTests: XCTestCase {
         XCTAssertLessThan(GuideLayout.progress(after: 0.1), GuideLayout.progress(after: 0.2))
         XCTAssertEqual(GuideLayout.center(from: button, to: dock, progress: 0), CGPoint(x: button.midX, y: button.midY))
         XCTAssertEqual(GuideLayout.center(from: button, to: dock, progress: 1), CGPoint(x: dock.midX, y: dock.midY))
+    }
+
+    func testGuideFollowsSmoothlyAtAnyFrameRate() {
+        let start = CGRect(x: 0, y: 0, width: 520, height: 104), end = start.offsetBy(dx: 300, dy: -200)
+        var fast = GuideFollower(start), slow = GuideFollower(start)
+        for _ in 0..<12 { fast.follow(end, for: 1 / 120) }
+        for _ in 0..<6 { slow.follow(end, for: 1 / 60) }
+        XCTAssertEqual(fast.frame.minX, slow.frame.minX, accuracy: 0.01)
+        XCTAssertGreaterThan(fast.frame.minX, 0)
+        XCTAssertLessThan(fast.frame.minX, 300)
+        for _ in 0..<120 { fast.follow(end, for: 1 / 120) }
+        XCTAssertEqual(fast.frame, end)
     }
 }
