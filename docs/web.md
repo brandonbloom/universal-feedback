@@ -105,7 +105,7 @@ If your site already knows who is writing, say so. The form then shows the accou
 present({ delivery: { from: account.email } });
 ```
 
-This only shows the account. To know it for certain, take it from [your own session](#custom) on the server. The form also shows **From** if the report goes by email, or if `fields.from` suggests a name.
+This only shows the account. To know it for certain, take it from [your own session](#custom) on the server. The form also shows **From** if `fields.from` suggests a name.
 
 <h2 id="email">Send by email</h2>
 

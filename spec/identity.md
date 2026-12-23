@@ -147,11 +147,11 @@ Each receiver has its own sign-in. A composer MUST NOT tell one receiver about a
 A composer MUST show it when any of these is true:
 
 - An account or a device will be verified with this report.
-- The receiver asks for identity, or requires it.
+- The receiver requires identity.
+- The receiver asks for identity, and the composer can sign in there.
 - The report has a `from` field.
-- It will leave from an account of the reporter's that the recipient sees, such as their email address.
 
-Otherwise the composer hides it, and SHOULD let the reporter bring it up. An embedded composer for people who are already signed in shows it too, even if it can't be changed there.
+Otherwise the composer hides it, and SHOULD let the reporter bring it up. An email always shows its sender's address, so it doesn't need the line until the reporter adds a name. A composer that can't sign in at all MAY hide the line and say so in **To** when the receiver requires identity. An embedded composer for people who are already signed in shows it too, even if it can't be changed there.
 
 | The reporter chooses | The report says | The receiver can verify |
 | --- | --- | --- |

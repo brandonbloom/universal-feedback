@@ -314,7 +314,7 @@ struct Editor: View {
     @State private var search = DestinationSearch()
 
     private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
-    private var showsFrom: Bool { showingFrom || model.draft.from != nil || model.email != nil }
+    private var showsFrom: Bool { showingFrom || model.draft.from != nil }
     /// The report no longer changes, even if it still has to arrive.
     private var settled: Bool { model.report != nil }
 

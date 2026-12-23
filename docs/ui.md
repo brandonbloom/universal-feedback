@@ -46,13 +46,13 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 
 ### From appears when it matters
 
-Most feedback comes from nobody in particular, so keep **From** hidden. Show it under **To** when the receiver will learn an account or device, when it asks who is writing, or when the person wants to say.
+Most feedback comes from nobody in particular, so keep **From** hidden. Show it under **To** when the receiver will learn an account or device, when it asks who is writing and this composer can sign in, or when the person wants to say. An email doesn’t bring it up, because everyone knows that it shows their address.
 
 - Offer the choices in one menu: no name, a typed name, **Anonymous**, and any account signed in for this destination.
 - Make a verified account look different from a typed name.
 - Leave **Anonymous** out where the receiver would know anyway, such as in email.
 
-The [identity spec](identity.html#51-the-from-line) has the rules. Every composer has this line, and the iPhone app can sign in. The web composers can’t, so they say so when a site asks, and offer a saved copy when it insists.
+The [identity spec](identity.html#51-the-from-line) has the rules. Every composer has this line, and the iPhone app can sign in. The web composers can’t. They stay quiet when a site only asks, say so if the person opens **From**, and offer a saved copy when the site insists.
 
 ### A private way for security problems
 

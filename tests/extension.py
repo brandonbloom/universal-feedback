@@ -425,8 +425,12 @@ def delivery(browser):
     asking = Popup(browser, {
         "https://site.test": {"audience": "private", "send": {"url": "/in"}, "identity": {"why": "Hear when it is <b>fixed</b>."}},
         "https://members.test": {"send": {"url": "/in"}, "identity": {"required": True}}})
-    expect(asking.page.locator("#from")).to_contain_text("Hear when it is <b>fixed</b>.")
     asking.message.fill("Sample")
+    expect(asking.page.locator("#to")).to_be_visible()
+    expect(asking.page.locator("#from")).to_be_hidden()
+    asking.page.locator("#more").click()
+    asking.page.locator("#say-from").click()
+    expect(asking.page.locator("#from")).to_contain_text("Hear when it is <b>fixed</b>.")
     asking.page.get_by_role("combobox", name="From").select_option("A name…")
     asking.page.get_by_label("Name", exact=True).fill("Sam")
     assert asking.save()[0]["from"] == "Sam"

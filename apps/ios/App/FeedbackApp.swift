@@ -333,7 +333,8 @@ struct Editor: View {
     }
 
     private var showsFrom: Bool {
-        showingFrom || report.from != nil || sender.known != nil || sender.alwaysKnown || site?.identity != nil
+        // Everyone knows that an email shows their address.
+        showingFrom || report.from != nil || emailTo == nil && (sender.known != nil || sender.alwaysKnown || site?.identity != nil)
     }
 
     private var fromNote: String? {
@@ -443,6 +444,7 @@ struct Editor: View {
                                   undo: { report.security = false })
                 }
                 if showsFrom, !addressing { fromLine }
+                else if emailTo != nil { Text(EmailMessage.addressNote).font(.caption).foregroundStyle(.secondary) }
                 Divider()
                 if hasSubject {
                     HStack {
