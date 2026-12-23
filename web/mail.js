@@ -3,7 +3,8 @@ import { plainText } from "./message.js";
 
 const mailbox = /^(?=.{1,64}@)[A-Za-z0-9_+-]+(?:\.[A-Za-z0-9_+-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
 const commentsPath = "data/annotations.json";
-const credit = "Sent with UFB: https://ufb.brandonbloom.name/";
+/** The optional last line of an email. */
+export const credit = "Sent with UFB: https://ufb.brandonbloom.name/";
 
 /** Mail services often refuse more than this. */
 export const mailBytes = 20 * 1000 ** 2;
