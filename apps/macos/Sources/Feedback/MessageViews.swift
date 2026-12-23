@@ -2,7 +2,7 @@ import ImageIO
 import SwiftUI
 
 // Attachment bytes never change for a given ID. Decode each picture once, not on every keystroke.
-@MainActor private enum Thumbnails {
+@MainActor enum Thumbnails {
     static let cache: NSCache<NSUUID, CGImage> = {
         let cache = NSCache<NSUUID, CGImage>()
         cache.countLimit = 32
@@ -289,6 +289,7 @@ struct AttachmentShelves<File: DraftFile, Actions: View, Detail: View>: View {
 struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
     @Binding var draft: Draft
     let comments: [UUID: Int]
+    var prompt = "What happened?"
     let open: (Draft.File) -> (() -> Void)?
     @ViewBuilder let textBox: (UUID?, Binding<String>) -> TextBox
     @ViewBuilder let actions: (Draft.File) -> Actions
@@ -296,7 +297,7 @@ struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
     var body: some View {
         let document = draft.document
         VStack(alignment: .leading, spacing: 6) {
-            box(after: nil, text: document.opening, prompt: "What happened?")
+            box(after: nil, text: document.opening, prompt: prompt)
                 .accessibilityLabel("Feedback message")
             ForEach(document.blocks) { block in
                 if let file = draft.files.first(where: { $0.id == block.id }) {

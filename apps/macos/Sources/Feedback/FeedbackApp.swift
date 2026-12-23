@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import Carbon.HIToolbox
 
@@ -32,22 +33,33 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var instance: InstanceLock?
     private let model = Composer()
     private let recent = RecentFeedback()
+    /// Holds an answer to the team apart from the person’s own drafts.
+    private let answers = Composer()
+    private let answerStore = DraftStore(directory: URL.applicationSupportDirectory
+        .appendingPathComponent("com.fulbloom.ufb.mac/Answers"))
+    private let quick = QuickFeedback()
+    private var watching: Set<AnyCancellable> = []
+    private var housekeeping: Timer?
+    private var justSent: (number: String?, until: Date)?
+    private let menu = NSMenu()
+    private var shownIcon: MenuIcon?
+    private var modifierTimer: Timer?
     private var updateTimer: Timer?
     private var item: NSStatusItem!
     private lazy var stopRecording = NSMenuItem(title: "Stop Recording", action: #selector(stopCapture), keyEquivalent: "")
     private lazy var cancelRecording = NSMenuItem(title: "Cancel Capture", action: #selector(cancelCapture), keyEquivalent: "")
-    private var quickCapture: Task<Void, Never>?
-    private lazy var screenshot = NSMenuItem(title: "New Feedback with Screenshot…",
-                                             action: #selector(captureDisplay), keyEquivalent: "")
+    private lazy var compose = NSMenuItem(title: "New Feedback…", action: #selector(newFeedback), keyEquivalent: "")
+    private var composeShortcut = false
     #if DEBUG
     private lazy var replay = NSMenuItem(title: "Replay Screen Access Setup",
                                          action: #selector(replayScreenAccess), keyEquivalent: "")
     #endif
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) { [weak self] in
-            self?.window.close()
-        }))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(
+            model: model, compact: { [weak self] in self?.continueDraft(leavingFullForm: true) }) { [weak self] in
+                self?.window.close()
+            }))
         window.delegate = self
         window.title = "Universal Feedback"
         window.isReleasedWhenClosed = false
@@ -82,45 +94,26 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         instance = lock
         NSApp.setActivationPolicy(.accessory)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = .feedbackMark
-        let menu = NSMenu()
-        menu.delegate = self
-        for control in [stopRecording, cancelRecording] {
-            control.target = self
-            menu.addItem(control)
-        }
-        let capture = menu.addItem(withTitle: "Compose Feedback…", action: #selector(show), keyEquivalent: "")
-        capture.target = self
-        screenshot.target = self
-        menu.addItem(screenshot)
-        model.didStartDraft = { [weak self] in
-            // A hidden composer gets its suggestion when presented instead.
-            guard let self, self.window.isVisible else { return }
-            self.model.suggestForFreshDraft()
-        }
-        recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
-        menu.addItem(.separator())
-        #if DEBUG
-        replay.target = self
-        menu.addItem(replay)
-        #endif
-        menu.addItem(withTitle: "Quit Universal Feedback", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
+        item.button?.target = self
+        item.button?.action = #selector(clickIcon)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        buildMenu()
+        connectQuickFeedback()
 
         var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let installed = InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
             guard let context else { return OSStatus(eventNotHandledErr) }
             let agent = Unmanaged<MenuAgent>.fromOpaque(context).takeUnretainedValue()
-            Task { @MainActor in agent.show() }
+            Task { @MainActor in agent.startFeedback() }
             return noErr
         }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), nil)
         if installed == noErr,
            RegisterEventHotKey(UInt32(kVK_ANSI_F), UInt32(cmdKey | optionKey | shiftKey),
                                EventHotKeyID(signature: 0x55464231, id: 1),
                                GetApplicationEventTarget(), 0, &shortcut) == noErr {
-            capture.keyEquivalent = "f"
-            capture.keyEquivalentModifierMask = [.command, .option, .shift]
+            composeShortcut = true
         }
+        showModifiers()
 
         // A local demo opens the composer without sampling the foreground app.
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -135,19 +128,191 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         restoration = Task {
             await model.restoreDrafts(from: DraftStore())
             #if DEBUG
-            // Open the composer the way someone without access first sees it.
-            if ScreenAccess.takeReplay() { return returnFromSettings(granted: true, relaunching: false) }
+            // Open Quick Feedback the way someone without access first sees it.
+            if ScreenAccess.takeReplay() { return continueDraft() }
             #endif
             guard ScreenAccess.requestedRecently(), ScreenAccess.granted else { return }
+            if let new = ScreenAccess.returnsToNewQuickFeedback() {
+                ScreenAccess.forgetRequest()
+                return new ? startFeedback(hidingSettings: true) : continueDraft(hidingSettings: true)
+            }
             model.capture.accessGranted()
             returnFromSettings(granted: true, relaunching: false)
         }
         MenuAgent.running = self
     }
 
+    private func buildMenu() {
+        menu.delegate = self
+        for control in [stopRecording, cancelRecording] {
+            control.target = self
+            menu.addItem(control)
+        }
+        compose.target = self
+        menu.addItem(compose)
+        model.didStartDraft = { [weak self] in
+            // A hidden composer gets its suggestion when presented instead.
+            guard let self, self.window.isVisible else { return }
+            self.model.suggestForFreshDraft()
+        }
+        recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
+        menu.addItem(.separator())
+        #if DEBUG
+        replay.target = self
+        menu.addItem(replay)
+        #endif
+        menu.addItem(withTitle: "Quit Universal Feedback", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    private func connectQuickFeedback() {
+        quick.expand = { [weak self] draft in
+            guard let self else { return }
+            if draft === self.model { self.window.presentFeedbackWindow() } else { self.recent.openHistory() }
+        }
+        quick.allow = { [weak self] draft, source in
+            if draft === self?.model { ScreenAccess.returnToQuickFeedback(new: !draft.hasDraft) }
+            AccessGuide.shared.present(from: source) { granted in
+                guard let self else { return }
+                if granted, ScreenAccess.needsRelaunch, self.relaunch() { return }
+                ScreenAccess.forgetRequest()
+                self.quick.open(draft, hidingSettings: granted)
+            }
+        }
+        quick.didClose = { [weak self] draft in
+            Task {
+                await draft.flushDraft()
+                guard self?.quick.isOpen == false else { return }
+                await draft.returnToActiveDraft()
+            }
+        }
+        let record = model.didSend
+        model.didSend = { [weak self] report, delivery in
+            record?(report, delivery)
+            // An email still has to be sent from the mail app.
+            if let delivery { self?.showSent(delivery.ref) }
+        }
+        answers.didSend = { [weak self] _, delivery in
+            guard let self else { return }
+            if let question = self.answers.question { self.recent.answered(question.report) }
+            self.showSent(delivery?.ref)
+        }
+        recent.didChange = { [weak self] in self?.showIcon() }
+        // These publish before they change. Look once the change is in.
+        for draft in [model, answers] {
+            draft.objectWillChange.receive(on: DispatchQueue.main)
+                .sink { [weak self] in MainActor.assumeIsolated { self?.showIcon() } }.store(in: &watching)
+        }
+        watchCapture()
+        showIcon()
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in await self?.tidy() } }
+        timer.tolerance = 10
+        RunLoop.main.add(timer, forMode: .common)
+        housekeeping = timer
+        Task { await recent.checkReplies() }
+    }
+
+    private func tidy() async {
+        await recent.checkReplies()
+        if !quick.isOpen, !window.isVisible, !window.isMiniaturized { await model.retireDraft() }
+    }
+
+    // MARK: Icon
+
+    private func watchCapture() {
+        withObservationTracking {
+            _ = (model.capture.seconds, answers.capture.seconds)
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.showIcon()
+                self?.watchCapture()
+            }
+        }
+    }
+
+    private var recorder: CaptureSession? { [model.capture, answers.capture].first { $0.seconds != nil } }
+    private var hasActiveDraft: Bool { model.hasDraft && (model.report != nil || Composer.isActive(since: model.activity)) }
+
+    private func showIcon() {
+        let icon: MenuIcon
+        if let seconds = recorder?.seconds { icon = .recording(seconds: seconds) }
+        else if let justSent, justSent.until > Date() { icon = .sent(justSent.number) }
+        else { icon = .idle(draft: hasActiveDraft, waiting: !recent.waiting.isEmpty) }
+        guard icon != shownIcon else { return }
+        shownIcon = icon
+        icon.apply(to: item)
+    }
+
+    private func showSent(_ reference: String?) {
+        justSent = (MenuIcon.number(in: reference), Date().addingTimeInterval(3))
+        showIcon()
+        Task {
+            try? await Task.sleep(for: .milliseconds(3100))
+            showIcon()
+        }
+    }
+
+    @objc private func clickIcon() {
+        let event = NSApp.currentEvent
+        let wantsMenu = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        if !wantsMenu, let recorder { return recorder.stop() }
+        if wantsMenu || hasActiveDraft && !quick.isOpen || !recent.waiting.isEmpty {
+            // An attached menu would open on every click.
+            item.menu = menu
+            item.button?.performClick(nil)
+            item.menu = nil
+        } else if quick.isOpen {
+            quick.close()
+        } else { startFeedback(video: event?.modifierFlags.contains(.option) == true) }
+    }
+
+    // MARK: Quick Feedback
+
+    /// Always a new draft. The one before it stays active until this one has something in it.
+    func startFeedback(video: Bool = false, afterMenu: Bool = false, hidingSettings: Bool = false) {
+        guard !quick.isOpen else { return quick.focus() }
+        guard window.attachedSheet == nil, !model.capture.active, !AccessGuide.shared.active else {
+            return window.isVisible ? window.presentFeedbackWindow() : ()
+        }
+        let app = Self.frontApp()
+        quick.open(model, video: video, afterMenu: afterMenu, hidingSettings: hidingSettings) { [weak self] in
+            guard let self else { return false }
+            // Returning from System Settings starts this at the end of the restoration itself.
+            if !hidingSettings { await self.restoration?.value }
+            guard await self.model.newDraft(suggestCapture: false, keepingActive: true) else { return false }
+            self.model.suggestion = app
+            return true
+        }
+        if window.isVisible || window.isMiniaturized { window.close() }
+    }
+
+    private func continueDraft(leavingFullForm: Bool = false, afterMenu: Bool = false, hidingSettings: Bool = false) {
+        guard !quick.isOpen else { return quick.focus() }
+        guard window.attachedSheet == nil, !model.busy, !model.capture.active else { return }
+        if !leavingFullForm, window.isVisible || window.isMiniaturized { return window.presentFeedbackWindow() }
+        quick.open(model, afterMenu: afterMenu, hidingSettings: hidingSettings)
+        if leavingFullForm { window.close() }
+    }
+
+    func answer(_ question: Question) { answer(question, afterMenu: false) }
+
+    private func answer(_ question: Question, afterMenu: Bool) {
+        guard !quick.isOpen else { return quick.focus() }
+        quick.open(answers, afterMenu: afterMenu) { [answers, answerStore] in
+            await answers.openAnswer(to: question, in: answerStore)
+        }
+    }
+
+    private static func frontApp() -> SelectedApp? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        let version = app.bundleURL.flatMap { Bundle(url: $0) }?
+            .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return (app.localizedName ?? app.bundleIdentifier).map { SelectedApp(name: $0, version: version) }
+    }
+
     func composeFromShortcut(_ message: String) async throws {
         await restoration?.value
-        guard quickCapture == nil, window.attachedSheet == nil,
+        guard !quick.isOpen, window.attachedSheet == nil,
               await model.startShortcutDraft(message) else { throw DraftIntentError.unavailable }
         window.presentFeedbackWindow()
     }
@@ -161,7 +326,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         updateTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                let idle = !FeedbackAppPolicy.hasOpenWindow && !AccessGuide.shared.active && self.quickCapture == nil && self.model.canRestartForUpdate
+                let idle = !FeedbackAppPolicy.hasOpenWindow && !AccessGuide.shared.active && !self.quick.isOpen
+                    && self.model.canRestartForUpdate && self.answers.canRestartForUpdate
                 guard quiet.check(idle: idle), link.resolvingSymlinksInPath() != running,
                       FileManager.default.isExecutableFile(atPath: link.appendingPathComponent("Contents/MacOS/Feedback").path)
                 else { return }
@@ -179,30 +345,87 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         return false
     }
 
-    @objc func show() {
-        if model.report == nil, model.draft.app == nil,
-           let app = NSWorkspace.shared.frontmostApplication,
-           app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            let version = app.bundleURL.flatMap { Bundle(url: $0) }?
-                .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            model.suggestion = (app.localizedName ?? app.bundleIdentifier).map { SelectedApp(name: $0, version: version) }
-        }
-        presentComposer()
-    }
+    // MARK: Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        stopRecording.isHidden = model.capture.seconds == nil || model.capture.finishing
-        cancelRecording.isHidden = !model.capture.active && quickCapture == nil
-        screenshot.isHidden = quickCapture != nil || model.library == nil || model.busy || model.capture.active || window.attachedSheet != nil
+        let recording = recorder
+        stopRecording.isHidden = recording == nil || recording?.finishing == true
+        cancelRecording.isHidden = !model.capture.active && !answers.capture.active
+        compose.isHidden = quick.isOpen || model.capture.active
+        for item in menu.items where item.representedObject is WaitingItem { menu.removeItem(item) }
+        var waiting: [NSMenuItem] = []
+        if !quick.isOpen {
+            for reply in recent.waiting.prefix(3) {
+                waiting.append(waitingItem(reply.text, detail: reply.question == nil ? "Reply about “\(reply.title)”"
+                                           : "Question about “\(reply.title)”",
+                                           image: reply.question == nil ? "bubble.left" : "questionmark.bubble") { [weak self] in
+                    if let question = reply.question { self?.answer(question, afterMenu: true) } else { self?.recent.open(report: reply.report) }
+                })
+            }
+            if hasActiveDraft {
+                waiting.append(waitingItem("Continue Your Draft", detail: model.snippet, image: "pencil") { [weak self] in
+                    self?.continueDraft(afterMenu: true)
+                })
+            }
+            if !waiting.isEmpty {
+                let line = NSMenuItem.separator()
+                line.representedObject = WaitingItem {}
+                waiting.append(line)
+            }
+        }
+        for item in waiting { menu.insertItem(item, at: menu.index(of: compose)) }
+        showModifiers()
+    }
+
+    private func waitingItem(_ title: String, detail: String, image: String, action: @escaping () -> Void) -> NSMenuItem {
+        let words = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let short = words.count > 50 ? String(words.prefix(49)) + "…" : words
+        let item = NSMenuItem(title: short, action: #selector(openWaiting(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = WaitingItem(action: action)
+        item.image = NSImage(systemSymbolName: image, accessibilityDescription: nil)
+        if #available(macOS 14.4, *) { item.subtitle = detail } else { item.toolTip = detail }
+        return item
+    }
+
+    @objc private func openWaiting(_ sender: NSMenuItem) { (sender.representedObject as? WaitingItem)?.action() }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        // Menus don’t report modifier keys, and an alternate item would hide the shortcut.
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showModifiers() }
+        }
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        modifierTimer = timer
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        modifierTimer?.invalidate()
+        modifierTimer = nil
+    }
+
+    /// Holding Option offers a recording and the testing tools.
+    private func showModifiers() {
+        let option = NSEvent.modifierFlags.contains(.option)
+        let video = option && QuickState.canRecord
+        let title = video ? "New Recording…" : "New Feedback…"
+        if compose.title != title || compose.keyEquivalent.isEmpty == (composeShortcut && !video) {
+            compose.title = title
+            compose.keyEquivalent = composeShortcut && !video ? "f" : ""
+            compose.keyEquivalentModifierMask = [.command, .option, .shift]
+        }
         #if DEBUG
-        replay.isHidden = screenshot.isHidden || AccessGuide.shared.active
+        replay.isHidden = !option || quick.isOpen || model.busy || model.capture.active || AccessGuide.shared.active
         #endif
     }
+
+    // The title is what the person chose, even if they let go of Option on the way.
+    @objc private func newFeedback() { startFeedback(video: compose.title == "New Recording…", afterMenu: true) }
 
     #if DEBUG
     /// Runs the real setup again: access goes off, the app restarts and a draft offers to turn it on.
     @objc private func replayScreenAccess() {
-        guard quickCapture == nil, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
+        guard !quick.isOpen, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
         Task {
             await ScreenAccess.startReplay()
             if !relaunch() { _ = ScreenAccess.takeReplay() }
@@ -210,60 +433,28 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
     #endif
 
-    @objc private func stopCapture() { model.capture.stop() }
-    @objc private func cancelCapture() {
-        quickCapture?.cancel()
-        model.capture.cancel()
-    }
-
-    @objc private func captureDisplay() {
-        guard ScreenAccess.granted else {
-            AccessGuide.shared.present(from: item.button?.window?.frame) { [weak self] granted in
-                guard granted, let self else { return }
-                if ScreenAccess.needsRelaunch, self.relaunch() { return }
-                self.takeScreenshot(hidingSettings: true)
-            }
-            return
-        }
-        takeScreenshot(hidingSettings: false)
-    }
-
-    private func takeScreenshot(hidingSettings: Bool) {
-        guard quickCapture == nil, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
-        let target = CaptureTarget.currentDisplay()
-        // Default mode resumes after the menu stops tracking. Give its fade-out
-        // time to finish before reading the display or raising the composer.
-        RunLoop.main.perform(inModes: [.default]) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.quickCapture == nil else { return }
-                self.quickCapture = Task {
-                    defer { self.quickCapture = nil }
-                    let present = await self.model.quickScreenshot {
-                        try await Task.sleep(for: .milliseconds(200))
-                        try Task.checkCancellation()
-                        return try await ScreenCapture.screenshots(target.filters(hidingSettings: hidingSettings), limit: ScreenCapture.maxBytes)
-                    }
-                    if present { self.window.presentFeedbackWindow() }
-                }
-            }
-        }
-    }
+    @objc private func stopCapture() { recorder?.stop() }
+    @objc private func cancelCapture() { for draft in [model, answers] { draft.capture.cancel() } }
 
     func windowWillClose(_ notification: Notification) {
         FeedbackAppPolicy.close(window)
-        quickCapture?.cancel()
         model.capture.reset()
         ScreenAccess.forgetRequest()
-        if !model.busy { Task { await model.flushDraft() } }
+        guard !model.busy, !quick.isOpen else { return }
+        Task {
+            await model.flushDraft()
+            if !quick.isOpen { await model.returnToActiveDraft() }
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard instance != nil else { return .terminateNow }
-        guard !model.busy else { return .terminateCancel }
-        guard model.needsSave else { return .terminateNow }
+        guard !model.busy, !answers.busy else { return .terminateCancel }
+        guard model.needsSave || answers.needsSave else { return .terminateNow }
         model.busy = true
         Task {
-            let saved = await model.flushDraft()
+            let kept = await answers.flushDraft()
+            let saved = await model.flushDraft() && kept
             model.busy = false
             if !saved { window.presentFeedbackWindow() }
             sender.reply(toApplicationShouldTerminate: saved)
@@ -271,12 +462,14 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) { model.capture.reset() }
+    func applicationWillTerminate(_ notification: Notification) {
+        for draft in [model, answers] { draft.capture.reset() }
+    }
 
     /// Restarts the app so new access applies. The draft is saved on the way
     /// out and the next launch reopens it. Returns false if work is in progress.
     private func relaunch() -> Bool {
-        guard !model.busy, !model.capture.active, quickCapture == nil else { return false }
+        guard !model.busy, !model.capture.active, !quick.isOpen else { return false }
         ScreenAccess.rememberRequest()
         // The login job restarts its own copy.
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -308,12 +501,18 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
 
     private func presentComposer() {
-        guard quickCapture == nil else { return }
+        guard !quick.isOpen else { return quick.focus() }
         if !window.isVisible {
             model.suggestForFreshDraft()
         }
         window.presentFeedbackWindow()
     }
+}
+
+/// Marks a menu item that is only there while something waits.
+private final class WaitingItem {
+    let action: () -> Void
+    init(action: @escaping () -> Void) { self.action = action }
 }
 
 extension Composer {

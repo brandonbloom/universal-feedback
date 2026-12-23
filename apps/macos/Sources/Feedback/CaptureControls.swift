@@ -97,7 +97,11 @@ final class CaptureSession {
         choice = .excluded
     }
 
-    func begin(_ target: CaptureTarget, video: Bool, model: Composer) {
+    /// - Parameters:
+    ///   - inline: Whether one picture goes into the message, where the person is writing.
+    ///   - finished: Called when the capture ends, whether or not it added anything.
+    func begin(_ target: CaptureTarget, video: Bool, model: Composer, inline: Bool = true,
+               finished: (() -> Void)? = nil) {
         guard !active, !model.busy, model.report == nil else { return }
         notice = nil
         // The system picker needs no permission.
@@ -105,19 +109,19 @@ final class CaptureSession {
             requestAccess { granted in
                 let relaunching = granted && ScreenAccess.needsRelaunch
                 MenuAgent.running?.returnFromSettings(granted: relaunching)
-                if granted, !relaunching { self.begin(target, video: video, model: model) }
+                if granted, !relaunching { self.begin(target, video: video, model: model, inline: inline, finished: finished) }
             }
             return
         }
         let hidingSettings = settingsInFront
         settingsInFront = false
-        perform(model: model) {
+        perform(model: model, inline: inline, finished: finished) {
             let filters = try await target.filters(hidingSettings: hidingSettings)
             try Task.checkCancellation()
             let limit = try model.draft.captureLimit(count: filters.count)
-            if !video { return try await ScreenCapture.screenshots(filters, limit: limit) }
+            if !video { return try await ScreenCapture.screenshots(filters, area: target.area, limit: limit) }
             guard #available(macOS 15, *) else { throw Problem("Choose a video file on macOS 14.") }
-            return try await ScreenRecorder().record(filters, limit: limit) { elapsed in
+            return try await ScreenRecorder().record(filters, area: target.area, limit: limit) { elapsed in
                 if self.seconds != elapsed { self.seconds = elapsed }
                 return self.stopRequested
             } finishing: {
@@ -126,7 +130,8 @@ final class CaptureSession {
         }
     }
 
-    func perform(model: Composer, operation: @escaping @MainActor () async throws -> [Evidence]) {
+    func perform(model: Composer, inline: Bool = true, finished: (() -> Void)? = nil,
+                 operation: @escaping @MainActor () async throws -> [Evidence]) {
         guard !active, !model.busy, model.report == nil else { return }
         // A separate capture does not resolve the pending screenshot choice.
         model.status = ""
@@ -138,6 +143,7 @@ final class CaptureSession {
                 finishing = false
                 stopRequested = false
                 work = nil
+                finished?()
             }
             do {
                 try Task.checkCancellation()
@@ -145,7 +151,7 @@ final class CaptureSession {
                 try Task.checkCancellation()
                 guard model.report == nil else { return }
                 try model.draft.addCaptured(files)
-                model.place(files)
+                if inline { model.place(files) }
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 model.status = (error as? Problem)?.localizedDescription ??

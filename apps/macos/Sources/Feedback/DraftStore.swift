@@ -94,6 +94,13 @@ struct DraftStore: Sendable {
         return manager.fileExists(atPath: directory.appendingPathComponent(id.uuidString).path) ? id : nil
     }
 
+    /// The selected draft, and when it was last changed or opened.
+    func selection() throws -> (id: UUID, since: Date)? {
+        guard let id = try selected() else { return nil }
+        let marker = directory.appendingPathComponent("selected")
+        return (id, try manager.attributesOfItem(atPath: marker.path)[.modificationDate] as? Date ?? .distantPast)
+    }
+
     func select(_ id: UUID?) throws {
         try prepare()
         let marker = directory.appendingPathComponent("selected")

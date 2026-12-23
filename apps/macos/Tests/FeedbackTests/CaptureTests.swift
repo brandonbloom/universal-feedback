@@ -99,43 +99,6 @@ final class CaptureTests: XCTestCase {
     }
 
     @MainActor
-    func testQuickScreenshotPreservesDraftAndSkipsAutomaticCapture() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = DraftStore(directory: directory)
-        let model = Composer()
-        model.configureReceiver(port: "57704", approval: nil)
-        let waiting = await model.quickScreenshot { XCTFail("No capture before drafts load"); return [] }
-        XCTAssertTrue(waiting)
-        XCTAssertTrue(model.status.contains("storage"))
-        await model.restoreDrafts(from: store)
-        model.didStartDraft = { XCTFail("Duplicate screenshot") }
-        model.draft.message = "Keep this"
-        model.port = "50123"
-        let original = model.localID
-        let cancelled = await model.quickScreenshot { throw CancellationError() }
-        XCTAssertFalse(cancelled)
-        XCTAssertEqual(model.localID, original)
-        let denied = await model.quickScreenshot { throw Problem("Screen recording denied") }
-        XCTAssertTrue(denied)
-        XCTAssertEqual(model.status, "Screen recording denied")
-        XCTAssertEqual(model.localID, original)
-        let shot = try screenshot()
-        let present = await model.quickScreenshot { [shot] }
-        XCTAssertTrue(present)
-        XCTAssertNotEqual(model.localID, original)
-        XCTAssertEqual(model.port, "57704")
-        XCTAssertEqual(model.draft.files.map(\.id), [shot.id])
-        XCTAssertNil(model.capture.suggestion)
-        XCTAssertNil(model.destination)
-        XCTAssertNil(model.report)
-        XCTAssertEqual(try store.load(original).draft.message, "Keep this")
-        XCTAssertEqual(try store.load(original).port, "50123")
-        await model.flushDraft()
-        XCTAssertEqual(try store.load(model.localID).draft.files.first?.bytes, shot.bytes)
-    }
-
-    @MainActor
     func testSeparateCapturePreservesPendingScreenshotUntilExplicitChoice() async throws {
         let model = Composer()
         model.configureReceiver(port: "57704", approval: nil)

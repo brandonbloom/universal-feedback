@@ -10,6 +10,8 @@ struct SentFeedback: Codable, Identifiable {
     let email: String?
     /// Where the receiver keeps the report, if it can show it again.
     let report: URL?
+    /// How many replies the person has seen. Entries from before replies were tracked have none.
+    var repliesRead: Int?
 
     init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil) {
         id = reviewed.report.id
@@ -19,6 +21,7 @@ struct SentFeedback: Codable, Identifiable {
         files = reviewed.draft.files.map(\.info.name)
         report = delivery?.report
         self.email = email
+        repliesRead = 0
     }
 
     var title: String {
@@ -47,6 +50,9 @@ final class HistorySelection {
     }
     var selection: UUID?
     var focusRequest = 0
+    /// Called when someone sees what the receiver says about a report.
+    var didRead: ((UUID, TrackedReport) -> Void)?
+    var clear: (() -> Void)?
     var failure = false
     var selected: SentFeedback? { entries.first { $0.id == selection } }
 }
@@ -62,6 +68,11 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         get { history.entries }
         set { history.entries = newValue }
     }
+    /// Questions first, then replies nobody has read.
+    private(set) var waiting: [WaitingReply] = [] {
+        didSet { if waiting != oldValue { didChange?() } }
+    }
+    var didChange: (() -> Void)?
     var isShowingDetail: Bool { detail?.isVisible == true }
 
     init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("com.fulbloom.ufb.mac")) {
@@ -72,12 +83,14 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
                 entries = Array(try JSONDecoder().decode([SentFeedback].self, from: Data(contentsOf: file)).prefix(10))
             } catch { history.failure = true }
         }
+        history.didRead = { [weak self] id, report in self?.noteReplies(report, to: id, read: true) }
+        history.clear = { [weak self] in self?.confirmClear() }
         rebuild()
     }
 
     func install(in parent: NSMenu, composer: Composer, openDraft: @escaping () -> Void) {
         content = HistoryView(history: history, composer: composer, openDraft: openDraft)
-        parent.addItem(withTitle: "Open…", action: #selector(openHistory), keyEquivalent: "o").target = self
+        parent.addItem(withTitle: "Show All Feedback", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         composer.recentAddresses = { [weak self] in self?.entries.compactMap(\.email) ?? [] }
         composer.didSend = { [weak self, weak composer] reviewed, delivery in
@@ -91,8 +104,28 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         entries.removeAll { $0.id == entry.id }
         entries.insert(entry, at: 0)
         entries = Array(entries.prefix(10))
+        waiting.removeAll { reply in !entries.contains { $0.id == reply.id } }
         persist()
     }
+
+    func noteReplies(_ tracked: TrackedReport, to id: UUID, read: Bool = false) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        let count = (tracked.messages ?? []).filter(\.isFromTeam).count
+        if entries[index].repliesRead == nil || read && entries[index].repliesRead != count {
+            entries[index].repliesRead = count
+            persist()
+        }
+        let others = waiting.filter { $0.id != id }
+        let all = others + [WaitingReply(tracked, about: entries[index])].compactMap { $0 }
+        let order = entries.map(\.id)
+        waiting = all.sorted {
+            if ($0.question != nil) != ($1.question != nil) { return $0.question != nil }
+            return order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0
+        }
+    }
+
+    /// The answer is with the team now.
+    func answered(_ id: UUID) { waiting.removeAll { $0.id == id } }
 
     private func persist() {
         do {
@@ -123,11 +156,9 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             item.toolTip = entry.date.formatted()
             item.target = self
         }
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Clear Local History…", action: #selector(confirmClear), keyEquivalent: "").target = self
     }
 
-    @objc private func confirmClear() {
+    private func confirmClear() {
         let alert = NSAlert()
         alert.messageText = "Clear recent feedback on this Mac?"
         alert.informativeText = "Sent reports at the receiver and saved drafts stay intact."
@@ -140,12 +171,18 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         detail?.close()
         detail = nil
         entries.removeAll()
+        waiting = []
         // Persist an empty index to prevent old sends from being imported again.
         persist()
     }
 
     @objc private func show(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? UUID, entries.contains(where: { $0.id == id }) else { return }
+        guard let id = sender.representedObject as? UUID else { return }
+        open(report: id)
+    }
+
+    func open(report id: UUID) {
+        guard entries.contains(where: { $0.id == id }) else { return }
         history.search = ""
         history.selection = id
         openHistory()
@@ -164,7 +201,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         history.focusRequest += 1
     }
 
-    @objc private func openHistory() {
+    @objc func openHistory() {
         guard let content else { return }
         Task { await content.composer.refreshDrafts() }
         if detail == nil {
@@ -192,7 +229,7 @@ struct HistoryView: View {
     @State private var working = false
     @State private var failure: String?
 
-    var actionTitle: String { composer.hasDraft ? "Resume Draft" : "Compose Feedback…" }
+    var actionTitle: String { composer.hasDraft ? "Resume Draft" : "New Feedback…" }
 
     var body: some View {
         let drafts = composer.draftEntries.filter { $0.matches(history.query) }
@@ -240,7 +277,7 @@ struct HistoryView: View {
                             draftRow(entry).selectionDisabled()
                         }
                     }
-                    Section("Sent feedback") {
+                    Section {
                         if sent.isEmpty {
                             Text(history.failure ? "Local history unavailable" : history.query.isEmpty ? "No sent feedback" : "No matching reports")
                                 .foregroundStyle(.secondary).selectionDisabled()
@@ -250,6 +287,16 @@ struct HistoryView: View {
                                 Text(verbatim: entry.title).lineLimit(2)
                                 Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
                             }.padding(.vertical, 4).tag(entry.id)
+                        }
+                    } header: {
+                        HStack {
+                            Text("Sent feedback")
+                            Spacer()
+                            if !history.entries.isEmpty {
+                                Button("Clear…") { history.clear?() }
+                                    .buttonStyle(.borderless).font(.caption)
+                                    .help("Clear the list of sent feedback on this Mac")
+                            }
                         }
                     }
                 }
@@ -345,7 +392,7 @@ struct HistoryView: View {
                                    description: Text("Up to ten recent reports appear here on this Mac."))
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry).id(entry.id)
+            SentFeedbackView(entry: entry, didRead: history.didRead).id(entry.id)
         } else {
             Text("Select a report").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
@@ -354,6 +401,7 @@ struct HistoryView: View {
 
 struct SentFeedbackView: View {
     let entry: SentFeedback
+    var didRead: ((UUID, TrackedReport) -> Void)?
 
     var body: some View {
         ScrollView {
@@ -367,7 +415,13 @@ struct SentFeedbackView: View {
                     Text("Attachments").bold()
                     Text(verbatim: entry.files.joined(separator: "\n"))
                 }
-                if let report = entry.report { ReportStatus(address: report).id(report) }
+                if let report = entry.report {
+                    ReportStatus(address: report, didLoad: { didRead?(entry.id, $0) }) { tracked in
+                        if let question = WaitingReply(tracked, about: entry)?.question {
+                            Button("Answer…") { MenuAgent.running?.answer(question) }
+                        }
+                    }.id(report)
+                }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
         }.frame(minWidth: 320, minHeight: 200)
     }

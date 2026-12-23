@@ -28,12 +28,12 @@ final class RecentFeedbackTests: XCTestCase {
         var opens = 0
         history.install(in: menu, composer: composer) { opens += 1 }
         let content = try XCTUnwrap(history.content)
-        XCTAssertEqual(content.actionTitle, "Compose Feedback…")
+        XCTAssertEqual(content.actionTitle, "New Feedback…")
         content.openDraft()
         XCTAssertEqual(opens, 1)
         composer.draft.message = "Unsent"
         let draftID = composer.draft.id
-        let open = try XCTUnwrap(menu.item(withTitle: "Open…"))
+        let open = try XCTUnwrap(menu.item(withTitle: "Show All Feedback"))
         XCTAssertEqual(open.keyEquivalent, "o")
         XCTAssertTrue(open.target === history)
         let recent = try XCTUnwrap(menu.item(withTitle: "Recent Feedback")?.submenu)

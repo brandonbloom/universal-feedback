@@ -3,8 +3,10 @@ import SwiftUI
 import UFB
 
 /// What the receiver says about a sent report.
-struct ReportStatus: View {
+struct ReportStatus<Actions: View>: View {
     let address: URL
+    let didLoad: (TrackedReport) -> Void
+    @ViewBuilder let actions: (TrackedReport) -> Actions
     @State private var report: TrackedReport?
     @State private var attempt = 0
     @State private var failure: String?
@@ -30,6 +32,7 @@ struct ReportStatus: View {
                         Text(verbatim: message.text ?? "")
                     }
                 }
+                actions(report)
                 if let page { Link("Open Report in Browser", destination: page) }
             } else if let failure {
                 Text(failure)
@@ -42,7 +45,9 @@ struct ReportStatus: View {
             failure = nil
             do {
                 let result = try await Connection.direct.report(address)
-                if !Task.isCancelled { report = result }
+                guard !Task.isCancelled else { return }
+                report = result
+                didLoad(result)
             } catch let refusal as RefusedReport where [404, 410].contains(refusal.status) {
                 failure = "The receiver no longer has this report."
             } catch {

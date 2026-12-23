@@ -30,6 +30,75 @@ private func composerPreview(failed: Bool = false) -> some View {
     return Editor(model: model, dismiss: {}).frame(width: 560, height: 590)
 }
 
+private struct FrozenPreview: NSViewRepresentable {
+    let screen: FrozenScreen
+    let target: ScreenTarget
+
+    func makeNSView(context: Context) -> FrozenScreenView {
+        let view = FrozenScreenView(screen: screen)
+        view.show(target)
+        return view
+    }
+    func updateNSView(_ view: FrozenScreenView, context: Context) {}
+}
+
+@MainActor
+private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { _ in }) -> some View {
+    let size = CGSize(width: 860, height: 600)
+    let image = NSBitmapImageRep(data: sampleScreenshot(rows: 7))!.cgImage!
+    let app = ScreenWindow(id: 1, app: "Sample Tasks", pid: 1, frame: CGRect(x: 70, y: 40, width: 720, height: 380))
+    let screen = FrozenScreen(display: 1, size: size, image: image, windows: [app])
+    let state = QuickState()
+    state.needsAccess = !access
+    if access {
+        state.front = screen.target(app)
+        state.whole = screen.whole
+    }
+    let model = Composer()
+    model.configureReceiver(port: "57704", approval: nil)
+    change(model)
+    model.cursor.focus = nil
+    return ZStack(alignment: .bottom) {
+        if access { FrozenPreview(screen: screen, target: screen.target(app)) } else { Color(nsColor: .underPageBackgroundColor) }
+        QuickFeedbackForm(model: model, state: state, capture: { _ in }, allow: { _ in }, expand: {}, close: {}, resize: { _ in })
+            .padding(.bottom, 22)
+    }
+    .frame(width: size.width, height: size.height)
+}
+
+#Preview("Quick Feedback") {
+    quickPreview { model in
+        model.draft.message = "The filters are gone when I come back from a result."
+        for rows in [2, 4] { try! model.draft.addImage(sampleScreenshot(rows: rows)) }
+    }
+}
+#Preview("Quick Feedback question") {
+    quickPreview { model in
+        model.draft.message = "Both. It happens right after I sign in."
+        model.question = Question(report: UUID(), address: URL(string: "http://127.0.0.1:57704/reports/1")!,
+                                  title: "Search filters reset on return",
+                                  text: "Does this happen with saved filters, or only new ones?")
+    }
+}
+#Preview("Quick Feedback checks") {
+    quickPreview { model in
+        model.draft.message = "See the attached screenshot."
+        model.sendChecks = LocalSendChecks(reviewed: try! model.draft.review(), endpoint: model.receiver!,
+                                           name: model.receiverName, screenshotID: nil, checkEvidence: false)
+    }
+}
+#Preview("Quick Feedback without access") { quickPreview(access: false) }
+#Preview("Menu bar icons") {
+    HStack(spacing: 24) {
+        Image(nsImage: .feedbackMark(draft: false, waiting: false)).resizable().frame(width: 80, height: 80)
+        Image(nsImage: .feedbackMark(draft: true, waiting: false)).resizable().frame(width: 80, height: 80)
+        Image(nsImage: .feedbackMark(draft: false, waiting: true)).resizable().frame(width: 80, height: 80)
+        Image(nsImage: .feedbackMark(draft: true, waiting: true)).resizable().frame(width: 80, height: 80)
+        Image(nsImage: .feedbackMark(draft: true, waiting: true))
+    }
+    .padding(24)
+}
+
 #Preview("Email") {
     let model = Composer()
     model.draft.message = "I filtered the list and opened a result."
