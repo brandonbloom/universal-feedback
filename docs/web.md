@@ -42,7 +42,7 @@ Set `subjectSource` to `"generated"` if software suggested the subject. The comp
 <h2 id="delivery">Choose where reports go</h2>
 
 ```javascript
-present({ delivery: { url: "/support/feedback", audience: "private" } });
+present({ delivery: { url: "/support/feedback", visibility: "private" } });
 present({ delivery: { email: "feedback@example.org" } });
 ```
 
@@ -50,7 +50,7 @@ present({ delivery: { email: "feedback@example.org" } });
 | --- | --- |
 | `url` | Takes the report. The default is `/feedback`. |
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
-| `audience` | `"public"` or `"private"`. A public one shows a warning and asks before sending. |
+| `visibility` | `"public"` or `"private"`. A public one shows a warning and asks before sending. Release 0.1.0 calls this `audience`. |
 | `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
 | `from` | The account that the receiver will know, for someone signed in to your site. The form shows it in [From](#from). |
 | `notice` | Your own warning, such as “This creates a public issue.” |
@@ -61,6 +61,33 @@ present({ delivery: { email: "feedback@example.org" } });
 These match a [site description](sink.html), so you can pass what `findSite` found. A tool that isn't part of the app sets `standalone: true`, which adds a **To** line with the address and who can read reports. It can also set `fields.via` to its own name and version.
 
 Set `exportOnly: true` to offer **Save a copy** without sending.
+
+<h2 id="shake">Shake to give feedback</h2>
+
+On a phone, a shake can open the same form. It's off unless you add it.
+
+It suits an app built from web pages more than an ordinary site, because Safari asks about motion again for each site. An iPhone app that shows your pages in a `WKWebView` can answer for the person, in `webView(_:requestDeviceOrientationAndMotionPermissionFor:initiatedByFrame:decisionHandler:)`. A native app should use the [Swift](swift.html#shake) or [Android](android.html#shake) SDK, which asks nothing.
+
+```javascript
+import { shakeToFeedback } from "./web/shake.js";
+
+const openFeedback = () => present({ fields: { app: "Reader" } });
+feedbackButton.onclick = openFeedback;
+
+const shake = shakeToFeedback(openFeedback);
+allowShakeButton.hidden = await shake.start() !== "ask";
+allowShakeButton.onclick = async () => {
+  allowShakeButton.hidden = await shake.start() !== "ask";
+};
+```
+
+An iPhone asks the person before a page can sense motion, and only after a tap. Until then `start` returns `"ask"`, so show a button of your own that calls it again. Android browsers don't ask. The other answers are `"on"`, `"denied"` and `"unavailable"`. A computer without a motion sensor can also say `"on"`.
+
+- Keep the **Feedback** button. Not everyone can shake a phone, and few will guess that they can.
+- Let people turn it off, and call `shake.stop()`.
+- A shake does nothing while the form is open. On iPhone it also does nothing while someone is typing, because there it means Undo.
+- Motion is read only to recognize the shake. It is never kept or added to the report.
+- The page needs HTTPS. Inside a frame from another site, it also needs `allow="accelerometer; gyroscope"` on the frame.
 
 <h2 id="sizes">What loads when</h2>
 
@@ -214,7 +241,7 @@ const report = await writeReport({
   files: [screenshot, log],
 });
 const site = await findSite(location.origin);
-// Show the message, the paths in report.files, site.name, site.send.url and site.audience first.
+// Show the message, the paths in report.files, site.name, site.send.url and site.visibility first.
 const { ref, page } = await sendReport(site, report);
 ```
 

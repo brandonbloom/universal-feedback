@@ -38,7 +38,7 @@ Send ten real pieces of feedback by email to people who have never heard of UFB.
 
 ## Also in progress
 
-- **Show who can read a report.** Show the audience and privacy policy before sending, and let the reporter leave private logs out. See [trust and audience](vision.html#trust-and-audience).
+- **Show who can read a report.** Show the visibility and privacy policy before sending, and let the reporter leave private logs out. See [trust and visibility](vision.html#trust-and-visibility).
 - **Catch sensitive details.** Check attachments as well as the message. If a receiver removes a secret, tell the reporter which file changed without repeating the secret. See the [privacy plan](privacy.html).
 
 ## Later

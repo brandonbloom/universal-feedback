@@ -51,7 +51,7 @@ final class SecurityTests: XCTestCase {
 
         model.enterDestination("example.org")
         XCTAssertNil(model.securityRoute)
-        await model.findSecurity(using: site(["/.well-known/ufb.json": #"{"email": "all@example.org", "audience": "public"}"#]))
+        await model.findSecurity(using: site(["/.well-known/ufb.json": #"{"email": "all@example.org", "visibility": "public"}"#]))
         XCTAssertEqual(model.securityRoute, SecurityRoute.none)
         XCTAssertNil(model.email)
     }
@@ -65,7 +65,7 @@ final class SecurityTests: XCTestCase {
     }
 
     func testPrivateSiteIsTheLastResort() async throws {
-        let described = #"{"send": {"url": "/feedback"}, "audience": "private"}"#
+        let described = #"{"send": {"url": "/feedback"}, "visibility": "private"}"#
         let usual = try await SecurityRoute.find("example.org", using: site(["/.well-known/ufb.json": described]))
         XCTAssertEqual(usual, .usual)
         let named = try await SecurityRoute.find("example.org", using: site([
