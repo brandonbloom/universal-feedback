@@ -1,5 +1,6 @@
 import { present } from "../../embed.js";
 import { breadcrumbs, outline } from "../../collect.js";
+import { shakeToFeedback } from "../../shake.js";
 
 const $ = (s) => document.querySelector(s);
 const hosted = document.body.hasAttribute("data-static");
@@ -42,7 +43,7 @@ $("#new").onsubmit = (e) => {
   log.record("Add task");
   draw();
 };
-$("#give").onclick = () =>
+const give = () =>
   present({
     exportOnly: hosted,
     fields: { app: "Little List", version: "0.1.0", component: "Tasks" },
@@ -64,6 +65,13 @@ $("#give").onclick = () =>
       { label: "Page outline", collect: () => outline($("#tasks")) },
     ],
   });
+$("#give").onclick = give;
+const shake = shakeToFeedback(give);
+async function startShake() {
+  $("#shake").hidden = await shake.start() !== "ask";
+}
+$("#shake").onclick = startShake;
+startShake();
 draw();
 
 async function history() {
