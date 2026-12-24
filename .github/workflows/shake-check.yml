@@ -8,6 +8,7 @@ jobs:
   shake:
     runs-on: xcode-27
     timeout-minutes: 20
+    concurrency: {group: shake, cancel-in-progress: true}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

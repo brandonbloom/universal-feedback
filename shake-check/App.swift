@@ -6,7 +6,11 @@ let logURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMa
     let old = (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
     try? (old + text + "\n").write(to: logURL, atomically: true, encoding: .utf8)
 }
-func responder(_ v: UIView) -> UIView? { v.isFirstResponder ? v : v.subviews.lazy.compactMap(responder).first }
+@MainActor func responder(_ v: UIView) -> UIView? {
+    if v.isFirstResponder { return v }
+    for s in v.subviews { if let f = responder(s) { return f } }
+    return nil
+}
 @main class Delegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -21,7 +25,7 @@ class Page: UIViewController {
         web.loadHTMLString("<meta name=viewport content='width=device-width'><input id=t style='font-size:20px'><button id=b>Go</button>", baseURL: URL(string: "https://example.org"))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
-            func js(_ s: String) async -> String { String(describing: (try? await web.evaluateJavaScript(s)) ?? "nil") }
+            @MainActor func js(_ s: String) async -> String { String(describing: (try? await web.evaluateJavaScript(s)) ?? "nil") }
             web.becomeFirstResponder()
             if scenario != "untouched" {
                 _ = await js("t.focus();1")
