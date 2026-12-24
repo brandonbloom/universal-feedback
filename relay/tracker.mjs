@@ -233,7 +233,7 @@ function attachment({ id, missing }, { path, size: bytes }, label) {
 
 function entry({ time, from, text }, zone, asking) {
   const team = from === "team";
-  return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Team" : "You"}</strong> · ${when(time, zone)}</header>
+  return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Reply" : "You"}</strong> · ${when(time, zone)}</header>
     <p class="message">${escape(text)}</p></article>`;
 }
 

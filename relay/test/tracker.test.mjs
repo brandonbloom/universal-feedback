@@ -40,7 +40,7 @@ test("pictures appear where the message puts them, and other files download", as
   assert.match(html, /page\.svg" download>[^]*2 kB/);
   assert.doesNotMatch(html, /(src|href)="https:/);
   assert.match(html, /<title>Before · UFB/);
-  assert.match(html, /<strong>Team<\/strong>[^]*placeholder="Reply to reopen"/);
+  assert.match(html, /<strong>Reply<\/strong>[^]*placeholder="Reply to reopen"/);
 });
 
 test("times are in the reader's time zone", async () => {
