@@ -38,6 +38,20 @@ Choose **Search** in the header or press Command-K or Ctrl-K. Use the arrow keys
 
 Run `python site/test_search.py` after `make site` to test local search. To check the published layout without deploying, run `UFB_STATIC_SITE=1 make site` followed by the same test. It intercepts browser requests and serves local files under `/universal-feedback/`. Rebuild with `make site` before resuming local development.
 
+## Match the other web surfaces
+
+The site, web composer, extension, Studio and tracker share these measurements. See [UI principles](ui.html) for what the other apps share too.
+
+| Part | Use |
+| --- | --- |
+| Buttons and fields | 8px corners, 14px text at weight 500 |
+| Menus and dialogs | 12px corners, shadow `0 8px 28px #0003` |
+| Edges | One pixel, in a gray close to the surface |
+| Hover and focus changes | 0.12 seconds, or none with reduced motion |
+| Icons | `web/icons.js`. In `site/index.html`, write `<!-- icon:camera -->`. |
+
+The site’s buttons use 15px text because its pages are for reading. Colors are in [Brand & theme](branding.html).
+
 ## Test Studio and the web composer
 
 In an activated shell, run the relevant checks. Use `CHROMIUM` to select a local browser executable if needed.

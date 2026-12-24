@@ -16,8 +16,9 @@ def local_url(match):
     if "://" in path:
         return match[0]
     if ".html#" in path:
-        return f'href="#{path.split("#", 1)[1]}"'
-    if path.startswith("api/") or path == "app/":
+        page, name = path.split(".html#", 1)
+        return f'href="#{page}--{name}"'
+    if path.startswith(("api/", "app/")):
         base = ("https://ufb.brandonbloom.name/"
                 if os.getenv("UFB_STATIC_SITE") == "1" else "http://127.0.0.1:8787/")
         return f'href="{base}{path}"'
@@ -44,12 +45,15 @@ def chapter(slug):
         .split("</div></div></main>", 1)[0]
     )
     html = re.sub(
-        r'<input type="search".*?</small>|<script.*?</script>',
+        r'<input type="search".*?</small>|<script.*?</script>|<nav class="around".*?</nav>|<a class="anchor"[^>]*></a>',
         "",
         html,
         flags=re.DOTALL,
     )
-    html = re.sub(r'href="([^"]+)"', local_url, html)
+    # Two pages can use the same section name, so put the page's name before it.
+    html = re.sub(r'<(h[1-6]|section) id="', rf'<\1 id="{slug}--', html)
+    html = re.sub(r'href="#', f'href="#{slug}--', html)
+    html = re.sub(r'href="([^"#][^"]*)"', local_url, html)
     def embed_screen(match):
         image = base64.b64encode((root / match[2]).read_bytes()).decode()
         return f'{match[1]}="data:image/png;base64,{image}"'

@@ -32,6 +32,7 @@ groups = {
         "cli": "Command line",
         "receiver": "Go receiver",
         "mcp": "MCP server",
+        "registry": "Registry",
     },
     "Apps": {
         "web-app": "Web app",
@@ -45,6 +46,7 @@ groups = {
         "contribute-web": "Web & extension",
         "contribute-apple": "Apple apps",
         "storybook": "Storybook",
+        "review": "Design review",
     },
 }
 
@@ -55,6 +57,4 @@ if preview:
     spec.add("decisions")
     groups["Specification"]["decisions"] = "Decision log"
 
-destinations = {"registry": "Registry", "review": "Design review"}
 sections = {slug: title for pages in groups.values() for slug, title in pages.items()}
-sections.update(destinations)
