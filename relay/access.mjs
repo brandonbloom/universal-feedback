@@ -17,6 +17,11 @@ async function reporter(issuer, subject) {
   return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
 }
 
+/** Another app's sign-in is good for sending a report, and never for reading one. */
+function appMay(method, pathname) {
+  return method === "POST" && pathname === "/feedback" || method === "GET" && pathname === "/.well-known/ufb.json";
+}
+
 export async function authenticate(request, env, keys) {
   const url = new URL(request.url);
   if (url.origin !== "https://feedback.fulbloom.com") return;
@@ -25,9 +30,15 @@ export async function authenticate(request, env, keys) {
   const { ACCESS_TEAM: team, ACCESS_AUD, SYNC_AUD } = env;
   if (!token || !team || !/^[a-z0-9-]+$/.test(team) ||
       !ACCESS_AUD || !SYNC_AUD || ACCESS_AUD === SYNC_AUD) return;
+  const audience = [sync ? SYNC_AUD : ACCESS_AUD];
+  if (appMay(request.method, url.pathname)) {
+    const apps = (env.APP_AUDS ?? "").split(",").map(s => s.trim()).filter(Boolean);
+    if (apps.includes(SYNC_AUD)) return;
+    audience.push(...apps);
+  }
   const issuer = "https://" + team + ".cloudflareaccess.com";
   const { payload } = await jwtVerify(token, keys ?? signingKeys(issuer), {
-    issuer, audience: sync ? SYNC_AUD : ACCESS_AUD,
+    issuer, audience,
     algorithms: ["RS256"], requiredClaims: ["exp"],
   });
   if (sync) {

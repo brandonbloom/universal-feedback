@@ -867,7 +867,7 @@ struct Editor: View {
         if locked { copyButton } else {
             Divider()
             if !showsFrom {
-                Button("Say Who This Is From", systemImage: "person.crop.circle") { showingFrom = true }
+                Button("Add From", systemImage: "person.crop.circle") { showingFrom = true }
             }
             Toggle("This Is a Security Problem", systemImage: "lock.shield", isOn: $report.security)
             if let producer = report.producer, emailTo == nil {

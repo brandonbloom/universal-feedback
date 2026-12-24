@@ -29,7 +29,7 @@ A tracker with nothing more than a web page is complete. The composer shows the 
 
 ## 2. Access
 
-A tracker MUST check who is asking before it shows, changes or removes anything. A reporter sees only their own reports. An `id`, a `ref` or a copy of the bundle is never enough.
+A tracker MUST check who is asking before it shows, changes or removes anything. Through the API, a reporter sees only their own reports. An `id`, a `ref` or a copy of the bundle is never enough.
 
 - **Signed in:** a website can use its own session. Other software signs in as the [identity spec](identity.md) describes, and a 401 SHOULD point the way.
 - **From a known device:** a tracker can also accept [proof from a device](identity.md#7-proof-from-a-device). Then the device is the reporter.
@@ -38,6 +38,8 @@ A tracker MUST check who is asking before it shows, changes or removes anything.
 Anyone with a copy of a bundle can send it again. So when an unsigned report is repeated, the answer MUST leave out `page` and `report`. A guest who loses the first answer loses the link, but the report is still delivered.
 
 An answer for a report that isn't yours MUST be 404, the same as for one that doesn't exist.
+
+**Access and visibility are different.** Access is what the reporter can do with their own report. [Visibility](sink.md#32-who-can-read-a-report) is who else can read it. A public tracker MAY show reports to anyone on its web pages. Only the reporter and the team can reply to a report, remove it or change it, and the rules above still hold for the API and for guest links. Drafts are never public.
 
 ## 3. Following a report
 
@@ -82,6 +84,7 @@ The site description lists what a tracker offers.
 
 | Field | Meaning |
 | --- | --- |
+| `audience` | `public` or `private`, if this report's visibility isn't the one in the site description. |
 | `status` | A few words for the reporter to read. Trackers choose their own. |
 | `needsReply` | `true` when the team is waiting for the reporter. |
 | `missing` | Files marked `later` that haven't arrived. |
@@ -93,6 +96,8 @@ Lists leave out `messages`. Only `report` and `received` are always present. The
 ## 4. Replying
 
 To reply, POST to the report's address. The body is a report, exactly as in the sink spec: a Markdown sentence, or a bundle with files. The same answers, retries and late files apply.
+
+A reply can be read by the same people as the report it answers. The composer shows that visibility before sending the reply: the report's own `audience`, or else the one in the site description. They differ when a site has changed its mind, because [earlier reports keep their visibility](sink.md#32-who-can-read-a-report).
 
 ```sh
 curl -H 'Content-Type: text/markdown' -d 'Yes, it works now.' https://example.org/api/reports/45

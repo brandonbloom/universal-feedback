@@ -183,7 +183,7 @@ Nothing is sent until the reporter chooses to send, and the composer MUST first 
 **Who chooses the destination** depends on whose composer it is:
 
 - An **embedded** composer is part of an app or site. Its owner decides where reports go and how to say so. It SHOULD say who receives the report, and that reports are public if they are.
-- A **standalone** composer works for the reporter, like a browser does. A site can suggest a destination, but the reporter decides. The composer MUST show the destination and its audience before sending, as section 3 describes.
+- A **standalone** composer works for the reporter, like a browser does. A site can suggest a destination, but the reporter decides. The composer MUST show the destination and who can read the report before sending, as section 3 describes.
 
 ### 2.1 Answers
 
@@ -295,7 +295,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | --- | --- |
 | `ufb` | The edition of this spec the site followed. For information only. |
 | `name` | Who receives the feedback, for display. |
-| `audience` | `public` if anyone may read reports, `private` if only a limited group can. |
+| `audience` | Who can read reports: `public` or `private`. See 3.2. |
 | `privacy` | Link to the privacy policy. |
 | `send.url` | Where to POST. Relative or absolute. |
 | `send.accepts` | Accepted content types. Missing means both. |
@@ -313,7 +313,7 @@ A site SHOULD send `Access-Control-Allow-Origin: *` with this file. Without it, 
 
 `send.url` may be on another domain. A standalone composer MUST show that domain. The address MUST use HTTPS, except when testing on the same machine. A public site MUST NOT be able to direct a report to the reporter's own machine or private network.
 
-A standalone composer MUST show the audience before sending. If it is missing, the composer says that the site hasn't said who can read reports. These are the site's claims, and a sender can't verify them.
+A standalone composer MUST show who can read the report before sending, as 3.2 describes. Everything in a description is the site's claim, and a sender can't verify it.
 
 To use `email`, a sender follows section 2.6.
 
@@ -346,7 +346,7 @@ The field is the reporter's opinion. It doesn't prove anything, and it doesn't m
 
 A contact is a claim by the site, as in the rest of this section. The composer shows it before anything is sent. For an email address it follows section 2.6. For a web page it opens the page only when the reporter asks, and offers the report to copy or save. It MUST NOT put the report in the page's address.
 
-If the reporter picks a public destination anyway, the composer MUST warn them before sending. An embedded composer follows its owner's settings, and SHOULD use a separate security contact if the owner gives one.
+If the reporter picks a public destination anyway, the composer MUST warn them before sending, every time. An embedded composer follows its owner's settings, and SHOULD use a separate security contact if the owner gives one.
 
 **Reading `security.txt`.** The file is at `/.well-known/security.txt` on the page's own origin. It says nothing about other hosts, including subdomains. The rules for fetching the site description apply here too: no cookies, no redirects and at most 32 KiB. A composer fetches it only after the reporter says that the report is about security.
 
@@ -365,6 +365,35 @@ A browser lets a web page read another site's `security.txt` only if that site s
 - not pass it to an outside service, such as an AI model, unless a person decides to
 
 A composer SHOULD leave these reports out of any history it keeps.
+
+### 3.2 Who can read a report
+
+**Visibility** is who can read a report once it is sent. A site states it in `audience`. This section is about people. What else happens to a report, such as how long it is kept or which services process it, belongs in the privacy policy.
+
+| Visibility | What the site says | What it means |
+| --- | --- | --- |
+| Private | `"audience": "private"` | Only people the receiver has chosen can read it, such as a support team, a company or a household. |
+| Public | `"audience": "public"` | Anyone can read it, or anyone who signs up. |
+| Not stated | Nothing, or a value the sender doesn't know | The reporter can't tell. |
+
+- If a stranger could get in by making an account, joining or paying, the visibility is public. A login proves nothing by itself.
+- Private doesn't mean secret, or limited to the people who answer feedback. A composer MUST NOT promise more than the table does.
+- Visibility covers the whole report: the message, every detail and file, and later replies. A site that publishes only part of its reports is still public.
+- An [email](#26-sending-by-email) has no visibility to state. It goes to whoever reads that address.
+- A sender that delivers by another way MAY use what it knows about the service. For example, issues in a public repository are public. Otherwise the visibility is not stated.
+
+**What a composer does.** This is for a standalone composer. An embedded one follows its owner's settings, as section 2 says.
+
+- It shows the visibility beside the destination before sending. A symbol is enough, if the reporter can open it to read what it means and a screen reader says it.
+- Before a report goes somewhere public or not stated, it MUST say so in words and let the reporter go back. It MAY offer to trust the destination from then on, and then not ask again.
+- Trust counts only for the same destination, `send.url` and visibility. If any of them changes, it asks again. The same goes for any other remembered choice to share something, such as a log.
+- When the reporter returns to a saved draft, it SHOULD read the site description again before sending, because the visibility may have changed.
+
+**What a receiver does.**
+
+- It MUST NOT let more people read a report than the visibility it stated when the report arrived, unless the reporter agrees. A site that turns public keeps its earlier private reports private. Making a report less visible is always fine.
+- If it publishes reports, it SHOULD leave out the `reply` address, and any [account or device](identity.md) it verified. A sender can't know that, so it treats them as public too.
+- It SHOULD keep reports marked `security: yes` private, as section 3.1 describes, whatever its usual visibility.
 
 ## 4. Asking for details
 

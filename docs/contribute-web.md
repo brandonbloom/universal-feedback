@@ -14,7 +14,7 @@ python -m playwright install chromium
 make serve
 ```
 
-Open the [local site](http://127.0.0.1:8787/) or [Bundle studio](http://127.0.0.1:8787/app/). The receiver keeps each report as a folder in `feedback`, in the working directory.
+Open the [local site](http://127.0.0.1:8787/) or [Bundle Studio](http://127.0.0.1:8787/app/). The receiver keeps each report as a folder in `feedback`, in the working directory.
 
 In a second shell, use the [Go CLI](cli.html) to generate a sample for **Open a report**.
 
@@ -23,6 +23,12 @@ bin/ufb pack -message 'Please add sorting' example.ufb
 bin/ufb inspect example.ufb
 UFB_URL=http://127.0.0.1:8787 bin/ufb send example.ufb
 ```
+
+## Release the web SDK
+
+To release, raise `version` in `web/package.json` and add the change to the changelog. Run the full CI on the branch first. After the merge, [web-package.yml](https://github.com/brandonbloom/universal-feedback/blob/main/.github/workflows/web-package.yml) tests the package and attaches it to a GitHub release named `web-v` and the version. While the version is 0.x, raise the middle number if an app has to change its code, and the last number otherwise.
+
+A released version is never replaced. Apps lock its checksum, so a changed file would break their installs. Update the address in the [install instructions](web.html#install) too.
 
 ## Search the documentation
 
@@ -85,6 +91,6 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 2. In **To**, look up a website, then type an email address. Pick each again from the suggestions with the keyboard. Confirm that a lookup sends no draft data and that **Write email** opens the mail app.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
 4. Inspect the file and masked pixels in [Studio](web-app.html). Check the file with `bin/ufb inspect feedback.ufb`.
-5. Turn on **Remember what I send**, save again and inspect **Open…**. Check that clearing history preserves the download.
+5. Turn on **Remember what I send**, save again and inspect **Drafts and history**. Check that clearing history preserves the download.
 
 Verify toolbar invocation, permission prompts, screenshot support and downloads on each platform. The shared Chromium tests cannot establish Safari behavior.

@@ -1,5 +1,6 @@
 import { openComposer } from "./web/composer.js";
 import { mountDestination, typedMailbox } from "./web/destination.js";
+import { icon } from "./web/icons.js";
 import { plainText } from "./web/message.js";
 import { securityRoute } from "./web/security.js";
 import { findSecurityContact, findSite, securityFile, sendReport } from "./web/sink.js";
@@ -18,7 +19,9 @@ function element(tag, text, options = {}) {
 
 // The composer owns the draft. This file adds what only the extension knows:
 // the open tab, where to send, and what to keep on this device.
-const openButton = element("button", "Open…", { type: "button", className: "plain" });
+const openButton = element("button", "", { type: "button", className: "plain icon-button", title: "Drafts and history" });
+openButton.setAttribute("aria-label", "Drafts and history");
+openButton.innerHTML = icon("history");
 const menu = element("div");
 menu.innerHTML = `
   <button type="button" id="save-draft" disabled>Save draft</button>
@@ -237,7 +240,7 @@ function showDestination(missing, text) {
     draft.setDestination(undefined, { missing: "", form, text, security: secure });
     return to.error("This site needs to know who is writing, and the extension can’t sign in there. Enter an email address, or save a copy.");
   }
-  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", form, text, security: secure });
+  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", blocked: true, form, text, security: secure });
   draft.setDestination({
     name, audience, privacy, email, identity, url: send?.url,
     async send(report) {
@@ -440,14 +443,15 @@ function renderHistory() {
   try {
     const entries = readHistory();
     if (!entries.length) {
-      list.textContent = "Nothing here yet. Turn on “Remember what I send” in the menu beside Send.";
+      list.replaceChildren(element("p", "Nothing here yet. Turn on “Remember what I send” in the menu beside Send."));
       return;
     }
     for (const { subject, message, files, recipient, email, date } of entries) {
       const row = element("details"), summary = element("summary",
         subject || message.split("\n")[0].slice(0, 80) || "Feedback");
-      summary.append(element("time", (email ? "Opened an email to " + recipient : recipient ? "Sent to " + recipient : "Saved a copy") +
-        " · " + new Date(date).toLocaleString()));
+      summary.append(element("time", (email ? "Opened an email to " + recipient
+        : recipient ? "Sent to " + recipient.replace("https://", "") : "Saved a copy") +
+        " · " + new Date(date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })));
       row.append(summary, element("article", message));
       if (files) row.append(element("p", (files === 1 ? "1 file" : files + " files") +
         (email ? " in the email" : recipient ? " sent" : " in the copy")));
@@ -463,6 +467,7 @@ openButton.onclick = () => {
   renderHistory();
   recent.showModal();
 };
+$("#back").innerHTML = icon("back");
 $("#back").onclick = () => recent.close();
 clear.onclick = () => {
   try {
@@ -516,7 +521,7 @@ function openDraftStore() {
       read.onsuccess = () => {
         database = request.result;
         savedDraft = read.result && upgrade(read.result);
-        if (savedDraft) draft.status("You have a saved draft. Choose Open… to resume it.");
+        if (savedDraft) draft.status("You have a saved draft. Resume it from Drafts and history.");
         draftReady();
       };
     };

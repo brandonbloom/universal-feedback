@@ -3,32 +3,37 @@
     15px/1.45 system-ui,
     sans-serif;
   color: var(--ink);
-  background: var(--soft);
+  background: var(--page);
   color-scheme: light;
+  --labels: 64px;
+  --page: #f3f1eb;
   --ink: #162335;
-  --soft: #f3f1eb;
+  --soft: #f5f6f7;
   --paper: white;
   --muted: #536170;
   --notice: #fff2da;
   --warning: #854020;
-  --edge: #dadddd;
+  --danger: #b52027;
+  --edge: #dfe3e6;
   --brand: #162335;
   --on-brand: #f3f1eb;
-  --tint: #e9ecee;
+  --tint: #eceef1;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --ink: #f3f1eb;
-    --soft: #162335;
-    --paper: #213145;
-    --muted: #bcc5cf;
+    --page: #15171a;
+    --ink: #f0f1f3;
+    --soft: #2a2e33;
+    --paper: #1f2226;
+    --muted: #a9b0b9;
     --notice: #382b21;
     --warning: #ffbc90;
-    --edge: #475566;
-    --brand: #f3f1eb;
-    --on-brand: #162335;
-    --tint: #334457;
+    --danger: #ff9898;
+    --edge: #3b4047;
+    --brand: #f0f1f3;
+    --on-brand: #1b1d21;
+    --tint: #343940;
   }
 }
 * {
@@ -38,8 +43,13 @@
   display: none !important;
 }
 :focus-visible {
-  outline: 3px solid var(--brand);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+/* The caret already shows where someone is typing. */
+#title:focus-visible,
+#heading:focus-visible {
+  outline: none;
 }
 body,
 h1,
@@ -48,9 +58,8 @@ p {
   margin: 0;
 }
 h1 {
-  font:
-    bold clamp(28px, 5vw, 38px)/1.1 system-ui, sans-serif;
-  letter-spacing: -0.04em;
+  font-size: 17px;
+  letter-spacing: -0.02em;
 }
 h2 {
   font-size: 20px;
@@ -98,14 +107,23 @@ button {
   border: 0;
   border-radius: 9px;
   background: var(--tint);
+  transition: background-color 0.12s, color 0.12s, scale 0.12s;
 }
-button:hover:enabled,
-summary:hover {
-  filter: brightness(0.9);
+button:hover:enabled {
+  background: color-mix(in srgb, var(--tint), var(--ink) 9%);
+}
+button:active:enabled {
+  scale: 0.97;
 }
 button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 .plain {
   background: none;
@@ -114,6 +132,7 @@ button:disabled {
 }
 .plain:hover:enabled {
   background: var(--tint);
+  color: var(--ink);
 }
 .send,
 [aria-pressed="true"] {
@@ -146,16 +165,35 @@ input[type="checkbox"] {
 }
 
 main {
-  width: min(680px, 94%);
+  width: min(760px, 94%);
   margin: auto;
-  padding-bottom: 60px;
-}
-/* Give a large placed picture more room. */
-main:has(> .wide) {
-  width: min(860px, 94%);
+  padding-bottom: 40px;
 }
 main > header,
 .row,
+.line,
+.end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row {
+  justify-content: space-between;
+}
+.end {
+  justify-content: flex-end;
+}
+main > header {
+  gap: 4px;
+  padding: 14px 0;
+}
+main > header .tag {
+  margin: 0 auto 0 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  font: 500 11px/1.5 system-ui, sans-serif;
+}
 .line {
   display: flex;
   align-items: center;
@@ -175,12 +213,12 @@ main > header {
   margin-top: 12px;
 }
 .mark {
-  width: 94px;
+  width: 70px;
   height: auto;
-}
-.intro {
-  flex-wrap: wrap;
-  margin: 12px 0 18px;
+  margin-right: 8px;
+  padding-right: 12px;
+  border-right: 1px solid var(--edge);
+  box-sizing: content-box;
 }
 .card,
 dialog {
@@ -191,14 +229,28 @@ dialog {
   overflow-wrap: anywhere;
 }
 #recover {
-  padding: 14px 20px;
-  margin-bottom: 18px;
-  background: var(--notice);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 8px 20px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+#kept {
+  flex: 1;
 }
 
 #composer {
-  padding: 12px 20px 0;
-  box-shadow: 0 3px 14px #16233512;
+  padding: 8px 20px 0;
+  box-shadow: 0 1px 2px #16233514, 0 10px 34px #16233512;
+}
+#composer > .row {
+  min-height: 42px;
+}
+#clear {
+  margin-right: -6px;
+  font-weight: 500;
 }
 #composer[data-file-drag] {
   outline: 3px dashed var(--brand);
@@ -209,49 +261,26 @@ dialog {
   letter-spacing: 0;
 }
 #where {
-  padding-bottom: 6px;
   border-bottom: 1px solid var(--edge);
 }
+.to-row {
+  display: flex;
+  align-items: center;
+}
+#to-field {
+  flex: 1;
+}
+#about {
+  flex: none;
+  margin-right: -8px;
+}
 #target {
-  min-width: 0;
-  padding-left: 32px;
+  padding: 0 0 8px var(--labels);
   color: var(--muted);
   font-size: 13px;
-}
-#target span,
-#target .address,
-#target a {
-  color: var(--muted);
-  font-size: 13px;
-}
-#security {
-  min-height: 0;
-  padding: 2px 6px;
-  font-size: 13px;
-}
-#target strong {
-  font-weight: 600;
-}
-#methods {
-  margin-top: 12px;
-}
-#method {
-  width: 100%;
-  margin-top: 6px;
-}
-#notice {
-  margin: 10px 0 4px;
-  padding-left: 10px;
-  border-left: 3px solid var(--edge);
-  font-size: 13px;
-  color: var(--muted);
-}
-#notice.caution {
-  border-color: #cc9142;
-  color: inherit;
 }
 #message-box #message:last-child {
-  min-height: 120px;
+  min-height: 220px;
 }
 #context,
 #metadata {
@@ -259,7 +288,7 @@ dialog {
   font-size: 14px;
   padding: 8px 0;
 }
-#context > * {
+#context label {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -268,6 +297,22 @@ dialog {
 #context small {
   margin: 0 0 0 auto;
   text-align: right;
+}
+.fact {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 10px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+.fact > :first-child {
+  color: var(--muted);
+}
+.imported #edit {
+  margin-left: 8px;
+}
+.imported #message-box #message:last-child {
+  min-height: 90px;
 }
 .imported :is(#form, #suggestions) {
   display: none;
@@ -282,44 +327,121 @@ dialog {
   align-items: center;
   gap: 4px;
   margin: 0 -20px;
-  padding: 9px 20px 12px;
+  padding: 9px 20px 12px 12px;
   background: var(--paper);
   border-top: 1px solid var(--edge);
   border-radius: 0 0 18px 18px;
 }
 .split {
+  flex: none;
   display: flex;
   margin-left: auto;
 }
 #send {
-  min-width: 84px;
-  min-height: 42px;
-  padding-inline: 20px;
+  min-width: 92px;
+  min-height: 40px;
+  padding-inline: 18px;
   border-radius: 9px 0 0 9px;
 }
 #more {
-  min-width: 42px;
+  min-width: 38px;
   padding: 0;
-  border-left: 1px solid var(--on-brand);
+  border-left: 1px solid color-mix(in srgb, var(--on-brand), transparent 70%);
   border-radius: 0 9px 9px 0;
+}
+.send:hover:enabled {
+  background: color-mix(in srgb, var(--brand), var(--on-brand) 16%);
+}
+.split > button:active {
+  scale: none;
+}
+.split:has(#send:disabled) > button {
+  background: var(--tint);
+  color: var(--muted);
+  opacity: 1;
+}
+.split:has(#send:disabled) #more {
+  border-left-color: var(--edge);
+  color: var(--ink);
+}
+
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Problems sit beside the button that deals with them. They appear while someone
+   reaches for that button, so they never move it. */
+#status,
+#reason {
+  flex: 1 1 0;
+  order: 1;
+  padding: 0 8px;
+  text-align: right;
+  text-wrap: balance;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+:is(#status, #reason):empty {
+  display: none;
+}
+#reason {
+  color: var(--muted);
+}
+#status:has(> span) {
+  color: var(--muted);
+}
+.split {
+  order: 2;
+}
+#status button {
+  min-height: 24px;
+  padding: 0 3px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  color: inherit;
+}
+#status code {
+  color: inherit;
+  user-select: all;
 }
 
 #device {
-  margin: 16px 20px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 14px 20px 0;
 }
 #device label {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 14px;
+  font-size: 13px;
 }
 #device small {
-  margin: 4px 0 0 26px;
+  margin: 0;
 }
-#storage {
-  color: var(--ink);
+#trust {
+  flex-basis: 100%;
+  padding-left: 26px;
 }
 
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+dialog[open] {
+  animation: appear 0.16s ease-out;
+}
 dialog {
   width: min(620px, 94vw);
   max-height: 90dvh;
@@ -327,7 +449,6 @@ dialog {
 }
 dialog::backdrop {
   background: #16233552;
-  backdrop-filter: blur(4px);
 }
 dialog > :is(header, footer) {
   display: flex;
@@ -348,6 +469,43 @@ dialog > :is(header, footer) {
 .evidence-warning > button {
   margin-top: 10px;
 }
+.ask {
+  width: min(400px, 94vw);
+}
+.ask > strong {
+  font-size: 17px;
+}
+.ask p {
+  margin: 6px 0 18px;
+  color: var(--muted);
+}
+.danger {
+  color: white;
+  background: #b52027;
+}
+.danger:hover:enabled {
+  background: #951a20;
+}
+#modal > .row {
+  gap: 4px;
+}
+#heading {
+  flex: 1;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+#modal > .row button {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+#back {
+  margin-left: -10px;
+}
+#close {
+  margin-right: -8px;
+}
 #modal p {
   color: var(--muted);
   font-size: 14px;
@@ -358,76 +516,103 @@ dialog > :is(header, footer) {
   max-width: 100%;
   max-height: 280px;
 }
-#close {
-  flex: none;
-}
-#back,
 #resume,
 #restore-recent {
+  width: 100%;
   margin-top: 12px;
 }
-#resume,
-#history button {
-  width: 100%;
-  overflow-wrap: anywhere;
-}
 #resume {
+  display: grid;
   justify-content: start;
-}
-#history {
-  margin-top: 18px;
-}
-#history button {
-  display: block;
-  margin-top: 6px;
   text-align: left;
 }
-#history small {
+#modal button small {
+  margin: 0;
   font-weight: 400;
 }
-#follow label {
-  display: block;
-  margin: 18px 0 10px;
-  font-weight: 600;
+#history {
+  margin-top: 8px;
+}
+#history button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+  width: calc(100% + 24px);
+  margin: 0 -12px;
+  padding: 10px 12px;
+  text-align: left;
+  background: none;
+}
+#history button:hover {
+  background: var(--tint);
+}
+#history button + button::before {
+  content: "";
+  position: absolute;
+  inset: -1px 12px auto;
+  border-top: 1px solid var(--edge);
+}
+#history strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#history small {
+  grid-column: 1 / -1;
+}
+.empty {
+  padding: 34px 0 30px;
+  text-align: center;
+}
+#modal .empty p {
+  margin: 4px 0 0;
+}
+#content > * {
+  margin-top: 12px;
+}
+#content pre {
+  margin: 14px 0;
+  padding: 0;
+  max-height: none;
+  background: none;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+#content small + pre {
+  margin-top: 2px;
+}
+.file {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
   font-size: 14px;
 }
+.file small {
+  flex: none;
+  margin: 0;
+}
+#follow {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-top: 16px;
+}
 #note {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  font-weight: 400;
+  flex: 1;
+  resize: none;
+  field-sizing: content;
+  max-height: 200px;
 }
-#modal #progress {
-  color: var(--warning);
+#follow button {
+  flex: none;
 }
-
-/* Keep the message clear of Add and Send. */
-#status:not(:empty) {
-  position: fixed;
-  bottom: 78px;
-  left: 50%;
-  z-index: 2;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 94%;
-  padding: 10px 16px;
-  border-radius: 10px;
-  background: var(--brand);
-  color: var(--on-brand);
-  overflow-wrap: anywhere;
+#modal #progress:empty {
+  margin: 0;
 }
-#status button {
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: transparent;
-  color: inherit;
-  min-height: 32px;
-  padding: 4px 6px;
-}
-#status code {
-  color: inherit;
-  user-select: all;
+#modal #progress.problem {
+  color: var(--danger);
 }
 
 @media (max-width: 520px) {
@@ -436,7 +621,7 @@ dialog > :is(header, footer) {
   }
   #composer > footer {
     margin-inline: -14px;
-    padding-inline: 14px;
+    padding-inline: 8px 14px;
     gap: 0;
   }
   button {
@@ -447,7 +632,41 @@ dialog > :is(header, footer) {
   select {
     font-size: 16px;
   }
-  .tag {
-    display: none;
+  main > header .tag {
+    visibility: hidden;
+    width: 0;
+    padding: 0;
+    border: 0;
+  }
+  main > header button {
+    gap: 5px;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .mark {
+    width: 54px;
+    margin-right: 4px;
+    padding-right: 8px;
+  }
+  /* No room in the row, so lay it over the end of the draft. */
+  :is(#status:not(:has(> span)), #reason):not(:empty) {
+    position: absolute;
+    inset: auto 0 100%;
+    padding: 8px 14px;
+    background: var(--paper);
+    border-top: 1px solid var(--edge);
+  }
+  #composer > footer:has(:is(#status:not(:has(> span)), #reason):not(:empty)) {
+    border-top-color: transparent;
+  }
+  #storage {
+    padding-left: 26px;
+  }
+  h1 {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  #message-box #message:last-child {
+    min-height: 34dvh;
   }
 }
