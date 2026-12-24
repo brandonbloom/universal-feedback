@@ -44,6 +44,15 @@ An app can mark a suggestion as **important**, such as a log that would help but
 
 Include a screenshot from the start only when the person began by asking for one, as in clicking a window in [Quick Feedback](#quick-feedback). Otherwise suggest it.
 
+### A shake is a shortcut
+
+An app can open its embedded form when someone [shakes their phone](web.html#shake). The app adds it, and nothing listens otherwise.
+
+- Keep a visible button that does the same. Some people can't shake a phone.
+- Let people turn it off where the app keeps its settings.
+- Ignore a shake while a draft is open. On iPhone, a shake while typing means Undo.
+- Open an ordinary draft. Suggest a screenshot, and never include one because of a shake.
+
 ### Who chooses the destination
 
 | | Embedded form | Standalone composer |
