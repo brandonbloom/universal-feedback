@@ -277,7 +277,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 {
   "ufb": "2026.12.22",
   "name": "Example Labs",
-  "audience": "private",
+  "visibility": "private",
   "privacy": "https://example.org/privacy",
   "send": {
     "url": "https://feedback.example.net/example-labs",
@@ -295,7 +295,7 @@ A site can describe where its feedback goes at `/.well-known/ufb.json`.
 | --- | --- |
 | `ufb` | The edition of this spec the site followed. For information only. |
 | `name` | Who receives the feedback, for display. |
-| `audience` | Who can read reports: `public` or `private`. See 3.2. |
+| `visibility` | Who can read reports: `public` or `private`. See 3.2. |
 | `privacy` | Link to the privacy policy. |
 | `send.url` | Where to POST. Relative or absolute. |
 | `send.accepts` | Accepted content types. Missing means both. |
@@ -341,7 +341,7 @@ The field is the reporter's opinion. It doesn't prove anything, and it doesn't m
 1. An email address the reporter typed.
 2. The first usable contact in the site's [`security.txt`](https://www.rfc-editor.org/rfc/rfc9116), if the composer can read it.
 3. `security` in the site description.
-4. The site's usual destination, if its `audience` is `private`. The composer says that the site names no security contact.
+4. The site's usual destination, if its `visibility` is `private`. The composer says that the site names no security contact.
 5. Nowhere yet. The composer suggests writing to the owner to ask for a private contact, without the details. The reporter can type an address or save the report.
 
 A contact is a claim by the site, as in the rest of this section. The composer shows it before anything is sent. For an email address it follows section 2.6. For a web page it opens the page only when the reporter asks, and offers the report to copy or save. It MUST NOT put the report in the page's address.
@@ -368,12 +368,12 @@ A composer SHOULD leave these reports out of any history it keeps.
 
 ### 3.2 Who can read a report
 
-**Visibility** is who can read a report once it is sent. A site states it in `audience`. This section is about people. What else happens to a report, such as how long it is kept or which services process it, belongs in the privacy policy.
+**Visibility** is who can read a report once it is sent. A site states it in the field of the same name. This section is about people. What else happens to a report, such as how long it is kept or which services process it, belongs in the privacy policy.
 
 | Visibility | What the site says | What it means |
 | --- | --- | --- |
-| Private | `"audience": "private"` | Only people the receiver has chosen can read it, such as a support team, a company or a household. |
-| Public | `"audience": "public"` | Anyone can read it, or anyone who signs up. |
+| Private | `"visibility": "private"` | Only people the receiver has chosen can read it, such as a support team, a company or a household. |
+| Public | `"visibility": "public"` | Anyone can read it, or anyone who signs up. |
 | Not stated | Nothing, or a value the sender doesn't know | The reporter can't tell. |
 
 - If a stranger could get in by making an account, joining or paying, the visibility is public. A login proves nothing by itself.

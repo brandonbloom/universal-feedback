@@ -673,7 +673,7 @@ with sync_playwright() as playwright:
         window.collected = 0;
         await present({
           selectedText: "Not needed", message: ["Look:", {file: await picture("start.png")}], fields: {app: "List"},
-          delivery: {url: location.origin, audience: "public", async send(report) { sent.push(report) }},
+          delivery: {url: location.origin, visibility: "public", async send(report) { sent.push(report) }},
           suggestions: [{name: "log", async collect() {
             collected++;
             return {file: new File(["canary line"], "app.log", {type: "text/plain"})};
@@ -849,7 +849,7 @@ with sync_playwright() as playwright:
         window.sent = [];
         await present({
           selectedText: "", message: "Anyone can open my board",
-          delivery: {audience: "public", security: "security@example.org", send: async report => { sent.push(report.fields); }},
+          delivery: {visibility: "public", security: "security@example.org", send: async report => { sent.push(report.fields); }},
         });
     }""")
     page.locator("#send").click()

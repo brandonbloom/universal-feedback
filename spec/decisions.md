@@ -86,12 +86,12 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Does one device key work for several receivers? | No. That would let them compare notes. | 1 | |
 | What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
 | What does private promise? | That the receiver chose the people who can read it. Anywhere a stranger can join is public. | 1 | Sites need to say "members can read this" |
-| What is the field called? | `visibility`, the same word as the idea. It is still `audience` until the SDKs, apps and spec change together. | Brandon's word, no outside users yet | |
+| What is the field called? | `visibility`, the same word as the idea. It was `audience` before. | Brandon's word, no outside users yet | |
 | Is there a visibility between public and private? | No. A sender treats a value it doesn't know as not stated, so one can be added later. | 5 | The same |
 | Must public be labeled in the draft? | No. It works like an unknown place: a symbol, and words at Send. | Brandon's answer on unknown places | Reporters are surprised |
 | How long does a trusted place stay trusted? | Until its address, where it sends or its visibility changes. | 1 | |
 | Can a report become public later? | Only if the reporter agrees. | 1 | |
-| How does a tracker say that one report differs? | `audience` on that report. Without it, a reply to an old public report could look private. | 1 | |
+| How does a tracker say that one report differs? | `visibility` on that report. Without it, a reply to an old public report could look private. | 1 | |
 | Can a reporter ask for a private report at a public place? | Not in the spec, except for security problems. | 5 | Two receivers offer it |
 | Is there a fixed list of statuses? | No. `status` is a few words, plus `needsReply`. Brandon's notes rule out a required workflow. | 5 | Clients need to sort by status |
 | What is a reply? | Another report, sent to the first one's address. | 4, 5 | |

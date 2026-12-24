@@ -33,7 +33,7 @@
     const path = new URL(url instanceof Request ? url.url : url, location.href).pathname;
     if (path === "/.well-known/ufb.json") {
       return Response.json({
-        name: "Reading list", audience: "private", send: { url: "/feedback" },
+        name: "Reading list", visibility: "private", send: { url: "/feedback" },
         form: [{ label: "Where it happened", fields: [
           { name: "platform", label: "Platform", options: ["web", "ios"] },
           { name: "browser", label: "Browser", when: { platform: ["web"] } },

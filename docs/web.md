@@ -42,7 +42,7 @@ Set `subjectSource` to `"generated"` if software suggested the subject. The comp
 <h2 id="delivery">Choose where reports go</h2>
 
 ```javascript
-present({ delivery: { url: "/support/feedback", audience: "private" } });
+present({ delivery: { url: "/support/feedback", visibility: "private" } });
 present({ delivery: { email: "feedback@example.org" } });
 ```
 
@@ -50,7 +50,7 @@ present({ delivery: { email: "feedback@example.org" } });
 | --- | --- |
 | `url` | Takes the report. The default is `/feedback`. |
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
-| `audience` | `"public"` or `"private"`. A public one shows a warning and asks before sending. |
+| `visibility` | `"public"` or `"private"`. A public one shows a warning and asks before sending. Release 0.1.0 calls this `audience`. |
 | `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
 | `from` | The account that the receiver will know, for someone signed in to your site. The form shows it in [From](#from). |
 | `notice` | Your own warning, such as “This creates a public issue.” |
@@ -214,7 +214,7 @@ const report = await writeReport({
   files: [screenshot, log],
 });
 const site = await findSite(location.origin);
-// Show the message, the paths in report.files, site.name, site.send.url and site.audience first.
+// Show the message, the paths in report.files, site.name, site.send.url and site.visibility first.
 const { ref, page } = await sendReport(site, report);
 ```
 

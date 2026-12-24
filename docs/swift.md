@@ -74,7 +74,7 @@ Use the same plugin list to show supported patterns and resolve input. Ask the p
 
 ```swift
 let site = try await Site.find("example.org")
-// Show the message, the files, site.name, site.send?.url and site.audience first.
+// Show the message, the files, site.name, site.send?.url and site.visibility first.
 if let destination = site.send {
     let delivery = try await Connection.direct.send(report, to: destination)
 }
@@ -88,7 +88,7 @@ When a person says that a report is about a [security problem](security.html), a
 let contact = try await SecurityContact.find("example.org", site: site)
 ```
 
-It reads the site's `security.txt`, and falls back to `site.security`. For a GitHub repository it gives the project's security page. `way` is an email address, a page to open or a phone number. Show it to the person before sending. If there is none, use the site's own address only if `audience` is `private`.
+It reads the site's `security.txt`, and falls back to `site.security`. For a GitHub repository it gives the project's security page. `way` is an email address, a page to open or a phone number. Show it to the person before sending. If there is none, use the site's own address only if `visibility` is `private`.
 
 If the report is larger than the site accepts and the site takes files later, the message goes first and the files follow. `stored` is called once the message itself is safe.
 

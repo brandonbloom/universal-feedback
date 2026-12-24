@@ -44,7 +44,7 @@ test("a site description points only to this tracker", async t => {
   const { get, call } = setup(t);
   const site = await get("/.well-known/ufb.json");
   assert.equal(site.send.url, origin + "/feedback");
-  assert.equal(site.audience, "private");
+  assert.equal(site.visibility, "private");
   assert.equal(site.tracker.reports, origin + "/reports");
   assert.equal((await call("/.well-known/ufb.json", { who: sync })).status, 404);
   assert.equal((await call("/ufb")).status, 404);

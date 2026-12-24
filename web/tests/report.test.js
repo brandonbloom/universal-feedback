@@ -107,9 +107,9 @@ test("a site's description is checked before use", async () => {
     assert.equal(options.credentials, "omit");
     return json(doc);
   });
-  const site = await find({ name: "Board\u202e", audience: "all", send: { url: "/in" }, tracker: { reports: "https://10.0.0.1/" } });
+  const site = await find({ name: "Board\u202e", visibility: "all", send: { url: "/in" }, tracker: { reports: "https://10.0.0.1/" } });
   assert.deepEqual(site, {
-    origin: "https://example.org", name: "Board ", audience: undefined, privacy: undefined, form: undefined, email: undefined,
+    origin: "https://example.org", name: "Board ", visibility: undefined, privacy: undefined, form: undefined, email: undefined,
     identity: undefined, security: undefined,
     send: { url: "https://example.org/in", accepts: ["text/markdown", "application/zip"], maxBytes: undefined, later: false },
     tracker: { page: undefined, reports: undefined },

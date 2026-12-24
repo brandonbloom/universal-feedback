@@ -80,20 +80,20 @@ For a frontend error and a backend exception, keep two sources and link their ob
 
 Privacy is the deliberate exception to preservation. If a screenshot exposed something private, remove the sensitive original and derivatives, leave only safe replacement pixels and a minimal record that an excision occurred. A history of previous unredacted versions defeats the purpose. [Privacy](privacy.html) distinguishes this goal from today's whole-submission removal.
 
-<h2 id="trust-and-audience">Who will see my feedback?</h2>
+<h2 id="trust-and-visibility">Who will see my feedback?</h2>
 
 **Proposal.** A developer you trust might turn every submission into a public GitHub issue. You might happily share a bug description there and still want to keep a crash log on your device. A [site description](sink.html) can say whether reports are public or private. The sink spec defines this [visibility](sink.html#32-who-can-read-a-report). A description does not yet say how reports will be used or who they are forwarded to.
 
 Show two independent facts beside **Send**.
 
 - **Trust** reflects the reporter’s own choice. Keep a local trust store scoped to the person, device and exact destination. Let people inspect or revoke saved choices. A site cannot grant itself trust through discovery.
-- **Audience** describes who the destination says can see each part of the report, including forwarded copies. **Public** means anyone can read it. **Private** names a restricted audience, such as the support team. **Unknown** means the audience is unclear or undisclosed. A sign-in requirement tells you nothing about publication.
+- **Visibility** describes who the destination says can see each part of the report, including forwarded copies. **Public** means anyone can read it. **Private** means a restricted group, such as the support team. **Unknown** means the site doesn't say. A sign-in requirement tells you nothing about publication.
 
 Show the intended use in the draft with short labels such as **Public · Creates a GitHub issue**, **Private · Support team only** or **Shared with an AI service**. Name downstream recipients, show which fields and files they receive and link to the destination’s privacy policy. These are claims by the destination. The client cannot guarantee what happens after delivery.
 
 Keep private diagnostics out of public or unknown routes, even for trusted destinations. If a destination offers a separate private route, let the reporter choose it for the log and preview exactly what goes into the public issue. Otherwise, keep the log local and offer to send just the description. Withhold unchecked evidence from automatic forwarding and run [privacy checks](privacy.html) before sharing.
 
-Offer **This time**, **Always** and **Never** for individual data categories. Ask again if the audience, use or forwarding destination changes. Permission to send to a local receiver alone never authorizes forwarding to an AI service.
+Offer **This time**, **Always** and **Never** for individual data categories. Ask again if the visibility, use or forwarding destination changes. Permission to send to a local receiver alone never authorizes forwarding to an AI service.
 
 ## The website is part of the product
 

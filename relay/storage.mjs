@@ -259,7 +259,7 @@ async function remove(db, row) {
 /** The site description. A phone reaches the same things under a `base` of its own. */
 export function site(origin, base) {
   return {
-    name: "Private feedback", audience: "private", privacy: origin + "/security",
+    name: "Private feedback", visibility: "private", privacy: origin + "/security",
     send: { url: base + "/feedback", accepts: ["text/markdown", "application/zip"], maxBytes, later: true },
     tracker: { page: origin + "/tracker", reports: base + "/reports" },
   };

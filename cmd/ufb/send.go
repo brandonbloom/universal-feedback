@@ -58,7 +58,7 @@ func describe(site *ufb.Site) string {
 	if site.Name != "" {
 		text = fmt.Sprintf("%q at %s", site.Name, text)
 	}
-	switch site.Audience {
+	switch site.Visibility {
 	case "public":
 		return text + ", where anyone can read it"
 	case "private":
