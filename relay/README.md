@@ -57,6 +57,15 @@ With a token, the phone reaches `/feedback` and `/reports` under `/device`, and 
 
 To remove a lost phone, delete its row from `devices`. Its access ends at once. If the app is still on it, it comes back as a new phone that reaches nothing old. The log says why a proof was refused.
 
+## Reports from other apps
+
+An app on the same Cloudflare account can take feedback in its own page and pass it on, so nobody signs in twice. The report belongs to the person who sent it, as if they had sent it here.
+
+1. Set the Worker variable `APP_AUDS` to the Access audience of the app. Separate several with commas. Deploys keep it.
+2. Give the app's Worker a service binding to this one. For `GET /.well-known/ufb.json` and `POST /feedback`, it calls the same path on `https://feedback.fulbloom.com` with its own request's `Cf-Access-Jwt-Assertion`, `Content-Type` and body.
+
+The signature, the expiry and the family list are checked as for any other request. Such a sign-in can't read, answer or remove anything, or add files later, so the app should leave `later` out of what it tells its page. Take the audience out of `APP_AUDS` to stop an app.
+
 ## Agent access
 
 Only the service identity can use `/sync/`. Send both Access service headers and refuse redirects. [`ufb tracker`](../docs/cli.md) does this.
