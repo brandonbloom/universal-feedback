@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **[Install the web SDK](web.html#install) as a package.** Each version is attached to a GitHub release, starting with 0.1.0, so an app can depend on an exact one instead of copying files.
 - The [sink spec](sink.html#32-who-can-read-a-report) explains **visibility**: who can read a report, what private and public promise, and what happens when a site changes from one to the other. The [tracker spec](tracker.html) covers replies.
 - The [Swift SDK](swift.html#sign-in) can sign in to a receiver that asks who is writing, as the [identity spec](identity.html) describes. The household tracker's check of a phone follows that spec too. iPhone builds from before this keep working.
 - The [report format](sink.html) has an optional `from` field, for a name or `anonymous`. The [identity spec](identity.html#51-the-from-line) describes a **From** line that stays hidden until it matters. Apps don't show it yet.
