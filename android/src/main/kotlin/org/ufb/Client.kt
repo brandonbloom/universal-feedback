@@ -12,7 +12,7 @@ import okhttp3.HttpUrl
 class RefusedReport(val status: Int, val detail: String?) : IOException("The receiver answered $status.")
 
 /** Whether anyone can read the reports that a site takes. */
-enum class Audience { PUBLIC, PRIVATE }
+enum class Visibility { PUBLIC, PRIVATE }
 
 /**
  * An address that takes reports, and what it accepts.
@@ -29,10 +29,10 @@ data class Destination @JvmOverloads constructor(
 )
 
 /**
- * Where a site takes feedback, in its own words. Show the name, address and audience to the
+ * Where a site takes feedback, in its own words. Show the name, address and visibility to the
  * person before sending.
  *
- * @property audience Null if the site doesn't say.
+ * @property visibility Null if the site doesn't say.
  * @property privacy The address of a privacy page.
  * @property send Null if the site takes feedback only by email.
  * @property email Null if the site has an address for reports.
@@ -41,7 +41,7 @@ data class Destination @JvmOverloads constructor(
  */
 data class Site(
     val name: String?,
-    val audience: Audience?,
+    val visibility: Visibility?,
     val privacy: String?,
     val send: Destination?,
     val email: String?,
@@ -214,9 +214,9 @@ private fun readSite(site: JsonObject, base: HttpUrl): Site {
     return Site(
         // Hidden characters could make a name read as something else.
         name = site.text("name")?.replace(Regex("""[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]"""), " "),
-        audience = when (site.text("audience")) {
-            "public" -> Audience.PUBLIC
-            "private" -> Audience.PRIVATE
+        visibility = when (site.text("visibility")) {
+            "public" -> Visibility.PUBLIC
+            "private" -> Visibility.PRIVATE
             else -> null
         },
         privacy = site.link("privacy", base),

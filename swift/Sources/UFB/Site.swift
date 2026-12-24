@@ -1,9 +1,9 @@
 import Foundation
 
-/// Where a site takes feedback, in its own words. Show the name, address and audience
+/// Where a site takes feedback, in its own words. Show the name, address and visibility
 /// to the person before sending.
 public struct Site: Sendable, Equatable {
-    public enum Audience: String, Sendable { case `public`, `private` }
+    public enum Visibility: String, Sendable { case `public`, `private` }
 
     /// An address that takes reports, and what it accepts.
     public struct Destination: Sendable, Equatable {
@@ -25,7 +25,7 @@ public struct Site: Sendable, Equatable {
 
     public var name: String?
     /// Nil if the site doesn't say.
-    public var audience: Audience?
+    public var visibility: Visibility?
     public var privacy: URL?
     /// Nil if the site takes feedback only by email.
     public var send: Destination?
@@ -69,7 +69,7 @@ public struct Site: Sendable, Equatable {
 
         name = (site["name"] as? String).flatMap(plainText)
         person = (site["person"] as? String).flatMap(plainText)
-        audience = text(site["audience"]).flatMap(Audience.init)
+        visibility = text(site["visibility"]).flatMap(Visibility.init)
         privacy = link(site["privacy"])
         security = text(site["security"]).flatMap { SecurityContact($0) }
         let tracker = site["tracker"] as? [String: Any]

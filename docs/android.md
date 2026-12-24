@@ -42,6 +42,21 @@ Report report = new Report("Can I reorder tasks?", Collections.singletonMap("app
 report.writeTo(destination);
 ```
 
+<h2 id="shake">Shake to give feedback</h2>
+
+A shake can open your feedback screen. It's off unless you add it, and needs no permission.
+
+```kotlin
+private val shake by lazy {
+    ShakeToFeedback(this) { startActivity(Intent(this, FeedbackActivity::class.java)) }
+}
+
+override fun onResume() { super.onResume(); shake.start() }
+override fun onPause() { shake.stop(); super.onPause() }
+```
+
+`start` returns false on a device without a motion sensor, such as a TV. Pausing also keeps a second shake from opening feedback twice. Keep a visible way to open it, and let people turn the shake off.
+
 ## Check for private details
 
 `report.screen()` returns `findings`, the kinds of private details by path without the matched text, and `unchecked`, the files that only a person can check. It reads the message, fields, file names and text files up to 1 MiB. It misses things and removes nothing. In Java, call `ScreeningKt.screen(report)`.
@@ -62,7 +77,7 @@ Declare `android.permission.INTERNET` in your app.
 ```kotlin
 val client = Client()
 val site = client.find("example.org")
-// Show the message, the files, site.name, site.send?.url and site.audience first.
+// Show the message, the files, site.name, site.send?.url and site.visibility first.
 val delivery = site.send?.let { client.send(report, it) }
 ```
 

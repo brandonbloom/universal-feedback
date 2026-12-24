@@ -260,16 +260,16 @@ final class SignInTests: XCTestCase {
         let service = service()
         let signIn = try await signIn(service)
         var site = try Site(description: Data("""
-            {"name": "Lab", "audience": "private", "send": {"url": "https://feedback.example.net/feedback"},
+            {"name": "Lab", "visibility": "private", "send": {"url": "https://feedback.example.net/feedback"},
              "identity": {"resource": "https://feedback.example.net/", "site": "https://feedback.example.net/me"}}
             """.utf8), from: url("https://example.net"))
         await service.change("https://feedback.example.net/me", 200, """
-            {"name": "Other", "audience": "public", "person": "sam@example.org", "tracker": {"page": "/mine"},
+            {"name": "Other", "visibility": "public", "person": "sam@example.org", "tracker": {"page": "/mine"},
              "send": {"url": "https://feedback.example.net/elsewhere", "maxBytes": 9}}
             """)
         let own = try await site.personal(for: signIn, using: service.connection)
         XCTAssertEqual([own.name, own.person, own.send?.url.path, own.trackerPage?.path], ["Lab", "sam@example.org", "/feedback", "/mine"])
-        XCTAssertEqual(own.audience, .private)
+        XCTAssertEqual(own.visibility, .private)
         XCTAssertEqual(own.send?.maxBytes, 9)
         site.identity = nil
         let same = try await site.personal(for: signIn, using: service.connection)

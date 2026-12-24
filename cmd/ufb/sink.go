@@ -18,7 +18,7 @@ func serveSink(args []string) error {
 	port := flags.Int("port", 8788, "loopback port")
 	dir := flags.String("dir", "feedback", "private folder for reports")
 	name := flags.String("name", "", "who receives the feedback")
-	audience := flags.String("audience", "", "public or private")
+	visibility := flags.String("visibility", "", "public or private")
 	formPath := flags.String("form", "", "JSON file listing details to ask for")
 	tracker := flags.Bool("tracker", false, "let people on this computer follow, answer and remove reports")
 	maxBytes := flags.Int64("max-bytes", 0, "largest request (default 32 MiB)")
@@ -29,8 +29,8 @@ func serveSink(args []string) error {
 	if flags.NArg() != 0 {
 		return errors.New(usage)
 	}
-	if *audience != "" && *audience != "public" && *audience != "private" {
-		return errors.New("-audience must be public or private")
+	if *visibility != "" && *visibility != "public" && *visibility != "private" {
+		return errors.New("-visibility must be public or private")
 	}
 	var form json.RawMessage
 	if *formPath != "" {
@@ -50,7 +50,7 @@ func serveSink(args []string) error {
 	}
 	server := http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", *port),
-		Handler:           &sink.Handler{Store: store, Name: *name, Audience: *audience, Form: form, Tracker: *tracker, MaxBytes: *maxBytes, AnyOrigin: *anyOrigin},
+		Handler:           &sink.Handler{Store: store, Name: *name, Visibility: *visibility, Form: form, Tracker: *tracker, MaxBytes: *maxBytes, AnyOrigin: *anyOrigin},
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 	}

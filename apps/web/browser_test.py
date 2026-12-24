@@ -669,7 +669,7 @@ def narrate(browser, base, folder):
     warning = page.get_by_role("dialog", name="Check your draft")
     posts = []
     sites = {
-        "list.test": {"name": "Little List", "audience": "public", "form": [
+        "list.test": {"name": "Little List", "visibility": "public", "form": [
             {"label": "Where it happened", "fields": [
                 {"name": "platform", "label": "Platform", "options": ["web", "ios"]},
                 {"name": "browser", "label": "Browser", "when": {"platform": ["web"]}},
@@ -677,7 +677,7 @@ def narrate(browser, base, folder):
                 {"name": "log", "label": "App log", "file": ["text/plain"], "important": True},
             ]},
         ]},
-        "other.test": {"name": "Other", "audience": "private", "privacy": "/privacy"},
+        "other.test": {"name": "Other", "visibility": "private", "privacy": "/privacy"},
     }
 
     def serve(request):
@@ -797,7 +797,7 @@ def security(browser, base, folder):
     page.on("pageerror", lambda error: errors.append(str(error)))
     source(page, base)
     files = {"https://public.test/.well-known/ufb.json": json.dumps(
-                 {"name": "Board", "audience": "public", "send": {"url": "/in"}, "security": "security@public.test"}),
+                 {"name": "Board", "visibility": "public", "send": {"url": "/in"}, "security": "security@public.test"}),
              "https://bare.test/.well-known/security.txt": "Contact: https://bare.test/report\n"}
 
     def site(route):

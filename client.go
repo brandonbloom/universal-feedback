@@ -23,10 +23,10 @@ import (
 // own claims. Show them to the reporter before sending.
 type Site struct {
 	Name string `json:"name"`
-	// Audience is "public", "private" or empty if the site doesn't say.
-	Audience string `json:"audience"`
-	Privacy  string `json:"privacy"`
-	Send     struct {
+	// Visibility is "public", "private" or empty if the site doesn't say.
+	Visibility string `json:"visibility"`
+	Privacy    string `json:"privacy"`
+	Send       struct {
 		URL      string   `json:"url"`
 		Accepts  []string `json:"accepts"`
 		MaxBytes int64    `json:"maxBytes"`
@@ -142,8 +142,8 @@ func (c Client) Discover(ctx context.Context, page string) (*Site, error) {
 	if site.Send.URL == "" && site.Email == "" {
 		return nil, fmt.Errorf("%s doesn't say where to send feedback", base.Host)
 	}
-	if site.Audience != "public" && site.Audience != "private" {
-		site.Audience = ""
+	if site.Visibility != "public" && site.Visibility != "private" {
+		site.Visibility = ""
 	}
 	for _, address := range []*string{&site.Send.URL, &site.Tracker.Page, &site.Tracker.Reports} {
 		if *address == "" {

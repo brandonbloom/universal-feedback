@@ -56,10 +56,10 @@ type reportKey struct {
 // destination is what the reporter approves. Everything but Send is the site's
 // own claim.
 type destination struct {
-	Send     string `json:"send" jsonschema:"address the report goes to, or empty while the receiver can't be reached"`
-	Name     string `json:"name,omitempty"`
-	Audience string `json:"audience" jsonschema:"public, private or unknown"`
-	Privacy  string `json:"privacy,omitempty"`
+	Send       string `json:"send" jsonschema:"address the report goes to, or empty while the receiver can't be reached"`
+	Name       string `json:"name,omitempty"`
+	Visibility string `json:"visibility" jsonschema:"public, private or unknown"`
+	Privacy    string `json:"privacy,omitempty"`
 }
 type preview struct {
 	ID          string              `json:"draft_id"`
@@ -119,7 +119,7 @@ func feedbackServer(address string, limit int) (*mcp.Server, error) {
 	}, f.draft)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "review_feedback",
-		Description: "Show a draft with its current destination, audience and screening categories.",
+		Description: "Show a draft with its current destination, visibility and screening categories.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes},
 	}, f.review)
 	mcp.AddTool(s, &mcp.Tool{
@@ -151,14 +151,14 @@ var errDraft = errors.New("unknown or expired draft")
 func (f *feedbackSession) discover(ctx context.Context) (*ufb.Site, destination, error) {
 	site, err := ufb.Client{}.Discover(ctx, f.address)
 	if err != nil {
-		return nil, destination{Audience: "unknown"}, errors.New("cannot read the receiver's description")
+		return nil, destination{Visibility: "unknown"}, errors.New("cannot read the receiver's description")
 	}
 	if site.Send.URL == "" {
-		return nil, destination{Audience: "unknown"}, errors.New("the receiver only takes email")
+		return nil, destination{Visibility: "unknown"}, errors.New("the receiver only takes email")
 	}
-	to := destination{Send: site.Send.URL, Name: site.Name, Audience: site.Audience, Privacy: site.Privacy}
-	if to.Audience == "" {
-		to.Audience = "unknown"
+	to := destination{Send: site.Send.URL, Name: site.Name, Visibility: site.Visibility, Privacy: site.Privacy}
+	if to.Visibility == "" {
+		to.Visibility = "unknown"
 	}
 	return site, to, nil
 }

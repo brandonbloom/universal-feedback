@@ -25,9 +25,9 @@ const (
 // and the addresses that take their late files.
 type Handler struct {
 	Store *Store
-	// Name, Audience and Privacy describe the receiver to reporters. Audience is
+	// Name, Visibility and Privacy describe the receiver to reporters. Visibility is
 	// "public", "private" or empty when undecided.
-	Name, Audience, Privacy string
+	Name, Visibility, Privacy string
 	// Form is the JSON list of details to ask for. Empty means none.
 	Form json.RawMessage
 	// PublicURL is the sink's own origin, such as https://feedback.example.net.
@@ -130,7 +130,7 @@ func (h *Handler) describe(w http.ResponseWriter, req *http.Request) error {
 			"later":    true,
 		},
 	}
-	for key, value := range map[string]string{"name": h.Name, "audience": h.Audience, "privacy": h.Privacy} {
+	for key, value := range map[string]string{"name": h.Name, "visibility": h.Visibility, "privacy": h.Privacy} {
 		if value != "" {
 			site[key] = value
 		}

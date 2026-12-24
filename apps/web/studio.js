@@ -191,7 +191,7 @@ async function routeSecurity() {
     const started = lookupId;
     const contact = await findSecurityContact(page, site).catch(() => undefined);
     if (started !== lookupId || secure !== mark) return;
-    mark.route = securityRoute({ contact, audience: site?.audience });
+    mark.route = securityRoute({ contact, visibility: site?.visibility });
     // Most sites don't let another page read the file, so offer to open it.
     if (!contact || contact.from === "ufb.json")
       mark.route.file = securityFile(page);
@@ -233,7 +233,7 @@ function showDestination(missing) {
     choices.push(mark);
   }
   $("about").replaceChildren(...(selected || place) && choices.length ? destinationDetails(document, {
-    name: selected?.name, address: selected?.url, audience: selected?.audience, privacy: selected?.privacy,
+    name: selected?.name, address: selected?.url, visibility: selected?.visibility, privacy: selected?.privacy,
     quiet: !selected || demo || Boolean(email), choices,
   }) : []);
   showSecurity();
@@ -754,7 +754,7 @@ async function checkEvidence(sending = false) {
     }
     if (selected.email && files.reduce((sum, { file }) => sum + file.size, 0) > 14e6)
       notices.push("These files may be too large to email. Many mail services stop at about 20 MB.");
-    if (selected.audience === "public") notices.push("Anyone will be able to read this report.");
+    if (selected.visibility === "public") notices.push("Anyone will be able to read this report.");
   }
   const open = imported ? [] : suggested.choices();
   if (open.length) notices.unshift(open.length === 1
@@ -766,7 +766,7 @@ async function checkEvidence(sending = false) {
     message, types, notices, proceed: verb + " anyway",
     customize(panel) {
       if (open.length) suggested.showChoices(panel, open, verb);
-      if (sending && selected?.audience === "public" && !secure && !imported) offerPrivate(document, panel, () => { markNext = true; });
+      if (sending && selected?.visibility === "public" && !secure && !imported) offerPrivate(document, panel, () => { markNext = true; });
     },
   });
 }
