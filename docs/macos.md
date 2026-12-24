@@ -105,7 +105,7 @@ Check **To** at the top of the draft. Click the info button to inspect the exact
 
 **Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. If a suggested screenshot could be the missing one, choose **Add Screenshot** or **Send Without It**. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
 
-The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** sends the same report to the same destination, so it counts once. Choose **Edit** to change the content. Changes create a new report and leave any accepted copy at the receiver.
+The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** sends the same report to the same destination, so it counts once. Choose **Edit as New Draft** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
 <h2 id="email">Email your feedback to anyone</h2>
 

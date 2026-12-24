@@ -547,7 +547,8 @@ struct Editor: View {
                     .buttonStyle(QuietIconStyle(size: 32))
                     .disabled(model.capture.active)
                 } else if !model.busy, !model.sent {
-                    Button("Edit") { model.edit() }.padding(.leading, 7)
+                    Button("Edit as New Draft") { model.edit() }.padding(.leading, 7)
+                        .help("The first copy may have arrived. A changed report counts as another one.")
                 }
                 // Everything here is about sending, so it sits with the button.
                 VStack(alignment: .trailing, spacing: 4) { notes }
