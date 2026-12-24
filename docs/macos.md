@@ -19,7 +19,7 @@ Click the menu bar icon, or press Option-Shift-Command-F from any app. The scree
 The picture is of the moment you opened the form, so it can catch an open menu or a message that has since gone. A click on a window shows it as it looked, including anything in front of it. The frozen screen stays in memory until the form closes. Only the parts you pick go into the draft.
 
 - **Record.** Hold Option, or choose the video button, then click a window or drag over an area. The form steps aside while it records the live screen without sound for up to 30 seconds. Click the red timer in the menu bar to stop. This needs macOS 15 or later.
-- **Use the full form.** The arrows beside **Send** open the [full form](#compose) with everything in place, where you can add files, a subject or another destination. The arrows at its top right bring you back.
+- **Use the full form.** The arrows beside **Send** open the [full form](#compose) with everything in place, where you can add files, a subject or another destination. The arrows in its toolbar bring you back.
 - **Come back later.** Press Escape, choose **×** or switch to another app. The form closes and keeps your draft.
 - **Without [screen access](#screen-access)**, the form still opens for writing. Choose **Allow** to add pictures.
 
@@ -47,13 +47,13 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 <h2 id="compose">Use the full form</h2>
 
 1. Open the full form with the arrows in [Quick Feedback](#quick), or choose **New Draft…** in the feedback window.
-2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose **Add → Choose Files…**. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
-3. Choose **+ Subject** to add a subject. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
+2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose the paperclip (Shift-Command-A). One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
+3. Type a **Subject** if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
 4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
-The reporting app name and version identify Feedback itself. They travel with new reports even if you omit the app you were using. Retries keep the original values.
+The reporting app name and version identify Feedback itself. They travel with new reports even if you omit the app you were using, and the menu beside **Send** shows them. Retries keep the original values.
 
 Check the draft before sending. You can see image thumbnails, expand text previews up to 4 KiB and remove attachments. Click an image to enlarge it or choose **Inspect…** beside any file. **Save As…** saves a copy of the attachment from the draft, even offline. If a file changes on disk, remove it and select it again to include those changes.
 
@@ -80,9 +80,9 @@ Choose **Allow** in Quick Feedback, or beside **Screen Recording** in the full f
 - To avoid dragging, use the add button under the list and choose Feedback in Finder.
 - macOS can ignore an old permission after an update, even though its switch looks on. **Allow** clears Feedback’s old entry first. Other apps keep theirs.
 
-Choose **Capture → Screenshot** or **Capture → Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. Display captures need [screen access](#screen-access). The system picker doesn’t. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
+Open the camera menu and choose **Screenshot** or **Record silent video**. Pick **Current Display**, **All Displays** for one file per display, or **Choose Windows, Apps or Display…** to use the system picker. Display captures need [screen access](#screen-access). The system picker doesn’t. Direct display captures exclude the feedback app. Check the preview for other apps and notifications.
 
-On macOS 15 or later, **Stop** adds the recording to the draft. **Cancel** or closing the draft discards it. You can also stop or cancel from the menu bar. Recording stops after 30 seconds and includes no microphone or system audio. Use **Preview Recording** to check a clip. On macOS 14, use **Choose Files…** to add an existing video.
+On macOS 15 or later, **Stop** adds the recording to the draft. **Cancel** or closing the draft discards it. You can also stop or cancel from the menu bar. Recording stops after 30 seconds and includes no microphone or system audio. Use **Preview Recording** to check a clip. On macOS 14, use the paperclip to add an existing video.
 
 Each capture can add up to 64 MiB within the draft’s file limits. If a capture exceeds those limits, the app discards the entire capture. Try a shorter clip or a single window.
 
@@ -114,13 +114,17 @@ The composer then closes and lists the report under **Sent feedback**. It can’
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
-The last line says “Sent with UFB” with a link, which is the same for everyone. Turn off **Mention UFB** to leave it out of this and later emails.
+The last line says “Sent with UFB” with a link, which is the same for everyone. Clear the checkbox above **Open Email** to leave it out of this and later emails.
 
 <img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with Open Email">
 
 Apple Mail receives the files directly. Other mail apps don’t accept files this way. The composer first names the files to attach, then opens the message and shows them in Finder.
 
 **Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
+
+<h2 id="from">Say who it’s from</h2>
+
+To add your name, open the menu beside **Send** and choose **Say Who This Is From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. The person who gets an email always sees your address, so **Anonymous** isn’t offered there.
 
 <h2 id="security">Report a security problem</h2>
 
@@ -137,7 +141,7 @@ These reports stay out of **Sent feedback**. A saved draft stays until you send 
 
 Choose **Show All Feedback** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
-Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. The trash button deletes a draft and its local attachments after confirmation. This also removes its retry information.
+Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. Point at a draft and choose the trash button, or right-click it, to delete the draft and its local attachments after confirmation. This also removes its retry information.
 
 **Resume Draft** (Command-N) returns to your active draft. **New Draft…** (Shift-Command-N) starts another. Drafts include the message, subject, selected app details, email address or receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 

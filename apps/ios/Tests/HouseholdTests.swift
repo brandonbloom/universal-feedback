@@ -9,47 +9,19 @@ private let site: Site = {
 }()
 
 final class HouseholdTests: XCTestCase {
-    private func cookie(domain: String = "feedback.fulbloom.com", secure: Bool = true,
-                        name: String = "CF_Authorization", expires: Date = Date().addingTimeInterval(900)) throws -> HTTPCookie {
-        var properties: [HTTPCookiePropertyKey: Any] = [
-            .name: name, .value: "synthetic.test.cookie", .domain: domain, .path: "/", .expires: expires
-        ]
-        if secure { properties[.secure] = "TRUE" }
-        return try XCTUnwrap(HTTPCookie(properties: properties))
-    }
-
-    func testLoginOrigins() {
-        XCTAssertTrue(Household.allowsNavigation(Household.login))
-        XCTAssertTrue(Household.allowsNavigation(URL(string: "https://fulbloom.cloudflareaccess.com/cdn-cgi/access/login")))
-        for input in ["https://other.cloudflareaccess.com", "https://feedback.fulbloom.com.example.org",
-                      "https://feedback.fulbloom.com:444", "http://feedback.fulbloom.com",
-                      "https://example.org@feedback.fulbloom.com", "https://feedback.fulbloom.com@example.org",
-                      "https://example.org", "https://fulbloom.cloudflareaccess.com.evil.org", "file:///tmp/a"] {
-            XCTAssertFalse(Household.allowsNavigation(URL(string: input)), input)
-        }
-    }
-
-    func testLoginCookieScope() throws {
-        XCTAssertNil(HouseholdAccess(cookie: try cookie(domain: ".fulbloom.com")))
-        XCTAssertNil(HouseholdAccess(cookie: try cookie(domain: "fulbloom.cloudflareaccess.com")))
-        XCTAssertNil(HouseholdAccess(cookie: try cookie(secure: false)))
-        XCTAssertNil(HouseholdAccess(cookie: try cookie(name: "session")))
-        XCTAssertNil(HouseholdAccess(cookie: try cookie(expires: Date().addingTimeInterval(-10))))
-    }
-
-    func testCredentialBoundToRelay() throws {
-        let access = try XCTUnwrap(HouseholdAccess(cookie: cookie()))
-        let original = URLRequest(url: Household.login)
-        let authorized = try access.authorized(original)
-        XCTAssertEqual(authorized.value(forHTTPHeaderField: "Cookie"), "CF_Authorization=synthetic.test.cookie")
-        XCTAssertNil(original.value(forHTTPHeaderField: "Cookie"))
+    func testCredentialBoundToTracker() throws {
+        let access = try XCTUnwrap(HouseholdAccess(signIn: sampleSignIn(resource: "https://feedback.fulbloom.com/")))
+        XCTAssertFalse(access.onDevice)
+        XCTAssertNil(HouseholdAccess(signIn: try sampleSignIn(resource: "https://feedback.example.net/")))
+        XCTAssertNil(HouseholdAccess(signIn: try sampleSignIn(resource: "https://feedback.fulbloom.com/", seconds: -10)))
         for url in ["https://fulbloom.cloudflareaccess.com/feedback", "https://other.example/feedback",
                     "http://localhost:57704/feedback", "https://feedback.fulbloom.com/sync/pending",
-                    "https://feedback.fulbloom.com:8443/feedback"] {
-            XCTAssertThrowsError(try access.authorized(URLRequest(url: XCTUnwrap(URL(string: url)))))
+                    "https://feedback.fulbloom.com:8443/feedback", "https://feedback.fulbloom.com",
+                    "https://feedback.fulbloom.com.example.org/feedback", "http://feedback.fulbloom.com/feedback",
+                    "https://example.org@feedback.fulbloom.com/feedback"] {
+            XCTAssertThrowsError(try access.authorized(URLRequest(url: XCTUnwrap(URL(string: url)))), url)
         }
-        XCTAssertThrowsError(try access.authorized(URLRequest(url: Household.origin)))
-        for path in ["feedback", "reports/1/files/attachments%2Fa.png"] {
+        for path in ["feedback", ".well-known/ufb.json", "reports/1/files/attachments%2Fa.png"] {
             XCTAssertNoThrow(try access.authorized(URLRequest(url: XCTUnwrap(URL(string: "https://feedback.fulbloom.com/" + path)))))
         }
     }

@@ -1,3 +1,5 @@
+import { bindMenu, iconAction } from "./draft-media.js";
+import { icon } from "./icons.js";
 import { feedbackReference, nextFeedbackNumber } from "./draft.js";
 
 // Only handle image files deliberately pasted into the active message field.
@@ -47,38 +49,65 @@ export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
   }, true);
 }
 
-// Keep text entry, file picking and the capture toolbar identical in the SDK
-// dialog and Bundle Studio. The host owns capture lifetimes and draft storage.
-export function mountDraftFields(container, { onFiles, embed = false }) {
+/**
+ * Keep text entry, file picking and capture identical in the SDK dialog and
+ * Bundle Studio. The host owns capture lifetimes and draft storage.
+ * @param {HTMLElement} container Where the message and subject go.
+ * @param {object} options
+ * @param {HTMLElement} options.toolbar Where the buttons go, beside Send.
+ * @param {Function} options.onFiles Attaches the files someone chose.
+ * @param {Function} [options.locked] Whether edits are paused.
+ * @param {boolean} [options.embed] Whether a page owns this draft.
+ */
+export function mountDraftFields(container, { toolbar, onFiles, locked, embed = false }) {
   container.innerHTML = `
     <div id="message-box">
       <textarea id="message" ${embed ? "autofocus" : ""} rows="4" autocomplete="off"
         maxlength="16384" aria-label="Message" placeholder="What did you notice?"></textarea>
-      <div id="tools" role="group" aria-label="Feedback tools">
-        <button type="button" id="pick">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="m20 11-8.5 8.5a6 6 0 0 1-8.5-8.5L12 2a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8L14 6"/>
-          </svg>Attach
-        </button>
-        <input id="files" type="file" multiple hidden>
-        <button type="button" id="capture">Screenshot</button>
-        <button type="button" id="record">Record screen</button>
-        ${embed ? `<button type="button" id="tab" hidden>Add tab screenshot</button>
-          <button type="button" id="annotate" hidden>Annotate page</button>` : ""}
-        <div id="extra"></div>
-      </div>
     </div>
-    <label for="subject">Subject (optional) <span id="generated" hidden>· Generated</span></label>
-    <input id="subject" autocomplete="off" placeholder="Summarize the issue">`;
+    <label for="subject">Subject</label>
+    <input id="subject" autocomplete="off" placeholder="Optional">`;
+  toolbar.setAttribute("role", "group");
+  toolbar.setAttribute("aria-label", "Feedback tools");
+  toolbar.innerHTML = `
+    <button type="button" id="pick" class="plain icon-button" aria-label="Attach files" title="Attach files">${icon("attach", 20)}</button>
+    <input id="files" type="file" multiple hidden>
+    <button type="button" id="shoot" class="plain icon-button" aria-label="Capture" title="Capture">${icon("camera", 20)}</button>
+    <div id="captures" class="tool-menu">
+      <button type="button" id="capture">Screenshot</button>
+      <button type="button" id="record">Record screen</button>
+      ${embed ? '<button type="button" id="tab" hidden>Add tab screenshot</button>' : ""}
+    </div>
+    ${embed ? `<button type="button" id="annotate" class="plain icon-button" hidden aria-label="Annotate page" title="Annotate page">${icon("annotate", 20)}</button>` : ""}
+    <button type="button" id="add-tool" class="plain icon-button" hidden aria-label="Add more" title="Add more">${icon("plus", 20)}</button>
+    <div id="extra" class="tool-menu"></div>`;
+  const find = selector => toolbar.querySelector(selector);
 
   // Detect availability without requesting access. The picker runs only
   // when a person chooses capture, and Attach remains available on denial.
   const canCapture = typeof navigator.mediaDevices?.getDisplayMedia === "function";
-  container.querySelector("#capture").hidden = !canCapture;
-  container.querySelector("#record").hidden = !canCapture || typeof globalThis.MediaRecorder !== "function";
-  const files = container.querySelector("#files");
-  container.querySelector("#pick").onclick = () => files.click();
+  find("#capture").hidden = !canCapture;
+  find("#record").hidden = !canCapture || typeof globalThis.MediaRecorder !== "function";
+  const shoot = find("#shoot"), captures = find("#captures");
+  const ways = () => [...captures.children].filter(way => !way.hidden);
+  const update = () => {
+    const only = ways();
+    shoot.hidden = !only.length;
+    shoot.title = only.length === 1 ? only[0].textContent : "Capture";
+    shoot.setAttribute("aria-label", shoot.title);
+  };
+  new MutationObserver(update).observe(captures, { subtree: true, childList: true, attributeFilter: ["hidden"] });
+  update();
+  bindMenu(shoot, captures, () => {
+    if (locked?.()) return true;
+    const only = ways();
+    if (only.length !== 1) return false;
+    only[0].click(); // Nothing to choose from.
+    return true;
+  });
+  bindMenu(find("#add-tool"), find("#extra"), locked);
+  const files = find("#files");
+  find("#pick").onclick = () => files.click();
   files.onchange = () => {
     const chosen = [...files.files];
     files.value = "";
@@ -89,63 +118,49 @@ export function mountDraftFields(container, { onFiles, embed = false }) {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
     #message-box textarea{width:100%;display:block;border:0;outline:none!important;margin:0}
-    #tools[popover]{position:fixed;inset:auto;margin:0;background:var(--paper);color:var(--ink);box-shadow:0 6px 30px #16233533;border:1px solid var(--edge);border-radius:12px;padding:5px;gap:2px;max-height:65dvh;overflow:auto}
-    #tools[popover]:not(:popover-open),#tools button[hidden]{display:none}
-    #tools[popover]:popover-open{display:grid}
-    #tools button{display:inline-flex;align-items:center;justify-content:start;gap:6px;color:var(--ink);border:0;background:transparent;padding:7px 9px;font-size:13px}
-    #tools button:hover{background:var(--tint)}
-    #extra{display:contents}
-    #generated{font-size:12px;color:var(--brand)}
-    #subject-row{display:flex;align-items:center;border-bottom:1px solid var(--edge)}
-    #subject-row>div{flex:1;min-width:0}
-    #subject-row label{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:12px;font-weight:400;color:var(--muted)}
-    #subject-row input{width:100%;margin:0;border-radius:0;border:0;padding:3px 0 8px}
-    @media(max-width:520px){#subject-row input{font-size:16px}}
+    #subject-row{position:relative;display:flex;align-items:center;gap:0 6px;min-height:40px;border-bottom:1px solid var(--edge)}
+    #subject-row label{flex:none;width:calc(var(--labels,64px) - 6px);margin:0;font-size:14px;font-weight:400;color:var(--muted)}
+    #subject-row input{flex:1;min-width:0;margin:0;border-radius:0;border:0;outline:none;background:none;padding:8px 0;font-size:14px;font-weight:500}
+    #subject-row input::placeholder{font-weight:400}
+    #generated{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+    @media(max-width:520px){
+      #subject-row input{font-size:16px}
+      #generated span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    }
   `);
   const root = container.getRootNode();
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 }
 
 /**
- * Keep the subject out of the way until someone adds one.
+ * Show the subject as one quiet row, and say when it was generated.
  * @param {object} options
  * @param {HTMLInputElement} options.field The subject field from mountDraftFields.
- * @param {HTMLButtonElement} options.add Button that shows the field.
  * @param {Function} options.changed Called after an edit or removal.
  */
-export function mountSubject({ field, add, changed }) {
+export function mountSubject({ field, changed }) {
   const container = field.parentNode;
   const label = container.querySelector(`label[for="${field.id}"]`);
-  const generated = label.querySelector("#generated");
   const row = document.createElement("div");
   row.id = "subject-row";
-  const text = document.createElement("div");
-  text.append(label, field);
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "plain";
-  remove.textContent = "×";
-  remove.setAttribute("aria-label", "Remove subject");
-  row.append(text, remove);
+  const generated = document.createElement("span");
+  generated.id = "generated";
+  generated.innerHTML = icon("sparkle", 14);
+  generated.append(document.createElement("span"));
+  generated.lastChild.textContent = "Generated";
+  const remove = iconAction("Remove subject", "close", undefined, 14);
+  row.append(label, field, generated, remove);
   container.prepend(row);
   let source;
-  function show(visible) {
-    row.hidden = !visible;
-    add.hidden = visible || field.readOnly;
-    remove.hidden = field.readOnly;
-  }
   function mark(value) {
     source = value;
-    generated.hidden = !value;
+    generated.hidden = remove.hidden = !value || field.readOnly;
+    row.hidden = field.readOnly && !field.value;
   }
-  add.onclick = () => {
-    show(true);
-    field.focus();
-  };
   remove.onclick = () => {
     api.fill();
     changed();
-    add.focus();
+    field.focus();
   };
   field.oninput = () => {
     mark(undefined);
@@ -159,13 +174,12 @@ export function mountSubject({ field, add, changed }) {
     get source() { return source; },
     fill(value, from) {
       field.value = value ?? "";
-      show(Boolean(value));
       mark(from);
     },
     /** Show a subject without letting anyone change it. */
     set readOnly(value) {
       field.readOnly = value;
-      show(Boolean(field.value));
+      mark(source);
     },
   };
   api.fill();

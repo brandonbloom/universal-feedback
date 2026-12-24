@@ -63,7 +63,7 @@ with sync_playwright() as playwright:
       navigator.mediaDevices.getDisplayMedia = () => { window.requested = true };
       await (await import("./embed.js")).present({message:"Keep this draft"});
     }""")
-    failed.locator("#add-tool").click()
+    failed.locator("#shoot").click()
     failed.locator("#record").click()
     failed.get_by_text("Capture unavailable.", exact=False).wait_for()
     expect(failed.locator("#message")).to_have_value("Keep this draft")
@@ -83,7 +83,7 @@ with sync_playwright() as playwright:
     }""")
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
-        "report.js", "message.js", "message-editor.js",
+        "report.js", "message.js", "message-editor.js", "from.js", "destination-details.js", "icons.js", "signature.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -135,12 +135,12 @@ with sync_playwright() as playwright:
       };
     }""")
     assert "collect.js" not in requests
-    page.locator("#add-tool").click()
+    page.locator("#shoot").click()
     page.locator("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
     assert requests.count("collect.js") == 1
     expect(page.locator(".attachment video")).to_have_count(0)
-    page.locator("#add-tool").click()
+    page.locator("#shoot").click()
     page.locator("#record").click()
     page.get_by_text("Stop recording").wait_for()
     page.evaluate("framesReady")
@@ -212,8 +212,8 @@ with sync_playwright() as playwright:
     assert list(read(exported.value.path())[2].values()) == [b"one.txt", b"two.txt"]
     page.get_by_role("button", name="Remove two.txt").click()
     page.mouse.click(1, 1)
-    expect(discard.get_by_text("Keep draft open")).to_be_focused()
-    drop(discard.get_by_text("Keep draft open"), ["locked.txt"])
+    expect(discard.get_by_text("Keep writing")).to_be_focused()
+    drop(discard.get_by_text("Keep writing"), ["locked.txt"])
     page.keyboard.press("Escape")
     expect(discard).to_have_count(0)
     expect(page.locator("#items pre")).to_have_text("one.txt")
@@ -249,7 +249,7 @@ with sync_playwright() as playwright:
     warning = page.get_by_text("Check files and media metadata", exact=False)
     assert not warning.is_visible()
     page.locator("#add-tool").click()
-    page.get_by_text("+ Outline").click()
+    page.get_by_text("Outline", exact=True).click()
     warning.wait_for()
     page.locator("input[type=file]").set_input_files(
         {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
@@ -307,7 +307,7 @@ with sync_playwright() as playwright:
     save_bundle(page)
     page.get_by_text("Preview the scrub or clear", exact=False).wait_for()
     page.locator("#add-tool").click()
-    page.get_by_text("+ Slow").click()
+    page.get_by_text("Slow", exact=True).click()
     page.get_by_text("Preview scrub").click()
     page.get_by_text("Apply changes").click()
     page.evaluate("finish()")
@@ -372,11 +372,11 @@ with sync_playwright() as playwright:
     drop(page.locator("#notice"), ["locked.txt"])
     expect(page.locator("#items pre")).to_have_count(0)
     page.mouse.click(1, 1)
-    discard.get_by_text("Keep draft open").click()
+    discard.get_by_text("Keep writing").click()
     expect(page.locator("#where")).to_have_count(0)
     expect(page.locator("#notice")).to_have_text("Public <b>issue</b>")
     expect(page.locator("#notice b")).to_have_count(0)
-    page.get_by_role("button", name="Retry delivery").click()
+    page.get_by_role("button", name="Retry").click()
     expect(success.get_by_role("heading")).to_have_text("Feedback #2 sent")
     details.click()
     expect(success.locator("#reference")).to_contain_text("Your copy")
@@ -509,7 +509,7 @@ with sync_playwright() as playwright:
         });
         dialog.addEventListener("close", () => closes++, {once: true});
     }""")
-    expect(page.locator("#where")).to_contain_text("To https://sample.invalid")
+    expect(page.locator("#where")).to_contain_text("https://sample.invalid")
     expect(privacy).to_be_hidden()
     expect(page.locator("#made-with")).to_have_text("Reporter 1.2.0")
     expect(page.locator("#app-details")).to_have_text("List / Search")
@@ -537,12 +537,12 @@ with sync_playwright() as playwright:
     editor.locator("#done").click()
     expect(page.locator("#annotations li")).to_contain_text("Make this larger")
     page.mouse.click(1, 1)
-    discard.get_by_text("Keep draft open").click()
+    discard.get_by_text("Keep writing").click()
     updated = save()[0]
     assert updated["id"] != original[0]["id"]
     assert page.evaluate("closes") == 0
     page.locator("#close").click()
-    discard.get_by_text("Keep draft open").click()
+    discard.get_by_text("Keep writing").click()
     page.clock.install()
     page.emulate_media(reduced_motion="reduce")
     page.locator("#send").click()
@@ -559,6 +559,19 @@ with sync_playwright() as playwright:
     page.clock.fast_forward(3200)
     page.wait_for_function("closes === 1")
     expect(success).to_have_count(0)
+    # Send waits for something to send. A keyboard can send from the message.
+    page.evaluate("""async () => {
+        const { present } = await import("./embed.js");
+        await present({selectedText: "", delivery: {url: location.origin, async send(report) { window.typed = report.message; }}});
+    }""")
+    expect(page.locator("#send")).to_be_disabled()
+    page.locator("#message").press("Control+Enter")
+    page.locator("#message").fill("Typed")
+    page.locator("#message").press("Control+Enter")
+    expect(details).to_have_text("#5")
+    assert page.evaluate("typed") == "Typed"
+    page.keyboard.press("Escape")
+    expect(success).to_have_count(0)
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
         const dialog = await present({
@@ -568,12 +581,12 @@ with sync_playwright() as playwright:
         dialog.addEventListener("close", () => closes++);
     }""")
     page.locator("#send").click()
-    expect(details).to_have_text("#5")
+    expect(details).to_have_text("#6")
     details.click()
     page.clock.fast_forward(3500)
     expect(success.locator("#submitted")).to_have_text("Example <b>text</b>")
     expect(success.locator("#submitted b")).to_have_count(0)
-    assert page.evaluate("Object.values(sessionStorage)") == ["5"]
+    assert page.evaluate("Object.values(sessionStorage)") == ["6"]
     expect(success.locator("#reference code")).to_have_text("Corkboard #12")
     expect(success.get_by_role("link", name="Track this")).to_have_attribute("href", "https://sample.invalid/12")
     expect(success.locator("#reference span")).to_have_count(0)
@@ -751,8 +764,12 @@ with sync_playwright() as playwright:
         });
     }""")
     expect(page.locator("#where")).to_contain_text("To sam@example.org")
-    expect(page.locator("#where")).to_contain_text("They’ll see your email address")
-    send = page.get_by_role("button", name="Write email", exact=True)
+    who = page.get_by_role("combobox", name="From")
+    expect(who).to_have_count(0)
+    page.locator("#more").click()
+    page.get_by_role("button", name="Add From").click()
+    expect(who.locator("option")).to_have_text(["Your email address", "Your email address, as…"])
+    send = page.get_by_role("button", name="Open email", exact=True)
     send.click()
     expect(page.locator("output")).to_contain_text("Send the email from there")
     mail = urlparse(page.evaluate("mailed"))
@@ -760,7 +777,15 @@ with sync_playwright() as playwright:
     assert mail.path == "sam@example.org" and fields["subject"] == ["The captions freeze."]
     assert fields["body"][0].startswith("The captions freeze.\r\n\r\nApp: Reader\r\nVersion: 2.4\r\n\r\nSent with UFB: https://")
     expect(page.locator("#security")).to_have_count(0)
-    page.get_by_role("checkbox", name="Mention UFB").uncheck()
+    # The line about UFB shows where it will be sent. Leaving it out can be undone.
+    signature = page.locator("#signature")
+    expect(signature).to_have_text("Sent with UFB: https://ufb.brandonbloom.name/")
+    page.get_by_role("button", name="Leave out signature").click()
+    expect(signature).to_be_hidden()
+    page.locator("#more").click()
+    page.get_by_role("button", name="Add signature").click()
+    expect(signature).to_be_visible()
+    page.get_by_role("button", name="Leave out signature").click()
     page.locator("#files").set_input_files({"name": "note.txt", "mimeType": "text/plain", "buffer": b"private note"})
     with page.expect_download() as download:
         send.click()
@@ -771,6 +796,50 @@ with sync_playwright() as playwright:
     assert file.get_filename() == "note.txt" and file.get_content().strip() == "private note"
     expect(page.locator("output")).to_contain_text("note.txt")
     expect(page.locator("#message")).to_have_value("The captions freeze.")
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+
+    # From stays hidden until it matters, and then says what the receiver learns.
+    page.evaluate("""async () => {
+        const {present} = await import("./embed.js");
+        window.sent = [];
+        window.show = extra => present({
+          selectedText: "", message: "Sample",
+          ...extra, delivery: {send: async report => { sent.push(report.fields); }, ...extra?.delivery},
+        });
+        await show();
+    }""")
+    expect(who).to_have_count(0)
+    page.locator("#more").click()
+    page.get_by_role("button", name="Add From").click()
+    expect(who).to_be_focused()
+    who.select_option("A name…")
+    page.get_by_label("Name", exact=True).fill("  Night   shift ")
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    page.evaluate("show()")
+    page.locator("#more").click()
+    page.get_by_role("button", name="Add From").click()
+    who.select_option("Anonymous")
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    page.locator("dialog.composer").evaluate("dialog => dialog.close()")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    assert page.evaluate("sent.map(fields => fields.from)") == ["Night shift", "anonymous"]
+
+    # Someone who is signed in to the site sees that, and gets no promise that it would break.
+    page.evaluate("""show({fields: {from: "Anonymous"}, delivery: {from: "sam@example.org"}})""")
+    expect(page.locator("#from")).to_contain_text("can’t be anonymous")
+    page.locator("#send").click()
+    expect(page.locator("output")).to_contain_text("can’t be anonymous")
+    assert len(page.evaluate("sent")) == 2
+    who.select_option("sam@example.org")
+    expect(who.locator("option")).to_have_text(["sam@example.org", "sam@example.org, as…"])
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    assert page.evaluate("'from' in sent[2]") is False
     page.locator("dialog.composer").evaluate("dialog => dialog.close()")
     expect(page.locator("dialog.composer")).to_have_count(0)
 

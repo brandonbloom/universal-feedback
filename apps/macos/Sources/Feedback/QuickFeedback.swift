@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UFB
 
 /// What the form shows besides the draft.
 @MainActor @Observable
@@ -39,6 +40,11 @@ final class QuickFeedback: NSObject {
     var didClose: ((Composer) -> Void)?
 
     var isOpen: Bool { model != nil }
+    var connection = Connection.direct
+    #if DEBUG
+    /// Stands in for the real screen.
+    var sample: (() -> [FrozenScreen])?
+    #endif
 
     /// - Parameters:
     ///   - afterMenu: Leave time for the menu to fade before the screen freezes.
@@ -72,6 +78,15 @@ final class QuickFeedback: NSObject {
         state.notice = nil
         state.front = nil
         state.whole = nil
+        #if DEBUG
+        if let sample {
+            let frozen = sample()
+            state.needsAccess = false
+            state.whole = frozen.first?.whole
+            state.front = frozen.lazy.compactMap { screen in screen.windows.first.map(screen.target) }.first
+            return frozen
+        }
+        #endif
         state.needsAccess = !CGPreflightScreenCaptureAccess()
         guard !state.needsAccess else { return [] }
         let app = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -112,14 +127,14 @@ final class QuickFeedback: NSObject {
             allow: { [weak self] in self?.requestAccess(from: $0) },
             expand: { [weak self] in self?.moveToFullForm() },
             close: { [weak self] in self?.close() },
-            resize: { [weak self] in self?.fit($0) }))
+            resize: { [weak self] in self?.fit($0) }, connection: connection))
         content.sizingOptions = [] // The form reports its own size, so the panel can grow upward.
         form.contentView = content
         self.form = form
         place(form, height: 160)
         // A form that opens again after a recording continues where the person was writing.
         model.cursor.focus = model.cursor.position ?? MessagePosition(offset: .max)
-        form.makeKeyAndOrderFront(nil)
+        rise(form)
         shown = Date()
         watch()
     }
@@ -129,6 +144,23 @@ final class QuickFeedback: NSObject {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         form.setFrame(CGRect(x: screen.visibleFrame.midX - QuickFeedbackForm.width / 2, y: screen.visibleFrame.minY + 22,
                              width: QuickFeedbackForm.width, height: height), display: true)
+    }
+
+    /// The form comes up to meet the person, and is ready for typing from the first frame.
+    private func rise(_ form: NSPanel) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return form.makeKeyAndOrderFront(nil) }
+        form.alphaValue = 0
+        form.contentView?.wantsLayer = true
+        form.makeKeyAndOrderFront(nil)
+        let slide = CASpringAnimation(perceptualDuration: 0.28, bounce: 0.12)
+        slide.keyPath = "transform.translation.y"
+        slide.fromValue = form.contentView?.isFlipped == true ? 18 : -18
+        slide.toValue = 0
+        form.contentView?.layer?.add(slide, forKey: "rise")
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = 0.14
+            form.animator().alphaValue = 1
+        }
     }
 
     // Grow upward from where the person left the form.

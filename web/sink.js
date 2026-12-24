@@ -18,7 +18,7 @@ export class RefusedReport extends Error {
  * @param {string} page A domain or a page on the site.
  * @param {Function} [transport] Fetch-compatible function.
  * @returns {Promise<object>} The site's name, audience, privacy, send, form, email,
- * security and tracker. These are its own claims. A missing audience is undefined.
+ * identity, security and tracker. These are its own claims. A missing audience is undefined.
  */
 export async function findSite(page, transport = fetch) {
   const base = new URL("/.well-known/ufb.json", webAddress(page));
@@ -38,9 +38,11 @@ export async function findSite(page, transport = fetch) {
   const optional = value => { try { return address(value); } catch { return undefined; } };
   const url = address(doc?.send?.url), email = text(doc?.email);
   if (!url && !email) throw Error("This site doesn't say where to send feedback.");
+  const line = value => text(value)?.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, " ");
+  const identity = doc.identity && typeof doc.identity === "object" && !Array.isArray(doc.identity) ? doc.identity : undefined;
   return {
     origin: base.origin,
-    name: text(doc.name)?.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, " "),
+    name: line(doc.name),
     audience: ["public", "private"].includes(doc.audience) ? doc.audience : undefined,
     privacy: optional(doc.privacy),
     form: doc.form,
@@ -51,6 +53,7 @@ export async function findSite(page, transport = fetch) {
       later: doc.send.later === true,
     },
     email: url ? undefined : email,
+    identity: url && identity && { required: identity.required === true, why: line(identity.why)?.slice(0, 300) },
     security: securityContact(doc.security),
     tracker: { page: optional(doc.tracker?.page), reports: optional(doc.tracker?.reports) },
   };

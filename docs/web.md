@@ -35,7 +35,7 @@ feedbackButton.onclick = () => present({
 
 Reports go to `/feedback` on your own site, in the format the [sink spec](sink.html) describes. A few lines of server code are enough to take them.
 
-`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. The composer shows them on one line beside **Include app details**, such as “Reader 1.2.0 / Player”, and people can leave them out. It never adds the page's address or title by itself.
+`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. The composer shows them on one line beside **App details**, such as “Reader 1.2.0 / Player”, and people can leave them out. It never adds the page's address or title by itself.
 
 Set `subjectSource` to `"generated"` if software suggested the subject. The composer marks it until the person edits it. The mark isn't sent.
 
@@ -52,6 +52,7 @@ present({ delivery: { email: "feedback@example.org" } });
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
 | `audience` | `"public"` or `"private"`. A public one shows a warning and asks before sending. |
 | `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
+| `from` | The account that the receiver will know, for someone signed in to your site. The form shows it in [From](#from). |
 | `notice` | Your own warning, such as “This creates a public issue.” |
 | `maxBytes`, `later` | The largest request you accept, and whether files can follow the message. |
 | `transport` | A function like `fetch`, to [use your site's session](#sender). |
@@ -104,6 +105,18 @@ body {
 }
 ```
 
+<h2 id="from">Say who it's from</h2>
+
+The form asks nobody for a name. Anyone who wants to give one can choose **Add From** in the menu beside **Send**, then type a name or choose **Anonymous**. The report carries it as `from`, and nothing proves it.
+
+If your site already knows who is writing, say so. The form then shows the account, and doesn't offer **Anonymous**, because you would know anyway.
+
+```js
+present({ delivery: { from: account.email } });
+```
+
+This only shows the account. To know it for certain, take it from [your own session](#custom) on the server. The form also shows **From** if `fields.from` suggests a name.
+
 <h2 id="email">Send by email</h2>
 
 Anyone can get feedback by email, whether or not they know about UFB. The person's own mail app sends it.
@@ -129,7 +142,7 @@ await present({
 });
 ```
 
-The editor opens when the reporter chooses **Annotate page**. The design tools preview wording, color and spacing locally. Reporters can review the proposed values and remove a suggestion before sending. Opening the editor does not grant screen capture access.
+The editor opens when the reporter chooses **Annotate page**, beside the camera. The design tools preview wording, color and spacing locally. Reporters can review the proposed values and remove a suggestion before sending. Opening the editor does not grant screen capture access.
 
 Comments travel in the report as [data/annotations.json](annotations.html).
 
@@ -137,7 +150,7 @@ Comments travel in the report as [data/annotations.json](annotations.html).
 
 `present()` checks the page selection before loading the dialog. To capture a selection that the button would clear on focus, call `selectedPageText()` from the embed module on pointer down and pass the result as `selectedText` when opening the draft. Use an empty string to disable the suggestion. The helper skips form fields, editable regions, hidden or private containers marked with `hidden`, `aria-hidden="true"` or `data-ufb-private`, and selections longer than 16,384 UTF-16 code units. It never reads the clipboard.
 
-Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. An undecided suggestion stays out, and **Send** doesn’t stop to ask. A dismissed one moves to the **Add** menu. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
+Choose **+** to attach the passage as `selection.txt` or **×** to leave it out. An undecided suggestion stays out, and **Send** doesn’t stop to ask. A dismissed one moves to the **+** menu beside **Send**. Applying a scrub keeps included text as a reviewed attachment and discards the original suggestion.
 
 <h2 id="suggestions">Suggest your own files</h2>
 
@@ -248,11 +261,11 @@ Supply your own controls and download handler. Request capture only on user acti
 
 ## Edit and save locally
 
-Choose **Add → Attach** or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
+Choose the paperclip or drop one or more files onto the open draft. Check the previews and filenames. Use **Remove** to leave a file out. Dropping files never sends the report.
 
-Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
+Choose the camera, then **Record screen**, and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **Include app details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
+Clear **App details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
 
 Open **More actions** beside **Send** and choose **Save a copy** to download the report without sending it. It is a Markdown file, or a `.ufb` ZIP if there are other files. Sending the unchanged draft keeps its ID. After an edit, it is a separate report.
 
@@ -260,7 +273,7 @@ The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#
 
 The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The composer stores only the counter in session storage. If storage is unavailable, reloading the page resets the count.
 
-Click outside the dialog, press Escape or choose **Cancel** to close it. If you have unsent feedback, choose **Keep draft open** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
+Click outside the dialog, press Escape or choose **×** to close it. If you have unsent feedback, choose **Keep writing** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
 
 After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 

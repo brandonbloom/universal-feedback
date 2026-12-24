@@ -1,5 +1,6 @@
 import { isText } from "./draft.js";
-import { action, adoptStyles, excerpt } from "./draft-media.js";
+import { action, adoptStyles, excerpt, iconAction } from "./draft-media.js";
+import { icon } from "./icons.js";
 
 const isPicture = ({ file }) => /^image\/(png|jpeg|webp|gif)$/.test(file?.type);
 
@@ -24,7 +25,7 @@ export function mountSuggestions({
   let offers = [], details, loading = 0;
   section.id = "suggestions";
   section.setAttribute("aria-label", "Suggestions");
-  section.innerHTML = `<div class="line end"><strong></strong>
+  section.innerHTML = `<div class="line end"><strong>Suggested</strong>
     <button type="button" class="plain" id="include-all">Add all</button></div><div id="offers"></div>`;
   const list = section.querySelector("#offers"), all = section.querySelector("#include-all");
   adoptStyles(section.getRootNode(), styles);
@@ -66,10 +67,16 @@ export function mountSuggestions({
     media.update();
   }
 
+  // The menu can be empty and hidden once everything is in the draft.
+  function returnFocus(next = undefined) {
+    if (next) next.focus();
+    else if (trigger.hidden) media.editor.focus();
+    else trigger.focus();
+  }
+
   function render() {
     const open = undecided();
     section.hidden = !open.length;
-    section.querySelector("strong").textContent = "Suggested · " + open.length;
     all.hidden = open.length < 2;
     list.replaceChildren(...open.map(offer => {
       const row = document.createElement("div");
@@ -80,6 +87,11 @@ export function mountSuggestions({
         look.className = "thumbnail";
         look.append(picture);
         row.append(look);
+      } else {
+        const kind = document.createElement("span");
+        kind.className = "kind";
+        kind.innerHTML = icon(offer.quote ? "quote" : "file");
+        row.append(kind);
       }
       const text = document.createElement("div");
       const name = document.createElement("bdi");
@@ -102,23 +114,24 @@ export function mountSuggestions({
       }
       const settle = run => async () => {
         await run(offer);
-        (list.querySelector("button") ?? trigger).focus();
+        returnFocus(list.querySelector("button"));
       };
-      row.append(text, action("Include " + offer.label, "＋", settle(include)),
-        action("Leave out " + offer.label, "×", settle(exclude)));
+      row.append(text, iconAction("Include " + offer.label, "plus", settle(include)),
+        iconAction("Leave out " + offer.label, "close", settle(exclude), 16));
       return row;
     }));
     // A dismissed suggestion stays within reach in the Add menu.
     for (const button of menu.querySelectorAll(".offer")) button.remove();
     for (const offer of usable().filter(offer => offer.state === "out")) {
-      const button = action(offer.label, "+ " + offer.label, () => include(offer));
+      const button = action(offer.label, offer.label, () => include(offer));
       button.classList.add("offer");
       menu.append(button);
     }
+    trigger.hidden = !menu.childElementCount;
   }
   all.onclick = async () => {
     for (const offer of undecided()) await include(offer);
-    trigger.focus();
+    returnFocus();
   };
 
   const api = {
@@ -315,32 +328,39 @@ const styles = `
   .details-group{position:relative;padding:8px 0}
   .details-group+.details-group{border-top:1px solid var(--edge)}
   .details-group>strong{display:block;font-weight:600;padding:3px 0}
+  .detail{padding:3px 0}
   .detail label{display:grid;grid-template-columns:minmax(96px,30%) minmax(0,1fr);align-items:baseline;gap:8px}
-  .detail label span{color:var(--muted)}
-  .detail :is(input,textarea,select){width:100%;background:transparent;border-color:transparent;border-radius:6px;padding:5px 6px;field-sizing:content;resize:none}
-  .detail :is(input,textarea,select):is(:hover,:focus){background:var(--soft)}
-  .detail small{margin:0 0 4px calc(max(96px,30%) + 14px);font-size:12px}
-  .detail>button+small{margin-left:6px}
-  .omit{position:absolute;right:0;bottom:auto;min-height:32px}
-  .details-group>details{padding-right:36px}
-  .details-group>details~.omit{top:4px}
-  .details-group>strong~.omit{top:auto;bottom:6px}
+  .detail label:has(textarea){grid-template-columns:minmax(0,1fr);gap:4px}
+  .detail label span{color:var(--muted);font-size:13px}
+  .detail :is(input,textarea,select){width:100%;background:var(--soft);border-color:transparent;border-radius:8px;padding:7px 10px;resize:none}
+  .detail textarea{min-height:58px;field-sizing:content}
+  .detail :is(input,textarea,select):hover{border-color:var(--edge)}
+  .detail small{margin:2px 0 4px calc(max(96px,30%) + 8px);font-size:12px}
+  .detail:has(textarea) small,.detail>button+small{margin-left:0}
+  .filled{position:relative;padding-right:40px}
+  .filled summary{min-height:36px}
+  .omit{position:absolute;right:-8px;top:0}
   .details-group summary small{display:inline;margin:0 0 0 8px;font-weight:400}
   .details-group details[open]>summary small{display:none}
 
-  #suggestions{margin:0 -20px;padding:8px 20px;background:var(--soft);border-block:1px solid var(--edge);font-size:14px}
-  #suggestions>.line{margin:0;min-height:32px}
-  #suggestions>.line strong{font-weight:600;font-size:13px}
-  .suggestion{display:flex;align-items:center;gap:6px;padding:3px 0}
+  #suggestions{margin:8px 0;padding:6px 6px 8px 12px;background:var(--soft);border-radius:12px;font-size:14px}
+  #suggestions>.line{margin:0;min-height:32px;flex-wrap:nowrap;justify-content:space-between}
+  #suggestions>.line strong{font-weight:500;font-size:13px;color:var(--muted)}
+  #include-all{min-height:30px;padding:4px 8px;font-size:13px;color:var(--brand)}
+  .suggestion{display:flex;align-items:center;gap:10px;padding:4px 0}
+  .suggestion .kind{flex:none;display:grid;place-items:center;width:52px;height:36px;color:var(--muted)}
   .suggestion>div{flex:1;min-width:0}
-  .suggestion bdi{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .suggestion bdi{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:500}
+  .suggestion .quote{font-weight:400;-webkit-line-clamp:1}
   .suggestion small{margin:0;font-size:12px}
-  .suggestion button{min-width:36px;min-height:34px;padding:4px 9px;font-size:16px}
-  .suggestion .plain{color:var(--brand)}
-  .suggestion .thumbnail{flex:none;width:72px;height:46px;min-height:0;padding:0;border:1px solid var(--edge);border-radius:7px;overflow:hidden}
-  .suggestion img{width:100%;height:100%;object-fit:cover;display:block}
+  .suggestion .icon-button+.icon-button{margin-left:-8px}
+  .suggestion .thumbnail{flex:none;width:52px;height:36px;min-height:0;padding:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+  .suggestion .thumbnail img{border-radius:0;width:100%;height:100%;object-fit:cover;display:block}
   .choice details img{display:block;max-width:100%;max-height:30dvh;border-radius:9px}
-  .choice{border-bottom:1px solid var(--edge);padding:10px 0;margin-bottom:12px}
+  .choice{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+  .choice>bdi{font-weight:500}
+  .choice .line button{background:var(--paper);border:1px solid var(--edge)}
+  .choice .line button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
   .choice .line{margin-top:8px}
   .choice small{margin-top:2px}
   .choice details summary{font-size:13px;padding:4px 0}
@@ -348,7 +368,5 @@ const styles = `
   .choice pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
   @media(max-width:520px){
     .detail :is(input,textarea,select){font-size:16px}
-    #suggestions{margin-inline:-14px;padding-inline:14px}
-    .suggestion button{min-width:42px;min-height:42px}
   }
 `;

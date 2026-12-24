@@ -181,7 +181,7 @@ class Popup:
         self.page.goto(origin + "/" + manifest["action"]["default_popup"])
         self.message = self.page.get_by_label("Message", exact=True)
         expect(self.message).to_be_visible()
-        expect(self.page.locator("#where")).not_to_contain_text("Checking")
+        expect(self.page.locator("#reason")).not_to_contain_text("Checking")
 
     def serve(self, route):
         request = route.request
@@ -297,8 +297,7 @@ def writing(browser):
     # Taking it out and back never brings the uncovered picture back.
     page.locator(".attachment .handle").click()
     popup.button("Remove screenshot.png").click()
-    page.locator("#add-tool").click()
-    page.locator("#capture").click()
+    page.locator("#shoot").click()
     assert picture.evaluate(RED) == [1200, 600, 0]
     assert page.evaluate("captures") == 1
     # The same with a keyboard.
@@ -346,9 +345,9 @@ def delivery(browser):
     send.click()
     expect(status).to_contain_text("503")
     with page.expect_response("https://site.test/feedback"):
-        popup.button("Retry delivery").click()
+        popup.button("Retry").click()
     expect(popup.button("Edit")).to_be_visible()
-    expect(popup.button("Retry delivery")).to_be_enabled()
+    expect(popup.button("Retry")).to_be_enabled()
     expect(status).to_have_text("Back at noon.")
     assert len(popup.posts) == 2 and popup.posts[0] == popup.posts[1]
     expect(page.locator("#to")).to_be_disabled()
@@ -374,7 +373,7 @@ def delivery(browser):
     expect(page.locator("#where")).to_contain_text("Other · Public")
     expect(page.get_by_label("Version")).to_be_visible()
     expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
-    expect(page.locator("#notice")).to_contain_text("Anyone can read")
+    expect(page.locator(".about-button")).to_have_accessible_name("Public. About this destination")
     popup.answers.append({"json": {"ref": "example-42", "page": "javascript:alert(1)"}})
     send.click()
     page.get_by_role("dialog", name="Check your draft").get_by_text("Send anyway").click()
@@ -392,7 +391,7 @@ def delivery(browser):
     popup.message.fill("Words")
     expect(send).to_be_enabled()
     popup.button("Include Selected text").click()
-    expect(page.locator("#where")).to_contain_text("takes text only")
+    expect(page.locator("#reason")).to_contain_text("takes text only")
     expect(send).to_be_hidden()
     assert popup.save()[2] == {"attachments/selection.txt": b"<i>Selected words</i>"}
     popup.button("Remove selection.txt").click()
@@ -400,8 +399,9 @@ def delivery(browser):
     page.locator("#to").fill("")
     expect(page.locator(".destination-error")).to_be_hidden()
     expect(icon).to_be_hidden()
-    expect(send).to_be_hidden()
-    expect(page.locator("#export")).to_be_visible()
+    # With nowhere chosen, Send waits. Saving takes over only where a place can't take the draft.
+    expect(send).to_be_disabled()
+    expect(page.locator("#export")).to_be_hidden()
 
     # A repository address clears delivery without probing GitHub or losing the draft.
     before = popup.lookups[:]
@@ -421,6 +421,25 @@ def delivery(browser):
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
 
+    # A site that only asks who is writing gets reports without a sign-in. One that has to know doesn't.
+    asking = Popup(browser, {
+        "https://site.test": {"audience": "private", "send": {"url": "/in"}, "identity": {"why": "Hear when it is <b>fixed</b>."}},
+        "https://members.test": {"send": {"url": "/in"}, "identity": {"required": True}}})
+    asking.message.fill("Sample")
+    expect(asking.page.locator("#to")).to_be_visible()
+    expect(asking.page.locator("#from")).to_be_hidden()
+    asking.page.locator("#more").click()
+    asking.page.locator("#say-from").click()
+    expect(asking.page.locator("#from")).to_contain_text("Hear when it is <b>fixed</b>.")
+    asking.page.get_by_role("combobox", name="From").select_option("A name…")
+    asking.page.get_by_label("Name", exact=True).fill("Sam")
+    assert asking.save()[0]["from"] == "Sam"
+    asking.find("members.test")
+    expect(asking.page.locator("#destination-error")).to_contain_text("needs to know who is writing")
+    expect(asking.page.locator("#send")).to_be_hidden()
+    assert not asking.posts
+    asking.done()
+
     # A page that changed under the popup never gets the report.
     popup.open()
     popup.message.fill("Late")
@@ -434,7 +453,7 @@ def delivery(browser):
     mail = Popup(browser, {"https://site.test": {"email": "feedback@example.org"}})
     expect(mail.page.locator("#to")).to_have_value("feedback@example.org")
     mail.message.fill("Email example")
-    mail.button("Write email").click()
+    mail.button("Open email").click()
     expect(mail.page.locator("dialog.composer > output")).to_contain_text("Opening your mail app")
     # The person still has to send it, so the draft stays.
     expect(mail.message).to_have_value("Email example")
@@ -450,7 +469,7 @@ def delivery(browser):
     expect(mail.page.locator("#to")).to_have_value("sam@example.net")
     mail.button("Include Selected text").click()
     with mail.page.expect_download() as event:
-        mail.button("Write email").click()
+        mail.button("Open email").click()
     assert event.value.suggested_filename == "feedback.eml"
     draft = BytesParser(policy=policy.default).parsebytes(event.value.path().read_bytes())
     assert draft["To"] == "sam@example.net"
@@ -460,18 +479,20 @@ def delivery(browser):
     mail.open()
     mail.page.locator("#to").fill("sam")
     mail.page.get_by_role("option", name="sam@example.net").click()
-    expect(mail.button("Write email")).to_be_enabled()
+    expect(mail.button("Open email")).to_be_disabled()
+    mail.message.fill("Again")
+    expect(mail.button("Open email")).to_be_enabled()
     # Tab takes the highlighted match. A finished address offers only longer ones.
     to = mail.page.locator("#to")
     to.fill("example.net")
     to.press("Tab")
     expect(to).to_have_value("sam@example.net")
     to.fill("sam@example.ne")
-    expect(mail.page.get_by_role("option")).to_have_text(["sam@example.net"])
+    expect(mail.page.locator("#places [role=option]")).to_have_text(["sam@example.net"])
     to.press("Enter")
     expect(to).to_have_value("sam@example.ne")
     to.fill("sam@example.net")
-    expect(mail.page.get_by_role("option")).to_have_count(0)
+    expect(mail.page.locator("#places [role=option]")).to_have_count(0)
     mail.done()
 
 
@@ -483,7 +504,12 @@ def security(browser):
                                            "Expires: 2020-01-01T00:00:00Z\n",
                       "https://bare.test": "Contact: security@bare.test\n"}
     page, panel = popup.page, popup.page.get_by_role("region", name="Security problem")
-    mark, undo = popup.button("Security problem?"), popup.button("Not a security problem")
+    undo = popup.button("Not a security problem")
+
+    def mark():
+        page.locator(".about-button").click()
+        popup.button("Security problem?").click()
+
     page.locator("#more").click()
     page.locator("#remember").check()
     page.keyboard.press("Escape")
@@ -497,7 +523,7 @@ def security(browser):
     expect(page.locator("#to")).to_have_value("security@site.test")
     expect(page.locator("#notice")).to_have_count(0)
     assert popup.lookups[-1] == "https://site.test/.well-known/security.txt" and len(popup.lookups) == 2
-    popup.button("Write email").click()
+    popup.button("Open email").click()
     page.wait_for_function("window.mailed")
     assert "Security: yes" in unquote(page.evaluate("mailed")) and not popup.posts
     assert page.evaluate("localStorage.getItem('ufb.exports')") is None
@@ -511,10 +537,11 @@ def security(browser):
     assert "security" not in popup.save()[0]
 
     # A typed address wins. Sites without any feedback description still count.
-    mark.click()
+    mark()
+    expect(popup.message).to_be_focused()  # The lookup moves the focus when it ends.
     page.locator("#to").fill("sam@example.net")
     expect(panel).to_contain_text("the address you typed")
-    expect(popup.button("Write email")).to_be_enabled()
+    expect(popup.button("Open email")).to_be_enabled()
     before = popup.lookups[:]
     popup.find("owner/repo")
     expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
@@ -523,7 +550,7 @@ def security(browser):
     assert popup.lookups == before
     undo.click()
     expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
-    mark.click()
+    mark()
     expect(panel.get_by_role("link", name="Open github.com")).to_be_visible()
     popup.find("bare.test")
     expect(page.locator("#to")).to_have_value("security@bare.test")
@@ -541,7 +568,7 @@ def security(browser):
     del popup.security["https://site.test"]
     popup.open()
     popup.message.fill("Anyone can open my board")
-    mark.click()
+    mark()
     expect(panel).to_contain_text("No private contact was found")
     expect(page.locator("#send")).to_be_hidden()
     popup.find("127.0.0.1")
@@ -568,7 +595,7 @@ def dogfood(browser):
     popup.message.fill("Local docs")
     page.locator("#send").click()
     expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t reach the collector")
-    popup.button("Retry delivery").click()
+    popup.button("Retry").click()
     expect(page.get_by_role("heading", name="sent")).to_be_visible()
     first, second = page.evaluate("posts")
     assert first == second and first[:5] == [LOCAL + "/feedback", "POST", "omit", "error", "no-referrer"]
@@ -594,13 +621,13 @@ def drafts(browser):
     page.wait_for_function("window.dismissed")
     popup.open()
     expect(status).to_contain_text("saved draft")
-    page.get_by_role("button", name="Open…").click()
+    page.get_by_role("button", name="Drafts and history").click()
     expect(page.locator("#draft-label")).to_have_text("Before")
     resume.click()
     expect(popup.message).to_have_value("Before")
     expect(page.get_by_label("Message after screenshot.png")).to_have_value("After")
     # The destination is a new choice. Suggestions from this page stay away.
-    expect(page.locator("#where")).to_contain_text("Choose where to send")
+    expect(page.locator("#reason")).to_contain_text("Choose where to send")
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
     _, text, files = popup.save()
@@ -623,11 +650,11 @@ def drafts(browser):
     popup.message.fill("Changed")
     expect(status).to_contain_text("autosaved")
     popup.open()
-    page.get_by_role("button", name="Open…").click()
+    page.get_by_role("button", name="Drafts and history").click()
     resume.click()
     expect(popup.message).to_have_value("Changed")
     expect(page.locator("#autosave")).to_be_checked()
-    page.get_by_role("button", name="Open…").click()
+    page.get_by_role("button", name="Drafts and history").click()
     page.locator("#delete-draft").click()
     expect(resume).to_be_hidden()
     # A draft from before pictures could sit in the message still opens.
@@ -642,7 +669,7 @@ def drafts(browser):
       };
     })""")
     popup.open()
-    page.get_by_role("button", name="Open…").click()
+    page.get_by_role("button", name="Drafts and history").click()
     resume.click()
     expect(popup.message).to_have_value("Old draft")
     fields, _, files = popup.save()
@@ -663,9 +690,9 @@ def drafts(browser):
     popup.open()
     expect(page.locator("#remember")).to_be_checked()
     popup.message.fill("Unfinished")
-    page.get_by_role("button", name="Open…").click()
+    page.get_by_role("button", name="Drafts and history").click()
     expect(page.locator("#exports summary")).to_have_count(2)
-    expect(page.locator("#exports summary").first).to_contain_text("Sent to https://site.test")
+    expect(page.locator("#exports summary").first).to_contain_text("Sent to site.test")
     assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
     page.locator("#clear").click()
     expect(page.locator("#exports")).to_contain_text("Nothing here yet")
@@ -683,12 +710,10 @@ def limits(browser):
     page = popup.page
     expect(page.locator("#suggestions")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.locator("#add-tool").click()
-    page.locator("#capture").click()
+    page.locator("#shoot").click()
     expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t capture")
     page.evaluate("denied = false")
-    page.locator("#add-tool").click()
-    page.locator("#capture").click()
+    page.locator("#shoot").click()
     expect(page.locator(".placed img")).to_be_visible()
     popup.done()
 
@@ -722,7 +747,7 @@ def limits(browser):
                   "window.chrome = {extension: {inIncognitoContext: true}};"):
         popup = Popup(browser, site, setup)
         page = popup.page
-        expect(page.locator("#where")).to_contain_text("Send to any email address")
+        expect(page.locator("#reason")).to_contain_text("Send to any email address")
         assert not popup.lookups and not page.evaluate("window.captures")
         popup.message.fill("Still works")
         assert popup.save()[1] == "Still works"

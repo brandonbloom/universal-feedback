@@ -302,6 +302,8 @@ struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
             ForEach(document.blocks) { block in
                 if let file = draft.files.first(where: { $0.id == block.id }) {
                     PlacedMedia(file: file, comments: comments[file.id] ?? 0, open: open(file)) { actions(file) }
+                        // Text that fills a tall window must not take its space from a picture.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 box(after: block.id, text: block.text, prompt: block.id == document.blocks.last?.id ? "Keep writing" : "")
                     .accessibilityLabel("Text after \(block.label)")

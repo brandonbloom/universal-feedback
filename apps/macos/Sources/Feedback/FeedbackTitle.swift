@@ -104,15 +104,21 @@ final class TitleSuggestions {
 
 struct FeedbackTitleField: View {
     @Binding var title: FeedbackTitle?
+    var prompt: LocalizedStringKey = "Subject (optional)"
 
     var body: some View {
         HStack {
-            TextField("Subject (optional)", text: Binding(
+            TextField(prompt, text: Binding(
                 get: { title?.text ?? "" },
                 set: { title = FeedbackTitle(text: $0) }
             ))
             if title?.generated == true {
+                #if os(macOS)
+                Label("Generated on device", systemImage: "sparkles")
+                    .labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).fixedSize()
+                #else
                 Text("Generated on device").font(.caption).foregroundStyle(.secondary)
+                #endif
             }
         }
         if title?.valid == false {

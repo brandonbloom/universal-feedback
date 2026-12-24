@@ -147,11 +147,11 @@ Each receiver has its own sign-in. A composer MUST NOT tell one receiver about a
 A composer MUST show it when any of these is true:
 
 - An account or a device will be verified with this report.
-- The receiver asks for identity, or requires it.
+- The receiver requires identity.
+- The receiver asks for identity, and the composer can sign in there.
 - The report has a `from` field.
-- It will leave from an account of the reporter's that the recipient sees, such as their email address.
 
-Otherwise the composer hides it, and SHOULD let the reporter bring it up. An embedded composer for people who are already signed in shows it too, even if it can't be changed there.
+Otherwise the composer hides it, and SHOULD let the reporter bring it up. An email always shows its sender's address, so it doesn't need the line until the reporter adds a name. A composer that can't sign in at all MAY hide the line and say so in **To** when the receiver requires identity. An embedded composer for people who are already signed in shows it too, even if it can't be changed there.
 
 | The reporter chooses | The report says | The receiver can verify |
 | --- | --- | --- |
@@ -231,12 +231,12 @@ Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST ma
 
 | Part | Status |
 | --- | --- |
-| Keeping the draft after a 401 or 403 | Built. Senders treat them like any other refusal, and don't offer to sign in. |
+| Keeping the draft after a 401 or 403 | Built. The iPhone app then offers to sign in. Other senders treat them like any other refusal. |
 | Following a report as a guest or a signed-in person | Built, as in the [tracker spec](tracker.md#2-access) |
-| `identity` in a site description, and signing in | Built in the Swift SDK. No app uses it yet. The iPhone app has a sign-in for one private tracker only. |
-| `apple-app-attest` | Built in that tracker. The iPhone app still uses an older form of it, with a last step named `session`. |
+| `identity` in a site description, and signing in | Built in the Swift SDK and the iPhone app. The web composers say when a site asks or insists, and can't sign in. |
+| `apple-app-attest` | Built in one private tracker and the iPhone app. App versions up to 0.2 use an older form, with a last step named `session`. |
 | `oauth-client-attestation` | Not built |
-| The From line | Not built. The SDKs keep and show a `from` field, as they do any field they don't know. |
+| The From line | Built in the web, Mac and iPhone composers, except the Android sample. The SDKs keep and show a `from` field, as they do any field they don't know. |
 
 ## 9. Why it works this way
 

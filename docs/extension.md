@@ -20,7 +20,7 @@ Every browser runs the same extension.
 
 In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safari’s extension settings. A few things can differ there:
 
-- **Screenshots.** If Safari can’t capture the tab, take a screenshot yourself, choose **Add** and then **Attach**.
+- **Screenshots.** If Safari can’t capture the tab, take a screenshot yourself and attach it with the paperclip.
 - **Sending.** If Safari blocks delivery, save a copy and send it from the [web app](web-app.html).
 - **Saving a copy.** Older versions, such as Safari 17, have a [bug](https://bugs.webkit.org/show_bug.cgi?id=226440) that can stop the popup from saving files. Update Safari if nothing downloads.
 - **Drafts and history.** These stay in the extension. The UFB app can’t see them, and the popup can’t read the app’s drafts or credentials.
@@ -29,16 +29,16 @@ In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safar
 
 The popup uses the same composer as the [web SDK](web.html).
 
-1. **Check To.** The popup asks the open site where it takes feedback and shows the name, the address and who can read reports. Type in **To** to [send it somewhere else](#destination).
-2. **Say what happened.** You can [write between pictures](web.html#narrative). Paste an image, drop files onto the popup or choose **Add**.
+1. **Check To.** The popup asks the open site where it takes feedback and shows who can read reports. Select **Private** or **Public** for the name, the exact address and the privacy policy. Type in **To** to [send it somewhere else](#destination).
+2. **Say what happened.** You can [write between pictures](web.html#narrative). Paste an image, drop files onto the popup, or use the paperclip and camera beside **Send**.
 3. **Look at what’s suggested.** On supported pages the popup offers a screenshot of the tab and any text you selected. Choose **+** to include one or **×** to leave it out. Anything you don’t decide on stays out.
 4. **Cover private details.** Open a picture’s menu and choose **Cover details…**. Drag over anything you don’t want to share, or choose **Add a box** and move it with the arrow keys. The covered copy replaces the original in your draft.
 5. **Answer what you like.** A site can ask for details, such as the steps you took. Every answer is optional. Details filled in for you, such as your browser, collapse into one line that you can change or leave out.
-6. Choose **Send**. The popup closes by itself. Select the number in **Feedback #1 sent** to see what you sent and copy its reference.
+6. Choose **Send**, or press Command-Return or Control-Enter. The popup closes by itself. Select the number in **Feedback #1 sent** to see what you sent and copy its reference.
 
 **Send** goes ahead unless something needs a look. It asks once if the site marked something as important, your message mentions a screenshot that isn’t there, the text looks like it holds a password or address, or the report will be public.
 
-If delivery fails, choose **Retry delivery** to send the same report again, or **Edit** to change it. An edited report is a new one, so the site could receive both.
+If delivery fails, choose **Retry** to send the same report again, or **Edit** to change it. An edited report is a new one, so the site could receive both.
 
 To keep a copy without sending, choose the arrow beside **Send** and then **Save a copy**. Check your downloads before closing the popup. A report holds up to 16 files totaling 128 MiB. A site may accept less.
 
@@ -46,27 +46,29 @@ To keep a copy without sending, choose the arrow beside **Send** and then **Save
 
 <h2 id="destination">Choose where it goes</h2>
 
-A site can suggest where to send feedback. You decide. **To** is a text field. Under it are the exact address and the site’s privacy policy. Click it and type to replace the destination, or pick a suggestion.
+A site can suggest where to send feedback. You decide. **To** is a text field. Click it and type to replace the destination, or pick a suggestion.
 
 - **Anyone's email address.** It’s ready as soon as the address is complete. The recipient doesn't need to know about UFB. See [Send an email](#email).
 - **Another site.** Type its address, such as `example.org`, and press Return. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
 - **The open page’s site.** Pick it from the suggestions to go back.
 - **Someone you wrote to before.** If you turned on [**Remember what I send**](#history), recent addresses are suggestions too.
-- **Nobody.** Clear the field and choose **Save a copy** to share the file yourself.
+- **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as a GitHub repository, **Save a copy** takes the place of **Send**.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
 
-If you found a security problem, choose **Security problem?** to [report it privately](security.html).
+If you found a security problem, open the details at the end of **To** and choose **Security problem?** to [report it privately](security.html).
 
 Names and audience are the site’s own claims, so check the address before sharing private details. If a site doesn’t say who can read reports, the popup tells you.
 
 The lookup sends no page path, query, cookies or draft, and skips private windows. If the page changes while the popup is open, the popup won’t send the report.
 
+To add your name, open the menu beside **Send** and choose **Add From**. Type any name or choose **Anonymous**. The extension can’t sign in to a site. If a site needs that, save a copy or enter an email address.
+
 <h2 id="email">Send an email</h2>
 
-Choose **Write email**. A short message opens in your mail app, addressed and ready to send. With files, the popup downloads `feedback.eml`, a draft with the files attached. If your mail app doesn't show the files, attach them yourself.
+Choose **Open email**. A short message opens in your mail app, addressed and ready to send. With files, the popup downloads `feedback.eml`, a draft with the files attached. If your mail app doesn't show the files, attach them yourself.
 
-The recipient sees an ordinary email from you, with your email address. The last line says it was made with UFB. Clear **Mention UFB** to leave it out.
+The recipient sees an ordinary email from you, with your email address. The gray last line of your draft says it was made with UFB. Choose the **×** beside it to leave it out. **Add signature**, in the menu beside **Send**, brings it back.
 
 ## Keep a draft on this device
 
@@ -74,17 +76,17 @@ Closing the popup discards your draft. On a device you trust, choose the arrow b
 
 The copy holds the message, subject, answers and included files. Suggestions you haven’t included stay out. Cover private details before you turn on autosave, because it stores a picture as soon as you include it.
 
-To continue, choose **Open…** and **Resume saved draft**, then choose where to send it. **Delete draft** removes the copy. Private windows can’t keep drafts.
+To continue, choose the clock at the top and **Resume**, then choose where to send it. **Delete** removes the copy. Private windows can’t keep drafts.
 
 <h2 id="history">Look back at what you sent</h2>
 
-Choose the arrow beside **Send** and turn on **Remember what I send**. **Open…** then lists your last 10 messages with their subject, date, number of files and where they went, including copies you saved. It doesn’t keep the files. Leave this off on a shared device. **Clear history** removes the list.
+Choose the arrow beside **Send** and turn on **Remember what I send**. The clock at the top then lists your last 10 messages with their subject, date, number of files and where they went, including copies you saved. It doesn’t keep the files. Leave this off on a shared device. **Clear history** removes the list.
 
 ### When giving feedback on the UFB docs
 
 On the [hosted documentation](https://ufb.brandonbloom.name/) and the local docs at `localhost:8787` or `127.0.0.1:8787`, **Send** goes to the collector at `127.0.0.1:57704/feedback` on the browser’s device. The popup never probes the collector. If the local collector is unavailable or the browser denies access, **Save a copy** still works.
 
-To see reports in the local receiver, choose **Open…** and **Open local Studio**. Choose **Restore saved draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
+To see reports in the local receiver, choose the clock at the top and **Open local Studio**. Choose **Restore draft and receipts** if you previously chose to remember them. The extension’s feedback history and Studio’s sent reports are separate.
 
 ## What stays private
 

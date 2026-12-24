@@ -59,9 +59,16 @@ def exercise(browser, base, folder):
     def actions(name):
         return page.get_by_role("button", name="Actions for " + name)
 
+    def agree(name):
+        page.locator("dialog.ask").get_by_role("button", name=name).click()
+        expect(page.locator("dialog.ask")).to_have_count(0)
+
+    def about(text):
+        ui(".about-button").click()
+        expect(ui(".about")).to_contain_text(text)
+        page.keyboard.press("Escape")
+
     def add_subject(text):
-        if ui("#add-subject").is_visible():
-            ui("#add-subject").click()
         ui("#subject").fill(text)
 
     def route(domain):
@@ -72,20 +79,19 @@ def exercise(browser, base, folder):
         ui("#to").press("Enter")
 
     page.emulate_media(color_scheme="dark")
-    expect(ui("#composer")).to_have_css("background-color", "rgb(33, 49, 69)")
+    expect(ui("#composer")).to_have_css("background-color", "rgb(31, 34, 38)")
     page.emulate_media(color_scheme="light")
     expect(ui("#composer")).to_have_css("background-color", "rgb(255, 255, 255)")
-    expect(ui("#target")).to_contain_text("Local demo")
-    expect(ui("#notice")).to_contain_text("read or delete")
+    expect(ui("#target")).to_be_hidden()
+    about("read or delete")
+    expect(ui("#send")).to_be_disabled()
+    expect(ui("#clear")).to_be_hidden()
     expect(ui("#to")).to_have_value("Local demo")
     icon = ui(".destination-icon")
     expect(icon).to_have_accessible_name("Local demo")
     expect(icon).to_be_visible()
-    expect(ui("#subject")).to_be_hidden()
-    ui("#add-tool").click()
-    expect(ui("#tools")).to_be_visible()
     with page.expect_file_chooser() as chooser:
-        page.get_by_role("button", name="Attach", exact=True).click()
+        page.get_by_role("button", name="Attach files").click()
     chooser.value.set_files([])
     assert ui("#message").evaluate("""el => {
         const clipboardData = new DataTransfer();
@@ -116,7 +122,7 @@ def exercise(browser, base, folder):
     for _ in range(2):
         ui("#items button[aria-label^=Remove]").first.click()
     expect(ui("#items")).to_be_empty()
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
@@ -128,7 +134,7 @@ def exercise(browser, base, folder):
     ui("#save").click()
     warning.get_by_text("Cancel", exact=True).click()
     expect(ui("#message")).to_have_value("See attached screenshot")
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#record").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     page.evaluate("""() => {
@@ -151,12 +157,12 @@ def exercise(browser, base, folder):
         return stream;
       };
     }""")
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#record").click()
     page.get_by_role("dialog", name="Recording screen").get_by_text("Cancel", exact=True).click()
     expect(ui("#story video")).to_have_count(0)
     assert page.evaluate("track.readyState") == "ended"
-    ui("#add-tool").click()
+    ui("#shoot").click()
     ui("#record").click()
     page.evaluate("window.sampleFrames")
     page.get_by_text("Stop recording").click()
@@ -189,7 +195,7 @@ def exercise(browser, base, folder):
     page.reload()
     expect(ui("#message")).to_have_value("")
     ui("#open").click()
-    expect(ui("#resume")).to_have_text("Resume saved draft")
+    expect(ui("#resume")).to_contain_text("Saved draft")
     ui("#resume").click()
     expect(ui("#message")).to_have_value("See attached screen recording")
     expect(ui("#subject")).to_have_value("Video draft")
@@ -202,8 +208,8 @@ def exercise(browser, base, folder):
     expect(ui("#composer video")).to_have_js_property("videoWidth", 80)
     expect(ui("#remember")).not_to_be_checked()
     assert not requests
-    page.once("dialog", lambda dialog: dialog.accept())
     ui("#forget").click()
+    agree("Forget")
     expect(ui("#storage")).to_contain_text("Temporary")
     ui("#message").fill("temporary")
     page.reload()
@@ -225,10 +231,14 @@ def exercise(browser, base, folder):
     bad.write_bytes(path.read_bytes().replace(b"xxxx", b"yyyy", 1))
     ui("#bundle").set_input_files(bad)
     expect(ui("#status")).to_contain_text("is damaged")
-    page.once("dialog", lambda dialog: dialog.accept())
     ui("#bundle").set_input_files(path)
+    agree("Keep writing")
+    expect(ui("#title")).to_have_text("New feedback")
+    ui("#bundle").set_input_files(path)
+    agree("Delete draft")
     expect(ui("#title")).to_have_text("Saved report")
-    expect(ui("#add-tool")).to_be_hidden()
+    expect(ui("#title")).to_be_focused()
+    expect(ui("#toolbar")).to_be_hidden()
     expect(ui("#subject")).to_have_value("Example")
     expect(ui("#subject")).not_to_be_editable()
     ui("#metadata summary").click()
@@ -240,7 +250,8 @@ def exercise(browser, base, folder):
     # An answer that gets lost must not make a second report.
     page.route(base + "/feedback", lambda route: (route.fetch(), route.abort()), times=1)
     ui("#send").click()
-    expect(ui("#status")).to_contain_text("Send again to retry")
+    expect(ui("#status")).to_contain_text("Your draft is unchanged")
+    expect(ui("#send")).to_have_text("Retry")
     expect(ui("#storage")).to_have_text("Saved in this browser")
     page.reload()
     expect(ui("#message")).to_have_value("")
@@ -255,7 +266,7 @@ def exercise(browser, base, folder):
     ui("#files").set_input_files(dict(name="next.txt", mimeType="text/plain", buffer=b"next"))
     expect(ui("#items")).to_contain_text("next.txt")
     ui("#open").click()
-    expect(ui("#history")).to_contain_text("Example · #1")
+    expect(ui("#history")).to_contain_text("Example#1Local demo")
     expect(ui("#resume")).to_contain_text("Next subject")
     # Keep the draft accessible while the local receiver is slow.
     page.evaluate("""() => {
@@ -388,12 +399,19 @@ def exercise(browser, base, folder):
     page.route("https://nothing.test/**", lambda route: route.fulfill(headers=CORS, status=404))
     look_up("nothing.test")
     expect(ui("#destination-error")).to_contain_text("Enter an email address instead")
+    page.route("https://members.test/**", lambda route: route.fulfill(headers=CORS, json={
+        "send": {"url": "/in"}, "identity": {"required": True}}))
+    look_up("members.test")
+    expect(ui("#destination-error")).to_contain_text("needs to know who is writing")
+    expect(ui("#send")).to_be_disabled()
     look_up("mail.test")
     expect(ui("#to")).to_have_value("feedback@example.org")
     expect(icon).to_have_accessible_name("Email")
     # Nobody has to publish anything to get an email.
     # An address works as soon as it is complete, and stops working when it isn't.
     route("sam@example.org")
+    expect(ui("#send")).to_be_disabled()
+    ui("#message").fill("Something to send")
     expect(ui("#send")).to_be_enabled()
     # Add an overlapping matcher to exercise the same field with two integrations.
     page.evaluate("""async () => {
@@ -417,7 +435,9 @@ def exercise(browser, base, folder):
     ui("#to").press("Enter")
     expect(ui("#destination-error")).to_contain_text("Another")
     expect(icon).to_have_accessible_name("Another")
-    expect(ui("#send")).to_be_disabled()
+    # A recognized place that can't be reached from here still leaves a way to get the report there.
+    expect(ui("#reason")).to_contain_text("Can’t send to Another")
+    expect(ui("#send")).to_have_text("Save a copy")
     look_up("https://github.com/Owner/Repo/issues/new?body=ignored")
     expect(ui("#to")).to_have_value("owner/repo")
     expect(ui("#destination-error")).to_contain_text("GitHub Issues")
@@ -431,8 +451,11 @@ def exercise(browser, base, folder):
     ui("#message").hover()
     ui(".destination-error").focus()
     expect(ui("#destination-error")).to_be_visible()
-    expect(ui("#send")).to_be_disabled()
+    with page.expect_download():
+        ui("#send").click()
     route("unfinished")
+    expect(ui("#reason")).to_be_empty()
+    expect(ui("#send")).to_have_text("Send")
     expect(icon).to_be_hidden()
     expect(ui(".destination-error")).to_be_hidden()
     expect(ui("#target")).not_to_contain_text("website")
@@ -444,19 +467,35 @@ def exercise(browser, base, folder):
     route("sam@example.org")
     ui("#to").press("Enter")
     expect(ui("#message")).to_be_focused()
-    expect(ui("#notice")).to_contain_text("They’ll see your email address")
+    about("They’ll see your email address")
     subject = "Playback 🌐 " * 7 + "issue"
     add_subject(subject)
     ui("#message").fill("Test email")
-    expect(ui("#send")).to_have_text("Write email")
+    expect(ui("#send")).to_have_text("Open email")
+    who = page.get_by_role("combobox", name="From")
+    expect(who).to_have_count(0)
+    ui("#more").click()
+    ui("#say-from").click()
+    who.select_option("Your email address, as…")
+    page.get_by_label("Name", exact=True).fill("Night shift")
     ui("#send").click()
     expect(ui("#status")).to_contain_text("Send the email from there")
     assert page.evaluate("mailed").startswith("mailto:sam@example.org?subject=Playback")
-    page.get_by_label("Mention UFB").uncheck()
+    assert "From%3A%20Night%20shift" in page.evaluate("mailed")
+    who.select_option("Your email address")
+    expect(ui("#signature")).to_contain_text("Sent with UFB")
+    ui("#signature").hover()
+    ui("#signature button").click()
+    expect(ui("#signature")).to_be_hidden()
+    ui("#more").click()
+    ui("#sign").click()
+    expect(ui("#signature")).to_be_visible()
+    ui("#signature button").focus()
+    page.keyboard.press("Enter")
     ui("#files").set_input_files(dict(name="log.txt", mimeType="text/plain", buffer=b"line"))
     with page.expect_download() as event:
         ui("#send").click()
-        page.get_by_role("button", name="Write email anyway").click()
+        page.get_by_role("button", name="Open email anyway").click()
     assert event.value.suggested_filename == "feedback.eml"
     mail = BytesParser(policy=policy.default).parsebytes(event.value.path().read_bytes())
     assert mail["To"] == "sam@example.org" and mail["Subject"] == subject
@@ -492,12 +531,12 @@ def exercise(browser, base, folder):
     route("local")
     page.get_by_role("option", name="Local demo").click()
     expect(ui("#message")).to_be_focused()
-    expect(ui("#notice")).to_contain_text("read or delete")
+    about("read or delete")
     look_up("sample.test")
-    expect(ui("#target")).to_contain_text("https://sample.test/submit")
-    expect(ui("#target bdi")).to_have_text(["<b>Reports</b>", "https://sample.test/submit"])
-    expect(ui("#target b")).to_have_count(0)
-    expect(ui("#notice")).to_contain_text("hasn’t said who can read reports")
+    expect(ui(".about-button")).to_have_text("Readers not stated")
+    about("<b>Reports</b>")
+    expect(ui(".about b")).to_have_count(0)
+    about("https://sample.test/submit")
     ui("#message").fill("token: sample-value")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"abc"))
     ui("#send").click()
@@ -518,9 +557,10 @@ def exercise(browser, base, folder):
         ui("#more").click()
         ui("#save").click()
     look_up("sample.test")
-    expect(ui("#target")).to_contain_text("https://sample.test/submit")
+    about("https://sample.test/submit")
     assert not posts
-    ui("#send").click()
+    # Command or Control with Return sends, without adding a line.
+    ui("#message").press("ControlOrMeta+Enter")
     expect(ui("#status")).to_have_text("Feedback #3 sent", use_inner_text=True)
     ui("#status button").first.click()
     (url, body), = posts
@@ -562,7 +602,6 @@ def exercise(browser, base, folder):
     ui("#more").click()
     ui("#save-draft").click()
     expect(ui("#storage")).to_contain_text("saved once")
-    page.once("dialog", lambda dialog: dialog.accept())
     ui("#clear").click()
     ui("#open").click()
     ui("#resume").click()
@@ -691,8 +730,11 @@ def narrate(browser, base, folder):
     expect(ui("#form")).to_be_hidden()
 
     send_to("list.test")
-    expect(ui("#target")).to_contain_text("Little List · Public")
-    expect(ui("#notice")).to_have_text("Anyone can read this report.")
+    expect(ui(".about-button")).to_have_text("Public")
+    ui(".about-button").click()
+    expect(ui(".about")).to_contain_text("Little List · Public")
+    expect(ui(".about")).to_contain_text("Anyone can read reports.")
+    page.keyboard.press("Escape")
     expect(ui("#form summary")).to_contain_text("web, Chrom")
     page.get_by_label("Steps").fill("Sorted by title")
     # Changing the destination keeps an answer the new site didn't ask for.
@@ -700,7 +742,7 @@ def narrate(browser, base, folder):
     expect(ui("#form strong")).to_have_text("From your draft")
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
     expect(page.get_by_label("Browser")).to_have_count(0)
-    expect(page.get_by_role("link", name="Privacy policy")).to_have_attribute("href", "https://other.test/privacy")
+    expect(page.get_by_role("link", name="Privacy policy", include_hidden=True)).to_have_attribute("href", "https://other.test/privacy")
     send_to("list.test")
     expect(ui("#form strong")).to_have_text("Where it happened")
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
@@ -783,7 +825,7 @@ def security(browser, base, folder):
 
     # The question before a public report offers the private way.
     go("public.test")
-    expect(ui("#target")).to_contain_text("Board · Public")
+    expect(ui(".about-button")).to_have_text("Public")
     ui("#message").fill("Anyone can open my board")
     ui("#send").click()
     assert not any("security.txt" in url for url in asked)
@@ -792,16 +834,17 @@ def security(browser, base, folder):
     expect(panel.get_by_role("link", name="Check their security.txt")).to_have_attribute(
         "href", "https://public.test/.well-known/security.txt")
     expect(ui("#to")).to_have_value("security@public.test")
-    expect(ui("#send")).to_have_text("Write email")
+    expect(ui("#send")).to_have_text("Open email")
     ui("#more").click()
     with page.expect_download() as event:
         ui("#save").click()
     assert unpack(event.value.path())[0]["security"] == "yes"
     undo.click()
     expect(ui("#to")).to_have_value("public.test")
-    expect(ui("#target")).to_contain_text("Board · Public")
+    expect(ui(".about-button")).to_have_text("Public")
 
     go("https://github.com/Owner/Repo/issues")
+    ui(".about-button").click()
     page.get_by_role("button", name="Security problem?").click()
     expect(panel.get_by_role("link", name="Open github.com")).to_have_attribute(
         "href", "https://github.com/owner/repo/security")
@@ -813,6 +856,7 @@ def security(browser, base, folder):
     # A site can have a security contact and nothing for other feedback.
     go("bare.test")
     expect(ui("#destination-error")).to_contain_text("doesn’t say where to send feedback")
+    ui(".about-button").click()
     page.get_by_role("button", name="Security problem?").click()
     expect(panel.get_by_role("link", name="Open bare.test")).to_have_attribute("href", "https://bare.test/report")
     expect(ui("#send")).to_be_disabled()
@@ -830,8 +874,8 @@ def security(browser, base, folder):
     page.reload()
     ui("#restore").click()
     expect(panel).to_contain_text("the address you typed")
-    page.on("dialog", lambda dialog: dialog.accept())
     ui("#clear").click()
+    page.get_by_role("button", name="Delete draft").click()
     expect(panel).to_have_count(0)
     assert not errors, errors
     page.close()
