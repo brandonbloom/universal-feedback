@@ -991,7 +991,8 @@ struct Editor: View {
         HStack(spacing: 12) {
             Group {
                 if busy { ProgressView { Text(status) }.progressViewStyle(TightProgress()) }
-                else { Problem(text: problem ?? "Retrying never sends it twice.") }
+                else if let problem { Problem(text: problem) }
+                else { Text("Retrying never sends it twice.").font(.callout).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !report.delivered { sendButton.controlSize(.large).fixedSize() }
