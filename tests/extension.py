@@ -253,7 +253,7 @@ RED = """async image => {
 
 
 def writing(browser):
-    site = {"name": "<b>Reader</b>", "audience": "private", "privacy": "/privacy", "form": FORM,
+    site = {"name": "<b>Reader</b>", "visibility": "private", "privacy": "/privacy", "form": FORM,
             "send": {"url": "/feedback"}}
     popup = Popup(browser, {"https://site.test": site})
     page = popup.page
@@ -331,7 +331,7 @@ def writing(browser):
 
 def delivery(browser):
     sites = {"https://site.test": {"form": FORM, "send": {"url": "/feedback", "maxBytes": 3000}},
-             "https://other.test": {"name": "Other", "audience": "public", "send": {"url": "/in"},
+             "https://other.test": {"name": "Other", "visibility": "public", "send": {"url": "/in"},
                                     "form": [{"fields": [{"name": "version", "label": "Version"}]}]},
              "https://text.test": {"send": {"url": "/feedback", "accepts": ["text/markdown"]}, "form": FORM}}
     popup = Popup(browser, sites)
@@ -423,7 +423,7 @@ def delivery(browser):
 
     # A site that only asks who is writing gets reports without a sign-in. One that has to know doesn't.
     asking = Popup(browser, {
-        "https://site.test": {"audience": "private", "send": {"url": "/in"}, "identity": {"why": "Hear when it is <b>fixed</b>."}},
+        "https://site.test": {"visibility": "private", "send": {"url": "/in"}, "identity": {"why": "Hear when it is <b>fixed</b>."}},
         "https://members.test": {"send": {"url": "/in"}, "identity": {"required": True}}})
     asking.message.fill("Sample")
     expect(asking.page.locator("#to")).to_be_visible()
@@ -497,8 +497,8 @@ def delivery(browser):
 
 
 def security(browser):
-    site = {"name": "Board", "audience": "public", "send": {"url": "/feedback"}}
-    popup = Popup(browser, {"https://site.test": site, "https://inside.test": {"audience": "private", "send": {"url": "/in"}},
+    site = {"name": "Board", "visibility": "public", "send": {"url": "/feedback"}}
+    popup = Popup(browser, {"https://site.test": site, "https://inside.test": {"visibility": "private", "send": {"url": "/in"}},
                             "https://listed.test": {**site, "security": "https://listed.test/report"}})
     popup.security = {"https://site.test": "Contact: mailto:security@site.test\nPolicy: https://site.test/policy\n"
                                            "Expires: 2020-01-01T00:00:00Z\n",

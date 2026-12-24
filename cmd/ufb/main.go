@@ -39,7 +39,7 @@ Send reports and follow them. UFB_URL names the site (default http://127.0.0.1:8
   ufb remove ADDRESS
 
 Receive reports on this computer.
-  ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-audience public|private] [-form FILE] [-max-bytes N] [-any-origin]
+  ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-visibility public|private] [-form FILE] [-max-bytes N] [-any-origin]
   ufb mcp -receiver SITE
 
 For this project's own site, queue and tracker.
@@ -356,7 +356,7 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	r := &receiver.Receiver{Feedback: &sink.Handler{Store: store, Name: "Local receiver", Audience: "private", Tracker: true}}
+	r := &receiver.Receiver{Feedback: &sink.Handler{Store: store, Name: "Local receiver", Visibility: "private", Tracker: true}}
 	if *site != "" {
 		r.Site = http.FileServer(http.Dir(*site))
 	}
