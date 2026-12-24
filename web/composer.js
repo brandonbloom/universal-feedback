@@ -58,7 +58,7 @@ export function openComposer({
   .composer{padding:0;overflow:hidden}
   .composer[open]{display:flex;flex-direction:column}
   .composer.wide{width:min(800px,96vw)}
-  .composer>header,#reason,.composer>output:not(:empty),#proposal{padding-inline:20px}
+  .composer>header,#proposal{padding-inline:20px}
   dialog[data-file-drag]::after{content:"Drop to attach";position:absolute;inset:8px;display:grid;place-items:center;z-index:9;pointer-events:none;
     font-size:16px;font-weight:600;border:2px dashed var(--brand);border-radius:10px;background:color-mix(in srgb,var(--paper) 88%,transparent)}
   @media(prefers-color-scheme:dark){
@@ -114,7 +114,7 @@ export function openComposer({
   #identifier{flex:1 1 155px}
 
   .composer>footer{border-top:1px solid var(--edge);padding:9px 20px 12px 12px;gap:4px;justify-content:flex-start;flex-wrap:nowrap;flex:none}
-  form[hidden]~:is(footer,#reason){display:none}
+  form[hidden]~footer>:not(#word),form[hidden]~footer #reason,form[hidden]~footer:has(output:is(:empty,.quiet)){display:none}
   #toolbar{display:flex;align-items:center;gap:2px;margin-right:auto}
   #split{display:flex;position:relative;flex:none}
   #split>.send:not(#more){border-radius:8px 0 0 8px}
@@ -126,16 +126,17 @@ export function openComposer({
   #actions button{width:100%;min-height:34px;padding:6px 10px;border-radius:7px;font-weight:400;justify-content:start;white-space:nowrap;color:var(--ink);background:transparent}
   #actions button:hover:enabled{background:var(--tint)}
   #results pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
-  /* What went wrong sits right above the button that fixes it. */
-  #reason,.composer>output{display:block;margin:0;font-size:13px;color:var(--muted);text-align:right;text-wrap:balance;flex:none}
-  #reason,.composer>output:not(:empty,.quiet){border-top:1px solid var(--edge);padding-block:9px 0}
-  #reason:not([hidden])~output:not(:empty){border-top:0;padding-top:4px}
-  #reason:not([hidden])~footer,output:not(:empty,.quiet)~footer{border-top:0;padding-top:7px}
-  .composer>output.problem:not(:empty){color:var(--ink)}
-  .composer>output.problem:not(:empty)::before{content:"!";display:inline-grid;place-items:center;width:16px;height:16px;margin-right:7px;border-radius:50%;
-    font:700 11px/1 system-ui;color:#fff;background:#c2530c}
-  .composer>output.quiet,.sent>output{position:absolute;width:1px;height:1px;padding:0!important;overflow:hidden;clip-path:inset(50%)}
-  form[hidden]~output:not(:empty){padding-bottom:14px}
+  /* What went wrong sits beside the button that fixes it. The row keeps its height, so the button stays put. */
+  #word{flex:1;min-width:0;padding:0 8px;font-size:13px;line-height:18px;color:var(--muted);text-align:right;text-wrap:balance;overflow-wrap:anywhere}
+  #word:not(:has(#reason:not([hidden]),output:not(:empty,.quiet))){flex:none;padding:0}
+  #reason,output{display:block;margin:0}
+  output.problem:not(:empty){color:var(--ink)}
+  output.problem:not(:empty)::before{content:"!";display:inline-grid;place-items:center;width:16px;height:16px;margin-right:7px;border-radius:50%;
+    font:700 11px/1 system-ui;color:#fff;background:#c62f38}
+  /* The tools are off after a failed send, so the reason gets their room. */
+  footer:has(#edit:not([hidden]))>#toolbar{display:none}
+  .composer>footer:has(#edit:not([hidden])){justify-content:flex-end}
+  output.quiet,.sent output{position:absolute;width:1px;height:1px;padding:0!important;overflow:hidden;clip-path:inset(50%)}
   #proposal{overflow:auto;padding-bottom:16px}
 
   .evidence-warning{width:min(430px,94vw)}
@@ -148,6 +149,7 @@ export function openComposer({
   .confirm .discard{color:light-dark(#b52027,#ff9898)}
   .sent[open]{display:block;width:min(320px,94vw);text-align:center;padding:24px 16px}
   .sent>header{display:block;margin:0;padding:0}
+  .composer.sent>footer,.sent #word{display:contents}
   .sent h2{margin:10px 0 0;font-size:18px;text-wrap:balance}
   .sent #details{font:inherit;letter-spacing:inherit;min-height:0;padding:0 4px;border-radius:5px;background:none;color:inherit;vertical-align:baseline;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
   .sent #details:hover{background:var(--tint)}
@@ -176,11 +178,13 @@ export function openComposer({
   .sharing .send{margin-left:auto}
   @media(max-width:520px){
     dialog{padding:16px}
-    .composer>header,#reason,.composer>output:not(:empty),#proposal{padding-inline:16px}
+    .composer>header,#proposal{padding-inline:16px}
     .composer>header{padding-right:8px}
     #scroll{padding-inline:16px}
     #head,#notice{margin-inline:16px}
     .composer>footer{padding-inline:8px 16px}
+    .composer>footer:has(#reason:not([hidden]),output:not(:empty,.quiet)){flex-wrap:wrap}
+    #word:has(#reason:not([hidden]),output:not(:empty,.quiet)){flex:1 0 100%;order:-1;padding:0 0 4px 8px}
     input,textarea,select,#subject-row input,#message-box #story textarea{font-size:16px}
   }
   @media(pointer:coarse){button{min-height:42px}#actions button,.line button{min-height:42px}}
@@ -209,10 +213,9 @@ export function openComposer({
   <p>Applying drops app details. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
   <div class="line end"><button id="discard" class="plain">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
-  <p id="reason" hidden></p>
-  <output role="status"></output>
   <footer><div id="toolbar"></div>
-  <button type="button" id="edit" class="plain" hidden>Edit</button>
+  <div id="word"><p id="reason" hidden></p><output role="status"></output></div>
+  <button type="button" id="edit" class="plain" hidden>Edit as new draft</button>
   <div id="split">
   <button class="send" id="send" form="draft">Send</button>
   <button type="button" id="retry" class="send" hidden>${icon("retry", 16)}Retry</button>
@@ -226,9 +229,10 @@ export function openComposer({
   const $ = (s) => root.querySelector(s),
     dialog = $("dialog"),
     status = $("output");
-  /** Say something above Send. A problem stands out. Quiet news is only for screen readers. */
-  function tell(text, kind = "") {
+  /** Say something beside Send. A problem stands out. Quiet news is only for screen readers. */
+  function tell(text, kind = "", detail = "") {
     status.className = kind;
+    status.title = detail;
     status.textContent = text;
   }
   function attach(chosen) {
@@ -352,7 +356,7 @@ export function openComposer({
   if (exportOnly) {
     $("footer").append($("#export"));
     $("#split").hidden = true;
-    dialog.setAttribute("aria-label", "Create feedback");
+    dialog.setAttribute("aria-label", "Feedback");
     $("#send").hidden = true;
     $("#export").className = "send";
   } else if (!tool) showDestination();
@@ -1011,7 +1015,7 @@ export function openComposer({
         }
       }
     } catch (err) {
-      tell(sendProblem(err), "problem");
+      tell(sendProblem(err), "problem", err.status ? `Status ${err.status}` : "");
       if (frozen) {
         $("#send").hidden = true;
         retry.hidden = $("#edit").hidden = false;
@@ -1075,10 +1079,10 @@ export function openComposer({
     warning.setAttribute("aria-describedby", "discard-details");
     warning.className = "confirm";
     warning.innerHTML = `
-      <h2 id="discard-title">Discard feedback?</h2>
-      <p id="discard-details">To keep a copy, go back and choose Save a copy.</p>
+      <h2 id="discard-title">Delete this draft?</h2>
+      <p id="discard-details">To keep it, save a copy first.</p>
       <form method="dialog" class="line end">
-        <button class="plain discard" value="discard">Discard</button>
+        <button class="plain discard" value="discard">Delete draft</button>
         <button autofocus class="send" value="keep">Keep writing</button>
       </form>`;
     warning.onclose = () => {

@@ -5,7 +5,6 @@ const $ = (s) => document.querySelector(s);
 const hosted = document.body.hasAttribute("data-static");
 if (hosted) {
   $("#sent").remove();
-  $("#give").textContent = "Create feedback";
   $("#demo-info").textContent = "Try a sample report. Save a copy to your device. This demo never submits feedback.";
 }
 const log = breadcrumbs();

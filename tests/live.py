@@ -123,7 +123,7 @@ def docs_feedback(browser):
     assert page.locator("#where, #notice").count() == 0
     assert not posts
     page.get_by_role("button", name="Send", exact=True).click()
-    page.get_by_text("The receiver answered 503", exact=False).wait_for()
+    page.get_by_text("The receiver couldn’t take this report", exact=False).wait_for()
     saved = save(page)
     assert saved.files == {"attachments/notes.txt": b"Dropped notes", "attachments/selection.txt": snippet.encode()}
     assert len(posts) == 1
@@ -279,7 +279,7 @@ def web(base):
         assert not page.evaluate(
             "performance.getEntriesByType('resource').some(r=>r.name.endsWith('composer.js'))"
         )
-        page.get_by_text("Send feedback", exact=True).click()
+        page.locator("#give").click()
         page.get_by_label("Message", exact=True).fill("Browser note sam sample")
         page.get_by_role("button", name="Include Activity log").click()
         page.locator("#add-tool").click()

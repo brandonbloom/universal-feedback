@@ -261,7 +261,7 @@ def writing(browser):
     assert popup.lookups == ["https://site.test/.well-known/ufb.json"]
     where = page.locator("#where")
     expect(where).to_contain_text("<b>Reader</b>")
-    expect(where).to_contain_text("Private")
+    expect(where.locator(".about-button")).to_have_accessible_name("Private. About this destination")
     expect(where).to_contain_text("https://site.test/feedback")
     assert where.locator("b").count() == 0
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -336,27 +336,27 @@ def delivery(browser):
              "https://text.test": {"send": {"url": "/feedback", "accepts": ["text/markdown"]}, "form": FORM}}
     popup = Popup(browser, sites)
     page = popup.page
-    send, status = page.locator("#send"), page.locator("dialog.composer > output")
+    send, status = page.locator("#send"), page.locator("dialog.composer output")
     expect(page.locator("#where")).to_contain_text("hasn’t said who can read reports")
 
     # A retry keeps the report's ID. Editing starts a new one.
     popup.message.fill("First")
     popup.answers += [{"status": 503}, {"status": 503, "json": {"detail": "Back at noon."}}]
     send.click()
-    expect(status).to_contain_text("503")
+    expect(status).to_have_attribute("title", "Status 503")
     with page.expect_response("https://site.test/feedback"):
         popup.button("Retry").click()
-    expect(popup.button("Edit")).to_be_visible()
+    expect(popup.button("Edit as new draft")).to_be_visible()
     expect(popup.button("Retry")).to_be_enabled()
     expect(status).to_have_text("Back at noon.")
     assert len(popup.posts) == 2 and popup.posts[0] == popup.posts[1]
     expect(page.locator("#to")).to_be_disabled()
-    popup.button("Edit").click()
+    popup.button("Edit as new draft").click()
     popup.message.fill("x" * 4000)
     send.click()
     expect(status).to_contain_text("larger than the site accepts")
     assert len(popup.posts) == 2
-    popup.button("Edit").click()
+    popup.button("Edit as new draft").click()
 
     # The reporter can send elsewhere. Their answers come along.
     popup.message.fill("Second")
@@ -454,7 +454,7 @@ def delivery(browser):
     expect(mail.page.locator("#to")).to_have_value("feedback@example.org")
     mail.message.fill("Email example")
     mail.button("Open email").click()
-    expect(mail.page.locator("dialog.composer > output")).to_contain_text("Opening your mail app")
+    expect(mail.page.locator("dialog.composer output")).to_contain_text("Opening your mail app")
     # The person still has to send it, so the draft stays.
     expect(mail.message).to_have_value("Email example")
     expect(mail.message).to_be_enabled()
@@ -594,7 +594,7 @@ def dogfood(browser):
     expect(page.locator("#where")).to_contain_text("Local collector · Private")
     popup.message.fill("Local docs")
     page.locator("#send").click()
-    expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t reach the collector")
+    expect(page.locator("dialog.composer output")).to_contain_text("Couldn’t reach the collector")
     popup.button("Retry").click()
     expect(page.get_by_role("heading", name="sent")).to_be_visible()
     first, second = page.evaluate("posts")
@@ -608,7 +608,7 @@ def drafts(browser):
     popup = Popup(browser, {"https://site.test": {"form": FORM, "send": {"url": "/feedback"}}}, context=context)
     page = popup.page
     page.on("dialog", lambda dialog: dialog.accept())
-    status = page.locator("dialog.composer > output")
+    status = page.locator("dialog.composer output")
     resume, more = page.locator("#restore-draft"), page.locator("#more")
     popup.message.fill("Before")
     popup.button("Include Screenshot of this tab").click()
@@ -711,7 +711,7 @@ def limits(browser):
     expect(page.locator("#suggestions")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.locator("#shoot").click()
-    expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t capture")
+    expect(page.locator("dialog.composer output")).to_contain_text("Couldn’t capture")
     page.evaluate("denied = false")
     page.locator("#shoot").click()
     expect(page.locator(".placed img")).to_be_visible()

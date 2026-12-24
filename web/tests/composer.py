@@ -76,7 +76,7 @@ with sync_playwright() as playwright:
     page.on("request", lambda request: requests.append(request.url.removeprefix("https://sample.invalid/")))
     page.evaluate("async () => { await import('./embed.js') }")
     assert requests == ["embed.js", "selection.js"], requests
-    discard = page.get_by_role("dialog", name="Discard feedback?")
+    discard = page.get_by_role("dialog", name="Delete this draft?")
     page.evaluate("""async () => {
         const {present} = await import("./embed.js");
         await present({exportOnly: true});
@@ -164,7 +164,7 @@ with sync_playwright() as playwright:
     page.locator("#message").fill("")
     page.locator(".attachment .handle").click()
     page.locator(".tool-menu button[aria-label^=Remove]").click()
-    composer = page.get_by_role("dialog", name="Create feedback")
+    composer = page.get_by_role("dialog", name="Feedback")
     expect(page.locator("#where, #notice, #more:visible")).to_have_count(0)
     box = composer.bounding_box()
     page.mouse.click(box["x"] + 5, box["y"] + 24)
@@ -217,8 +217,14 @@ with sync_playwright() as playwright:
     page.keyboard.press("Escape")
     expect(discard).to_have_count(0)
     expect(page.locator("#items pre")).to_have_text("one.txt")
+    # Only a picture that says where it was taken gets a warning.
+    exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x02" + bytes(16)
+    for name, data, warning in [("plain.jpg", b"\xff\xd8", ""), ("park.jpg", b"\xff\xd8" + exif, "park.jpg includes where it was taken.")]:
+        page.locator("input[type=file]").set_input_files({"name": name, "mimeType": "image/jpeg", "buffer": data})
+        expect(page.get_by_role("button", name=f"Enlarge {name}")).to_be_visible()
+        expect(page.locator("#locations")).to_have_text(warning)
     page.keyboard.press("Escape")
-    discard.get_by_text("Discard", exact=True).click()
+    discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
     expect(composer).to_have_count(0)
     page.evaluate("""async () => {
@@ -246,11 +252,9 @@ with sync_playwright() as playwright:
     expect(page.locator("#context input[type=checkbox]")).to_have_count(1)
     expect(context).to_have_accessible_description("Sample 1.2.0 / Player")
     assert context.is_checked()
-    warning = page.get_by_text("Check files and media metadata", exact=False)
-    assert not warning.is_visible()
     page.locator("#add-tool").click()
     page.get_by_text("Outline", exact=True).click()
-    warning.wait_for()
+    expect(page.locator("#items")).to_contain_text("Files · 1")
     page.locator("input[type=file]").set_input_files(
         {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
     )
@@ -408,7 +412,7 @@ with sync_playwright() as playwright:
     assert page.evaluate("sent.length") == 1
     expect(page.locator("#subject")).to_have_value("private@example.invalid")
     page.locator("#close").click()
-    discard.get_by_text("Discard", exact=True).click()
+    discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
     page.evaluate("""async () => {
         const { present } = await import("./embed.js");
@@ -490,7 +494,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.locator("#items pre")).to_have_text("<[removed]> 🪐")
     page.locator("#close").click()
-    discard.get_by_text("Discard", exact=True).click()
+    discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
 
     # Entering the editor temporarily releases modal focus. A host that
@@ -664,7 +668,7 @@ with sync_playwright() as playwright:
     menu("a [1].png", "Remove a [1].png")
     assert "One.\n\nTwo. Three." in "\n\n".join(filter(None, story()))
     page.locator("#close").click()
-    page.get_by_role("dialog", name="Discard feedback?").get_by_text("Discard", exact=True).click()
+    page.get_by_role("dialog", name="Delete this draft?").get_by_text("Delete draft", exact=True).click()
 
     # A site asks for details. Fields depend on answers, and known ones collapse.
     page.evaluate("""async () => {

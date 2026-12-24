@@ -29,13 +29,14 @@ export function destinationDetails(root, { name, address, audience, privacy, qui
   adoptStyles(root, css);
   const trigger = document.createElement("button"), about = document.createElement("div");
   const said = { public: "Public", private: "Private" }[audience];
-  const label = said ?? (quiet ? "" : "Readers not stated");
+  const state = said ?? (quiet ? "" : "Readers not stated");
   trigger.type = "button";
   trigger.className = "plain about-button" + (audience === "public" ? " public" : "");
   trigger.innerHTML = icon(audience === "public" ? "globe" : audience === "private" ? "lock" : "info", 15);
-  trigger.append(label);
-  trigger.title = "About this destination";
-  trigger.setAttribute("aria-label", (label ? label + ". " : "") + trigger.title);
+  // A padlock is enough for private.
+  if (audience !== "private") trigger.append(state);
+  trigger.title = state || "About this destination";
+  trigger.setAttribute("aria-label", (state && state + ". ") + "About this destination");
   about.className = "tool-menu about";
   const line = (...parts) => {
     const row = document.createElement("div");

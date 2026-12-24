@@ -78,7 +78,7 @@ with sync_playwright() as p:
             expect(frame.get_by_role("button", name="Save a copy")).to_be_enabled()
             page.keyboard.press("Escape")
             if "details" in story:
-                expect(frame.locator(".about-button")).to_have_text("Private")
+                expect(frame.locator(".about-button")).to_have_accessible_name("Private. About this destination")
                 expect(frame.locator("#form summary")).to_contain_text("web, Chrom")
             frame.locator("#send").click()
             if "details" in story:

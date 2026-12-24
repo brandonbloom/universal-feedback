@@ -38,7 +38,7 @@ The popup uses the same composer as the [web SDK](web.html).
 
 **Send** goes ahead unless something needs a look. It asks once if the site marked something as important, your message mentions a screenshot that isn’t there, the text looks like it holds a password or address, or the report will be public.
 
-If delivery fails, choose **Retry** to send the same report again, or **Edit** to change it. An edited report is a new one, so the site could receive both.
+If delivery fails, choose **Retry** to send the same report again, or **Edit as new draft** to change it. An edited report is a new one, so the site could receive both.
 
 To keep a copy without sending, choose the arrow beside **Send** and then **Save a copy**. Check your downloads before closing the popup. A report holds up to 16 files totaling 128 MiB. A site may accept less.
 

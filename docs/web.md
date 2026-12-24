@@ -273,7 +273,7 @@ The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#
 
 The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The composer stores only the counter in session storage. If storage is unavailable, reloading the page resets the count.
 
-Click outside the dialog, press Escape or choose **×** to close it. If you have unsent feedback, choose **Keep writing** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
+Click outside the dialog, press Escape or choose **×** to close it. If you have unsent feedback, choose **Keep writing** to continue editing or save a copy. **Delete draft** removes it from memory. The embedded composer never saves drafts in browser storage.
 
 After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
