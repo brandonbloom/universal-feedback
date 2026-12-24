@@ -71,6 +71,35 @@ with sync_playwright() as playwright:
     assert not failed.evaluate("window.requested")
     failed.close()
 
+    shaken = browser.new_page()
+    shaken.set_default_timeout(5000)
+    shaken.route("**/*", serve)
+    shaken.goto("https://sample.invalid/")
+    shaken.evaluate("""async () => {
+      const { present } = await import("./embed.js");
+      const { shakeToFeedback } = await import("./shake.js");
+      window.shake = shakeToFeedback(() => present());
+      if (await shake.start() !== "on") throw Error("Not listening");
+      window.move = async () => {
+        for (let i = 0; i < 60; i++) {
+          const force = { x: 25 * Math.sin(i / 2.5), y: 0, z: 9.8 };
+          window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: force }));
+          await new Promise(resolve => setTimeout(resolve, 16));
+        }
+      };
+      await move();
+    }""")
+    expect(shaken.locator("#message")).to_be_focused()
+    shaken.wait_for_timeout(1100)
+    shaken.evaluate("move()")
+    expect(shaken.locator("[data-ufb-composer]")).to_have_count(1)
+    shaken.keyboard.press("Escape")
+    expect(shaken.locator("[data-ufb-composer]")).to_have_count(0)
+    shaken.wait_for_timeout(1100)
+    shaken.evaluate("move()")
+    expect(shaken.locator("[data-ufb-composer]")).to_have_count(1)
+    shaken.close()
+
     page.goto("https://sample.invalid/")
     requests = []
     page.on("request", lambda request: requests.append(request.url.removeprefix("https://sample.invalid/")))
