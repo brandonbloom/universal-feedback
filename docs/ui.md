@@ -135,11 +135,11 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **Retry** | Sends the identical report again |
 | **Save a Copy…** | Saves the report as a bundle file. Say “bundle” in guides and in tools for developers, not on a button. |
 | **Save Draft** | Keeps it in UFB to finish later |
-| **Edit as New Draft** | Unlocks a report whose delivery is unconfirmed. The first copy may have arrived, so the changed one is a new report. |
+| **Edit as New Draft** | Starts a new report from one that is sent or unconfirmed. If delivery is unconfirmed, a tip says that the first copy may have arrived. |
 | **Drafts**, **Sent** | Sections of a list of feedback, in that order. **Needs Your Reply** comes first when there is one. |
 | **Unconfirmed** | Sent, with no answer from the receiver |
 | **Question**, **Reply**, **You** | Who wrote what in a conversation: a question that waits for an answer, any other message from the receiver, and the person’s own |
-| **Feedback** | The button on a site or in an app that opens the form |
+| **Feedback** | The button on a site or in an app that opens the form, and that form’s title |
 
 Name a menu item after what it adds: **Add From**, **Add Signature**. Label a question’s buttons with verbs, as in **Keep Writing** and **Delete Draft**. A label in a list names a state, never an action.
 
@@ -199,8 +199,8 @@ The line about UFB is a signature. Show it in gray where it will be sent, with a
 | Mark or color | Means |
 | --- | --- |
 | Padlock | Only people the receiver has chosen can read it. Don’t use it for a report that can’t be edited. |
-| Globe beside who can read | Public |
-| A service’s own logo | That service. An envelope means email. |
+| Globe | Public. Don’t use it for a website or address. |
+| Icon before the recipient’s name | What kind of place it is: an envelope for email, the UFB plug for a site that takes UFB reports, a service’s own logo |
 | Sparkles | Written on this device by software. **×** clears it. |
 | Paperclip, camera | Add files, capture the screen |
 | Red | It failed or can’t go there |
@@ -212,7 +212,7 @@ Give every icon an accessible name and a tip that works by hover, focus or tap. 
 
 ## Lists and sent feedback
 
-A row shows the subject, then a gray line with the destination and a short date: the time today, **Yesterday**, then **Dec 19**. Without a subject, use the first words of the message. Use the person’s own time zone. Add a colored label only for something that needs them or has changed. Sent and received are the normal case and get no label.
+A row shows the subject, then a gray line with the destination, if they differ, and a short date: the time today, **Yesterday**, then **Dec 19**. Without a subject, use the first words of the message. Use the person’s own time zone. Add a colored label only for something that needs them or has changed. Sent and received are the normal case and get no label.
 
 Show an opened report the way it was written, with pictures in place. Replies follow as a conversation, theirs in blue on the left and the person’s in gray on the right. On a wide screen, keep the list beside the open report, and write drafts in that same place.
 
