@@ -54,6 +54,7 @@ enum Samples {
             (story(to: "sam@example.org", located: true), 0.4),
             (unconfirmed, 26),
             (Report(message: "Can I sort the list by date?", destination: "https://board.example"), 50),
+            (asked, 5),
             (sent("Search filters reset on return", "Search loses my filters when I go back to the results."), 2),
             (sent("Checkout button hidden", "The checkout button is under the keyboard on my phone.", to: "support@shop.example"), 28),
             (sent("Sorting by date", "Sorting by date would help me find new results.", to: "sam@example.org"), 24 * 3),
@@ -78,6 +79,13 @@ enum Samples {
         report.subject = FeedbackTitle(text: "Search filters reset on return", generated: true)
         return report
     }
+
+    /// The tracker has a question about this one.
+    static let asked: Report = {
+        var report = sent("List stops loading", "The list stops loading after the first page.", to: "https://" + Household.origin.host()!)
+        report.householdReporter = String(repeating: "a", count: 64)
+        return report
+    }()
 
     /// A picture that says where it was taken, as a photo from the camera can.
     static let photo: Data = {

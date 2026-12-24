@@ -31,7 +31,7 @@ struct Entry: Identifiable {
         id = report.id
         title = report.title
         modified = report.modified
-        status = report.delivered ? "Sent" : report.frozen != nil ? "Awaiting receipt" : "Draft"
+        status = report.delivered ? "Sent" : report.frozen != nil ? "Unconfirmed" : "Draft"
     }
 }
 
@@ -118,6 +118,8 @@ struct Entry: Identifiable {
 @MainActor struct DraftRecovery {
     private var original: Report?
     private(set) var active = false
+    /// The recovery copy is the only one.
+    var isNew: Bool { active && original == nil }
 
     mutating func update(_ report: Report, dirty: Bool, in library: Library) throws {
         guard report.frozen == nil else { return }

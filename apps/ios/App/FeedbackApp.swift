@@ -75,12 +75,14 @@ private struct FeedbackList: View {
         @Bindable var presentation = presentation
         return NavigationStack {
             List {
+                section("Needs Your Reply", matches.filter(session.awaitsReply))
                 section("Drafts", matches.filter { !$0.delivered })
-                section("Sent", matches.filter(\.delivered))
+                section("Sent", matches.filter { $0.delivered && !session.awaitsReply($0) })
             }
             .scrollContentBackground(.hidden)
-            .background(colors.feedbackBackground)
+            .background(colors == .dark ? Color(.systemGroupedBackground) : colors.feedbackBackground)
             .animation(.default, value: matches.map(\.id))
+            .animation(.default, value: session.waiting)
             .searchable(text: $search, prompt: "Search feedback")
             .overlay {
                 if !search.isEmpty && matches.isEmpty {
@@ -154,7 +156,6 @@ private struct FeedbackList: View {
                         // A button would otherwise tint the whole row.
                         EntryRow(entry: entry, session: session).foregroundStyle(Color.primary)
                     }
-                    .listRowBackground(colors == .dark ? Color.white.opacity(0.07) : Color(.secondarySystemGroupedBackground))
                     .swipeActions { delete(entry) }
                     .contextMenu { delete(entry) }
                 }
@@ -191,12 +192,6 @@ private struct EntryRow: View {
             if let tracked = entry.tracked { ReplyBadge(report: tracked, session: session) }
         }
         .padding(.vertical, 3)
-    }
-}
-
-private struct TightLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 2) { configuration.icon.imageScale(.small); configuration.title }
     }
 }
 
@@ -403,7 +398,7 @@ struct Editor: View {
         if emailTo != nil { return EmailMessage.addressNote }
         guard !household, let identity = site?.identity, signIn(for: site) == nil else { return nil }
         let needs = !identity.required ? nil : identity.resource == nil
-            ? "This site needs to know who is writing, and this app can’t sign in there. Save a bundle or choose another destination."
+            ? "This site needs to know who is writing, and this app can’t sign in there."
             : "You need to sign in to send feedback here."
         let words = [needs, identity.why].compactMap { $0 }.joined(separator: " ")
         return words.isEmpty ? nil : words
@@ -470,7 +465,7 @@ struct Editor: View {
                         .accessibilityHint("Change the destination")
                     }
                 }
-                if failure == nil, placeName != nil, !addressing { destinationDetails }
+                if failure == nil, placeName != nil, report.email == nil, !addressing { destinationDetails }
             }
             if let failure {
                 Text(verbatim: failure).font(.callout).foregroundStyle(.red)
@@ -481,10 +476,25 @@ struct Editor: View {
         .padding(.horizontal, DraftSpace.margin)
     }
 
+    /// Who can read the report, once the place has said. It opens the rest of what is known about the place.
     private var destinationDetails: some View {
-        Button("Destination details", systemImage: "info.circle") { showingDestination = true }
-            .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
-            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).padding(.trailing, -12)
+        Button { showingDestination = true } label: {
+            Group {
+                if household || site?.audience == .private {
+                    Image(systemName: "lock").accessibilityLabel("Private")
+                } else if site?.audience == .public {
+                    Label("Public", systemImage: "globe").labelStyle(TightLabel())
+                } else if site != nil {
+                    Text("Readers not stated")
+                } else {
+                    Image(systemName: "info.circle").accessibilityLabel("Destination details")
+                }
+            }
+            .font(.callout).fixedSize()
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
+        }
+        .foregroundStyle(.secondary).buttonStyle(.plain)
+        .accessibilityHint("Shows the destination’s details")
     }
 
     private var line: some View { Divider().padding(.leading, DraftSpace.margin) }
@@ -727,11 +737,11 @@ struct Editor: View {
                         if dirty { confirmClose = true } else { closeDiscardingEdits() }
                     }
                     .disabled(busy)
-                    .confirmationDialog("Save changes to this draft?", isPresented: $confirmClose,
+                    .confirmationDialog(isNew ? "Save this draft?" : "Save changes to this draft?", isPresented: $confirmClose,
                                         titleVisibility: .visible) {
                         Button("Save Draft") { perform { try save(report); closing = true; dismiss() } }
-                        Button("Discard Changes", role: .destructive) { closeDiscardingEdits() }
-                        Button("Keep Editing", role: .cancel) {}
+                        Button(isNew ? "Delete Draft" : "Discard Changes", role: .destructive) { closeDiscardingEdits() }
+                        Button("Keep Writing", role: .cancel) {}
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -832,11 +842,14 @@ struct Editor: View {
 
     @ViewBuilder private var mainAction: some View {
         if onlySaves {
-            Button("Save Bundle") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
+            Button("Save a Copy…") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
         } else {
             sendButton.keyboardShortcut(.return, modifiers: .command)
         }
     }
+
+    /// Nothing was saved on purpose yet, so there is nothing to go back to.
+    private var isNew: Bool { recovery.isNew || !library.entries.contains { $0.id == report.id } }
 
     private var isEmpty: Bool { report.files.isEmpty && report.message.allSatisfy(\.isWhitespace) }
 
@@ -869,7 +882,7 @@ struct Editor: View {
             if !showsFrom {
                 Button("Add From", systemImage: "person.crop.circle") { showingFrom = true }
             }
-            Toggle("This Is a Security Problem", systemImage: "lock.shield", isOn: $report.security)
+            Toggle("This Is a Security Problem", systemImage: "exclamationmark.shield", isOn: $report.security)
             if let producer = report.producer, emailTo == nil {
                 Section { Text("Includes “Sent with \(producer.name) \(producer.version)”") }
             }
@@ -877,7 +890,7 @@ struct Editor: View {
     }
 
     private var copyButton: some View {
-        Button("Copy to New Draft", systemImage: "doc.on.doc") {
+        Button("Edit as New Draft", systemImage: "square.and.pencil") {
             perform {
                 var draft = Report(subject: report.subject, message: report.message, files: report.files,
                                    comments: report.comments, securityProblem: report.securityProblem,
@@ -904,10 +917,11 @@ struct Editor: View {
                         Text(verbatim: title).font(.title2.weight(.bold)).textSelection(.enabled)
                     }
                     HStack(spacing: 8) {
-                        Text(report.delivered ? "Sent" : "Unconfirmed").fontWeight(.medium)
-                            .foregroundStyle(report.delivered ? Color.primary : .orange)
-                            .padding(.horizontal, 9).padding(.vertical, 3)
-                            .background(report.delivered ? Color.accentColor.opacity(0.14) : .orange.opacity(0.14), in: Capsule())
+                        if !report.delivered {
+                            Text("Unconfirmed").fontWeight(.medium).foregroundStyle(.orange)
+                                .padding(.horizontal, 9).padding(.vertical, 3)
+                                .background(.orange.opacity(0.14), in: Capsule())
+                        }
                         Text(deliveryDate, format: .dateTime.month(.abbreviated).day().year().hour().minute())
                             .foregroundStyle(.secondary)
                     }.font(.subheadline)
@@ -918,7 +932,7 @@ struct Editor: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("To, \(report.destinationName)")
                     Spacer(minLength: 0)
-                    destinationDetails
+                    if report.email == nil { destinationDetails }
                 }.padding(.horizontal, DraftSpace.margin)
                 line
                 if report.from != nil || report.sentAs != nil {
@@ -1063,7 +1077,7 @@ struct Editor: View {
     }
 
     private var saveBundle: some View {
-        Button("Save Bundle…", systemImage: "square.and.arrow.down") { Task { await export() } }
+        Button("Save a Copy…", systemImage: "square.and.arrow.down") { Task { await export() } }
             .disabled(report.subject?.valid == false)
     }
 
@@ -1134,7 +1148,7 @@ struct Editor: View {
     private func export() async {
         guard !busy else { return }
         busy = true
-        status = "Preparing bundle"
+        status = "Saving a copy"
         defer { busy = false }
         await suggestTitle()
         perform {
@@ -1157,7 +1171,7 @@ struct Editor: View {
             offer = SignInOffer(service: service, place: household ? Household.name : site?.name ?? address.host() ?? "",
                                 why: identity?.why)
         } catch SignInError.unavailable {
-            error = "This destination asks who is writing, and this app can’t sign in there. Save a bundle or choose another destination."
+            error = "This destination asks who is writing, and this app can’t sign in there."
         } catch { self.error = error.localizedDescription }
     }
 
@@ -1232,7 +1246,7 @@ struct Editor: View {
             } else if let refused = error as? RefusedReport {
                 switch refused.status {
                 case 404 where report.frozen == nil:
-                    self.error = "This site doesn’t say where to send feedback. Try an email address, or save a bundle."
+                    self.error = "This site doesn’t say where to send feedback. Try an email address."
                 case 401:
                     asks = true
                     refusal = refused

@@ -169,7 +169,7 @@ struct EmailHandoff: ViewModifier {
         } else if let link = message.link {
             openURL(link) { opened in
                 if opened { sent() }
-                else { failed("This device has no mail app to open. Set one up, or save a bundle.") }
+                else { failed("This device has no mail app to open. Set one up, or save a copy.") }
             }
         }
     }

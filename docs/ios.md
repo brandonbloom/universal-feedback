@@ -2,14 +2,14 @@
 
 **Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](extension.html#browsers).
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable, so **Save Bundle** takes the place of **Send**.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a copy or change destinations. Creating GitHub issues is unavailable, so **Save a Copy…** takes the place of **Send**.
 
 ## Start a draft
 
 1. Tap the pencil. Write a message, then tap the photo or paperclip button to add pictures or files. When you’ve copied an image, a **Paste** button appears too. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 2. **Subject** is optional. On supported devices, Apple Intelligence can suggest one from your message on the device, marked with sparkles. Edit it, tap **×** to leave the subject out or send it as shown.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
-4. Tap **To** and type an email address or website, or pick a suggestion. The info button shows what the destination gets.
+4. Tap **To** and type an email address or website, or pick a suggestion. A padlock at the end of **To** means that only people the site has chosen can read what you send. Tap it for the name, address and privacy policy.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -52,7 +52,7 @@ Tap the ellipsis beside **Send** and choose **This Is a Security Problem**. The 
 
 - **An email address:** tap **Next** to write the email.
 - **A web page:** tap **Copy Message**, open the page and paste. For a GitHub repository, such as `github.com/example/board`, that is the project’s security page.
-- **Nothing private:** type an email address you trust in **To**, or save a bundle.
+- **Nothing private:** type an email address you trust in **To**, or save a copy.
 
 The app deletes its copy of these reports once they are sent. Read more about [security problems](security.html).
 
@@ -74,9 +74,9 @@ Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave 
 
 The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies leave out invalid or incomplete destinations.
 
-Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits and close the editor. The **×** at the top offers **Save Draft**, **Discard Changes** or **Keep Editing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. Discarding a new draft removes its recovery copy. You can swipe down to close an unchanged draft.
+Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits and close the editor. The **×** at the top offers **Save Draft**, **Discard Changes** or **Keep Writing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. A new draft has **Delete Draft** instead, which removes its recovery copy. You can swipe down to close an unchanged draft.
 
-**Save Bundle…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving a draft or exporting a bundle works offline.
+**Save a Copy…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving a draft or a copy works offline.
 
 For the private household test, tap **To**, choose **Fulbloom household**, then **Send**. You don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of UFB from TestFlight, and a key in this device identifies it from then on. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference.
 
@@ -94,7 +94,7 @@ After **Feedback sent** appears, tap **Details** to keep the receipt open or **D
 
 ## Find and retry reports
 
-**Feedback** lists drafts first, then what you sent. Search it by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Tap the eight-character **Reference** below the message to reveal the full report ID for copying. If delivery was interrupted, the list says **Unconfirmed**. Open the report and tap **Retry**. It sends the same report to the same address, so it counts once. To start over, tap the ellipsis and choose **Copy to New Draft**. The copy has a new ID and a blank receiver.
+**Feedback** lists drafts first, then what you sent. Reports with a question for you come before both, under **Needs Your Reply**. Search it by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Tap the eight-character **Reference** below the message to reveal the full report ID for copying. If delivery was interrupted, the list says **Unconfirmed**. Open the report and tap **Retry**. It sends the same report to the same address, so it counts once. To start over, tap the ellipsis and choose **Edit as New Draft**. The new draft has a new ID and a blank receiver.
 
 <img class="screen" src="screens/ios-sent.png" alt="Sent report with its subject, time, destination, message and short reference">
 

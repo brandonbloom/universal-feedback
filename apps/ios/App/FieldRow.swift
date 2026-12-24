@@ -63,6 +63,12 @@ struct DestinationToken: View {
     }
 }
 
+struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon.imageScale(.small); configuration.title }
+    }
+}
+
 /// Something that went wrong, beside the button that fixes it.
 struct Problem: View {
     let text: String

@@ -52,8 +52,9 @@ struct SignatureMenu: View {
 
     var body: some View {
         Menu("Signature", systemImage: "signature") {
-            Toggle("Include Signature", isOn: Binding(get: { report.signed ?? usual }, set: { report.signed = $0 }))
-            Divider()
+            if !(report.signed ?? usual) {
+                Button("Add Signature", systemImage: "plus") { report.signed = true }
+            }
             Button("Signature Settings…", systemImage: "gearshape", action: settings)
         }
     }
@@ -69,7 +70,7 @@ struct SignatureSettings: View {
             Form {
                 Section {
                     Toggle("Add to New Emails", isOn: $usual)
-                    TextField("Signature", text: $text, prompt: Text("None"), axis: .vertical).lineLimit(2...5)
+                    TextField("Signature", text: $text, prompt: Text("None"), axis: .vertical).lineLimit(4...12)
                     if text != EmailMessage.mention {
                         Button("Use the Original Signature") { text = EmailMessage.mention }
                     }

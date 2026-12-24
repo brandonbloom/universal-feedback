@@ -136,6 +136,9 @@ struct HouseholdAccount: Sendable {
     private var opening: Task<HouseholdAccount, Error>?
     /// The person went to the browser to link this device.
     private(set) var linking = false
+    /// Reports with a question that nobody has answered yet.
+    var waiting = Set<UUID>()
+    func awaitsReply(_ entry: Entry) -> Bool { entry.tracked.map { waiting.contains($0.id) } ?? false }
     var signedIn: Bool { account?.access.expired == false }
     var usesDevice: Bool { device != nil }
     private var saved: SignIn? { signIns.find(for: Household.login) }
@@ -148,7 +151,11 @@ struct HouseholdAccount: Sendable {
 
     static var app: HouseholdSession {
         #if DEBUG
-        if Samples.requested { return HouseholdSession(device: nil) }
+        if Samples.requested {
+            let session = HouseholdSession(device: nil)
+            session.waiting = [Samples.asked.frozen!.id]
+            return session
+        }
         #endif
         return HouseholdSession()
     }
@@ -162,7 +169,7 @@ struct HouseholdAccount: Sendable {
     }
 
     /// Stop using the current access. The next use asks for it again.
-    func reset() { account = nil }
+    func reset() { account = nil; waiting = [] }
 
     /// Be ready to send. Confirms the device if nobody signed in.
     func connect(renewing: Bool = false) async throws {
@@ -242,27 +249,27 @@ struct ReplyBadge: View {
     let session: HouseholdSession
     var showFailure = false
     @Environment(\.scenePhase) private var phase
-    @State private var waiting = false
     @State private var failed = false
 
     var body: some View {
         let active = phase == .active && session.signedIn && session.account?.owns(report.reporter) == true
         VStack(alignment: .leading) {
-            if active && waiting {
-                Label("A question needs your reply", systemImage: "bubble.left.fill")
-                    .font(.subheadline.weight(.semibold))
+            if session.waiting.contains(report.id) {
+                Label("Needs your reply", systemImage: "bubble.left.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
             } else if active && failed && showFailure {
                 Text("Couldn’t check for questions. Open the tracker to check directly.")
                     .foregroundStyle(.secondary)
             }
         }
         .task(id: active ? report : nil) {
-            waiting = false
             failed = false
             guard active, let account = session.account else { return }
             do {
                 let result = try await report.needsReply(using: account.access.connection(), base: account.access.base, reporter: report.reporter)
-                if !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID { waiting = result }
+                if !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID {
+                    if result { session.waiting.insert(report.id) } else { session.waiting.remove(report.id) }
+                }
             } catch {
                 guard !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID else { return }
                 if Household.isLoginFailure(error) {

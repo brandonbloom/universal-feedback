@@ -99,7 +99,7 @@ struct Report: Codable, Identifiable, MessageDraft {
     /// The receiver refused whoever sent this, so the next try may come from someone else.
     private(set) var senderRefused: Bool?
     // A local retry binding only. Never add it to the report or exported bundle.
-    private(set) var householdReporter: String?
+    var householdReporter: String?
     private(set) var frozenOrigin: URL?
     // Where the site asked for this report to go.
     private(set) var frozenAddress: URL?
@@ -187,7 +187,7 @@ struct Report: Codable, Identifiable, MessageDraft {
     func destinationError(editing: Bool) -> String? {
         guard !editing, !security, !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         switch destinationIcon {
-        case .github: return "This app can’t send to GitHub Issues yet."
+        case .github: return "Can’t send to GitHub Issues from here."
         case nil: return "Enter an email address, website or repository."
         default: return nil
         }

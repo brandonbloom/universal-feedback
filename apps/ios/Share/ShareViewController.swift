@@ -67,9 +67,9 @@ struct ShareView: View {
                     Button("Cancel", systemImage: "xmark") {
                         if message == sharedText { cancel() } else { confirmCancel = true }
                     }
-                    .confirmationDialog("Discard your message?", isPresented: $confirmCancel, titleVisibility: .visible) {
-                        Button("Discard", role: .destructive, action: cancel)
-                        Button("Keep Editing", role: .cancel) {}
+                    .confirmationDialog("Delete this draft?", isPresented: $confirmCancel, titleVisibility: .visible) {
+                        Button("Delete Draft", role: .destructive, action: cancel)
+                        Button("Keep Writing", role: .cancel) {}
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
