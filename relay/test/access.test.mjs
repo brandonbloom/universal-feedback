@@ -8,12 +8,12 @@ const env = { ACCESS_TEAM: "example", ACCESS_AUD: "family", SYNC_AUD: "sync",
   SERVICE_ID: "collector", HOUSEHOLD_EMAILS: "member@example.org, other@example.org" };
 const human = { sub: "person", email: "Member@example.org" };
 const service = { aud: "sync", common_name: "collector" };
-async function check(path, claims, settings = env) {
+async function check(path, claims, settings = env, method = "GET") {
   const jwt = await new SignJWT({ iss: "https://example.cloudflareaccess.com",
     aud: "family", exp: Math.floor(Date.now() / 1000) + 60, ...claims })
     .setProtectedHeader({ alg: "RS256" }).sign(privateKey);
   const request = new Request(new URL(path, "https://feedback.fulbloom.com"), {
-    headers: { "Cf-Access-Jwt-Assertion": jwt, "Cf-Access-Authenticated-User-Email": human.email }
+    method, headers: { "Cf-Access-Jwt-Assertion": jwt, "Cf-Access-Authenticated-User-Email": human.email }
   });
   return authenticate(request, settings, publicKey);
 }
@@ -42,4 +42,22 @@ test("rejects invalid trust context", async () => {
   assert.equal(await check("/ufb", human, {...env, SYNC_AUD:"family"}), undefined);
   assert.equal(await check("https://other.example/ufb", human), undefined);
   assert.equal(await authenticate(new Request("https://feedback.fulbloom.com/ufb"), env), undefined);
+});
+
+test("another app's sign-in only sends", async () => {
+  const apps = {...env, APP_AUDS: "slides, board"};
+  const own = await check("/tracker", human);
+  for (const aud of ["slides", "board"]) {
+    assert.deepEqual(await check("/feedback", {...human, aud}, apps, "POST"), own);
+    assert.deepEqual(await check("/.well-known/ufb.json", {...human, aud}, apps), own);
+  }
+  const slides = {...human, aud: "slides"};
+  for (const [method, path] of [["GET", "/tracker"], ["GET", "/reports"], ["GET", "/feedback"], ["DELETE", "/reports/1"],
+    ["PUT", "/reports/1/files/a"], ["POST", "/reports/1"], ["POST", "/link"], ["GET", "/sync/reports"], ["POST", "/sync/reports/1/status"]])
+    await assert.rejects(check(path, slides, apps, method), path);
+  await assert.rejects(check("/feedback", slides, env, "POST"));
+  await assert.rejects(check("/feedback", {...human, aud: "other"}, apps, "POST"));
+  assert.equal(await check("/feedback", {...slides, email: "nonmember@example.org"}, apps, "POST"), undefined);
+  assert.equal(await check("/feedback", {...service, aud: "slides"}, apps, "POST"), undefined);
+  assert.equal(await check("/feedback", slides, {...env, APP_AUDS: "slides,sync"}, "POST"), undefined);
 });

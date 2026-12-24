@@ -28,7 +28,7 @@ The website URL identifies the origin to ask for a [site description](sink.md). 
 4. With no matches, keep the draft editable. With one match, the composer may select it. With several distinct matches, show the choices and require a selection. Highlighting the first row does not choose it.
 5. Editing the address invalidates the selection. Restoring a saved address must not silently switch to another recipient when a plugin is missing.
 
-Resolution establishes neither availability nor audience. Inspection, authorization and [delivery](sink.md) are separate operations. A composer that recognizes an address but cannot deliver there should say so and let the person change the address or save the report. Never fall back to sending elsewhere. Preserve the separate [security reporting flow](sink.md#31-security-problems).
+Resolution establishes neither availability nor [visibility](sink.md#32-who-can-read-a-report). Inspection, authorization and [delivery](sink.md) are separate operations. A composer that recognizes an address but cannot deliver there should say so and let the person change the address or save the report. Never fall back to sending elsewhere. Preserve the separate [security reporting flow](sink.md#31-security-problems).
 
 ## GitHub Issues
 

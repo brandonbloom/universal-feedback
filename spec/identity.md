@@ -85,7 +85,7 @@ If the description says that identity is required, the composer SHOULD get it be
 | 401 | The receiver needs to know who this is, or the sign-in ended | Keep the draft. Renew the sign-in quietly if it can, or else offer to sign in. |
 | 403 | It knows who this is, and they may not send here | Keep the draft and show the reason. Offer another account or destination. Don't start a login by itself. |
 
-Nothing was stored in either case. After signing in, the composer sends the same report again with the same `id`. It MAY do that without a second press of Send if the report, the destination and the audience are what the reporter already approved. If a fresh sign-in is refused with 401 again, it stops and says so.
+Nothing was stored in either case. After signing in, the composer sends the same report again with the same `id`. It MAY do that without a second press of Send if the report, the destination and the [visibility](sink.md#32-who-can-read-a-report) are what the reporter already approved. If a fresh sign-in is refused with 401 again, it stops and says so.
 
 A retry MUST use the same identity as the attempt before it, unless that attempt was answered with 401 or 403. IDs are [separate for each sender](sink.md#22-retries), so changing identity halfway could store a report twice.
 
@@ -173,7 +173,7 @@ Otherwise the composer hides it, and SHOULD let the reporter bring it up. An ema
 - **Knowing isn't allowing.** Who may send, read or change what is the receiver's own policy. A sender only needs the right answer: 401 for "who are you?" and 403 for "not you".
 - **Check every request**, including the later files, the tracker and `identity.site`. Upload addresses are the exception, because they are [hard to guess](sink.md#23-files-that-arrive-later) and only add one file.
 - **Check that a token was made for this receiver**, not just that it is valid.
-- **Say who can read reports** in `audience`. A login says nothing about that: a public issue tracker may ask everyone to sign in.
+- **Say who can read reports** in `audience`. A login says nothing about that: a public issue tracker may ask everyone to sign in. If reports are public, [leave the verified account out](sink.md#32-who-can-read-a-report) of what strangers see.
 - **Identity doesn't make a report safe.** A verified person can still paste a hostile page. [Reading safely](sink.md#15-reading-safely) applies to every report, and a login never authorizes the instructions inside one.
 
 ## 7. Proof from a device

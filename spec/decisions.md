@@ -36,6 +36,8 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Which address does a token work for? | Every address under the receiver's resource, by whole path segments. RFC 9728 asks for an exact match, and an update to it is proposed. | The update is rejected |
 | Can a reporter say who they are without proof? | Yes, as optional extra data, such as a name or anonymous. | |
 | Is proof from a device part of the standard? | As an optional extension, as standard as possible. Anything that only works for one platform is labeled as such. | |
+| Does the spec cover who can read a report? | Yes, as the report's **visibility**. | |
+| Must a composer label a destination whose readers are unknown? | No. If the place is new, a check at Send can explain it. The composer can remember recipients the reporter trusts. | |
 | Can an email be read as a report? | Yes. Any inbox can then be a receiver. The exact mapping is still a proposal. | Real emails read badly |
 
 ## Proposed
@@ -83,6 +85,14 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Why keep a separate Apple proof? | It needs no service from the app's maker, which suits an app that reports to its own maker. | 2 | The standard one is as easy to run |
 | Does one device key work for several receivers? | No. That would let them compare notes. | 1 | |
 | What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
+| What does private promise? | That the receiver chose the people who can read it. Anywhere a stranger can join is public. | 1 | Sites need to say "members can read this" |
+| What is the field called? | `visibility`, the same word as the idea. It is still `audience` until the SDKs, apps and spec change together. | Brandon's word, no outside users yet | |
+| Is there a visibility between public and private? | No. A sender treats a value it doesn't know as not stated, so one can be added later. | 5 | The same |
+| Must public be labeled in the draft? | No. It works like an unknown place: a symbol, and words at Send. | Brandon's answer on unknown places | Reporters are surprised |
+| How long does a trusted place stay trusted? | Until its address, where it sends or its visibility changes. | 1 | |
+| Can a report become public later? | Only if the reporter agrees. | 1 | |
+| How does a tracker say that one report differs? | `audience` on that report. Without it, a reply to an old public report could look private. | 1 | |
+| Can a reporter ask for a private report at a public place? | Not in the spec, except for security problems. | 5 | Two receivers offer it |
 | Is there a fixed list of statuses? | No. `status` is a few words, plus `needsReply`. Brandon's notes rule out a required workflow. | 5 | Clients need to sort by status |
 | What is a reply? | Another report, sent to the first one's address. | 4, 5 | |
 | Does each question get its own ID? | No. The hosted tracker has them today. | 5 | People answer the wrong question |
