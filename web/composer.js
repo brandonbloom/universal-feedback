@@ -30,6 +30,8 @@ export function openComposer({
   validateSubject(subject);
   if (!delivery && !tool) delivery = { url: "/feedback" };
   const host = document.createElement("div");
+  // Lets shake.js see that a draft is open.
+  host.toggleAttribute("data-ufb-composer", true);
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
   :host{all:initial}

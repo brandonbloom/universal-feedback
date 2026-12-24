@@ -51,6 +51,31 @@ These match a [site description](sink.html), so you can pass what `findSite` fou
 
 Set `exportOnly: true` to offer **Save a copy** without sending.
 
+<h2 id="shake">Shake to give feedback</h2>
+
+On a phone, a shake can open the same form. It's off unless you add it.
+
+```javascript
+import { shakeToFeedback } from "./web/shake.js";
+
+const openFeedback = () => present({ fields: { app: "Reader" } });
+feedbackButton.onclick = openFeedback;
+
+const shake = shakeToFeedback(openFeedback);
+allowShakeButton.hidden = await shake.start() !== "ask";
+allowShakeButton.onclick = async () => {
+  allowShakeButton.hidden = await shake.start() !== "ask";
+};
+```
+
+An iPhone asks the person before a page can sense motion, and only after a tap. Until then `start` returns `"ask"`, so show a button of your own that calls it again. Android browsers don't ask. The other answers are `"on"`, `"denied"` and `"unavailable"`. A computer without a motion sensor can also say `"on"`.
+
+- Keep the **Feedback** button. Not everyone can shake a phone, and few will guess that they can.
+- Let people turn it off, and call `shake.stop()`.
+- A shake does nothing while the form is open. On iPhone it also does nothing while someone is typing, because there it means Undo.
+- Motion is read only to recognize the shake. It is never kept or added to the report.
+- The page needs HTTPS. Inside a frame from another site, it also needs `allow="accelerometer; gyroscope"` on the frame.
+
 <h2 id="sizes">What loads when</h2>
 
 The [example above](#embedding) loads only the entry point and selection helper before the first click. Importing the SDK collects no page content and installs no listeners. The dialog waits for `present()`. Keep dynamic imports split when bundling your site.

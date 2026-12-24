@@ -49,6 +49,11 @@ Keep the same report across retries.
 - ``Screening``
 - ``InvalidReport``
 
+### Open feedback
+
+On iPhone and iPad, `ShakeToFeedback` and the `shakeToFeedback(isEnabled:open:)` view
+modifier open your feedback screen when someone shakes the device.
+
 ### Find a destination
 
 - ``DestinationPlugin``
