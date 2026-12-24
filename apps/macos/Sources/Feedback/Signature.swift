@@ -70,7 +70,15 @@ struct SignatureSettings: View {
     var body: some View {
         Section {
             Toggle("Add a signature to new emails", isOn: $usual)
-            TextField("Signature", text: $text, prompt: Text("None"), axis: .vertical).lineLimit(2...5)
+            // Emails are plain text, so this is too. It has room for a name, a role and a few links.
+            TextEditor(text: $text)
+                .font(.body).lineSpacing(2)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 5).padding(.vertical, 8)
+                .frame(height: 130)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.separator))
+                .accessibilityLabel("Signature")
             if text != EmailMessage.mention {
                 Button("Use the Original Signature") { text = EmailMessage.mention }
             }

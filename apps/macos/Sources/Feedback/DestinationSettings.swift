@@ -39,7 +39,7 @@ struct DestinationSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 510)
+        .frame(width: 520, height: 540)
     }
 }
 
