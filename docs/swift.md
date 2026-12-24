@@ -35,6 +35,28 @@ try report.archive().write(to: destination, options: .withoutOverwriting)
 
 The archive is a ZIP, unencrypted and assembled in memory. Allow memory for the files and the archive, and keep large ones off the main actor. A report without files can also be saved as text, from `report.markdown`.
 
+<h2 id="shake">Shake to give feedback</h2>
+
+On iPhone and iPad, a shake can open your feedback screen. It's off unless you add it.
+
+```swift
+ContentView()
+    .shakeToFeedback(isEnabled: shakeSetting) { showingFeedback = true }
+    .sheet(isPresented: $showingFeedback) { FeedbackForm() }
+```
+
+In UIKit, keep a `ShakeToFeedback` for as long as you want it to listen.
+
+```swift
+let shake = ShakeToFeedback { window in
+    guard let root = window.rootViewController, root.presentedViewController == nil else { return }
+    root.present(FeedbackViewController(), animated: true)
+}
+shake.start()
+```
+
+Keep a visible way to open feedback, and let people turn the shake off. If a shake would offer Undo, iOS keeps it. It uses the system's shake event, so there is no permission to ask for and **Device › Shake** works in Simulator. UIKit gives that event only to windows, so the first `start` wraps `UIWindow.motionEnded`. A window class of your own that overrides it must call `super`.
+
 ## Check for private details
 
 ```swift
