@@ -26,14 +26,14 @@ const icons = {
 const style = `
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#162335, #f3f1eb);
-  --quiet: light-dark(#5b6470, #a3abb6);
-  --paper: light-dark(#fff, #141d2a);
-  --side: light-dark(#f6f5f1, #1b2635);
-  --line: light-dark(#1623351f, #f3f1eb24);
-  --hover: light-dark(#1623350d, #f3f1eb0f);
-  --chosen: light-dark(#1623351c, #f3f1eb24);
-  --field: light-dark(#16233512, #f3f1eb17);
+  --ink: light-dark(#162335, #f0f1f3);
+  --quiet: light-dark(#536170, #a9b0b9);
+  --paper: light-dark(#fff, #1f2226);
+  --side: light-dark(#f5f6f7, #15171a);
+  --line: light-dark(#dfe3e6, #3b4047);
+  --hover: light-dark(#1623350d, #f0f1f30f);
+  --chosen: light-dark(#1623351c, #f0f1f324);
+  --field: light-dark(#eceef1, #343940);
   --blue: light-dark(#0a5bc4, #7db7ff);
   --blue-soft: light-dark(#e3effd, #20395a);
   --orange: light-dark(#a84300, #ffae66);
@@ -263,7 +263,7 @@ function report(item, { here, zone }, heading) {
       <textarea name="text" rows="1" maxlength="16384" placeholder="${prompt}" aria-label="${prompt}" required></textarea>
       <button type="submit">Send</button>
     </form>
-    <p class="end quiet"><a href="/reports/${encodeURIComponent(id)}/bundle" download>Download a copy</a></p></main>`;
+    <p class="end quiet"><a href="/reports/${encodeURIComponent(id)}/bundle" download>Save a copy</a></p></main>`;
 }
 
 /** List reports. A wide window also has room for one of them, `open`. */
