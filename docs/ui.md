@@ -41,9 +41,9 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable. Use a service’s own mark where it has one, such as GitHub’s, because a generic symbol doesn’t say which service it is.
 - While the text is unfinished there is no destination, and **Send** is gray. Never keep the last one behind it.
-- When the chosen place can’t take the draft, such as a repository, **Save a copy** takes over from **Send**. Say why right above it.
+- When the chosen place can’t take the draft, such as a repository, **Save a copy** takes over from **Send**. Say why right before it.
 - Show who can read reports at the end of the line, as in **Private** with a lock. It opens the name, exact address and privacy policy.
-- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Say the same above **Send**. Let people finish typing before flagging an incomplete address.
+- Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Say the same before **Send**. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
 
 ### From appears when it matters
@@ -109,8 +109,6 @@ Before adding an explanation, try removing the decision that needs explaining. U
 
 Don’t explain what already works the way people expect. They know that a file arrives as they attached it, that a setting can be changed and how a control works. Leave out labels such as “Files are included unchanged.” Speak up when something would surprise them, such as a report that anyone can read.
 
-Put an error beside the button it affects, before the button. Say what is wrong, and leave out any step that the button already names: “This app can’t send to GitHub Issues yet.” · **Save Bundle…**
-
 | Moment | Example |
 | --- | --- |
 | Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Once the mail app has it, assume it was sent: close the draft and keep the report with the sent ones. Say anything the person must still do, such as attaching a file, before that. Keep the draft if the mail app can’t open, says it wasn’t sent, or can’t be seen from the browser. |
@@ -146,7 +144,7 @@ Keep **Send**, **Save Draft** and **Save Bundle** distinct, on one split button.
 
 ### Problems sit beside the button that fixes them
 
-Put a failed send, or the reason for a gray **Send**, on the line above the button. Clear it once it no longer applies. Don’t announce what people can already see, such as a file they just attached. Tell screen readers instead.
+Put a failed send, or the reason for a gray **Send**, in the button’s row, just before the button. Say what is wrong, and leave out any step that the button already names: “This app can’t send to GitHub Issues yet.” · **Save Bundle…** Keep the button still when the text comes and goes. Clear it once it no longer applies. Don’t announce what people can already see, such as a file they just attached. Tell screen readers instead.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 

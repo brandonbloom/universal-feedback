@@ -157,7 +157,7 @@ struct QuickFeedbackForm: View {
             HStack {
                 if model.busy { ProgressView().controlSize(.small) }
                 Text(verbatim: text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.report != nil, !model.busy, !model.sent { 
+                if model.report != nil, !model.busy, !model.sent {
                     Button("Edit as New Draft") { model.edit() }.buttonStyle(.link)
                         .help("The first copy may have arrived. A changed report counts as another one.")
                 }
