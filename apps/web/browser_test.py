@@ -250,7 +250,7 @@ def exercise(browser, base, folder):
     # An answer that gets lost must not make a second report.
     page.route(base + "/feedback", lambda route: (route.fetch(), route.abort()), times=1)
     ui("#send").click()
-    expect(ui("#status")).to_contain_text("Your draft is unchanged")
+    expect(ui("#status")).to_contain_text("connect")
     expect(ui("#send")).to_have_text("Retry")
     expect(ui("#storage")).to_have_text("Saved in this browser")
     page.reload()
@@ -266,7 +266,7 @@ def exercise(browser, base, folder):
     ui("#files").set_input_files(dict(name="next.txt", mimeType="text/plain", buffer=b"next"))
     expect(ui("#items")).to_contain_text("next.txt")
     ui("#open").click()
-    expect(ui("#history")).to_contain_text("Example#1Local demo")
+    expect(ui("#history")).to_contain_text("ExampleLocal demo · ")
     expect(ui("#resume")).to_contain_text("Next subject")
     # Keep the draft accessible while the local receiver is slow.
     page.evaluate("""() => {
@@ -298,7 +298,7 @@ def exercise(browser, base, folder):
     expect(ui("#content")).to_contain_text("sample.txt")
     ui("#note").fill("Synthetic follow-up")
     ui("#post").click()
-    expect(ui("#progress")).to_have_text("Note sent.")
+    expect(ui("#progress")).to_have_text("Reply sent.")
     ui("#back").click()
     ui("#history button").click()
     expect(ui("#content")).to_contain_text("Synthetic follow-up")
@@ -330,7 +330,7 @@ def exercise(browser, base, folder):
     expect(ui("#recover")).to_be_hidden()
     page.set_viewport_size(dict(width=360, height=740))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    # Exercise on-demand receipt previews with synthetic image bytes.
+    # Show pictures and videos in a sent report, with synthetic image bytes.
     png = bytes(page.evaluate("""async () => {
         const c = document.createElement("canvas");
         c.width = c.height = 8;
@@ -375,17 +375,9 @@ def exercise(browser, base, folder):
     expect(ui("#status")).to_have_text("Feedback #2 sent", use_inner_text=True)
     ui("#open").click()
     ui("#history button").click()
-    view = page.get_by_role("button", name="View image")
-    expect(view).to_be_visible()
-    view.click()
     expect(ui("#content img")).to_be_visible()
     expect(ui("#content img")).to_have_js_property("naturalWidth", 8)
-    page.get_by_role("button", name="View video").click()
     expect(ui("#content video")).to_have_js_property("videoWidth", 80)
-    page.get_by_role("button", name="Hide image").click()
-    expect(ui("#content img")).to_have_count(0)
-    view.click()
-    expect(ui("#content img")).to_be_visible()
     ui("#back").click()
     expect(ui("#content img")).to_have_count(0)
     back_to_draft.click()
@@ -398,7 +390,8 @@ def exercise(browser, base, folder):
     page.route("https://mail.test/**", lambda route: route.fulfill(headers=CORS, json={"email": "feedback@example.org"}))
     page.route("https://nothing.test/**", lambda route: route.fulfill(headers=CORS, status=404))
     look_up("nothing.test")
-    expect(ui("#destination-error")).to_contain_text("Enter an email address instead")
+    expect(ui("#destination-error")).to_contain_text("doesn’t say where to send feedback")
+    expect(ui("#send")).to_have_text("Save a copy")
     page.route("https://members.test/**", lambda route: route.fulfill(headers=CORS, json={
         "send": {"url": "/in"}, "identity": {"required": True}}))
     look_up("members.test")
@@ -467,7 +460,6 @@ def exercise(browser, base, folder):
     route("sam@example.org")
     ui("#to").press("Enter")
     expect(ui("#message")).to_be_focused()
-    about("They’ll see your email address")
     subject = "Playback 🌐 " * 7 + "issue"
     add_subject(subject)
     ui("#message").fill("Test email")
@@ -579,7 +571,7 @@ def exercise(browser, base, folder):
     ui("#send").click()
     expect(warning).to_contain_text("app details")
     warning.get_by_text("Send anyway", exact=True).click()
-    expect(ui("#status")).to_contain_text("Too long for us. Your draft is unchanged.")
+    expect(ui("#status")).to_contain_text("Too long for us.")
     ui("#send").click()
     warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_have_text("Feedback #4 sent", use_inner_text=True)
@@ -779,7 +771,8 @@ def narrate(browser, base, folder):
     assert posts == [path.read_bytes()]
     ui("#open").click()
     ui("#history button").click()
-    expect(ui("#content pre").first).to_have_text("Before\n\n[one.png]\n\nAfter")
+    expect(ui("#content pre")).to_have_text(["Before", "After"])
+    expect(ui("#content pre + .file + pre")).to_have_text("After")
     ui("#close").click()
 
     # An opened bundle shows the same story, read-only.

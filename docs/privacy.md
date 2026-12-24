@@ -32,7 +32,7 @@ If the report is about a security hole, [find a private contact](security.html) 
 
 ## Browser history
 
-[Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember draft & receipts** lets the browser store one draft with files and local receipt subjects, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
+[Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember my feedback** lets the browser store one draft with files and the subjects, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
 
 The [browser extension](extension.html) offers **Save draft** and **Autosave this draft** on trusted devices. Both store one local draft with the subject, message and included files, including any selected passage you chose to attach. A suggested screenshot stays in memory and out of the saved copy until you include it. Cover private details before turning on autosave. Open **Drafts and history** with the clock at the top and choose **Delete** to remove that saved copy. Feedback history is separate.
 

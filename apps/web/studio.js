@@ -105,6 +105,18 @@ function moment(value) {
     ...(time.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
   });
 }
+/** A date for a list: the time today, Yesterday, then the day. */
+function day(value) {
+  const time = new Date(value), now = new Date();
+  if (time.toDateString() === now.toDateString())
+    return time.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  now.setDate(now.getDate() - 1);
+  if (time.toDateString() === now.toDateString()) return "Yesterday";
+  return time.toLocaleDateString(undefined, {
+    month: "short", day: "numeric",
+    ...(time.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
+  });
+}
 function fact(name, ...value) {
   const row = element("div", "");
   const shown = element("span", "");
@@ -199,7 +211,7 @@ function showSecurity() {
 }
 
 // Whether the place in “To” insists on an account, which Studio doesn’t have.
-let needsAccount = false, failed = false;
+let refused = false, failed = false;
 
 function showDestination(missing) {
   const target = $("target");
@@ -215,7 +227,6 @@ function showDestination(missing) {
 
   const choices = [];
   if (demo) choices.push(element("div", "Anyone with access to this demo receiver can read or delete your feedback."));
-  if (email) choices.push(element("div", "They’ll see your email address, like any email. You send it from your mail app."));
   if (!secure && !imported) {
     const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
     mark.id = "security";
@@ -232,7 +243,7 @@ function showDestination(missing) {
 
 /** One main button: what this draft can do next. */
 function renderSend() {
-  const save = !selected && !secure && Boolean(place?.missing || needsAccount);
+  const save = !selected && !secure && Boolean(place?.missing || refused);
   const [name, text] = save ? ["", "Save a copy"] : failed ? ["retry", "Retry"]
     : selected?.email ? ["mail", "Open email"] : ["send", "Send"];
   $("send").innerHTML = name && icon(name, 16);
@@ -270,7 +281,7 @@ function askDetails(given) {
 }
 
 function routeDraft(destination, missing, typing, resolved) {
-  needsAccount = failed = false;
+  refused = failed = false;
   place = resolved;
   selectDestination(destination, missing);
   // A prepared draft holds answers to the last destination's questions.
@@ -291,18 +302,17 @@ async function lookUp(text) {
   routeDraft(null, "Checking…");
   const started = lookupId;
   const email = typedMailbox(text);
-  let destination = email && { email }, missing, account = false;
+  let destination = email && { email }, missing;
   if (!email && text.includes("@")) missing = "Check the email address.";
   else if (!email) {
     try {
       // Anyone can get an email, whether or not they know about UFB.
       const { send, ...site } = await findSite(text);
-      account = Boolean(site.identity?.required);
-      if (account)
-        missing = "This site needs to know who is writing, and Studio can’t sign in there. Enter an email address, or save a copy.";
+      if (site.identity?.required)
+        missing = "This site needs to know who is writing, and Studio can’t sign in there.";
       else destination = { ...send, ...site };
     } catch {
-      missing = "This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.";
+      missing = "This site doesn’t say where to send feedback.";
     }
   }
   if (started !== lookupId) return false;
@@ -313,7 +323,7 @@ async function lookUp(text) {
   } else {
     if (!text.includes("@")) place = text;
     to.error(missing);
-    needsAccount = account;
+    refused = !text.includes("@");
     showDestination("");
   }
   return Boolean(selected);
@@ -334,7 +344,7 @@ function write(state) {
   const failed = () => {
     if (ticket !== revision) return;
     $("save-draft").disabled = false;
-    $("storage").textContent = "Storage failed. Older data may remain. Download a copy.";
+    $("storage").textContent = "Couldn’t save in this browser. Older data may remain.";
   };
   try {
     const tx = database.transaction("local", "readwrite");
@@ -382,7 +392,7 @@ function snapshot(manual) {
 function showSaved() {
   $("recover").hidden = !saved;
   $("kept").textContent = saved?.manual ? "You saved a draft in this browser."
-    : "Your last draft and receipts are saved in this browser.";
+    : "Your last draft and sent feedback are saved in this browser.";
 }
 
 function persist() {
@@ -427,12 +437,11 @@ $("remember").onchange = async () => {
     if (!(await ask("Replace the saved draft?", "This draft takes its place, and later edits are saved too.", "Replace"))) return;
     box.checked = true;
   }
-  $("trust").hidden = !box.checked;
   if (box.checked) persist();
   else write(null);
 };
 $("forget").onclick = async () => {
-  if (await ask("Forget the saved draft?", "This deletes the draft and receipts saved in this browser.", "Forget"))
+  if (await ask("Forget the saved draft?", "This deletes the draft and sent feedback saved in this browser.", "Forget"))
     write(null);
 };
 async function restore() {
@@ -460,7 +469,6 @@ async function restore() {
     receipts.push(...saved.receipts.filter((r) => !known.has(r.id)));
     saved = undefined;
     $("remember").checked = true;
-    $("trust").hidden = false;
     $("recover").hidden = true;
   }
   $("remember").disabled = $("save-draft").disabled = false;
@@ -801,6 +809,7 @@ function showDraftEntry() {
   const active = $("remember").checked && hasContent();
   $("restore-recent").hidden = !saved || manual;
   $("resume").hidden = !manual && !active;
+  $("drafts").hidden = $("restore-recent").hidden && $("resume").hidden;
   const name = manual ? (revealed && saved.values.subject) : subject.value;
   $("resume").replaceChildren(element("strong", name || (manual ? "Saved draft" : "Your draft")), element("small", "Resume writing"));
 }
@@ -820,19 +829,19 @@ function recent() {
   $("history").hidden = false;
   showDraftEntry();
   clearReceipt();
-  $("progress").textContent = $("note").value = "";
+  $("progress").className = $("progress").textContent = $("note").value = "";
   $("history").replaceChildren();
-  if (!receipts.length) {
+  if (receipts.length) $("history").append(element("h3", "Sent"));
+  else {
     const empty = element("div", "");
     empty.className = "empty";
-    empty.append(element("strong", "Nothing sent yet"),
-      element("p", "Feedback you send from here shows up in this list."));
+    empty.append(element("strong", "Nothing sent yet"));
     $("history").append(empty);
   }
   for (const receipt of receipts) {
     const button = element("button", "");
-    button.append(element("strong", receiptTitle(receipt)), element("code", feedbackReference(receipt.id)),
-      element("small", receiptPlace(receipt) + " · " + moment(receipt.received)));
+    button.append(element("strong", receiptTitle(receipt)),
+      element("small", receiptPlace(receipt) + " · " + day(receipt.received)));
     button.onclick = () => receiptView(receipt);
     $("history").append(button);
   }
@@ -884,7 +893,7 @@ $("send").onclick = async () => {
       });
     } catch (error) {
       failed = true;
-      throw Error(sendProblem(error) + " Your draft is unchanged.");
+      throw Error(sendProblem(error));
     }
     remember(selected);
     rememberSent(answer);
@@ -905,57 +914,50 @@ function clearReceipt() {
   $("content").replaceChildren();
 }
 
-/** Show a report's text and files. Pictures and videos open on request. */
+/** Show a report the way it was written, with its files in place. */
 function showReport({ fields, message, files }) {
   const content = $("content");
-  const paths = files.map(({ path }) => path);
-  content.append(element("pre", plainText(message, paths).trim() || "Files only"));
-  for (const { path, size, file } of files) {
-    const row = element("div", "");
-    row.className = "file";
-    const unit = size >= 1e6 ? 2 : size >= 1000 ? 1 : 0;
-    row.append(element("bdi", path.split("/").at(-1)), element("small",
-      (size / 1000 ** unit).toLocaleString(undefined, { maximumFractionDigits: 1 }) + [" B", " KB", " MB"][unit]));
-    content.append(row);
-    if (file && previewKind(file.type)) content.append(previewControl(file));
+  const rest = new Map(files.map(file => [file.path, file]));
+  for (const { text, file: path } of splitMessage(message, [...rest.keys()])) {
+    if (path) {
+      content.append(showFile(rest.get(path)));
+      rest.delete(path);
+    } else content.append(element("pre", text));
   }
+  for (const file of rest.values()) content.append(showFile(file));
   const facts = element("div", "");
   facts.append(...details(fields).filter(([name]) => name !== known.time).map(([name, value]) => fact(name, value)));
   if (facts.childElementCount) content.append(facts);
 }
 
-function previewControl(file) {
-  const kind = previewKind(file.type);
-  const container = element("div", "");
-  const button = element("button", "View " + kind);
-  const body = element("div", "");
-  let url;
-  function clear() {
-    if (url) URL.revokeObjectURL(url);
-    url = undefined;
-    body.replaceChildren();
-    button.textContent = "View " + kind;
-    button.setAttribute("aria-expanded", "false");
+/** A picture or video, or the name and size of a file that can't be shown. */
+function showFile({ path, size, file }) {
+  if (file && previewKind(file.type)) {
+    const media = mediaPreview(file), url = media.src;
+    receiptPreviews.add(() => URL.revokeObjectURL(url));
+    return media;
   }
-  clear();
-  receiptPreviews.add(clear);
-  button.onclick = () => {
-    if (url) return clear();
-    const media = mediaPreview(file);
-    url = media.src;
-    body.replaceChildren(media);
-    button.textContent = "Hide " + kind;
-    button.setAttribute("aria-expanded", "true");
-  };
-  container.append(button, body);
-  return container;
+  const row = element("div", "");
+  row.className = "file";
+  const unit = size >= 1e6 ? 2 : size >= 1000 ? 1 : 0;
+  row.append(element("bdi", path.split("/").at(-1)), element("small",
+    (size / 1000 ** unit).toLocaleString(undefined, { maximumFractionDigits: 1 }) + [" B", " KB", " MB"][unit]));
+  return row;
+}
+
+/** One message of the conversation about a report. */
+function said(who, text) {
+  const bubble = element("div", "");
+  bubble.className = who === "You" ? "said mine" : "said";
+  bubble.append(element("small", who), element("pre", text));
+  return bubble;
 }
 
 async function receiptView(receipt) {
   const { id, to, received, page, report: address } = receipt;
   clearReceipt();
   activeReport = undefined;
-  $("history").hidden = $("restore-recent").hidden = $("resume").hidden = true;
+  $("history").hidden = $("drafts").hidden = true;
   $("back").hidden = false;
   $("follow").hidden = true;
   $("heading").textContent = receiptTitle(receipt);
@@ -975,7 +977,7 @@ async function receiptView(receipt) {
     value.push(full);
   }
   const facts = element("div", "");
-  if (to) facts.append(fact("To", to === local.url ? local.name : to));
+  if (to) facts.append(fact("To", receiptPlace(receipt)));
   facts.append(fact("Sent", moment(received)), fact("Reference", ...value));
   $("content").replaceChildren(facts);
   $("heading").focus();
@@ -992,6 +994,7 @@ async function receiptView(receipt) {
   receiptPreviews.add(cancel);
   const transport = (url, options) =>
     fetch(url, { ...options, signal: controller.signal, cache: "no-store" });
+  $("progress").className = "";
   $("progress").textContent = "Loading feedback…";
   let tracked, copy;
   try {
@@ -1018,16 +1021,17 @@ async function receiptView(receipt) {
   else if (receipt.sent) showReport(receipt.sent);
   for (const path of tracked.missing ?? [])
     $("content").append(element("p", String(path).split("/").at(-1) + " · still to come"));
-  for (const { from, text } of tracked.messages ?? []) {
-    if (typeof text !== "string") continue;
-    $("content").append(element("small", from === "team" ? "They wrote" : "You wrote"), element("pre", text));
-  }
+  const messages = (tracked.messages ?? []).filter(({ text }) => typeof text === "string");
+  messages.forEach(({ from, text }, i) => {
+    const question = tracked.needsReply === true && i === messages.length - 1;
+    $("content").append(said(from !== "team" ? "You" : question ? "Question" : "Reply", text));
+  });
   $("modal").scrollTop = 0;
 }
 $("post").onclick = () =>
   run(async () => {
     const message = $("note").value.trim();
-    if (!message) throw Error("Write a note first.");
+    if (!message) throw Error("Write a reply first.");
     // Sending the same note again after a failure adds it only once.
     if (pendingNote?.message !== message || pendingNote.address !== activeReport)
       pendingNote = { message, address: activeReport, report: await writeReport({ message }) };
@@ -1037,9 +1041,11 @@ $("post").onclick = () =>
       throw Error(sendProblem(error));
     }
     pendingNote = undefined;
-    $("content").append(element("small", "You wrote"), element("pre", message));
+    $("content").append(said("You", message));
     $("note").value = "";
-    $("progress").textContent = "Note sent.";
+    // The reply is in view, so only a screen reader needs to be told.
+    $("progress").className = "spoken";
+    $("progress").textContent = "Reply sent.";
   });
 
 if (!hosted) to.set(local.name);
