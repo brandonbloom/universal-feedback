@@ -281,6 +281,8 @@ struct Editor: View {
     @State private var error: String?
     /// Why the last try to send stopped. It stays beside the button.
     @State private var problem: String?
+    /// What came back from that try, for looking up.
+    @State private var answer: String?
     /// Which photos say where they were taken, since nothing on screen shows that.
     @State private var located: String?
 
@@ -968,6 +970,7 @@ struct Editor: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let id = report.frozen?.id { ReportReference(id: id) }
+            if let answer { LabeledContent("Last answer", value: answer) }
             if let ref = report.receipt?.ref { LabeledContent("At the receiver", value: ref) }
             if let producer = report.producer { LabeledContent("Sent with", value: "\(producer.name) \(producer.version)") }
             if !report.files.isEmpty {
@@ -1220,6 +1223,7 @@ struct Editor: View {
         let shown = signIn(for: site)?.id
         busy = true
         problem = nil
+        answer = nil
         status = "Preparing feedback"
         do {
             if confirmed == nil { await suggestTitle() }
@@ -1252,9 +1256,15 @@ struct Editor: View {
                     refusal = refused
                 case 403:
                     let said = refused.detail.map { " It says: “\($0.prefix(300))”" } ?? ""
-                    self.error = "This site didn’t accept feedback from \(shown == nil ? "you" : "this account"). Your local copy is saved." + said
-                default: self.error = "Receiver returned HTTP \(refused.status). Your local copy is saved."
+                    self.error = "This site didn’t accept feedback from \(shown == nil ? "you" : "this account")." + said
+                case 500...: self.error = "\(report.destinationName) has a problem right now."
+                default: self.error = "\(report.destinationName) didn’t accept this."
                 }
+                answer = "HTTP \(refused.status)"
+            } else if let failure = error as? URLError {
+                self.error = failure.code == .notConnectedToInternet ? "This device is offline."
+                    : "Couldn’t reach \(report.destinationName)."
+                answer = failure.localizedDescription
             } else { self.error = error.localizedDescription }
         }
         busy = false
