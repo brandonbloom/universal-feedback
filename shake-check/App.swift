@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import WebKit
 let scenario = CommandLine.arguments.dropFirst().first ?? "focused"
@@ -11,18 +12,18 @@ let logURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMa
     for s in v.subviews { if let f = responder(s) { return f } }
     return nil
 }
-@main class Delegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds); window!.rootViewController = Page(); window!.makeKeyAndVisible(); return true
-    }
+@main struct Main: App { var body: some Scene { WindowGroup { Host().ignoresSafeArea() } } }
+struct Host: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Page { Page() }
+    func updateUIViewController(_ page: Page, context: Context) {}
 }
 class Page: UIViewController {
     let web = WKWebView()
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         web.frame = view.bounds; view.addSubview(web)
-        web.loadHTMLString("<meta name=viewport content='width=device-width'><input id=t style='font-size:20px'><button id=b>Go</button>", baseURL: URL(string: "https://example.org"))
+        note("start")
+        web.loadHTMLString("<meta name=viewport content='width=device-width'><p style='height:80px'></p><input id=t style='font-size:20px'><button id=b>Go</button>", baseURL: URL(string: "https://example.org"))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             @MainActor func js(_ s: String) async -> String { String(describing: (try? await web.evaluateJavaScript(s)) ?? "nil") }
