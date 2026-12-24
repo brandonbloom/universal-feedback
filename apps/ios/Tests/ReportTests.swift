@@ -31,6 +31,17 @@ private let site: Site = {
 }()
 
 final class ReportTests: XCTestCase {
+    func testOnlyPhotosWithALocationAreMentioned() throws {
+        var report = Report()
+        try report.attach(sampleScreenshot(), name: "Results.png", type: "image/png")
+        try report.attach(Data("notes".utf8), name: "notes.txt", type: "text/plain")
+        XCTAssertNil(PhotoLocation.note(report.files))
+        try report.attach(Samples.photo, name: "IMG_1.png", type: "image/png")
+        XCTAssertEqual(PhotoLocation.note(report.files), "IMG_1.png includes where it was taken.")
+        try report.attach(Samples.photo, name: "IMG_2.png", type: "image/png")
+        XCTAssertEqual(PhotoLocation.note(report.files), "2 photos include where they were taken.")
+    }
+
     func testReportingAppSurvivesRetry() throws {
         let draft = Report(message: "An observation")
         let info = try XCTUnwrap(Bundle.main.infoDictionary)

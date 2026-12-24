@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UFB
 
 extension Connection {
@@ -35,7 +36,7 @@ enum Samples {
     static func report(_ screen: Screen) -> Report {
         switch screen {
         case .new: Report(destination: "https://catalog.example")
-        case .draft: story(to: "https://catalog.example")
+        case .draft: story(to: "https://catalog.example", located: true)
         case .email: story(to: "sam@example.org")
         case .github: Report(message: "The search results disappear when I go back.", destination: "ufb+github://github.com/example/catalog")
         case .account: Report(message: "Can I sort the list by date?", destination: "https://feedback.example")
@@ -50,7 +51,7 @@ enum Samples {
         let library = Library(folder: URL.temporaryDirectory.appending(path: "Samples-" + UUID().uuidString))
         let hour = 3600.0
         let reports: [(Report, Double)] = [
-            (story(to: "sam@example.org"), 0.4),
+            (story(to: "sam@example.org", located: true), 0.4),
             (unconfirmed, 26),
             (Report(message: "Can I sort the list by date?", destination: "https://board.example"), 50),
             (sent("Search filters reset on return", "Search loses my filters when I go back to the results."), 2),
@@ -69,14 +70,26 @@ enum Samples {
 
     static let vault = sampleVault([("https://feedback.example/", "sam@example.org")])
 
-    private static func story(to destination: String) -> Report {
+    private static func story(to destination: String, located: Bool = false) -> Report {
         var report = Report(message: "I filtered the list and opened a result.", destination: destination)
-        try! report.attach(sampleScreenshot(), name: "Results.png", type: "image/png")
+        try! report.attach(located ? photo : sampleScreenshot(), name: "Results.png", type: "image/png")
         report.place(report.files[0], at: nil)
         report.setText("Then I went back, and every result was there again.", after: report.files[0].id)
         report.subject = FeedbackTitle(text: "Search filters reset on return", generated: true)
         return report
     }
+
+    /// A picture that says where it was taken, as a photo from the camera can.
+    static let photo: Data = {
+        let bytes = NSMutableData()
+        let source = CGImageSourceCreateWithData(sampleScreenshot() as CFData, nil)!
+        let photo = CGImageDestinationCreateWithData(bytes, "public.png" as CFString, 1, nil)!
+        let place = [kCGImagePropertyGPSLatitude: 51.4779, kCGImagePropertyGPSLatitudeRef: "N",
+                     kCGImagePropertyGPSLongitude: 0.0015, kCGImagePropertyGPSLongitudeRef: "W"] as [CFString: Any]
+        CGImageDestinationAddImageFromSource(photo, source, 0, [kCGImagePropertyGPSDictionary: place] as CFDictionary)
+        CGImageDestinationFinalize(photo)
+        return bytes as Data
+    }()
 
     private static var security: Report {
         var report = Report(message: "Anyone with a link to my list can also delete it.", destination: "security@example.org")

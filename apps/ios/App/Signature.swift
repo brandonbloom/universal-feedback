@@ -73,7 +73,7 @@ struct SignatureSettings: View {
                     if text != EmailMessage.mention {
                         Button("Use the Original Signature") { text = EmailMessage.mention }
                     }
-                } footer: { Text("You can still add it to one email, or leave it out.") }
+                }
             }
             .navigationTitle("Email Signature")
             .navigationBarTitleDisplayMode(.inline)

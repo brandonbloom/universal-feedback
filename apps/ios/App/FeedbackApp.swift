@@ -286,6 +286,8 @@ struct Editor: View {
     @State private var error: String?
     /// Why the last try to send stopped. It stays beside the button.
     @State private var problem: String?
+    /// Which photos say where they were taken, since nothing on screen shows that.
+    @State private var located: String?
 
     init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil,
          found: (place: String, site: Site)? = nil) {
@@ -535,8 +537,8 @@ struct Editor: View {
                     AttachmentShelves(files: report.files, placed: report.document, comments: comments,
                                       open: { opener($0) }, remove: { file in report.remove(file) },
                                       actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
-                    if !report.files.isEmpty {
-                        Text("Filenames and contents are included unchanged. Check for private details such as location metadata.")
+                    if let located {
+                        Label { Text(verbatim: located) } icon: { Image(systemName: "location") }
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if emailTo != nil { SignatureLine(report: $report) }
@@ -571,6 +573,10 @@ struct Editor: View {
         .animation(.snappy, value: problem)
         .animation(.snappy, value: showsFrom)
         .animation(.snappy, value: report.security)
+        .task(id: report.files.map(\.id)) {
+            let files = report.files
+            located = await Task.detached { PhotoLocation.note(files) }.value
+        }
         .onAppear { canPaste = UIPasteboard.general.hasImages }
         .onChange(of: phase) { canPaste = UIPasteboard.general.hasImages }
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
@@ -965,12 +971,14 @@ struct Editor: View {
     }
 
     private var retryBar: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if busy { ProgressView { Text(status) }.progressViewStyle(TightProgress()) }
-            else { Problem(text: problem ?? "Delivery unconfirmed. Retrying never sends it twice.") }
-            if !report.delivered { sendButton.controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing) }
+        HStack(spacing: 12) {
+            Group {
+                if busy { ProgressView { Text(status) }.progressViewStyle(TightProgress()) }
+                else { Problem(text: problem ?? "Retrying never sends it twice.") }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !report.delivered { sendButton.controlSize(.large).fixedSize() }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
