@@ -218,7 +218,7 @@ export function openComposer({
   <button type="button" id="retry" class="send" hidden>${icon("retry", 16)}Retry</button>
   <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">${icon("down", 16)}</button>
   <div id="actions" hidden><button type="button" id="export">Save a copy</button>
-  <button type="button" id="say-from">Say who this is from</button>
+  <button type="button" id="say-from">Add From</button>
   <button type="button" id="add-signature" hidden>Add signature</button>
   <button type="button" id="mark-security" hidden>This is a security problem</button></div>
   </div></footer>

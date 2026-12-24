@@ -62,7 +62,7 @@ Names and audience are the site’s own claims, so check the address before shar
 
 The lookup sends no page path, query, cookies or draft, and skips private windows. If the page changes while the popup is open, the popup won’t send the report.
 
-To add your name, open the menu beside **Send** and choose **Say who this is from**. Type any name or choose **Anonymous**. The extension can’t sign in to a site. If a site needs that, save a copy or enter an email address.
+To add your name, open the menu beside **Send** and choose **Add From**. Type any name or choose **Anonymous**. The extension can’t sign in to a site. If a site needs that, save a copy or enter an email address.
 
 <h2 id="email">Send an email</h2>
 

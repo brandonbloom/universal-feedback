@@ -97,7 +97,7 @@ body {
 
 <h2 id="from">Say who it's from</h2>
 
-The form asks nobody for a name. Anyone who wants to give one can choose **Say who this is from** in the menu beside **Send**, then type a name or choose **Anonymous**. The report carries it as `from`, and nothing proves it.
+The form asks nobody for a name. Anyone who wants to give one can choose **Add From** in the menu beside **Send**, then type a name or choose **Anonymous**. The report carries it as `from`, and nothing proves it.
 
 If your site already knows who is writing, say so. The form then shows the account, and doesn't offer **Anonymous**, because you would know anyway.
 
