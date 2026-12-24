@@ -1,0 +1,11 @@
+<resources>
+    <color name="background">#FFFFFF</color>
+    <color name="text">#1C1C1E</color>
+    <color name="muted">#66666B</color>
+    <color name="line">#DEDEE2</color>
+    <color name="error">#B3261E</color>
+    <color name="suggestion">#F3F3F5</color>
+    <!-- Older systems can only draw white icons on the system bars. -->
+    <color name="status_bar">#000000</color>
+    <color name="navigation_bar">#000000</color>
+</resources>
