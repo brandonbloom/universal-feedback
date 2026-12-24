@@ -132,7 +132,7 @@ struct QuickFeedbackForm: View {
         if state.needsAccess {
             HStack(spacing: 10) {
                 Image(systemName: "camera.viewfinder").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text("To add pictures of your screen, allow Screen Recording. You can write without it.")
+                Text("To add pictures of your screen, allow Screen Recording.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button("Allow") { allow(allowButton.screenFrame) }

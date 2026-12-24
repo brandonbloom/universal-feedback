@@ -145,10 +145,10 @@ extension Composer {
         if choices.count > 1 { return "Choose a destination from the list." }
         if let match = external ?? choices.first {
             if match.pluginID == DestinationPlugin.website.id {
-                return "This app can’t look up websites yet. Save a bundle or enter an email address."
+                return "This app can’t look up websites yet. Try an email address."
             }
             let name = plugins.first { $0.id == match.pluginID }?.name ?? match.pluginID
-            return "This app can’t send to \(name) yet. Save a bundle or choose another destination."
+            return "This app can’t send to \(name) yet."
         }
         if let text = unfinished, text.contains(","), text.contains("@") {
             return "Send to one email address at a time."

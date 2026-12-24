@@ -289,7 +289,7 @@ final class Composer: ObservableObject {
             sent = true
         } catch let refusal as RefusedReport {
             status = "Receiver returned HTTP \(refusal.status). Delivery unconfirmed."
-        } catch { status = explain(error) ?? "Delivery unconfirmed. Check the receiver and retry." }
+        } catch { status = explain(error) ?? "Delivery unconfirmed. Check the receiver." }
     }
 }
 
@@ -444,10 +444,6 @@ struct Editor: View {
                 AttachmentShelves(files: model.draft.files, placed: model.draft.document, comments: comments,
                                   open: { opener($0) }, remove: { model.remove($0) },
                                   actions: { actions($0) }, detail: { _ in EmptyView() })
-                if !model.draft.files.isEmpty {
-                    Text("Filenames and full contents are included unchanged.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 if let app = model.draft.app {
                     Divider()
                     Shelf(title: "App details", count: 1, open: $appOpen) {
@@ -538,10 +534,6 @@ struct Editor: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.capture.active { CaptureControls(model: model) { inspection = $0 }.padding(.horizontal, 7) }
-            // Everything here is about sending, so it sits with the button.
-            Group { notes }
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 7)
             HStack(spacing: 2) {
                 if !settled {
                     Group {
@@ -557,7 +549,10 @@ struct Editor: View {
                 } else if !model.busy, !model.sent {
                     Button("Edit") { model.edit() }.padding(.leading, 7)
                 }
-                Spacer(minLength: 8)
+                // Everything here is about sending, so it sits with the button.
+                VStack(alignment: .trailing, spacing: 4) { notes }
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 10)
                 sendControl.padding(.trailing, 7)
             }
         }

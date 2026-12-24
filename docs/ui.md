@@ -107,6 +107,10 @@ The **active draft** is the unsent feedback someone is most likely to come back 
 
 Before adding an explanation, try removing the decision that needs explaining. Use words people recognize.
 
+Don’t explain what already works the way people expect. They know that a file arrives as they attached it, that a setting can be changed and how a control works. Leave out labels such as “Files are included unchanged.” Speak up when something would surprise them, such as a report that anyone can read.
+
+Put an error beside the button it affects, before the button. Say what is wrong, and leave out any step that the button already names: “This app can’t send to GitHub Issues yet.” · **Save Bundle…**
+
 | Moment | Example |
 | --- | --- |
 | Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Once the mail app has it, assume it was sent: close the draft and keep the report with the sent ones. Say anything the person must still do, such as attaching a file, before that. Keep the draft if the mail app can’t open, says it wasn’t sent, or can’t be seen from the browser. |
