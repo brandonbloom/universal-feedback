@@ -30,7 +30,7 @@ struct EmailMessage: Identifiable, Sendable {
             draft.notes.filter { $0.file == file.id }.map { Self.line($0, on: names[file.id]!) }
         }
         parts.append(notes.joined(separator: "\n"))
-        let details = [("App", fields["app"]), ("Version", fields["version"]), ("Security", fields["security"])]
+        let details = [("From", fields["from"]), ("App", fields["app"]), ("Version", fields["version"]), ("Security", fields["security"])]
         parts.append(details.compactMap { label, value in value.map { "\(label): \($0)" } }.joined(separator: "\n"))
         if mention { parts.append(Self.mention) }
         body = parts.filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")

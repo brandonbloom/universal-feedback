@@ -1,0 +1,10 @@
+{
+  "client_id": "https://ufb.brandonbloom.name/oauth-client.json",
+  "client_name": "UFB",
+  "client_uri": "https://ufb.brandonbloom.name/",
+  "redirect_uris": ["com.fulbloom.ufb:/signed-in"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "native"
+}

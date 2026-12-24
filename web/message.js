@@ -1,5 +1,8 @@
 /** @module message */
 
+/** The line that ends an email. */
+export const credit = "Sent with UFB: https://ufb.brandonbloom.name/";
+
 const fence = /^ {0,3}(`{3,}|~{3,})/;
 const reference = /^!?\[((?:\\.|[^\\\[\]])*)\]\((?:<([^<>]*)>|([^\s<>()]+))\)[ \t]*$/;
 

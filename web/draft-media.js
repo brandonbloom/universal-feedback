@@ -1,4 +1,5 @@
 import { isText } from "./draft.js";
+import { icon } from "./icons.js";
 import { mountMessage } from "./message-editor.js";
 
 /** Whether an attachment shows as a picture or video instead of a file. */
@@ -16,6 +17,15 @@ export function action(label, caption, click) {
   return button;
 }
 
+/** Create a square button that shows only an icon. */
+export function iconAction(label, name, click, size) {
+  const button = action(label, "", click);
+  button.classList.add("icon-button");
+  button.title = label;
+  button.innerHTML = icon(name, size);
+  return button;
+}
+
 /** Open a popover beside its button, over the draft. */
 export function bindPopover(trigger, popup, locked = () => false, end = false) {
   popup.popover = "auto";
@@ -29,7 +39,7 @@ export function bindPopover(trigger, popup, locked = () => false, end = false) {
       const left = end ? box.right - popup.offsetWidth : box.left;
       popup.style.left = Math.max(6, Math.min(innerWidth - popup.offsetWidth - 6, left)) + "px";
       popup.style.top = Math.max(6, box.bottom + popup.offsetHeight < innerHeight
-        ? box.bottom : box.top - popup.offsetHeight) + "px";
+        ? box.bottom + 4 : box.top - popup.offsetHeight - 4) + "px";
     });
   });
 }
@@ -53,11 +63,16 @@ export function excerpt(file) {
   return pre;
 }
 
-/** Adopt styles without an inline style element, which a host's policy may forbid. */
+const sheets = new Map();
+
+/** Adopt styles once, without an inline style element, which a host's policy may forbid. */
 export function adoptStyles(root, css) {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(css);
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  if (!sheets.has(css)) {
+    sheets.set(css, new CSSStyleSheet());
+    sheets.get(css).replaceSync(css);
+  }
+  const sheet = sheets.get(css);
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 }
 
 /**
@@ -187,9 +202,9 @@ export function mountMedia({
     const viewer = document.createElement("dialog");
     viewer.className = "lightbox";
     viewer.setAttribute("aria-label", name);
-    viewer.innerHTML = '<header><strong></strong><button type="button">Close preview</button></header><div tabindex="0"></div>';
+    viewer.innerHTML = '<header><strong></strong></header><div tabindex="0"></div>';
     viewer.querySelector("strong").textContent = name;
-    viewer.querySelector("button").onclick = () => viewer.close();
+    viewer.querySelector("header").append(iconAction("Close preview", "close", () => viewer.close()));
     viewer.onclose = () => viewer.remove();
     if (el.tagName === "VIDEO") el.pause();
     viewer.querySelector("div").append(el.cloneNode());
@@ -252,8 +267,8 @@ export function mountMedia({
     const { file } = item;
     const popup = document.createElement("div");
     popup.className = "tool-menu";
-    const handle = item.handle = action("Actions for " + file.name, "⠿", null);
-    handle.className = "handle";
+    const handle = item.handle = iconAction("Actions for " + file.name, "more", null);
+    handle.classList.add("handle");
     handle.title = "Actions · Drag to move";
     handle.draggable = true;
     handle.ondragstart = event => {
@@ -313,7 +328,7 @@ export function mountMedia({
           editor.focus();
         }));
     } else popup.append(change("Put in message", () => editor.insert(item)));
-    bindMenu(handle, popup, locked);
+    bindMenu(handle, popup, locked, true);
     return [handle, popup];
   }
 
@@ -336,7 +351,7 @@ export function mountMedia({
       { maximumFractionDigits: 1 }) + [" B", " KB", " MB"][unit];
     size.title = file.size.toLocaleString() + " B";
     row.append(label, size);
-    if (!readOnly()) row.append(action("Remove " + file.name, "×", () => api.detach(item)));
+    if (!readOnly()) row.append(iconAction("Remove " + file.name, "close", () => api.detach(item), 14));
     return row;
   }
 
@@ -345,7 +360,7 @@ export function mountMedia({
     const block = document.createElement("div");
     block.className = "attachment";
     const row = caption(item);
-    row.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor"><path d="M2 1h9l5 5v15H2zM11 1v6h5M5 11h8M5 15h6"/></svg>');
+    row.insertAdjacentHTML("afterbegin", icon("file"));
     block.append(row);
     if (isText(file.type)) block.append(excerpt(file));
     describe(item, block);
@@ -397,25 +412,32 @@ export function mountMedia({
 }
 
 const styles = `
-  #story{padding:6px 0 8px;display:flow-root}
-  #message-box #story textarea{font-size:17px;line-height:1.5;min-height:0;padding:7px 0;border-radius:0;resize:none;field-sizing:content;background:transparent}
+  .icon{flex:none;display:block}
+  .icon-button{min-width:36px;min-height:36px;padding:0;border-radius:8px;color:var(--muted)}
+  .icon-button:hover:enabled{color:var(--ink)}
+  summary{display:flex;align-items:center;gap:6px;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"";flex:none;width:5px;height:5px;margin:0 3px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
+  details[open]>summary::before{transform:rotate(45deg)}
+  @media(prefers-reduced-motion:reduce){summary::before{transition:none}}
+
+  #story{padding:8px 0;display:flow-root}
+  #message-box #story textarea{font-size:16px;line-height:1.5;min-height:0;padding:6px 0;border-radius:0;resize:none;field-sizing:content;background:transparent}
   #message-box #message{min-height:66px}
   #message-box #message:not(:last-child){min-height:0}
-  #story:has(.placed) textarea:focus-visible{box-shadow:inset 0 -1px var(--edge)}
-  #story .continuation::placeholder{font-size:14px;color:var(--muted)}
+  #story .continuation::placeholder{color:var(--muted)}
 
   .attachment{position:relative;min-width:0}
-  .placed{margin:4px 0;text-align:center}
-  .placed .thumbnail{border-radius:9px;box-shadow:0 0 0 1px var(--edge),0 2px 6px #16233514}
-  .placed video{margin:auto;max-width:100%}
-  .placed ol,.placed small{text-align:left}
+  .placed{margin:6px 0;width:fit-content;min-width:96px;min-height:44px;max-width:100%}
+  .placed :is(img,video){max-height:min(64dvh,560px)}
+  .placed .thumbnail{border-radius:9px;box-shadow:0 0 0 1px var(--edge)}
   .attachment ol{margin:6px 0;padding-left:22px;font-size:13px}
   .attachment.before{box-shadow:0 -3px var(--brand)}.attachment.after{box-shadow:0 3px var(--brand)}
   #story textarea.before{box-shadow:inset 0 3px var(--brand)}#story textarea.after{box-shadow:inset 0 -3px var(--brand)}
   :where(.attachment,.lightbox,.media-editor) :is(img,video){display:block;max-width:100%;max-height:min(46dvh,420px);border-radius:9px}
   .thumbnail{cursor:zoom-in;padding:0;background:transparent;min-width:0;max-width:100%}
-  .handle{position:absolute;top:6px;right:6px;cursor:grab;min-width:38px;background:var(--paper);font-size:18px;box-shadow:0 1px 6px #16233540}
-  @media(hover:hover){.attachment:not(:hover,:focus-within) .handle{opacity:0}}
+  .handle{position:absolute;top:8px;right:8px;cursor:grab;min-width:34px;min-height:28px;border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 0 0 1px var(--edge),0 1px 4px #0002}
+  .handle:hover:enabled{background:var(--tint)}
   .moving #items,.moving #story{outline:1px dashed var(--muted);outline-offset:3px;border-radius:9px}
   .moving #items:empty{display:block;padding:14px;text-align:center;color:var(--muted)}
   .moving #items:empty::after{content:"Drop here to move it below the message"}
@@ -423,8 +445,9 @@ const styles = `
   #items>details,#items>div{border-top:1px solid var(--edge)}
   #items{font-size:14px}
   #items>details,#items>div{padding:6px 0 10px}
-  #items summary{padding:6px 0;color:var(--ink)}
-  #items .line{margin-top:0;justify-content:space-between;font-size:13px;gap:5px;flex-wrap:nowrap}
+  #items summary{padding:6px 0;font-size:13px;color:var(--muted)}
+  #items .line{margin-top:0;justify-content:space-between;font-size:14px;gap:8px;flex-wrap:nowrap}
+  #items .line>.icon{color:var(--muted)}
   #items .attachment bdi{flex:1;min-width:0}
   #items .attachment small{flex:none;margin:0;font-size:12px}
   .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;padding-top:4px}
@@ -432,20 +455,26 @@ const styles = `
   .gallery .thumbnail,.gallery video{width:100%;aspect-ratio:16/10;background:var(--soft);border:1px solid var(--edge);border-radius:9px;overflow:hidden}
   .gallery img{width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0}
   .comments{position:absolute;top:8px;left:8px;background:#101a28da;color:white;font-size:12px;border-radius:6px;padding:3px 8px;pointer-events:none}
-  #items pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
+  #items pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px;line-height:1.5;margin:0 0 10px 26px;padding:8px 10px;border-radius:8px;background:var(--soft);color:var(--muted)}
 
   .lightbox{width:96vw;max-height:96dvh}
   .lightbox div{overflow:auto;max-height:74dvh}
   .lightbox img{max-width:none;max-height:none}
   .lightbox video{width:100%;max-height:74dvh}
   .media-editor{width:min(800px,96vw)}
-  .media-editor .stage{position:relative;width:fit-content;margin:auto}
+  :is(.lightbox,.media-editor){padding:12px 20px 16px}
+  :is(.lightbox,.media-editor) header{margin:0 -8px 8px 0}
+  .media-editor .stage{position:relative;width:fit-content;margin:10px auto}
+  .media-editor .stage :is(img,video){box-shadow:0 0 0 1px var(--edge)}
+  .media-editor footer{justify-content:flex-end;margin-top:12px}
+  .media-editor ol{padding-left:22px}
   .media-editor img{cursor:crosshair}
   .stage button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;min-width:30px;min-height:30px;background:var(--brand);color:var(--on-brand)}
-  .media-editor textarea{width:80%;vertical-align:middle}
+  .media-editor textarea{width:calc(100% - 50px);margin-right:6px;vertical-align:middle;resize:none;field-sizing:content}
   .media-editor li{margin-top:8px}
-  .tool-menu{position:fixed;inset:auto;margin:0;background:var(--paper);color:var(--ink);box-shadow:0 6px 30px #16233533;border:1px solid var(--edge);border-radius:12px;padding:5px;max-height:65dvh;overflow:auto}
+  .tool-menu{position:fixed;inset:auto;margin:0;background:var(--paper);color:var(--ink);box-shadow:0 8px 28px #0003;border:1px solid var(--edge);border-radius:12px;padding:5px;max-height:65dvh;overflow:auto}
   .tool-menu:popover-open{display:grid}
-  .tool-menu button{justify-content:start;color:var(--ink);background:none}
+  .tool-menu button{justify-content:start;min-height:34px;padding:6px 12px;border-radius:7px;font-weight:400;color:var(--ink);background:none}
+  @media(pointer:coarse){.tool-menu button{min-height:44px}.icon-button{min-width:42px;min-height:42px}.handle{min-height:34px}}
   .tool-menu button:hover:enabled{background:var(--tint)}
 `;

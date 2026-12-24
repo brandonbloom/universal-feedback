@@ -5,6 +5,7 @@ import UFB
 /// What the receiver says about a sent report.
 struct ReportStatus<Actions: View>: View {
     let address: URL
+    var connection = Connection.direct
     let didLoad: (TrackedReport) -> Void
     @ViewBuilder let actions: (TrackedReport) -> Actions
     @State private var report: TrackedReport?
@@ -16,21 +17,38 @@ struct ReportStatus<Actions: View>: View {
         report?.page.flatMap(URL.init(string:)).flatMap { LocalReceiver.owns($0, at: address) ? $0 : nil }
     }
 
+    /// Receivers write times for software. Show them as people do.
+    private func arrived(_ time: String) -> String {
+        let plain = Date.ISO8601FormatStyle()
+        let date = (try? plain.parse(time)) ?? (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(time))
+        return date?.formatted(date: .abbreviated, time: .shortened) ?? time
+    }
+
     var body: some View {
         Divider()
         Group {
             if let report {
-                LabeledContent("Received", value: report.received)
-                if let ref = report.ref { LabeledContent("Reference at the receiver", value: ref) }
-                if let status = report.status { LabeledContent("Status", value: status) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let status = report.status {
+                        Text(verbatim: status).fontWeight(.semibold)
+                            .padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(.tint.opacity(0.14), in: Capsule())
+                            .accessibilityLabel("Status: \(status)")
+                    }
+                    Text(verbatim: ["Received \(arrived(report.received))", report.ref].compactMap { $0 }.joined(separator: " · "))
+                        .foregroundStyle(.secondary)
+                }.font(.callout)
                 if let missing = report.missing, !missing.isEmpty {
                     Text(verbatim: "Files that haven’t arrived: \(missing.formatted())")
                 }
                 ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { _, message in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(message.isFromTeam ? "Reply" : "You").bold()
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(message.isFromTeam ? "Reply" : "You").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         Text(verbatim: message.text ?? "")
                     }
+                    .padding(10)
+                    .background(message.isFromTeam ? AnyShapeStyle(.tint.opacity(0.1)) : AnyShapeStyle(.primary.opacity(0.05)),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 actions(report)
                 if let page { Link("Open Report in Browser", destination: page) }
@@ -38,13 +56,13 @@ struct ReportStatus<Actions: View>: View {
                 Text(failure)
                 Button("Retry") { attempt += 1 }
             } else {
-                ProgressView("Loading report…")
+                ProgressView("Loading report…").controlSize(.small)
             }
         }
         .task(id: attempt) {
             failure = nil
             do {
-                let result = try await Connection.direct.report(address)
+                let result = try await connection.report(address)
                 guard !Task.isCancelled else { return }
                 report = result
                 didLoad(result)

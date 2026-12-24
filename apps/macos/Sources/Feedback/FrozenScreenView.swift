@@ -48,6 +48,16 @@ final class FrozenScreenView: NSView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+    // Dim softly, so it’s clear that this is the same screen as a moment ago.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.duration = 0.18
+        for part in [shade, outline] { part.add(fade, forKey: "appear") }
+    }
+
     // The window server and the frozen windows measure from the top left.
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

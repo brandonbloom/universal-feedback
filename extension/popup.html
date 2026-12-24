@@ -8,77 +8,95 @@
 :root {
   color-scheme: light dark;
   --paper: white;
-  --ink: #162335;
-  --muted: #536170;
-  --rule: #dadddd;
-  --wash: #e9ecee;
+  --ink: #1b2430;
+  --muted: #5b6673;
+  --rule: #e2e5e8;
+  --wash: #f5f6f7;
+  --tint: #eceef1;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #213145;
-    --ink: #f3f1eb;
-    --muted: #bcc5cf;
-    --rule: #475566;
-    --wash: #334457;
+    --paper: #1f2226;
+    --ink: #f0f1f3;
+    --muted: #a9b0b9;
+    --rule: #3b4047;
+    --wash: #2a2e33;
+    --tint: #343940;
   }
 }
 * { box-sizing: border-box }
 /* The composer covers the popup. Give the browser a size to open at. */
 body {
-  width: 540px;
-  height: 580px;
+  width: 580px;
+  height: 600px;
   min-width: 320px;
   max-width: 100vw;
   margin: 0;
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
-  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 14px/1.45 system-ui, sans-serif;
 }
 [hidden] { display: none !important }
 #recent {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-  border: 0; margin: 0; padding: 0 20px 18px; background: var(--paper); color: inherit; overflow-wrap: anywhere;
+  border: 0; margin: 0; padding: 0 20px 16px; background: var(--paper); color: inherit; overflow-wrap: anywhere;
 }
+#recent[open] { display: flex; flex-direction: column }
 #recent > header {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  position: sticky; top: 0; background: var(--paper); padding-block: 12px;
+  display: flex; align-items: center; gap: 6px; margin-inline: -10px;
+  position: sticky; top: 0; background: var(--paper); padding-block: 8px;
 }
-h1 { margin: 0; font-size: 18px }
-p { margin: 0 0 12px; color: var(--muted); font-size: 13px }
-#recent details { padding: 10px 0; border-top: 1px solid var(--rule) }
-summary { cursor: pointer; font-weight: 600 }
-time { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
-article { white-space: pre-wrap; margin: 8px 0 }
-#exports { margin-bottom: 14px }
-#saved-draft { background: var(--wash); border-radius: 12px; padding: 12px; margin-bottom: 14px }
-#saved-draft button { background: var(--paper) }
-#draft-label { color: inherit; font-size: 14px }
+h1 { margin: 0; font-size: 15px; font-weight: 600 }
+p { margin: 0; color: var(--muted); font-size: 13px }
+p:empty { display: none }
+#recent details { border-top: 1px solid var(--rule) }
+#recent details:first-child { border-top: 0 }
+summary { cursor: pointer; font-weight: 500; padding: 10px 0; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary:hover { color: var(--muted) }
+time { display: block; color: var(--muted); font-size: 13px; font-weight: 400 }
+article { white-space: pre-wrap; margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; background: var(--wash) }
+#exports { flex: 1 0 auto; padding-bottom: 14px }
+#exports article + p { margin-bottom: 12px }
+#saved-draft { display: flex; align-items: center; gap: 6px; background: var(--wash); border-radius: 12px; padding: 10px 10px 10px 14px; margin-bottom: 10px }
+#draft-label { flex: 1; min-width: 0; color: inherit; font-size: 14px; font-weight: 500 }
+#draft-label::before { content: "Saved draft"; display: block; color: var(--muted); font-size: 13px; font-weight: 400 }
+#recent > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding-top: 10px; border-top: 1px solid var(--rule) }
+#studio-note { flex: 1 0 100%; font-size: 12px }
 button {
-  font: 600 13px/1.25 inherit; font-family: inherit; min-height: 38px; padding: 8px 12px; margin: 0 4px 4px 0;
-  border: 0; border-radius: 9px; background: var(--wash); color: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; font: 500 14px/1.25 system-ui, sans-serif;
+  min-height: 34px; padding: 7px 12px; border: 0; border-radius: 8px; background: var(--tint); color: inherit; cursor: pointer;
 }
-button:disabled { opacity: .6; cursor: default }
-:focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+button:hover:enabled { background: var(--rule) }
+.plain { background: none; color: var(--muted) }
+#clear { margin-left: -12px }
+#studio { margin-left: auto }
+#back { min-width: 36px; min-height: 36px; padding: 0 }
+#restore-draft { background: var(--ink); color: var(--paper) }
+button:disabled { opacity: .5; cursor: default }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
 @media (forced-colors: active) { button { border: 1px solid ButtonText } }
 </style>
 </head>
 <body>
 <dialog id="recent" aria-labelledby="recent-heading">
   <header>
+    <button id="back" class="plain" autofocus aria-label="Back to draft" title="Back to draft"></button>
     <h1 id="recent-heading">Drafts and history</h1>
-    <button id="back" autofocus>Back to draft</button>
   </header>
   <section id="saved-draft" aria-label="Saved draft" hidden>
     <p id="draft-label"></p>
-    <button id="restore-draft">Resume saved draft</button>
-    <button id="delete-draft">Delete draft</button>
+    <button id="delete-draft" class="plain">Delete</button>
+    <button id="restore-draft">Resume</button>
   </section>
   <p id="restore-error" role="status"></p>
   <div id="exports"></div>
-  <button id="clear">Clear history</button>
-  <button id="studio">Open local Studio</button>
-  <p id="studio-note" role="status">Studio shows reports sent to 127.0.0.1:57704. Opening it closes this draft.</p>
+  <footer>
+    <button id="clear" class="plain">Clear history</button>
+    <button id="studio">Open local Studio</button>
+    <p id="studio-note" role="status">Studio shows reports sent to 127.0.0.1:57704. Opening it closes this draft.</p>
+  </footer>
 </dialog>
 <script type="module" src="popup.js"></script>
 </body>

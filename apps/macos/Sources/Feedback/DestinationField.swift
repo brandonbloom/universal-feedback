@@ -38,85 +38,120 @@ struct DestinationField: View {
 
     var body: some View {
         let error = model.destinationError(editing: focused && !search.submitted)
-        HStack(spacing: 8) {
-            Text("To").foregroundStyle(.secondary)
+        FieldRow(label: "To") {
             if model.destination != nil {
-                Label(model.receiverName, systemImage: "lock.fill").font(.headline)
+                Label(model.receiverName, systemImage: "lock.fill").fontWeight(.medium)
+                    .help("A retry goes to the same place")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 details
-                Spacer()
             } else {
-                if let plugin = model.matchedPlugin {
-                    Image(systemName: plugin.icon.symbol)
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel(plugin.name)
-                        .help(plugin.name)
-                }
-                TextField("Email address or repository", text: Binding(get: { model.destinationText }, set: { enter($0) }))
-                    .textFieldStyle(.plain).fontWeight(.semibold)
-                    .foregroundStyle(error == nil ? Color.primary : Color.red)
-                    // No email content type. macOS would offer the person’s own address over this list.
-                    .autocorrectionDisabled()
-                    .overlay(alignment: .leading) {
-                        if let completion {
-                            HStack(spacing: 0) {
-                                Text(verbatim: search.typed ?? "").hidden()
-                                Text(verbatim: completion).foregroundStyle(.tertiary)
-                            }
-                            .fontWeight(.semibold).fixedSize()
-                            .frame(maxWidth: .infinity, alignment: .leading).clipped()
-                            .allowsHitTesting(false).accessibilityHidden(true)
-                        }
+                HStack(spacing: 5) {
+                    if let plugin = model.matchedPlugin {
+                        DestinationGlyph(plugin.icon)
+                            .foregroundStyle(error == nil ? Color.secondary : Color.red)
+                            .frame(width: 17)
+                            .accessibilityLabel(plugin.name)
+                            .help(plugin.name)
                     }
-                    .focused($focused)
-                    .accessibilityLabel("To")
-                    .accessibilityHint("Type an email address or repository, or use the arrow keys for suggestions")
-                    .onSubmit { submit() }
-                    .onKeyPress(.downArrow) { move(1) }
-                    .onKeyPress(.upArrow) { move(-1) }
-                    .onKeyPress(keys: [.tab]) { $0.modifiers.isEmpty ? accept() : .ignored }
-                    .onKeyPress(.rightArrow) { completion != nil && cursorAtEnd ? accept() : .ignored }
-                    .onKeyPress(.escape) {
-                        guard focused else { return .ignored }
-                        if let original = search.original { model.enterDestination(original) }
-                        leave()
-                        return .handled
-                    }
-                    .onChange(of: focused) {
-                        if focused {
-                            // Typing replaces the last destination. Wait for a click to end, and
-                            // leave text that the person just typed or dragged over alone.
-                            RunLoop.main.perform(inModes: [.default]) {
-                                MainActor.assumeIsolated {
-                                    guard focused, search.typed == nil, let editor, editor.selectedRange().length == 0 else { return }
-                                    editor.selectAll(nil)
+                    TextField("Email address or repository", text: Binding(get: { model.destinationText }, set: { enter($0) }))
+                        .textFieldStyle(.plain).fontWeight(.medium)
+                        .foregroundStyle(error == nil ? Color.primary : Color.red)
+                        // No email content type. macOS would offer the person’s own address over this list.
+                        .autocorrectionDisabled()
+                        .overlay(alignment: .leading) {
+                            if let completion {
+                                HStack(spacing: 0) {
+                                    Text(verbatim: search.typed ?? "").hidden()
+                                    Text(verbatim: completion).foregroundStyle(.tertiary)
                                 }
+                                .fontWeight(.medium).fixedSize()
+                                .frame(maxWidth: .infinity, alignment: .leading).clipped()
+                                .allowsHitTesting(false).accessibilityHidden(true)
                             }
-                        } else {
-                            model.finishDestination()
-                            search = DestinationSearch()
                         }
-                    }
-                if let error {
-                    Button { showingError.toggle() } label: {
-                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
-                    }
-                    .buttonStyle(.plain)
-                    .help(error)
-                    .accessibilityLabel("Destination error")
-                    .accessibilityValue(error)
-                    .popover(isPresented: $showingError) {
-                        Text(verbatim: error).frame(width: 240, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true).padding()
-                    }
+                        .focused($focused)
+                        .accessibilityLabel("To")
+                        .accessibilityHint("Type an email address or repository, or use the arrow keys for suggestions")
+                        .onSubmit { submit() }
+                        .onKeyPress(.downArrow) { move(1) }
+                        .onKeyPress(.upArrow) { move(-1) }
+                        .onKeyPress(keys: [.tab]) { $0.modifiers.isEmpty ? accept() : .ignored }
+                        .onKeyPress(.rightArrow) { completion != nil && cursorAtEnd ? accept() : .ignored }
+                        .onKeyPress(.escape) {
+                            guard focused else { return .ignored }
+                            if let original = search.original { model.enterDestination(original) }
+                            leave()
+                            return .handled
+                        }
+                        .onChange(of: focused) {
+                            if focused {
+                                // Typing replaces the last destination. Wait for a click to end, and
+                                // leave text that the person just typed or dragged over alone.
+                                RunLoop.main.perform(inModes: [.default]) {
+                                    MainActor.assumeIsolated {
+                                        guard focused, search.typed == nil, let editor, editor.selectedRange().length == 0 else { return }
+                                        editor.selectAll(nil)
+                                    }
+                                }
+                            } else {
+                                model.finishDestination()
+                                search = DestinationSearch()
+                            }
+                        }
+                        // Leave room for the error button when the address is long.
+                        .padding(.trailing, error == nil ? 0 : 24)
                 }
+                .padding(.vertical, 4)
+                .background(alignment: .leading) { if !focused { token(error) } }
+                .overlay(alignment: .leading) { if let error { errorButton(error) } }
                 details
                 Button("Show suggestions", systemImage: "chevron.down") {
                     let open = focused && !suggestions.isEmpty
                     search = DestinationSearch()
                     focused = !open
                 }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .semibold))
+                    .buttonStyle(QuietIconStyle(size: 24))
                     .help("Show suggestions")
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: focused)
+    }
+
+    /// The same shape as the icon and text, so the token sits exactly behind them.
+    private var outline: some View {
+        HStack(spacing: 5) {
+            if model.matchedPlugin != nil { Color.clear.frame(width: 17, height: 1) }
+            Text(verbatim: model.destinationText).fontWeight(.medium).lineLimit(1)
+        }
+        .hidden()
+    }
+
+    /// A finished destination reads as one thing, as an address does in Mail. Typing brings the text field back.
+    @ViewBuilder private func token(_ error: String?) -> some View {
+        if !model.destinationText.isEmpty {
+            outline
+                .padding(.trailing, error == nil ? 0 : 21).padding(.vertical, 4)
+                .background {
+                    Capsule().fill(error == nil ? Color.primary.opacity(0.07) : Color.red.opacity(0.1))
+                        .padding(.horizontal, -8)
+                }
+        }
+    }
+
+    private func errorButton(_ error: String) -> some View {
+        HStack(spacing: 5) {
+            outline
+            Button { showingError.toggle() } label: {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+            }
+            .buttonStyle(.plain)
+            .help(error)
+            .accessibilityLabel("Destination error")
+            .accessibilityValue(error)
+            .popover(isPresented: $showingError) {
+                Text(verbatim: error).frame(width: 240, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true).padding()
             }
         }
     }
@@ -162,9 +197,9 @@ struct DestinationField: View {
     @ViewBuilder private var details: some View {
         if let endpoint = model.receiver {
             Button { inspecting.toggle() } label: {
-                Label("Destination details", systemImage: "info.circle").labelStyle(.iconOnly)
+                Label("Destination details", systemImage: "info.circle")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietIconStyle(size: 24))
             .help("Show destination address")
             .popover(isPresented: $inspecting) {
                 VStack(alignment: .leading, spacing: 8) {

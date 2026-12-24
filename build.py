@@ -117,6 +117,7 @@ for src in [
     "site/search.js",
     "site/screens.js",
     "site/feedback.js",
+    "site/oauth-client.json",
 ]:
     shutil.copy(src, out)
 subprocess.run(

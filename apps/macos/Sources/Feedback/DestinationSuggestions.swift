@@ -5,9 +5,10 @@ import UFB
 enum DestinationIcon: String {
     case github, email, website, local, household, other
 
-    var symbol: String {
+    /// GitHub has its own mark instead. See ``DestinationGlyph``.
+    fileprivate var symbol: String? {
         switch self {
-        case .github: "dot.circle"
+        case .github: nil
         case .email: "envelope"
         case .website: "globe"
         case .local: "desktopcomputer"
@@ -28,10 +29,60 @@ enum DestinationIcon: String {
     }
 }
 
+/// The picture for a kind of destination, at the size of the text around it.
+struct DestinationGlyph: View {
+    let icon: DestinationIcon
+    @ScaledMetric(relativeTo: .body) private var size = 14.0
+
+    init(_ icon: DestinationIcon) { self.icon = icon }
+
+    var body: some View {
+        if let symbol = icon.symbol {
+            Image(systemName: symbol)
+        } else {
+            GitHubMark().frame(width: size, height: size).accessibilityElement()
+        }
+    }
+}
+
+/// GitHub’s mark, from its MIT-licensed Octicons, on a 16 point square.
+private struct GitHubMark: Shape {
+    private static let start = CGPoint(x: 6.77, y: 11.33)
+    /// Two control points and an end for each curve, or just the end of a line.
+    private static let segments: [[Double]] = [
+        [4.7, 11.08, 3.25, 9.59, 3.25, 7.67], [3.25, 6.89, 3.53, 6.05, 4, 5.48], [3.8, 4.97, 3.83, 3.87, 4.06, 3.42],
+        [4.69, 3.34, 5.53, 3.67, 6.03, 4.12], [6.62, 3.94, 7.25, 3.84, 8.02, 3.84], [8.78, 3.84, 9.41, 3.94, 9.97, 4.11],
+        [10.45, 3.67, 11.31, 3.34, 11.94, 3.42], [12.16, 3.84, 12.19, 4.94, 11.98, 5.47], [12.48, 6.06, 12.75, 6.86, 12.75, 7.67],
+        [12.75, 9.59, 11.3, 11.05, 9.2, 11.31], [9.73, 11.66, 10.09, 12.41, 10.09, 13.27], [10.09, 14.89],
+        [10.09, 15.36, 10.48, 15.62, 10.95, 15.44], [13.78, 14.36, 16, 11.53, 16, 8.03], [16, 3.61, 12.41, 0, 7.98, 0],
+        [3.56, 0, 0, 3.61, 0, 8.03], [0, 9.65, 0.49, 11.23, 1.41, 12.56], [2.34, 13.89, 3.65, 14.9, 5.17, 15.45],
+        [5.59, 15.61, 6, 15.33, 6, 14.91], [6, 13.66], [5.78, 13.75, 5.5, 13.81, 5.25, 13.81],
+        [4.22, 13.81, 3.61, 13.25, 3.17, 12.2], [3, 11.78, 2.81, 11.53, 2.45, 11.48], [2.27, 11.47, 2.2, 11.39, 2.2, 11.3],
+        [2.2, 11.11, 2.52, 10.97, 2.83, 10.97], [3.28, 10.97, 3.67, 11.25, 4.08, 11.83], [4.39, 12.28, 4.72, 12.48, 5.11, 12.48],
+        [5.5, 12.48, 5.75, 12.34, 6.11, 11.98], [6.38, 11.72, 6.58, 11.48, 6.77, 11.33],
+    ]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: Self.start)
+        for segment in Self.segments {
+            let points = stride(from: 0, to: segment.count, by: 2).map { CGPoint(x: segment[$0], y: segment[$0 + 1]) }
+            if points.count == 3 {
+                path.addCurve(to: points[2], control1: points[0], control2: points[1])
+            } else {
+                path.addLine(to: points[0])
+            }
+        }
+        path.closeSubpath()
+        let scale = min(rect.width, rect.height) / 16
+        return path.applying(CGAffineTransform(translationX: rect.midX - 8 * scale, y: rect.midY - 8 * scale).scaledBy(x: scale, y: scale))
+    }
+}
+
 /// Somewhere to send a draft. A plugin can supply an address distinct from its label.
 struct DestinationSuggestion: Equatable {
     let title: String
-    let icon: String
+    let icon: DestinationIcon
     var chosen = false
     var address: String?
 
@@ -94,7 +145,7 @@ struct DestinationSuggestions: View {
         var body: some View {
             Button(action: choose) {
                 HStack(spacing: 8) {
-                    Image(systemName: suggestion.icon).frame(width: 20)
+                    DestinationGlyph(suggestion.icon).frame(width: 20)
                         .foregroundStyle(highlighted ? .primary : .secondary)
                         .accessibilityHidden(true)
                     Text(verbatim: suggestion.title).lineLimit(1).truncationMode(.middle)

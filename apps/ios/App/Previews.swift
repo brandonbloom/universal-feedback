@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import UFB
 
 @MainActor
 private func editorPreview(delivered: Bool) -> some View {
@@ -60,6 +61,42 @@ private func editorPreview(delivered: Bool) -> some View {
     return Editor(report: report, library: library, session: HouseholdSession())
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+}
+/// A draft for a website that asks who is writing.
+@MainActor
+private func askingPreview(from: String? = nil, person: String? = nil, required: Bool = false) -> some View {
+    var report = Report(
+        id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
+        producer: ReportingApp(name: "Feedback", version: "0.1.0"),
+        message: "When I go back, the search filters reset.",
+        destination: "https://feedback.example")
+    report.from = from
+    var site = Site(send: .init(url: URL(string: "https://feedback.example/feedback")!))
+    site.identity = Identity(required: required, why: "Hear back when it’s fixed.",
+                             resource: URL(string: "https://feedback.example/")!)
+    let signIns = SignIns(vault: sampleVault(person.map { [("https://feedback.example/", $0)] } ?? []))
+    let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    return Editor(report: report, library: library, session: HouseholdSession(), signIns: signIns,
+                  found: ("https://feedback.example", site))
+        .environment(\.locale, Locale(identifier: "en_US"))
+}
+private func sampleVault(_ people: [(String, String)]) -> SignInVault {
+    let all = people.map { resource, person in
+        try! JSONDecoder().decode(SignIn.self, from: JSONSerialization.data(withJSONObject: [
+            "id": UUID().uuidString, "resource": resource, "clientID": "sample", "person": person,
+            "tokenAddress": "https://login.example/token", "token": ["access": "sample", "expires": 4e9],
+        ]))
+    }
+    return SignInVault(load: { all }, save: { _ in }, delete: { _ in })
+}
+#Preview("From asked") { askingPreview() }
+#Preview("From required") { askingPreview(required: true) }
+#Preview("From account") { askingPreview(person: "sam@example.org") }
+#Preview("From anonymous") { askingPreview(from: Sender.anonymous) }
+#Preview("Accounts") {
+    SignInList(signIns: SignIns(vault: sampleVault([
+        ("https://feedback.example/", "sam@example.org"), ("https://board.example/", "Sam Rivera"),
+    ]))) {}
 }
 #Preview("Draft") { editorPreview(delivered: false) }
 #Preview("Sent feedback") { editorPreview(delivered: true) }

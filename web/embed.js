@@ -10,6 +10,7 @@ export { selectedPageText };
  * standalone composer. Both can send to the same destination.
  * @param {object} [options] Initial draft and optional integrations.
  * @param {object} [options.fields] Details by name, such as app, version, component and url.
+ * Pass from only to suggest a name. The person can see and change it.
  * Set via to the name and version of a separate tool that makes the report.
  * @param {string} [options.subject] Editable subject, up to 120 characters.
  * @param {"generated"} [options.subjectSource] Marks a suggested subject until the person edits it.
@@ -22,6 +23,8 @@ export { selectedPageText };
  * @param {"public"|"private"} [options.delivery.audience] Who can read reports. A public one is announced and confirmed.
  * @param {string} [options.delivery.security] Where security problems go instead: an email address or an https page.
  * With it, the person can say that a report is about one.
+ * @param {string} [options.delivery.from] The account that the receiver will know, for a person who is signed in to
+ * your site. The composer shows it in From. It isn't added to the report.
  * @param {string} [options.delivery.notice] Your own warning to show in the draft.
  * @param {number} [options.delivery.maxBytes] Largest request the address accepts.
  * @param {boolean} [options.delivery.later] Whether files can follow the message.

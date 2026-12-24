@@ -64,15 +64,11 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     #endif
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(
+        let window = NSWindow(feedback: Editor(
             model: model, compact: { [weak self] in self?.continueDraft(leavingFullForm: true) }) { [weak self] in
                 self?.window.close()
-            }))
+            }, title: "New Feedback", size: NSSize(width: 580, height: 540))
         window.delegate = self
-        window.title = "Universal Feedback"
-        window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 560, height: 590))
-        window.center()
         return window
     }()
 
@@ -89,6 +85,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc func showSettings() { settingsWindow.presentFeedbackWindow() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if Samples.requested { return Samples.shared.start() }
+        #endif
         let identifier = "com.fulbloom.ufb.mac"
         let current = NSRunningApplication.current
         // Older builds predate the lock. Leave their drafts and destination intact.
@@ -358,6 +357,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        #if DEBUG
+        if Samples.requested { return true }
+        #endif
         // Dock clicks and Cmd-Tab must not start a draft or sample the display.
         if !flag {
             if window.isMiniaturized { window.presentFeedbackWindow() }

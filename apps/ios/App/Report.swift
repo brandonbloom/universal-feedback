@@ -1,10 +1,13 @@
 import Foundation
+import os
 import UFB
 
 enum Issue: String, LocalizedError {
     case file = "Choose up to 16 nonempty files totaling at most 16 MiB, with names up to 128 characters."
     case endpoint = "Enter a web address such as example.org. Leave out credentials, paths and queries."
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
+    case sender = "This delivery started from another account. Sign in with that one, or copy this to a new draft."
+    case keychain = "Couldn’t keep this sign-in on your device. Try again."
     case account = "Sign in with the Fulbloom account that started this delivery, or copy it to a new draft."
     case signedOut = "Sign in to Fulbloom again to send. Your report is saved."
     case unconfirmed = "Couldn’t confirm this device with Fulbloom. Try again."
@@ -37,6 +40,12 @@ struct ReportingApp: Codable {
 struct SentCopy: Codable, Equatable {
     let id: UUID
     let message, subject: String?
+}
+
+/// The account that a delivery went out with. Local only. Never add it to the report or exported bundle.
+struct SentAs: Codable, Equatable {
+    let signIn: UUID
+    let name: String
 }
 
 /// The receiver’s answer. Older ones have only a time.
@@ -80,6 +89,13 @@ struct Report: Codable, Identifiable, MessageDraft {
         get { securityProblem ?? false }
         set { securityProblem = newValue; edited() }
     }
+    /// What the person calls themselves, or “anonymous”. Mostly nil.
+    var from: String? { didSet { if from != oldValue { edited() } } }
+    /// Whether the person left their account off. A draft without an account doesn’t know either way.
+    var withholdsAccount: Bool?
+    private(set) var sentAs: SentAs?
+    /// The receiver refused whoever sent this, so the next try may come from someone else.
+    private(set) var senderRefused: Bool?
     // A local retry binding only. Never add it to the report or exported bundle.
     private(set) var householdReporter: String?
     private(set) var frozenOrigin: URL?
@@ -220,6 +236,7 @@ struct Report: Codable, Identifiable, MessageDraft {
         guard message.unicodeScalars.count <= 16384 else { throw Issue.content }
         var fields = [String: String]()
         fields["subject"] = frozen == nil ? subject?.value : frozen?.subject
+        fields["from"] = from
         fields["via"] = producer?.via
         if security { fields["security"] = "yes" }
         do { return try written(id: frozen?.id ?? submissionID ?? id, fields: fields) }
@@ -233,10 +250,10 @@ struct Report: Codable, Identifiable, MessageDraft {
 
     /// Send to the site from ``origin()``. Sending again after a failure is safe.
     @MainActor func send(to site: Site, using connection: Connection, reporter: String? = nil,
-                         checkpoint: (Report) throws -> Void) async throws {
+                         as sender: SentAs? = nil, checkpoint: (Report) throws -> Void) async throws {
         let url = try origin()
         guard let destination = site.send else { throw Issue.endpoint }
-        guard frozenAddress == nil || frozenAddress == destination.url else { throw Issue.moved }
+        guard frozenAddress == nil || Household.sameInbox(frozenAddress, destination.url) else { throw Issue.moved }
         var copy = self
         if Household.matches(url) {
             guard let reporter, Household.validReporter(reporter),
@@ -245,12 +262,25 @@ struct Report: Codable, Identifiable, MessageDraft {
         } else if householdReporter != nil || reporter != nil {
             throw Issue.endpoint
         }
+        // IDs are separate for each sender, so another account could store the report twice.
+        guard frozen == nil || senderRefused == true || sentAs?.signIn == sender?.signIn else { throw Issue.sender }
+        copy.sentAs = sender
+        copy.senderRefused = nil
         let report = try written()
         copy.frozenOrigin = url
         copy.frozenAddress = destination.url
         copy.frozen = try sentCopy()
         try checkpoint(copy)
-        let delivery = try await connection.send(report, to: destination)
+        let stored = OSAllocatedUnfairLock(initialState: false)
+        let delivery: Delivery
+        do { delivery = try await connection.send(report, to: destination) { _ in stored.withLock { $0 = true } } }
+        catch let refusal as RefusedReport where [401, 403].contains(refusal.status) && !Household.matches(url) {
+            guard !stored.withLock({ $0 }) else { throw refusal }
+            // Nothing arrived, so a first try goes back to being a draft.
+            if frozen == nil { copy = self } else { copy.senderRefused = true }
+            try checkpoint(copy)
+            throw refusal
+        }
         guard delivery.missing.isEmpty else { throw Issue.incomplete }
         copy.receipt = Receipt(ref: delivery.ref, report: delivery.report)
         copy.delivered = true
@@ -267,6 +297,8 @@ struct DraftSnapshot: Equatable {
     private let files: [UUID]
     private let notes: [FileNote]
     private let security: Bool
+    private let from: String?
+    private let withholdsAccount: Bool
 
     init(_ report: Report) {
         message = report.message
@@ -276,12 +308,15 @@ struct DraftSnapshot: Equatable {
         files = report.files.map(\.id)
         notes = report.notes
         security = report.security
+        from = report.from
+        withholdsAccount = report.withholdsAccount == true
     }
 
     func risksLosingEdits(in report: Report) -> Bool {
         guard report.frozen == nil else { return false }
         if message != report.message || destination != report.destination || files != report.files.map(\.id) ||
-            notes != report.notes || security != report.security {
+            notes != report.notes || security != report.security || from != report.from ||
+            withholdsAccount != (report.withholdsAccount == true) {
             return true
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.

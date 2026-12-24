@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const here = new URL("./", import.meta.url);
 const variables = ["ACCESS_TEAM", "ACCESS_AUD", "SYNC_AUD"];
-// Without it, phones have to sign in.
-const optional = ["APP_TEAM"];
+// Without APP_TEAM, phones have to sign in. Without APP_AUDS, other apps can't pass reports on.
+const optional = ["APP_TEAM", "APP_AUDS"];
 const secrets = ["SERVICE_ID", "HOUSEHOLD_EMAILS"];
 
 /** Build the Wrangler configuration from what the live Worker already uses. */
