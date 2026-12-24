@@ -53,12 +53,3 @@ jobs:
           xcodegen generate --spec apps/ios/project.yml
           xcodebuild build -project apps/ios/Feedback.xcodeproj -scheme Feedback -destination "generic/platform=iOS Simulator" -derivedDataPath /tmp/dd ARCHS=arm64 CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep error: /tmp/build.log; exit 1; }
           bash .github/tmp-shots.sh after package
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - shell: bash
-        run: swift test --package-path apps/macos 2>&1 | grep -E "error|Executed|failed" | tail -40
