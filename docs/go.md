@@ -36,7 +36,7 @@ site, err := client.Discover(ctx, "https://example.org/some/page")
 if err != nil {
     return err
 }
-// Show site.Name, site.Send.URL and site.Audience before sending.
+// Show site.Name, site.Send.URL and site.Visibility before sending.
 sent, err := client.Send(ctx, site, report)
 ```
 

@@ -76,7 +76,7 @@ class Client:
     def find(self, page):
         """Return a site's own description of where feedback goes, with checked addresses.
 
-        Show its name, send address and audience before sending.
+        Show its name, send address and visibility before sending.
         """
         url = _address(page)
         base = f"{url.scheme}://{url.netloc}/.well-known/ufb.json"
@@ -96,8 +96,8 @@ class Client:
             raise ValueError("the site doesn't say where to send feedback")
         else:
             site.pop("send", None)
-        if site.get("audience") not in ("public", "private"):
-            site.pop("audience", None)
+        if site.get("visibility") not in ("public", "private"):
+            site.pop("visibility", None)
         tracker = site.get("tracker")
         if isinstance(tracker, dict):
             for name in ("page", "reports"):

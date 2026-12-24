@@ -482,9 +482,9 @@ struct Editor: View {
     private var destinationDetails: some View {
         Button { showingDestination = true } label: {
             Group {
-                if household || site?.audience == .private {
+                if household || site?.visibility == .private {
                     Image(systemName: "lock").accessibilityLabel("Private")
-                } else if site?.audience == .public {
+                } else if site?.visibility == .public {
                     Label("Public", systemImage: "globe").labelStyle(TightLabel())
                 } else if site != nil {
                     Text("Readers not stated").font(.caption)
@@ -767,7 +767,7 @@ struct Editor: View {
             .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
                 Button("Continue") { Task { await send(confirmed: pending) } }
-                if let site = pending.site, site.audience != .private, !pending.draft.security {
+                if let site = pending.site, site.visibility != .private, !pending.draft.security {
                     Button("It’s a Security Problem") { report.security = true }
                 }
             } message: { pending in
@@ -1311,7 +1311,7 @@ struct Editor: View {
             site = try await Site.find(origin.absoluteString, using: .app)
             found = (origin.absoluteString, site)
         }
-        if route == .usual, site.audience != .private {
+        if route == .usual, site.visibility != .private {
             foundSecurity = securitySite.map { ($0, .none) }
             error = "This site no longer says that feedback is private. Type an email address you trust, or save a copy."
             return true

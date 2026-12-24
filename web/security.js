@@ -21,10 +21,10 @@ const css = `
  * @param {object} known
  * @param {string} [known.typed] An email address the person typed. It always wins.
  * @param {object} [known.contact] The contact the site gives.
- * @param {string} [known.audience] Who can read reports at the site's usual destination.
+ * @param {string} [known.visibility] Who can read reports at the site's usual destination.
  * @returns {object} kind, one of typed, email, page, phone, usual or none, and say, for the person.
  */
-export function securityRoute({ typed, contact, audience }) {
+export function securityRoute({ typed, contact, visibility }) {
   const from = contact?.from ? `, from ${contact.from === "GitHub" ? "GitHub" : "the site’s " + contact.from}` : "";
   const late = contact?.expired ? " That file has expired, so the contact may be out of date." : "";
   if (typed) return { kind: "typed", say: "Marked as a security problem. It goes only to the address you typed." };
@@ -32,7 +32,7 @@ export function securityRoute({ typed, contact, audience }) {
   if (contact?.page) return { kind: "page", contact,
     say: `Security problems go through a web page${from}. Open it and paste your message.${late}` };
   if (contact?.phone) return { kind: "phone", contact, say: `The only security contact is a phone number: ${contact.phone}.${late}` };
-  if (audience === "private") return { kind: "usual",
+  if (visibility === "private") return { kind: "usual",
     say: "No security contact was found. This goes to the usual private address." };
   return { kind: "none", say: "No private contact was found. Type an email address you trust, or save a copy. " +
     "You could also undo this and send a short note that asks for a private contact, without the details." };

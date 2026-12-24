@@ -77,7 +77,7 @@ Declare `android.permission.INTERNET` in your app.
 ```kotlin
 val client = Client()
 val site = client.find("example.org")
-// Show the message, the files, site.name, site.send?.url and site.audience first.
+// Show the message, the files, site.name, site.send?.url and site.visibility first.
 val delivery = site.send?.let { client.send(report, it) }
 ```
 

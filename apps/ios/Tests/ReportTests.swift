@@ -25,7 +25,7 @@ private actor SyntheticReceiver {
 
 private let site: Site = {
     var site = Site()
-    site.audience = .private
+    site.visibility = .private
     site.send = Site.Destination(url: URL(string: "https://example.invalid/feedback")!)
     return site
 }()
@@ -332,13 +332,13 @@ final class DestinationTests: XCTestCase {
         XCTAssertFalse(warning.contains("person@example.org"))
         var other = site
         other.name = "Example Labs"
-        other.audience = .public
+        other.visibility = .public
         other.send = Site.Destination(url: URL(string: "https://feedback.example.net/labs")!)
         let shown = try XCTUnwrap(draft.sendWarning(for: other))
         XCTAssertTrue(shown.hasPrefix("Send to Example Labs at https://example.invalid:8443?"))
         XCTAssertTrue(shown.contains("feedback.example.net"))
         XCTAssertTrue(shown.contains("anyone can read"))
-        other.audience = nil
+        other.visibility = nil
         XCTAssertTrue(try XCTUnwrap(draft.sendWarning(for: other)).contains("doesn’t say who"))
         draft.destination = Household.origin.absoluteString
         XCTAssertNil(try draft.sendWarning(for: site))

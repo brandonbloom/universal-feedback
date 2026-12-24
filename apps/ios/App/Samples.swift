@@ -128,7 +128,7 @@ enum Samples {
         let identity = ["board.example", "feedback.example"].contains(host)
             ? #", "identity": {"why": "Hear back when it’s fixed.", "resource": "https://\#(host)/"}"# : ""
         let post = request.httpMethod == "POST"
-        let body = post ? ##"{"ref": "#13"}"## : #"{"send": {"url": "/feedback"}, "audience": "private""# + identity + "}"
+        let body = post ? ##"{"ref": "#13"}"## : #"{"send": {"url": "/feedback"}, "visibility": "private""# + identity + "}"
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }
 }
