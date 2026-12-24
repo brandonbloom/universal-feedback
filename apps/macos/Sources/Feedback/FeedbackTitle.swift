@@ -114,8 +114,9 @@ struct FeedbackTitleField: View {
             ))
             if title?.generated == true {
                 #if os(macOS)
-                Label("Generated on device", systemImage: "sparkles")
-                    .labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).fixedSize()
+                Image(systemName: "sparkles").foregroundStyle(.secondary)
+                    .help("Written on this Mac from your message")
+                    .accessibilityLabel("Generated on device")
                 #else
                 Text("Generated on device").font(.caption).foregroundStyle(.secondary)
                 #endif

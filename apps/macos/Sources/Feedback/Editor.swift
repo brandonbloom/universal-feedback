@@ -81,7 +81,11 @@ final class Composer: ObservableObject {
     @Published var busy = false
     /// Someone is dragging files over the message.
     @Published var receivingFiles = false
-    @Published var status = ""
+    @Published var status = "" {
+        didSet { statusDetail = nil }
+    }
+    /// What the receiver said in its own terms, for someone who looks closer. Set it after `status`.
+    @Published private(set) var statusDetail: String?
     @Published var receipt: Delivery?
     @Published var sent = false
     @Published var destination: URL? { didSet { draftChanged() } }
@@ -200,7 +204,7 @@ final class Composer: ObservableObject {
             do {
                 try await Task.detached { try report.archive().write(to: url, options: .atomic) }.value
                 status = "Saved \(url.lastPathComponent)"
-            } catch { status = "Could not save bundle. Choose another location." }
+            } catch { status = "Couldn’t save a copy. Choose another location." }
         }
     }
 
@@ -288,7 +292,8 @@ final class Composer: ObservableObject {
             status = "Sent."
             sent = true
         } catch let refusal as RefusedReport {
-            status = "Receiver returned HTTP \(refusal.status). Delivery unconfirmed."
+            status = "The receiver returned an error. Delivery unconfirmed."
+            statusDetail = "HTTP \(refusal.status)"
         } catch { status = explain(error) ?? "Delivery unconfirmed. Check the receiver." }
     }
 }
@@ -576,7 +581,7 @@ struct Editor: View {
                     if model.busy { ProgressView().controlSize(.small) }
                     Text(model.status)
                 }.font(.callout).foregroundStyle(.secondary)
-            } else if !model.busy { problem(model.status) }
+            } else if !model.busy { problem(model.status).help(model.statusDetail ?? "") }
         }
     }
 
@@ -592,9 +597,9 @@ struct Editor: View {
             Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
                 .keyboardShortcut("s")
                 .disabled(!model.hasDraft || model.sent)
-            if save == nil { Button("Save Bundle…", action: saveBundle).disabled(!model.canSave) }
+            if save == nil { Button("Save a Copy…", action: saveBundle).disabled(!model.canSave) }
             Divider()
-            Button("Say Who This Is From") { showingFrom = true }
+            Button("Add From") { showingFrom = true }
                 .disabled(showsFrom || settled)
             Toggle("This Is a Security Problem", isOn: Binding(
                 get: { model.draft.security }, set: { model.markSecurity($0) }))

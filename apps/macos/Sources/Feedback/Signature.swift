@@ -51,7 +51,8 @@ struct SignatureMenu: View {
 
     var body: some View {
         Menu {
-            Toggle("Include Signature", isOn: Binding(get: { draft.signed ?? usual }, set: { draft.signed = $0 }))
+            Button("Add Signature") { draft.signed = true }
+                .disabled(draft.signed ?? usual)
             Divider()
             Button("Signature Settings…", action: settings)
         } label: {

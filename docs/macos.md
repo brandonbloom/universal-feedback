@@ -69,7 +69,7 @@ With screen recording access, a new draft can suggest a screenshot of the displa
 
 - Choose **+** to attach the screenshot or **×** to dismiss it. **Add all** includes all suggestions.
 - A suggested screenshot stays in memory. Sending without choosing leaves it out. Closing or switching drafts discards it.
-- **Retry** captures the current display and attaches the image if a suggestion fails.
+- **Try Again** captures the current display and attaches the image if a suggestion fails.
 
 <h3 id="screen-access">Turn on screen access</h3>
 
@@ -93,9 +93,9 @@ Edits and selected attachments save automatically on this Mac. Closing the windo
 Open the arrow beside **Send** or **Retry** for two ways to save.
 
 - **Save Draft** (Command-S) saves immediately and closes the composer.
-- **Save Bundle…** saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
+- **Save a Copy…** saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
 
-If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save Bundle…**.
+If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save a Copy…**.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
@@ -112,7 +112,7 @@ The window closes and the local draft is removed once delivery and any local han
 1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type, with the rest of the best match in gray. Press Tab or Return to take it, or pick another with the mouse or the arrow keys. Escape puts the last destination back.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
 
-The composer then closes and lists the report under **Sent feedback**. It can’t see whether you sent the email, so it assumes you did. If your mail app doesn’t open, the draft stays.
+The composer then closes and lists the report under **Sent**. It can’t see whether you sent the email, so it assumes you did. If your mail app doesn’t open, the draft stays.
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
@@ -126,7 +126,7 @@ Apple Mail receives the files directly. Other mail apps don’t accept files thi
 
 <h2 id="from">Say who it’s from</h2>
 
-To add your name, open the menu beside **Send** and choose **Say Who This Is From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. The person who gets an email always sees your address, so **Anonymous** isn’t offered there.
+To add your name, open the menu beside **Send** and choose **Add From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. The person who gets an email always sees your address, so **Anonymous** isn’t offered there.
 
 <h2 id="security">Report a security problem</h2>
 
@@ -137,22 +137,22 @@ Open the menu beside **Send** and choose **This Is a Security Problem**. Nothing
 - If the contact is a web page, choose **Copy Message**, open the page and paste. For a GitHub repository, that is the project’s security page.
 - You can always type an address you trust.
 
-These reports stay out of **Sent feedback**. A saved draft stays until you send or delete it. Read more about [security problems](security.html).
+These reports stay out of **Sent**. A saved draft stays until you send or delete it. Read more about [security problems](security.html).
 
 ## Drafts and sent feedback
 
 Choose **Show All Feedback** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
-Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Retry** marks a report awaiting delivery confirmation. Point at a draft and choose the trash button, or right-click it, to delete the draft and its local attachments after confirmation. This also removes its retry information.
+Under **Drafts**, choose a draft to continue working on it. Switching saves your edits. **Current** marks the active draft. **Unconfirmed** marks a report that the receiver hasn’t confirmed. Point at a draft and choose the trash button, or right-click it, to delete the draft and its local attachments after confirmation. This also removes its retry information.
 
 Pick a draft in the list to write in it right there. **New Feedback** (Command-N) starts another. To move the draft you’re writing to a window of its own, click the windows button in the toolbar. A draft is open in one place at a time, and **Edit Here** brings it back. Drafts include the message, subject, selected app details, email address or receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
-Under **Sent feedback**, select a report to read its subject, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
+Under **Sent**, select a report to read its subject, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and attachment filename">
 
-Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there, or **Answer…** if the team asked something. If the receiver is unavailable, the local summary remains readable. Choose **Retry** to check again. Reports sent by earlier versions show only the local summary.
+Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there, or **Answer…** if the team asked something. A report that waits for your answer moves to **Needs Your Reply** at the top of the list. If the receiver is unavailable, the local summary remains readable. Choose **Try Again** to check again. Reports sent by earlier versions show only the local summary.
 
 The local history stores subjects, messages, report IDs, dates, email addresses, receiver addresses and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents.
 
-Choose **Clear…** beside **Sent feedback** to clear the list. Reports at the receiver and local automation records remain intact.
+Choose **Clear…** beside **Sent** to clear the list. Reports at the receiver and local automation records remain intact.

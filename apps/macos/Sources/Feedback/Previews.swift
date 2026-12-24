@@ -204,6 +204,7 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
         sent("82d1c1e9-217a-431e-980f-f1e16f534135", at: 1699900000,
              subject: "Results scroll position", "The results list scrolls back to the top.")
     ]
+    history.questions = [history.entries[1].id]
     let composer = Composer()
     composer.draft.message = "Search results appear twice"
     composer.draftEntries = [

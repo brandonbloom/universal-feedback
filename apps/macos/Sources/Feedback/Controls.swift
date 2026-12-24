@@ -68,7 +68,7 @@ struct SendControl<Options: View>: View {
     private var lit: Bool { ready || model.busy }
     private var ready: Bool { save == nil ? model.canSend : model.canSave }
     private var title: LocalizedStringKey {
-        sending ? "Sending…" : save != nil ? "Save Bundle…" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
+        sending ? "Sending…" : save != nil ? "Save a Copy…" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
     }
     private var symbol: String {
         save != nil ? "square.and.arrow.down" : model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
@@ -91,7 +91,7 @@ struct SendControl<Options: View>: View {
             }
             .buttonStyle(SendSegmentStyle())
             .keyboardShortcut(.return, modifiers: .command)
-            .help(save != nil ? "Save Bundle (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
+            .help(save != nil ? "Save a Copy (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
             .disabled(!ready)
             if Options.self != EmptyView.self {
                 Rectangle().fill(ink.opacity(0.25)).frame(width: 1, height: 18)

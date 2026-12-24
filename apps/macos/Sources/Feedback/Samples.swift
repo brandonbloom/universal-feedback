@@ -113,6 +113,7 @@ final class Samples: NSObject, NSWindowDelegate {
     private func feedbackWindow() -> HistoryView {
         let composer = Self.composer(.new)
         history.entries = Self.history
+        history.questions = Set(history.entries.suffix(1).map(\.id))
         history.writing = false
         composer.didSend = { [history] reviewed, delivery in
             let entry = SentFeedback(reviewed, delivery: delivery)
@@ -218,15 +219,15 @@ final class Samples: NSObject, NSWindowDelegate {
     }
 
     private static var history: [SentFeedback] {
-        func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil) -> SentFeedback {
+        func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil, asks: Bool = false) -> SentFeedback {
             let draft = Draft(title: FeedbackTitle(text: title), message: message)
             var entry = SentFeedback(try! draft.review(), at: Date().addingTimeInterval(-ago), email: email)
-            if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/1") }
+            if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
             return entry
         }
         return [sent("Search filters reset on return", "Search loses my filters when I go back to the results.", ago: 7200),
                 sent("Checkout button hidden", "The checkout button is under the keyboard on my phone.", ago: 100_000, email: "support@shop.example"),
-                sent("Results scroll position", "The results list scrolls back to the top.", ago: 400_000)]
+                sent("Results scroll position", "The results list scrolls back to the top.", ago: 400_000, asks: true)]
     }
 }
 
@@ -280,6 +281,11 @@ private extension Connection {
         try await Task.sleep(for: .milliseconds(700))
         let post = request.httpMethod == "POST"
         let body = post ? ##"{"ref": "#13", "report": "/reports/13"}"##
+            : request.url?.path == "/reports/2" ? """
+                {"report": "/reports/2", "received": "2026-12-20T09:12:00Z", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
+                {"from": "you", "text": "It only happens after I open a result."},
+                {"from": "team", "text": "Which browser do you use?"}]}
+                """
             : request.url?.path.hasPrefix("/reports") == true ? """
                 {"report": "/reports/1", "received": "2026-12-23T18:04:00Z", "ref": "#12", "status": "Fixed in 2.5", "messages": [
                 {"from": "team", "text": "Thanks! Your filters now stay when you go back."}]}

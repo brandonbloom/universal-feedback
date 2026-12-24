@@ -243,7 +243,7 @@ struct CaptureControls: View {
             HStack {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Retry") { capture.begin(.currentDisplay(), video: false, model: model) }
+                Button("Try Again") { capture.begin(.currentDisplay(), video: false, model: model) }
                     .help("Capture and attach a screenshot of the current display")
             }
         }

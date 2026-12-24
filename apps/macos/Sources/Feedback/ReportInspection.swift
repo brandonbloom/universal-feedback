@@ -24,6 +24,11 @@ struct ReportStatus<Actions: View>: View {
         return date?.formatted(date: .abbreviated, time: .shortened) ?? time
     }
 
+    /// The team’s last message is a question until someone answers it.
+    private func asks(_ report: TrackedReport, at index: Int) -> Bool {
+        report.needsReply == true && index == (report.messages?.count ?? 0) - 1
+    }
+
     var body: some View {
         Divider()
         Group {
@@ -32,7 +37,7 @@ struct ReportStatus<Actions: View>: View {
                     if let status = report.status {
                         Text(verbatim: status).fontWeight(.semibold)
                             .padding(.horizontal, 9).padding(.vertical, 3)
-                            .background(.tint.opacity(0.14), in: Capsule())
+                            .background(report.needsReply == true ? AnyShapeStyle(.orange.opacity(0.18)) : AnyShapeStyle(.tint.opacity(0.14)), in: Capsule())
                             .accessibilityLabel("Status: \(status)")
                     }
                     Text(verbatim: ["Received \(arrived(report.received))", report.ref].compactMap { $0 }.joined(separator: " · "))
@@ -41,20 +46,21 @@ struct ReportStatus<Actions: View>: View {
                 if let missing = report.missing, !missing.isEmpty {
                     Text(verbatim: "Files that haven’t arrived: \(missing.formatted())")
                 }
-                ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { _, message in
+                ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { index, message in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(message.isFromTeam ? "Reply" : "You").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(!message.isFromTeam ? "You" : asks(report, at: index) ? "Question" : "Reply").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         Text(verbatim: message.text ?? "")
                     }
                     .padding(10)
                     .background(message.isFromTeam ? AnyShapeStyle(.tint.opacity(0.1)) : AnyShapeStyle(.primary.opacity(0.05)),
                                 in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: message.isFromTeam ? .leading : .trailing)
                 }
                 actions(report)
                 if let page { Link("Open Report in Browser", destination: page) }
             } else if let failure {
                 Text(failure)
-                Button("Retry") { attempt += 1 }
+                Button("Try Again") { attempt += 1 }
             } else {
                 ProgressView("Loading report…").controlSize(.small)
             }

@@ -48,6 +48,8 @@ final class HistorySelection {
             if selected == nil { selection = entries.first?.id }
         }
     }
+    /// Reports whose team waits for an answer.
+    var questions: Set<UUID> = []
     var selection: UUID?
     /// The composer is in the pane beside the list, instead of a sent report.
     var writing = false
@@ -90,7 +92,11 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     }
     /// Questions first, then replies nobody has read.
     private(set) var waiting: [WaitingReply] = [] {
-        didSet { if waiting != oldValue { didChange?() } }
+        didSet {
+            guard waiting != oldValue else { return }
+            history.questions = Set(waiting.filter { $0.question != nil }.map(\.id))
+            didChange?()
+        }
     }
     var didChange: (() -> Void)?
     /// Called when the window closes with the draft in it.
@@ -327,8 +333,14 @@ struct HistoryView: View {
 
     private var sidebar: some View {
         let drafts = composer.draftEntries.filter { $0.matches(history.query) }
-        let sent = history.matches
+        let asking = history.matches.filter { history.questions.contains($0.id) }
+        let sent = history.matches.filter { !history.questions.contains($0.id) }
         return List(selection: row) {
+            if !asking.isEmpty {
+                Section("Needs Your Reply") {
+                    ForEach(asking) { SentRow(entry: $0).tag($0.id) }
+                }
+            }
             if !drafts.isEmpty {
                 Section("Drafts") {
                     ForEach(drafts) { entry in
@@ -340,23 +352,14 @@ struct HistoryView: View {
                 }
             }
             Section {
-                if sent.isEmpty {
+                if sent.isEmpty, asking.isEmpty {
                     Text(history.failure ? "Local history unavailable" : history.query.isEmpty ? "Nothing sent yet" : "No matching reports")
                         .foregroundStyle(.secondary).selectionDisabled()
                 }
-                ForEach(sent) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
-                        HStack(spacing: 5) {
-                            Text(verbatim: entry.date.brief)
-                            if let email = entry.email { Text(verbatim: "· \(email)").lineLimit(1).truncationMode(.middle) }
-                            if !entry.files.isEmpty { FileCount(count: entry.files.count) }
-                        }.font(.callout).foregroundStyle(.secondary)
-                    }.padding(.vertical, 4).tag(entry.id)
-                }
+                ForEach(sent) { SentRow(entry: $0).tag($0.id) }
             } header: {
                 HStack {
-                    Text("Sent feedback")
+                    Text("Sent")
                     Spacer()
                     if !history.entries.isEmpty {
                         Button("Clear…") { history.clear?() }
@@ -470,6 +473,25 @@ struct HistoryView: View {
     }
 }
 
+/// A sent report in the list: what it was about, where it went and when.
+private struct SentRow: View {
+    let entry: SentFeedback
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
+            HStack(spacing: 5) {
+                if let email = entry.email {
+                    Text(verbatim: email).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: "·")
+                }
+                Text(verbatim: entry.date.brief).layoutPriority(1)
+                if !entry.files.isEmpty { FileCount(count: entry.files.count) }
+            }.font(.callout).foregroundStyle(.secondary)
+        }.padding(.vertical, 4)
+    }
+}
+
 /// A draft in the list. Delete shows up under the pointer, and is always in the menu.
 private struct DraftRow: View {
     let entry: DraftEntry
@@ -482,8 +504,8 @@ private struct DraftRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
                 HStack(spacing: 5) {
-                    if entry.retry { Text("Retry").foregroundStyle(.orange).fontWeight(.medium) }
-                    if current { Text("Current").foregroundStyle(.tint).fontWeight(.medium) }
+                    if entry.retry { Text("Unconfirmed").foregroundStyle(.orange).fontWeight(.medium) }
+                    if current { Text("Current").foregroundStyle(.secondary).fontWeight(.medium) }
                     Text(verbatim: entry.modified.brief).foregroundStyle(.secondary)
                     if entry.fileCount > 0 { FileCount(count: entry.fileCount).foregroundStyle(.secondary) }
                 }.font(.callout)
