@@ -5,9 +5,9 @@ on:
 permissions:
   contents: read
 jobs:
-  sample:
+  tests:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -15,15 +15,10 @@ jobs:
       - run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate --spec apps/ios/project.yml
-          xcodebuild build -project apps/ios/Feedback.xcodeproj -scheme Feedback -destination "generic/platform=iOS Simulator" -derivedDataPath /tmp/dd ARCHS=arm64 CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep error: /tmp/build.log; exit 1; }
-          bash .github/tmp-shots.sh after package
-      - timeout-minutes: 13
-        run: |
-          mkdir /tmp/open; cd /tmp/open; ditto -x -k /tmp/app.zip .
           id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
-          t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          t 90 xcrun simctl boot "$id"; t 240 xcrun simctl bootstatus "$id" | tail -2; date
-          t 240 xcrun simctl install "$id" Feedback.app; date; t 240 xcrun simctl launch "$id" com.fulbloom.ufb.prototype; date; sleep 30
-          t 90 xcrun simctl io "$id" screenshot --type jpeg /tmp/open.jpg
-          echo "BEGIN open.jpg"; base64 -b 120 -i /tmp/open.jpg; echo "END open.jpg"
-          t 40 xcrun simctl shutdown all || true
+          perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl boot "$id" || true
+          perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl bootstatus "$id" | tail -1; date
+          perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project apps/ios/Feedback.xcodeproj -scheme Feedback -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO > /tmp/test.log 2>&1 || failed=1
+          date; tail -5 /tmp/test.log | cut -c1-300; grep -E "error:|failed|Executed|Test run with" /tmp/test.log | sort -u | tail -60
+          perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl shutdown all || true
+          exit ${failed:-0}
