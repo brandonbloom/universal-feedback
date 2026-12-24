@@ -55,6 +55,8 @@ Set `exportOnly: true` to offer **Save a copy** without sending.
 
 On a phone, a shake can open the same form. It's off unless you add it.
 
+It suits an app built from web pages more than an ordinary site, because Safari asks about motion again for each site. An iPhone app that shows your pages in a `WKWebView` can answer for the person, in `webView(_:requestDeviceOrientationAndMotionPermissionFor:initiatedByFrame:decisionHandler:)`. A native app should use the [Swift](swift.html#shake) or [Android](android.html#shake) SDK, which asks nothing.
+
 ```javascript
 import { shakeToFeedback } from "./web/shake.js";
 
