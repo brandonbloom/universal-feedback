@@ -189,7 +189,7 @@ private struct EntryRow: View {
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)
-            if let tracked = entry.tracked { ReplyBadge(report: tracked, session: session) }
+            if let tracked = entry.tracked { ReplyBadge(report: tracked, session: session, showLabel: false) }
         }
         .padding(.vertical, 3)
     }
@@ -487,7 +487,7 @@ struct Editor: View {
                 } else if site?.audience == .public {
                     Label("Public", systemImage: "globe").labelStyle(TightLabel())
                 } else if site != nil {
-                    Text("Readers not stated")
+                    Text("Readers not stated").font(.caption)
                 } else {
                     Image(systemName: "info.circle").accessibilityLabel("Destination details")
                 }

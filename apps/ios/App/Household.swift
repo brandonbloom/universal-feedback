@@ -248,13 +248,15 @@ struct ReplyBadge: View {
     let report: HouseholdReport
     let session: HouseholdSession
     var showFailure = false
+    /// The list has a section that says so instead.
+    var showLabel = true
     @Environment(\.scenePhase) private var phase
     @State private var failed = false
 
     var body: some View {
         let active = phase == .active && session.signedIn && session.account?.owns(report.reporter) == true
         VStack(alignment: .leading) {
-            if session.waiting.contains(report.id) {
+            if showLabel, session.waiting.contains(report.id) {
                 Label("Needs your reply", systemImage: "bubble.left.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
             } else if active && failed && showFailure {
