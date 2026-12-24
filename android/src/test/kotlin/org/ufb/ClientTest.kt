@@ -29,20 +29,20 @@ class ClientTest {
 
     @Test fun find() {
         val script = Script(200 to """
-            {"name": " Cork\u202eboard ", "audience": "public", "privacy": "/privacy", "form": [],
+            {"name": " Cork\u202eboard ", "visibility": "public", "privacy": "/privacy", "form": [],
              "send": {"url": "/feedback", "maxBytes": 5, "later": true},
              "tracker": {"page": "/mine", "reports": "https://10.0.0.1/"}}""")
         assertEquals(
-            Site("Cork board", Audience.PUBLIC, "https://example.org/privacy", Destination(url, maxBytes = 5, later = true),
+            Site("Cork board", Visibility.PUBLIC, "https://example.org/privacy", Destination(url, maxBytes = 5, later = true),
                 null, "https://example.org/mine", null),
             Client(script).find(" example.org/board?private=yes#here "))
         assertEquals(listOf("https://example.org/.well-known/ufb.json"), script.requests.map { it.url })
     }
 
     @Test fun addresses() {
-        val site = site("""{"email": "sam@example.org", "audience": "friends"}""")
+        val site = site("""{"email": "sam@example.org", "visibility": "friends"}""")
         assertEquals("sam@example.org", site.email)
-        assertNull(site.audience)
+        assertNull(site.visibility)
         val bad = listOf("http://example.org/", "https://127.0.0.1/", "https://192.168.1.4/", "https://printer.local/",
             "https://[::1]/", "https://[fd00::1]/", "https://2130706433/", "https://sam@example.org/", "javascript:alert(1)")
         for (json in bad.map { """{"send": {"url": "$it"}}""" } + listOf("{}", "[]", "x"))

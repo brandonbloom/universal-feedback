@@ -84,7 +84,7 @@ The site description lists what a tracker offers.
 
 | Field | Meaning |
 | --- | --- |
-| `audience` | `public` or `private`, if this report's visibility isn't the one in the site description. |
+| `visibility` | `public` or `private`, if this report's visibility isn't the one in the site description. |
 | `status` | A few words for the reporter to read. Trackers choose their own. |
 | `needsReply` | `true` when the team is waiting for the reporter. |
 | `missing` | Files marked `later` that haven't arrived. |
@@ -97,7 +97,7 @@ Lists leave out `messages`. Only `report` and `received` are always present. The
 
 To reply, POST to the report's address. The body is a report, exactly as in the sink spec: a Markdown sentence, or a bundle with files. The same answers, retries and late files apply.
 
-A reply can be read by the same people as the report it answers. The composer shows that visibility before sending the reply: the report's own `audience`, or else the one in the site description. They differ when a site has changed its mind, because [earlier reports keep their visibility](sink.md#32-who-can-read-a-report).
+A reply can be read by the same people as the report it answers. The composer shows that visibility before sending the reply: the report's own `visibility`, or else the one in the site description. They differ when a site has changed its mind, because [earlier reports keep their visibility](sink.md#32-who-can-read-a-report).
 
 ```sh
 curl -H 'Content-Type: text/markdown' -d 'Yes, it works now.' https://example.org/api/reports/45

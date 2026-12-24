@@ -10,6 +10,7 @@
     "./sink": "./sink.js",
     "./mail": "./mail.js",
     "./extension": "./extension.js",
+    "./shake": "./shake.js",
     "./collect": "./collect.js",
     "./privacy": "./privacy.js"
   },

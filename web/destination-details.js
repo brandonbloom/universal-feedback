@@ -19,20 +19,20 @@ const css = `
  * @param {object} place
  * @param {string} [place.name]
  * @param {string} [place.address]
- * @param {string} [place.audience] public or private.
+ * @param {string} [place.visibility] public or private.
  * @param {string} [place.privacy] Address of the privacy policy.
- * @param {boolean} [place.quiet] Don't mention a missing audience, as for an email address.
+ * @param {boolean} [place.quiet] Don't mention a missing visibility, as for an email address.
  * @param {HTMLElement[]} [place.choices] Buttons to add at the end.
  * @returns {HTMLElement[]} The button and its popover.
  */
-export function destinationDetails(root, { name, address, audience, privacy, quiet, choices = [] }) {
+export function destinationDetails(root, { name, address, visibility, privacy, quiet, choices = [] }) {
   adoptStyles(root, css);
   const trigger = document.createElement("button"), about = document.createElement("div");
-  const said = { public: "Public", private: "Private" }[audience];
+  const said = { public: "Public", private: "Private" }[visibility];
   const label = said ?? (quiet ? "" : "Readers not stated");
   trigger.type = "button";
-  trigger.className = "plain about-button" + (audience === "public" ? " public" : "");
-  trigger.innerHTML = icon(audience === "public" ? "globe" : audience === "private" ? "lock" : "info", 15);
+  trigger.className = "plain about-button" + (visibility === "public" ? " public" : "");
+  trigger.innerHTML = icon(visibility === "public" ? "globe" : visibility === "private" ? "lock" : "info", 15);
   trigger.append(label);
   trigger.title = "About this destination";
   trigger.setAttribute("aria-label", (label ? label + ". " : "") + trigger.title);
@@ -50,8 +50,8 @@ export function destinationDetails(root, { name, address, audience, privacy, qui
   };
   if (name) line(isolated("strong", name), said ? " · " + said : "");
   if (address) line(isolated("span", address));
-  if (audience === "public") line("Anyone can read reports.");
-  else if (audience === "private") line("Only a limited group can read reports.");
+  if (visibility === "public") line("Anyone can read reports.");
+  else if (visibility === "private") line("Only a limited group can read reports.");
   else if (!quiet) line("It hasn’t said who can read reports.");
   if (privacy) {
     const policy = document.createElement("a");

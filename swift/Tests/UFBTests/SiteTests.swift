@@ -29,7 +29,7 @@ final class SiteTests: XCTestCase {
 
     func testFind() async throws {
         let script = Script([(200, """
-            {"name": " Cork\\u202eboard ", "audience": "public", "privacy": "/privacy", "form": [],
+            {"name": " Cork\\u202eboard ", "visibility": "public", "privacy": "/privacy", "form": [],
              "send": {"url": "/feedback", "maxBytes": 5, "later": true},
              "tracker": {"page": "/mine", "reports": "https://10.0.0.1/"}}
             """)])
@@ -37,7 +37,7 @@ final class SiteTests: XCTestCase {
         let requests = await script.requests
         XCTAssertEqual(requests.map(\.url?.absoluteString), ["https://example.org/.well-known/ufb.json"])
         XCTAssertEqual(site.name, "Cork board")
-        XCTAssertEqual(site.audience, .public)
+        XCTAssertEqual(site.visibility, .public)
         XCTAssertEqual(site.privacy?.absoluteString, "https://example.org/privacy")
         XCTAssertEqual(site.send, .init(url: send, maxBytes: 5, later: true))
         XCTAssertEqual(site.trackerPage?.absoluteString, "https://example.org/mine")
@@ -45,7 +45,7 @@ final class SiteTests: XCTestCase {
     }
 
     func testAddresses() async throws {
-        XCTAssertEqual(try site(#"{"email": "sam@example.org", "audience": "friends"}"#).email, "sam@example.org")
+        XCTAssertEqual(try site(#"{"email": "sam@example.org", "visibility": "friends"}"#).email, "sam@example.org")
         XCTAssertThrowsError(try site("{}"))
         XCTAssertThrowsError(try site("[]"))
         for address in ["http://example.org/", "https://127.0.0.1/", "https://192.168.1.4/", "https://printer.local/",

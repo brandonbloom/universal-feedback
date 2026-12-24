@@ -132,7 +132,7 @@ struct Report: Codable, Identifiable, MessageDraft {
             if let host = site.send?.url.host, host != url.host {
                 warnings.append("This site’s feedback goes to \(host).")
             }
-            switch site.audience {
+            switch site.visibility {
             case .public: warnings.append("The site says anyone can read what you send.")
             case .private: break
             case nil: warnings.append("The site doesn’t say who can read what you send.")

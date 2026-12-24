@@ -28,10 +28,10 @@ const canary = "untrusted-receiver-text"
 
 // fakeReceiver fails the first delivery after storing it.
 type fakeReceiver struct {
-	url, audience string
-	offline       bool
-	posts         [][]byte
-	read          int
+	url, visibility string
+	offline         bool
+	posts           [][]byte
+	read            int
 }
 
 func (f *fakeReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +40,7 @@ func (f *fakeReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case f.offline:
 		w.WriteHeader(503)
 	case r.URL.Path == "/.well-known/ufb.json":
-		fmt.Fprintf(w, `{"name": "Board", "audience": %q, "send": {"url": "/in"}, "tracker": {"reports": "/reports"}}`, f.audience)
+		fmt.Fprintf(w, `{"name": "Board", "visibility": %q, "send": {"url": "/in"}, "tracker": {"reports": "/reports"}}`, f.visibility)
 	case r.Method == "POST":
 		data, _ := io.ReadAll(r.Body)
 		f.posts = append(f.posts, data)
@@ -61,7 +61,7 @@ func (f *fakeReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestMCPSession(t *testing.T) {
-	fake := &fakeReceiver{audience: "private", offline: true}
+	fake := &fakeReceiver{visibility: "private", offline: true}
 	receiver := httptest.NewServer(fake)
 	defer receiver.Close()
 	ctx := t.Context()
@@ -115,13 +115,13 @@ func TestMCPSession(t *testing.T) {
 	fake.offline = false
 	call("send", key, true) // The destination was never shown.
 	shown := call("review", key, false)
-	if to := shown["destination"].(map[string]any); to["send"] != receiver.URL+"/in" || to["audience"] != "private" {
+	if to := shown["destination"].(map[string]any); to["send"] != receiver.URL+"/in" || to["visibility"] != "private" {
 		t.Fatal(to)
 	}
 	if len(shown["reviewFlags"].(map[string]any)) == 0 {
 		t.Fatal("missing email warning")
 	}
-	fake.audience = "public"
+	fake.visibility = "public"
 	call("send", key, true) // It isn't what the reporter approved.
 	if len(fake.posts) != 0 {
 		t.Fatal("sent without approval")

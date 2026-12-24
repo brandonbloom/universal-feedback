@@ -17,8 +17,8 @@ export class RefusedReport extends Error {
  * no cookies or page address. Call this when the reporter opens feedback.
  * @param {string} page A domain or a page on the site.
  * @param {Function} [transport] Fetch-compatible function.
- * @returns {Promise<object>} The site's name, audience, privacy, send, form, email,
- * identity, security and tracker. These are its own claims. A missing audience is undefined.
+ * @returns {Promise<object>} The site's name, visibility, privacy, send, form, email,
+ * identity, security and tracker. These are its own claims. A missing visibility is undefined.
  */
 export async function findSite(page, transport = fetch) {
   const base = new URL("/.well-known/ufb.json", webAddress(page));
@@ -43,7 +43,7 @@ export async function findSite(page, transport = fetch) {
   return {
     origin: base.origin,
     name: line(doc.name),
-    audience: ["public", "private"].includes(doc.audience) ? doc.audience : undefined,
+    visibility: ["public", "private"].includes(doc.visibility) ? doc.visibility : undefined,
     privacy: optional(doc.privacy),
     form: doc.form,
     send: url && {
