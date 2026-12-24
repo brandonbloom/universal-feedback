@@ -682,7 +682,7 @@ struct Editor: View {
             .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
                 Button("Continue") { Task { await send(confirmed: pending) } }
-                if let site = pending.site, site.audience != .private, !pending.draft.security {
+                if let site = pending.site, site.visibility != .private, !pending.draft.security {
                     Button("It’s a Security Problem") { report.security = true }
                 }
             } message: { pending in
@@ -1116,7 +1116,7 @@ struct Editor: View {
             site = try await Site.find(origin.absoluteString)
             found = (origin.absoluteString, site)
         }
-        if route == .usual, site.audience != .private {
+        if route == .usual, site.visibility != .private {
             foundSecurity = securitySite.map { ($0, .none) }
             error = "This site no longer says that feedback is private. Type an email address you trust, or save a copy."
             return true

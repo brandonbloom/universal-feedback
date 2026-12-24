@@ -35,7 +35,7 @@ const retention = menu.querySelector("#retention");
 
 // Our own docs send to the collector on this computer, through the page.
 const docs = {
-  name: "Local collector", audience: "private", docs: true,
+  name: "Local collector", visibility: "private", docs: true,
   send: { url: "http://127.0.0.1:57704/feedback", accepts: ["text/markdown", "application/zip"], maxBytes: 16 * 1024 ** 2 },
 };
 
@@ -165,7 +165,7 @@ async function routeSecurity() {
       if (!contact || contact.from === "ufb.json") file = securityFile(page.href);
     } catch { /* Not a public site, so it has no contact to offer. */ }
     if (id !== lookupId || secure !== mark) return;
-    mark.route = { ...securityRoute({ contact, audience: from?.audience }), file };
+    mark.route = { ...securityRoute({ contact, visibility: from?.visibility }), file };
   }
   showDestination(undefined, mark.route.kind === "email" ? mark.route.contact.email : from ? placeName(from) : undefined);
 }
@@ -231,7 +231,7 @@ function showDestination(missing, text) {
     shown = undefined;
     return draft.setDestination(undefined, { missing, text, security: secure, checking: secure && !route });
   }
-  const { send, email, name, audience, privacy, form, identity, tab } = site;
+  const { send, email, name, visibility, privacy, form, identity, tab } = site;
   // A few sites take text only.
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
   if (shown?.site === site && shown.possible === possible && shown.secure === secure) return;
@@ -242,7 +242,7 @@ function showDestination(missing, text) {
   }
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", blocked: true, form, text, security: secure });
   draft.setDestination({
-    name, audience, privacy, email, identity, url: send?.url,
+    name, visibility, privacy, email, identity, url: send?.url,
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
