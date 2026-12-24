@@ -4,6 +4,16 @@
 
 The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer. See [what loads when](#sizes) for the cost of adding a Feedback button.
 
+<h2 id="install">Install</h2>
+
+```sh
+npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.1.0/fulbloom-ufb-0.1.0.tgz
+```
+
+Each [release](https://github.com/brandonbloom/universal-feedback/releases) has one version, which never changes. The package isn't on the npm registry yet. Any alpha version can change the API, so read the [changelog](changelog.html) before you move to a newer one.
+
+Import `@fulbloom/ufb`, or a part of it such as `@fulbloom/ufb/report`. The examples below import the same files from a `web` folder. Without a bundler, serve the package's `.js` files, including `vendor`, from your own site. Copy them from `node_modules` when you build, so the version stays in one place.
+
 <h2 id="embedding">Embedding</h2>
 
 Try [Little List](demo.html), then [open its source](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list). Add a task and open the feedback form. Under **Suggested**, choose **+** beside **Activity log** to include the action without the task text. The hosted example saves a copy to your device. Run the example locally to send a report and check **Sent**.
