@@ -30,7 +30,7 @@ struct DestinationSettings: View {
                             Text(verbatim: pattern).monospaced().textSelection(.enabled)
                         }
                     } label: {
-                        Label(plugin.name, systemImage: plugin.icon.symbol)
+                        Label { Text(verbatim: plugin.name) } icon: { DestinationGlyph(plugin.icon) }
                     }
                 }
             } header: {

@@ -148,6 +148,26 @@ final class MessageDocumentTests: XCTestCase {
         XCTAssertEqual(opening.selectedRange().location, 6)
     }
 
+    // The empty space below the message belongs to it.
+    @MainActor
+    func testClickingBelowTheMessageContinuesIt() async throws {
+        _ = NSApplication.shared
+        let model = Composer()
+        model.draft.message = "Short."
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) {}))
+        window.setContentSize(NSSize(width: 560, height: 640))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await wait { (window.firstResponder as? MessageTextView).map { $0.frame.height > 300 } == true }
+        let text = try XCTUnwrap(window.firstResponder as? MessageTextView)
+        XCTAssertEqual(text.selectedRange().location, 0)
+        let low = text.convert(NSPoint(x: 20, y: text.bounds.height - 10), to: nil)
+        text.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: low, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        XCTAssertEqual(text.selectedRange(), NSRange(location: 6, length: 0))
+    }
+
     @MainActor
     func testAFreshDraftStartsInTheMessage() async throws {
         _ = NSApplication.shared

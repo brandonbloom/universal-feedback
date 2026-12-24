@@ -109,11 +109,16 @@ test("a site's description is checked before use", async () => {
   });
   const site = await find({ name: "Board\u202e", audience: "all", send: { url: "/in" }, tracker: { reports: "https://10.0.0.1/" } });
   assert.deepEqual(site, {
-    origin: "https://example.org", name: "Board ", audience: undefined, privacy: undefined, form: undefined, email: undefined, security: undefined,
+    origin: "https://example.org", name: "Board ", audience: undefined, privacy: undefined, form: undefined, email: undefined,
+    identity: undefined, security: undefined,
     send: { url: "https://example.org/in", accepts: ["text/markdown", "application/zip"], maxBytes: undefined, later: false },
     tracker: { page: undefined, reports: undefined },
   });
   assert.equal((await find({ email: "a@example.org" })).email, "a@example.org");
+  const identity = async value => (await find({ send: { url: "/in" }, identity: value })).identity;
+  assert.deepEqual(await identity({ required: true, why: "Members\nonly", resource: "https://example.org/" }), { required: true, why: "Members only" });
+  assert.deepEqual(await identity({ required: "yes", why: 4 }), { required: false, why: undefined });
+  assert.equal(await identity("yes"), undefined);
   assert.equal((await find({ send: { url: "https://other.example/in" } })).send.url, "https://other.example/in");
   for (const url of ["http://other.example/in", "http://127.0.0.1:8788/", "https://localhost/", "https://2130706433/",
     "https://192.168.1.1/", "https://[::1]/", "https://[fd00::1]/", "https://a:b@example.org/", "javascript:alert(1)"])

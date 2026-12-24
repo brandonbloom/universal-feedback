@@ -1,5 +1,9 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./draft-fields.js";
-import { action, bindMenu, isMedia, mountMedia } from "./draft-media.js";
+import { destinationDetails } from "./destination-details.js";
+import { action, isMedia, mountMedia } from "./draft-media.js";
+import { askedBy, mountFrom } from "./from.js";
+import { icon } from "./icons.js";
+import { mountSignature } from "./signature.js";
 import { mountSuggestions } from "./suggestions.js";
 import {
   confirmDraft, feedbackReference, missingEvidence, nextFeedbackNumber, prepareReport, recipientNotices,
@@ -37,133 +41,158 @@ export function openComposer({
   :host{all:initial}
   *{box-sizing:border-box}
   dialog{
-    --ink:#162335;--muted:#536170;--paper:white;--soft:#f3f1eb;--edge:#dadddd;--brand:var(--ufb-accent,#162335);--on-brand:var(--ufb-on-accent,#f3f1eb);--tint:#e9ecee;
-    font-size:15px;line-height:1.45;font-family:var(--ufb-font,system-ui,sans-serif);color:var(--ink);background:var(--paper);
-    width:min(590px,96vw);max-width:96vw;max-height:94dvh;border:1px solid var(--edge);
-    border-radius:19px;padding:20px;box-shadow:0 20px 50px #16233533,0 3px 8px #16233514;overflow-wrap:anywhere;overscroll-behavior:contain
+    --ink:#1b2430;--muted:#5b6673;--paper:white;--soft:#f5f6f7;--edge:#e2e5e8;--brand:var(--ufb-accent,#162335);--on-brand:var(--ufb-on-accent,#fff);--tint:#eceef1;--labels:64px;
+    color-scheme:light;font-size:14px;line-height:1.45;font-family:var(--ufb-font,system-ui,sans-serif);color:var(--ink);background:var(--paper);
+    width:min(620px,96vw);max-width:96vw;max-height:94dvh;border:1px solid var(--edge);
+    border-radius:16px;padding:20px;box-shadow:0 24px 60px #0003,0 2px 8px #0001;overflow-wrap:anywhere;overscroll-behavior:contain
   }
-  dialog::backdrop{background:#16233552;backdrop-filter:blur(4px)}
-  .composer{padding:0}
+  dialog::backdrop{background:#10151b59}
+  @media(prefers-reduced-motion:no-preference){
+    dialog:not(.tool){transition:width .2s}
+    dialog:not(.tool)[open]{animation:arrive .18s cubic-bezier(.2,.8,.3,1)}
+    dialog:not(.tool)[open]::backdrop{animation:dim .18s}
+    .tool-menu:popover-open,#actions{animation:dim .1s}
+    .sent #success-icon path{stroke-dasharray:24;animation:draw .35s .1s ease-out backwards}
+  }
+  @keyframes arrive{from{opacity:0;transform:translateY(8px) scale(.985)}}
+  @keyframes dim{from{opacity:0}}
+  @keyframes draw{from{stroke-dashoffset:24}}
+  .composer{padding:0;overflow:hidden}
   .composer[open]{display:flex;flex-direction:column}
   .composer.wide{width:min(800px,96vw)}
-  .composer>header,.composer>output:not(:empty),#proposal{padding-inline:20px}
-  dialog[data-file-drag]{outline:3px dashed var(--brand);outline-offset:-6px}
+  .composer>header,#reason,.composer>output:not(:empty),#proposal{padding-inline:20px}
+  dialog[data-file-drag]::after{content:"Drop to attach";position:absolute;inset:8px;display:grid;place-items:center;z-index:9;pointer-events:none;
+    font-size:16px;font-weight:600;border:2px dashed var(--brand);border-radius:10px;background:color-mix(in srgb,var(--paper) 88%,transparent)}
   @media(prefers-color-scheme:dark){
-    dialog{color-scheme:dark;--ink:#f3f1eb;--muted:#bcc5cf;--paper:#213145;--soft:#2b3c51;--edge:#475566;--brand:var(--ufb-accent,#f3f1eb);--on-brand:var(--ufb-on-accent,#162335);--tint:#334457}
+    dialog{color-scheme:dark;--ink:#f0f1f3;--muted:#a9b0b9;--paper:#1f2226;--soft:#2a2e33;--edge:#3b4047;--brand:var(--ufb-accent,#f0f1f3);--on-brand:var(--ufb-on-accent,#1b1d21);--tint:#343940}
   }
   [hidden]{display:none!important}
-  :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-  h2{margin:0;font-size:20px;line-height:1.2;letter-spacing:-.4px}
-  button,summary{font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;color:var(--brand)}
-  button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px;background:var(--tint);border:0;border-radius:9px;min-height:38px}
-  button:hover:not(:disabled),summary:hover{filter:brightness(.9)}
-  button:disabled{opacity:.6;cursor:default}
-  .plain{background:none;color:var(--muted);padding-inline:6px}
-  .plain:hover:not(:disabled){background:var(--tint)}
+  :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  h2{margin:0;font-size:18px;line-height:1.25;letter-spacing:-.2px}
+  h3{margin:0;font-size:16px}
+  button,summary{font-weight:500;font-size:14px;font-family:inherit;cursor:pointer;color:var(--ink)}
+  button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 12px;background:var(--tint);border:0;border-radius:8px;min-height:36px;transition:background-color .12s}
+  button:hover:not(:disabled){background:var(--edge)}
+  button:disabled{opacity:.5;cursor:default}
+  .plain{background:none;color:var(--muted);padding-inline:8px}
+  .plain:hover:not(:disabled){background:var(--tint);color:var(--ink)}
   .send,[aria-pressed=true]{background:var(--brand);color:var(--on-brand)}
-  .send{min-width:84px;padding-inline:20px;min-height:42px}
+  .send:hover:not(:disabled),[aria-pressed=true]:hover:not(:disabled){background:color-mix(in srgb,var(--brand) 86%,var(--paper))}
+  .send{min-width:84px;padding-inline:16px;font-weight:600}
+  .send:disabled{opacity:1;background:var(--tint);color:var(--muted)}
   .line,header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  header,footer,.end{justify-content:space-between}
+  header,footer{justify-content:space-between}
+  .end{justify-content:flex-end}
   .line{margin-top:12px}
-  .composer>header{padding-block:12px 4px;flex:none}
-  .composer:not(.sent)>header h2{font-size:15px;letter-spacing:0}
+  .composer>header{padding-block:10px 2px;padding-right:12px;flex:none}
+  .composer:not(.sent)>header h2{font-size:15px;letter-spacing:0;font-weight:600}
   form{display:flex;flex-direction:column;min-height:0;margin:0}
-  #scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 14px;scrollbar-width:thin}
-  #where{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;margin:0 20px;padding:4px 0 6px;border-bottom:1px solid var(--edge);flex:none}
-  #where>div{flex:1 1 200px;min-width:0}
-  #where span,#where .address{color:var(--muted);font-size:13px}
-  #where small{margin:0;font-size:12px}
-  #where button{align-self:center}
-  #where bdi{unicode-bidi:isolate}
-  #where strong{font-weight:600}
-  #where a{color:var(--brand);font-size:13px}
-  .tool #where{display:block}
-  .tool #target{padding-left:32px}
-  #notice{margin:8px 20px;font-size:14px;border-left:3px solid #cc9142;padding-left:10px;flex:none}
+  #head{flex:none;margin:0 20px}
+  #scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 8px;scrollbar-width:thin}
+  #draft-fields{cursor:text}
+  #message-box #message:last-child{min-height:112px}
+  #where{display:flex;align-items:center;gap:8px;min-height:41px;border-bottom:1px solid var(--edge)}
+  #where>div:first-child{flex:1;min-width:0}
+  #where>.fixed{display:flex;align-items:center}
+  #where>.fixed>span{flex:none;width:var(--labels);color:var(--muted)}
+  #where>.fixed>strong{font-weight:500;min-width:0;padding:4px 12px;border-radius:15px;background:var(--tint)}
+  #target{flex:none;margin-right:-8px}
+  bdi{unicode-bidi:isolate}
+  #notice{margin:10px 20px 2px;padding:8px 12px;font-size:13px;border-radius:10px;background:light-dark(#fff4e0,#3a2f20);flex:none}
   small{display:block;margin-top:6px;color:var(--muted);font-size:13px}
   fieldset{margin:0;border:none;padding:0;min-width:0}
-  input,textarea,select{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;accent-color:var(--brand)}
-  input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
-  input[type=checkbox]{width:17px;height:17px;margin:0;flex:none}
+  input,textarea,select{min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:8px;padding:8px 10px;accent-color:var(--brand)}
+  input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
+  input[type=checkbox]{width:16px;height:16px;margin:0;flex:none}
   #annotations{border-top:1px solid var(--edge);padding-top:8px}
   #annotations ol{padding-left:24px}#annotations li{margin:.8em 0}
   #annotations p{white-space:pre-wrap;margin:0}#annotations small{margin:4px 0}
 
-  #context{border-top:1px solid var(--edge)}
-  #context{font-size:14px;padding:8px 0}
-  #context label{cursor:pointer;display:flex;align-items:center;gap:9px;padding:4px 0}
-  #context small{margin:0 0 0 auto;text-align:right;min-width:0;text-wrap:balance}
-  #privacy{margin-top:8px}
-  #privacy summary{padding:6px 0}
-  #privacy summary{font-size:13px;color:var(--muted);font-weight:400}
+  #context{border-top:1px solid var(--edge);font-size:13px;padding:7px 0}
+  #context label{cursor:pointer;display:flex;align-items:center;gap:8px;padding:3px 0}
+  #context small{margin:0;min-width:0}
+  #privacy summary{padding:6px 0;font-size:13px;color:var(--muted);font-weight:400}
   #privacy .line{margin-top:4px}
   #identifier{flex:1 1 155px}
 
-  form>footer{border-top:1px solid var(--edge);padding:9px 20px 12px;gap:4px;justify-content:flex-start;flex:none}
-  #split,form>footer>#export{margin-left:auto}
-  #split{display:flex;position:relative}
-  #split>.send{border-radius:9px 0 0 9px}
-  #split>#more{min-width:42px;padding:0;border-radius:0 9px 9px 0;border-left:1px solid var(--on-brand)}
-  #actions{position:absolute;bottom:calc(100% + 5px);right:0;min-width:160px;padding:4px;
-    background:var(--paper);border:1px solid var(--edge);border-radius:12px;box-shadow:0 4px 16px #16233526}
-  #actions button{width:100%;color:var(--ink);background:transparent}
-  #actions button:hover{background:var(--tint)}
+  .composer>footer{border-top:1px solid var(--edge);padding:9px 20px 12px 12px;gap:4px;justify-content:flex-start;flex-wrap:nowrap;flex:none}
+  form[hidden]~:is(footer,#reason){display:none}
+  #toolbar{display:flex;align-items:center;gap:2px;margin-right:auto}
+  #split{display:flex;position:relative;flex:none}
+  #split>.send:not(#more){border-radius:8px 0 0 8px}
+  #split>#more{min-width:36px;padding:0;border-radius:0 8px 8px 0;position:relative}
+  #split>#more::before{content:"";position:absolute;left:0;top:9px;bottom:9px;border-left:1px solid;opacity:.35}
+  #split:has(>.send:disabled:not(#more,[hidden]))>#more:not(:hover){background:var(--tint);color:var(--muted)}
+  #actions{position:absolute;bottom:calc(100% + 6px);right:0;min-width:190px;padding:5px;z-index:3;
+    background:var(--paper);border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 28px #0003}
+  #actions button{width:100%;min-height:34px;padding:6px 10px;border-radius:7px;font-weight:400;justify-content:start;white-space:nowrap;color:var(--ink);background:transparent}
+  #actions button:hover:enabled{background:var(--tint)}
   #results pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
-  .composer>output{display:block;color:var(--ink);font-size:14px;flex:none}
-  .composer>output:not(:empty){padding-block:2px 12px}
+  /* What went wrong sits right above the button that fixes it. */
+  #reason,.composer>output{display:block;margin:0;font-size:13px;color:var(--muted);text-align:right;text-wrap:balance;flex:none}
+  #reason,.composer>output:not(:empty,.quiet){border-top:1px solid var(--edge);padding-block:9px 0}
+  #reason:not([hidden])~output:not(:empty){border-top:0;padding-top:4px}
+  #reason:not([hidden])~footer,output:not(:empty,.quiet)~footer{border-top:0;padding-top:7px}
+  .composer>output.problem:not(:empty){color:var(--ink)}
+  .composer>output.problem:not(:empty)::before{content:"!";display:inline-grid;place-items:center;width:16px;height:16px;margin-right:7px;border-radius:50%;
+    font:700 11px/1 system-ui;color:#fff;background:#c2530c}
+  .composer>output.quiet,.sent>output{position:absolute;width:1px;height:1px;padding:0!important;overflow:hidden;clip-path:inset(50%)}
+  form[hidden]~output:not(:empty){padding-bottom:14px}
   #proposal{overflow:auto;padding-bottom:16px}
 
   .evidence-warning{width:min(430px,94vw)}
-  .evidence-warning>strong{font-size:19px;letter-spacing:-.4px}
-  .evidence-warning p{margin:10px 0}
-  .evidence-warning>button{margin-top:10px}
-  .sent[open]{display:block;width:min(320px,94vw);text-align:center;padding:22px 16px 16px}
+  .evidence-warning>strong{font-size:17px;letter-spacing:-.2px}
+  .evidence-warning p{margin:8px 0}
+  .evidence-warning>.end{margin-top:18px}
+  .confirm{width:min(400px,94vw)}
+  .confirm p{margin:8px 0 0;color:var(--muted)}
+  .confirm .line{margin-top:18px;flex-direction:row}
+  .confirm .discard{color:light-dark(#b52027,#ff9898)}
+  .sent[open]{display:block;width:min(320px,94vw);text-align:center;padding:24px 16px}
   .sent>header{display:block;margin:0;padding:0}
-  .sent h2{margin:6px 0 0;font-size:20px;text-wrap:balance}
-  .sent #details{font:inherit;letter-spacing:inherit;min-height:44px;min-width:44px;padding:0 5px;vertical-align:baseline;text-decoration:underline;text-underline-offset:3px}
-  .sent #details:hover{background:var(--tint);color:var(--brand)}
-  .sent #submitted{margin:14px 0;padding:12px;background:var(--soft);border-radius:10px;white-space:pre-wrap;text-align:start;font-size:14px;max-height:30dvh;overflow:auto}
+  .sent h2{margin:10px 0 0;font-size:18px;text-wrap:balance}
+  .sent #details{font:inherit;letter-spacing:inherit;min-height:0;padding:0 4px;border-radius:5px;background:none;color:inherit;vertical-align:baseline;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+  .sent #details:hover{background:var(--tint)}
+  .sent #submitted{margin:16px 0;padding:12px;background:var(--soft);border-radius:10px;white-space:pre-wrap;text-align:start;max-height:30dvh;overflow:auto}
   .sent #reference{overflow-wrap:anywhere;margin:16px 0 18px;color:var(--muted)}
-  .sent #reference code{font:600 15px ui-monospace,monospace;user-select:all;color:var(--ink)}
-  .sent #reference span{display:block;margin-top:8px;font:13px ui-monospace,monospace;user-select:all}
+  .sent #reference code{font:600 14px ui-monospace,monospace;user-select:all;color:var(--ink)}
+  .sent #reference span{display:block;margin-top:8px;font:12px ui-monospace,monospace;user-select:all}
   .sent #reference a{color:var(--brand)}
-  .sent #close{min-height:44px;min-width:120px;margin-bottom:6px}
-  .sent>output{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+  .sent #close{min-height:40px;min-width:120px}
   #success-icon{display:none}
-  .sent #success-icon{display:block;margin:auto;background:var(--tint);color:var(--brand);border-radius:50%;padding:11px}
+  .sent #success-icon{display:block;margin:auto;background:light-dark(#e3f3e8,#24402e);color:light-dark(#1f7a3d,#8fd6a4);border-radius:50%;padding:11px}
 
-  #security{min-height:0;padding:2px 6px;font-size:13px}
   .composer.tool{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;overscroll-behavior:none}
-  .tool #message-box #message:last-child{min-height:120px}
-  .tool.sent[open]{display:flex;align-items:center;justify-content:center}
-  .tool.sent #success-icon{margin:0}
+  .tool.sent[open]{display:flex;align-items:center;justify-content:center;gap:12px}
+  .tool.sent :is(#success-icon,h2){margin:0}
   .tool>form,.tool>form>#scroll{flex:1}
+  .tool #scroll{display:flex;flex-direction:column}
+  .tool #scroll>fieldset{flex:1 0 auto;display:flex;flex-direction:column}
+  .tool #draft-fields{flex:1 0 auto}
   .tool #actions{width:280px;max-width:92vw}
-  .tool #actions button{justify-content:start}
-  .tool #actions label{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:14px;cursor:pointer}
-  .tool #actions small{padding:2px 12px 8px;font-size:12px}
+  .tool #actions label{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer}
+  .tool #actions small{padding:2px 10px 8px;font-size:12px}
   .sharing{width:min(460px,96vw)}
   .sharing p{margin:10px 0}
   .sharing .stage img{display:block;max-width:100%;max-height:46dvh;border-radius:9px;border:1px solid var(--edge)}
   .sharing .send{margin-left:auto}
   @media(max-width:520px){
-    dialog{padding:16px;border-radius:16px}
-    .composer>header,.composer>output:not(:empty),#proposal,form>footer{padding-inline:14px}
-    #scroll{padding-inline:14px}
-    #where,#notice{margin-inline:14px}
-    input,textarea,select{font-size:16px}
-    #context label{flex-wrap:wrap}
-    #context small{flex-basis:100%;margin:-6px 0 0 26px;text-align:left}
-    form>footer{gap:0}
-    button{min-height:42px}
-    .send{padding-inline:14px;min-width:72px}
+    dialog{padding:16px}
+    .composer>header,#reason,.composer>output:not(:empty),#proposal{padding-inline:16px}
+    .composer>header{padding-right:8px}
+    #scroll{padding-inline:16px}
+    #head,#notice{margin-inline:16px}
+    .composer>footer{padding-inline:8px 16px}
+    input,textarea,select,#subject-row input,#message-box #story textarea{font-size:16px}
   }
+  @media(pointer:coarse){button{min-height:42px}#actions button,.line button{min-height:42px}}
+  @media(forced-colors:active){button,#actions,.tool-menu{border:1px solid ButtonText}}
   </style><dialog class="composer" aria-label="Send feedback">
   <svg id="success-icon" aria-hidden="true" width="50" height="50" viewBox="0 0 24 24" fill="none">
     <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
-  <header><h2>Feedback</h2><button class="plain" id="close">Cancel</button></header>
-  <form><div id="scroll"><fieldset>
+  <header><h2>Feedback</h2><button class="plain icon-button" id="close" aria-label="Close" title="Close">${icon("close")}</button></header>
+  <form id="draft"><div id="head"></div><div id="scroll"><fieldset>
   <div id="draft-fields"></div>
   <div id="form" hidden></div>
   <div id="context" hidden></div>
@@ -177,49 +206,63 @@ export function openComposer({
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
   <small>Preview whole, case-sensitive matches in the subject, note, filenames and text files. Applying clears app details. Text and JSON only, up to 4 MiB each.</small>
-  </details></fieldset></div>
-  <footer><button type="button" id="add-tool" class="plain">＋ Add</button>
-  <button type="button" id="add-subject" class="plain">＋ Subject</button><div id="split">
-  <button class="send" id="send">Send</button>
-  <button type="button" id="edit" class="plain" hidden>Edit</button>
-  <button type="button" id="retry" class="send" hidden>Retry delivery</button>
-  <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-  </button>
-  <div id="actions" hidden><button type="button" id="export">Save a copy</button>
-  <button type="button" id="mark-security" hidden>This is a security problem</button></div>
-  </div></footer></form>
+  </details></fieldset></div></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
   <p>Applying drops app details. Edited files become plain text. Excerpts show the first match in each file.</p>
   <div id="results"></div>
-  <div class="line"><button id="discard">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
+  <div class="line end"><button id="discard" class="plain">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
+  <p id="reason" hidden></p>
   <output role="status"></output>
+  <footer><div id="toolbar"></div>
+  <button type="button" id="edit" class="plain" hidden>Edit</button>
+  <div id="split">
+  <button class="send" id="send" form="draft">Send</button>
+  <button type="button" id="retry" class="send" hidden>${icon("retry", 16)}Retry</button>
+  <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">${icon("down", 16)}</button>
+  <div id="actions" hidden><button type="button" id="export">Save a copy</button>
+  <button type="button" id="say-from">Add From</button>
+  <button type="button" id="add-signature" hidden>Add signature</button>
+  <button type="button" id="mark-security" hidden>This is a security problem</button></div>
+  </div></footer>
   </dialog>`;
   const $ = (s) => root.querySelector(s),
     dialog = $("dialog"),
     status = $("output");
+  /** Say something above Send. A problem stands out. Quiet news is only for screen readers. */
+  function tell(text, kind = "") {
+    status.className = kind;
+    status.textContent = text;
+  }
   function attach(chosen) {
     const next = [...media.files.map(item => item.file), ...chosen];
     if (next.length > 16 || next.reduce((sum, file) => sum + file.size, 0) > 128 * 1024 ** 2) {
-      status.textContent = "Choose up to 16 files totaling 128 MiB or less.";
+      tell("Choose up to 16 files totaling 128 MiB or less.", "problem");
       return [];
     }
     if (chosen.some(file => !file.size || !file.name.trim() || [...file.name].length > 128)) {
-      status.textContent = "Choose nonempty files with names up to 128 characters.";
+      tell("Choose nonempty files with names up to 128 characters.", "problem");
       return [];
     }
     const items = chosen.map(file => ({ file }));
     for (const item of items) media.add(item, items.length === 1);
     media.render();
-    status.textContent = chosen.length === 1 ? "File attached." : chosen.length + " files attached.";
+    tell(chosen.length === 1 ? "File attached." : chosen.length + " files attached.", "quiet");
     return items;
   }
   function edited() {
     syncPrivacy();
     prepared = undefined;
+    gate();
     tool?.changed?.();
   }
-  mountDraftFields($("#draft-fields"), { embed: true, onFiles: attach });
+  mountDraftFields($("#draft-fields"), {
+    toolbar: $("#toolbar"), embed: true, onFiles: attach, locked: () => $("fieldset").disabled,
+  });
+  // The space under a short message is part of it.
+  $("#draft-fields").onclick = event => {
+    if (event.target.closest("textarea, button, .attachment")) return;
+    $("#story > textarea:last-child").focus();
+  };
   let destination,
     generation = 0,
     proposal,
@@ -236,6 +279,7 @@ export function openComposer({
       prepared = undefined;
       renderContext();
       suggested.render();
+      gate();
     },
     async hold(edit, failure) {
       if (busy || frozen || proposal) return;
@@ -245,7 +289,7 @@ export function openComposer({
       try {
         await edit();
       } catch {
-        status.textContent = failure;
+        tell(failure, "problem");
       } finally {
         busy = false;
         lockDraft();
@@ -262,23 +306,30 @@ export function openComposer({
     enabled: event => dialog.open && dialog.contains(event.target) && !outside(event) &&
       !$("form").hidden && !$("fieldset").disabled && root.querySelectorAll("dialog[open]").length === 1,
     onFiles: attach,
-    onError: error => { status.textContent = error; },
+    onError: error => { tell(error, "problem"); },
   });
-  const emailNotice = "They’ll see your email address, like any email.";
-  const { via, ...about } = fields;
-  let includeApp = true, includeVia = true, mention = true;
+  const { via, from: name, ...about } = fields;
+  const from = mountFrom(root, edited);
+  from.value = name;
+  $("#head").append(from.element);
+  $("#say-from").onclick = () => {
+    showActions(false);
+    from.open();
+  };
+  let includeApp = true, includeVia = true;
+  // Why there is no destination, if there isn't one.
+  let unsent = {};
   // The mark for a security problem, and the owner's destination to come back to.
   let secure, usual, markNext = false, panels = 0;
   const canMark = () => !exportOnly && Boolean(tool ? tool.markSecurity : delivery?.security);
   const heading = $("#subject");
   const title = mountSubject({
     field: heading,
-    add: $("#add-subject"),
     changed: edited,
   });
-  const menu = $("#tools");
-  $("footer").insertBefore($("#annotate"), $("#add-subject"));
-  bindMenu($("#add-tool"), menu, () => $("fieldset").disabled);
+  $("#head").append($("#subject-row"));
+  const signature = mountSignature(root, { add: $("#add-signature"), changed: edited });
+  $("#draft-fields").after(signature.element);
   title.fill(subject, subjectSource);
   function syncPrivacy() {
     $("#privacy").hidden = !(heading.value || editor.text || files.length || $("#identifier").value);
@@ -307,85 +358,77 @@ export function openComposer({
     $("#send").hidden = true;
     $("#export").className = "send";
   } else if (!tool) showDestination();
-  function showDestination({ missing, checking } = {}) {
+  function showDestination({ missing, checking, blocked } = {}) {
     for (const old of root.querySelectorAll("#target, #notice, .security")) old.remove();
-    const form = $("form");
-    const nowhere = !delivery;
-    $("#send").textContent = delivery?.email ? "Write email" : "Send";
-    // Without a destination, saving is the main thing left to do.
-    const save = nowhere && !checking;
-    $("#send").hidden = save || Boolean(frozen);
-    if (save) $("#send").before($("#export"));
-    else actions.prepend($("#export"));
-    $("#export").className = save ? "send" : "";
+    unsent = { missing, checking, blocked };
+    showMainAction();
     $("#mark-security").hidden = standalone || Boolean(secure) || !canMark();
-    const audience = { public: "Public", private: "Private" }[delivery?.audience];
     if (standalone) {
-      const to = document.createElement("div");
-      to.id = "target";
-      const caption = document.createElement("span");
-      caption.textContent = tool ? "" : "To ";
-      to.append(caption);
-      const named = Boolean(delivery?.name);
-      if (named) {
-        const strong = document.createElement("strong");
-        const name = document.createElement("bdi");
-        name.textContent = delivery.name;
-        strong.append(name);
-        to.append(strong, " ");
-      }
-      const address = document.createElement("bdi");
-      address.dir = "ltr";
-      if (named) address.className = "address";
-      // “To” already shows an email address.
-      address.textContent = tool && delivery?.email ? "" : recipient(true);
-      if (nowhere) caption.textContent = missing ?? "";
-      else if (audience) to.append(...(named ? ["· " + audience + " ", address] : [address, " · " + audience]));
-      else {
-        const unstated = document.createElement("small");
-        unstated.textContent = delivery.email ? emailNotice : "It hasn’t said who can read reports.";
-        to.append(address, unstated);
-      }
-      if (delivery?.privacy) {
-        const policy = document.createElement("a");
-        policy.textContent = "Privacy policy";
-        policy.href = delivery.privacy;
-        policy.target = "_blank";
-        policy.rel = "noreferrer";
-        to.append(" ", policy);
-      }
-      if (canMark() && !secure) {
-        const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
-        mark.id = "security";
-        mark.className = "plain";
-        to.append(" ", mark);
-      }
       let row = $("#where");
       if (!row) {
         row = document.createElement("div");
         row.id = "where";
-        form.insertBefore(row, $("#scroll"));
+        $("#head").prepend(row);
+        const field = document.createElement("div");
+        row.append(field);
         if (tool) {
-          const field = document.createElement("div");
-          row.append(field);
           destination = tool.mountDestination(field);
-          destination.input.setAttribute("aria-describedby", "target");
-        }
+          destination.input.setAttribute("aria-describedby", "reason");
+          destination.onproblem = showMainAction;
+        } else field.className = "fixed";
       }
-      row.append(to);
-      if (!tool) row.append($("#add-subject"));
+      if (!tool) {
+        const caption = document.createElement("span"), place = document.createElement("strong"), name = document.createElement("bdi");
+        caption.textContent = "To ";
+        name.textContent = delivery ? delivery.name || recipient() : "Nobody yet";
+        place.append(name);
+        row.firstChild.replaceChildren(caption, place);
+      }
+      const choices = [];
+      if (canMark() && !secure) {
+        const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
+        mark.id = "security";
+        choices.push(mark);
+      }
+      if (choices.length || delivery && !delivery.email || delivery?.privacy) {
+        const to = document.createElement("div");
+        to.id = "target";
+        to.append(...destinationDetails(root, {
+          name: delivery?.name, audience: delivery?.audience, privacy: delivery?.privacy, choices,
+          address: delivery?.email ? undefined : recipient(true),
+          quiet: !delivery || Boolean(delivery.email),
+        }));
+        row.append(to);
+      }
     }
-    const warning = delivery?.notice || (delivery?.audience === "public" && "Anyone can read this report.") ||
-      (delivery?.email && !standalone && emailNotice);
+    if (delivery?.email) from.learns("Your email address");
+    else from.learns(delivery?.from, { reason: askedBy(delivery?.identity), surprising: Boolean(delivery?.from) });
+    signature.email = Boolean(delivery?.email);
+    // A standalone draft says who can read it beside To.
+    const warning = delivery?.notice || (delivery?.audience === "public" && !standalone && "Anyone can read this report.");
     if (warning) {
       const notice = document.createElement("p");
       notice.id = "notice";
       notice.textContent = warning;
-      form.insertBefore(notice, $("#scroll"));
+      $("form").insertBefore(notice, $("#scroll"));
     }
     showSecurity();
     if (tool || dialog.open) lockDraft();
     renderContext();
+  }
+  // Saving takes over from Send where the chosen place can't take this draft.
+  function showMainAction() {
+    const { missing, checking, blocked } = unsent;
+    const problem = !delivery && !checking && destination?.problem;
+    const save = !delivery && !checking && Boolean(problem || blocked || secure);
+    const send = $("#send"), reason = $("#reason");
+    send.innerHTML = icon(delivery?.email ? "mail" : "send", 16) + (delivery?.email ? "Open email" : "Send");
+    send.hidden = save || Boolean(frozen);
+    if (save) send.before($("#export"));
+    else actions.prepend($("#export"));
+    $("#export").className = save ? "send" : "";
+    reason.textContent = (!delivery && (problem || missing)) || "";
+    reason.hidden = !reason.textContent;
   }
   async function showSecurity() {
     const current = ++panels;
@@ -421,7 +464,9 @@ export function openComposer({
   const annotate = $("#annotate");
   annotate.hidden = !visualFeedback;
   function renderAnnotations() {
-    annotate.textContent = annotations.length ? "Edit annotations" : "Annotate page";
+    annotate.title = annotations.length ? "Edit annotations" : "Annotate page";
+    annotate.setAttribute("aria-label", annotate.title);
+    gate();
     $("#annotations").hidden = !annotations.length;
     const list = $("#annotations ol");
     list.replaceChildren();
@@ -456,7 +501,7 @@ export function openComposer({
     generation++;
     busy = true;
     lockDraft();
-    status.textContent = "";
+    tell("");
     let suspended = false;
     try {
       const { editAnnotations } = await import("./visual-feedback.js");
@@ -478,7 +523,7 @@ export function openComposer({
         renderAnnotations();
       }
     } catch {
-      status.textContent = "Couldn’t open the page editor. Your draft is still here.";
+      tell("Couldn’t open the page editor. Your draft is still here.", "problem");
     } finally {
       busy = false;
       lockDraft();
@@ -507,7 +552,7 @@ export function openComposer({
       details.textContent = value;
       check.setAttribute("aria-describedby", id);
       check.setAttribute("aria-label", caption);
-      label.append(check, caption, details);
+      label.append(check, caption.replace(/^Include (.)/, (_, first) => first.toUpperCase()), details);
       section.append(label);
     }
     const { app, version, ...others } = about;
@@ -516,9 +561,6 @@ export function openComposer({
       includeApp, checked => { includeApp = checked; });
     if (via && !delivery?.email) context("made-with", "Include reporting app", via,
       includeVia, checked => { includeVia = checked; });
-    // The person sees everything in their email, including our one line.
-    if (delivery?.email) context("mention", "Mention UFB", "One last line with a link",
-      mention, checked => { mention = checked; });
     section.hidden = !section.childElementCount;
   }
 
@@ -544,13 +586,13 @@ export function openComposer({
       return { file: item.file, data: item.data };
     } catch {
       if (pending === generation)
-        status.textContent = "Collection failed, timed out or exceeded 4 MiB.";
+        tell("Collection failed, timed out or exceeded 4 MiB.", "problem");
     } finally {
       clearTimeout(timer);
     }
   }
   for (const { label, collect } of collectors) {
-    const button = action(label, "+ " + label, async () => {
+    const button = action(label, label, async () => {
       button.disabled = true;
       const item = await gather(collect);
       if (item) add(item);
@@ -569,7 +611,7 @@ export function openComposer({
     gather,
     attach,
     changed: edited,
-    report(text) { status.textContent = text; },
+    report(text) { tell(text, "problem"); },
   });
   if (selectedText.length <= 16384 && selectedText.trim()) suggested.offer({
     label: "Selected text", quote: selectedText,
@@ -579,10 +621,11 @@ export function openComposer({
     if (label || name) suggested.offer({ label, why, name, file, data, collect, important });
 
   let formReady = form?.length ? suggested.ask(form, about).catch(() => {
-    status.textContent = "Couldn’t load the extra questions. You can still send feedback.";
+    tell("Couldn’t load the extra questions. You can still send feedback.", "problem");
   }) : undefined;
 
   const identifier = $("#identifier");
+  const matches = count => count + (count === 1 ? " match" : " matches");
   function finishPreview(apply) {
     const result = proposal;
     proposal = undefined;
@@ -598,10 +641,8 @@ export function openComposer({
       // Keep only reviewed files. Never offer the original again after a scrub.
       media.set([result.message], result.files);
       suggested.clear();
-      status.textContent =
-        result.count +
-        " matches replaced locally. Check the draft before sharing.";
-    } else status.textContent = "Original draft kept.";
+      tell(matches(result.count) + " replaced locally. Check the draft before sharing.");
+    } else tell("Original draft kept.");
     editor.focus();
   }
   $("#discard").onclick = () => finishPreview(false);
@@ -615,7 +656,7 @@ export function openComposer({
   $("#scrub").onclick = async () => {
     if (busy || frozen || proposal) return;
     if (annotations.length || files.some(item => item.notes?.length)) {
-      status.textContent = "Remove page annotations and media comments before scrubbing. Their comments and locations aren’t scrubbed.";
+      tell("Remove page annotations and media comments before scrubbing. Their comments and locations aren’t scrubbed.", "problem");
       return;
     }
     generation++;
@@ -640,9 +681,9 @@ export function openComposer({
         pre.textContent = text;
         results.append(label, pre);
       }
-      if (result.subject) show("Subject · " + result.subjectCount + " matches", result.subject);
+      if (result.subject) show("Subject · " + matches(result.subjectCount), result.subject);
       show(
-        "Note · " + result.messageCount + " matches",
+        "Note · " + matches(result.messageCount),
         result.message || "(empty)",
       );
       for (const [name, value] of Object.entries(result.answers)) show(suggested.details.label(name), value);
@@ -666,23 +707,30 @@ export function openComposer({
       $("form").hidden = true;
       $("#proposal").hidden = false;
       $("h3").focus();
-      status.textContent = result.count + " matches. No changes applied yet.";
+      tell(matches(result.count) + ". No changes applied yet.");
     } catch (err) {
-      status.textContent = err.message;
+      tell(err.message, "problem");
     } finally {
       busy = false;
       lockDraft();
     }
   };
+  /** Send stays gray until there is something to send and somewhere to send it. */
+  function gate() {
+    $("#send").disabled = $("fieldset").disabled || !delivery || !(editor.text.trim() || heading.value.trim() ||
+      files.length || annotations.length || suggested.details?.edited);
+  }
   function lockDraft() {
     $("fieldset").disabled = busy || Boolean(frozen) || Boolean(proposal);
-    $("#send").disabled = $("#add-tool").disabled = $("#add-subject").disabled = $("fieldset").disabled;
-    $("#send").disabled ||= !delivery;
+    heading.disabled = $("fieldset").disabled;
+    for (const button of root.querySelectorAll("#toolbar > button")) button.disabled = $("fieldset").disabled;
+    signature.locked = $("fieldset").disabled;
+    gate();
+    from.disabled = $("#say-from").disabled = $("fieldset").disabled;
     for (const mark of root.querySelectorAll("#security, #mark-security")) mark.disabled = $("fieldset").disabled;
     if (tool) {
       if (destination) destination.input.disabled = $("fieldset").disabled;
     }
-    annotate.disabled = $("fieldset").disabled;
     if ($("fieldset").disabled) {
       for (const popup of root.querySelectorAll(":popover-open")) popup.hidePopover();
     }
@@ -694,7 +742,7 @@ export function openComposer({
     if (identifier.value) {
       $("#privacy").open = true;
       identifier.focus();
-      status.textContent = "Preview the scrub or clear the identifier first.";
+      tell("Preview the scrub or clear the identifier first.", "problem");
       return false;
     }
     generation++;
@@ -707,11 +755,11 @@ export function openComposer({
     try {
       tools = await import("./collect.js");
     } catch {
-      status.textContent = "Capture unavailable. Attach a file instead.";
+      tell("Capture unavailable. Attach a file instead.", "problem");
       return false;
     }
     if (navigator.userActivation && !navigator.userActivation.isActive) {
-      status.textContent = "Ready. Choose the capture tool again.";
+      tell("Ready. Choose the capture tool again.");
       return false;
     }
     return true;
@@ -730,7 +778,7 @@ export function openComposer({
         const item = await tool.capture();
         if (pending === generation) add(item);
       } catch {
-        status.textContent = "Couldn’t capture this tab. Attach a screenshot instead.";
+        tell("Couldn’t capture this tab. Attach a screenshot instead.", "problem");
       }
       return;
     }
@@ -741,7 +789,7 @@ export function openComposer({
       const item = await tools.screenshot();
       if (pending === generation) add(item);
     } catch {
-      status.textContent = "Capture unavailable. Attach a screenshot instead.";
+      tell("Capture unavailable. Attach a screenshot instead.", "problem");
     } finally {
       dialog.style.visibility = "";
     }
@@ -751,13 +799,13 @@ export function openComposer({
     generation++;
     lockDraft();
     $("#close").disabled = true;
-    status.textContent = "";
+    tell("");
     let item;
     try {
       if (!tools && !(await loadCaptureTools())) return;
       if (dialog.open) item = await tools.screenRecording(root);
     } catch (error) {
-      status.textContent = error.message;
+      tell(error.message, "problem");
     } finally {
       busy = false;
       lockDraft();
@@ -779,6 +827,7 @@ export function openComposer({
       message: editor.blocks(),
       fields: {
         subject: textFields().subject,
+        from: from.value,
         ...(includeApp && about),
         ...(includeVia && { via }),
         ...suggested.details?.values(),
@@ -827,7 +876,7 @@ export function openComposer({
       : "Your call: these could help, but they won’t be included unless you say so.");
     const offerPrivate = sending && delivery.audience === "public" && canMark() && !secure &&
       (await import("./security.js")).offerPrivate;
-    const verb = !sending ? "Save" : delivery.email ? "Write email" : "Send";
+    const verb = !sending ? "Save" : delivery.email ? "Open email" : "Send";
     return confirmDraft({
       message, types, root, notices, proceed: verb + " anyway",
       customize(panel) {
@@ -851,7 +900,7 @@ export function openComposer({
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       tool?.exported?.(report);
     } catch (err) {
-      status.textContent = err.message;
+      tell(err.message, "problem");
     } finally {
       busy = false;
       lockDraft();
@@ -860,12 +909,14 @@ export function openComposer({
   function confirmDelivery(receipt, report) {
     dialog.classList.add("sent");
     dialog.setAttribute("aria-label", "Feedback sent");
-    status.textContent = "Feedback sent";
+    tell("Feedback sent");
     const done = $("#close");
     tool?.header?.remove();
     done.hidden = true;
     done.textContent = "Done";
     done.className = "send";
+    done.removeAttribute("aria-label");
+    done.removeAttribute("title");
     const details = document.createElement("button");
     details.id = "details";
     details.textContent = "#" + nextFeedbackNumber(tool?.counter?.());
@@ -938,27 +989,31 @@ export function openComposer({
     retry.disabled = true;
     let receipt, handedOver;
     try {
+      if (!frozen && from.problem) {
+        tell(from.problem, "problem");
+        return;
+      }
       if (!frozen && !(await checkEvidence(true))) return;
       frozen ??= await draft();
       if (delivery.email) {
         const { openEmail } = await import("./mail.js");
-        handedOver = await openEmail({ to: delivery.email, report: frozen, mention });
+        handedOver = await openEmail({ to: delivery.email, report: frozen, mention: signature.included });
         tool?.emailed?.(frozen, delivery.email);
       } else {
-        status.textContent = "Sending feedback…";
+        tell("Sending feedback…");
         if (delivery.send) receipt = await delivery.send(frozen);
         else {
           const { sendReport } = await import("./sink.js");
           receipt = await sendReport({ send: { ...delivery, url: new URL(delivery.url, location.origin).href } }, frozen, {
             transport: delivery.transport,
             stored({ missing }) {
-              if (missing.length) status.textContent = "Message sent. Sending files…";
+              if (missing.length) tell("Message sent. Sending files…");
             },
           });
         }
       }
     } catch (err) {
-      status.textContent = sendProblem(err);
+      tell(sendProblem(err), "problem");
       if (frozen) {
         $("#send").hidden = true;
         retry.hidden = $("#edit").hidden = false;
@@ -975,12 +1030,12 @@ export function openComposer({
     if (handedOver) {
       // The person still has to send it, so the draft stays open.
       reopen();
-      status.textContent = handedOver;
+      tell(handedOver);
       return;
     }
     generation++;
     media.clear();
-    $("form").hidden = retry.hidden = true;
+    $("form").hidden = true;
 
     if (dialog.open) confirmDelivery(receipt, frozen);
     onSent?.(receipt);
@@ -996,9 +1051,16 @@ export function openComposer({
   $("#edit").onclick = () => {
     if (busy) return;
     reopen();
-    status.textContent = "";
+    tell("");
     editor.focus();
   };
+  dialog.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.isComposing || !dialog.open) return;
+    event.preventDefault();
+    const main = frozen ? retry : $("#send");
+    if (!main.hidden && !main.disabled && !$("form").hidden) main.click();
+  });
+  $("#send").title = /Mac|iP/.test(navigator.platform) ? "⌘ Return" : "Ctrl Enter";
   $("form").onsubmit = (e) => {
     e.preventDefault();
     send();
@@ -1006,19 +1068,20 @@ export function openComposer({
   function dismiss() {
     if (busy || !dialog.open) return;
     if (proposal) return finishPreview(false);
-    const hasDraft = heading.value || editor.text || files.length ||
+    const hasDraft = heading.value || editor.text || files.length || from.value ||
       annotations.length || suggested.details?.edited || frozen;
     if (!hasDraft || dialog.classList.contains("sent")) return dialog.close();
 
     const warning = document.createElement("dialog");
     warning.setAttribute("aria-labelledby", "discard-title");
     warning.setAttribute("aria-describedby", "discard-details");
+    warning.className = "confirm";
     warning.innerHTML = `
       <h2 id="discard-title">Discard feedback?</h2>
-      <p id="discard-details">Closing will discard this draft. To keep a copy, return to the draft and choose Save a copy.</p>
+      <p id="discard-details">To keep a copy, go back and choose Save a copy.</p>
       <form method="dialog" class="line end">
-        <button autofocus value="keep">Keep draft open</button>
-        <button class="plain" value="discard">Discard</button>
+        <button class="plain discard" value="discard">Discard</button>
+        <button autofocus class="send" value="keep">Keep writing</button>
       </form>`;
     warning.onclose = () => {
       warning.remove();
@@ -1069,7 +1132,7 @@ export function openComposer({
     let asked;
     tool.draft = {
       root,
-      status(text) { status.textContent = text; },
+      status: tell,
       focus: () => editor.focus(),
       suggest: added => suggested.offer(...added),
       get contents() {
@@ -1079,26 +1142,27 @@ export function openComposer({
         };
       },
       get empty() {
-        return !(heading.value || editor.text || files.length || suggested.given().length);
+        return !(heading.value || editor.text || files.length || from.value || suggested.given().length);
       },
       /**
        * Send somewhere else, and ask what that place wants to know. Pass no
        * delivery to say why there isn't one, or that a lookup is under way.
+       * Pass blocked if the chosen place can’t take this draft, so saving takes over from Send.
        * Pass text to replace what “To” says. Leave it out while someone types.
        * Pass security, with the route once it is known, while the report is about
        * a security problem.
        */
-      setDestination(next, { form, missing, checking, text, security } = {}) {
+      setDestination(next, { form, missing, checking, blocked, text, security } = {}) {
         delivery = next;
         if (Boolean(secure) !== Boolean(security)) prepared = undefined;
         secure = security;
         if (text !== undefined) destination.set(text);
-        showDestination({ missing, checking });
+        showDestination({ missing, checking, blocked });
         if (form === asked) return;
         asked = form;
         prepared = undefined;
         formReady = suggested.ask(form).catch(() => {
-          status.textContent = "Couldn’t load the site’s questions. You can still send feedback.";
+          tell("Couldn’t load the site’s questions. You can still send feedback.", "problem");
         });
       },
       /** The draft as plain data. A number in blocks is a position in files. */
@@ -1109,15 +1173,17 @@ export function openComposer({
             : files.findIndex(item => item.file === block.file)),
           files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
           answers: suggested.given(),
+          from: from.value,
           security: Boolean(secure),
         };
       },
-      restore({ subject, subjectSource, blocks, files: saved, answers = [] }) {
+      restore({ subject, subjectSource, from: name, blocks, files: saved, answers = [] }) {
         if (frozen) reopen();
         generation++;
         const items = saved.map(item => ({ ...item }));
         suggested.clear();
         title.fill(subject || undefined, subjectSource);
+        from.value = name;
         media.set(blocks.map(block => typeof block === "string" ? block : items[block]), items);
         asked = undefined;
         formReady = suggested.ask(undefined, {}, answers);
@@ -1136,17 +1202,17 @@ export function openComposer({
       button.onclick = async () => {
         const pending = generation;
         button.disabled = true;
-        status.textContent = "Open the UFB extension and share a screenshot with this draft.";
+        tell("Open the UFB extension and share a screenshot with this draft.");
         try {
           const file = await bridge.requestScreenshot();
           if (!dialog.open || pending !== generation) return;
           if (!(file instanceof File) || file.type !== "image/png" || !file.size)
             throw Error();
           add({ file });
-          status.textContent = "Screenshot added.";
+          tell("Screenshot added.");
         } catch {
           if (dialog.open && pending === generation)
-            status.textContent = "No screenshot shared. Try again or attach a file.";
+            tell("No screenshot shared. Try again or attach a file.", "problem");
         } finally {
           button.disabled = false;
         }

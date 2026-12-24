@@ -14,6 +14,13 @@ public struct Identity: Sendable, Equatable {
     /// Where Apple's App Attest can stand in for a sign-in.
     public var appAttest: URL?
 
+    /// Describe a receiver yourself, such as one built into your app.
+    public init(required: Bool = false, why: String? = nil, resource: URL? = nil) {
+        self.required = required
+        self.why = why
+        self.resource = resource
+    }
+
     init(_ value: [String: Any], send: URL?, from base: URL) {
         func link(_ value: Any?) -> URL? { (value as? String).flatMap { try? resolve($0, from: base) } }
         required = value["required"] as? Bool ?? false
@@ -204,7 +211,7 @@ public struct SignInRequest: Sendable {
     public func finish(_ returned: URL, using connection: Connection = .direct) async throws -> SignIn {
         guard let parts = URLComponents(url: returned, resolvingAgainstBaseURL: true),
               returned.scheme?.lowercased() == redirect.scheme?.lowercased(),
-              returned.host == redirect.host, returned.path == redirect.path else { throw SignInError.refused }
+              returned.host ?? "" == redirect.host ?? "", returned.path == redirect.path else { throw SignInError.refused }
         let items = parts.queryItems ?? []
         // A repeated value could mean one thing here and another at the service.
         guard Set(items.map(\.name)).count == items.count else { throw SignInError.refused }

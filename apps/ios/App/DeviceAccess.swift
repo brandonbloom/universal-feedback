@@ -21,10 +21,12 @@ struct AppAttest: Sendable {
 }
 
 /// Proves to the household tracker that this is a genuine copy of the app, so nobody has to sign in.
-/// See `relay/device.mjs`.
+/// This is `apple-app-attest` in the identity spec.
 struct DeviceAccess {
     struct Refusal: Error { let status: Int }
     static let keyName = "householdDeviceKey"
+    /// Whether the tracker last said that this device is linked to an account.
+    static let linkedName = "householdDeviceLinked"
     let attest: AppAttest
     var connection = Connection.direct
     /// The system forgets the key when the app is removed, and so does this.
@@ -46,14 +48,16 @@ struct DeviceAccess {
     }
 
     private func start(_ key: String) async throws -> HouseholdAccount {
-        struct Session: Decodable { let token, reporter: String; let seconds: Double; let person: String? }
+        struct Token: Decodable { let access_token, token_type, reporter: String; let expires_in: Double; let person: String? }
         let challenge = try await challenge()
-        let answer = try await prove("session", key: key, challenge: challenge, proof: attest.sign(key, hash(challenge)))
-        let session = try JSONDecoder().decode(Session.self, from: answer)
-        guard let access = HouseholdAccess(deviceToken: session.token, seconds: session.seconds),
-              Household.validReporter(session.reporter), session.person.map(Household.validReporter) ?? true
+        let answer = try await prove("token", key: key, challenge: challenge, proof: attest.sign(key, hash(challenge)))
+        let token = try JSONDecoder().decode(Token.self, from: answer)
+        guard token.token_type.lowercased() == "bearer",
+              let access = HouseholdAccess(deviceToken: token.access_token, seconds: token.expires_in),
+              Household.validReporter(token.reporter), token.person.map(Household.validReporter) ?? true
         else { throw Issue.unconfirmed }
-        return HouseholdAccount(access: access, reporter: session.reporter, person: session.person)
+        store.set(token.person != nil, forKey: Self.linkedName)
+        return HouseholdAccount(access: access, reporter: token.reporter, person: token.person)
     }
 
     private func challenge() async throws -> String {

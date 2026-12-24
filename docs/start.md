@@ -15,7 +15,7 @@ You can also ask your agent to draft a note from your conversation. With the [MC
 
 ## Give feedback on these docs
 
-Choose **Feedback** in the header or the floating speech bubble as you scroll. Write a note and check the page name and version shown beside **Include app details**. Uncheck it to omit all of those details. Choose **More actions** beside **Send**, then **Save a copy** to download it without sending anything.
+Choose **Feedback** in the header or the floating speech bubble as you scroll. Write a note and check the page name and version shown beside **App details**. Uncheck it to omit all of those details. Choose **More actions** beside **Send**, then **Save a copy** to download it without sending anything.
 
 Choose **Annotate page** to comment on an element or drag a box around an area. Select a short heading and choose [Track changes](annotations.html#copy-edits) to suggest a rewrite. You can also preview a color or spacing change. Choose **Done** to return to your draft. You can edit or remove comments before you send. [Page annotations](annotations.html#page-annotations) work without a screenshot.
 

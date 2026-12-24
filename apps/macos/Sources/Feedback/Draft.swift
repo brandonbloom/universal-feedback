@@ -111,6 +111,8 @@ struct Draft: MessageDraft, Sendable {
     var app: SelectedApp? { didSet { id = UUID() } }
     /// The person says that this is about a security problem.
     var security = false { didSet { id = UUID() } }
+    /// What the person calls themselves, or “anonymous”. Mostly nil.
+    var from: String? { didSet { id = UUID() } }
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
     var notes: [FileNote] = [] { didSet { id = UUID() } }
 
@@ -164,6 +166,7 @@ struct Draft: MessageDraft, Sendable {
     var fields: [String: String] {
         var fields = [String: String]()
         fields["subject"] = title?.value
+        fields["from"] = from
         fields["app"] = app?.name
         fields["version"] = app?.version
         fields["via"] = producer?.via

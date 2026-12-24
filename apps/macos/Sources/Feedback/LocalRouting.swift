@@ -96,7 +96,7 @@ extension Composer {
     private func suggestion(_ match: DestinationMatch) -> DestinationSuggestion {
         let plugin = plugins.first { $0.id == match.pluginID }
         return DestinationSuggestion(title: "\(plugin?.name ?? match.pluginID) · \(match.name)",
-                                     icon: (plugin?.icon ?? .other).symbol, chosen: external?.url == match.url,
+                                     icon: plugin?.icon ?? .other, chosen: external?.url == match.url,
                                      address: match.url.absoluteString)
     }
 
@@ -107,14 +107,14 @@ extension Composer {
         if choices.count > 1 { return choices.map(suggestion) }
         var seen = Set<String>()
         let addresses = recentAddresses().filter { seen.insert($0.lowercased()).inserted }
-        var all = addresses.map { DestinationSuggestion(title: $0, icon: DestinationIcon.email.symbol, chosen: $0 == email) }
+        var all = addresses.map { DestinationSuggestion(title: $0, icon: .email, chosen: $0 == email) }
         for entry in draftEntries {
             guard let url = entry.externalURL, seen.insert(url.absoluteString).inserted,
                   let match = restoredDestination(url) else { continue }
             all.append(suggestion(match))
         }
         if let presetPort {
-            all.insert(DestinationSuggestion(title: presetName, icon: DestinationIcon.local.symbol,
+            all.insert(DestinationSuggestion(title: presetName, icon: .local,
                                              chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
         }
         // The list has to fit in the smallest window. Typing finds the rest.
