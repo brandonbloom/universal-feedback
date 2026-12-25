@@ -169,7 +169,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **Retry** | Sends the identical report again |
 | **Save** | The main button where the app can’t send. It saves the report as a bundle file. |
 | **Save a Copy…** | The same, from the menu beside a **Send** that works. Say “bundle” in guides and in tools for developers, not on a button. |
-| **Save Draft** | Keeps it in UFB to finish later |
+| **Delete Draft** | Removes a draft for good. **Close** keeps it. |
 | **Edit as New Draft** | Starts a new report from one that is sent or unconfirmed. If delivery is unconfirmed, a tip says that the first copy may have arrived. |
 | **Drafts**, **Sent** | Sections of a list of feedback, in that order. **Needs Your Reply** comes first when there is one. |
 | **Unconfirmed** | Sent, with no answer from the receiver |
@@ -210,7 +210,17 @@ Keep the result in the draft. Opening a tool should never send anything. In embe
 
 Show the message, generated subject and included evidence together, with the destination in a standalone composer. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
 
-Keep **Send**, **Save Draft** and **Save a Copy…** distinct. Confirm delivery only when the destination accepts the report and its files.
+Keep **Send** and **Save a Copy…** distinct. Confirm delivery only when the destination accepts the report and its files.
+
+### Drafts always save themselves
+
+Save every draft on the device as the person writes, with its files. Don’t offer a **Save Draft** item or a switch for saving, and don’t ask about unsaved changes. Closing keeps the draft, and opening the app again offers it. Remove it once it’s sent or the person chooses **Delete Draft**. Ask before deleting, unless the deletion can be undone.
+
+Say nothing when saving works. When it fails, say so in the draft and keep the draft open.
+
+A suggestion the person hasn’t included isn’t part of the saved draft. Saving never sends anything or uploads it.
+
+A share sheet that hands its draft to the app keeps **Save Draft** as its main button, because that is its whole job. A page without scripts, such as the tracker’s reply form, can’t save. The form embedded in other people’s sites follows [its own guide](web.html).
 
 ### Problems sit beside the button that fixes them
 
