@@ -94,22 +94,26 @@ After **Feedback sent** appears, tap **Details** to keep the receipt open or **D
 
 ## Find and retry reports
 
-**Feedback** lists drafts first, then what you sent. Reports with a question for you come before both, under **Needs Your Reply**. Search it by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. Tap the eight-character **Reference** below the message to reveal the full report ID for copying. If delivery was interrupted, the list says **Unconfirmed**. Open the report and tap **Retry**. It sends the same report to the same address, so it counts once. To start over, tap the ellipsis and choose **Edit as New Draft**. The new draft has a new ID and a blank receiver.
+**Feedback** lists drafts first, then what you sent. Reports with a question for you come before both, under **Needs Your Reply**. Search it by subject, reference or status, such as **Draft** or **Sent**. Tap a report to open it. For the full report ID, tap the ellipsis, choose **Details** and tap the eight-character **Reference**. If delivery was interrupted, the list says **Unconfirmed**. Open the report and tap **Retry**. It sends the same report to the same address, so it counts once. To start over, tap the ellipsis and choose **Edit as New Draft**. The new draft has a new ID and a blank receiver.
 
-<img class="screen" src="screens/ios-sent.png" alt="Sent report with its subject, time, destination, message and short reference">
+<img class="screen" src="screens/ios-sent.png" alt="Sent report with its subject, destination, time and message">
 
-## Answer a question
+## Read replies and add to a report
 
-The app checks visible reports for unanswered questions when you return to the app. A note appears below a sent report when a reply is needed.
+Open a sent report to see its conversation, in the order it happened. Your report comes first. The people who got it appear as **Reply**, or **Question** in orange while they wait for an answer. Pull down to check again.
 
-To read and answer questions in the browser, the tracker needs to know that this device is yours. Open a **Sent** household report and tap **Link to My Account**. Sign in to Fulbloom in the browser and tap **Link this phone**. You do this once. What the device already sent moves to your account.
+Write below the last message to answer, or to add something you left out. Photos, files and pasted pictures work as in a draft, and an unfinished reply saves itself with the report. Tap **Send** when it’s ready. Everything you already sent stays as it was. If delivery was interrupted, tap **Retry**, and the reply still counts once.
 
-Then tap **Open Tracker** in any household report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the note. Other destinations don’t show it.
+This works for the household tracker and for any site that [gives your report an address](tracker.html#3-following-a-report). For other sites and for email, the app shows only what you sent. If you signed in to send, stay signed in with the same account to read the replies.
+
+The list checks household reports for questions when you return to the app, and puts them under **Needs Your Reply**.
+
+To see household reports in the browser too, the tracker needs to know that this device is yours. Tap the ellipsis in a sent household report and choose **Link to My Account**. Sign in to Fulbloom in the browser and tap **Link this phone**. You do this once. What the device already sent moves to your account, and the menu then has **Open in Browser**.
 
 ## Inspect a sent report
 
-Open a **Sent** row to see the receipt, destination, message and attachments. Tap an image to open it full screen. Pinch to zoom or use the zoom buttons, drag to pan and tap **Fit** to reset. Tap **Done** to return to the report.
+Open a **Sent** row to see the destination, message and attachments. **Details** in the ellipsis menu has the rest. Tap an image to open it full screen. Pinch to zoom or use the zoom buttons, drag to pan and tap **Fit** to reset. Tap **Done** to return to the report.
 
 Choose **Save file…** from any attachment’s menu to save its original bytes to Files. Image viewing and file export also work in drafts and interrupted reports. Both use the local copy and work offline. A saved file includes its original metadata and may sync through your chosen Files provider.
 
-The app keeps local copies, including attachments, in protected storage excluded from backup. Swipe a report, or press and hold it, and tap **Delete** to remove the local copy and its retry information. Copies at the receiver and bundles you exported to Files remain intact.
+The app keeps local copies, including attachments and your replies, in protected storage excluded from backup. Swipe a report, or press and hold it, and tap **Delete** to remove the local copy and its retry information. Copies at the receiver and bundles you exported to Files remain intact.

@@ -107,7 +107,7 @@ struct HouseholdAccess: Sendable {
     }
 
     func connection(progress: (@Sendable (Int, Int) -> Void)? = nil) -> Connection {
-        var direct = Connection.direct(progress: progress)
+        var direct = Connection.app(progress: progress)
         if case .account(let signIn) = proof { direct = direct.signedIn(signIn) }
         return Connection { [direct] in try await direct.perform(authorized($0)) }
     }
@@ -154,6 +154,9 @@ struct HouseholdAccount: Sendable {
         if Samples.requested {
             let session = HouseholdSession(device: nil)
             session.waiting = [Samples.asked.frozen!.id]
+            session.account = HouseholdAccess(deviceToken: "sample", seconds: 86_400).map {
+                HouseholdAccount(access: $0, reporter: Samples.asked.householdReporter!, person: "sample")
+            }
             return session
         }
         #endif
@@ -237,36 +240,25 @@ struct HouseholdReport: Equatable {
         Household.origin.appending(path: "tracker/\(id.uuidString.lowercased())")
     }
 
+    /// The report’s address for software, in the part of the tracker that this access can use.
+    func address(in base: URL) -> URL { base.appending(path: "reports/\(id.uuidString.lowercased())") }
+
     func needsReply(using connection: Connection, base: URL = Household.origin, reporter: String) async throws -> Bool {
         guard self.reporter == reporter else { throw Issue.account }
-        let address = base.appending(path: "reports/\(id.uuidString.lowercased())")
-        return try await connection.report(address).needsReply ?? false
+        return try await connection.report(address(in: base)).needsReply ?? false
     }
 }
 
-struct ReplyBadge: View {
-    let report: HouseholdReport
+/// Checks whether a report in the list has a question. The list’s first section shows the ones that do.
+struct QuestionCheck: ViewModifier {
+    let report: HouseholdReport?
     let session: HouseholdSession
-    var showFailure = false
-    /// The list has a section that says so instead.
-    var showLabel = true
     @Environment(\.scenePhase) private var phase
-    @State private var failed = false
 
-    var body: some View {
-        let active = phase == .active && session.signedIn && session.account?.owns(report.reporter) == true
-        VStack(alignment: .leading) {
-            if showLabel, session.waiting.contains(report.id) {
-                Label("Needs your reply", systemImage: "bubble.left.fill")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
-            } else if active && failed && showFailure {
-                Text("Couldn’t check for questions. Open the tracker to check directly.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .task(id: active ? report : nil) {
-            failed = false
-            guard active, let account = session.account else { return }
+    func body(content: Content) -> some View {
+        let active = phase == .active && session.signedIn && session.account?.owns(report?.reporter) == true
+        content.task(id: active ? report : nil) {
+            guard active, let report, let account = session.account else { return }
             do {
                 let result = try await report.needsReply(using: account.access.connection(), base: account.access.base, reporter: report.reporter)
                 if !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID {
@@ -274,11 +266,7 @@ struct ReplyBadge: View {
                 }
             } catch {
                 guard !Task.isCancelled, session.account?.access.sessionID == account.access.sessionID else { return }
-                if Household.isLoginFailure(error) {
-                    session.reset()
-                } else {
-                    failed = true
-                }
+                if Household.isLoginFailure(error) { session.reset() }
             }
         }
     }

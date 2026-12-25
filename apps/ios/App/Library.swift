@@ -87,6 +87,11 @@ struct Entry: Identifiable {
         try save(copy)
     }
 
+    /// What the person added to a sent report. Each addition is a report too, kept in a folder of its own.
+    func replies(to id: UUID) -> Library {
+        Library(folder: folder.appending(path: "Replies").appending(path: id.uuidString))
+    }
+
     // Keep a share until its draft is saved. A repeated import must not replace later edits.
     @discardableResult func receive(_ inbox: SharedInbox, useHousehold: Bool) throws -> UUID? {
         let pending = try inbox.pending()
@@ -122,6 +127,8 @@ struct Entry: Identifiable {
     }
 
     func delete(_ id: UUID) throws {
+        let replies = replies(to: id).folder
+        if FileManager.default.fileExists(atPath: replies.path) { try FileManager.default.removeItem(at: replies) }
         try FileManager.default.removeItem(at: folder.appending(path: id.uuidString))
         entries.removeAll { $0.id == id }
     }
