@@ -115,9 +115,11 @@ import UniformTypeIdentifiers
 
     /// Call this from the message’s `didSet`, so the marks keep what they replaced.
     mutating func followRemovals(from old: String) {
-        guard message.contains(Secrets.mark) || old.contains(Secrets.mark) else { return }
-        secrecy = secrecy ?? Secrecy()
-        secrecy?.removals.follow(old, message)
+        let new = message
+        guard new.contains(Secrets.mark) || old.contains(Secrets.mark) else { return }
+        var changed = secrecy ?? Secrecy()
+        changed.removals.follow(old, new)
+        secrecy = changed
     }
 
     /// Call this once the mark is in the message.
