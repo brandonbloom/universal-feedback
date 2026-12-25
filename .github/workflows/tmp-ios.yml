@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2]
+        try: [1]
     runs-on: xcode-27
     timeout-minutes: 18
     env:
@@ -35,3 +35,23 @@ jobs:
           uptime; grep -E "error:|failed|Executed|started" /tmp/test.log | tail -40 | cut -c1-250
           grep -aE "Tests.swift:[0-9]+|OVERWRITE" /tmp/test.log | cut -c1-700 | head -40
           exit ${failed:-0}
+  screens:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [testTyping]
+        try: [1, 2]
+    runs-on: xcode-27
+    timeout-minutes: 24
+    env:
+      TEST: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash .github/tmp-shots.sh after prepare
+      - run: bash .github/tmp-shots.sh after build
+      - if: matrix.test == 'testDraft'
+        run: bash .github/tmp-shots.sh after package
+      - timeout-minutes: 15
+        run: bash .github/tmp-shots.sh after screens
