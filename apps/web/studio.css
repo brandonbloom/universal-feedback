@@ -228,19 +228,6 @@ dialog {
   border-radius: 19px;
   overflow-wrap: anywhere;
 }
-#recover {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 10px 8px 20px;
-  margin-bottom: 12px;
-  border-radius: 14px;
-  font-size: 14px;
-}
-#kept {
-  flex: 1;
-}
-
 #composer {
   padding: 8px 20px 0;
   box-shadow: 0 1px 2px #16233514, 0 10px 34px #16233512;
@@ -411,22 +398,13 @@ dialog {
   user-select: all;
 }
 
-#device {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px 12px;
-  margin: 14px 20px 0;
-}
-#device label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+#storage {
+  margin: 10px 0;
   font-size: 13px;
+  color: var(--danger);
 }
-#device small {
-  margin: 0;
+#storage:empty {
+  display: none;
 }
 
 @keyframes appear {
@@ -517,10 +495,6 @@ dialog > :is(header, footer) {
   color: var(--muted);
   font-size: 13px;
 }
-#restore-recent {
-  width: 100%;
-  margin-top: 6px;
-}
 #modal button small {
   margin: 0;
   font-weight: 400;
@@ -552,6 +526,10 @@ dialog > :is(header, footer) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+#delete-all {
+  margin: 14px 0 0 -6px;
+  color: var(--danger);
 }
 .empty {
   padding: 34px 0 30px;
@@ -749,9 +727,6 @@ dialog > :is(header, footer) {
   }
   #composer > footer:has(:is(#status:not(:has(> span)), #reason):not(:empty)) {
     border-top-color: transparent;
-  }
-  #storage {
-    padding-left: 26px;
   }
   h1 {
     font-size: 15px;
