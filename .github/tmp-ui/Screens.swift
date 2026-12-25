@@ -11,7 +11,8 @@ final class Screens: XCTestCase {
         guard box.waitForExistence(timeout: 10) else { return print("TYPED \(screen) no box") }
         box.tap(); sleep(1)
         if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(1) }
-        app.typeText(long); sleep(1)
+        app.typeText(long)
+        for _ in 0..<8 where (box.value as? String)?.count != long.count { sleep(2) }
         let value = box.value as? String ?? ""
         print("TYPED \(screen) \(value == long ? "same" : "DIFFERENT") [\(value)] log=\(box.identifier)")
     }
