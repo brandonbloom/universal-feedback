@@ -54,7 +54,7 @@ open(p,'w').write(s)
 P
 python3 - <<'Q'
 p='apps/ios/App/MessageEditor.swift'; s=open(p).read()
-a='            view.text = text\n'; assert a in s
+a='                view.text = text\n'; assert a in s
 s=s.replace(a,'            view.accessibilityIdentifier = (view.accessibilityIdentifier ?? "") + "<" + String(view.text.suffix(6)) + ">" + String(text.suffix(6)) + ";"\n'+a)
 open(p,'w').write(s)
 Q

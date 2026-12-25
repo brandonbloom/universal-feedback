@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         test: [testTyping]
-        try: [1, 2]
+        try: [1]
     runs-on: xcode-27
     timeout-minutes: 24
     env:
