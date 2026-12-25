@@ -2,7 +2,7 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+ or macOS 12+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
+Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+, macOS 12+ or tvOS 15+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
 
 <h2 id="swift-embedding">Embedding</h2>
 
@@ -56,6 +56,32 @@ shake.start()
 ```
 
 Keep a visible way to open feedback, and let people turn the shake off. If a shake would offer Undo, iOS keeps it. It uses the system's shake event, so there is no permission to ask for and **Device › Shake** works in Simulator. UIKit gives that event only to windows, so the first `start` wraps `UIWindow.motionEnded`. A window class of your own that overrides it must call `super`.
+
+<h2 id="tv">Apple TV</h2>
+
+The `UFBTV` library has a feedback screen for tvOS. Link it beside `UFB` and put the modifier on your outermost view.
+
+```swift
+ContentView()
+    .tvFeedback(isPresented: $showingFeedback, fields: ["app": "Corkboard", "version": "2.4"]) { report in
+        try await Connection.direct.send(report, to: destination)
+    }
+```
+
+It pictures your app, then opens tvOS's keyboard, so someone can dictate, type with the remote or use their iPhone. Afterwards they see the message, the picture and the details together, with **Send** in focus.
+
+- The picture is included from the start, and people can remove it. Pass `includesScreenshot: false` if your app shows private things, and it's only suggested. Video is black in it.
+- `fields` go along with the report, and the screen shows their values.
+- The draft survives closing the screen and a failed send, for as long as your view does.
+- Your app chooses where reports go, and sends them however it likes. Return a `Delivery`.
+- An Apple TV has no files to save to and no web pages to open, so the screen only sends.
+
+Run the [Little List TV app](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleListTV) in the tvOS simulator with a receiver on your Mac:
+
+```sh
+bin/ufb sink -tracker -dir "$(mktemp -d)" &
+cd swift/Examples/LittleListTV && xcodegen generate && open LittleListTV.xcodeproj
+```
 
 ## Check for private details
 

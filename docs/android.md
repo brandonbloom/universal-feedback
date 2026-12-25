@@ -2,7 +2,7 @@
 
 **0.1.0 alpha** · Android API 21+ · Kotlin and Java
 
-The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. An app can write, check and save a report entirely offline. The app asks for consent, shows the destination and decides when to retry. Write archives, check files and send on a worker thread.
+The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. An optional second library has a [feedback screen for TVs](#tv). An app can write, check and save a report entirely offline. The app asks for consent, shows the destination and decides when to retry. Write archives, check files and send on a worker thread.
 
 <h2 id="android-embedding">Embedding</h2>
 
@@ -55,7 +55,37 @@ override fun onResume() { super.onResume(); shake.start() }
 override fun onPause() { shake.stop(); super.onPause() }
 ```
 
-`start` returns false on a device without a motion sensor, such as a TV. Pausing also keeps a second shake from opening feedback twice. Keep a visible way to open it, and let people turn the shake off.
+`start` returns false on a device without a motion sensor. A [TV](#tv) has its own way in. Pausing also keeps a second shake from opening feedback twice. Keep a visible way to open it, and let people turn the shake off.
+
+<h2 id="tv">Android TV</h2>
+
+The optional library in `android/tv/` exposes `org.ufb.tv`, a feedback screen that works with a remote. It pictures your app, then opens over the top of it with the keyboard up, so someone can speak into the keyboard's microphone or type. It needs no permission of its own and adds no dependencies to the SDK's.
+
+```kotlin
+private val feedback by lazy {
+    TvFeedback(this) { report -> Client().send(report, Destination("https://example.org/feedback")) }.apply {
+        fields = { mapOf("app" to "Corkboard", "version" to "2.4") }
+    }
+}
+
+override fun onDestroy() { feedback.close(); super.onDestroy() }
+```
+
+Call `feedback.open()` from a button, and from a spare key on the remote if your app has one. `KEYCODE_MEDIA_RECORD` suits a remote with a record button.
+
+- The picture is included from the start, and people can remove it. Set `includesScreenshot` to false if your app shows private things, and it's only suggested. Video is part of it, unless it's protected. Before Android 8 there is no picture.
+- `fields` go along with the report, and the screen shows their values.
+- Send from the keyboard's own Send key or from the screen. The draft survives closing the screen and a failed send, for as long as the activity does.
+- Your app chooses where reports go, and sends them however it likes. Return a `Delivery`, and throw `IOException` if the report may not have arrived.
+- Pause what's playing before `open`, because it can drown out or block the microphone. Resume it in `onClose`.
+
+Run the [Little List TV app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list-tv) on an Android TV emulator with a receiver on your computer:
+
+```sh
+bin/ufb sink -tracker -dir "$(mktemp -d)" &
+adb reverse tcp:8788 tcp:8788
+gradle -p android :little-list-tv:installDebug
+```
 
 ## Check for private details
 
@@ -108,4 +138,4 @@ gradle -p android assembleRelease testDebugUnitTest lintDebug dokkaGenerate
 
 The local AAR is `android/build/outputs/aar/ufb-release.aar`. A host consuming the bare AAR must also include Kotlin stdlib 2.0.21, Gson 2.11.0 and OkHttp 4.12.0 with its transitive dependencies. The generated KDoc reference starts at `android/build/dokka/html/index.html`. No package is published.
 
-To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address before running the tests. They run on the JVM and cover Kotlin and Java callers. Device behavior, background scheduling and Android TV need separate testing.
+To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address before running the tests. They run on the JVM and cover Kotlin and Java callers. Device behavior and background scheduling need separate testing.
