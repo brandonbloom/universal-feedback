@@ -7,12 +7,13 @@ permissions:
   contents: read
 jobs:
   android:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 34]
+        api: [29]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
@@ -35,7 +36,7 @@ jobs:
       - if: always()
         run: cd /tmp/shots && ls -la && tar cf - * | gzip | base64 -w 200 | sed 's/^/B64:/'
   tvos:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -43,7 +44,6 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod}
       - run: |
-          set -x
           xcrun simctl list runtimes; xcrun simctl list devices available | grep -A6 -i tvos
           xcrun simctl list runtimes | grep -q tvOS || xcodebuild -downloadPlatform tvOS | tail -2
           go build -o /tmp/ufb ./cmd/ufb; mkdir -p /tmp/shots

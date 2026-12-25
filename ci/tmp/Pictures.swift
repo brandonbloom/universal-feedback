@@ -15,7 +15,7 @@ final class Pictures: XCTestCase {
         remote.press(.menu); shot("8-closed")
         focus(app.buttons["Feedback"], .up); remote.press(.select); shot("9-kept")
         FileManager.default.createFile(atPath: "/tmp/start-sink", contents: nil); sleep(4)
-        focus(app.buttons["Send"], .down); remote.press(.select); usleep(900000)
+        focus(app.buttons["Retry"], .down); remote.press(.select); usleep(1500000)
         try! XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/shots/10-sent.png")); tree("sent"); sleep(4); shot("11-after")
         focus(app.buttons["Feedback"], .up); remote.press(.select); shot("12-new"); remote.press(.menu); shot("13-menu"); remote.press(.menu); shot("14-menu2")
     }
