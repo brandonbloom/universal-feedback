@@ -50,6 +50,9 @@ import XCTest
         form.draft.message = "It broke"
         await form.submit()
         XCTAssertEqual(form.problem, "Couldn’t send.")
+        // A field writes its value again when it loses focus.
+        form.draft.subject = FeedbackTitle(text: "")
+        form.draft.files = form.draft.files
         XCTAssertTrue(form.draft.tried)
         // The app can quit in between.
         let again = model(send: receiver.send)

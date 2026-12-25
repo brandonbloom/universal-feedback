@@ -26,14 +26,15 @@ struct FormDraft: ComposedDraft, Codable {
             edited()
         }
     }
-    var subject: FeedbackTitle? { didSet { edited() } }
-    var from: String? { didSet { edited() } }
-    var files: [Attachment] = [] { didSet { edited() } }
-    var notes: [FileNote] = [] { didSet { edited() } }
-    var keepsLocation: [UUID: Bool]? { didSet { edited() } }
+    // Fields write the same value again when they lose focus, which isn’t an edit.
+    var subject: FeedbackTitle? { didSet { if subject?.value != oldValue?.value { edited() } } }
+    var from: String? { didSet { if from != oldValue { edited() } } }
+    var files: [Attachment] = [] { didSet { if files.map(\.id) != oldValue.map(\.id) { edited() } } }
+    var notes: [FileNote] = [] { didSet { if notes != oldValue { edited() } } }
+    var keepsLocation: [UUID: Bool]? { didSet { if keepsLocation != oldValue { edited() } } }
     var secrecy: Secrecy?
     let details: [Detail]
-    var includesDetails = true { didSet { edited() } }
+    var includesDetails = true { didSet { if includesDetails != oldValue { edited() } } }
 
     init(details: KeyValuePairs<String, String> = [:]) {
         self.details = details.map { Detail(name: $0.key, value: $0.value) }

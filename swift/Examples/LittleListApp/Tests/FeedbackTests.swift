@@ -1,6 +1,7 @@
 import XCTest
 
-/// Drives the sample. Nothing needs to be listening: a failed send keeps the draft.
+/// Drives the sample. One test needs nothing listening, because a failed send keeps the draft.
+/// The other needs `ufb sink` and `TEST_RUNNER_UFB_SINK=1`.
 @MainActor final class FeedbackTests: XCTestCase {
     private let app = XCUIApplication()
     private let words = "The list jumps to the top."
@@ -10,7 +11,10 @@ import XCTest
         app.launch()
     }
 
-    func testClosingAndFailingKeepTheDraft() {
+    private let listening = ProcessInfo.processInfo.environment["UFB_SINK"] != nil
+
+    func testClosingAndFailingKeepTheDraft() throws {
+        try XCTSkipIf(listening)
         openFeedback()
         picture("1 New form")
         app.typeText(words)
@@ -25,6 +29,20 @@ import XCTest
         app.buttons["Send"].firstMatch.press()
         XCTAssertTrue(app.buttons["Retry"].firstMatch.waitForExistence(timeout: 20))
         picture("3 Nothing was listening")
+    }
+
+    func testSendingAsksAboutAPassword() throws {
+        try XCTSkipUnless(listening)
+        openFeedback()
+        app.typeText("The password: sunflower-42 stopped working.")
+        app.buttons["Send"].firstMatch.press()
+        XCTAssertTrue(app.buttons["Back to Draft"].firstMatch.waitForExistence(timeout: 10))
+        picture("4 Question at Send")
+        // The question covers the form, so its button is the one that can be pressed.
+        app.buttons.matching(identifier: "Send").allElementsBoundByIndex.last { $0.isHittable }?.press()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH ' sent' OR value ENDSWITH ' sent'")).firstMatch
+            .waitForExistence(timeout: 20))
+        picture("5 Sent")
     }
 
     private var message: XCUIElement {
