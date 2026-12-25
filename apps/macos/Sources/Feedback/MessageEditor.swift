@@ -10,7 +10,7 @@ struct MessageEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MessageTextView {
         let text = MessageTextView(frame: .zero)
-        _ = text.layoutManager // Measure with TextKit 1.
+        _ = text.layoutManager // Use TextKit 1, as the measuring does.
         text.model = model
         text.after = after
         text.isRichText = false
@@ -118,14 +118,18 @@ final class MessageTextView: NSTextView {
         (super.accessibilityCustomActions() ?? []) + marks.accessibilityActions
     }
 
+    /// Measures with a layout of its own. SwiftUI asks about widths that the view never gets,
+    /// and changing the view’s own text layout while its window lays out would start that over.
     func height(fitting width: CGFloat) -> CGFloat {
-        guard let container = textContainer, let layoutManager else { return 0 }
-        container.size = NSSize(width: width, height: .greatestFiniteMagnitude)
-        // The width asked about may not be the width it gets.
-        defer { if bounds.width > 0 { container.size.width = bounds.width } }
-        layoutManager.ensureLayout(for: container)
-        let line = layoutManager.defaultLineHeight(for: font ?? .preferredFont(forTextStyle: .title3))
-        return ceil(max(line, layoutManager.usedRect(for: container).height)) + 2 * textContainerInset.height
+        guard let textStorage else { return 0 }
+        let storage = NSTextStorage(attributedString: textStorage), layout = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = textContainer?.lineFragmentPadding ?? 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        let line = layout.defaultLineHeight(for: font ?? .preferredFont(forTextStyle: .title3))
+        return ceil(max(line, layout.usedRect(for: container).height)) + 2 * textContainerInset.height
     }
 
     override func viewDidMoveToWindow() {
