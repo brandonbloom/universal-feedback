@@ -154,6 +154,16 @@ final class SiteTests: XCTestCase {
         } catch is InvalidReport {}
     }
 
+    func testTrackedReportCanHaveItsOwnVisibility() throws {
+        func visibility(_ more: String) throws -> Site.Visibility? {
+            let json = #"{"report": "https://example.org/reports/1", "received": "2026-12-21T19:04:12Z""# + more + "}"
+            return try JSONDecoder().decode(TrackedReport.self, from: Data(json.utf8)).visibility
+        }
+        XCTAssertEqual(try visibility(#", "visibility": "public""#), .public)
+        XCTAssertNil(try visibility(#", "visibility": "friends""#))
+        XCTAssertNil(try visibility(""))
+    }
+
     /// Run with UFB_TEST_SINK set to the origin of a disposable `ufb sink -tracker`.
     func testLiveSink() async throws {
         guard let origin = ProcessInfo.processInfo.environment["UFB_TEST_SINK"] else { throw XCTSkip("No sink") }

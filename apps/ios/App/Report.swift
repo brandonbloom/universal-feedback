@@ -297,6 +297,35 @@ struct Report: Codable, Identifiable, MessageDraft {
     }
 }
 
+extension Report {
+    /// Add this to a sent report, at the address its receiver gave. Sending again after a failure is safe.
+    @MainActor func reply(to address: URL, using connection: Connection, checkpoint: (Report) throws -> Void) async throws {
+        var copy = self
+        copy.frozen = try sentCopy()
+        try checkpoint(copy)
+        let stored = OSAllocatedUnfairLock(initialState: false)
+        let delivery: Delivery
+        do {
+            delivery = try await connection.send(written(), to: Site.Destination(url: address, later: true)) { _ in
+                stored.withLock { $0 = true }
+            }
+        } catch let refusal as RefusedReport where (400..<500).contains(refusal.status) && frozen == nil {
+            // Nothing arrived, so it goes back to being a draft.
+            if !stored.withLock({ $0 }) { try checkpoint(self) }
+            throw refusal
+        }
+        guard delivery.missing.isEmpty else { throw Issue.incomplete }
+        copy.delivered = true
+        try checkpoint(copy)
+    }
+
+    /// Nothing to keep: no words, files or subject. A suggested subject doesn’t count.
+    var isBlank: Bool {
+        files.isEmpty && message.allSatisfy(\.isWhitespace) &&
+            (subject?.generated == true || subject?.text.allSatisfy(\.isWhitespace) != false)
+    }
+}
+
 // Compare only editable fields. Attachment bytes are immutable for a given ID.
 struct DraftSnapshot: Equatable {
     private let message: String

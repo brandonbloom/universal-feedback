@@ -289,14 +289,13 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(draft.email, "sam@example.org")
     }
 
-    @MainActor func testRepositoryRecoveryKeepsOnlyTheCanonicalDestination() throws {
+    @MainActor func testAutosaveKeepsOnlyTheCanonicalDestination() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = Library(folder: folder)
         try library.reload()
         var draft = Report(message: "Sample", destination: "https://github.com/Owner/Repo/issues/new?body=private")
-        var recovery = DraftRecovery()
-        try recovery.update(draft, dirty: true, in: library)
+        try library.keep(draft)
         let saved = try library.load(draft.id)
         XCTAssertEqual(saved.destination, "ufb+github://github.com/owner/repo")
         XCTAssertEqual(saved.destinationText, "owner/repo")
@@ -365,44 +364,58 @@ final class DestinationTests: XCTestCase {
     }
 }
 
-final class DraftRecoveryTests: XCTestCase {
-    @MainActor func testRecoveredDraftSurvivesReloadAndDiscardRestoresPriorCopy() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+final class AutosaveTests: XCTestCase {
+    @MainActor private func emptyLibrary() throws -> Library {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let library = Library(folder: folder)
         try library.reload()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        var recovery = DraftRecovery()
-        var draft = Report(message: "original", destination: Household.origin.absoluteString)
-        try library.save(draft)
-        draft.message = "updated"
-        try draft.attach(Data([1]), name: "photo.png", type: "image/png")
-        try recovery.update(draft, dirty: true, in: library)
-        draft.message = "edited again"
-        try recovery.update(draft, dirty: true, in: library)
-        let restored = Library(folder: folder)
-        try restored.reload()
-        XCTAssertEqual(restored.entries.count, 1)
-        XCTAssertEqual(try restored.load(draft.id).message, draft.message)
-        XCTAssertEqual(try restored.load(draft.id).files.first?.bytes, Data([1]))
-        try recovery.discard(draft.id, in: library)
-        XCTAssertEqual(try library.load(draft.id).message, "original")
-        XCTAssertTrue(try library.load(draft.id).files.isEmpty)
+        return library
     }
 
-    @MainActor func testNewDraftUndoAndLockedReportDoNotLeaveRecoveryCopies() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        let library = Library(folder: folder)
-        try library.reload()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        var recovery = DraftRecovery()
-        var draft = Report(message: "hello", destination: "https://user@example.invalid")
-        try recovery.update(draft, dirty: true, in: library)
-        XCTAssertEqual(try library.load(draft.id).destination, "")
-        try recovery.update(draft, dirty: false, in: library)
-        XCTAssertFalse(recovery.active)
+    @MainActor func testKeepsTheLatestWordsAndFiles() throws {
+        let library = try emptyLibrary()
+        var draft = Report(message: "original", destination: Household.origin.absoluteString)
+        try library.keep(draft)
+        draft.message = "updated"
+        try draft.attach(Data([1]), name: "photo.png", type: "image/png")
+        try library.keep(draft)
+        let reopened = Library(folder: library.folder)
+        try reopened.reload()
+        XCTAssertEqual(reopened.entries.count, 1)
+        XCTAssertEqual(try reopened.load(draft.id).message, "updated")
+        XCTAssertEqual(try reopened.load(draft.id).files.first?.bytes, Data([1]))
+    }
+
+    @MainActor func testDropsAnEmptyDraft() throws {
+        let library = try emptyLibrary()
+        var draft = Report(destination: Household.origin.absoluteString)
+        try library.keep(draft)
         XCTAssertTrue(library.entries.isEmpty)
+        draft.message = "hello"
+        try library.keep(draft)
+        draft.message = " \n"
+        draft.subject = FeedbackTitle(text: "Suggestion", generated: true)
+        try library.keep(draft)
+        XCTAssertTrue(library.entries.isEmpty)
+        XCTAssertThrowsError(try library.load(draft.id))
+        draft.subject = FeedbackTitle(text: "Typed")
+        try library.keep(draft)
+        XCTAssertEqual(library.entries.count, 1)
+    }
+
+    @MainActor func testLeavesOutAnUnfinishedAddress() throws {
+        let library = try emptyLibrary()
+        let draft = Report(message: "hello", destination: "https://user@example.invalid")
+        try library.keep(draft)
+        XCTAssertEqual(try library.load(draft.id).destination, "")
+    }
+
+    @MainActor func testNeverTouchesALockedReport() throws {
+        let library = try emptyLibrary()
+        var draft = Report(message: "hello", destination: Household.origin.absoluteString)
         draft.frozen = try draft.sentCopy()
-        try recovery.update(draft, dirty: true, in: library)
+        try library.keep(draft)
         XCTAssertTrue(library.entries.isEmpty)
     }
 }

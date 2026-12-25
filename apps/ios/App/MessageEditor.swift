@@ -46,7 +46,7 @@ struct MessageEditor: UIViewRepresentable {
             return focus.offset
         }
         // Replacing marked text would interrupt an input method.
-        if view.text != text, view.markedTextRange == nil {
+        if view.markedTextRange == nil, context.coordinator.replaces(with: text), view.text != text {
             let caret = min(view.selectedRange.location, (text as NSString).length)
             view.text = text
             view.selectedRange = NSRange(location: caret, length: 0)
@@ -62,9 +62,24 @@ struct MessageEditor: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: MessageEditor
+        /// The draft's text at the last update, then everything typed since.
+        private var typed = [""]
         init(_ parent: MessageEditor) { self.parent = parent }
 
-        func textViewDidChange(_ view: UITextView) { parent.text = view.text }
+        /// Whether the draft's text was changed elsewhere. Updates can bring back typed text late, after more letters.
+        func replaces(with text: String) -> Bool {
+            guard let index = typed.firstIndex(of: text) else {
+                typed = [text]
+                return true
+            }
+            typed.removeFirst(index)
+            return false
+        }
+
+        func textViewDidChange(_ view: UITextView) {
+            typed.append(view.text)
+            parent.text = view.text
+        }
 
         func textViewDidChangeSelection(_ view: UITextView) {
             guard view.isFirstResponder else { return }
@@ -87,10 +102,13 @@ final class MessageTextView: UITextView {
 
     func takeFocus() {
         guard isEditable, window != nil, let offset = focus?() else { return }
+        let before = text
         // The view tree is still updating here.
         DispatchQueue.main.async { [weak self] in
             guard let self, window != nil else { return }
             becomeFirstResponder()
+            // Moving the cursor now would put the next letter before one just typed.
+            guard text == before else { return }
             selectedRange = NSRange(location: min(offset, (text as NSString).length), length: 0)
         }
     }

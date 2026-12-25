@@ -73,6 +73,7 @@ screens = {
     "ios-draft": "apps/ios/Snapshots/Feedback/Previews/Draft/iphone.{scheme}.png",
     "ios-email": "apps/ios/Snapshots/Feedback/Previews/Email/iphone.{scheme}.png",
     "ios-sent": "apps/ios/Snapshots/Feedback/Previews/Sent feedback/iphone.{scheme}.png",
+    "ios-conversation": "apps/ios/Snapshots/Feedback/Previews/Conversation/iphone.{scheme}.png",
     "studio": "storybook/Snapshots/studio{suffix}.png",
     "composer": "storybook/Snapshots/composer{suffix}.png",
     "popup": "storybook/Snapshots/popup{suffix}.png",

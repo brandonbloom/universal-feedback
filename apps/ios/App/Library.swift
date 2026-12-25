@@ -74,6 +74,24 @@ struct Entry: Identifiable {
         entries.insert(Entry(copy), at: 0)
     }
 
+    /// Save a draft as it stands. One with nothing in it isn’t kept.
+    func keep(_ draft: Report) throws {
+        guard draft.frozen == nil else { return }
+        if draft.isBlank {
+            if entries.contains(where: { $0.id == draft.id }) { try delete(draft.id) }
+            return
+        }
+        var copy = draft
+        // Don't store credentials pasted into an unfinished URL.
+        if copy.repository == nil, copy.email == nil, (try? copy.origin()) == nil { copy.destination = "" }
+        try save(copy)
+    }
+
+    /// What the person added to a sent report. Each addition is a report too, kept in a folder of its own.
+    func replies(to id: UUID) -> Library {
+        Library(folder: folder.appending(path: "Replies").appending(path: id.uuidString))
+    }
+
     // Keep a share until its draft is saved. A repeated import must not replace later edits.
     @discardableResult func receive(_ inbox: SharedInbox, useHousehold: Bool) throws -> UUID? {
         let pending = try inbox.pending()
@@ -109,41 +127,9 @@ struct Entry: Identifiable {
     }
 
     func delete(_ id: UUID) throws {
+        let replies = replies(to: id).folder
+        if FileManager.default.fileExists(atPath: replies.path) { try FileManager.default.removeItem(at: replies) }
         try FileManager.default.removeItem(at: folder.appending(path: id.uuidString))
         entries.removeAll { $0.id == id }
-    }
-}
-
-// A recovery write survives termination but does not move the Cancel/Discard checkpoint.
-@MainActor struct DraftRecovery {
-    private var original: Report?
-    private(set) var active = false
-    /// The recovery copy is the only one.
-    var isNew: Bool { active && original == nil }
-
-    mutating func update(_ report: Report, dirty: Bool, in library: Library) throws {
-        guard report.frozen == nil else { return }
-        if !dirty {
-            try discard(report.id, in: library)
-            return
-        }
-        if !active, library.entries.contains(where: { $0.id == report.id }) {
-            original = try library.load(report.id)
-        }
-        var copy = report
-        // Don't automatically persist credentials pasted into an unfinished URL.
-        if copy.repository == nil, copy.email == nil, (try? copy.origin()) == nil { copy.destination = "" }
-        try library.save(copy)
-        active = true
-    }
-
-    mutating func discard(_ id: UUID, in library: Library) throws {
-        guard active else { return }
-        if let original {
-            try library.save(original)
-        } else {
-            try library.delete(id)
-        }
-        self = DraftRecovery()
     }
 }

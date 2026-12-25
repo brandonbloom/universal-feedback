@@ -20,6 +20,14 @@ public struct TrackedReport: Decodable, Sendable, Equatable {
     public let missing: [String]?
     /// The conversation, oldest first.
     public let messages: [Message]?
+    /// Who can read this report and its replies, if that differs from ``Site/visibility``.
+    public var visibility: Site.Visibility? { ownVisibility.flatMap(Site.Visibility.init) }
+    private let ownVisibility: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case report, received, id, ref, page, subject, status, needsReply, missing, messages
+        case ownVisibility = "visibility"
+    }
 }
 
 extension Connection {
