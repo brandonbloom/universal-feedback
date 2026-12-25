@@ -159,9 +159,9 @@ Under **Drafts**, choose a draft to continue working on it. Switching saves your
 
 Pick a draft in the list to write in it right there. **New Feedback** (Command-N) starts another. To move the draft you’re writing to a window of its own, click the windows button in the toolbar. A draft is open in one place at a time, and **Edit Here** brings it back. Drafts include the message, subject, selected app details, email address or receiver port and attachment contents. They live in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Drafts`, excluded from backup.
 
-Under **Sent**, select a report to read its subject, message, date and attachment names. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
+Under **Sent**, select a report to read its subject, message and date, with its pictures and files in place. Click a picture, recording or file to open it or save a copy. Reports sent by earlier versions list only the filenames. Expand the eight-character **Reference** to reveal the full report ID for copying, even offline. The list holds up to ten recent sends. You can also jump directly to a report from the **Recent Feedback** submenu.
 
-<img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and attachment filename">
+<img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and picture">
 
 Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there. A report that waits for your answer moves to **Needs Your Reply** at the top of the list. If the receiver is unavailable, the local summary remains readable. Choose **Try Again** to check again. Reports sent by earlier versions show only the local summary.
 
@@ -169,6 +169,6 @@ To add something to a report you already sent, write under the last message. Add
 
 If you left out a suggested screenshot or the app’s details when you sent the report, the reply’s **+** menu still has them. They stay in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Unsent` for 30 days, or until the report leaves the list. Choose **Clear Unsent** in that menu to delete them now. Nothing is kept for a [security problem](#security).
 
-The local history stores subjects, messages, report IDs, dates, email addresses, receiver addresses and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents.
+The local history stores subjects, messages, report IDs, dates, email addresses, receiver addresses and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. Copies of the files you sent, and the comments on them, are in the private `Sent` folder beside it, excluded from backup. They go away when the report leaves the list or you clear it. Nothing is kept for a [security problem](#security).
 
 Choose **Clear…** beside **Sent** to clear the list. Reports at the receiver and local automation records remain intact.

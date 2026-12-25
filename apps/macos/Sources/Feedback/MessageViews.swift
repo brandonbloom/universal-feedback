@@ -67,6 +67,11 @@ private struct ActionsMenu<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
+        // A sent file has nothing to change.
+        if Actions.self != EmptyView.self { menu }
+    }
+
+    private var menu: some View {
         Menu { actions } label: {
             Label("Actions for \(name)", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
