@@ -1,7 +1,11 @@
 plugins {
     id 'com.android.library'
     id 'org.jetbrains.kotlin.android'
+    id 'maven-publish'
 }
+
+group = rootProject.group
+version = rootProject.version
 
 android {
     namespace 'org.ufb.tv'
@@ -9,9 +13,17 @@ android {
     resourcePrefix 'ufb_tv_'
     kotlinOptions { jvmTarget = '1.8' }
     defaultConfig { minSdk 21 }
+    publishing { singleVariant('release') { withSourcesJar() } }
 }
 
 dependencies {
     api project(':')
     testImplementation 'junit:junit:4.13.2'
+}
+
+afterEvaluate {
+    publishing {
+        publications { release(MavenPublication) { from components.release; artifactId = 'ufb-tv' } }
+        repositories { maven { name = 'package'; url = rootProject.layout.buildDirectory.dir('package') } }
+    }
 }
