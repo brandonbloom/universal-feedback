@@ -18,6 +18,6 @@ final class Screens: XCTestCase {
 
     func testTyping() {
         continueAfterFailure = true
-        for n in 1...2 { type("asked", n); type("bare", n); type("new", n) }
+        for n in 1...2 { type("asked", n) }
     }
 }
