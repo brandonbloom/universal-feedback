@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 enum Household {
     static let name = "Fulbloom household"

@@ -1,7 +1,7 @@
 import SwiftUI
 import ImageIO
 
-struct MediaCommentEditor<File: DraftFile>: View {
+@_spi(Apps) public struct MediaCommentEditor<File: DraftFile>: View {
     @Environment(\.dismiss) private var dismiss
     let target: File
     let original: [FileNote]
@@ -19,7 +19,7 @@ struct MediaCommentEditor<File: DraftFile>: View {
     #endif
 
     /// - Parameter notes: Every comment in the draft, including those on other files.
-    init(target: File, notes: [FileNote], apply: @escaping ([FileNote]) throws -> Void) {
+    public init(target: File, notes: [FileNote], apply: @escaping ([FileNote]) throws -> Void) {
         self.target = target
         original = notes
         self.apply = apply
@@ -30,7 +30,7 @@ struct MediaCommentEditor<File: DraftFile>: View {
     private var pending: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var unfinished: Bool { !pending && (point != nil || !start.isEmpty || !end.isEmpty) }
 
-    var body: some View {
+    public var body: some View {
         #if os(macOS)
         desk.interactiveDismissDisabled().onAppear(perform: load)
         #else

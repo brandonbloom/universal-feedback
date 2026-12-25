@@ -5,7 +5,7 @@ The UFB project maintains these SDKs for applications that produce and deliver f
 See [Content types](content.html) for what you can attach, preview and annotate.
 
 - **[Web](web.html)** — Add a feedback dialog to a page or [build your own](web.html#custom).
-- **[Swift](swift.html)** — Write reports, find where a site takes feedback and send from iOS, macOS and Linux.
+- **[Swift](swift.html)** — Add a feedback form to an iPhone, iPad, Mac or Apple TV app. Write reports, find where a site takes feedback and send, on Linux too.
 - **[Go](go.html)** — Create bundles, read their contents through `fs.FS` and deliver them from programs and services.
 - **[Python](python.html)** — Automate local bundle inspection, submission and follow-up from scripts.
 - **[Android](android.html)** — Write, check and send reports from Kotlin or Java.
@@ -17,7 +17,7 @@ See [Content types](content.html) for what you can attach, preview and annotate.
 | SDK | Example source |
 | --- | --- |
 | [JavaScript](web.html#embedding) | [Web app](https://github.com/brandonbloom/universal-feedback/tree/main/web/examples/little-list) |
-| [Swift](swift.html#swift-embedding) | [Swift executable](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleList) |
+| [Swift](swift.html#swift-embedding) | [iPhone and Mac app](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleListApp), [Swift executable](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleList) |
 | [Go](go.html#go-embedding) | [Go program](https://github.com/brandonbloom/universal-feedback/tree/main/examples/go) |
 | [Python](python.html#python-embedding) | [Python module](https://github.com/brandonbloom/universal-feedback/tree/main/examples/python) |
 | [Android](android.html#android-embedding) | [Android app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list), [Android TV app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list-tv) |

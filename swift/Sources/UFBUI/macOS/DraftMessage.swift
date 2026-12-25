@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Something that holds a draft while a person writes it.
 @_spi(Apps) @MainActor public protocol DraftHost: ObservableObject {
-    associatedtype Draft: MessageDraft
-    var draft: Draft { get set }
+    associatedtype Content: MessageDraft
+    var draft: Content { get set }
     var cursor: MessageCursor { get }
     /// Someone is dragging files over the message.
     var receivingFiles: Bool { get set }
@@ -19,7 +19,7 @@ import SwiftUI
     func noteRemoval(of value: String, at location: Int, after id: UUID?)
     func pasteImage(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool
     func attach(_ urls: [URL]) -> Bool
-    func remove(_ file: Draft.File)
+    func remove(_ file: Content.File)
 }
 
 extension DraftHost {
@@ -43,7 +43,7 @@ extension DraftHost {
 
 @_spi(Apps) public extension View {
     /// Shows the files that someone opens.
-    func openFiles<Host: DraftHost>(_ opened: Binding<OpenFiles<Host.Draft.File>>, in model: Host) -> some View {
+    func openFiles<Host: DraftHost>(_ opened: Binding<OpenFiles<Host.Content.File>>, in model: Host) -> some View {
         sheet(item: opened.annotating) { file in
             MediaCommentEditor(target: file, notes: model.draft.notes) { notes in
                 guard model.takesChanges, model.draft.files.contains(where: { $0.id == file.id }) else { throw DraftChanged() }
@@ -62,7 +62,7 @@ private struct DraftChanged: LocalizedError {
 /// The message with its pictures, and the files below it.
 @_spi(Apps) public struct DraftMessage<Host: DraftHost>: View {
     @ObservedObject var model: Host
-    @Binding var opened: OpenFiles<Host.Draft.File>
+    @Binding var opened: OpenFiles<Host.Content.File>
     let prompt: String
     let minimumHeight: CGFloat
     let fills: Bool
@@ -70,7 +70,7 @@ private struct DraftChanged: LocalizedError {
     /// - Parameters:
     ///   - minimumHeight: The height of the text box while the message has no pictures.
     ///   - fills: Whether the last text box takes the height that is left over.
-    public init(model: Host, opened: Binding<OpenFiles<Host.Draft.File>>, prompt: String = "What happened?",
+    public init(model: Host, opened: Binding<OpenFiles<Host.Content.File>>, prompt: String = "What happened?",
                 minimumHeight: CGFloat, fills: Bool = false) {
         self.model = model
         _opened = opened
@@ -90,9 +90,9 @@ private struct DraftChanged: LocalizedError {
                           actions: { actions($0) }, detail: { _ in EmptyView() })
     }
 
-    private func opener(_ file: Host.Draft.File) -> (() -> Void)? { { opened.open(file) } }
+    private func opener(_ file: Host.Content.File) -> (() -> Void)? { { opened.open(file) } }
 
-    @ViewBuilder private func actions(_ file: Host.Draft.File) -> some View {
+    @ViewBuilder private func actions(_ file: Host.Content.File) -> some View {
         Button("Preview…", systemImage: "eye") { opened.open(file) }
         FileActions(draft: $model.draft, file: file, cursor: model.cursor,
                     annotate: { opened.annotating = file }, remove: { model.remove(file) })

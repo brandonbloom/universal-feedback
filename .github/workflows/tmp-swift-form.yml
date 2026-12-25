@@ -1,4 +1,4 @@
-# Temporary, for this branch only. Removed before merging. 1798241475
+# Temporary, for this branch only. Removed before merging. 1798241615
 name: Try the shared form
 on:
   push:
@@ -18,6 +18,7 @@ jobs:
           lfs: true
       - shell: bash
         run: |
+          set +e
           swift build --package-path swift --build-tests 2>&1 | grep -E "error:|warning:" | sort -u | head -80
           swift test --package-path swift --filter UFBUITests 2>&1 | grep -E "error|Executed|failed" | head -60
   mac:
@@ -31,6 +32,7 @@ jobs:
           lfs: true
       - shell: bash
         run: |
+          set +e
           swift build --package-path apps/macos --build-tests 2>&1 | grep -E "error:|warning: var" | sort -u | head -120
   ios:
     runs-on: xcode-27
@@ -43,5 +45,20 @@ jobs:
           lfs: true
       - shell: bash
         run: |
+          set +e
           cd apps/ios; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate >/dev/null
           xcodebuild build-for-testing -scheme Feedback -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD" | sort -u | head -120
+  sample:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate
+          for d in 'generic/platform=iOS Simulator' 'generic/platform=macOS'; do echo "=== $d"; xcodebuild build-for-testing -scheme LittleListApp -destination "$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD" | sort -u | head -40; done
