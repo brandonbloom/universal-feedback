@@ -169,7 +169,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **Retry** | Sends the identical report again |
 | **Save** | The main button where the app can’t send. It saves the report as a bundle file. |
 | **Save a Copy…** | The same, from the menu beside a **Send** that works. Say “bundle” in guides and in tools for developers, not on a button. |
-| **Save Draft** | Keeps it in UFB to finish later |
+| **Delete Draft** | Removes a draft for good. **Close** keeps it. |
 | **Edit as New Draft** | Starts a new report from one that is sent or unconfirmed. If delivery is unconfirmed, a tip says that the first copy may have arrived. |
 | **Drafts**, **Sent** | Sections of a list of feedback, in that order. **Needs Your Reply** comes first when there is one. |
 | **Unconfirmed** | Sent, with no answer from the receiver |
@@ -210,7 +210,19 @@ Keep the result in the draft. Opening a tool should never send anything. In embe
 
 Show the message, generated subject and included evidence together, with the destination in a standalone composer. Let people inspect attachments and change their minds. Draw attention to a public destination or a change of recipient.
 
-Keep **Send**, **Save Draft** and **Save a Copy…** distinct. Confirm delivery only when the destination accepts the report and its files.
+Keep **Send** and **Save a Copy…** distinct. Confirm delivery only when the destination accepts the report and its files.
+
+### Drafts always save themselves
+
+Save every draft on the device as the person writes, with its files. Don’t offer a **Save Draft** item or a switch for saving, and don’t ask about unsaved changes. Closing keeps the draft, and opening the app again offers it. Remove it once it’s sent or the person chooses **Delete Draft**. Ask before deleting, unless the deletion can be undone.
+
+Say nothing when saving works. When it fails, say so in the draft and keep the draft open.
+
+Use the ordinary storage of the app or the browser, which already belongs to one person’s account or profile. Don’t warn about shared computers, ask permission to save or treat a draft as a privacy risk. The form embedded in other people’s sites saves the same way, in that site’s storage, for 30 days.
+
+A suggestion the person hasn’t included isn’t part of the saved draft. Saving never sends anything or uploads it.
+
+A share sheet that hands its draft to the app keeps **Save Draft** as its main button, because that is its whole job. A page without scripts, such as the tracker’s reply form, can’t save.
 
 ### Problems sit beside the button that fixes them
 
@@ -222,13 +234,21 @@ Don’t announce what people can already see, such as a file they just attached.
 
 ### One button, and a menu for the rest
 
-There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
+There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. The menu beside it holds only other things about sending, without repeating the button: **Save a Copy…** and marking a security problem, which changes where the report goes. Leave the menu out when it would be empty.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 
+### Everything is added from one row
+
+One row of buttons adds everything to the draft: files, a capture, **From**, a signature, the app’s details and any field the receiver asks for. Show the most likely ones as buttons, starting with files and capture. Put the rest in a **+** menu at the end of the row, by name. A suggestion the person dismissed moves there too.
+
+Leave out what is already in the draft and what this destination can’t use. A field the receiver requires is in the draft from the start. Adding a field puts the cursor in it, and removing it puts it back in the row.
+
+On iPhone, iPad, Mac and Android, use the system’s own toolbar and menus for this. Deleting a draft and starting another belong to the draft as a whole, so they are neither in this row nor in the menu beside **Send**. Put them at the top of the draft or where the platform has them.
+
 ### An email ends with a signature
 
-The line about UFB is a signature. Show it in gray where it will be sent, with an **×** that leaves it out of this draft. A menu brings it back. Where an app has settings, they hold the text and the usual choice, in an editor with room for several lines. Changing one draft never changes the usual choice.
+The line about UFB is a signature. Show it in gray where it will be sent, with an **×** that leaves it out of this draft. The **+** menu brings it back. Where an app has settings, they hold the text and the usual choice, in an editor with room for several lines. Changing one draft never changes the usual choice.
 
 ### Marks and colors mean one thing
 
@@ -250,7 +270,14 @@ Give every icon an accessible name and a tip that works by hover, focus or tap. 
 
 A row shows the subject, then a gray line with the destination, if they differ, and a short date: the time today, **Yesterday**, then **Dec 19**. Without a subject, use the first words of the message. Use the person’s own time zone. Add a colored label only for something that needs them or has changed. Sent and received are the normal case and get no label.
 
-Show an opened report the way it was written, with pictures in place. Replies follow as a conversation, theirs in blue on the left and the person’s in gray on the right. On a wide screen, keep the list beside the open report, and write drafts in that same place.
+Show an opened report the way it was written, with pictures in place. The conversation reads like an email thread, because people write long messages:
+
+- Each message takes the full width, with a thin line between messages. Don’t use bubbles or put the two sides on different edges.
+- The original report is the first message. The newest is last.
+- **You**, **Reply** or **Question** heads each message, with its time at the other end of the line. **Question** is orange, the color of something that waits for the person.
+- The reply box comes after the last message and takes the full width. Its add buttons and **Send** are in a row below it, unless the platform puts them elsewhere.
+
+On a wide screen, keep the list beside the open report, and write drafts in that same place.
 
 ### Add to a report after sending
 
