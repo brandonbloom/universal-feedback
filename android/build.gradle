@@ -7,7 +7,7 @@ plugins {
 
 // A new version becomes a GitHub release (.github/workflows/android-package.yml).
 group = 'org.ufb'
-version = '0.1.0'
+version = '0.1.1'
 android {
     namespace 'org.ufb'
     compileSdk 35

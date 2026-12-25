@@ -1,6 +1,6 @@
 # Android SDK
 
-**0.1.0 alpha** · Android API 21+ · Kotlin and Java
+**0.1.1 alpha** · Android API 21+ · Kotlin and Java
 
 The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. An optional second library has a [feedback screen for TVs](#tv). An app can write, check and save a report entirely offline. The app asks for consent, shows the destination and decides when to retry. Write archives, check files and send on a worker thread.
 
@@ -25,8 +25,8 @@ Then depend on an exact version. The [TV screen](#tv) brings the SDK with it.
 
 ```kotlin
 dependencies {
-    implementation("org.ufb:ufb:0.1.0")
-    implementation("org.ufb:ufb-tv:0.1.0") // Only for a TV
+    implementation("org.ufb:ufb:0.1.1")
+    implementation("org.ufb:ufb-tv:0.1.1") // Only for a TV
 }
 ```
 
@@ -101,7 +101,7 @@ override fun onDestroy() { feedback.close(); super.onDestroy() }
 
 Call `feedback.open()` from a button, and from a spare key on the remote if your app has one. `KEYCODE_MEDIA_RECORD` suits a remote with a record button.
 
-- The picture is included from the start, and people can remove it. Set `includesScreenshot` to false if your app shows private things, and it's only suggested. Video is part of it, unless it's protected. Before Android 8 there is no picture.
+- The picture is included from the start, and people can remove it. Set `includesScreenshot` to false if your app shows private things, and it's only suggested. Video is part of it, unless it's protected. Before Android 8 there is no picture. If your player closes before feedback opens, take the picture yourself and pass it to `open`.
 - `fields` go along with the report, and the screen shows their values.
 - Send from the keyboard's own Send key or from the screen. The draft survives closing the screen and a failed send, for as long as the activity does.
 - Your app chooses where reports go, and sends them however it likes. Return a `Delivery`, and throw `IOException` if the report may not have arrived.
