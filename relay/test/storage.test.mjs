@@ -353,6 +353,30 @@ test("the reply form works only from this site", async t => {
   assert.match(await (await call(page)).text(), /Yes &amp; no/);
 });
 
+test("the reply form takes files, with or without words", async t => {
+  const { send, call, get } = setup(t);
+  const { report: address, page } = await (await send(await report({ "a.png": "original" }))).json();
+  const submit = (text, files) => {
+    const body = new FormData();
+    body.set("id", crypto.randomUUID());
+    body.set("text", text);
+    // What a browser sends when nobody chose a file.
+    for (const file of files ?? [new File([], "")]) body.append("files", file);
+    const request = new Request(new URL(page + "/reply"), { method: "POST", body, headers: { Origin: origin } });
+    return request.arrayBuffer().then(body => call(page + "/reply", { method: "POST", from: origin, type: request.headers.get("Content-Type"), body }));
+  };
+  assert.equal((await submit("Words")).status, 303);
+  assert.equal((await submit(" ")).status, 303);
+  assert.equal((await submit("", [new File(["one"], "a.png"), new File(["two"], "a.png")])).status, 303);
+  const { messages } = await get(address);
+  assert.deepEqual(messages.map(({ text, bundle }) => [text, Boolean(bundle)]), [["Words", false], ["", true]]);
+  const saved = await readReport(await (await call(messages[1].bundle)).blob());
+  assert.deepEqual([...saved.files.keys()], ["attachments/a (2).png", "attachments/a.png"]);
+  const html = await (await call(page)).text();
+  assert.ok(html.includes(`/messages/${messages[1].id}/files/attachments%2Fa%20(2).png?show`));
+  assert.equal((await call(page + "/reply", { method: "POST", from: origin, type: "multipart/form-data; boundary=x", body: "junk" })).status, 400);
+});
+
 test("removing keeps only the ID", async t => {
   const { send, call, get, pending, db, env, objects } = setup(t);
   const sent = await report({ "a.txt": "abc" });

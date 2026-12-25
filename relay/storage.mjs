@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { InvalidReport, packReport, readReport, ReportTooLarge } from "../web/report.js";
+import { InvalidReport, packReport, readReport, ReportTooLarge, writeReport } from "../web/report.js";
 import { detail, labels, security, tracker, trouble } from "./tracker.mjs";
 
 const maxBytes = 32 << 20;
@@ -277,7 +277,8 @@ async function history(db, subject, { after, from, query = "" }) {
 
 function pageItem(base, row) {
   const { message, files } = JSON.parse(row.manifest);
-  return { ...describe(base, row, true), message, files };
+  const messages = JSON.parse(row.requests).map(({ files = [], ...message }) => ({ ...message, files, missing: waiting(row, message.id) }));
+  return { ...describe(base, row, false), message, files, messages };
 }
 
 /** What the pages show beside a report. `row` is the open one, if any. */
@@ -326,15 +327,17 @@ async function say(env, row, message, status, bodies = new Map()) {
   return { revision: await save(env.DB, row, { requests: JSON.stringify(messages), progress: JSON.stringify(progress), status }), status };
 }
 
-/** Add what the reporter says. An answer puts the report back in the queue, whatever its status was. */
-const reply = (env, row, message, bodies) =>
-  insist(env.DB, row, row => say(env, row, { ...message, from: "reporter" }, "received", bodies));
+/** Add a report to another one as a reply. It goes back in the queue, whatever its status was. */
+async function append(env, row, id, report) {
+  const { bodies, files } = await unpack(report);
+  await insist(env.DB, row, row => say(env, row, { id, from: "reporter", text: report.message,
+    ...files.length && { markdown: report.markdown, files } }, "received", bodies));
+}
 
 async function answer(request, env, row, base) {
   const report = await receive(request);
-  const { bodies, files } = await unpack(report);
   const id = report.fields.id ?? crypto.randomUUID();
-  await reply(env, row, { id, text: report.message, ...files.length && { markdown: report.markdown, files } }, bodies);
+  await append(env, row, id, report);
   const paths = waiting(await owned(env.DB, row.id, row.subject), id);
   return paths.length ? json({ uploads: uploads(`${addresses(base, row.id).report}/messages/${id}`, paths) }) :
     new Response(null, { status: 204, headers });
@@ -342,9 +345,16 @@ async function answer(request, env, row, base) {
 
 async function answerForm(request, env, row) {
   check(request.headers.get("Origin") === new URL(request.url).origin, 403, "Reply from the report's own page.");
-  const form = new URLSearchParams(await (await readBody(request, 64 << 10)).text());
-  check(uuid.test(form.get("id")), 400, "Reply from the report's own page.");
-  await reply(env, row, { id: form.get("id"), text: form.get("text") ?? "" });
+  check(["multipart/form-data", "application/x-www-form-urlencoded"].includes(kind(request)), 415, "Reply from the report's own page.");
+  const body = await readBody(request, maxBytes + (64 << 10));
+  const form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") } }).formData()
+    .catch(() => { throw new Problem(400, "This isn't a readable form."); });
+  const id = form.get("id");
+  check(uuid.test(id), 400, "Reply from the report's own page.");
+  const message = String(form.get("text") ?? "");
+  // A browser sends a nameless, empty file if nobody chose one.
+  const files = form.getAll("files").filter(file => typeof file !== "string" && (file.name || file.size));
+  if (message.trim() || files.length) await append(env, row, id, await writeReport({ message, fields: { id }, files }));
   return new Response(null, { status: 303, headers: { ...headers, Location: `/tracker/${row.id}#reply` } });
 }
 

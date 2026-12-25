@@ -8,7 +8,7 @@ const item = {
   message: "</p><script>alert(1)</script>",
   files: [{ path: 'attachments/<button>"&', size: 42 }, { path: "data/late.json", size: 1 }],
   missing: ["data/late.json"],
-  messages: [{ time: "2026-12-20T13:00:00Z", from: "team", text: "<script>?" }],
+  messages: [{ time: "2026-12-20T13:00:00Z", id: "1", from: "team", text: "<script>?", files: [], missing: [] }],
 };
 
 test("the list links to reports without showing their messages", async () => {
@@ -57,4 +57,15 @@ test("private pages disable caching, scripts, framing and referrers", async () =
   // The reply form needs its Origin header.
   assert.equal(detail(item).headers.get("Referrer-Policy"), "same-origin");
   assert.match(await security().text(), /revoke sessions/);
+});
+
+test("a reply shows its own pictures and files", async () => {
+  const reply = { id: "r1", time: "2026-12-20T14:00:00Z", from: "reporter", text: "", missing: ["attachments/late.mov"],
+    files: [{ path: "attachments/list.png", size: 9 }, { path: "attachments/late.mov", size: 9 }, { path: "attachments/log.txt", size: 9 }] };
+  const html = await detail({ ...item, messages: [...item.messages, reply] }).text();
+  const talk = html.split('aria-label="Conversation"')[1];
+  assert.ok(talk.includes(`<img src="/reports/${item.id}/messages/r1/files/attachments%2Flist.png?show"`));
+  assert.ok(talk.includes(`href="/reports/${item.id}/messages/r1/files/attachments%2Flog.txt" download`));
+  assert.match(talk, /late\.mov<\/bdi> <span class="quiet">hasn’t arrived/);
+  assert.match(html, /enctype="multipart\/form-data"/);
 });

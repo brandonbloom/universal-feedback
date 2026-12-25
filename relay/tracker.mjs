@@ -19,6 +19,7 @@ const icon = path => `<svg class="icon" aria-hidden="true" viewBox="0 0 20 20" f
 const icons = {
   back: icon("M12 4 6 10l6 6"),
   file: icon("M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5v-9.5ZM11.5 2.5v4h4"),
+  clip: icon("m16.5 9.5-6.6 6.6a3.9 3.9 0 0 1-5.5-5.5l7-7a2.6 2.6 0 0 1 3.7 3.7l-7 7a1.3 1.3 0 0 1-1.9-1.8l6.5-6.5"),
   lock: icon("M5.5 9h9A1.5 1.5 0 0 1 16 10.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9ZM6.8 9V6.2a3.2 3.2 0 0 1 6.4 0V9"),
   search: icon("M13 13l4 4M14.5 8.75a5.75 5.75 0 1 1-11.5 0 5.75 5.75 0 0 1 11.5 0Z"),
 };
@@ -99,17 +100,30 @@ a.file:hover { background: var(--hover); }
 .talk .mine { justify-self: end; }
 .talk header { padding: 0 .9rem .2rem; font-size: .8125rem; color: var(--quiet); }
 .talk .mine header { text-align: right; }
+.talk article > * + * { margin-top: .4rem; }
+.talk .story { gap: .4rem; margin-top: 0; }
+.talk .mine .story { justify-items: end; }
+.talk .mine :is(.gallery, .files) { justify-content: end; }
+.talk .picture img { max-height: 20rem; }
 .talk .message { width: fit-content; padding: .6rem .9rem; border-radius: 1.1rem; border-bottom-left-radius: .3rem; background: var(--blue-soft); }
 .talk .mine .message { width: fit-content; margin-left: auto; border-radius: 1.1rem; border-bottom-right-radius: .3rem; background: var(--field); }
-.reply { display: flex; align-items: flex-end; gap: .4rem; margin-top: 1.5rem; padding: .35rem; border: 1px solid var(--line); border-radius: 1rem; }
+.reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .2rem .4rem; margin-top: 1.5rem; padding: .35rem; border: 1px solid var(--line); border-radius: 1rem; }
 .reply:focus-within { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
-.reply textarea { flex: 1; min-width: 0; min-height: 2.5rem; max-height: 16rem; padding: .5rem .65rem; resize: none; field-sizing: content; font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+.reply textarea { grid-column: 1 / -1; width: 100%; min-height: 2.5rem; max-height: 16rem; padding: .5rem .65rem; resize: none; field-sizing: content; font: inherit; color: inherit; background: none; border: 0; outline: 0; }
 @supports not (field-sizing: content) { .reply textarea { height: 4.5rem; } }
 textarea::placeholder, input::placeholder { color: var(--quiet); opacity: 1; }
 button { min-height: 2.5rem; padding: 0 1.1rem; font: inherit; font-weight: 600; color: var(--paper); background: var(--ink); border: 0; border-radius: .7rem; cursor: pointer; }
 button:hover { opacity: .88; }
 button:active { transform: scale(.97); }
-.reply:has(textarea:placeholder-shown) button { color: var(--quiet); background: var(--field); }
+/* The whole row takes a click or a dropped file. Once there is one, the browser's own field names it. */
+.attach { position: relative; display: flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .55rem; border-radius: .7rem; color: var(--quiet); font-size: .9375rem; cursor: pointer; }
+.attach:hover { color: var(--ink); background: var(--hover); }
+.attach:focus-within:has(:focus-visible) { outline: 2px solid var(--blue); }
+.attach input { flex: 1; min-width: 0; padding: .5rem 0; font: inherit; color: var(--ink); outline: 0; cursor: pointer; }
+.attach input:invalid { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.attach input:valid::file-selector-button { display: none; }
+.attach:has(input:valid) span { display: none; }
+.reply:has(textarea:invalid):has(input:invalid) button { color: var(--quiet); background: var(--field); pointer-events: none; }
 .end { margin-top: 1.5rem; }
 
 .plain h1 { margin-top: 1rem; font-size: 1.5rem; line-height: 1.25; }
@@ -223,26 +237,19 @@ function size(bytes) {
 
 const picture = /\.(png|jpe?g|gif|webp)$/i;
 
-function attachment({ id, missing }, { path, size: bytes }, label) {
-  const title = escape(path.split("/").at(-1));
-  const address = `/reports/${encodeURIComponent(id)}/files/${encodeURIComponent(path)}`;
+function attachment({ address, missing }, { path, size: bytes }, label) {
+  const name = path.split("/").at(-1);
+  const title = escape(name);
+  const link = `${address}/files/${encodeURIComponent(path)}`;
   if (missing.includes(path)) return `<span class="file">${icons.file}<span><bdi>${title}</bdi> <span class="quiet">hasn’t arrived yet</span></span></span>`;
-  if (picture.test(path)) return `<a class="picture" href="${address}?show"><img src="${address}?show" alt="${escape(label || path.split("/").at(-1))}" loading="lazy"></a>`;
-  return `<a class="file" href="${address}" download>${icons.file}<span><bdi>${title}</bdi> <span class="quiet">${size(bytes)}</span></span></a>`;
+  if (picture.test(path)) return `<a class="picture" href="${link}?show"><img src="${link}?show" alt="${escape(label || name)}" loading="lazy"></a>`;
+  return `<a class="file" href="${link}" download>${icons.file}<span><bdi>${title}</bdi> <span class="quiet">${size(bytes)}</span></span></a>`;
 }
 
-function entry({ time, from, text, bundle }, zone, asking) {
-  const team = from === "team";
-  return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Reply" : "You"}</strong> · ${when(time, zone)}</header>
-    ${text.trim() ? `<p class="message">${escape(text)}</p>` : ""}
-    ${bundle ? `<p class="quiet"><a href="${escape(bundle)}" download>Save its files</a></p>` : ""}</article>`;
-}
-
-function report(item, { here, zone }, heading) {
-  const { id, ref, subject, message, files, messages, status, needsReply } = item;
-  const { text, tone } = state(item);
-  const byPath = new Map(files.map(file => [file.path, file]));
-  const story = splitMessage(message, [...byPath.keys()]).map(({ text, file, label }) => {
+/** Show a report or a reply the way it was written: files where the message puts them, then the rest. */
+function written(item) {
+  const byPath = new Map(item.files.map(file => [file.path, file]));
+  const story = splitMessage(item.message, [...byPath.keys()]).map(({ text, file, label }) => {
     if (text !== undefined) return `<p class="message">${escape(text)}</p>`;
     const placed = byPath.get(file);
     byPath.delete(file);
@@ -252,19 +259,34 @@ function report(item, { here, zone }, heading) {
   const shown = rest.filter(({ path }) => picture.test(path) && !item.missing.includes(path));
   const others = rest.filter(file => !shown.includes(file));
   const group = (kind, list) => list.length ? `<div class="${kind}">${list.map(file => attachment(item, file)).join("")}</div>` : "";
+  return (story.length ? `<div class="story">${story.join("")}</div>` : "") + group("gallery", shown) + group("files", others);
+}
+
+function entry({ id, time, from, text, files, missing }, report, zone, asking) {
+  const team = from === "team";
+  return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Reply" : "You"}</strong> · ${when(time, zone)}</header>
+    ${written({ address: `${report}/messages/${encodeURIComponent(id)}`, message: text, files, missing })}</article>`;
+}
+
+function report(item, { here, zone }, heading) {
+  const { id, ref, subject, messages, status, needsReply } = item;
+  const { text, tone } = state(item);
+  const address = `/reports/${encodeURIComponent(id)}`;
   const prompt = needsReply ? "Your reply" : [labels.resolved, labels.closed].includes(status) ? "Reply to reopen" : "Add a message";
+  // Either field is enough. "required" only lets the styles see which are empty, so the browser must not insist.
+  const optional = `required aria-required="false" aria-invalid="false"`;
   return `<main class="pane">${back(here)}
     <${heading} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${heading}>
     <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${when(item.received, zone)} · ${escape(ref)}</span></div>
-    ${story.length ? `<div class="story">${story.join("")}</div>` : ""}
-    ${group("gallery", shown)}${group("files", others)}
-    ${messages.length ? `<section class="talk" aria-label="Conversation">${messages.map((message, i) => entry(message, zone, needsReply && i === messages.length - 1)).join("")}</section>` : ""}
-    <form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply">
+    ${written({ ...item, address })}
+    ${messages.length ? `<section class="talk" aria-label="Conversation">${messages.map((message, i) => entry(message, address, zone, needsReply && i === messages.length - 1)).join("")}</section>` : ""}
+    <form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="id" value="${crypto.randomUUID()}">
-      <textarea name="text" rows="1" maxlength="16384" placeholder="${prompt}" aria-label="${prompt}" required></textarea>
+      <textarea name="text" rows="1" maxlength="16384" placeholder="${prompt}" aria-label="${prompt}" ${optional}></textarea>
+      <label class="attach">${icons.clip}<span>Add files</span><input type="file" name="files" multiple ${optional}></label>
       <button type="submit">Send</button>
     </form>
-    <p class="end quiet"><a href="/reports/${encodeURIComponent(id)}/bundle" download>Save a copy</a></p></main>`;
+    <p class="end quiet"><a href="${address}/bundle" download>Save a copy</a></p></main>`;
 }
 
 /** List reports. A wide window also has room for one of them, `open`. */

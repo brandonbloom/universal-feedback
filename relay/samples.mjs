@@ -40,7 +40,8 @@ const phone = new File([draw(390, 700, [[0, 0, 390, 90, mint], [24, 44, 140, 16,
 const samples = [
   { age: 20 * 6e4, subject: "Search results appear twice", message: "Every result shows up two times when I search from the home page.", ask: "Which browser are you using?" },
   { age: 3 * hour, subject: "Search filters reset on return", status: "in_progress", files: [catalog],
-    message: "I filtered the list and opened a result.\n\n![The filtered list](attachments/results.png)\n\nThen I went back, and every result was there again." },
+    message: "I filtered the list and opened a result.\n\n![The filtered list](attachments/results.png)\n\nThen I went back, and every result was there again.",
+    added: { message: "It happens with a saved search too, but only on a small screen.", files: [phone] } },
   { age: 5 * hour, message: "Can the weekly summary come on Sunday evening instead of Monday morning? I plan the week on Sundays." },
   { age: day, subject: "Checkout button hidden", status: "resolved", message: "On my phone, the button sits under the keyboard until I scroll.",
     files: [phone, new File([JSON.stringify({ sample: "x".repeat(18e3) })], "console.json")],
@@ -56,7 +57,7 @@ export async function fill({ db, env }) {
   const user = { kind: "user", subject: "sample" };
   const call = (identity, path, type, body, revision) => handle(new Request("http://localhost" + path, { method: "POST", body,
     headers: { "Content-Type": type, ...revision && { "If-Match": `"${revision}"` } } }), env, identity);
-  for (const { age, subject, message, files, status, ask, answer, more } of samples.toReversed()) {
+  for (const { age, subject, message, files, status, ask, answer, more, added } of samples.toReversed()) {
     const report = await writeReport({ message, fields: subject ? { subject } : {}, files });
     const body = await packReport(report);
     await call(user, "/feedback", body.type, body);
@@ -67,6 +68,10 @@ export async function fill({ db, env }) {
     };
     if (ask) await agent("messages", { text: ask });
     if (answer) await call(user, "/reports/" + id, "text/markdown", answer);
+    if (added) {
+      const reply = await packReport(await writeReport(added));
+      await call(user, "/reports/" + id, reply.type, reply);
+    }
     if (more) await agent("messages", { text: more });
     if (status) await agent("status", { status });
     const sent = Date.now() - age;
