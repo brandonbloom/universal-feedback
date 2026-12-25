@@ -131,6 +131,29 @@ def check_screenshots(page):
     expect(viewer).to_be_hidden()
 
 
+def check_sections(page):
+    page.set_viewport_size({"width": 1200, "height": 800})
+    page.goto(origin + base + "macos.html")
+    # The Apps group starts below the fold of the sidebar.
+    expect(page.locator(".sidebar [aria-current]")).to_be_in_viewport()
+    link = page.locator(".sidebar .contents a").nth(2)
+    link.click()
+    expect(link).to_have_class("here")
+    expect(page.locator(page.evaluate("location.hash"))).to_be_in_viewport()
+    page.locator(".around [rel=next]").click()
+    page.wait_for_url(origin + base + "extension.html")
+    page.set_viewport_size({"width": 390, "height": 700})
+    folded = page.locator(".on-page")
+    expect(folded.get_by_role("link").first).to_be_hidden()
+    folded.locator("summary").tap()
+    folded.get_by_role("link").nth(1).tap()
+    expect(folded.get_by_role("link").first).to_be_hidden()
+    page.goto(origin + base + "handbook.html")
+    broken = page.evaluate("""[...document.querySelectorAll("a[href^='#']")]
+      .map(a => a.getAttribute("href").slice(1)).filter(id => !document.getElementById(id))""")
+    assert not broken, broken
+
+
 def check_floating_feedback(page):
     page.goto(origin + base + "sink.html")
     button = page.get_by_role("button", name="Feedback", exact=True)
@@ -183,6 +206,12 @@ with sync_playwright() as p:
     expect(field).to_have_value("")
     field.fill("privacy")
     expect(matches.first).to_be_visible()
+    expect(matches.first.locator("mark").first).to_contain_text("privacy", ignore_case=True)
+    page.keyboard.press("Escape")
+    expect(field).to_be_hidden()
+    page.keyboard.press("Control+k")
+    field.fill("privacy")
+    expect(matches.first).to_be_visible()
     page.keyboard.press("ArrowDown")
     expect(matches.first).to_be_focused()
     page.keyboard.press("Escape")
@@ -192,6 +221,7 @@ with sync_playwright() as p:
     for scheme in ("light", "dark"):
         check_theme(page, scheme)
     check_screenshots(page)
+    check_sections(page)
     check_floating_feedback(page)
     page.goto(origin + base + "demo.html")
     page.get_by_label("New task").fill("Private task")
