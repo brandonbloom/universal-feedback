@@ -9,7 +9,7 @@ UFB is one way to give feedback on any app or website, whether or not its makers
 
 This is an unstable, local-first reference implementation for capturing and delivering feedback. A report is [one Markdown file](spec/sink.md), alone or in a ZIP with its files. The [Go MCP server](docs/mcp.md) ships in the CLI.
 
-**Review draft · CalVer 2026.12.22 · web SDK 0.3.0, other SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** There is no commitment yet to API stability, compatibility or publication.
+**Review draft · CalVer 2026.12.22 · web SDK 0.3.1, other SDKs 0.1.0 · all features alpha under [StableVer](https://github.com/brandonbloom/StableVer).** There is no commitment yet to API stability, compatibility or publication.
 
 **New here?** Start with the [design goals](docs/vision.md) and [roadmap](docs/roadmap.md). To report a vulnerability, see the [security policy](SECURITY.md).
 

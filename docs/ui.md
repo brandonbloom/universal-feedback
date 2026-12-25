@@ -248,6 +248,12 @@ There is one prominent button, and it names what happens next: **Send**, **Open 
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 
+### Show what the reporter doesn’t already expect
+
+An app’s own feedback form reports to the app’s owner, who can be assumed to know the app’s version, page and similar facts already. Keep those out of the draft. List them by name in the fine print, such as under **Privacy controls**, where people can leave them out.
+
+A standalone composer belongs to the reporter, not to the site, so it shows in the draft what it adds about the app.
+
 ### Everything is added from one row
 
 One row of buttons adds everything to the draft: files, a capture, **From**, a signature, the app’s details and any field the receiver asks for. Show the most likely ones as buttons, starting with files and capture. Put the rest in a **+** menu at the end of the row, by name. A suggestion the person dismissed moves there too.

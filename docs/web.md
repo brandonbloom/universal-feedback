@@ -1,13 +1,13 @@
 # Web SDK
 
-[Official SDKs](clients.html) · Alpha 0.3.0
+[Official SDKs](clients.html) · Alpha 0.3.1
 
 The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer. See [what loads when](#sizes) for the cost of adding a Feedback button.
 
 <h2 id="install">Install</h2>
 
 ```sh
-npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.3.0/fulbloom-ufb-0.3.0.tgz
+npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.3.1/fulbloom-ufb-0.3.1.tgz
 ```
 
 Each [release](https://github.com/brandonbloom/universal-feedback/releases) has one version, which never changes. The package isn't on the npm registry yet. Any alpha version can change the API, so read the [changelog](changelog.html) before you move to a newer one.
@@ -35,7 +35,7 @@ feedbackButton.onclick = () => present({
 
 Reports go to `/feedback` on your own site, in the format the [sink spec](sink.html) describes. A few lines of server code are enough to take them.
 
-`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. The composer shows them on one line beside **App details**, such as “Reader 1.2.0 / Player”, and people can leave them out. It never adds the page's address or title by itself.
+`fields` holds what you already know. Use the spec's names where one fits and your own otherwise. You already know what your own site sends, so the form lists them under **Privacy controls**, where people can leave them out. A `standalone` form shows them in the draft, beside **App details**. It never adds the page's address or title by itself.
 
 Set `subjectSource` to `"generated"` if software suggested the subject. The composer marks it until the person edits it. The mark isn't sent.
 
@@ -308,7 +308,7 @@ Choose the paperclip or drop one or more files onto the open draft. Check the pr
 
 Choose the camera, then **Record screen**, and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Clear **App details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
+Open **Privacy controls** to see the app details, and clear **App details** to leave them out. You can also remove individual files or add optional diagnostics. Paste a PNG, JPEG, GIF or WebP image into the message to attach it. Select an image or choose **Enlarge video** to inspect a larger preview. Press Escape to return to the draft.
 
 Open **More actions** beside **Send** and choose **Save a copy** to download the report without sending it. It is a Markdown file, or a `.ufb` ZIP if there are other files. Sending the unchanged draft keeps its ID. After an edit, it is a separate report.
 
@@ -316,7 +316,7 @@ The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#
 
 The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The count is in session storage. If storage is unavailable, reloading the page resets the count.
 
-After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
+After adding text or an attachment, expand **Privacy controls** to scrub it. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
 For a custom UI, scrub the draft before writing the report. Render previews as text and keep them local.
 

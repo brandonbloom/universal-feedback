@@ -280,8 +280,14 @@ with sync_playwright() as playwright:
     page.locator("#generated").wait_for()
     details_keys = {"app", "component", "version"}
     context = page.get_by_role("checkbox", name="Include app details", exact=True)
+    privacy = page.locator("#privacy summary")
+    # The site already knows these, so its own form keeps them in the fine print.
+    expect(page.locator("#app-details")).to_be_hidden()
+    privacy.click()
     expect(page.locator("#context input[type=checkbox]")).to_have_count(1)
-    expect(context).to_have_accessible_description("Sample 1.2.0 / Player")
+    expect(page.locator("#app-details dt")).to_have_text(["app", "version", "component"])
+    expect(page.locator("#app-details dd")).to_have_text(["Sample", "1.2.0", "Player"])
+    expect(context).to_have_accessible_description(re.compile("Sample.*1.2.0.*Player"))
     assert context.is_checked()
     page.locator("#add-tool").click()
     page.get_by_text("Outline", exact=True).click()
@@ -289,10 +295,7 @@ with sync_playwright() as playwright:
     page.locator("input[type=file]").set_input_files(
         {"name": "binary.bin", "mimeType": "application/octet-stream", "buffer": b"sample"}
     )
-    privacy = page.locator("#privacy summary")
     identifier = page.get_by_label("Identifier to remove")
-    expect(identifier).to_be_hidden()
-    privacy.click()
     identifier.fill("canary")
     assert "privacy.js" not in requests
     page.get_by_text("Preview scrub").click()
@@ -398,7 +401,8 @@ with sync_playwright() as playwright:
           },
         });
     }""")
-    expect(context).to_have_accessible_description("Guide / Search")
+    privacy.click()
+    expect(context).to_have_accessible_description(re.compile("Guide.*Search"))
     context.uncheck()
     page.get_by_role("checkbox", name="Include reporting app").uncheck()
     page.get_by_role("button", name="Send", exact=True).click()

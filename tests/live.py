@@ -116,6 +116,7 @@ def docs_feedback(browser):
     page.get_by_role("button", name="Remove remove.txt", exact=True).click()
     assert message.input_value() == "Synthetic docs feedback"
     page.get_by_label("Subject", exact=True).fill("Clarify the example")
+    page.locator("#privacy summary").click()
     details = page.get_by_role("checkbox", name="Include app details", exact=True)
     assert details.is_checked()
     context = page.locator("#app-details").inner_text()
