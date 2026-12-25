@@ -76,3 +76,14 @@ These changes are in the alpha source builds. An installed app may have a differ
 - On Mac, review a suggested screenshot in the draft. Choose **Exclude** to leave it out. If you leave the default selection unchanged, the app asks before sharing it.
 - The [iOS app](ios.html) saves a recovery copy while you edit. If you cancel with unsaved changes, you can keep editing, save the draft or discard the changes.
 - The [iOS app](ios.html) shows a count of unanswered questions for supported reports. Open the report and follow the link to answer in the tracker.
+
+## Web SDK 0.2.0 (2026-12-25)
+
+[Install it](web.html#install) as a package.
+
+- **Change your code:** `audience` is now `visibility` in `delivery`. The old name is ignored, so a public form would lose its warning.
+- Drafts [save themselves](web.html#drafts) in your site’s browser storage for 30 days.
+- Optional details from your `form` are added from the row beside **Send**. Mark one `important: true` to show it from the start.
+- The form has a new look, and problems appear beside the button that fixes them.
+- People can say who they are in [**From**](web.html#from).
+- `@fulbloom/ufb/shake` opens the form when someone [shakes a phone](web.html#shake).
