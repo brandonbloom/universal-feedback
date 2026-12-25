@@ -16,7 +16,27 @@
   context.fillText("Sort by title ↓", 530, 156);
   context.fillText("No matching books", 44, 258);
 
-  Object.defineProperty(window, "indexedDB", { value: undefined });
+  // A sandboxed frame has no storage, so the popup's drafts stay in memory.
+  if (location.pathname.endsWith("/popup.html")) {
+    const stores = { drafts: new Map(), files: new Map() };
+    const later = (target, event, result) => {
+      target.result = result;
+      setTimeout(() => target[event]?.());
+      return target;
+    };
+    const objectStore = name => ({
+      get: key => later({}, "onsuccess", stores[name].get(key)),
+      getAll: () => later({}, "onsuccess", [...stores[name].values()]),
+      put: (value, key) => { stores[name].set(key, value); },
+      delete: key => { stores[name].delete(key); },
+    });
+    const transaction = () => {
+      const tx = { objectStore };
+      setTimeout(() => tx.oncomplete?.(), 20);
+      return tx;
+    };
+    Object.defineProperty(window, "indexedDB", { value: { open: () => later({}, "onsuccess", { transaction }) } });
+  } else Object.defineProperty(window, "indexedDB", { value: undefined });
   Object.defineProperty(navigator, "mediaDevices", {
     value: { getDisplayMedia: async () => canvas.captureStream(2) },
   });
@@ -37,7 +57,7 @@
         form: [{ label: "Where it happened", fields: [
           { name: "platform", label: "Platform", options: ["web", "ios"] },
           { name: "browser", label: "Browser", when: { platform: ["web"] } },
-          { name: "steps", label: "What did you do just before?", multiline: true },
+          { name: "steps", label: "Steps", multiline: true },
         ] }],
       });
     }

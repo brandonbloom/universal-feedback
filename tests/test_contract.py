@@ -30,7 +30,7 @@ class Contract(TestCase):
         self.assertNotIn("<!-- embed-sizes -->", page)
         for label, names in (
             ("Page load", ["embed", "selection"]),
-            ("First open", ["composer", "draft", "draft-fields", "draft-media", "suggestions", "report", "message",
+            ("First open", ["composer", "draft", "draft-fields", "draft-media", "drafts", "suggestions", "report", "message",
                             "message-editor", "from", "destination-details", "signature", "icons"]),
             ("Screenshot or recording", ["collect"]),
             ("Preview scrub", ["privacy"]),

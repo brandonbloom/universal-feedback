@@ -29,13 +29,14 @@ export function destinationDetails(root, { name, address, visibility, privacy, q
   adoptStyles(root, css);
   const trigger = document.createElement("button"), about = document.createElement("div");
   const said = { public: "Public", private: "Private" }[visibility];
-  const label = said ?? (quiet ? "" : "Readers not stated");
+  const state = said ?? (quiet ? "" : "Readers not stated");
   trigger.type = "button";
   trigger.className = "plain about-button" + (visibility === "public" ? " public" : "");
   trigger.innerHTML = icon(visibility === "public" ? "globe" : visibility === "private" ? "lock" : "info", 15);
-  trigger.append(label);
-  trigger.title = "About this destination";
-  trigger.setAttribute("aria-label", (label ? label + ". " : "") + trigger.title);
+  // A padlock is enough for private.
+  if (visibility !== "private") trigger.append(state);
+  trigger.title = state || "About this destination";
+  trigger.setAttribute("aria-label", (state && state + ". ") + "About this destination");
   about.className = "tool-menu about";
   const line = (...parts) => {
     const row = document.createElement("div");
@@ -49,10 +50,9 @@ export function destinationDetails(root, { name, address, visibility, privacy, q
     return el;
   };
   if (name) line(isolated("strong", name), said ? " · " + said : "");
+  else if (said) line(said);
   if (address) line(isolated("span", address));
-  if (visibility === "public") line("Anyone can read reports.");
-  else if (visibility === "private") line("Only a limited group can read reports.");
-  else if (!quiet) line("It hasn’t said who can read reports.");
+  if (!said && !quiet) line("It hasn’t said who can read reports.");
   if (privacy) {
     const policy = document.createElement("a");
     Object.assign(policy, { textContent: "Privacy policy", href: privacy, target: "_blank", rel: "noreferrer" });
