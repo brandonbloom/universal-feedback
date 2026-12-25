@@ -60,7 +60,7 @@ present({ delivery: { email: "feedback@example.org" } });
 
 These match a [site description](sink.html), so you can pass what `findSite` found. A tool that isn't part of the app sets `standalone: true`, which adds a **To** line with the address and who can read reports. It can also set `fields.via` to its own name and version.
 
-Set `exportOnly: true` to offer **Save a copy** without sending.
+Set `exportOnly: true` to offer **Save** without sending.
 
 <h2 id="shake">Shake to give feedback</h2>
 

@@ -173,7 +173,7 @@ export function openComposer({
   .tool #draft-fields{flex:1 0 auto}
   .tool #actions{width:280px;max-width:92vw}
   .tool #actions label{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer}
-  .tool #actions small{padding:2px 10px 8px;font-size:12px}
+  .tool #actions small{padding:2px 10px 8px;font-size:12px}.tool #actions small:empty{display:none}
   .sharing{width:min(460px,96vw)}
   .sharing p{margin:10px 0}
   .sharing .stage img{display:block;max-width:100%;max-height:46dvh;border-radius:9px;border:1px solid var(--edge)}
@@ -201,7 +201,6 @@ export function openComposer({
   <div id="form" hidden></div>
   <div id="context" hidden></div>
   <section id="annotations" aria-label="Page annotations" hidden>
-    <small>annotations.json · Check comments and page locations for private details. No automatic redaction.</small>
     <ol></ol>
   </section>
   <div id="items"></div>
@@ -209,10 +208,9 @@ export function openComposer({
   <details id="privacy" hidden><summary>Privacy controls</summary>
   <div class="line"><input id="identifier" maxlength="128" aria-label="Identifier to remove" placeholder="Identifier to remove" autocomplete="off" spellcheck="false">
   <button type="button" id="scrub">Preview scrub</button></div>
-  <small>Preview whole, case-sensitive matches in the subject, note, filenames and text files. Applying clears app details. Text and JSON only, up to 4 MiB each.</small>
   </details></fieldset></div></form>
   <section hidden id="proposal"><h3 tabindex="-1">Preview changes</h3>
-  <p>Applying drops app details. Edited files become plain text. Excerpts show the first match in each file.</p>
+  <p id="dropped">Applying also removes app details.</p>
   <div id="results"></div>
   <div class="line end"><button id="discard" class="plain">Keep original</button><button id="apply" class="send">Apply changes</button></div></section>
   <footer><div id="toolbar"></div>
@@ -361,6 +359,7 @@ export function openComposer({
     dialog.setAttribute("aria-label", "Feedback");
     $("#send").hidden = true;
     $("#export").className = "send";
+    $("#export").textContent = "Save";
   } else if (!tool) showDestination();
   function showDestination({ missing, checking, blocked } = {}) {
     for (const old of root.querySelectorAll("#target, #notice, .security")) old.remove();
@@ -431,7 +430,9 @@ export function openComposer({
     if (save) send.before($("#export"));
     else actions.prepend($("#export"));
     $("#export").className = save ? "send" : "";
-    reason.textContent = (!delivery && (problem || missing)) || "";
+    $("#export").textContent = save ? "Save" : "Save a copy";
+    // The mark on the address already says what is wrong with it.
+    reason.textContent = (!delivery && !problem && missing) || "";
     reason.hidden = !reason.textContent;
   }
   async function showSecurity() {
@@ -645,7 +646,7 @@ export function openComposer({
       // Keep only reviewed files. Never offer the original again after a scrub.
       media.set([result.message], result.files);
       suggested.clear();
-      tell(matches(result.count) + " replaced locally. Check the draft before sharing.");
+      tell(matches(result.count) + " replaced.");
     } else tell("Original draft kept.");
     editor.focus();
   }
@@ -708,10 +709,11 @@ export function openComposer({
         );
       });
       proposal = result;
+      $("#dropped").hidden = !(includeApp && Object.keys(about).length);
       $("form").hidden = true;
       $("#proposal").hidden = false;
       $("h3").focus();
-      tell(matches(result.count) + ". No changes applied yet.");
+      tell(matches(result.count) + ".");
     } catch (err) {
       tell(err.message, "problem");
     } finally {
@@ -875,9 +877,7 @@ export function openComposer({
     // once, and leaving them out never prevents sending.
     const open = suggested.choices(
       missingEvidence(message, types).includes("a screenshot") ? "screenshot" : undefined);
-    if (open.length) notices.unshift(open.length === 1
-      ? "Your call: this could help, but it won’t be included unless you say so."
-      : "Your call: these could help, but they won’t be included unless you say so.");
+    if (open.length) notices.unshift(open.length === 1 ? "Include this?" : "Include these?");
     const offerPrivate = sending && delivery.visibility === "public" && canMark() && !secure &&
       (await import("./security.js")).offerPrivate;
     const verb = !sending ? "Save" : delivery.email ? "Open email" : "Send";

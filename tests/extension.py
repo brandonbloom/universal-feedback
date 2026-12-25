@@ -1,5 +1,6 @@
 """Offline popup tests. Pass --installed for a real Chromium toolbar capture."""
 
+import re
 import json
 import os
 import shutil
@@ -361,7 +362,7 @@ def delivery(browser):
     # The reporter can send elsewhere. Their answers come along.
     popup.message.fill("Second")
     page.get_by_label("Steps").fill("Opened a book")
-    for address, problem in (("missing.test", "Enter an email address instead"), ("sam@example", "Enter an email address"),
+    for address, problem in (("missing.test", "doesn’t say where to send"), ("sam@example", "Enter an email address"),
                              ("127.0.0.1:57704", "public website"), ("printer.local", "public website")):
         popup.find(address)
         expect(page.locator("#destination-error")).to_contain_text(problem)
@@ -418,6 +419,8 @@ def delivery(browser):
     expect(page.locator("#destination-error")).to_be_visible()
     expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
     expect(send).to_be_hidden()
+    expect(page.locator("#export")).to_have_text("Save")
+    expect(page.locator("#reason")).to_be_hidden()
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
 
@@ -430,7 +433,7 @@ def delivery(browser):
     expect(asking.page.locator("#from")).to_be_hidden()
     asking.page.locator("#more").click()
     asking.page.locator("#say-from").click()
-    expect(asking.page.locator("#from")).to_contain_text("Hear when it is <b>fixed</b>.")
+    expect(asking.page.get_by_role("combobox", name="From")).to_have_attribute("title", re.compile("Hear when it is <b>fixed</b>"))
     asking.page.get_by_role("combobox", name="From").select_option("A name…")
     asking.page.get_by_label("Name", exact=True).fill("Sam")
     assert asking.save()[0]["from"] == "Sam"
@@ -627,7 +630,7 @@ def drafts(browser):
     expect(popup.message).to_have_value("Before")
     expect(page.get_by_label("Message after screenshot.png")).to_have_value("After")
     # The destination is a new choice. Suggestions from this page stay away.
-    expect(page.locator("#reason")).to_contain_text("Choose where to send")
+    expect(page.locator("#to")).to_have_value("")
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
     _, text, files = popup.save()
@@ -696,7 +699,14 @@ def drafts(browser):
     assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
     page.locator("#clear").click()
     expect(page.locator("#exports")).to_contain_text("Nothing here yet")
+    # Opening a tab closes the popup, so ask before losing a draft.
     page.locator("#studio").click()
+    expect(page.locator(".evidence-warning")).to_contain_text("Opening Studio closes this draft.")
+    popup.button("Cancel").click()
+    assert not page.evaluate("window.opened")
+    page.locator("#studio").click()
+    popup.button("Open Studio").click()
+    page.wait_for_function("window.opened")
     assert page.evaluate("opened") == LOCAL + "/app/#recent"
     popup.button("Back to draft").click()
     expect(popup.message).to_have_value("Unfinished")
@@ -747,7 +757,7 @@ def limits(browser):
                   "window.chrome = {extension: {inIncognitoContext: true}};"):
         popup = Popup(browser, site, setup)
         page = popup.page
-        expect(page.locator("#reason")).to_contain_text("Send to any email address")
+        expect(page.locator("#reason")).to_be_hidden()
         assert not popup.lookups and not page.evaluate("window.captures")
         popup.message.fill("Still works")
         assert popup.save()[1] == "Still works"

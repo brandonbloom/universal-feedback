@@ -149,11 +149,8 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
       row.append(label);
     }
     if (field.why) {
-      const why = document.createElement("small");
-      why.id = "why-" + field.name;
-      why.textContent = field.why;
-      row.querySelector("[data-field]").setAttribute("aria-describedby", why.id);
-      row.append(why);
+      row.title = field.why;
+      row.querySelector("[data-field]").setAttribute("aria-description", field.why);
     }
     return row;
   }

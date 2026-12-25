@@ -17,7 +17,7 @@ function clean(text) {
   return words.toLowerCase() === anonymous ? anonymous : words || undefined;
 }
 
-/** What to say beside From if a site asks for an account. These composers can't sign in to one. */
+/** What From's tip says if a site asks for an account. These composers can't sign in to one. */
 export function askedBy(identity) {
   return identity && `This site asks who is writing${identity.why ? `: “${identity.why}”` : "."} You can’t sign in from here.`;
 }
@@ -60,7 +60,7 @@ export function mountFrom(root, changed) {
     set disabled(off) { select.disabled = input.disabled = off; },
     /**
      * Say what the destination learns by itself, such as an email address or the
-     * account that the page is signed in to, and what to say beside it.
+     * account that the page is signed in to, and what its tip says.
      * Only surprising should bring the line up without being asked.
      */
     learns(account, { reason, surprising = false } = {}) {
@@ -77,8 +77,9 @@ export function mountFrom(root, changed) {
     select.replaceChildren(...choices.map(([value, text]) => new Option(text, value)));
     select.value = kind;
     input.hidden = kind !== "name";
-    note.textContent = line.problem ?? why ?? "";
+    note.textContent = line.problem ?? "";
     note.hidden = !note.textContent;
+    select.title = why ?? "";
     element.hidden = !(opened || kind || shown);
   }
   select.onchange = () => {
@@ -89,7 +90,7 @@ export function mountFrom(root, changed) {
     changed();
   };
   input.oninput = () => {
-    note.textContent = line.problem ?? why ?? "";
+    note.textContent = line.problem ?? "";
     note.hidden = !note.textContent;
     changed();
   };

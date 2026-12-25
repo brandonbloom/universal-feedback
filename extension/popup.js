@@ -1,5 +1,6 @@
 import { openComposer } from "./web/composer.js";
 import { mountDestination, typedMailbox } from "./web/destination.js";
+import { confirmDraft } from "./web/draft.js";
 import { icon } from "./web/icons.js";
 import { plainText } from "./web/message.js";
 import { securityRoute } from "./web/security.js";
@@ -27,7 +28,7 @@ menu.innerHTML = `
   <button type="button" id="save-draft" disabled>Save draft</button>
   <label><input id="autosave" type="checkbox" disabled> Autosave this draft</label>
   <label><input id="remember" type="checkbox" disabled> Remember what I send</label>
-  <small id="retention">Drafts keep the message and included files on this device. History keeps the last 10 messages and where they went, without files.</small>`;
+  <small id="retention"></small>`;
 const remember = menu.querySelector("#remember");
 const autosave = menu.querySelector("#autosave");
 const saveDraft = menu.querySelector("#save-draft");
@@ -103,7 +104,7 @@ async function describeAddress(address) {
   if (address.includes("@")) throw Error("Enter an email address, such as sam@example.org.");
   const origin = publicOrigin(webPage(address));
   return findSite(origin).catch(() => {
-    throw Error("This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.");
+    throw Error("This site doesn’t say where to send feedback.");
   });
 }
 
@@ -141,8 +142,8 @@ function markSecurity(on) {
     showDestination("", place.title);
     return to.error(place.missing);
   }
-  showDestination(site || !place ? "Enter a destination or save a copy."
-    : "This site doesn’t say where to send feedback. Any email address works.", site ? placeName(site) : undefined);
+  showDestination(site || !place ? ""
+    : "This site doesn’t say where to send feedback.", site ? placeName(site) : undefined);
 }
 
 // Only a marked draft makes us read security.txt.
@@ -238,9 +239,9 @@ function showDestination(missing, text) {
   shown = { site, possible, secure };
   if (identity?.required) {
     draft.setDestination(undefined, { missing: "", form, text, security: secure });
-    return to.error("This site needs to know who is writing, and the extension can’t sign in there. Enter an email address, or save a copy.");
+    return to.error("This site needs to know who is writing, and the extension can’t sign in there.");
   }
-  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", blocked: true, form, text, security: secure });
+  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only.", blocked: true, form, text, security: secure });
   draft.setDestination({
     name, visibility, privacy, email, identity, url: send?.url,
     async send(report) {
@@ -317,12 +318,12 @@ async function readTab() {
   const tab = await activeTab().catch(() => undefined);
   if (isPrivate(tab)) canRemember = false;
   if (!tab?.id || isPrivate(tab) || !/^https?:\/\//i.test(tab.url))
-    return showDestination("Send to any email address.");
+    return showDestination();
   draft.setDestination(undefined, { missing: "Checking this site…", checking: true });
   const started = lookupId;
   openPlace = tab.url;
   lookup({ tab }).catch(() => {
-    if (lookupId === started + 1) showDestination("This site doesn’t say where to send feedback. Any email address works.");
+    if (lookupId === started + 1) showDestination("This site doesn’t say where to send feedback.");
   });
   const [image, text] = await Promise.allSettled([
     screenshot(tab),
@@ -443,7 +444,7 @@ function renderHistory() {
   try {
     const entries = readHistory();
     if (!entries.length) {
-      list.replaceChildren(element("p", "Nothing here yet. Turn on “Remember what I send” in the menu beside Send."));
+      list.replaceChildren(element("p", "Nothing here yet"));
       return;
     }
     for (const { subject, message, files, recipient, email, date } of entries) {
@@ -480,6 +481,9 @@ clear.onclick = () => {
   }
 };
 $("#studio").onclick = async () => {
+  // A new tab closes the popup, and the draft goes with it.
+  if (!draft.empty && !(editingSaved && autosave.checked && !writing) &&
+    !await confirmDraft({ message: "", types: [], root: draft.root, notices: ["Opening Studio closes this draft."], proceed: "Open Studio" })) return;
   try {
     await tabs.create({ url: "http://127.0.0.1:57704/app/#recent" });
   } catch {
@@ -616,7 +620,7 @@ $("#restore-draft").onclick = () => {
   }
   autosave.checked = Boolean(savedDraft.automatic);
   editingSaved = true;
-  showDestination("Choose where to send this draft.", "");
+  showDestination("", "");
   draft.status(savedDraft.automatic ? "Draft restored. Changes save as you go." : "Draft restored.");
   draftReady();
   recent.close();

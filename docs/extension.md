@@ -52,7 +52,7 @@ A site can suggest where to send feedback. You decide. **To** is a text field. C
 - **Another site.** Type its address, such as `example.org`, and press Return. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
 - **The open page’s site.** Pick it from the suggestions to go back.
 - **Someone you wrote to before.** If you turned on [**Remember what I send**](#history), recent addresses are suggestions too.
-- **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as a GitHub repository, **Save a copy** takes the place of **Send**.
+- **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as a GitHub repository, **Save** takes the place of **Send**.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
 

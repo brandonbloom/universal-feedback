@@ -295,7 +295,7 @@ def web(base):
         page.get_by_label("Identifier to remove").fill("sam")
         page.get_by_role("button", name="Preview scrub").click()
         page.get_by_role("button", name="Apply changes").click()
-        page.get_by_text("2 matches replaced locally", exact=False).wait_for()
+        page.get_by_text("2 matches replaced", exact=False).wait_for()
         if os.getenv("UFB_SCREENSHOTS"):
             page.screenshot(path="/tmp/ufb-composer.png")
         report = save(page)

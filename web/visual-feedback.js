@@ -69,14 +69,12 @@ export async function editAnnotations(previous = [], { design = false } = {}) {
       }
     </style>
     <section role="dialog" aria-modal="true" aria-label="Annotate page">
-      <div id="surface" tabindex="0" role="button" aria-label="Choose page target" aria-describedby="help"></div>
+      <div id="surface" tabindex="0" role="button" aria-label="Choose page target" aria-description="Use arrow keys and Enter to place a pin."></div>
       <div id="pins"></div><div id="layer"></div>
       <aside>
-        <div class="row"><strong>Page comments</strong><button id="move">Move panel</button></div>
+        <div class="row"><strong>Click or drag to comment</strong><button id="move">Move panel</button></div>
         <div id="review">
-          <small id="help">Click an element or drag a region. Use arrow keys and Enter to place a pin.</small>
           <div id="list" role="group" aria-label="Review comments"></div>
-          <small>Includes the position and element path. Page text is included only when you choose to track changes.</small>
           <div class="row"><button id="cancel">Cancel</button><button id="done">Done</button></div>
         </div>
         <form hidden>
