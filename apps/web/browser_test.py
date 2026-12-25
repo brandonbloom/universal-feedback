@@ -302,6 +302,28 @@ def exercise(browser, base, folder):
     ui("#back").click()
     ui("#history button").click()
     expect(ui("#content")).to_contain_text("Synthetic follow-up")
+    # Files can follow later, by drop, paste or picking. Each addition is a message of its own.
+    expect(ui("#post")).to_be_disabled()
+    page.evaluate("""() => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File(["dropped"], "dropped.txt", { type: "text/plain" }));
+        document.querySelector("#content").dispatchEvent(
+            new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }));
+    }""")
+    expect(ui("#additions bdi")).to_have_text(["dropped.txt"])
+    ui("#reply-files").set_input_files(dict(name="picked.txt", mimeType="text/plain", buffer=b"picked"))
+    page.get_by_role("button", name="Remove picked.txt").click()
+    # An unfinished reply waits with its report.
+    ui("#back").click()
+    ui("#history button").click()
+    expect(ui("#additions bdi")).to_have_text(["dropped.txt"])
+    ui("#post").click()
+    expect(ui("#content .mine").last).to_contain_text("dropped.txt")
+    expect(ui("#additions")).to_be_empty()
+    ui("#back").click()
+    ui("#history button").click()
+    expect(ui("#content .mine").last).to_contain_text("dropped.txt7 B")
+    expect(ui("#content .mine")).to_have_count(3)
     assert ("GET", base + "/reports") not in requests
     back_to_draft = page.get_by_role("button", name="Back to draft")
     back_to_draft.click()
@@ -774,6 +796,69 @@ def narrate(browser, base, folder):
     expect(ui("#content pre")).to_have_text(["Before", "After"])
     expect(ui("#content pre + .file + pre")).to_have_text("After")
     ui("#close").click()
+
+    # What a report left out can follow in a reply. The original stays as it was.
+    replies = []
+
+    def later(route):
+        request = route.request
+        if request.url.endswith("/reports/1") and request.method == "POST":
+            replies.append(request.post_data)
+            return route.fulfill(headers=CORS, status=415 if len(replies) == 1 else 204)
+        if request.url.endswith("/reports/1"):
+            return route.fulfill(headers=CORS, json={"report": "https://later.test/reports/1", "messages": []})
+        if request.method == "POST":
+            return route.fulfill(headers=CORS, status=201, json={"report": "https://later.test/reports/1"})
+        route.fulfill(headers=CORS, json={"name": "Later", "visibility": "private", "send": {"url": "/submit"},
+            "form": [{"label": "Setup", "fields": [{"name": "browser", "label": "Browser"}]}]})
+
+    page.route("https://later.test/**", later)
+    send_to("later.test")
+    page.get_by_role("button", name="Leave out Setup").click()
+    ui("#message").fill("It happens again")
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("sent")
+
+    # Someone who keeps feedback in this browser can add it for 30 days.
+    def restore_after(days):
+        page.reload()
+        page.evaluate("""days => {
+            const now = Date.now;
+            Date.now = () => now() + days * 864e5;
+        }""", days)
+        ui("#restore").click()
+        ui("#open").click()
+        ui("#history button").first.click()
+        expect(ui("#post")).to_be_disabled()
+
+    ui("#remember").click()
+    page.locator("dialog.ask").get_by_role("button", name="Replace").click()
+    expect(ui("#storage")).to_have_text("Saved")
+    restore_after(29)
+    expect(ui("#reply-add")).to_be_visible()
+    ui("#reply-add").click()
+    page.get_by_role("button", name="Browser", exact=True).click()
+    expect(ui("#additions bdi")).to_have_text(["Browser"])
+    expect(ui("#reply-add")).to_be_hidden()
+    ui("#post").click()
+    expect(ui("#progress")).to_have_class("problem")
+    expect(ui("#additions bdi")).to_have_text(["Browser"])
+    ui("#post").click()
+    expect(ui("#content .mine").last).to_contain_text("Browser: Chrom")
+    assert replies[0] == replies[1] and "Browser: " in replies[1]
+    expect(ui("#additions")).to_be_empty()
+    ui("#close").click()
+    send_to("later.test")
+    page.get_by_role("button", name="Leave out Setup").click()
+    ui("#message").fill("Once more")
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("sent")
+    expect(ui("#storage")).to_have_text("Saved")
+    restore_after(31)
+    expect(ui("#follow")).to_be_visible()
+    expect(ui("#reply-add")).to_be_hidden()
+    ui("#close").click()
+    ui("#remember").uncheck()
 
     # An opened bundle shows the same story, read-only.
     ui("#bundle").set_input_files(path)
