@@ -31,7 +31,7 @@ class Contract(TestCase):
         for label, names in (
             ("Page load", ["embed", "selection"]),
             ("First open", ["composer", "draft", "draft-fields", "draft-media", "drafts", "suggestions", "report", "message",
-                            "message-editor", "message-marks", "secrets", "send-check", "from", "destination-details", "signature", "icons"]),
+                            "message-editor", "message-marks", "secrets", "send-check", "from", "destination-details", "signature", "icons", "id"]),
             ("Screenshot or recording", ["collect"]),
             ("Preview scrub", ["privacy"]),
             ("Annotate page", ["visual-feedback"]),
