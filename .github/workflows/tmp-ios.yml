@@ -3,28 +3,35 @@ on:
   push:
     branches: [claude/project-thread-9idbhg]
 concurrency:
-  group: tmp-ios-typing-fix
+  group: tmp-ios-final
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  screens:
+  tests:
     strategy:
       fail-fast: false
       matrix:
-        test: [testTyping]
-        try: [1, 2, 3]
+        try: [1]
     runs-on: xcode-27
-    timeout-minutes: 24
+    timeout-minutes: 18
     env:
-      TEST: ${{ matrix.test }}
+      ARGS: -project apps/ios/Feedback.xcodeproj -scheme Feedback -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO -enableCodeCoverage NO
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: bash .github/tmp-shots.sh after prepare
-      - run: bash .github/tmp-shots.sh after build
-      - if: matrix.test == 'testDraft'
-        run: bash .github/tmp-shots.sh after package
-      - timeout-minutes: 15
-        run: bash .github/tmp-shots.sh after screens
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec apps/ios/project.yml
+          id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}'); echo "ID=$id" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing -destination "id=$id" $ARGS > /tmp/build.log 2>&1 || { grep error: /tmp/build.log; exit 1; }
+      - run: |
+          perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl boot "$ID" || true
+          perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$ID" | tail -1; sleep 20; uptime
+      - timeout-minutes: 8
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 400 nice -n 10 xcodebuild test-without-building -destination "id=$ID" $ARGS > /tmp/test.log 2>&1 || failed=1
+          uptime; grep -E "error:|failed|Executed|started" /tmp/test.log | tail -40 | cut -c1-250
+          grep -aE "Tests.swift:[0-9]+|OVERWRITE" /tmp/test.log | cut -c1-700 | head -40
+          exit ${failed:-0}
