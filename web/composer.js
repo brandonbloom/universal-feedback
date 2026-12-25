@@ -34,6 +34,8 @@ export function openComposer({
   validateSubject(subject);
   if (!delivery && !tool) delivery = { url: "/feedback" };
   const host = document.createElement("div");
+  // Lets shake.js see that a draft is open.
+  host.toggleAttribute("data-ufb-composer", true);
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
   :host{all:initial}
@@ -392,7 +394,7 @@ export function openComposer({
         const to = document.createElement("div");
         to.id = "target";
         to.append(...destinationDetails(root, {
-          name: delivery?.name, audience: delivery?.audience, privacy: delivery?.privacy, choices,
+          name: delivery?.name, visibility: delivery?.visibility, privacy: delivery?.privacy, choices,
           address: delivery?.email ? undefined : recipient(true),
           quiet: !delivery || Boolean(delivery.email),
         }));
@@ -403,7 +405,7 @@ export function openComposer({
     else from.learns(delivery?.from, { reason: askedBy(delivery?.identity), surprising: Boolean(delivery?.from) });
     signature.email = Boolean(delivery?.email);
     // A standalone draft says who can read it beside To.
-    const warning = delivery?.notice || (delivery?.audience === "public" && !standalone && "Anyone can read this report.");
+    const warning = delivery?.notice || (delivery?.visibility === "public" && !standalone && "Anyone can read this report.");
     if (warning) {
       const notice = document.createElement("p");
       notice.id = "notice";
@@ -446,7 +448,7 @@ export function openComposer({
     else if (on) {
       usual = delivery;
       const [{ securityContact }, { securityRoute }] = await Promise.all([import("./sink.js"), import("./security.js")]);
-      const route = securityRoute({ contact: securityContact(usual.security), audience: usual.audience });
+      const route = securityRoute({ contact: securityContact(usual.security), visibility: usual.visibility });
       secure = { route };
       delivery = route.kind === "email" ? { email: route.contact.email } : route.kind === "usual" ? usual : undefined;
       showDestination();
@@ -863,7 +865,7 @@ export function openComposer({
       const size = files.reduce((sum, { file }) => sum + file.size, 0);
       if (delivery.email && size > 14e6)
         notices.push("These files may be too large to email. Many mail services stop at about 20 MB.");
-      if (delivery.audience === "public") notices.push("Anyone will be able to read this report.");
+      if (delivery.visibility === "public") notices.push("Anyone will be able to read this report.");
     }
     // Ordinary suggestions are easy to ignore. Important ones ask for a choice
     // once, and leaving them out never prevents sending.
@@ -872,7 +874,7 @@ export function openComposer({
     if (open.length) notices.unshift(open.length === 1
       ? "Your call: this could help, but it won’t be included unless you say so."
       : "Your call: these could help, but they won’t be included unless you say so.");
-    const offerPrivate = sending && delivery.audience === "public" && canMark() && !secure &&
+    const offerPrivate = sending && delivery.visibility === "public" && canMark() && !secure &&
       (await import("./security.js")).offerPrivate;
     const verb = !sending ? "Save" : delivery.email ? "Open email" : "Send";
     return confirmDraft({

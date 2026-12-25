@@ -20,7 +20,7 @@ export { selectedPageText };
  * @param {string} [options.delivery.url] Address that takes the report.
  * @param {string} [options.delivery.email] An email address to use instead. The person's mail app sends it.
  * @param {string} [options.delivery.name] Who receives it, for display.
- * @param {"public"|"private"} [options.delivery.audience] Who can read reports. A public one is announced and confirmed.
+ * @param {"public"|"private"} [options.delivery.visibility] Who can read reports. A public one is announced and confirmed.
  * @param {string} [options.delivery.security] Where security problems go instead: an email address or an https page.
  * With it, the person can say that a report is about one.
  * @param {string} [options.delivery.from] The account that the receiver will know, for a person who is signed in to

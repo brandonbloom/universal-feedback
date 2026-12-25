@@ -148,11 +148,11 @@ func TestDiscover(t *testing.T) {
 		status, body = code, text
 		return Client{}.Discover(t.Context(), server.URL+"/some/page?q=1")
 	}
-	site, err := try(200, `{"name":"Board","audience":"everyone?","send":{"url":"/in","extra":1},"tracker":{"reports":"/r"},"new":{}}`)
+	site, err := try(200, `{"name":"Board","visibility":"everyone?","send":{"url":"/in","extra":1},"tracker":{"reports":"/r"},"new":{}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if site.Send.URL != server.URL+"/in" || site.Tracker.Reports != server.URL+"/r" || site.Audience != "" {
+	if site.Send.URL != server.URL+"/in" || site.Tracker.Reports != server.URL+"/r" || site.Visibility != "" {
 		t.Error(site)
 	}
 	for name, c := range map[string]struct {

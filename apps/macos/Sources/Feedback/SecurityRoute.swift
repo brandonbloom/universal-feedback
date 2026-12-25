@@ -14,7 +14,7 @@ enum SecurityRoute: Equatable, Sendable {
     static func find(_ page: String, using connection: Connection = .direct) async throws -> SecurityRoute {
         let site = try? await Site.find(page, using: connection)
         if let contact = try await SecurityContact.find(page, site: site, using: connection) { return .contact(contact) }
-        return site?.audience == .private ? .usual : .none
+        return site?.visibility == .private ? .usual : .none
     }
 
     /// The address for an ordinary email, if that is how to reach the contact.

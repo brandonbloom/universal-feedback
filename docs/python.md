@@ -42,7 +42,7 @@ from ufb.sink import Client
 
 with Client() as client:
     site = client.find("https://example.org/some/page")
-    # Show the message, the files, site["name"], site["send"]["url"] and site["audience"] first.
+    # Show the message, the files, site["name"], site["send"]["url"] and site["visibility"] first.
     answer = client.send(site, report)
 ```
 

@@ -58,7 +58,7 @@ Your answers come along when you switch. Any that the new site doesn’t ask for
 
 If you found a security problem, open the details at the end of **To** and choose **Security problem?** to [report it privately](security.html).
 
-Names and audience are the site’s own claims, so check the address before sharing private details. If a site doesn’t say who can read reports, the popup tells you.
+The name and visibility are the site’s own claims, so check the address before sharing private details. If a site doesn’t say who can read reports, the popup tells you.
 
 The lookup sends no page path, query, cookies or draft, and skips private windows. If the page changes while the popup is open, the popup won’t send the report.
 

@@ -8,16 +8,18 @@ Assume people know their settings and their system. They come back often enough 
 
 Someone who learned one UFB screen should recognize the next one. Share what they learn: the order of a draft, the words, the marks, what each color means and where a problem appears. Leave the rest to the platform.
 
+**When a shared choice and the platform differ, the platform wins.** Use its own controls and materials, such as Liquid Glass on Mac and iPhone, before drawing a custom one. Keep the words and meanings that still fit, and explain the difference in the pull request.
+
 | Same everywhere | Up to the platform |
 | --- | --- |
 | Order of the draft, and what is hidden until it matters | Window, sheet, page or popup, and how it closes |
 | Names of actions and states | Capitals: **Save a Copy…** on Mac and iPhone, **Save a copy** on the web and Android |
-| One filled button, which names what happens next | Where it sits: lower right on a large screen, top right on iPhone, above the keyboard on Android |
+| One prominent button, which names what happens next | Its shape, material and color, and where it sits: lower right on a large screen, top right on iPhone, above the keyboard on Android |
 | A problem appears beside the button or field it affects | Which side, when there is no room to the left |
 | Icons and their meaning | Hover for tips and row actions with a pointer. Tap, swipe or a menu for touch. |
 | What red, orange, blue and green mean | Exact shades, system fonts and materials |
 
-Places to write and to read reports use the platform’s neutral surface: white, or gray in dark mode. The filled button is ink navy in light mode. Warm paper can sit behind them, and the website keeps its [own colors](branding.html). Web surfaces share one set of icons and controls.
+Places to write and to read reports use the platform’s neutral surface: white, or gray in dark mode. On the web, the prominent button is ink navy in light mode. A native app uses the system’s prominent button, with ink as its tint only where that looks at home. Warm paper can sit behind them on the web, and the website keeps its [own colors](branding.html). Web surfaces share one set of icons and controls.
 
 ## Composer anatomy
 
@@ -43,6 +45,15 @@ An app can mark a suggestion as **important**, such as a log that would help but
 **Send** also stops when something looks wrong: the message mentions a screenshot that isn’t there, or the report will be public.
 
 Include a screenshot from the start only when the person began by asking for one, as in clicking a window in [Quick Feedback](#quick-feedback). Otherwise suggest it.
+
+### A shake is a shortcut
+
+An app can open its embedded form when someone [shakes their phone](web.html#shake). The app adds it, and nothing listens otherwise.
+
+- Keep a visible button that does the same. Some people can't shake a phone.
+- Let people turn it off where the app keeps its settings.
+- Ignore a shake while a draft is open. On iPhone, a shake while typing means Undo.
+- Open an ordinary draft. Suggest a screenshot, and never include one because of a shake.
 
 ### Who chooses the destination
 
@@ -186,7 +197,7 @@ Don’t announce what people can already see, such as a file they just attached.
 
 ### One button, and a menu for the rest
 
-There is one filled button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save a Copy…**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
+There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save a Copy…**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 

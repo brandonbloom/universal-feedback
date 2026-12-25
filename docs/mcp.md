@@ -15,10 +15,10 @@ Use an HTTPS origin or loopback HTTP origin without credentials, path, query or 
 ## Draft and send
 
 1. Call `draft_feedback` with `{"message":"The sample list lost its sort order.","subject":"Lost sort order"}`. `subject`, `app` and `version` are optional. Add `app` only if the reporter wants to. The result has the `draft_id`, `destination`, `fields`, `message` and `reviewFlags`.
-2. Display the destination, its audience, the exact message, the fields and any warnings as inert text. The destination's name, audience and privacy text are the site's own claims. Screening looks for patterns such as credentials and email addresses. It neither edits nor blocks delivery. Empty flags give no assurance of safety.
+2. Display the destination, its visibility, the exact message, the fields and any warnings as inert text. The destination's name, visibility and privacy text are the site's own claims. Screening looks for patterns such as credentials and email addresses. It neither edits nor blocks delivery. Empty flags give no assurance of safety.
 3. Call `review_feedback` with `{"draft_id":"<uuid>"}` to show the draft again with its current destination. If the receiver was offline, `destination.send` is empty and the draft can't be sent until a review shows one.
 4. For changes, call `discard_feedback` and create a fresh draft. For offline handoff, call `export_feedback`. Decode `dataBase64` as bytes and offer `filename` in the host's save dialog. Export leaves the draft available. No tool accepts filesystem paths or attachments.
-5. When the reporter chooses **Send**, call `send_feedback` with the draft ID. It refuses if the destination or audience changed since the draft was last shown. The server cannot verify a human decision. Tool annotations are hints. Disable send if the host cannot gate it.
+5. When the reporter chooses **Send**, call `send_feedback` with the draft ID. It refuses if the destination or visibility changed since the draft was last shown. The server cannot verify a human decision. Tool annotations are hints. Disable send if the host cannot gate it.
 6. Keep the returned `id`. `page`, if there is one, is where the reporter can follow the report. Success consumes the draft. A failed send may have reached the receiver, so retry the same draft. Discard cannot retract a report.
 
 Up to 100 drafts live in memory. Sending or discarding frees a slot. Restarting clears drafts and local read access. Export before exiting if you need the report later.

@@ -81,7 +81,7 @@ class SinkTest(unittest.TestCase):
 
             return Client(transport=httpx.MockTransport(answer)).find(page)
 
-        site = find({"audience": "all", "send": {"url": "/in"}, "new": 1})
+        site = find({"visibility": "all", "send": {"url": "/in"}, "new": 1})
         self.assertEqual(site, {"send": {"url": "https://1.1.1.1/in"}, "new": 1})
         self.assertEqual(find({"email": "a@example.org"})["email"], "a@example.org")
         for url in ("http://1.1.1.1/", "https://127.0.0.1/", "http://localhost/", "https://10.0.0.1/",
