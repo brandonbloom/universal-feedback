@@ -4,6 +4,29 @@ People open Feedback in the middle of doing something else. Help them say what h
 
 Assume people know their settings and their system. They come back often enough to learn where things are, and not often enough to memorize them. Show state and choices where they matter. Leave out lessons, and leave out jargon.
 
+## No explanatory captions
+
+Don’t put a line of text under a control to say what it does, why it’s there or what happens next. If the control is unclear, fix its name. If it’s clear, the line is noise. Moving the line somewhere else, making it smaller or graying it doesn’t help. Delete it.
+
+| Removed | Because |
+| --- | --- |
+| “Hear back when it’s fixed.” under **Sign In…** | People know what signing in is for. |
+| “Filenames and full contents are included unchanged.” | That’s what attaching a file does. |
+| “They’ll see your email address, like any email.” | It says itself that nothing is unusual. |
+| “Your draft is unchanged.” after a failed send | The draft is right there. |
+
+The same goes for text that a site or app supplies, such as the `why` of a sign-in request. Show it only in the step where the person has chosen to act on it.
+
+A sentence may stay only if it is one of these:
+
+- A problem, beside the button or field it affects
+- A surprise in this very draft that names the thing, such as “IMG_1.jpg includes where it was taken.”
+- A question that needs an answer before the draft can go on
+- What a system permission or a sign-in is for, at the moment of asking
+- The one gray line that says what a suggestion contains
+
+Before showing a screen to anyone, read every sentence on it and delete each one that isn’t on this list.
+
 ## Same everywhere, or native
 
 Someone who learned one UFB screen should recognize the next one. Share what they learn: the order of a draft, the words, the marks, what each color means and where a problem appears. Leave the rest to the platform.
@@ -134,8 +157,6 @@ The **active draft** is the unsent feedback someone is most likely to come back 
 ## Write for the next action
 
 Before adding an explanation, try removing the decision that needs explaining. Use words people recognize.
-
-**Don’t explain what already works the way people expect.** A file is sent as it is, an email shows its sender and a failed send keeps the draft, so none of those needs a caption. Speak up only when something would surprise the person, only in the draft it applies to, and name the thing: “IMG_1.jpg includes where it was taken.”
 
 ### One word for each thing
 
