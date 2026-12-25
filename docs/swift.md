@@ -68,10 +68,10 @@ ContentView()
     }
 ```
 
-It pictures your app, then opens tvOS's keyboard, so someone can dictate, type with the remote or use their iPhone. Afterwards they see the message, the picture and the details together, with **Send** in focus.
+It pictures your app, then opens tvOS's keyboard, so someone can dictate, type with the remote or use their iPhone. Afterwards they see the message and the picture together, with **Send** in focus.
 
 - The picture is included from the start, and people can remove it. Pass `includesScreenshot: false` if your app shows private things, and it's only suggested. Video is black in it.
-- `fields` go along with the report, and the screen shows their values.
+- `fields` go along with the report, and **Details** on the screen lists them.
 - The draft survives closing the screen and a failed send, for as long as your view does.
 - Your app chooses where reports go, and sends them however it likes. Return a `Delivery`.
 - An Apple TV has no files to save to and no web pages to open, so the screen only sends.

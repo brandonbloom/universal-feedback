@@ -7,21 +7,32 @@ struct FeedbackScreen: View {
     let send: Sender
 
     @State private var isTyping = false
+    @State private var isShowingDetails = false
     @FocusState private var focus: Control?
 
     private enum Control { case message, picture, send }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 40) {
-            Text("Feedback").font(.title2).accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("Feedback").font(.title2).accessibilityAddTraits(.isHeader)
+                Spacer()
+                // Above the message, so that Down from there goes to Send.
+                if let details = model.draft?.details, !details.isEmpty {
+                    Button("Details") { isShowingDetails = true }
+                        .font(.callout)
+                        .alert("Details", isPresented: $isShowingDetails) {
+                            // The remote's Back button closes only an alert that has a cancel action.
+                            Button("OK", role: .cancel) {}
+                        } message: { Text(details) }
+                }
+            }
+            .focusSection()
             HStack(alignment: .top, spacing: 60) {
                 message
                 if let data = model.draft?.screenshot, let image = UIImage(data: data) { picture(image) }
             }
             HStack(spacing: 40) {
-                Text((model.draft?.fields ?? []).map(\.value).filter { !$0.isEmpty }.joined(separator: " · "))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
                 Spacer()
                 if let problem = model.problem { Text(problem).foregroundStyle(.red) }
                 Button(model.isSending ? "Sending…" : model.canRetry ? "Retry" : "Send") { model.submit(send) }

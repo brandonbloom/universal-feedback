@@ -21,6 +21,16 @@ struct Draft {
         self.includesScreenshot = startedIncluded
     }
 
+    /// What goes along, one per line, for anyone who wants to know.
+    var details: String {
+        fields.filter { !$0.value.isEmpty }
+            .map { name, value in
+                // Two letters are initials, as in OS.
+                (name.count < 3 ? name.uppercased() : name.prefix(1).uppercased() + name.dropFirst()) + ": " + value
+            }
+            .joined(separator: "\n")
+    }
+
     var hasWords: Bool { !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var isReady: Bool { includesScreenshot || hasWords }

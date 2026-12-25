@@ -12,7 +12,7 @@ extension View {
     /// it closes, and says over the app that a report was sent.
     ///
     /// - Parameters:
-    ///   - fields: Details to send along, such as app and version. The screen shows them.
+    ///   - fields: Details to send along, such as app and version. The screen lists them under Details.
     ///   - includesScreenshot: Whether a new draft starts with the picture included. The person can
     ///     remove it. Turn it off if the app shows private things, and the picture is only suggested.
     ///   - send: Delivers the report. The app decides where, so the screen shows no address.

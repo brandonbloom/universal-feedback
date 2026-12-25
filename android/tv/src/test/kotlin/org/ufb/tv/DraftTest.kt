@@ -22,6 +22,11 @@ class DraftTest {
         assertNotEquals(second.id, draft.report().id)
     }
 
+    @Test fun `details list what goes along by name`() {
+        assertEquals("App: Corkboard\nOS: Android 14",
+            Draft(mapOf("app" to "Corkboard", "playing" to "", "os" to "Android 14"), null, false).details)
+    }
+
     @Test fun `a suggested picture is left out until chosen`() {
         val draft = Draft(emptyMap(), picture, false)
         assertFalse(draft.isReady)

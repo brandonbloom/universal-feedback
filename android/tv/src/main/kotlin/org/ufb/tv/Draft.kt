@@ -16,6 +16,13 @@ internal class Draft(val fields: Map<String, String>, val screenshot: ByteArray?
             field = value && screenshot != null
         }
 
+    /** What goes along, one per line, for anyone who wants to know. */
+    val details get() = fields.filterValues { it.isNotBlank() }
+        .map { (name, value) ->
+            // Two letters are initials, as in OS.
+            (if (name.length < 3) name.uppercase() else name.replaceFirstChar { it.uppercase() }) + ": " + value
+        }.joinToString("\n")
+
     val isReady get() = message.isNotBlank() || includesScreenshot
 
     /** Whether closing keeps it. A picture that was there from the start is nobody's work until it's sent. */
