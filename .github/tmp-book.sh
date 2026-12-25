@@ -34,6 +34,7 @@ open('App/Previews.swift','a').write('''
 #Preview("T-security") { tmpEditor(.security) }
 #Preview("T-unconfirmed") { tmpEditor(.unconfirmed) }
 #Preview("T-sent") { tmpEditor(.sent) }
+#Preview("T-asked") { Editor(report: Samples.report(.asked), library: Samples.library(), session: .app, signIns: .shared) }
 #Preview("T-share") {
     let url = URL.temporaryDirectory.appending(path: "Screenshot.png")
     try! sampleScreenshot(rows: 6).write(to: url)

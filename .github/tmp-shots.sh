@@ -51,7 +51,7 @@ exit
 fi
 id=$(t 60 xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl list devices available | grep "$id"
-run() { t 540 xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
+run() { t 330 xcodebuild "$@" -project apps/ios/Feedback.xcodeproj -scheme Tour -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- -parallel-testing-enabled NO; }
 case $phase in
 build)
 run build-for-testing > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
@@ -60,7 +60,7 @@ screens)
 t 90 xcrun simctl boot "$id" || true; t 200 xcrun simctl bootstatus "$id" | tail -3 || true
 date; t 30 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
 t 30 xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-run test-without-building -only-testing:FeedbackUITests/Screens > /tmp/tour.log 2>&1 || true
+run test-without-building -only-testing:FeedbackUITests/Screens/$TEST > /tmp/tour.log 2>&1 || true
 sed -n '/^BEGIN /,/^END /p' /tmp/tour.log
 { grep -E "error:|Executed" /tmp/tour.log || true; } | sort -u | head -20
 ;;

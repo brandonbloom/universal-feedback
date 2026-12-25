@@ -22,27 +22,26 @@ final class Screens: XCTestCase {
         if element.waitForExistence(timeout: 5), element.isHittable { element.tap() } else { print("MISSING \(element)") }
     }
 
-    func testScreens() {
+    func testThread() {
         continueAfterFailure = true
-        for look in ["light", "dark"] {
-            XCUIDevice.shared.appearance = look == "dark" ? .dark : .light
-            _ = open("sent"); shot("sent-\(look)")
-            let asked = open("asked"); shot("asked-\(look)")
-            if look == "dark" { continue }
-            tap(asked.textViews.firstMatch); sleep(1)
-            if asked.buttons["Continue"].exists { asked.buttons["Continue"].tap(); sleep(1) }
-            asked.typeText("The kitchen list. It has 140 items, and the page stops at about 50."); sleep(1)
-            shot("asked-typing")
-            tap(asked.buttons["Send"].firstMatch); sleep(4)
-            shot("asked-sent")
-            tap(asked.buttons["More options"].firstMatch); sleep(1); shot("asked-menu")
-            tap(asked.buttons["Details"].firstMatch); sleep(2); shot("asked-details")
-            let draft = open("draft")
-            tap(draft.buttons["More options"].firstMatch); sleep(1); shot("draft-menu")
-            tap(draft.buttons["Delete Draft"].firstMatch); sleep(1); shot("draft-delete")
-        }
+        _ = open("sent"); shot("sent-light")
+        let asked = open("asked"); shot("asked-light")
+        tap(asked.textViews.firstMatch); sleep(1)
+        if asked.buttons["Continue"].exists { asked.buttons["Continue"].tap(); sleep(1) }
+        asked.typeText("The kitchen list. It has 140 items, and the page stops at about 50."); sleep(1)
+        shot("asked-typing")
+        tap(asked.buttons["Send"].firstMatch); sleep(4)
+        shot("asked-sent")
+        tap(asked.buttons["More options"].firstMatch); sleep(1); shot("asked-menu")
+        tap(asked.buttons["Details"].firstMatch); sleep(2); shot("asked-details")
+    }
+
+    func testDraft() {
+        continueAfterFailure = true
+        let draft = open("draft")
+        tap(draft.buttons["More options"].firstMatch); sleep(1); shot("draft-menu")
+        tap(draft.buttons["Delete Draft"].firstMatch); sleep(1); shot("draft-delete")
         let app = XCUIApplication()
-        XCUIDevice.shared.appearance = .light
         app.launchArguments = ["-UFBSamples", "YES"]
         app.launch(); sleep(4)
         tap(app.buttons["New Feedback"].firstMatch); sleep(2)
