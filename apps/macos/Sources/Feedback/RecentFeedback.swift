@@ -511,7 +511,7 @@ private struct DraftRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Delete draft “\(entry.title)”", systemImage: "trash", role: .destructive, action: delete)
-                .buttonStyle(QuietIconStyle(size: 24))
+                .quietIcon()
                 .help("Delete draft…")
                 .opacity(hovering ? 1 : 0)
         }

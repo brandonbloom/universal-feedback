@@ -206,7 +206,7 @@ extension MediaCommentEditor {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Done", action: finish).keyboardShortcut(.return, modifiers: .command)
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .disabled(unfinished || editing != nil && !pending)
             }.padding(.horizontal, 16).padding(.vertical, 12)
         }
@@ -254,7 +254,7 @@ extension MediaCommentEditor {
                         CommentPin(number: number, lit: true)
                         Text("On the picture")
                         Button("Remove the point", systemImage: "xmark") { point = nil }
-                            .labelStyle(.iconOnly).buttonStyle(QuietIconStyle(size: 20))
+                            .quietIcon()
                     }.font(.callout).foregroundStyle(.secondary).frame(height: 22)
                 }
             } else {
@@ -331,7 +331,7 @@ private struct CommentRow: View {
             }
             Spacer(minLength: 0)
             Button("Remove", systemImage: "trash", action: remove)
-                .labelStyle(.iconOnly).buttonStyle(QuietIconStyle(size: 20))
+                .quietIcon()
                 .help("Remove this comment")
                 .opacity(hovering || selected ? 1 : 0)
         }

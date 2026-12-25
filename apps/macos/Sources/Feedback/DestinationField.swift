@@ -111,7 +111,7 @@ struct DestinationField: View {
                     focused = !open
                 }
                     .font(.system(size: 11, weight: .semibold))
-                    .buttonStyle(QuietIconStyle(size: 24))
+                    .quietIcon()
                     .help("Show suggestions")
             }
         }
@@ -199,7 +199,7 @@ struct DestinationField: View {
             Button { inspecting.toggle() } label: {
                 Label("Destination details", systemImage: "info.circle")
             }
-            .buttonStyle(QuietIconStyle(size: 24))
+            .quietIcon()
             .help("Show destination address")
             .popover(isPresented: $inspecting) {
                 VStack(alignment: .leading, spacing: 8) {

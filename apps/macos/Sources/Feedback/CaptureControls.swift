@@ -233,11 +233,11 @@ struct CaptureControls: View {
                 Button("Allow") {
                     capture.requestAccess(from: allow.screenFrame) { MenuAgent.running?.returnFromSettings(granted: $0) }
                 }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.blue)
+                .mainButton()
                 .background { ScreenAnchor(view: allow) }
                 .help("Open System Settings to allow Screen Recording")
                 Button("Not now", systemImage: "xmark") { capture.dismissSuggestion() }
-                    .buttonStyle(QuietIconStyle(size: 26)).help("Not now")
+                    .quietIcon().help("Not now")
             }
         } else if let notice = capture.notice {
             HStack {

@@ -329,8 +329,7 @@ struct Editor: View {
             Divider()
             Group { if let report = model.report { delivery(report) } else { draft } }
                 .overlay { if model.receivingFiles { DropHint() } }
-            Divider()
-            footer.padding(.horizontal, DraftLayout.margin - 7).padding(.vertical, 10)
+                .bottomControls { footer.padding(.horizontal, DraftLayout.margin).padding(.vertical, 12) }
         }
         .overlay(alignment: .topLeading) {
             // Over everything below To, so the message stays put.
@@ -538,28 +537,28 @@ struct Editor: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.capture.active { CaptureControls(model: model) { inspection = $0 }.padding(.horizontal, 7) }
+            if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
             HStack(spacing: 2) {
                 if !settled {
-                    Group {
+                    HStack(spacing: 2) {
                         Button("Add Files…", systemImage: "paperclip") { model.choose() }
                             .keyboardShortcut("a", modifiers: [.command, .shift])
                             .help("Add Files… (⇧⌘A)")
                         CaptureMenu(model: model)
                         if model.email != nil { SignatureMenu(draft: $model.draft, settings: settings) }
                     }
-                    .font(.system(size: 15))
-                    .buttonStyle(QuietIconStyle(size: 32))
+                    .labelStyle(.iconOnly).buttonStyle(.accessoryBar).controlSize(.large)
+                    .padding(.horizontal, 4).frame(height: 32).controlGlass()
                     .disabled(model.capture.active)
                 } else if !model.busy, !model.sent {
-                    Button("Edit as New Draft") { model.edit() }.padding(.leading, 7)
+                    Button("Edit as New Draft") { model.edit() }.controlSize(.large)
                         .help("The first copy may have arrived. A changed report counts as another one.")
                 }
                 // Everything here is about sending, so it sits with the button.
                 VStack(alignment: .trailing, spacing: 4) { notes }
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 10)
-                sendControl.padding(.trailing, 7)
+                sendControl
             }
         }
     }

@@ -31,7 +31,7 @@ struct QuickFeedbackForm: View {
                 .frame(height: model.draft.document.blocks.isEmpty ? 68 : 190)
                 .disabled(model.report != nil)
                 Button("Close and keep the draft", systemImage: "xmark", action: close)
-                    .buttonStyle(QuietIconStyle(size: 24))
+                    .quietIcon()
                     .help("Close and keep the draft (esc)")
                     .padding([.top, .trailing], -4)
             }
@@ -42,8 +42,7 @@ struct QuickFeedbackForm: View {
         }
         .padding(14)
         .frame(width: Self.width)
-        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.14)) }
+        .floatingPanel(cornerRadius: 20)
         .fixedSize()
         .disabled(model.busy)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
@@ -136,7 +135,7 @@ struct QuickFeedbackForm: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button("Allow") { allow(allowButton.screenFrame) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.blue)
+                    .mainButton()
                     .background { ScreenAnchor(view: allowButton) }
                     .help("Open System Settings to allow Screen Recording")
             }
@@ -209,7 +208,7 @@ struct QuickFeedbackForm: View {
                 .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary)
                 .help("Change the destination in the full form")
                 Button("Open the full form", systemImage: "arrow.up.left.and.arrow.down.right", action: expand)
-                    .buttonStyle(QuietIconStyle())
+                    .quietIcon()
                     .help("Open the full form")
             }
             SendControl(model: model, save: nil) { send() } options: {}
