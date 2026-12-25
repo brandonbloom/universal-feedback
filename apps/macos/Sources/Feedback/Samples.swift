@@ -280,15 +280,16 @@ private extension Connection {
     static let sample = Connection { request in
         try await Task.sleep(for: .milliseconds(700))
         let post = request.httpMethod == "POST"
+        func time(ago: TimeInterval) -> String { Date().addingTimeInterval(-ago).formatted(.iso8601) }
         let body = post ? ##"{"ref": "#13", "report": "/reports/13"}"##
             : request.url?.path == "/reports/2" ? """
-                {"report": "/reports/2", "received": "2026-12-20T09:12:00Z", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
-                {"from": "you", "time": "2026-12-20T09:30:00Z", "text": "It only happens after I open a result."},
-                {"from": "team", "time": "2026-12-20T11:05:00Z", "text": "Which browser do you use?"}]}
+                {"report": "/reports/2", "received": "\(time(ago: 400_000))", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
+                {"from": "you", "time": "\(time(ago: 399_000))", "text": "It only happens after I open a result."},
+                {"from": "team", "time": "\(time(ago: 390_000))", "text": "Which browser do you use?"}]}
                 """
             : request.url?.path.hasPrefix("/reports") == true ? """
-                {"report": "/reports/1", "received": "2026-12-23T18:04:00Z", "ref": "#12", "status": "Fixed in 2.5", "messages": [
-                {"from": "team", "time": "2026-12-23T19:20:00Z", "text": "Thanks! Your filters now stay when you go back."}]}
+                {"report": "/reports/1", "received": "\(time(ago: 7200))", "ref": "#12", "status": "Fixed in 2.5", "messages": [
+                {"from": "team", "time": "\(time(ago: 3000))", "text": "Thanks! Your filters now stay when you go back."}]}
                 """ : #"{"send": {"url": "/feedback"}}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }

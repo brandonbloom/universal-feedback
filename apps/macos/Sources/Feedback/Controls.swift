@@ -63,7 +63,8 @@ extension View {
     @ViewBuilder func floatingPanel(cornerRadius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26, *) {
-            glassEffect(.regular, in: shape)
+            // Glass casts a shadow of its own, which the window’s edge would cut into a square outline.
+            glassEffect(.regular, in: shape).clipShape(shape)
         } else {
             background(.regularMaterial, in: shape).overlay { shape.strokeBorder(.primary.opacity(0.14)) }
         }

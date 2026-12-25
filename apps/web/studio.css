@@ -228,19 +228,6 @@ dialog {
   border-radius: 19px;
   overflow-wrap: anywhere;
 }
-#recover {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 10px 8px 20px;
-  margin-bottom: 12px;
-  border-radius: 14px;
-  font-size: 14px;
-}
-#kept {
-  flex: 1;
-}
-
 #composer {
   padding: 8px 20px 0;
   box-shadow: 0 1px 2px #16233514, 0 10px 34px #16233512;
@@ -252,7 +239,7 @@ dialog {
   margin-right: -6px;
   font-weight: 500;
 }
-#composer[data-file-drag] {
+:is(#composer, #modal)[data-file-drag] {
   outline: 3px dashed var(--brand);
   outline-offset: -6px;
 }
@@ -411,26 +398,13 @@ dialog {
   user-select: all;
 }
 
-#device {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px 12px;
-  margin: 14px 20px 0;
-}
-#device label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+#storage {
+  margin: 10px 0;
   font-size: 13px;
+  color: var(--danger);
 }
-#device small {
-  margin: 0;
-}
-#trust {
-  flex-basis: 100%;
-  padding-left: 26px;
+#storage:empty {
+  display: none;
 }
 
 @keyframes appear {
@@ -474,10 +448,8 @@ dialog > :is(header, footer) {
 }
 .ask > strong {
   font-size: 17px;
-}
-.ask p {
-  margin: 6px 0 18px;
-  color: var(--muted);
+  display: block;
+  margin-bottom: 18px;
 }
 .danger {
   color: white;
@@ -515,16 +487,13 @@ dialog > :is(header, footer) {
   display: block;
   max-width: 100%;
   max-height: 280px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
 }
-#resume,
-#restore-recent {
-  width: 100%;
-  margin-top: 12px;
-}
-#resume {
-  display: grid;
-  justify-content: start;
-  text-align: left;
+#modal h3 {
+  margin: 14px 0 2px;
+  color: var(--muted);
+  font-size: 13px;
 }
 #modal button small {
   margin: 0;
@@ -533,18 +502,18 @@ dialog > :is(header, footer) {
 #history {
   margin-top: 8px;
 }
-#history button {
+:is(#history button, #resume) {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 12px;
+  gap: 0;
+  justify-content: stretch;
   width: calc(100% + 24px);
   margin: 0 -12px;
   padding: 10px 12px;
   text-align: left;
   background: none;
 }
-#history button:hover {
+#modal :is(#history button, #resume):hover {
   background: var(--tint);
 }
 #history button + button::before {
@@ -553,23 +522,21 @@ dialog > :is(header, footer) {
   inset: -1px 12px auto;
   border-top: 1px solid var(--edge);
 }
-#history strong {
+#modal button strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#history small {
-  grid-column: 1 / -1;
+#delete-all {
+  margin: 14px 0 0 -6px;
+  color: var(--danger);
 }
 .empty {
   padding: 34px 0 30px;
   text-align: center;
 }
-#modal .empty p {
-  margin: 4px 0 0;
-}
 #content > * {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 #content pre {
   margin: 14px 0;
@@ -578,8 +545,31 @@ dialog > :is(header, footer) {
   background: none;
   font: 16px/1.5 system-ui, sans-serif;
 }
-#content small + pre {
-  margin-top: 2px;
+/* A conversation reads like an email thread, because people write at length. */
+.said {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.said > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+.said > header small {
+  flex: none;
+  margin: 0;
+}
+.question > header strong {
+  color: var(--warning);
+}
+#content .said > pre {
+  margin: 6px 0 12px;
+}
+.said .file {
+  border: 0;
+  padding: 4px 0;
 }
 .file {
   display: flex;
@@ -595,21 +585,89 @@ dialog > :is(header, footer) {
 }
 #follow {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
+  gap: 2px;
+  padding-top: 10px;
+}
+#reply-extra hr {
+  width: calc(100% - 24px);
+  margin: 4px 12px;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+#additions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 6px;
+}
+#additions:not(:empty) {
+  padding-bottom: 8px;
+}
+.addition {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 10px;
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 14px;
+}
+#modal .addition img {
+  width: 44px;
+  height: 32px;
+  margin-left: -6px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.addition bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Replying stays in reach while a long conversation scrolls behind it. */
+#foot {
+  position: sticky;
+  bottom: -20px;
+  margin: 8px -20px -20px;
+  padding: 0 20px 20px;
+  background: var(--paper);
 }
 #note {
-  flex: 1;
+  flex: 0 0 100%;
+  margin-bottom: 6px;
   resize: none;
   field-sizing: content;
-  max-height: 200px;
+  min-height: 68px;
+  max-height: 34dvh;
+}
+#note:focus-visible {
+  outline: none;
+  border-color: var(--brand);
 }
 #follow button {
   flex: none;
 }
+#post {
+  margin-left: auto;
+}
+#post:disabled {
+  background: var(--tint);
+  color: var(--muted);
+  opacity: 1;
+}
 #modal #progress:empty {
   margin: 0;
+}
+#progress.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 #modal #progress.problem {
   color: var(--danger);
@@ -648,6 +706,17 @@ dialog > :is(header, footer) {
     margin-right: 4px;
     padding-right: 8px;
   }
+  /* Leave the conversation most of the screen. */
+  #note {
+    min-height: 0;
+  }
+  #additions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .addition {
+    flex: none;
+  }
   /* No room in the row, so lay it over the end of the draft. */
   :is(#status:not(:has(> span)), #reason):not(:empty) {
     position: absolute;
@@ -658,9 +727,6 @@ dialog > :is(header, footer) {
   }
   #composer > footer:has(:is(#status:not(:has(> span)), #reason):not(:empty)) {
     border-top-color: transparent;
-  }
-  #storage {
-    padding-left: 26px;
   }
   h1 {
     font-size: 15px;

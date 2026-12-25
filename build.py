@@ -13,7 +13,7 @@ from pathlib import Path
 import markdown
 from pagefind_bin import get_executable
 
-from site_sections import destinations, groups, sections, spec
+from site_sections import groups, sections, spec
 from ufb import __version__
 
 
@@ -116,6 +116,7 @@ for src in [
     "site/style.css",
     "site/search.js",
     "site/screens.js",
+    "site/docs.js",
     "site/feedback.js",
     "site/oauth-client.json",
 ]:
@@ -145,18 +146,18 @@ input.addEventListener('input',()=>{
     card.hidden=!card.textContent.toLowerCase().includes(input.value.toLowerCase());
     if(!card.hidden) count++;
   }
-  document.querySelector('#results').textContent=count+' components';
+  document.querySelector('#results').textContent=count ? count+(count===1?' component':' components') : 'No components match. Try another word.';
 });
 """)
 
 
 def cards():
-    content = f'<input type="search" id="filter" placeholder="Search Swift, receiver, JavaScript…" aria-label="Search components"><small id="results" aria-live="polite">{len(catalog)} components</small>'
+    content = f'<input type="search" id="filter" placeholder="Search Swift, receiver, JavaScript…" aria-label="Search components"><small id="results" aria-live="polite">{len(catalog)} components</small><div class="catalog">'
     for row in catalog:
         e = {k: escape(v) for k, v in row.items()}
-        content += """<article><small>{kind} · {stack}</small><h3><a href="{guide}.html">{name} →</a></h3>
-        <p>{use}</p><p>Data · {data}</p><code>{entry}</code></article>""".format(**e)
-    return content + '<script src="filter.js"></script>'
+        content += """<article><h3><a href="{guide}.html">{name}</a></h3><small>{kind} · {stack}</small>
+        <p>{use}</p><p>Data: {data}</p><code>{entry}</code></article>""".format(**e)
+    return content + '</div><script src="filter.js"></script>'
 
 
 def spec_source(slug):
@@ -179,6 +180,51 @@ def feedback(page):
     )
 
 
+# The web composer's icons, so that pages and tools draw the same ones.
+icons = dict(re.findall(r'^  (\w+): "([^"]+)",$', Path("web/icons.js").read_text(), re.M))
+
+
+def icon(match):
+    return (f'<svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 20 20" fill="none" '
+            f'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+            f'<path d="{icons[match[1]]}"/></svg>')
+
+
+def anchors(body):
+    """Give sections a link of their own, and list the top ones."""
+    contents = []
+
+    def heading(match):
+        level, name, text = match.groups()
+        plain = re.sub(r"<[^>]+>", "", text)
+        if level == "2":
+            contents.append(f'<a href="#{name}">{plain}</a>')
+        return (f'<h{level} id="{name}">{text}<a class="anchor" href="#{name}" '
+                f'aria-label="Link to {plain.replace(chr(34), "&quot;")}"></a></h{level}>')
+
+    body = re.sub(r'<h([23]) id="([^"]+)">(.*?)</h\1>', heading, body, flags=re.S)
+    return body, "".join(contents) if len(contents) > 1 else ""
+
+
+def neighbors(slug):
+    order = list(sections)
+    at = order.index(slug)
+    links = []
+    if at:
+        links.append(f'<a rel="prev" href="{order[at - 1]}.html"><small>Previous</small>{escape(sections[order[at - 1]])}</a>')
+    if at + 1 < len(order):
+        links.append(f'<a rel="next" href="{order[at + 1]}.html"><small>Next</small>{escape(sections[order[at + 1]])}</a>')
+    return '<nav class="around" aria-label="More pages" data-pagefind-ignore>' + "".join(links) + "</nav>"
+
+
+def summary(content):
+    """Describe a page by its first paragraph, for search engines and link previews."""
+    # Every spec page opens with the date of its edition, which says nothing about the page.
+    first = re.search(r"<p>(?!Edition )(.*?)</p>", content, re.S) or re.search(r"<p[^>]*>(.*?)</p>", content, re.S)
+    text = " ".join(re.sub(r"<[^>]+>", "", first[1]).split())
+    return text if len(text) <= 200 else text[:200].rsplit(" ", 1)[0] + "…"
+
+
 for slug, title in dict(index="Overview", demo="Little List", **sections).items():
 
     def links(items, slug=slug):
@@ -198,14 +244,14 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
         for label, pages in groups.items()
     )
     docs_state = (
-        ' aria-current="true"' if slug in sections and slug not in destinations else ""
+        ' aria-current="true"' if slug in sections else ""
     )
     if slug in sections:
         content = spec_source(slug) if slug in spec else Path(f"docs/{slug}.md").read_text()
         if slug == "web":
             content = content.replace("<!-- embed-sizes -->", embed_sizes())
         body = markdown.markdown(
-            content, extensions=["tables", "fenced_code", "codehilite"] + (["toc"] if slug in spec else []),
+            content, extensions=["tables", "fenced_code", "codehilite", "toc"],
             extension_configs={"codehilite": {"guess_lang": False}},
         )
         body = re.sub(r'<img class="screen" src="screens/([a-z-]+)\.png"[^>]*>', picture, body)
@@ -222,15 +268,27 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
                 body = body.replace(
                     "</h1>", f'</h1><p><a href="api/{target}">{label} →</a></p>', 1
                 )
-        content = f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{directory}</div></aside><div class="copy"><small>Unstable · {EDITION}</small>{body}{cards() if slug == "registry" else ""}</div></div>'
+        body, contents = anchors(body)
+        group = next(label for label, pages in groups.items() if slug in pages)
+        current = f'aria-current="page">{escape(title)}</a>'
+        sidebar = directory.replace(current, f'{current}<div class="contents">{contents}</div>') if contents else directory
+        # Phones have no sidebar, so the page's sections fold up above it.
+        folded = f'<details class="on-page"><summary>On this page</summary><div class="contents">{contents}</div></details>' if contents else ""
+        content = (f'<div class="docs"><aside><div class="sidebar" role="navigation" aria-label="Documentation">{sidebar}</div></aside>'
+                   f'{folded}<div class="copy"><small data-pagefind-ignore="index" data-pagefind-meta="group:{escape(group)}">{escape(group)} · Unstable {EDITION}</small>'
+                   f'{body}{cards() if slug == "registry" else ""}{neighbors(slug)}</div></div>')
     elif slug == "demo":
         content = (little_list / "demo.html").read_text()
     else:
-        content = Path(f"site/{slug}.html").read_text()
+        content = re.sub(r"<!-- icon:(\w+) -->", icon, Path(f"site/{slug}.html").read_text())
+    about = escape(summary(content))
+    helper = '<script type="module" src="docs.js"></script>' if slug in sections else ""
     viewer = '<script type="module" src="screens.js"></script>' if '<img class="screen"' in content else ""
     (out / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Universal Feedback Bus</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="{about}">
+<meta property="og:title" content="{title} · Universal Feedback Bus"><meta property="og:description" content="{about}">
 <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/icon-paper.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)"></head>
 {body_tag}<header><nav class="wrap"><a class="brand" href="index.html">
@@ -244,14 +302,13 @@ for slug, title in dict(index="Overview", demo="Little List", **sections).items(
 {search_button}
 <button class="docs-toggle" popovertarget="docs-menu"{docs_state}>Docs</button>
 <div id="docs-menu" popover><div class="topics">{directory}</div></div>
-{links(dict(destinations, review="Review"))}
+{links(dict(demo="Demo"))}
 <a class="github" href="{REPOSITORY}" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
-<a class="button secondary" href="demo.html">Demo<span class="demo-arrow"> →</span></a>
 {feedback(title)}</div></nav></header>
 <main class="wrap">{content}</main>
-{search_dialog}{viewer}
+{search_dialog}{helper}{viewer}
 <footer><div class="wrap between"><span>Universal Feedback Bus · Unstable draft {EDITION}</span>
-<a href="{REPOSITORY}">GitHub →</a><a href="spec/openapi.json">OpenAPI 3.1 →</a><a href="spec/feedback.schema.json">JSON Schema →</a><a href="LICENSE.txt">MIT license →</a></div></footer></body></html>""")
+<span class="footer-links"><a href="{REPOSITORY}">GitHub</a><a href="spec/openapi.json">OpenAPI 3.1</a><a href="spec/feedback.schema.json">JSON Schema</a><a href="LICENSE.txt">MIT license</a></span></div></footer></body></html>""")
 
 # Index only the documentation we rendered, excluding navigation, apps, the
 # duplicate handbook and any unrelated HTML left in a development build.
@@ -284,6 +341,7 @@ else:
     fallback = []
     for slug, title in sections.items():
         parser = SearchText()
-        parser.feed((out / f"{slug}.html").read_text().split('<div class="copy">', 1)[1].split("</main>", 1)[0])
-        fallback.append([slug + ".html", title, " ".join(parser.words)])
+        parser.feed((out / f"{slug}.html").read_text().split('<div class="copy">', 1)[1].split('<nav class="around"', 1)[0])
+        group = next(label for label, pages in groups.items() if slug in pages)
+        fallback.append([slug + ".html", title, group, " ".join(parser.words)])
     local_index.write_text(json.dumps(fallback))

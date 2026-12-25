@@ -40,12 +40,12 @@ A receiver says what it wants in its [site description](sink.md#3-finding-a-dest
 | Field | Meaning |
 | --- | --- |
 | `required` | `true` if a report without identity will be refused. Missing means `false`. |
-| `why` | One line on what the reporter gets out of it. |
+| `why` | One line on what the reporter gets out of it, shown [before a login opens](#5-what-the-reporter-sees). |
 | `resource` | The receiver's [OAuth resource identifier](https://www.rfc-editor.org/rfc/rfc9728#section-1.2). A sender starts sign-in from it, as in section 4. It covers `send.url`, and the tracker's addresses if there are any. |
 | `site` | Where a signed-in person gets a description made for them. See 3.1. |
 | `device` | Proof from a device that the receiver accepts. See section 7. |
 
-**Asking** is having `identity` without `required`. The composer offers to sign in, says why, and lets the reporter ignore it. The receiver MUST accept a report that comes without identity.
+**Asking** is having `identity` without `required`. The composer offers to sign in and lets the reporter ignore it. It shows `why` once the reporter chooses to sign in, not as a line in the draft. The receiver MUST accept a report that comes without identity.
 
 **Requiring** is `"required": true`. The composer says so as soon as the destination is chosen, so nobody writes a long report first and finds out at the end. If it can't sign in, it offers to save the report or choose another destination.
 

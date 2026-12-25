@@ -32,11 +32,15 @@ If the report is about a security hole, [find a private contact](security.html) 
 
 ## Browser history
 
-[Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Remember draft & receipts** lets the browser store one draft with files and local receipt subjects, IDs and dates. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
+[Studio](web-app.html#drafts-save-themselves) keeps your draft with its files, and what you sent without its files, in this browser. Details you left out of a report stay for 30 days. A security problem isn’t kept once you send it. **Delete all** under **Recent** removes everything.
 
 The [browser extension](extension.html) offers **Save draft** and **Autosave this draft** on trusted devices. Both store one local draft with the subject, message and included files, including any selected passage you chose to attach. A suggested screenshot stays in memory and out of the saved copy until you include it. Cover private details before turning on autosave. Open **Drafts and history** with the clock at the top and choose **Delete** to remove that saved copy. Feedback history is separate.
 
 The extension can remember your last ten sent or saved reports, with the subject, message, date, number of files and where each went. It never keeps the files. This is off until you turn on **Remember what I send**. Turning it off stops new entries. Choose **Clear history** to remove earlier ones. Clearing either history leaves unencrypted downloads and any reports you sent intact.
+
+## Captured and not sent
+
+An app that lets you add to a sent report can keep what it captured for that report and you didn't send, such as a suggested screenshot. It stays on your device for up to 30 days, or until the report leaves your list if that is sooner. It is sent only if you add it to a reply and choose **Send**. To delete it earlier, choose **Clear Unsent** in the reply's **+** menu. Apps must not store any for a report marked as a security problem, and the browser extension stores none.
 
 ## Excision
 
