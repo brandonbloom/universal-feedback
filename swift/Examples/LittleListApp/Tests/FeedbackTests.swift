@@ -14,15 +14,15 @@ import XCTest
         openFeedback()
         picture("1 New form")
         app.typeText(words)
-        app.buttons["Add screenshot"].tap()
+        app.buttons["Add screenshot"].press()
         XCTAssertTrue(app.buttons["Preview Screenshot.png"].waitForExistence(timeout: 5))
         picture("2 Draft with the screenshot")
-        app.buttons["Close"].firstMatch.tap()
+        app.buttons["Close"].firstMatch.press()
 
         openFeedback()
         XCTAssertTrue(app.buttons["Preview Screenshot.png"].waitForExistence(timeout: 5))
         XCTAssertTrue(message.exists)
-        app.buttons["Send"].firstMatch.tap()
+        app.buttons["Send"].firstMatch.press()
         XCTAssertTrue(app.buttons["Retry"].firstMatch.waitForExistence(timeout: 20))
         picture("3 Nothing was listening")
     }
@@ -34,7 +34,7 @@ import XCTest
     private func openFeedback() {
         let button = app.buttons["Feedback"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 20))
-        button.tap()
+        button.press()
         XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10))
     }
 
@@ -43,5 +43,15 @@ import XCTest
         picture.name = name
         picture.lifetime = .keepAlways
         add(picture)
+    }
+}
+
+private extension XCUIElement {
+    func press() {
+        #if os(macOS)
+        click()
+        #else
+        tap()
+        #endif
     }
 }
