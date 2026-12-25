@@ -103,14 +103,6 @@ extension Composer {
         catch { draftError = "Could not read local drafts." }
     }
 
-    func saveDraft(dismiss: () -> Void) async {
-        guard !busy, !capture.active, hasDraft, library != nil else { return }
-        finishDestination()
-        busy = true
-        defer { busy = false }
-        if await flushDraft() { dismiss() }
-    }
-
     private func loadDraft(_ id: UUID, from library: DraftLibrary, selecting: Bool = true) async throws {
         let saved = try await library.open(id, selecting: selecting)
         let snapshot = saved.retry ? try saved.draft.review() : nil

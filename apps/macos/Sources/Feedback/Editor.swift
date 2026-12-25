@@ -590,11 +590,10 @@ struct Editor: View {
     private var sendControl: some View {
         let save: (() -> Void)? = model.unsendable(editing: addressing && !search.submitted) == nil ? nil : saveBundle
         return SendControl(model: model, save: save) { send() } options: {
-            Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
-                .keyboardShortcut("s")
-                .disabled(!model.hasDraft || model.sent)
-            if save == nil { Button("Save a Copy…", action: saveBundle).disabled(!model.canSave) }
-            Divider()
+            if save == nil {
+                Button("Save a Copy…", action: saveBundle).disabled(!model.canSave)
+                Divider()
+            }
             Button("Add From") { showingFrom = true }
                 .disabled(showsFrom || settled)
             Toggle("This Is a Security Problem", isOn: Binding(
