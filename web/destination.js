@@ -102,6 +102,13 @@ export const destinationPlugins = [
   },
 ];
 
+/** Markup for a built-in kind of place. */
+export function pluginIcon(id, size = 16) {
+  const { icon, solid } = destinationPlugins.find(plugin => plugin.id === id);
+  return `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 20 20" ${
+    solid ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"'}><path d="${icon}"/></svg>`;
+}
+
 /** Local candidates only. The host still checks website permissions and discovers the sink. */
 export function resolveDestinations(input, registry = destinationPlugins) {
   const text = input.trim();
@@ -225,6 +232,7 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
     const title = item => item.title.toLowerCase();
     items = suggestions().filter(item => !search || title(item).includes(words) && (title(item) !== words || !complete));
     if (search) items.sort((a, b) => title(b).startsWith(words) - title(a).startsWith(words)); // Best matches first.
+    items = items.slice(0, 8);
     if (unavailable(matches)) {
       items = matches.map(match => ({
         title: match.title, detail: match.plugin.name, pick: () => submit(text, [match]),

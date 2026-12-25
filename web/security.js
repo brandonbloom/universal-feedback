@@ -94,7 +94,7 @@ export function securityPanel(root, route, { undo, message }) {
   return panel;
 }
 
-/** Offer the private way in the question asked before a public report is sent. */
+/** Offer the private way in the panel that a public report shows before it is sent. */
 export function offerPrivate(root, dialog, mark) {
   style(root);
   const button = document.createElement("button");

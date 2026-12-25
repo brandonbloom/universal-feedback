@@ -319,10 +319,11 @@ def writing(browser):
 
     # Mentioning a screenshot offers the one at hand.
     popup.open()
-    checks = page.get_by_role("dialog", name="Check your draft")
+    checks = page.get_by_role("dialog", name="Send to site.test?")
     popup.message.fill("See the screenshot")
     page.locator("#send").click()
-    expect(checks).to_contain_text("mentions a screenshot")
+    expect(checks).to_contain_text("You mention a screenshot, but no image is attached.")
+    expect(checks.get_by_role("button", name="Add screenshot")).to_have_count(0)
     popup.button("Include Screenshot of this tab").last.click()
     checks.get_by_role("button", name="Send", exact=True).click()
     expect(page.get_by_role("heading", name="sent")).to_be_visible()
@@ -344,6 +345,11 @@ def delivery(browser):
     popup.message.fill("First")
     popup.answers += [{"status": 503}, {"status": 503, "json": {"detail": "Back at noon."}}]
     send.click()
+    # A place that doesn't say who reads there asks until it is trusted.
+    ask = page.get_by_role("dialog", name="Send to site.test?")
+    expect(ask).to_contain_text("doesn’t say who can read what you send")
+    ask.get_by_label("Trust site.test from now on").check()
+    ask.get_by_role("button", name="Send", exact=True).click()
     expect(status).to_have_attribute("title", "Status 503")
     with page.expect_response("https://site.test/feedback"):
         popup.button("Retry").click()
@@ -378,7 +384,7 @@ def delivery(browser):
     expect(page.locator(".about-button")).to_have_accessible_name("Public. About this destination")
     popup.answers.append({"json": {"ref": "example-42", "page": "javascript:alert(1)"}})
     send.click()
-    page.get_by_role("dialog", name="Check your draft").get_by_text("Send anyway").click()
+    page.get_by_role("dialog", name="Send to other.test?").get_by_role("button", name="Send", exact=True).click()
     page.locator("#details").click()
     expect(page.locator("#reference")).to_contain_text("example-42")
     assert popup.posts[-1][0] == "https://other.test/in" and b"Opened a book" in popup.posts[-1][1]
@@ -515,7 +521,7 @@ def security(browser):
     # The question before a public report offers the private way. Nothing reads security.txt until then.
     popup.message.fill("Anyone can open my board")
     page.locator("#send").click()
-    page.get_by_role("dialog", name="Check your draft").get_by_role("button", name="Report it privately").click()
+    page.locator(".send-check").get_by_role("button", name="Report it privately").click()
     expect(panel).to_contain_text("security@site.test, from the site’s security.txt. That file has expired")
     expect(panel.get_by_role("link", name="Their policy")).to_have_attribute("href", "https://site.test/policy")
     expect(page.locator("#to")).to_have_value("security@site.test")
@@ -601,10 +607,103 @@ def dogfood(browser):
     popup.done()
 
 
+def choices(browser):
+    exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x02" + bytes(16)
+    photo = dict(name="park.jpg", mimeType="image/jpeg", buffer=b"\xff\xd8" + exif)
+    site = {"visibility": "public", "send": {"url": "/feedback"}}
+    popup = Popup(browser, {"https://site.test": site}, "window.selected = ''; window.denied = true;")
+    page = popup.page
+    ask = page.get_by_role("dialog", name="Send to site.test?")
+    tip = page.locator(".mark-tip")
+    send = page.locator("#send")
+    sent = page.get_by_role("heading", name="sent")
+
+    def rule(name, value):
+        popup.button("Settings").click()
+        popup.button("Photo locations").click()
+        page.get_by_label(name, exact=True).select_option(value)
+        popup.button("Close settings").click()
+
+    # A likely password gets a mark where it stands. Its tip removes it, and puts it back.
+    popup.message.fill("Broken with password: hunter2-maple today")
+    word = page.locator(".mirror i")
+    expect(word).to_have_text("hunter2-maple")
+    word_box = word.bounding_box()
+    page.mouse.move(word_box["x"] + 9, word_box["y"] + 9)
+    tip.get_by_role("button", name="Remove").click()
+    expect(popup.message).to_have_value("Broken with password: [removed] today")
+    expect(page.locator(".mirror b")).to_have_count(1)
+    page.get_by_role("button", name="Removed text").focus()
+    tip.get_by_role("button", name="Put back").click()
+    expect(popup.message).to_have_value("Broken with password: hunter2-maple today")
+
+    # Send asks everything once, and what it changes shows only in the report.
+    page.locator("input[type=file]").set_input_files(photo)
+    expect(page.locator(".location-mark")).to_have_accessible_name("Location removed")
+    send.click()
+    expect(ask).to_contain_text("Anyone can read what you send to site.test.")
+    expect(ask.locator("code")).to_have_text("hunter2-maple")
+    popup.button("Back to draft").click()
+    assert not popup.posts
+    send.click()
+    ask.get_by_label("Trust site.test from now on").check()
+    ask.get_by_role("button", name="Send", exact=True).click()
+    expect(sent).to_be_visible()
+    body = popup.posts[-1][1]
+    assert b"password: [removed] today" in body and b"hunter2" not in body
+    assert b"park.jpg" in body and b"\x88\x25\0\x04" in body and exif not in body
+
+    # The place is trusted now, and its own rule for photos counts.
+    popup.open()
+    popup.button("Settings").click()
+    page.locator(".settings nav").get_by_role("button", name="Destinations").click()
+    page.get_by_role("button", name="site.test, Public").click()
+    expect(page.locator(".settings").get_by_label("Trust this destination")).to_be_checked()
+    page.get_by_label("Photo locations", exact=True).select_option("always")
+    popup.button("Close settings").click()
+    popup.message.fill("Second")
+    page.locator("input[type=file]").set_input_files(photo)
+    expect(page.locator(".location-mark")).to_have_accessible_name("Location included")
+    send.click()
+    expect(sent).to_be_visible()
+    assert exif in popup.posts[-1][1]
+
+    # Ask puts it in the panel, which can set the rule.
+    popup.open()
+    rule("Photo locations for site.test", "ask")
+    page.locator("input[type=file]").set_input_files(photo)
+    popup.message.fill("Third")
+    send.click()
+    expect(ask).to_contain_text("park.jpg says where it was taken.")
+    ask.get_by_label("Do this for site.test from now on").check()
+    ask.get_by_role("button", name="Send", exact=True).click()
+    expect(sent).to_be_visible()
+    assert exif not in popup.posts[-1][1]
+    popup.open()
+    popup.button("Settings").click()
+    popup.button("Photo locations").click()
+    expect(page.get_by_label("Photo locations for site.test")).to_have_value("never")
+    # The signature has one home for its words and its default.
+    popup.button("Signature").click()
+    page.get_by_role("textbox", name="Signature").fill("Sam, night shift")
+    popup.button("Close settings").click()
+    popup.find("sam@example.net")
+    expect(page.locator("#signature")).to_contain_text("Sam, night shift")
+
+    # A site that changes who can read reports has to be trusted again.
+    site.pop("visibility")
+    popup.open()
+    popup.message.fill("Fourth")
+    send.click()
+    expect(ask).to_contain_text("site.test doesn’t say who can read what you send.")
+    popup.button("Back to draft").click()
+    popup.done()
+
+
 def drafts(browser):
     context = browser.new_context(viewport={"width": 540, "height": 580})
     popup = Popup(browser, {
-        "https://site.test": {"form": FORM, "send": {"url": "/feedback"}},
+        "https://site.test": {"form": FORM, "visibility": "private", "send": {"url": "/feedback"}},
         "https://other.test": {"send": {"url": "/in"}}}, context=context)
     page = popup.page
     status = page.locator("dialog.composer output")
@@ -751,7 +850,7 @@ def drafts(browser):
 
 
 def limits(browser):
-    site = {"https://site.test": {"send": {"url": "/feedback"}}}
+    site = {"https://site.test": {"visibility": "private", "send": {"url": "/feedback"}}}
     # Without capture, a note and files still work.
     popup = Popup(browser, site, "window.denied = true; window.selected = '';", size=(320, 600))
     page = popup.page
@@ -804,8 +903,8 @@ def limits(browser):
             expect(popup.button("New feedback")).to_be_hidden()
             popup.button("Drafts and history").click()
             page.locator("#studio").click()
-            expect(page.locator(".evidence-warning")).to_contain_text("Opening Studio closes this draft.")
-            popup.button("Cancel").click()
+            expect(page.locator(".confirm")).to_contain_text("lose this draft")
+            popup.button("Keep writing").click()
             assert not page.evaluate("window.opened")
             page.locator("#studio").click()
             popup.button("Open Studio").click()
@@ -817,7 +916,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     executable = os.getenv("CHROMIUM") or shutil.which("chromium")
     chosen = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     browser = p.chromium.launch(executable_path=executable)
-    for check in (writing, delivery, security, dogfood, drafts, limits):
+    for check in (writing, delivery, security, dogfood, choices, drafts, limits):
         if not chosen or check.__name__ in chosen:
             check(browser)
             print(check.__name__, "OK")

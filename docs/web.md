@@ -151,12 +151,25 @@ Anyone can get feedback by email, whether or not they know about UFB. The person
 ```javascript
 import { openEmail } from "./web/mail.js";
 
-status.textContent = await openEmail({ to: "sam@example.org", report, mention: true });
+status.textContent = await openEmail({ to: "sam@example.org", report });
 ```
 
 Call it from a click. A short message without files opens the mail app directly. Otherwise the browser downloads `feedback.eml`, a draft with the files attached under their own names. Some mail apps can't open one, so the returned text says which files to attach by hand.
 
-The email reads like one a person wrote. App details follow the message as plain lines, and comments on pictures become text. With `mention`, one last line says how it was made and links to UFB. People can turn that off.
+The email reads like one a person wrote. App details follow the message as plain lines, and comments on pictures become text. Pass `signature` to end it with text of your own, such as a line that says how it was made.
+
+<h2 id="checks">What the form asks at Send</h2>
+
+A likely password or key is underlined while the person writes. **Remove** puts a black bar in its place, and the report says `[removed]`. **Keep** leaves it alone. Photos and videos leave out where they were taken. A small bar on the picture says so and can put the location back. The report gets a copy, so the picture itself stays as it was.
+
+**Send** asks only what the person has to settle, in one panel:
+
+- Anyone can read the report, because `delivery.visibility` is `"public"`.
+- The message mentions a screenshot, video or attachment that isn’t there.
+- The text or a text file still holds a likely password or key. In a report that others can read, an email address or card number counts too.
+- An important [suggestion](#suggestions) or [field](#form) has no answer.
+
+The form remembers none of these answers, because it belongs to your site. The [extension](extension.html#settings) and [web app](web-app.html#settings) do. The checks run on the device and can miss things.
 
 <h2 id="visual-feedback">Visual feedback</h2>
 

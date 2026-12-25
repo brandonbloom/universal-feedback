@@ -29,14 +29,15 @@ In Safari, open the UFB app once, then turn on **UFB · Save feedback** in Safar
 
 The popup uses the same composer as the [web SDK](web.html).
 
-1. **Check To.** The popup asks the open site where it takes feedback and shows who can read reports. Select **Private** or **Public** for the name, the exact address and the privacy policy. Type in **To** to [send it somewhere else](#destination).
+1. **Check To.** The popup asks the open site where it takes feedback and shows who can read reports: a padlock means private, a globe means public, and a question mark means the site hasn’t said. Select it for the name, the exact address and the privacy policy. Type in **To** to [send it somewhere else](#destination).
 2. **Say what happened.** You can [write between pictures](web.html#narrative). Paste an image, drop files onto the popup, or use the paperclip and camera beside **Send**.
 3. **Look at what’s suggested.** On supported pages the popup offers a screenshot of the tab and any text you selected. Choose **+** to include one or **×** to leave it out. Anything you don’t decide on stays out.
 4. **Cover private details.** Open a picture’s menu and choose **Cover details…**. Drag over anything you don’t want to share, or choose **Add a box** and move it with the arrow keys. The covered copy replaces the original in your draft.
-5. **Answer what you like.** A site can ask for details, such as the steps you took. Every answer is optional. Details filled in for you, such as your browser, collapse into one line that you can change or leave out.
-6. Choose **Send**, or press Command-Return or Control-Enter. The popup closes by itself. Select the number in **Feedback #1 sent** to see what you sent and copy its reference.
+5. **Check what’s marked.** A likely password or key is underlined as you write. Point at it or tap it, then choose **Remove** or **Keep**. A black bar stands for something removed. Photos lose the place they were taken, and a small bar on the picture can put it back.
+6. **Answer what you like.** A site can ask for details, such as the steps you took. Every answer is optional. Details filled in for you, such as your browser, collapse into one line that you can change or leave out.
+7. Choose **Send**, or press Command-Return or Control-Enter. The popup closes by itself. Select the number in **Feedback #1 sent** to see what you sent and copy its reference.
 
-**Send** goes ahead unless something needs a look. It asks once if the site marked something as important, your message mentions a screenshot that isn’t there, the text looks like it holds a password or address, or the report will be public.
+**Send** goes ahead unless something needs a look. One panel then asks everything together: a site you don’t trust yet where others may read reports, a password you haven’t decided about, a screenshot you mention that isn’t there, or something the site marked as important. Choose **Trust** in the panel to stop the question about that site.
 
 If delivery fails, choose **Retry** to send the same report again, or **Edit as new draft** to change it. An edited report is a new one, so the site could receive both.
 
@@ -51,7 +52,7 @@ A site can suggest where to send feedback. You decide. **To** is a text field. C
 - **Anyone's email address.** It’s ready as soon as the address is complete. The recipient doesn't need to know about UFB. See [Send an email](#email).
 - **Another site.** Type its address, such as `example.org`, and press Return. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
 - **The open page’s site.** Pick it from the suggestions to go back.
-- **Someone you wrote to before.** Addresses in [your history](#history) are suggestions too.
+- **Somewhere you sent feedback before.** [Your destinations](#settings) are suggestions too.
 - **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as a GitHub repository, **Save** takes the place of **Send**.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
@@ -70,7 +71,7 @@ To add your name, choose **+** and then **From**. Type any name or choose **Anon
 
 Choose **Open email**. A short message opens in your mail app, addressed and ready to send. With files, the popup downloads `feedback.eml`, a draft with the files attached. If your mail app doesn't show the files, attach them yourself.
 
-The recipient sees an ordinary email from you, with your email address. The gray last line of your draft says it was made with UFB. Choose the **×** beside it to leave it out. **Signature**, in the **+** menu, brings it back.
+The recipient sees an ordinary email from you, with your email address. The gray end of your draft is your signature. Choose the **×** beside it to leave it out this time. **Signature**, in the **+** menu, brings it back. Change the words or stop adding them in [Settings](#settings).
 
 <h2 id="drafts">Come back to a draft</h2>
 
@@ -82,7 +83,7 @@ The pencil at the top starts another draft and keeps this one. The trash can del
 
 <h2 id="history">Look back at what you sent</h2>
 
-The clock at the top also lists the last 10 messages you sent, emailed or saved as a copy, with their subject, date, number of files and where they went. It doesn’t keep the files, or anything you marked as a security problem. **Clear history** empties the list.
+The clock at the top also lists the last 10 messages you sent, emailed or saved as a copy, with their subject, date, number of files and where they went. It doesn’t keep the files, or anything you marked as a security problem. **Clear history** empties the list, but not your [destinations](#settings).
 
 ### When giving feedback on the UFB docs
 
@@ -90,13 +91,24 @@ On the [hosted documentation](https://ufb.brandonbloom.name/) and the local docs
 
 To see reports in the local receiver, choose the clock at the top and **Open local Studio**. The extension’s feedback history and Studio’s sent reports are separate.
 
+## Settings
+
+Choose the gear at the top. Every change counts at once.
+
+- **Signature** is the text at the end of your emails, and whether new emails have it.
+- **Destinations** lists where you sent feedback, with the date and who can read it. Select one to trust it, give it its own rule for photo locations, or remove it.
+- **Photo locations** says what happens to the place a photo or video was taken: **Always** include it, **Ask** at Send, or **Never**, which is the rule to start with. A destination can have its own rule.
+- **Providers** lists the kinds of places **To** understands.
+
+Trust belongs to an address together with who can read reports there. If a private site becomes public, the popup asks again. Settings stay in this browser, and a private window forgets them when it closes.
+
 ## What stays private
 
 Opening the popup grants temporary access to the active tab on supported pages. The extension uses the scripting permission to check the top page’s selection once. It skips private windows, form fields, editable regions, elements marked `data-ufb-private` and selections over 16,384 UTF-16 code units. It never reads the clipboard. Included text is saved as a plain UTF-8 file named `selection.txt`. Covering part of a screenshot leaves this text unchanged.
 
 The extension requests access to the active tab. It does not automatically include the page address, page title or browsing history. Those details can still appear in your text or screenshot. Covering details replaces pixels in the saved image. The report contains no uncovered original. Earlier downloads and the original webpage stay unchanged.
 
-There is no automatic redaction. If you can’t check or cover the image confidently, leave it out. Save the unencrypted file somewhere you trust.
+A marked password stays in the report unless you remove it, and the popup can miss one. Nothing inside a picture is found or covered for you. If you can’t check or cover the image confidently, leave it out. Save the unencrypted file somewhere you trust.
 
 ## Share a screenshot with the docs composer
 

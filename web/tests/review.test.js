@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { missingEvidence, prepareReport, recipientNotices, reportFilename, validateSubject } from "../draft.js";
+import { missingEvidence, prepareReport, reportFilename, validateSubject } from "../draft.js";
 import { packReport, writeReport } from "../report.js";
 import { scrub } from "../privacy.js";
 import { breadcrumbs, jsonEvidence } from "../collect.js";

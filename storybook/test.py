@@ -80,7 +80,7 @@ with sync_playwright() as p:
                 expect(frame.locator("#form summary")).to_contain_text("web, Chrom")
             frame.locator("#send").click()
             if "details" in story:
-                frame.get_by_role("button", name="Send anyway").click()
+                frame.locator(".send-check").get_by_role("button", name="Send", exact=True).click()
             expect(frame.locator("#status")).to_have_text(re.compile(r"Feedback #\d+ sent"), use_inner_text=True)
             frame.locator("#open").click()
             frame.locator("#history button").click()

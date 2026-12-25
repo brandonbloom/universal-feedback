@@ -18,10 +18,10 @@ export function validateMailbox(email) {
  * Write a report as an ordinary email. Whoever gets it needs nothing from UFB.
  * @param {object} report From writeReport or readReport.
  * @param {object} [options]
- * @param {boolean} [options.mention] End with one line about UFB. The person can turn it off.
+ * @param {string} [options.signature] Ends the email. It says that UFB sent it unless you pass other words, or none.
  * @returns {Promise<object>} The subject and text.
  */
-export async function emailText(report, { mention = true } = {}) {
+export async function emailText(report, { signature = credit } = {}) {
   const { subject, ufb, id, files, via, ...details } = report.fields;
   const message = plainText(report.message, [...report.files.keys()]).trim();
   const lines = Object.entries(details).map(([name, value]) => {
@@ -36,7 +36,7 @@ export async function emailText(report, { mention = true } = {}) {
     : opening.length > 70 ? opening.slice(0, 70).toWellFormed().replace(/\s+\S*$/, "") + "…" : opening;
   return {
     subject: heading.replace(/[\p{Cc}\p{Cs}\u2028\u2029]+/gu, " ").trim(),
-    text: [message, comments.join("\n"), lines.join("\n"), mention && credit].filter(Boolean).join("\n\n") + "\n",
+    text: [message, comments.join("\n"), lines.join("\n"), signature.trim()].filter(Boolean).join("\n\n") + "\n",
   };
 }
 
@@ -88,8 +88,8 @@ function lines(bytes) {
 }
 
 /** Prepare a local .eml draft with the report's files attached. Sends nothing. */
-export async function emailDraft({ to, report, mention }) {
-  const { subject, text } = await emailText(report, { mention });
+export async function emailDraft({ to, report, signature }) {
+  const { subject, text } = await emailText(report, { signature });
   // No base64 part can contain the boundary.
   const boundary = "ufb-draft";
   const parts = [[
@@ -128,11 +128,11 @@ export async function emailDraft({ to, report, mention }) {
  * @param {object} options
  * @param {string} options.to One email address.
  * @param {object} options.report From writeReport or readReport.
- * @param {boolean} [options.mention] End with one line about UFB.
+ * @param {string} [options.signature] Ends the email. Pass an empty string to leave out the line about UFB.
  * @returns {Promise<string>} What to tell the person.
  */
-export async function openEmail({ to, report, mention }) {
-  const { subject, text } = await emailText(report, { mention });
+export async function openEmail({ to, report, signature }) {
+  const { subject, text } = await emailText(report, { signature });
   const link = document.createElement("a");
   link.hidden = true;
   const address = `mailto:${encodeURIComponent(validateMailbox(to)).replace("%40", "@")}?subject=${
@@ -142,7 +142,7 @@ export async function openEmail({ to, report, mention }) {
   const simple = !names.length && address.length <= 2000;
   if (simple) link.href = address;
   else {
-    link.href = URL.createObjectURL(await emailDraft({ to, report, mention }));
+    link.href = URL.createObjectURL(await emailDraft({ to, report, signature }));
     link.download = "feedback.eml";
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }

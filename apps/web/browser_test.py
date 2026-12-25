@@ -126,13 +126,15 @@ def exercise(browser, base, folder):
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
-    warning = page.get_by_role("dialog", name="Check your draft")
+    # The logo survives the styles that the shared parts add.
+    assert ui("header .mark").first.bounding_box()["width"] > 40
+    warning = page.locator(".send-check")
     ui("#send").click()
-    warning.get_by_text("Cancel", exact=True).click()
+    warning.get_by_text("Back to draft", exact=True).click()
     assert not requests
     ui("#more").click()
     ui("#save").click()
-    warning.get_by_text("Cancel", exact=True).click()
+    warning.get_by_text("Back to draft", exact=True).click()
     expect(ui("#message")).to_have_value("See attached screenshot")
     ui("#shoot").click()
     ui("#record").click()
@@ -513,7 +515,6 @@ def exercise(browser, base, folder):
     ui("#files").set_input_files(dict(name="log.txt", mimeType="text/plain", buffer=b"line"))
     with page.expect_download() as event:
         ui("#send").click()
-        page.get_by_role("button", name="Open email anyway").click()
     assert event.value.suggested_filename == "feedback.eml"
     mail = BytesParser(policy=policy.default).parsebytes(event.value.path().read_bytes())
     assert mail["To"] == "sam@example.org" and mail["Subject"] == subject
@@ -551,18 +552,17 @@ def exercise(browser, base, folder):
     expect(ui("#message")).to_be_focused()
     about("Local demo")
     look_up("sample.test")
-    expect(ui(".about-button")).to_have_text("Readers not stated")
+    expect(ui(".about-button")).to_have_attribute("title", "Readers not stated")
     about("<b>Reports</b>")
     expect(ui(".about b")).to_have_count(0)
     about("https://sample.test/submit")
     ui("#message").fill("token: sample-value")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"abc"))
     ui("#send").click()
-    expect(warning).to_contain_text("https://sample.test")
-    expect(warning).to_contain_text("one whole file")
-    expect(warning).to_contain_text("potentially sensitive text")
-    expect(warning).not_to_contain_text("sample-value")
-    warning.get_by_text("Cancel", exact=True).click()
+    expect(warning).to_have_accessible_name("Send to sample.test?")
+    expect(warning).to_contain_text("sample.test doesn’t say who can read what you send.")
+    expect(warning.locator("code")).to_have_text("sample-value")
+    warning.get_by_text("Back to draft", exact=True).click()
     expect(ui("#message")).to_have_value("token: sample-value")
     ui("#items button[aria-label^=Remove]").click()
     ui("#message").fill("Test destination")
@@ -579,12 +579,18 @@ def exercise(browser, base, folder):
     assert not posts
     # Command or Control with Return sends, without adding a line.
     ui("#message").press("ControlOrMeta+Enter")
+    warning.get_by_label("Trust sample.test from now on").check()
+    warning.press("ControlOrMeta+Enter")
     expect(ui("#status")).to_have_text("Feedback #3 sent", use_inner_text=True)
     ui("#status button").first.click()
     (url, body), = posts
     assert url == "https://sample.test/submit"
     assert "Test destination" in body and 'subject: "Form subject"' in body
     expect(ui("#status")).to_contain_text("Reference example-71")
+    ui("#settings").click()
+    page.get_by_role("button", name="sample.test, Not stated").click()
+    expect(ui(".settings").get_by_label("Trust this destination")).to_be_checked()
+    page.get_by_role("button", name="Close settings").click()
     ui("#open").click()
     ui("#history button").first.click()
     expect(ui("#heading")).to_have_text("Form subject")
@@ -595,11 +601,8 @@ def exercise(browser, base, folder):
     ui("#bundle").set_input_files(dict(name="note.md", mimeType="text/markdown", buffer=NOTE))
     expect(ui("#context")).to_contain_text("Example reporter 2.3.4")
     ui("#send").click()
-    expect(warning).to_contain_text("app details")
-    warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_contain_text("Too long for us.")
     ui("#send").click()
-    warning.get_by_text("Send anyway", exact=True).click()
     expect(ui("#status")).to_have_text("Feedback #4 sent", use_inner_text=True)
     ui("#status button").first.click()
     expect(ui("#status")).to_contain_text("Reference " + NOTE_ID[:8] + " (from your draft)")
@@ -628,9 +631,9 @@ def exercise(browser, base, folder):
     ui("#to").press("Enter")
     expect(ui("#to")).to_have_value("Local demo")
     ui("#send").click()
-    expect(warning).to_contain_text("started for https://sample.test")
-    expect(warning).to_contain_text(base)
-    warning.get_by_text("Cancel", exact=True).click()
+    expect(warning).to_contain_text("This draft was for sample.test.")
+    expect(warning).to_have_accessible_name("Send to Local demo?")
+    warning.get_by_text("Back to draft", exact=True).click()
     expect(ui("#subject")).not_to_be_editable()
     ui("#edit").click()
     ui("#subject").fill("Edited subject")
@@ -687,7 +690,7 @@ def narrate(browser, base, folder):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     ui = page.locator
-    warning = page.get_by_role("dialog", name="Check your draft")
+    warning = page.locator(".send-check")
     posts = []
     sites = {
         "list.test": {"name": "Little List", "visibility": "public", "form": [
@@ -743,7 +746,7 @@ def narrate(browser, base, folder):
     expect(ui("#form")).to_be_hidden()
 
     send_to("list.test")
-    expect(ui(".about-button")).to_have_text("Public")
+    expect(ui(".about-button")).to_have_attribute("title", "Public")
     ui(".about-button").click()
     expect(ui(".about")).to_contain_text("Little List · Public")
     page.keyboard.press("Escape")
@@ -771,8 +774,8 @@ def narrate(browser, base, folder):
     # An important field asks once. A public report also asks.
     ui("#send").click()
     expect(warning).to_contain_text("App log")
-    expect(warning).to_contain_text("Anyone will be able to read this report.")
-    warning.get_by_text("Cancel", exact=True).click()
+    expect(warning).to_contain_text("Anyone can read what you send to list.test.")
+    warning.get_by_text("Back to draft", exact=True).click()
     ui("#more").click()
     with page.expect_download() as download:
         ui("#save").click()
@@ -893,7 +896,7 @@ def security(browser, base, folder):
 
     # The question before a public report offers the private way.
     go("public.test")
-    expect(ui(".about-button")).to_have_text("Public")
+    expect(ui(".about-button")).to_have_attribute("title", "Public")
     ui("#message").fill("Anyone can open my board")
     ui("#send").click()
     assert not any("security.txt" in url for url in asked)
@@ -909,7 +912,7 @@ def security(browser, base, folder):
     assert unpack(event.value.path())[0]["security"] == "yes"
     undo.click()
     expect(ui("#to")).to_have_value("public.test")
-    expect(ui(".about-button")).to_have_text("Public")
+    expect(ui(".about-button")).to_have_attribute("title", "Public")
 
     go("https://github.com/Owner/Repo/issues")
     ui(".about-button").click()

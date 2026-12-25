@@ -1,4 +1,7 @@
 import { openEmail } from "../web/mail.js";
+import { openChoices, placeKey } from "../web/choices.js";
+import { openSettings } from "../web/settings.js";
+import { askToSend, matchScreenshot, rememberedPlace, sendQuestions, settle } from "../web/send-check.js";
 import { mountDestination, typedMailbox } from "../web/destination.js";
 import { destinationDetails } from "../web/destination-details.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
@@ -11,7 +14,7 @@ import { mountFrom } from "../web/from.js";
 import { offerPrivate, securityPanel, securityRoute } from "../web/security.js";
 import { findSecurityContact, findSite, readTracked, replyTracked, securityFile, sendReport } from "../web/sink.js";
 import {
-  confirmDraft, feedbackReference, prepareReport, recipientNotices, reportFilename, sendProblem,
+  feedbackReference, prepareReport, reportFilename, sendProblem,
 } from "../web/draft.js";
 import { packReport } from "../web/report.js";
 import { screenshot, screenRecording } from "../web/collect.js";
@@ -25,6 +28,9 @@ let receipts = [],
   imported = false,
   busy = false;
 let database, activeReport;
+let storage;
+try { storage = localStorage; } catch { /* This page remembers its choices until it closes. */ }
+const choices = openChoices(storage);
 
 async function attach(chosen) {
   let items = [];
@@ -43,6 +49,7 @@ const media = mountMedia({
   hold: (edit, failure) => run(() => edit().catch(() => { throw Error(failure); })),
   locked: () => busy,
   readOnly: () => imported,
+  locationRule: () => choices.location(remembered()?.key),
   detached: item => suggested.detached(item),
   prepareField: field => bindImagePaste(field, () => !busy && !$("modal").open, attach),
 });
@@ -68,7 +75,11 @@ const to = mountDestination($("to-field"), {
   localName: local.name,
   suggestions: () => [
     ...(hosted ? [] : [{ title: local.name, detail: "A receiver on this computer, for sample data", pick: () => pick(local) }]),
-    ...used.map(place => ({ title: placeName(place), pick: () => pick(place) })),
+    // A place from this visit is still known. Ask any other one again.
+    ...[...new Set([...used.map(placeName), ...choices.destinations.map(({ name }) => name)])].map(title => {
+      const place = used.find(place => placeName(place) === title);
+      return { title, pick: () => place ? pick(place) : (to.set(title), lookUp(title)) };
+    }),
   ],
   edited(text, missing, resolved) {
     const email = !missing && typedMailbox(text);
@@ -82,7 +93,21 @@ to.onproblem = () => renderSend();
 const from = mountFrom(document, changed, $("say-from"));
 $("where").after(from.element, $("subject-row"));
 // Leaving the signature out changes the email, not the report.
-const signature = mountSignature(document, { add: $("add-signature"), changed: () => editor.focus() });
+const signature = mountSignature(document, {
+  add: $("add-signature"), changed: () => editor.focus(), usual: () => choices.signature,
+});
+function settings(pane) {
+  openSettings(document, choices, { pane, changed() {
+    // A draft that was prepared for sending has the old choices in it.
+    if (!imported) draft = undefined;
+    signature.render();
+    media.render();
+    showDestination($("target").textContent);
+  } });
+}
+$("settings").innerHTML = icon("gear");
+$("settings").onclick = () => settings();
+$("extra").append(action("Signature settings…", "Signature settings…", () => settings("signature")));
 $("context").after(signature.element);
 
 // App details arrive with a report. Nobody is asked to type them.
@@ -156,6 +181,17 @@ function recipient() {
   return selected === local ? "local" : selected ? selected.email ?? new URL(selected.url).origin : null;
 }
 
+/** What this browser calls the place in “To”, and the other host that gets its reports, if there is one. */
+function remembered(site = selected) {
+  if (!site || site === local) return;
+  const { email, origin, url, visibility } = site, name = placeName(site);
+  const host = !email && new URL(url).host;
+  return {
+    name, email, visibility, key: placeKey({ email, origin, send: url, visibility }),
+    forwards: host && host !== new URL(origin).host ? host : undefined,
+  };
+}
+
 const waiting = { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
 
 /** Mark the draft as a security problem, or take the mark off and go back to the usual destination. */
@@ -218,15 +254,16 @@ function showDestination(missing) {
   target.textContent = selected ? "" : missing ?? "";
   target.hidden = !target.textContent;
 
-  const choices = [];
+  const marks = [];
   if (!secure && !imported) {
     const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
     mark.id = "security";
-    choices.push(mark);
+    marks.push(mark);
   }
-  $("about").replaceChildren(...(selected || place) && choices.length ? destinationDetails(document, {
+  $("about").replaceChildren(...(selected || place) && marks.length ? destinationDetails(document, {
     name: selected?.name, address: selected?.url, visibility: selected?.visibility, privacy: selected?.privacy,
-    quiet: !selected || demo || Boolean(email), choices,
+    quiet: !selected || demo || Boolean(email), choices: marks,
+    ...(selected && !demo && { trusted: choices.trusts(remembered().key), trust: on => choices.setTrust(remembered().key, remembered().name, on) }),
   }) : []);
   showSecurity();
   from.learns(email && "Your email address");
@@ -288,7 +325,9 @@ function pick(destination) {
   return routeDraft(destination);
 }
 function remember(destination) {
-  if (destination === local) return;
+  if (destination === local || draft?.fields.security === "yes") return;
+  const { key, name } = remembered(destination);
+  choices.record(key, name);
   used = [destination, ...used.filter(place => placeName(place) !== placeName(destination))].slice(0, 5);
 }
 async function lookUp(text) {
@@ -387,7 +426,7 @@ function snapshot(keep) {
       recipient: recipient(),
       security: Boolean(secure),
       originalRecipient: draftRecipient,
-      files: items(files.map(({ file, field, data, notes }) => ({ file, field, data, notes }))),
+      files: items(files.map(({ file, field, data, notes, keepsLocation }) => ({ file, field, data, notes, keepsLocation }))),
       report: report(draft),
       imported,
     } : undefined,
@@ -713,8 +752,9 @@ function mediaNotes() {
 async function prepare() {
   if (draft) return;
   await formReady;
+  const { message, items } = await media.outgoing();
   draft = await prepareReport({
-    message: editor.blocks(),
+    message,
     fields: {
       ...(includeContext && context),
       subject: subject.value.trim() ? subject.value : undefined,
@@ -722,53 +762,71 @@ async function prepare() {
       ...suggested.details?.values(),
       ...(secure && { security: "yes" }),
     },
-    items: media.items,
+    items,
   });
   save();
   render();
 }
 
-async function checkEvidence(sending = false) {
-  await formReady;
-  const notices = [];
-  const comments = mediaNotes();
-  const answers = Object.values(imported ? {} : suggested.details?.values() ?? {});
-  const message = [editor.text, ...answers, ...comments.map(note => note.comment)].join("\n");
-  const types = files.map(({ file }) => file.type);
-  if (comments.length) types.push("application/json");
-  if (sending && selected) {
-    const origin = selected.email ?? new URL(selected.url).origin;
-    if (draftRecipient && draftRecipient !== recipient()) {
-      const previous = draftRecipient === "local" ? "the local demo" : draftRecipient;
-      notices.push("This draft was started for " + previous + ". Send it to " + origin + " instead?");
-    }
-    if (selected !== local) {
-      notices.push(...recipientNotices({
-        recipient: origin, message, subject: subject.value,
-        files: types.length,
-        metadata: Boolean((includeContext && Object.keys(context).length) || answers.length),
-      }));
-    }
-    if (selected.email && files.reduce((sum, { file }) => sum + file.size, 0) > 14e6)
-      notices.push("These files may be too large to email.");
-    if (selected.visibility === "public") notices.push("Anyone will be able to read this report.");
-  }
-  const open = imported ? [] : suggested.choices();
-  if (open.length) notices.unshift(open.length === 1 ? "Include this?" : "Include these?");
-  const email = sending && selected?.email;
-  const verb = email ? "Open email" : sending ? "Send" : "Save";
-  return confirmDraft({
-    message, types, notices, proceed: verb + " anyway",
-    customize(panel) {
-      if (open.length) suggested.showChoices(panel, open, verb);
-      if (sending && selected?.visibility === "public" && !secure && !imported) offerPrivate(document, panel, () => { markNext = true; });
-    },
-  });
+// What the panel started instead of sending.
+let next;
+function follow() {
+  const act = next;
+  next = undefined;
+  act?.();
 }
 
-const saveCopy = () =>
-  run(async () => {
-    if (!(await checkEvidence())) return;
+/** Ask everything that only the person can say, in one panel. Resolves to whether to go ahead. */
+async function check(sending = false) {
+  await formReady;
+  const comments = mediaNotes(), types = files.map(({ file }) => file.type);
+  if (comments.length) types.push("application/json");
+  const answers = Object.values(imported ? {} : suggested.details?.values() ?? {});
+  const known = sending ? remembered() : undefined;
+  const place = sending && {
+    ...(known ? rememberedPlace(known, choices) : { name: local.name, quiet: true }),
+    instead: draftRecipient && draftRecipient !== recipient() ? draftRecipient === "local" ? "the local demo" : draftRecipient.replace("https://", "") : undefined,
+  };
+  const located = imported ? [] : await media.undecided();
+  const questions = await sendQuestions({
+    texts: [editor.text, subject.value, from.value ?? "", ...answers, ...comments.map(note => note.comment)],
+    files: files.map(({ file }) => file), types, locations: located.map(({ file }) => file.name),
+    kept: media.marks.kept, fixed: imported,
+  }, place || undefined);
+  const undecided = imported ? [] : suggested.choices(questions.some(({ screenshot }) => screenshot) ? "screenshot" : undefined);
+  if (!questions.length && !undecided.length) return true;
+  const name = known?.name ?? local.name, email = known?.email;
+  const verb = email ? "Open email" : sending ? "Send" : "Save";
+  const said = await askToSend(document, {
+    title: !sending ? "Save a copy?" : email ? `Email ${name}?` : `Send to ${name}?`,
+    questions: matchScreenshot(questions, undecided), verb, place: known?.name, trusts: true,
+    capture: imported || $("capture").hidden ? undefined : () => { next = () => $("capture").click(); },
+    customize(panel, list, go) {
+      if (undecided.length) suggested.showChoices(panel, list, go, undecided, verb);
+      if (known?.visibility === "public" && !secure && !imported)
+        offerPrivate(document, panel, () => { next = () => markSecurity(true); });
+    },
+  });
+  if (!said) return false;
+  settle(questions, said, { media, located, replace }, known, choices);
+  if (said.trust) showDestination();
+  return true;
+}
+
+/** Change everything the person typed outside the message. */
+function replace(change) {
+  if (subject.value !== change(subject.value)) title.fill(change(subject.value));
+  if (from.value) from.value = change(from.value);
+  for (const note of mediaNotes()) note.comment = change(note.comment);
+  for (const field of $("form").querySelectorAll("input, textarea")) if (field.value !== change(field.value)) {
+    field.value = change(field.value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+
+const saveCopy = async () => {
+  await run(async () => {
+    if (!(await check())) return;
     await prepare();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await packReport(draft));
@@ -776,6 +834,8 @@ const saveCopy = () =>
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   });
+  follow();
+};
 
 $("save").onclick = saveCopy;
 
@@ -866,16 +926,15 @@ $("modal").onclose = () => {
   clearReceipt();
   $("history").replaceChildren();
 };
-let markNext = false;
 $("send").onclick = async () => {
   if ($("save").hidden) return saveCopy();
   await run(async () => {
     if (from.problem && !imported) throw Error(from.problem);
-    if (!(await checkEvidence(true))) return;
+    if (!(await check(true))) return;
     await prepare();
     if (!selected) throw Error("Choose a destination.");
     if (selected.email) {
-      $("status").textContent = await openEmail({ to: selected.email, report: draft, mention: signature.included });
+      $("status").textContent = await openEmail({ to: selected.email, report: draft, signature: signature.text });
       remember(selected);
       return;
     }
@@ -897,8 +956,7 @@ $("send").onclick = async () => {
     reset();
     showSuccessfulSend($("status"), id, own);
   });
-  if (markNext) markSecurity(true);
-  markNext = false;
+  follow();
 };
 
 // Receipt media is loaded on demand and never included in draft saveence.

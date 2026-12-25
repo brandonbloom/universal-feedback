@@ -4,11 +4,11 @@ import { action, isMedia, mountMedia } from "./draft-media.js";
 import { autosave, claimDraft, openDrafts } from "./drafts.js";
 import { mountFrom } from "./from.js";
 import { icon } from "./icons.js";
+import { askToSend, matchScreenshot, rememberedPlace, sendQuestions, settle } from "./send-check.js";
 import { mountSignature } from "./signature.js";
 import { mountSuggestions } from "./suggestions.js";
 import {
-  confirmDraft, feedbackReference, missingEvidence, nextFeedbackNumber, prepareReport, recipientNotices,
-  reportFilename, sendProblem, validateSubject,
+  feedbackReference, nextFeedbackNumber, prepareReport, reportFilename, sendProblem, validateSubject,
 } from "./draft.js";
 import { plainText } from "./message.js";
 import { packReport } from "./report.js";
@@ -145,10 +145,6 @@ export function openComposer({
   output.quiet,.sent output{position:absolute;width:1px;height:1px;padding:0!important;overflow:hidden;clip-path:inset(50%)}
   #proposal{overflow:auto;padding-bottom:16px}
 
-  .evidence-warning{width:min(430px,94vw)}
-  .evidence-warning>strong{font-size:17px;letter-spacing:-.2px}
-  .evidence-warning p{margin:8px 0}
-  .evidence-warning>.end{margin-top:18px}
   .confirm{width:min(400px,94vw)}
   .confirm p{margin:8px 0 0;color:var(--muted)}
   .confirm .line{margin-top:18px;flex-direction:row}
@@ -271,8 +267,11 @@ export function openComposer({
     frozen,
     prepared,
     busy = false;
+  // An embedded form remembers nothing. A tool can.
+  const choices = tool?.choices;
   const media = mountMedia({
     surface: dialog,
+    locationRule: () => choices?.location(delivery?.key) ?? "never",
     first: $("#message"),
     shelves: $("#items"),
     changed: edited,
@@ -318,7 +317,7 @@ export function openComposer({
   // Why there is no destination, if there isn't one.
   let unsent = {};
   // The mark for a security problem, and the owner's destination to come back to.
-  let secure, usual, markNext = false, panels = 0;
+  let secure, usual, next, panels = 0;
   const canMark = () => !exportOnly && Boolean(tool ? tool.markSecurity : delivery?.security);
   const heading = $("#subject");
   const title = mountSubject({
@@ -326,7 +325,9 @@ export function openComposer({
     changed: edited,
   });
   $("#head").append($("#subject-row"));
-  const signature = mountSignature(root, { add: $("#add-signature"), changed: edited });
+  const signature = mountSignature(root, {
+    add: $("#add-signature"), changed: edited, usual: () => choices?.signature ?? {},
+  });
   $("#draft-fields").after(signature.element);
   title.fill(subject, subjectSource);
   function syncPrivacy() {
@@ -383,18 +384,20 @@ export function openComposer({
         place.append(name);
         row.firstChild.replaceChildren(caption, place);
       }
-      const choices = [];
+      const marks = [];
       if (canMark() && !secure) {
         const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
         mark.id = "security";
-        choices.push(mark);
+        marks.push(mark);
       }
-      if (choices.length || delivery && !delivery.email || delivery?.privacy) {
+      if (marks.length || delivery && !delivery.email || delivery?.privacy) {
         const to = document.createElement("div");
         to.id = "target";
         to.append(...destinationDetails(root, {
-          name: delivery?.name, visibility: delivery?.visibility, privacy: delivery?.privacy, choices,
+          name: delivery?.name, visibility: delivery?.visibility, privacy: delivery?.privacy, choices: marks,
           address: delivery?.email ? undefined : recipient(true),
+          trusted: choices?.trusts(delivery?.key),
+          trust: delivery?.key && (on => choices.setTrust(delivery.key, delivery.label, on)),
           quiet: !delivery || Boolean(delivery.email),
         }));
         row.append(to);
@@ -604,6 +607,11 @@ export function openComposer({
     $("#extra").append(button);
   }
 
+  if (tool?.settings) {
+    const settings = $("#extra").appendChild(action("Signature settings…", "Signature settings…", () => tool.settings("signature")));
+    settings.id = "signature-settings";
+  }
+
   // Suggestions wait below the draft. An undecided one is simply left out.
   const suggested = mountSuggestions({
     section: $("#suggestions"),
@@ -742,6 +750,7 @@ export function openComposer({
     }
     more.disabled = $("#export").disabled = $("#delete-draft").disabled = busy || Boolean(proposal);
     if (busy) showActions(false);
+    media.marks.draw();
   }
   function ready() {
     if (busy || proposal) return false;
@@ -829,8 +838,9 @@ export function openComposer({
   async function draft() {
     if (prepared) return prepared;
     await formReady;
+    const { message, items } = await media.outgoing();
     prepared = await prepareReport({
-      message: editor.blocks(),
+      message,
       fields: {
         subject: textFields().subject,
         from: from.value,
@@ -839,7 +849,7 @@ export function openComposer({
         ...suggested.details?.values(),
         ...(secure && { security: "yes" }),
       },
-      items: media.items,
+      items,
       // Leave out the editor's own markers and references to page nodes.
       annotations: annotations.map(({ comment, page }) => ({ comment, page })),
     });
@@ -852,50 +862,71 @@ export function openComposer({
     const { origin, pathname } = new URL(delivery.url, location.origin);
     return full && pathname !== "/" ? origin + pathname : origin;
   }
-  const checkEvidence = async (sending = false) => {
+  /** Ask everything that only the person can say, in one panel. Resolves to whether to go ahead. */
+  async function check(sending = false) {
     await formReady;
-    const notices = [];
     const types = media.items.map(({ file }) => file.type);
-    const comments = files.flatMap(item => item.notes || []);
-    if (annotations.length || comments.length) types.push("application/json");
+    const comments = [...annotations, ...files.flatMap(item => item.notes || [])];
+    if (comments.length) types.push("application/json");
     const answers = Object.values(suggested.details?.values() ?? {});
-    const message = [editor.text, ...answers, ...[...annotations, ...comments].map(entry => entry.comment)].join("\n");
-    if (sending) {
-      if (![location.origin, "http://127.0.0.1:57704"].includes(recipient()))
-        notices.push(...recipientNotices({
-          recipient: recipient(), ...textFields(), message,
-          // A standalone draft always shows where it goes and what it holds.
-          files: standalone ? 0 : types.length,
-          metadata: !standalone && (includeApp && Object.keys(about).length > 0 || includeVia && Boolean(via) || answers.length > 0),
-        }));
-      const size = files.reduce((sum, { file }) => sum + file.size, 0);
-      if (delivery.email && size > 14e6)
-        notices.push("These files may be too large to email. Many mail services stop at about 20 MB.");
-      if (delivery.visibility === "public") notices.push("Anyone will be able to read this report.");
-    }
+    const host = sending && (delivery.email ?? new URL(recipient()).host);
+    const name = sending && (delivery.label ?? delivery.name ?? host), open = delivery?.visibility === "public";
+    const place = sending && (choices ? rememberedPlace({ ...delivery, name }, choices) : {
+      name, email: delivery.email, visibility: delivery.visibility, quiet: !open,
+      open: open || !delivery.email && !delivery.visibility &&
+        ![location.origin, "http://127.0.0.1:57704"].includes(recipient()),
+    });
+    const located = await media.undecided();
+    const questions = await sendQuestions({
+      texts: [editor.text, heading.value, from.value ?? "", ...answers, ...comments.map(entry => entry.comment)],
+      files: media.items.map(({ file }) => file), types,
+      locations: located.map(({ file }) => file.name), kept: media.marks.kept,
+    }, place || undefined);
     // Ordinary suggestions are easy to ignore. Important ones ask for a choice
     // once, and leaving them out never prevents sending.
-    const open = suggested.choices(
-      missingEvidence(message, types).includes("a screenshot") ? "screenshot" : undefined);
-    if (open.length) notices.unshift(open.length === 1 ? "Include this?" : "Include these?");
-    const offerPrivate = sending && delivery.visibility === "public" && canMark() && !secure &&
-      (await import("./security.js")).offerPrivate;
+    const undecided = suggested.choices(questions.some(({ screenshot }) => screenshot) ? "screenshot" : undefined);
+    if (!questions.length && !undecided.length) return true;
+    const offerPrivate = sending && open && canMark() && !secure && (await import("./security.js")).offerPrivate;
     const verb = !sending ? "Save" : delivery.email ? "Open email" : "Send";
-    return confirmDraft({
-      message, types, root, notices, proceed: verb + " anyway",
-      customize(panel) {
-        if (open.length) suggested.showChoices(panel, open, verb);
-        if (offerPrivate) offerPrivate(root, panel, () => { markNext = true; });
+    const said = await askToSend(root, {
+      title: !sending ? "Save a copy?" : delivery.email ? `Email ${name}?` : `Send to ${name}?`,
+      questions: matchScreenshot(questions, undecided), verb, place: choices && delivery?.key && name,
+      trusts: true,
+      capture: $("#capture").hidden || $("#shoot").hidden ? undefined : () => { next = () => $("#capture").click(); },
+      customize(panel, list, go) {
+        if (undecided.length) suggested.showChoices(panel, list, go, undecided, verb);
+        if (offerPrivate) offerPrivate(root, panel, () => { next = () => markSecurity(true); });
       },
     });
-  };
+    if (!said) return false;
+    settle(questions, said, { media, located, replace }, { key: delivery?.key, name }, choices);
+    if (said.trust) showDestination(unsent);
+    return true;
+  }
+  /** Change everything the person typed outside the message. */
+  function replace(change) {
+    if (heading.value !== change(heading.value)) title.fill(change(heading.value));
+    if (from.value) from.value = change(from.value);
+    for (const entry of [...annotations, ...files.flatMap(item => item.notes || [])]) entry.comment = change(entry.comment);
+    renderAnnotations();
+    for (const field of $("#form").querySelectorAll("input, textarea")) if (field.value !== change(field.value)) {
+      field.value = change(field.value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+  /** What the panel started instead of sending. */
+  function follow() {
+    const run = next;
+    next = undefined;
+    run?.();
+  }
   $("#export").onclick = async () => {
     showActions(false);
     if (!ready()) return;
     busy = true;
     lockDraft();
     try {
-      if (!(await checkEvidence())) return;
+      if (!frozen && !(await check())) return;
       const link = document.createElement("a");
       const report = frozen || await draft();
       link.href = URL.createObjectURL(await packReport(report));
@@ -909,6 +940,7 @@ export function openComposer({
     } finally {
       busy = false;
       lockDraft();
+      follow();
     }
   };
   function confirmDelivery(receipt, report) {
@@ -998,11 +1030,11 @@ export function openComposer({
         tell(from.problem, "problem");
         return;
       }
-      if (!frozen && !(await checkEvidence(true))) return;
+      if (!frozen && !(await check(true))) return;
       frozen ??= await draft();
       if (delivery.email) {
         const { openEmail } = await import("./mail.js");
-        handedOver = await openEmail({ to: delivery.email, report: frozen, mention: signature.included });
+        handedOver = await openEmail({ to: delivery.email, report: frozen, signature: signature.text });
         tool?.emailed?.(frozen, delivery.email);
         keepCopy();
       } else {
@@ -1030,8 +1062,7 @@ export function openComposer({
       lockDraft();
       retry.disabled = false;
       $("#close").disabled = false;
-      if (markNext) markSecurity(true);
-      markNext = false;
+      follow();
     }
     if (handedOver) {
       // The person still has to send it, so the draft stays open.
@@ -1084,7 +1115,7 @@ export function openComposer({
       subject: heading.value, subjectSource: title.source,
       blocks: editor.blocks().map(block => typeof block === "string" ? block
         : files.findIndex(item => item.file === block.file)),
-      files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
+      files: files.map(({ file, field, data, notes, keepsLocation }) => ({ file, field, data, notes, keepsLocation })),
       annotations: annotations.map(({ comment, page }) => ({ comment, page })),
       answers: suggested.given(),
       from: from.value,
@@ -1161,14 +1192,14 @@ export function openComposer({
     if (tool ? await tool.leave() : await save()) return dialog.close();
     if (await askToDelete("Keep writing")) dialog.close();
   }
-  async function askToDelete(keep) {
+  async function askToDelete(keep, question = "Delete this draft?", verb = "Delete draft") {
     const warning = document.createElement("dialog");
     warning.setAttribute("aria-labelledby", "discard-title");
     warning.className = "confirm";
     warning.innerHTML = `
-      <h2 id="discard-title">Delete this draft?</h2>
+      <h2 id="discard-title">${question}</h2>
       <form method="dialog" class="line end">
-        <button class="plain discard" value="discard">Delete draft</button>
+        <button class="plain discard" value="discard">${verb}</button>
         <button autofocus class="send" value="keep">${keep}</button>
       </form>`;
     root.append(warning);
@@ -1251,6 +1282,13 @@ export function openComposer({
         formReady = suggested.ask(form).catch(() => {
           tell("Couldn’t load the site’s questions. You can still send feedback.", "problem");
         });
+      },
+      /** Draw the draft again after the person changed what this device remembers. */
+      settingsChanged() {
+        prepared = undefined;
+        signature.render();
+        media.render();
+        if (!frozen) showDestination(unsent);
       },
       snapshot,
       restore(saved) {
