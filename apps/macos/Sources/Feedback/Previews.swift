@@ -19,7 +19,7 @@ private func composerPreview(failed: Bool = false) -> some View {
         model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
         model.capture.showPreview(try! Evidence(image: sampleScreenshot(rows: 2), name: "Sample"))
     }
-    model.cursor.focus = nil
+    model.cursor.focus = MessagePosition(offset: .max)
     if failed {
         model.includesAppDetails = true
         model.report = try! Draft(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
@@ -71,7 +71,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.enterDestination("github.com/example/catalog/issues")
     model.finishDestination()
     model.draft.message = "The search results disappear when I go back."
-    model.cursor.focus = nil
+    model.cursor.focus = MessagePosition(offset: .max)
     return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
 }
 
@@ -115,7 +115,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     try! model.draft.addImage(sampleScreenshot(rows: 2))
     model.draft.place(model.draft.files[0], at: nil)
     model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
-    model.cursor.focus = nil
+    model.cursor.focus = MessagePosition(offset: .max)
     model.email = "sam@example.org"
     return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
 }
@@ -124,7 +124,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.draft.message = "Anyone with a link to my list can also delete it."
     model.draft.security = true
     model.unfinished = "example.org"
-    model.cursor.focus = nil
+    model.cursor.focus = MessagePosition(offset: .max)
     let contact = SecurityContact("https://example.org/security")!
     model.foundSecurity = FoundSecurity(place: model.unfinished!, route: .contact(contact))
     return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
@@ -134,7 +134,7 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     model.configureReceiver(port: "57704", approval: nil)
     model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
     model.capture.suggest(target: .current(1), permitted: { false })
-    model.cursor.focus = nil
+    model.cursor.focus = MessagePosition(offset: .max)
     return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
 }
 
@@ -176,7 +176,7 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
     composer.draft.title = FeedbackTitle(text: "Search results appear twice")
     composer.draftEntries = [DraftEntry(id: composer.localID, title: "Search results appear twice",
                                         modified: Date(timeIntervalSince1970: 1700100000), retry: false, fileCount: 0)]
-    composer.cursor.focus = nil
+    composer.cursor.focus = MessagePosition(offset: .max)
     let history = HistorySelection()
     history.entries = [sent("0a1b2c3d-217a-431e-980f-f1e16f534135", at: 1700000000,
                             subject: "Search filters reset on return", "Search loses my filters when I go back to the results.")]
