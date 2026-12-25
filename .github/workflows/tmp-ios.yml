@@ -34,3 +34,14 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 400 nice -n 10 xcodebuild test-without-building -destination "id=$ID" $ARGS > /tmp/test.log 2>&1 || failed=1
           uptime; grep -E "error:|failed|Executed|started" /tmp/test.log | tail -40 | cut -c1-250
           exit ${failed:-0}
+  screens:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash .github/tmp-shots.sh after prepare
+      - run: bash .github/tmp-shots.sh after build
+      - run: bash .github/tmp-shots.sh after screens
+      - run: bash .github/tmp-shots.sh after package
