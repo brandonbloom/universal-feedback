@@ -30,7 +30,14 @@ import UFB
     public var remembered: Set<RuleKind> = []
     public var trusts = false
 
-    public init() {}
+    public init(keptSecrets: Set<String> = [], includesApp: Bool = true, includesLocations: Bool = false,
+                remembered: Set<RuleKind> = [], trusts: Bool = false) {
+        self.keptSecrets = keptSecrets
+        self.includesApp = includesApp
+        self.includesLocations = includesLocations
+        self.remembered = remembered
+        self.trusts = trusts
+    }
 }
 
 @_spi(Apps) public extension SendQuestion {
