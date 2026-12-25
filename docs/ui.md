@@ -187,7 +187,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **Question**, **Reply**, **You** | Who wrote what in a conversation: a question that waits for an answer, any other message from the receiver, and the person’s own |
 | **Feedback** | The button on a site or in an app that opens the form, and that form’s title |
 
-Name a menu item after what it adds: **Add From**, **Add Signature**. Label a question’s buttons with verbs, as in **Keep Writing** and **Delete Draft**. A label in a list names a state, never an action.
+In a **+** menu, name an item after what it adds: **From**, **Signature**. Label a question’s buttons with verbs, as in **Keep Writing** and **Delete Draft**. A label in a list names a state, never an action.
 
 | Moment | Example |
 | --- | --- |

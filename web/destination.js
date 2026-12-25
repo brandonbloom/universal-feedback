@@ -95,7 +95,8 @@ export const destinationPlugins = [
   },
   {
     id: "website", name: "Website", scheme: "https", fallback: true,
-    icon: "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M2 10h16 M10 2c-5 4-5 12 0 16c5-4 5-12 0-16",
+    // The plug from UFB's own mark.
+    icon: "M6.7 1L13.3 1L13.3 5.2L6.7 5.2zM4.8 5.8L15.2 5.8L15.2 15.2L14.2 16.2L10.5 16.2L7.3 19L7.3 16.2L5.8 16.2L4.8 15.2zM7.9 3.8L9.2 3.8L9.2 2.4L7.9 2.4zM10.8 3.8L12.1 3.8L12.1 2.4L10.8 2.4zM6.9 10.3L13.1 10.3L13.1 9.1L6.9 9.1zM6.9 12.8L10.8 12.8L10.8 11.6L6.9 11.6z", solid: true,
     patterns: ["example.org", "https://example.org/page"],
     match: website,
   },
@@ -125,7 +126,7 @@ function unavailable(matches) {
   if (matches.length > 1) return "Choose a destination.";
   const match = matches[0];
   if (match && !["email", "website"].includes(match.plugin.id))
-    return `Can’t send to ${match.plugin.name} from here. Save a copy or choose another destination.`;
+    return `Can’t send to ${match.plugin.name} from here.`;
 }
 
 /**

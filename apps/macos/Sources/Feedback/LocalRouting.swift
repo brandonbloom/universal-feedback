@@ -128,6 +128,13 @@ extension Composer {
         return match
     }
 
+    /// A destination this app recognizes but can’t send to. Saving a bundle is what’s left.
+    func unsendable(editing: Bool) -> DestinationMatch? {
+        guard destinationError(editing: editing) != nil else { return nil }
+        let choices = pendingMatches
+        return choices.count > 1 ? nil : external ?? choices.first
+    }
+
     /// A recognized but unsupported address fails immediately. Wait for Return or blur
     /// before treating an incomplete address as an error.
     func destinationError(editing: Bool) -> String? {
@@ -138,10 +145,10 @@ extension Composer {
         if choices.count > 1 { return "Choose a destination from the list." }
         if let match = external ?? choices.first {
             if match.pluginID == DestinationPlugin.website.id {
-                return "This app can’t look up websites yet. Enter an email address instead."
+                return "Can’t send to websites from here."
             }
             let name = plugins.first { $0.id == match.pluginID }?.name ?? match.pluginID
-            return "Can’t send to \(name). Save a bundle or choose another destination."
+            return "Can’t send to \(name) from here."
         }
         if let text = unfinished, text.contains(","), text.contains("@") {
             return "Send to one email address at a time."
@@ -228,15 +235,10 @@ struct LocalSendChecks: Equatable {
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
         let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
-        if offered != nil {
-            warnings.append("You can add the suggested screenshot and check it for private details, or send without it.")
-        }
+        // A new or changed place gets files or app details only after the person has seen its address.
+        let unfamiliar = checkEvidence && (!draft.files.isEmpty || draft.app != nil)
         if checkEvidence {
             let screening = reviewed.report.screened()
-            if !draft.files.isEmpty {
-                warnings.append("This receiver will get all attached files, including their names and metadata.")
-            }
-            if draft.app != nil { warnings.append("The selected app details will also be shared.") }
             if !screening.findings.isEmpty {
                 warnings.append("The report may contain a private address or credential.")
             }
@@ -244,7 +246,7 @@ struct LocalSendChecks: Equatable {
                 warnings.append("Some file contents couldn’t be checked on this Mac.")
             }
         }
-        guard !warnings.isEmpty else { return nil }
+        guard unfamiliar || !warnings.isEmpty else { return nil }
         id = draft.id
         self.endpoint = endpoint
         missing = attachments?.missing

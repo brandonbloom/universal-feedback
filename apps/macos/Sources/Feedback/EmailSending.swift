@@ -64,9 +64,6 @@ extension LocalSendChecks {
         let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
-        if offered != nil {
-            warnings.append("You can add the suggested screenshot and check it for private details, or continue without it.")
-        }
         warnings += email.warnings(for: reviewed.report)
         // The composer closes when the email opens, so this is the last place to say it.
         if !takesFiles, !email.files.isEmpty {
@@ -121,10 +118,10 @@ extension Composer {
             let draftID = draft.id
             let screenshotID = capture.automatic?.id
             let snapshot = try draft.review()
-            let mention = mentionsUFB
+            let signature = draft.signature()
             let takesFiles = mailApp.takesFiles
             let (message, checks) = await Task.detached {
-                let message = EmailMessage(to: address, draft: snapshot.draft, fields: snapshot.report.fields, mention: mention)
+                let message = EmailMessage(to: address, draft: snapshot.draft, fields: snapshot.report.fields, signature: signature)
                 return (message, LocalSendChecks(email: message, reviewed: snapshot, screenshotID: screenshotID,
                                                  takesFiles: takesFiles))
             }.value
@@ -146,22 +143,5 @@ extension Composer {
             return snapshot
         } catch { status = explain(error) ?? "Couldn’t open the email. Your draft is still here." }
         return nil
-    }
-}
-
-/// What an email shows the person, and the choice to leave out its last line.
-struct EmailNotes: View {
-    @ObservedObject var model: Composer
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(EmailMessage.addressNote)
-            Toggle(isOn: $model.mentionsUFB) {
-                Text(verbatim: "End with “\(EmailMessage.mention)”").lineLimit(1).truncationMode(.middle)
-            }
-            .toggleStyle(.checkbox)
-            .accessibilityLabel("Mention UFB")
-        }
-        .font(.callout).foregroundStyle(.secondary)
     }
 }

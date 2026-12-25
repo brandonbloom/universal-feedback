@@ -60,7 +60,7 @@ present({ delivery: { email: "feedback@example.org" } });
 
 These match a [site description](sink.html), so you can pass what `findSite` found. A tool that isn't part of the app sets `standalone: true`, which adds a **To** line with the address and who can read reports. It can also set `fields.via` to its own name and version.
 
-Set `exportOnly: true` to offer **Save a copy** without sending.
+Set `exportOnly: true` to offer **Save** without sending.
 
 <h2 id="shake">Shake to give feedback</h2>
 
@@ -134,7 +134,7 @@ body {
 
 <h2 id="from">Say who it's from</h2>
 
-The form asks nobody for a name. Anyone who wants to give one can choose **Add From** in the menu beside **Send**, then type a name or choose **Anonymous**. The report carries it as `from`, and nothing proves it.
+The form asks nobody for a name. Anyone who wants to give one can choose **From** in the **+** menu, then type a name or choose **Anonymous**. The report carries it as `from`, and nothing proves it.
 
 If your site already knows who is writing, say so. The form then shows the account, and doesn't offer **Anonymous**, because you would know anyway.
 
@@ -223,7 +223,8 @@ await present({
 
 - `when` shows a field or group only for the listed answers. It can use `app` and fields earlier in the form.
 - `value` supplies an answer you already know. The composer also fills in `platform` and `browser` if you ask for them. These known answers collapse into one line that people can open, change or leave out.
-- `multiline`, `options`, `why` and `important` work as their names suggest. `file` lists media types and asks for a file. Offer one by giving a suggestion the same `name`.
+- A field with `important: true` is in the draft from the start. Others are added from the row beside **Send**, where the first two are buttons on a wide screen and the rest are in the **+** menu.
+- `multiline`, `options` and `why` work as their names suggest. `file` lists media types and asks for a file. Offer one by giving a suggestion the same `name`.
 
 Answers travel as fields of the report, beside the ones you supply. A file is saved as `data/` with the field's name. A [site description](sink.html) can hold the same form, so tools that find your site can ask the same questions.
 
@@ -298,9 +299,7 @@ Open **More actions** beside **Send** and choose **Save a copy** to download the
 
 The confirmation closes after three seconds. In **Feedback #1 sent**, choose **#1** to review your sent message and attachment names and copy the short or full reference. Choose **Done** to close it. When the destination supplies no reference, **Your copy** shows the report ID. The destination may not retain this ID.
 
-The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The composer stores only the counter in session storage. If storage is unavailable, reloading the page resets the count.
-
-Click outside the dialog, press Escape or choose **×** to close it. If you have unsent feedback, choose **Keep writing** to continue editing or save a copy. **Discard** deletes the draft from memory. The embedded composer never saves drafts in browser storage.
+The number counts successful sends on this site in this tab. For follow-up, use the reference inside the confirmation. The count is in session storage. If storage is unavailable, reloading the page resets the count.
 
 After adding text or an attachment, expand **Privacy controls**. For a draft with page annotations, review the comments and locations separately and remove the annotations before using the scrubber. To remove an identifier, enter it in **Identifier to remove** and choose **Preview scrub**. Inspect the proposed subject, note, names, counts and short file excerpts. **Keep original** retains the draft and its ID. **Apply changes** drops app details even with zero matches. An edited file becomes plain text because it might not fit its format any more. Recheck anything you add afterward. Copies saved or sent earlier stay unchanged.
 
@@ -326,6 +325,14 @@ if (await applyChanges(proposal)) {
 Matching is literal and case-sensitive. Adjacent Unicode letters, marks, numbers and underscores prevent a match. Searching for `sam` leaves `sample` and `sam_2` intact. The SDK does no normalization, decoding of escaped JSON values or automatic secret detection. Counts cover the subject, note, filenames and contents. Editing a generated subject through scrubbing clears its origin marker. The first excerpt can omit later matches.
 
 Scrubbing requires UTF-8 text or JSON with a recognized media type, no NUL characters and at most 4 MiB per file. One unsupported file stops the whole preview. Remove it or clear the identifier to keep the original. Check pixels, audio and embedded metadata separately. The SDK cannot retract disclosed copies.
+
+<h2 id="drafts">Drafts save themselves</h2>
+
+The form saves the draft in the site’s own browser storage as the person writes, with its files. Closing the form keeps it, and opening the form again within 30 days brings it back. Sending removes it, and so does the trash can at the top. There is nothing to set up.
+
+If you open the form with a `message` or `subject`, such as for an error, it brings back only a draft that began with the same ones. A draft that is open in another tab stays there.
+
+Where the browser allows no storage, closing the form asks before it drops the draft.
 
 ## Optional collectors
 

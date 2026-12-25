@@ -54,7 +54,9 @@ export function bindFileDrop(target, { enabled, onFiles, onError, highlight }) {
  * Bundle Studio. The host owns capture lifetimes and draft storage.
  * @param {HTMLElement} container Where the message and subject go.
  * @param {object} options
- * @param {HTMLElement} options.toolbar Where the buttons go, beside Send.
+ * @param {HTMLElement} options.toolbar Where the buttons go, beside Send. Everything is
+ * added from here. Its #extra menu has #say-from for mountFrom, #add-signature
+ * for mountSignature, and whatever mountSuggestions adds.
  * @param {Function} options.onFiles Attaches the files someone chose.
  * @param {Function} [options.locked] Whether edits are paused.
  * @param {boolean} [options.embed] Whether a page owns this draft.
@@ -80,7 +82,10 @@ export function mountDraftFields(container, { toolbar, onFiles, locked, embed = 
     </div>
     ${embed ? `<button type="button" id="annotate" class="plain icon-button" hidden aria-label="Annotate page" title="Annotate page">${icon("annotate", 20)}</button>` : ""}
     <button type="button" id="add-tool" class="plain icon-button" hidden aria-label="Add more" title="Add more">${icon("plus", 20)}</button>
-    <div id="extra" class="tool-menu"></div>`;
+    <div id="extra" class="tool-menu">
+      <button type="button" id="say-from">From</button>
+      <button type="button" id="add-signature" hidden>Signature</button>
+    </div>`;
   const find = selector => toolbar.querySelector(selector);
 
   // Detect availability without requesting access. The picker runs only
@@ -105,7 +110,11 @@ export function mountDraftFields(container, { toolbar, onFiles, locked, embed = 
     only[0].click(); // Nothing to choose from.
     return true;
   });
-  bindMenu(find("#add-tool"), find("#extra"), locked);
+  const extra = find("#extra"), more = find("#add-tool");
+  const count = () => { more.hidden = [...extra.children].every(item => item.hidden); };
+  new MutationObserver(count).observe(extra, { subtree: true, childList: true, attributeFilter: ["hidden"] });
+  count();
+  bindMenu(more, extra, locked);
   const files = find("#files");
   find("#pick").onclick = () => files.click();
   files.onchange = () => {
@@ -118,12 +127,17 @@ export function mountDraftFields(container, { toolbar, onFiles, locked, embed = 
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
     #message-box textarea{width:100%;display:block;border:0;outline:none!important;margin:0}
+    .ask{padding-inline:8px;color:var(--muted);background:none}
+    .ask>span{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #extra .ask{display:none}
     #subject-row{position:relative;display:flex;align-items:center;gap:0 6px;min-height:40px;border-bottom:1px solid var(--edge)}
     #subject-row label{flex:none;width:calc(var(--labels,64px) - 6px);margin:0;font-size:14px;font-weight:400;color:var(--muted)}
     #subject-row input{flex:1;min-width:0;margin:0;border-radius:0;border:0;outline:none;background:none;padding:8px 0;font-size:14px;font-weight:500}
     #subject-row input::placeholder{font-weight:400}
     #generated{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
     @media(max-width:520px){
+      .ask{display:none}
+      #extra .ask{display:flex}
       #subject-row input{font-size:16px}
       #generated span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     }

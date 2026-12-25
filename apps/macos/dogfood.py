@@ -46,7 +46,7 @@ def build_app(work):
         shutil.copy(app / "PreviewTests/Package.resolved", app / "Package.resolved")
         results = SUPPORT / "swiftbook"
         log = SUPPORT / "swiftbook.log"
-        env = dict(os.environ, UFB_SWIFTBOOK="1", SWIFTBOOK_CAPTURE="emulated",
+        env = dict(os.environ, UFB_SWIFTBOOK="1", SWIFTBOOK_CAPTURE="windowServer",
                    SWIFTBOOK_RECORD="never", SWIFTBOOK_ARTIFACTS=str(results))
         with log.open("w") as out:
             run("swift", "test", "--package-path", app, "--disable-automatic-resolution",

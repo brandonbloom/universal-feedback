@@ -23,6 +23,7 @@ struct DestinationSettings: View {
 
     var body: some View {
         Form {
+            SignatureSettings()
             Section {
                 ForEach(plugins, id: \.id) { plugin in
                     DisclosureGroup {
@@ -35,12 +36,10 @@ struct DestinationSettings: View {
                 }
             } header: {
                 Text("Destination plugins")
-            } footer: {
-                Text("Expand a plugin to see the addresses it recognizes in To. GitHub issues can’t be sent from this app yet.")
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 370)
+        .frame(width: 520, height: 540)
     }
 }
 

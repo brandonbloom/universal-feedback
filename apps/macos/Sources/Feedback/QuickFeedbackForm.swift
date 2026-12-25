@@ -31,7 +31,7 @@ struct QuickFeedbackForm: View {
                 .frame(height: model.draft.document.blocks.isEmpty ? 68 : 190)
                 .disabled(model.report != nil)
                 Button("Close and keep the draft", systemImage: "xmark", action: close)
-                    .buttonStyle(QuietIconStyle(size: 24))
+                    .quietIcon()
                     .help("Close and keep the draft (esc)")
                     .padding([.top, .trailing], -4)
             }
@@ -42,8 +42,7 @@ struct QuickFeedbackForm: View {
         }
         .padding(14)
         .frame(width: Self.width)
-        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.14)) }
+        .floatingPanel(cornerRadius: 20)
         .fixedSize()
         .disabled(model.busy)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
@@ -132,11 +131,11 @@ struct QuickFeedbackForm: View {
         if state.needsAccess {
             HStack(spacing: 10) {
                 Image(systemName: "camera.viewfinder").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text("To add pictures of your screen, allow Screen Recording. You can write without it.")
+                Text("To add pictures of your screen, allow Screen Recording.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button("Allow") { allow(allowButton.screenFrame) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.blue)
+                    .mainButton()
                     .background { ScreenAnchor(view: allowButton) }
                     .help("Open System Settings to allow Screen Recording")
             }
@@ -157,7 +156,10 @@ struct QuickFeedbackForm: View {
             HStack {
                 if model.busy { ProgressView().controlSize(.small) }
                 Text(verbatim: text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.report != nil, !model.busy, !model.sent { Button("Edit") { model.edit() }.buttonStyle(.link) }
+                if model.report != nil, !model.busy, !model.sent {
+                    Button("Edit as New Draft") { model.edit() }.buttonStyle(.link)
+                        .help("The first copy may have arrived. A changed report counts as another one.")
+                }
             }
         }
     }
@@ -206,10 +208,10 @@ struct QuickFeedbackForm: View {
                 .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary)
                 .help("Change the destination in the full form")
                 Button("Open the full form", systemImage: "arrow.up.left.and.arrow.down.right", action: expand)
-                    .buttonStyle(QuietIconStyle())
+                    .quietIcon()
                     .help("Open the full form")
             }
-            SendControl(model: model) { send() } options: {}
+            SendControl(model: model, save: nil) { send() } options: {}
         }
         .lineLimit(1)
     }

@@ -26,10 +26,9 @@ final class RecentFeedbackTests: XCTestCase {
         let menu = NSMenu()
         let composer = Composer()
         var opens = 0
-        history.install(in: menu, composer: composer) { opens += 1 }
+        history.install(in: menu, composer: composer, actions: DraftActions(popOut: { opens += 1 }))
         let content = try XCTUnwrap(history.content)
-        XCTAssertEqual(content.actionTitle, "New Feedback…")
-        content.openDraft()
+        content.actions.popOut()
         XCTAssertEqual(opens, 1)
         composer.draft.message = "Unsent"
         let draftID = composer.draft.id
@@ -47,9 +46,6 @@ final class RecentFeedbackTests: XCTestCase {
         composer.didSend?(report, nil)
         composer.didSend?(report, nil)
         XCTAssertEqual(recent.items.first?.title, "sample.png")
-        XCTAssertEqual(content.actionTitle, "Resume Draft")
-        content.openDraft()
-        XCTAssertEqual(opens, 2)
         XCTAssertTrue(content.composer === composer)
         XCTAssertEqual(composer.draft.id, draftID)
         XCTAssertEqual(composer.draft.message, "Unsent")
@@ -65,6 +61,25 @@ final class RecentFeedbackTests: XCTestCase {
         XCTAssertTrue(RecentFeedback(directory: directory).entries.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         XCTAssertEqual(composer.draft.message, "Unsent")
+    }
+
+    /// Sending from the feedback window leaves the person at what they sent.
+    @MainActor
+    func testSendingShowsTheReportInPlaceOfTheDraft() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recent = RecentFeedback(directory: directory)
+        recent.install(in: NSMenu(), composer: Composer(), actions: DraftActions())
+        let history = try XCTUnwrap(recent.content?.history)
+        let first = SentFeedback(try sent("First")), second = SentFeedback(try sent("Second"))
+        recent.record(first)
+        recent.record(second)
+        XCTAssertEqual(history.selection, first.id)
+        history.writing = true
+        let third = SentFeedback(try sent("Third"))
+        recent.record(third)
+        XCTAssertFalse(history.writing)
+        XCTAssertEqual(history.selected?.id, third.id)
     }
 
     @MainActor

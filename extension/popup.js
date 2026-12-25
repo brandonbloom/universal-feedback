@@ -1,5 +1,7 @@
 import { openComposer } from "./web/composer.js";
 import { mountDestination, typedMailbox } from "./web/destination.js";
+import { confirmDraft } from "./web/draft.js";
+import { autosave, openDrafts } from "./web/drafts.js";
 import { icon } from "./web/icons.js";
 import { plainText } from "./web/message.js";
 import { securityRoute } from "./web/security.js";
@@ -19,19 +21,17 @@ function element(tag, text, options = {}) {
 
 // The composer owns the draft. This file adds what only the extension knows:
 // the open tab, where to send, and what to keep on this device.
-const openButton = element("button", "", { type: "button", className: "plain icon-button", title: "Drafts and history" });
-openButton.setAttribute("aria-label", "Drafts and history");
-openButton.innerHTML = icon("history");
-const menu = element("div");
-menu.innerHTML = `
-  <button type="button" id="save-draft" disabled>Save draft</button>
-  <label><input id="autosave" type="checkbox" disabled> Autosave this draft</label>
-  <label><input id="remember" type="checkbox" disabled> Remember what I send</label>
-  <small id="retention">Drafts keep the message and included files on this device. History keeps the last 10 messages and where they went, without files.</small>`;
-const remember = menu.querySelector("#remember");
-const autosave = menu.querySelector("#autosave");
-const saveDraft = menu.querySelector("#save-draft");
-const retention = menu.querySelector("#retention");
+function iconButton(id, title, name) {
+  const button = element("button", "", { id, title, type: "button", className: "plain icon-button" });
+  button.setAttribute("aria-label", title);
+  button.innerHTML = icon(name);
+  return button;
+}
+const header = element("span");
+const newButton = iconButton("new", "New feedback", "compose");
+const openButton = iconButton("open-recent", "Drafts and history", "history");
+newButton.hidden = true;
+header.append(newButton, openButton);
 
 // Our own docs send to the collector on this computer, through the page.
 const docs = {
@@ -41,21 +41,28 @@ const docs = {
 
 let to;
 const tool = {
-  header: openButton,
-  menu,
+  header,
   mountDestination: container => to = mountDestination(container, {
-    localName: docs.name, suggestions, edited, enter, done: () => tool.draft.focus(),
+    localName: docs.name, suggestions, edited, enter: choose, done: () => tool.draft.focus(),
   }),
   capture: captureTab,
   markSecurity,
   captureLabel: "Screenshot of this tab",
-  counter: () => canRemember && remember.checked ? localStorage : null,
-  exported: report => rememberFeedback(report),
-  emailed: (report, address) => rememberFeedback(report, address, true),
+  counter: () => canRemember ? localStorage : null,
+  exported(report) {
+    rememberFeedback(report);
+    setAside();
+  },
+  emailed(report, address) {
+    rememberFeedback(report, address, true);
+    setAside();
+  },
+  changed,
+  deleted: deleteCurrent,
+  leave: () => save(),
 };
 const composer = openComposer({ standalone: true, tool });
 const { draft } = tool;
-tool.changed = changed;
 composer.addEventListener("close", () => window.close());
 
 /* ---------- Destination ---------- */
@@ -103,7 +110,7 @@ async function describeAddress(address) {
   if (address.includes("@")) throw Error("Enter an email address, such as sam@example.org.");
   const origin = publicOrigin(webPage(address));
   return findSite(origin).catch(() => {
-    throw Error("This site doesn’t say where to send feedback. Enter an email address instead, or save a copy.");
+    throw Error("This site doesn’t say where to send feedback.");
   });
 }
 
@@ -123,6 +130,7 @@ async function lookup({ tab, address }) {
 function use(found) {
   ++lookupId;
   site = found;
+  if (choosing) save();
   place = found.docs || found.email && !found.origin ? undefined : place;
   if (found === openSite) place = openPlace;
   if (secure) return routeSecurity();
@@ -141,8 +149,8 @@ function markSecurity(on) {
     showDestination("", place.title);
     return to.error(place.missing);
   }
-  showDestination(site || !place ? "Enter a destination or save a copy."
-    : "This site doesn’t say where to send feedback. Any email address works.", site ? placeName(site) : undefined);
+  showDestination(site || !place ? ""
+    : "This site doesn’t say where to send feedback.", site ? placeName(site) : undefined);
 }
 
 // Only a marked draft makes us read security.txt.
@@ -175,6 +183,9 @@ const placeName = ({ docs, email, origin, name }) => docs ? name : email ?? new 
 // Typing drops the last destination, so nothing can go there by mistake.
 function edited(text, missing, resolved) {
   ++lookupId;
+  destined = undefined;
+  choosing = true;
+  save();
   const email = !missing && typedMailbox(text);
   site = email && { email };
   place = resolved;
@@ -182,6 +193,11 @@ function edited(text, missing, resolved) {
   if (secure) secure.route = email ? securityRoute({ typed: email })
     : { kind: "waiting", say: "Marked as a security problem. Choose where to send it." };
   showDestination(missing);
+}
+
+function choose(address) {
+  choosing = true;
+  return enter(address);
 }
 
 async function enter(address) {
@@ -207,7 +223,7 @@ async function enter(address) {
 
 function suggestions() {
   const places = new Map();
-  if (openSite) places.set(placeName(openSite), { detail: "The open page’s site", pick: () => use(openSite) });
+  if (openSite) places.set(placeName(openSite), { detail: "The open page’s site", pick: () => { choosing = true; use(openSite); } });
   let sent = [];
   try {
     if (canRemember) sent = readHistory();
@@ -216,7 +232,7 @@ function suggestions() {
     // Our own collector takes feedback only from our docs.
     if (!recipient || recipient === new URL(docs.send.url).origin) continue;
     const title = recipient.replace("https://", "");
-    if (!places.has(title)) places.set(title, { pick: () => enter(title) });
+    if (!places.has(title)) places.set(title, { pick: () => choose(title) });
   }
   return [...places].map(([title, place]) => ({ title, ...place }));
 }
@@ -238,11 +254,11 @@ function showDestination(missing, text) {
   shown = { site, possible, secure };
   if (identity?.required) {
     draft.setDestination(undefined, { missing: "", form, text, security: secure });
-    return to.error("This site needs to know who is writing, and the extension can’t sign in there. Enter an email address, or save a copy.");
+    return to.error("This site needs to know who is writing, and the extension can’t sign in there.");
   }
-  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only, without files.", blocked: true, form, text, security: secure });
+  if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only.", blocked: true, form, text, security: secure });
   draft.setDestination({
-    name, visibility, privacy, email, identity, url: send?.url,
+    name, visibility, privacy, email, url: send?.url,
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
@@ -251,6 +267,7 @@ function showDestination(missing, text) {
           : (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(120000) }),
       });
       rememberFeedback(report, site.docs ? new URL(send.url).origin : site.origin);
+      finish();
       return answer;
     },
   }, { form, text, security: secure });
@@ -313,23 +330,13 @@ async function captureTab() {
 
 // The toolbar gesture grants activeTab on supported pages. Never read browser
 // UI, file URLs, private windows, or a different tab after navigation.
-async function readTab() {
-  const tab = await activeTab().catch(() => undefined);
-  if (isPrivate(tab)) canRemember = false;
-  if (!tab?.id || isPrivate(tab) || !/^https?:\/\//i.test(tab.url))
-    return showDestination("Send to any email address.");
-  draft.setDestination(undefined, { missing: "Checking this site…", checking: true });
-  const started = lookupId;
-  openPlace = tab.url;
-  lookup({ tab }).catch(() => {
-    if (lookupId === started + 1) showDestination("This site doesn’t say where to send feedback. Any email address works.");
-  });
+async function readTab(tab, opened) {
+  askTab(tab);
   const [image, text] = await Promise.allSettled([
     screenshot(tab),
     scripting?.executeScript?.({ target: { tabId: tab.id, frameIds: [0] }, func: selectedPageText }),
   ]);
-  if (restored || !(await sameTab(tab))) return;
-  const offers = [];
+  if (!(await sameTab(tab))) return;
   const selected = text.status === "fulfilled" && text.value?.[0]?.result;
   if (typeof selected === "string" && selected.length <= 16384 && selected.trim()) offers.push({
     label: "Selected text", quote: selected,
@@ -338,8 +345,26 @@ async function readTab() {
   if (image.status === "fulfilled") offers.push({
     label: "Screenshot of this tab", name: "screenshot", file: image.value,
   });
-  draft.suggest(offers);
+  await opened;
+  suggest();
   if (image.status === "fulfilled") offerToPage(tab, image.value);
+}
+
+// What the open page offers. A draft that already has one doesn't get it twice.
+const offers = [];
+function suggest() {
+  const taken = new Set(draft.snapshot().files.map(({ file }) => file.name));
+  draft.suggest(offers.filter(({ file }) => !taken.has(file.name)).map(offer => ({ ...offer })));
+}
+
+/** Ask the open page's site where feedback goes. */
+function askTab(tab) {
+  draft.setDestination(undefined, { missing: "Checking this site…", checking: true, text: "" });
+  const started = lookupId;
+  openPlace = tab.url;
+  lookup({ tab }).catch(() => {
+    if (lookupId === started + 1) showDestination("This site doesn’t say where to send feedback.");
+  });
 }
 
 // A page that asked for a screenshot gets one only after this review.
@@ -402,29 +427,21 @@ async function offerToPage(tab, file) {
 /* ---------- History ---------- */
 
 const historyKey = "ufb.exports";
-const preferenceKey = "ufb.rememberFeedback";
 const recent = $("#recent"), clear = $("#clear"), list = $("#exports");
 let canRemember = false;
 try {
   if (!extension?.inIncognitoContext) {
-    remember.checked = localStorage.getItem(preferenceKey) === "yes";
+    localStorage.removeItem("ufb.rememberFeedback"); // A choice that is gone.
     canRemember = true;
   }
 } catch { /* Storage restrictions must never block feedback. */ }
 
-remember.onchange = () => {
-  try {
-    localStorage.setItem(preferenceKey, remember.checked ? "yes" : "no");
-  } catch {
-    draft.status("Couldn’t save this choice.");
-  }
-};
-
+const when = date => new Date(date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const readHistory = () => JSON.parse(localStorage.getItem(historyKey) ?? "[]").slice(0, 10);
 
 function rememberFeedback(report, recipient, email) {
   // Details of a security problem shouldn't linger on this device.
-  if (!canRemember || !remember.checked || report.fields.security === "yes") return;
+  if (!canRemember || report.fields.security === "yes") return;
   try {
     const entry = { id: report.fields.id, email, subject: report.fields.subject, message: plainText(report.message, [...report.files.keys()]).trim(),
       files: report.files.size, recipient, date: Date.now() };
@@ -443,7 +460,7 @@ function renderHistory() {
   try {
     const entries = readHistory();
     if (!entries.length) {
-      list.replaceChildren(element("p", "Nothing here yet. Turn on “Remember what I send” in the menu beside Send."));
+      list.replaceChildren(element("p", "Nothing here yet"));
       return;
     }
     for (const { subject, message, files, recipient, email, date } of entries) {
@@ -451,7 +468,7 @@ function renderHistory() {
         subject || message.split("\n")[0].slice(0, 80) || "Feedback");
       summary.append(element("time", (email ? "Opened an email to " + recipient
         : recipient ? "Sent to " + recipient.replace("https://", "") : "Saved a copy") +
-        " · " + new Date(date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })));
+        " · " + when(date)));
       row.append(summary, element("article", message));
       if (files) row.append(element("p", (files === 1 ? "1 file" : files + " files") +
         (email ? " in the email" : recipient ? " sent" : " in the copy")));
@@ -464,6 +481,8 @@ function renderHistory() {
 }
 
 openButton.onclick = () => {
+  $("#draft-error").textContent = "";
+  renderDrafts();
   renderHistory();
   recent.showModal();
 };
@@ -480,6 +499,8 @@ clear.onclick = () => {
   }
 };
 $("#studio").onclick = async () => {
+  // A new tab closes the popup. Without storage the draft goes with it.
+  if (!draft.empty && !await save() && !await confirmDraft({ message: "", types: [], root: draft.root, notices: ["Opening Studio closes this draft."], proceed: "Open Studio" })) return;
   try {
     await tabs.create({ url: "http://127.0.0.1:57704/app/#recent" });
   } catch {
@@ -489,48 +510,114 @@ $("#studio").onclick = async () => {
 
 /* ---------- Drafts kept on this device ---------- */
 
-let database, savedDraft;
-let editingSaved = false, restored = false, writing = false, revision = 0;
-// Copy each file once. A file on disk can change after it was chosen.
-const copies = new WeakMap();
+let store, drafts = [], opening = true, warned = false, finished = false;
+// The open draft's record, without its contents, and the page it was opened on.
+let current = { id: crypto.randomUUID() }, page, activeNow;
+// Where the open draft was going, until this popup finds that place again.
+let destined;
+// Whether the person chose that place in this popup.
+let choosing = false;
 
-function draftReady() {
-  saveDraft.disabled = !database || writing || draft.empty;
-  autosave.disabled = !database;
-  remember.disabled = !canRemember;
-  $("#restore-draft").disabled = $("#delete-draft").disabled = writing;
-  $("#saved-draft").hidden = !savedDraft;
-  $("#draft-label").textContent = savedDraft ? (savedDraft.subject?.trim() ||
-    savedDraft.blocks.find(block => typeof block === "string" && block.trim())?.trim() || "Attachments").slice(0, 100) : "";
+const save = autosave(async () => {
+  if (opening) return;
+  if (!store) throw Error("No storage");
+  const { id } = current;
+  if (finished || draft.empty) {
+    await store.remove(id);
+    drafts = drafts.filter(old => old.id !== id);
+    return;
+  }
+  const saved = {
+    ...draft.snapshot(), ...current, edited: Date.now(),
+    to: site ? site.docs ? undefined : site.origin ? new URL(site.origin).host : site.email : destined,
+  };
+  await store.put(saved);
+  drafts = [saved, ...drafts.filter(old => old.id !== id)];
+}, error => {
+  if (!error || finished) return;
+  if (store) draft.status("Couldn’t save this draft. Save a copy instead.", "problem");
+  else if (!opening && !warned && !draft.empty) {
+    warned = true;
+    draft.status("This window can’t keep drafts.");
+  }
+});
+
+function changed() {
+  if (site && !secure) showDestination();
+  current.setAside = false;
+  newButton.hidden = !store || draft.empty;
+  if (!finished) save();
 }
 
-function openDraftStore() {
-  const unavailable = () => {
-    database = undefined;
-    retention.textContent = "This window can’t keep drafts. Save a copy before closing it.";
-    draftReady();
-  };
-  if (!canRemember) return unavailable();
-  try {
-    const request = indexedDB.open("ufb-popup", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("drafts");
-    request.onerror = unavailable;
-    request.onsuccess = () => {
-      const read = request.result.transaction("drafts").objectStore("drafts").get("current");
-      read.onerror = unavailable;
-      read.onsuccess = () => {
-        database = request.result;
-        savedDraft = read.result && upgrade(read.result);
-        if (savedDraft) draft.status("You have a saved draft. Resume it from Drafts and history.");
-        draftReady();
-      };
-    };
-  } catch {
-    unavailable();
+function finish() {
+  finished = true;
+  save();
+}
+
+// A draft that was saved as a copy or handed to a mail app waits in the list
+// and doesn't come back by itself.
+function setAside() {
+  current.setAside = true;
+  save();
+}
+
+/** Put a saved draft in the composer, or an empty one. */
+function open(record) {
+  const { id, page: from, setAside } = record ?? {};
+  current = record ? { id, page: from, setAside } : { id: crypto.randomUUID(), page };
+  destined = record?.to;
+  choosing = false;
+  secure = record?.security ? {} : undefined;
+  shown = undefined;
+  draft.restore(record ?? { blocks: [""], files: [] });
+  newButton.hidden = !store || draft.empty;
+}
+
+/** Aim the open draft: at the place it was going, or at the open page's site. */
+async function aim() {
+  const here = !destined || openSite && destined === placeName(openSite);
+  if (here && openSite) return use(openSite);
+  if (here && page) return askTab(activeNow);
+  site = place = undefined;
+  if (here) return secure ? routeSecurity() : showDestination("", "");
+  showDestination("Checking…", destined);
+  await enter(destined);
+}
+
+async function start() {
+  const tab = activeNow = await activeTab().catch(() => undefined);
+  if (isPrivate(tab)) canRemember = false;
+  const readable = tab?.id && !isPrivate(tab) && /^https?:\/\//i.test(tab.url);
+  if (readable) page = current.page = new URL(tab.url).origin;
+  const opened = canRemember ? loadDrafts().catch(() => { store = undefined; }) : Promise.resolve();
+  if (readable) readTab(tab, opened.then(bringBack));
+  else {
+    showDestination();
+    opened.then(bringBack);
   }
 }
 
-// Drafts saved before pictures could sit between paragraphs.
+async function loadDrafts() {
+  store = await openDrafts("ufb-popup");
+  const old = await store.old("current");
+  if (old) await store.put({ ...upgrade(old), id: crypto.randomUUID() });
+  drafts = (await store.all()).sort((a, b) => (b.edited ?? 0) - (a.edited ?? 0));
+}
+
+// The draft someone was writing on this site comes back by itself for a day.
+// Others wait in the list.
+function bringBack() {
+  opening = false;
+  const last = page && drafts.find(old => old.page === page && !old.setAside && Date.now() - old.edited < 864e5);
+  if (last && draft.empty) {
+    open(last);
+    if (secure || destined && destined !== new URL(page).host) aim();
+    else if (site) showDestination();
+  } else if (!draft.empty) save();
+}
+
+// Drafts saved before there could be more than one, and before pictures could
+// sit between paragraphs.
 function upgrade(saved) {
   if (saved.blocks) return saved;
   const files = [
@@ -538,90 +625,61 @@ function upgrade(saved) {
     saved.text && { file: new File([saved.text], "selection.txt", { type: "text/plain" }) },
     saved.file && { file: saved.file }, ...(saved.attachments ?? []).map(file => ({ file })),
   ].filter(Boolean);
-  return { subject: saved.subject ?? saved.title, blocks: [saved.message ?? ""], files, automatic: saved.automatic };
+  return { subject: saved.subject ?? saved.title, blocks: [saved.message ?? ""], files };
 }
 
-function changed() {
-  if (site && !secure) showDestination();
-  if (autosave.checked) persist();
-  else if (editingSaved) draft.status("Unsaved changes.");
-  draftReady();
+function renderDrafts() {
+  const others = drafts.filter(({ id }) => id !== current.id);
+  $("#drafts").hidden = !others.length;
+  $("#drafts").replaceChildren(...others.map(record => {
+    const { subject, blocks, to, edited } = record;
+    const row = element("div", "", { className: "draft" }), label = element("p");
+    const title = (subject?.trim() || blocks.find(block => typeof block === "string" && block.trim())?.trim() ||
+      "Attachments").slice(0, 100);
+    label.append(title, element("time", [to, edited && when(edited)].filter(Boolean).join(" · ")));
+    const remove = element("button", "Delete", { className: "plain" }), resume = element("button", "Resume");
+    remove.setAttribute("aria-label", "Delete " + title);
+    resume.setAttribute("aria-label", "Resume " + title);
+    remove.onclick = async () => {
+      if (!await draft.askToDelete("Keep draft")) return;
+      try {
+        await store.remove(record.id);
+        drafts = drafts.filter(({ id }) => id !== record.id);
+        renderDrafts();
+        $("#back").focus();
+      } catch {
+        $("#draft-error").textContent = "Couldn’t delete the draft.";
+      }
+    };
+    resume.onclick = async () => {
+      if (draft.busy || !draft.empty && !await save()) return;
+      recent.close();
+      open(record);
+      aim();
+      draft.focus();
+    };
+    row.append(label, remove, resume);
+    return row;
+  }));
 }
 
-async function persist({ remove = false, dismiss = false } = {}) {
-  const ticket = ++revision;
-  const snapshot = remove ? undefined : { ...draft.snapshot(), automatic: autosave.checked, site: site?.origin };
-  writing = true;
-  draft.status(remove ? "Deleting draft…" : "Saving draft…");
-  $("#restore-error").textContent = "";
-  draftReady();
-  try {
-    for (const item of snapshot?.files ?? []) {
-      const { file } = item;
-      if (!copies.has(file)) copies.set(file, file.arrayBuffer().then(bytes =>
-        new File([bytes], file.name, { type: file.type })));
-      item.file = await copies.get(file);
-    }
-    if (ticket !== revision) return;
-    await new Promise((resolve, reject) => {
-      const tx = database.transaction("drafts", "readwrite");
-      const drafts = tx.objectStore("drafts");
-      if (snapshot) drafts.put(snapshot, "current");
-      else drafts.delete("current");
-      tx.onabort = () => reject(tx.error);
-      tx.oncomplete = resolve;
-    });
-    if (ticket !== revision) return;
-    savedDraft = snapshot;
-    editingSaved = Boolean(snapshot);
-    draft.status(remove ? "Draft deleted. What you see here isn’t saved."
-      : snapshot.automatic ? "Draft autosaved on this device." : "Draft saved on this device.");
-    if (dismiss) window.close();
-  } catch {
-    if (ticket !== revision) return;
-    const problem = remove ? "Couldn’t delete the draft." : "Couldn’t save the draft. Save a copy instead.";
-    $("#restore-error").textContent = remove ? problem : "";
-    draft.status(problem);
-  } finally {
-    if (ticket === revision) writing = false;
-    draftReady();
-  }
-}
-
-const canReplace = () => !savedDraft || editingSaved || confirm("Replace the saved draft on this device?");
-saveDraft.onclick = () => { if (canReplace()) persist({ dismiss: true }); };
-autosave.onchange = () => {
-  if (autosave.checked && !canReplace()) autosave.checked = false;
-  else if (autosave.checked || editingSaved) persist();
-};
-$("#delete-draft").onclick = () => {
-  if (writing || !confirm("Delete the saved draft and its files?")) return;
-  autosave.checked = false;
-  persist({ remove: true });
-};
-$("#restore-draft").onclick = () => {
-  if (!savedDraft || writing) return;
-  if (!draft.empty && !confirm("Replace what you’re writing with the saved draft?")) return;
-  // The draft may be about another page, so its destination needs a choice.
-  ++lookupId;
-  site = place = undefined;
-  secure = savedDraft.security ? { route: { kind: "waiting", say: "Marked as a security problem. Choose where to send it." } } : undefined;
-  restored = true;
-  autosave.checked = false;
-  try {
-    draft.restore(savedDraft);
-  } catch {
-    $("#restore-error").textContent = "Couldn’t open the saved draft.";
-    return;
-  }
-  autosave.checked = Boolean(savedDraft.automatic);
-  editingSaved = true;
-  showDestination("Choose where to send this draft.", "");
-  draft.status(savedDraft.automatic ? "Draft restored. Changes save as you go." : "Draft restored.");
-  draftReady();
-  recent.close();
+function startOver() {
+  open();
+  aim();
+  suggest();
   draft.focus();
+}
+
+newButton.onclick = async () => {
+  if (!draft.busy && await save()) startOver();
 };
 
-draftReady();
-readTab().finally(openDraftStore);
+async function deleteCurrent() {
+  finished = true;
+  const deleted = !store || await save();
+  finished = false;
+  if (deleted) startOver();
+  else draft.status("Couldn’t delete the draft.", "problem");
+}
+
+start();

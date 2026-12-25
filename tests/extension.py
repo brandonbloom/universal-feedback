@@ -261,7 +261,7 @@ def writing(browser):
     assert popup.lookups == ["https://site.test/.well-known/ufb.json"]
     where = page.locator("#where")
     expect(where).to_contain_text("<b>Reader</b>")
-    expect(where).to_contain_text("Private")
+    expect(where.locator(".about-button")).to_have_accessible_name("Private. About this destination")
     expect(where).to_contain_text("https://site.test/feedback")
     assert where.locator("b").count() == 0
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -309,7 +309,8 @@ def writing(browser):
     expect(popup.button("Done")).to_be_disabled()
     page.keyboard.press("Escape")
 
-    page.get_by_label("Steps").fill("Opened a book")
+    popup.button("Add Steps").click()
+    page.get_by_label("Steps", exact=True).fill("Opened a book")
     fields, text, files = popup.save()
     assert text.startswith("Before") and "![screenshot.png](<attachments/screenshot.png>)" in text
     assert popup.filename == fields["id"] + ".ufb" and fields["steps"] == "Opened a book"
@@ -336,32 +337,33 @@ def delivery(browser):
              "https://text.test": {"send": {"url": "/feedback", "accepts": ["text/markdown"]}, "form": FORM}}
     popup = Popup(browser, sites)
     page = popup.page
-    send, status = page.locator("#send"), page.locator("dialog.composer > output")
+    send, status = page.locator("#send"), page.locator("dialog.composer output")
     expect(page.locator("#where")).to_contain_text("hasn’t said who can read reports")
 
     # A retry keeps the report's ID. Editing starts a new one.
     popup.message.fill("First")
     popup.answers += [{"status": 503}, {"status": 503, "json": {"detail": "Back at noon."}}]
     send.click()
-    expect(status).to_contain_text("503")
+    expect(status).to_have_attribute("title", "Status 503")
     with page.expect_response("https://site.test/feedback"):
         popup.button("Retry").click()
-    expect(popup.button("Edit")).to_be_visible()
+    expect(popup.button("Edit as new draft")).to_be_visible()
     expect(popup.button("Retry")).to_be_enabled()
     expect(status).to_have_text("Back at noon.")
     assert len(popup.posts) == 2 and popup.posts[0] == popup.posts[1]
     expect(page.locator("#to")).to_be_disabled()
-    popup.button("Edit").click()
+    popup.button("Edit as new draft").click()
     popup.message.fill("x" * 4000)
     send.click()
     expect(status).to_contain_text("larger than the site accepts")
     assert len(popup.posts) == 2
-    popup.button("Edit").click()
+    popup.button("Edit as new draft").click()
 
     # The reporter can send elsewhere. Their answers come along.
     popup.message.fill("Second")
-    page.get_by_label("Steps").fill("Opened a book")
-    for address, problem in (("missing.test", "Enter an email address instead"), ("sam@example", "Enter an email address"),
+    popup.button("Add Steps").click()
+    page.get_by_label("Steps", exact=True).fill("Opened a book")
+    for address, problem in (("missing.test", "doesn’t say where to send"), ("sam@example", "Enter an email address"),
                              ("127.0.0.1:57704", "public website"), ("printer.local", "public website")):
         popup.find(address)
         expect(page.locator("#destination-error")).to_contain_text(problem)
@@ -372,7 +374,7 @@ def delivery(browser):
     expect(popup.message).to_be_focused()
     expect(page.locator("#where")).to_contain_text("Other · Public")
     expect(page.get_by_label("Version")).to_be_visible()
-    expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
+    expect(page.get_by_label("From your draft").get_by_label("Steps", exact=True)).to_have_value("Opened a book")
     expect(page.locator(".about-button")).to_have_accessible_name("Public. About this destination")
     popup.answers.append({"json": {"ref": "example-42", "page": "javascript:alert(1)"}})
     send.click()
@@ -418,6 +420,8 @@ def delivery(browser):
     expect(page.locator("#destination-error")).to_be_visible()
     expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
     expect(send).to_be_hidden()
+    expect(page.locator("#export")).to_have_text("Save")
+    expect(page.locator("#reason")).to_be_hidden()
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
 
@@ -428,9 +432,9 @@ def delivery(browser):
     asking.message.fill("Sample")
     expect(asking.page.locator("#to")).to_be_visible()
     expect(asking.page.locator("#from")).to_be_hidden()
-    asking.page.locator("#more").click()
+    asking.button("Add more").click()
     asking.page.locator("#say-from").click()
-    expect(asking.page.locator("#from")).to_contain_text("Hear when it is <b>fixed</b>.")
+    expect(asking.page.locator("#from")).not_to_contain_text("Hear when")
     asking.page.get_by_role("combobox", name="From").select_option("A name…")
     asking.page.get_by_label("Name", exact=True).fill("Sam")
     assert asking.save()[0]["from"] == "Sam"
@@ -454,7 +458,7 @@ def delivery(browser):
     expect(mail.page.locator("#to")).to_have_value("feedback@example.org")
     mail.message.fill("Email example")
     mail.button("Open email").click()
-    expect(mail.page.locator("dialog.composer > output")).to_contain_text("Opening your mail app")
+    expect(mail.page.locator("dialog.composer output")).to_contain_text("Opening your mail app")
     # The person still has to send it, so the draft stays.
     expect(mail.message).to_have_value("Email example")
     expect(mail.message).to_be_enabled()
@@ -462,9 +466,6 @@ def delivery(browser):
     assert address == "mailto:feedback@example.org" and "Email example" in unquote(query) and "UFB" in unquote(query)
 
     # Anyone can get an email, with files, whether or not they know UFB.
-    mail.page.locator("#more").click()
-    mail.page.locator("#remember").check()
-    mail.page.keyboard.press("Escape")
     mail.find("sam@example.net")
     expect(mail.page.locator("#to")).to_have_value("sam@example.net")
     mail.button("Include Selected text").click()
@@ -475,7 +476,7 @@ def delivery(browser):
     assert draft["To"] == "sam@example.net"
     assert [part.get_filename() for part in draft.iter_attachments()] == ["selection.txt"]
     assert not mail.posts
-    # Someone who keeps history gets the address back as a suggestion.
+    # History gives the address back as a suggestion.
     mail.open()
     mail.page.locator("#to").fill("sam")
     mail.page.get_by_role("option", name="sam@example.net").click()
@@ -510,9 +511,6 @@ def security(browser):
         page.locator(".about-button").click()
         popup.button("Security problem?").click()
 
-    page.locator("#more").click()
-    page.locator("#remember").check()
-    page.keyboard.press("Escape")
 
     # The question before a public report offers the private way. Nothing reads security.txt until then.
     popup.message.fill("Anyone can open my board")
@@ -594,7 +592,7 @@ def dogfood(browser):
     expect(page.locator("#where")).to_contain_text("Local collector · Private")
     popup.message.fill("Local docs")
     page.locator("#send").click()
-    expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t reach the collector")
+    expect(page.locator("dialog.composer output")).to_contain_text("Couldn’t reach the collector")
     popup.button("Retry").click()
     expect(page.get_by_role("heading", name="sent")).to_be_visible()
     first, second = page.evaluate("posts")
@@ -605,31 +603,47 @@ def dogfood(browser):
 
 def drafts(browser):
     context = browser.new_context(viewport={"width": 540, "height": 580})
-    popup = Popup(browser, {"https://site.test": {"form": FORM, "send": {"url": "/feedback"}}}, context=context)
+    popup = Popup(browser, {
+        "https://site.test": {"form": FORM, "send": {"url": "/feedback"}},
+        "https://other.test": {"send": {"url": "/in"}}}, context=context)
     page = popup.page
-    page.on("dialog", lambda dialog: dialog.accept())
-    status = page.locator("dialog.composer > output")
-    resume, more = page.locator("#restore-draft"), page.locator("#more")
+    status = page.locator("dialog.composer output")
+    history, back = popup.button("Drafts and history"), popup.button("Back to draft")
+    steps = page.get_by_label("Steps", exact=True)
+
+    def kept(text):
+        """Wait until the newest saved draft has this text."""
+        page.wait_for_function("""text => new Promise(resolve => {
+          const open = indexedDB.open("ufb-popup");
+          open.onsuccess = () => {
+            const all = open.result.transaction("drafts").objectStore("drafts").getAll();
+            all.onsuccess = () => {
+              open.result.close();
+              resolve(all.result.some(draft => JSON.stringify([draft.blocks, draft.answers, draft.to, draft.security]).includes(text)));
+            };
+          };
+        })""", arg=text)
+
+    expect(popup.button("Delete draft")).to_be_hidden()
     popup.message.fill("Before")
     popup.button("Include Screenshot of this tab").click()
     page.get_by_label("Message after screenshot.png").fill("After")
     page.locator("input[type=file]").set_input_files(
         dict(name="details.txt", mimeType="text/plain", buffer=b"saved details"))
-    page.get_by_label("Steps").fill("Opened a book")
-    more.click()
-    popup.button("Save draft").click()
-    page.wait_for_function("window.dismissed")
+    popup.button("Add Steps").click()
+    expect(steps).to_be_focused()
+    steps.fill("Opened a book")
+    kept("Opened a book")
+    # Saving says nothing. The draft is there when the popup opens again.
+    expect(status).not_to_contain_text("aved")
     popup.open()
-    expect(status).to_contain_text("saved draft")
-    page.get_by_role("button", name="Drafts and history").click()
-    expect(page.locator("#draft-label")).to_have_text("Before")
-    resume.click()
     expect(popup.message).to_have_value("Before")
     expect(page.get_by_label("Message after screenshot.png")).to_have_value("After")
-    # The destination is a new choice. Suggestions from this page stay away.
-    expect(page.locator("#reason")).to_contain_text("Choose where to send")
-    expect(page.locator("#suggestions")).to_be_hidden()
-    expect(page.get_by_label("From your draft").get_by_label("Steps")).to_have_value("Opened a book")
+    expect(page.locator("#to")).to_have_value("site.test")
+    expect(page.get_by_label("Where it happened").get_by_label("Steps", exact=True)).to_have_value("Opened a book")
+    # It has a screenshot, so another isn't offered. The passage left out still is.
+    expect(popup.button("Include Selected text")).to_be_visible()
+    expect(popup.button("Include Screenshot of this tab")).to_have_count(0)
     _, text, files = popup.save()
     assert text.startswith("Before\n\n![") and text.endswith("After")
     assert set(files) == {"attachments/screenshot.png", "attachments/details.txt"}
@@ -637,26 +651,61 @@ def drafts(browser):
     # Escape closes the suggestions and leaves the popup open.
     page.locator("#to").click()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("option")).to_have_count(0)
-    page.locator("#to").click()
-    page.get_by_role("option", name="The open page’s site").click()
-    expect(page.locator("#to")).to_have_value("site.test")
-    expect(page.get_by_label("Where it happened").get_by_label("Steps")).to_have_value("Opened a book")
+    expect(page.locator("#places")).to_be_hidden()
 
-    more.click()
-    page.locator("#autosave").check()
-    page.keyboard.press("Escape")
-    expect(status).to_contain_text("autosaved")
-    popup.message.fill("Changed")
-    expect(status).to_contain_text("autosaved")
+    # A saved copy waits in the list, and the popup starts with an empty draft.
     popup.open()
-    page.get_by_role("button", name="Drafts and history").click()
-    resume.click()
-    expect(popup.message).to_have_value("Changed")
-    expect(page.locator("#autosave")).to_be_checked()
-    page.get_by_role("button", name="Drafts and history").click()
-    page.locator("#delete-draft").click()
-    expect(resume).to_be_hidden()
+    expect(popup.message).to_have_value("")
+    popup.message.fill("Second")
+    popup.find("other.test")
+    kept('"Second"],[],"other.test",false')
+    popup.open()
+    expect(popup.message).to_have_value("Second")
+    expect(page.locator("#to")).to_have_value("other.test")
+    expect(page.locator("#send")).to_be_enabled()
+    popup.button("New feedback").click()
+    expect(popup.message).to_have_value("")
+    expect(page.locator("#to")).to_have_value("site.test")
+    history.click()
+    expect(page.locator(".draft")).to_have_count(2)
+    expect(page.locator(".draft").first).to_contain_text("other.test")
+    page.get_by_role("button", name="Resume Before").click()
+    expect(popup.message).to_have_value("Before")
+    expect(page.locator("#to")).to_have_value("site.test")
+    expect(steps).to_have_value("Opened a book")
+
+    # Deleting asks first, in the draft and in the list.
+    popup.button("Delete draft").click()
+    popup.button("Keep writing").click()
+    expect(popup.message).to_have_value("Before")
+    popup.button("Delete draft").click()
+    page.locator(".confirm").get_by_role("button", name="Delete draft").click()
+    expect(popup.message).to_have_value("")
+    history.click()
+    page.get_by_role("button", name="Delete Second").click()
+    page.locator(".confirm").get_by_role("button", name="Delete draft").click()
+    expect(page.locator(".draft")).to_have_count(0)
+    back.click()
+
+    # A sent draft is gone. Clearing one removes it too.
+    popup.message.fill("Sent one")
+    page.locator("#send").click()
+    expect(page.get_by_role("heading", name="sent")).to_be_visible()
+    popup.open()
+    expect(popup.message).to_have_value("")
+    # A security problem comes back with its mark.
+    popup.message.fill("Private hole")
+    page.locator(".about-button").click()
+    popup.button("Security problem?").click()
+    expect(page.locator(".security")).to_be_visible()
+    kept('"Private hole"],[],"site.test",true')
+    popup.open()
+    expect(popup.message).to_have_value("Private hole")
+    expect(page.locator(".security")).to_be_visible()
+    popup.button("Delete draft").click()
+    page.locator(".confirm").get_by_role("button", name="Delete draft").click()
+    expect(page.locator(".security")).to_have_count(0)
+
     # A draft from before pictures could sit in the message still opens.
     page.evaluate("""() => new Promise((resolve, reject) => {
       const open = indexedDB.open("ufb-popup");
@@ -669,37 +718,35 @@ def drafts(browser):
       };
     })""")
     popup.open()
-    page.get_by_role("button", name="Drafts and history").click()
-    resume.click()
+    history.click()
+    page.get_by_role("button", name="Resume Older").click()
     expect(popup.message).to_have_value("Old draft")
     fields, _, files = popup.save()
     assert fields["subject"] == "Older" and popup.filename == "older.ufb"
     assert files["attachments/selection.txt"] == b"quote" and files["attachments/screenshot.png"] == b"x"
 
-    # History is off until chosen, and never holds files or quoted text.
+    # History never holds files or quoted text.
     popup.open()
-    assert page.evaluate("localStorage.length") == 0
-    more.click()
-    page.locator("#remember").check()
-    page.keyboard.press("Escape")
     popup.message.fill("Pressing enter does nothing.")
     popup.button("Include Selected text").click()
     popup.save()
     page.locator("#send").click()
-    expect(page.get_by_role("heading", name="Feedback #1 sent")).to_be_visible()
+    expect(page.get_by_role("heading", name="Feedback #2 sent")).to_be_visible()
     popup.open()
-    expect(page.locator("#remember")).to_be_checked()
     popup.message.fill("Unfinished")
-    page.get_by_role("button", name="Drafts and history").click()
-    expect(page.locator("#exports summary")).to_have_count(2)
+    history.click()
     expect(page.locator("#exports summary").first).to_contain_text("Sent to site.test")
     assert "Selected words" not in page.evaluate("JSON.stringify(localStorage)")
     page.locator("#clear").click()
     expect(page.locator("#exports")).to_contain_text("Nothing here yet")
+    # The draft is saved, so opening a tab takes nothing with it.
     page.locator("#studio").click()
+    page.wait_for_function("window.opened")
     assert page.evaluate("opened") == LOCAL + "/app/#recent"
-    popup.button("Back to draft").click()
+    popup.open()
     expect(popup.message).to_have_value("Unfinished")
+    page.keyboard.press("Escape")
+    page.wait_for_function("window.dismissed")
     popup.done()
 
 
@@ -711,7 +758,7 @@ def limits(browser):
     expect(page.locator("#suggestions")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.locator("#shoot").click()
-    expect(page.locator("dialog.composer > output")).to_contain_text("Couldn’t capture")
+    expect(page.locator("dialog.composer output")).to_contain_text("Couldn’t capture")
     page.evaluate("denied = false")
     page.locator("#shoot").click()
     expect(page.locator(".placed img")).to_be_visible()
@@ -747,13 +794,22 @@ def limits(browser):
                   "window.chrome = {extension: {inIncognitoContext: true}};"):
         popup = Popup(browser, site, setup)
         page = popup.page
-        expect(page.locator("#reason")).to_contain_text("Send to any email address")
+        expect(page.locator("#reason")).to_be_hidden()
         assert not popup.lookups and not page.evaluate("window.captures")
         popup.message.fill("Still works")
         assert popup.save()[1] == "Still works"
         if "extension" in setup:
-            for control in ("#save-draft", "#autosave", "#remember"):
-                expect(page.locator(control)).to_be_disabled()
+            # Nothing is kept here, so leaving for a new tab asks first.
+            expect(page.locator("dialog.composer output")).to_contain_text("can’t keep drafts")
+            expect(popup.button("New feedback")).to_be_hidden()
+            popup.button("Drafts and history").click()
+            page.locator("#studio").click()
+            expect(page.locator(".evidence-warning")).to_contain_text("Opening Studio closes this draft.")
+            popup.button("Cancel").click()
+            assert not page.evaluate("window.opened")
+            page.locator("#studio").click()
+            popup.button("Open Studio").click()
+            page.wait_for_function("window.opened")
         popup.done()
 
 
