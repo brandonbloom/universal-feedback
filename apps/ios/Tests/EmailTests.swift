@@ -65,14 +65,13 @@ final class EmailTests: XCTestCase {
         XCTAssertEqual(library.entries.map(\.status), ["Sent"])
     }
 
-    @MainActor func testRecoveryKeepsTheAddress() throws {
+    @MainActor func testAutosaveKeepsTheAddress() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = Library(folder: folder)
         try library.reload()
-        var recovery = DraftRecovery()
         let report = Report(message: "Sample", destination: "sam@example.org")
-        try recovery.update(report, dirty: true, in: library)
+        try library.keep(report)
         XCTAssertEqual(try library.load(report.id).destination, "sam@example.org")
     }
 }

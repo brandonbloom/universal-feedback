@@ -189,9 +189,9 @@ private struct EntryRow: View {
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)
-            if let tracked = entry.tracked { ReplyBadge(report: tracked, session: session, showLabel: false) }
         }
         .padding(.vertical, 3)
+        .modifier(QuestionCheck(report: entry.tracked, session: session))
     }
 }
 
@@ -231,8 +231,7 @@ struct Editor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var report: Report
     @State private var saved: DraftSnapshot
-    @State private var confirmClose = false
-    @State private var recovery = DraftRecovery()
+    @State private var confirmDelete = false
     @State private var closing = false
     @Environment(\.scenePhase) private var phase
     let library: Library
@@ -266,7 +265,9 @@ struct Editor: View {
     @State private var canPaste = false
     @FocusState private var addressing: Bool
     @State private var previousDestination = ""
-    @State private var showingDestination = false
+    @State private var showingDetails = false
+    /// Set while a sent report is open.
+    @State private var conversation: Conversation?
     @State private var viewing: Attachment?
     @State private var annotating: Attachment?
     @State private var picker = false
@@ -286,7 +287,8 @@ struct Editor: View {
     @State private var located: String?
 
     init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil,
-         found: (place: String, site: Site)? = nil) {
+         found: (place: String, site: Site)? = nil, conversation: Conversation? = nil) {
+        _conversation = State(initialValue: conversation)
         _found = State(initialValue: found)
         _report = State(initialValue: report)
         _saved = State(initialValue: DraftSnapshot(report))
@@ -300,7 +302,15 @@ struct Editor: View {
 
     private var locked: Bool { report.frozen != nil }
     private var needsLogin: Bool { household && session.needsSignIn }
-    private var dirty: Bool { saved.risksLosingEdits(in: report) }
+    private var dirty: Bool { saved.risksLosingEdits(in: writing) }
+
+    /// The draft on screen: this report, or what the person adds once it was sent.
+    private var writing: Report {
+        get { report.delivered ? conversation?.reply ?? report : report }
+        nonmutating set { if report.delivered { conversation?.reply = newValue } else { report = newValue } }
+    }
+    private var draftBinding: Binding<Report> { Binding { writing } set: { writing = $0 } }
+    private var canEdit: Bool { writing.frozen == nil }
 
     private var showingConfirmation: Bool {
         confirmation.isPresented(for: report) && !busy && !dirty && !closing && error == nil
@@ -369,7 +379,12 @@ struct Editor: View {
         guard !household, report.email == nil, report.repository == nil else { return nil }
         return (try? report.origin())?.absoluteString
     }
-    private var site: Site? { found.flatMap { $0.place == website ? $0.site : nil } }
+    private var site: Site? {
+        guard var site = found.flatMap({ $0.place == website ? $0.site : nil }) else { return nil }
+        // Earlier reports keep their visibility when a site changes its mind.
+        if let own = conversation?.tracked?.visibility { site.visibility = own }
+        return site
+    }
 
     /// The account this would go out with. A retry keeps the one it started with.
     private func signIn(for site: Site?) -> SignIn? {
@@ -476,7 +491,7 @@ struct Editor: View {
 
     /// Who can read the report, once the place has said. It opens the rest of what is known about the place.
     private var destinationDetails: some View {
-        Button { showingDestination = true } label: {
+        Button { showingDetails = true } label: {
             Group {
                 if household || site?.visibility == .private {
                     Image(systemName: "lock").accessibilityLabel("Private")
@@ -492,7 +507,7 @@ struct Editor: View {
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
         }
         .foregroundStyle(.secondary).buttonStyle(.plain)
-        .accessibilityHint("Shows the destination’s details")
+        .accessibilityHint("Shows the details")
     }
 
     private var line: some View { Divider().padding(.leading, DraftSpace.margin) }
@@ -573,11 +588,7 @@ struct Editor: View {
             let files = report.files
             located = await Task.detached { PhotoLocation.note(files) }.value
         }
-        .onAppear { canPaste = UIPasteboard.general.hasImages }
-        .onChange(of: phase) { canPaste = UIPasteboard.general.hasImages }
-        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
-            canPaste = UIPasteboard.general.hasImages
-        }
+        .modifier(ClipboardWatch(hasImages: $canPaste))
         .onChange(of: DraftSnapshot(report)) { problem = nil }
         .sheet(isPresented: $showingSignature) { SignatureSettings() }
     }
@@ -604,7 +615,7 @@ struct Editor: View {
                 } else {
                     Button("Add Photos", systemImage: "photo") { choosePhoto = true }.frame(width: 48, height: 44)
                     Button("Add a File", systemImage: "paperclip") { picker = true }.frame(width: 48, height: 44)
-                    if !showsFrom || emailTo != nil {
+                    if !report.delivered, !showsFrom || emailTo != nil {
                         Menu("Add", systemImage: "plus") {
                             if !showsFrom {
                                 Button("From", systemImage: "person.crop.circle") { showingFrom = true }
@@ -689,18 +700,18 @@ struct Editor: View {
     @ViewBuilder private func actions(_ file: Attachment) -> some View {
         if let open = opener(file) { Button("Preview", systemImage: "eye", action: open) }
         saveFile(file)
-        FileActions(draft: $report, file: file, cursor: cursor, annotate: { annotating = file },
-                    remove: { report.remove(file) })
+        FileActions(draft: draftBinding, file: file, cursor: cursor, annotate: { annotating = file },
+                    remove: { writing.remove(file) })
     }
 
     private func moveToGallery(_ id: UUID?) {
-        if let id { cursor.focus = report.unplace(id) }
+        if let id { cursor.focus = writing.unplace(id) }
     }
 
     // One picture continues the story where the person is writing. Several at once make a gallery.
     private func placeAdded(from count: Int) {
-        guard report.files.count == count + 1 else { return }
-        cursor.focus = report.place(report.files[count], at: cursor.position)
+        guard writing.files.count == count + 1 else { return }
+        cursor.focus = writing.place(writing.files[count], at: cursor.position)
     }
 
     private var editor: some View {
@@ -710,7 +721,7 @@ struct Editor: View {
             }
             .background(Color(uiColor: .systemBackground))
             .disabled(busy)
-            .task(id: DraftSnapshot(report)) {
+            .task(id: DraftSnapshot(writing)) {
                 if dirty {
                     do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
                 }
@@ -721,14 +732,16 @@ struct Editor: View {
                 let route = (try? await SecurityRoute.find(place, using: .app)) ?? .none
                 if !Task.isCancelled { foundSecurity = (place, route) }
             }
-            .task(id: addressing || locked ? nil : website) {
-                guard !addressing, !locked, let website,
+            .task(id: addressing || locked && !follows ? nil : website) {
+                guard !addressing, !locked || follows, let website,
                       let site = try? await Site.find(website, using: .app), !Task.isCancelled else { return }
                 found = (website, site)
                 if let signIn = signIn(for: site) { await identify(signIn, at: site) }
             }
+            .task(id: report.delivered ? report.id : nil) { await openConversation() }
             .onChange(of: phase) { _, phase in
                 if phase == .inactive { autosave() }
+                if phase == .active { Task { await refresh() } }
             }
             .task(id: report.message) {
                 do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
@@ -739,38 +752,42 @@ struct Editor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") {
-                        if dirty { confirmClose = true } else { closeDiscardingEdits() }
+                        autosave()
+                        // A draft that couldn’t be saved stays open.
+                        guard !dirty else { return }
+                        closing = true
+                        dismiss()
                     }
                     .disabled(busy)
-                    .confirmationDialog(isNew ? "Save this draft?" : "Save changes to this draft?", isPresented: $confirmClose,
-                                        titleVisibility: .visible) {
-                        Button("Save Draft") { perform { try save(report); closing = true; dismiss() } }
-                        Button(isNew ? "Delete Draft" : "Discard Changes", role: .destructive) { closeDiscardingEdits() }
-                        Button("Keep Writing", role: .cancel) {}
-                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More options", systemImage: moreIcon) { options }.disabled(busy)
+                        .confirmationDialog("Delete this draft?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete Draft", role: .destructive, action: deleteDraft)
+                        }
                 }
-                if !report.delivered {
+                if !report.delivered || conversation?.takesReply == true {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .confirmationAction) { mainAction }
                 }
             }
-            .sheet(isPresented: $showingDestination) {
+            .sheet(isPresented: $showingDetails) {
                 NavigationStack {
-                    Form { destination }
-                        .navigationTitle("Destination")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showingDestination = false } }
-                        }
+                    Form {
+                        destination
+                        if locked { details }
+                    }
+                    .navigationTitle(locked ? "Details" : "Destination")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingDetails = false } }
+                    }
                 }.presentationDetents([.medium, .large])
             }
             .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
                 Button("Continue") { Task { await send(confirmed: pending) } }
-                if let site = pending.site, site.visibility != .private, !pending.draft.security {
+                if let site = pending.site, site.visibility != .private, !pending.draft.security, !report.delivered {
                     Button("It’s a Security Problem") { report.security = true }
                 }
             } message: { pending in
@@ -781,7 +798,7 @@ struct Editor: View {
                 document = nil
                 if case .failure(let failure) = result { error = failure.localizedDescription }
             }
-            .photosPicker(isPresented: $choosePhoto, selection: $photos, maxSelectionCount: max(1, 16 - report.files.count),
+            .photosPicker(isPresented: $choosePhoto, selection: $photos, maxSelectionCount: max(1, 16 - writing.files.count),
                           selectionBehavior: .ordered, matching: .images)
             .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
                 perform {
@@ -790,10 +807,10 @@ struct Editor: View {
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     let handle = try FileHandle(forReadingFrom: url)
                     defer { try? handle.close() }
-                    let data = try handle.read(upToCount: report.remaining + 1) ?? Data()
+                    let data = try handle.read(upToCount: writing.remaining + 1) ?? Data()
                     let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
-                    try report.attach(data, name: url.lastPathComponent, type: type ?? "application/octet-stream")
-                    placeAdded(from: report.files.count - 1)
+                    try writing.attach(data, name: url.lastPathComponent, type: type ?? "application/octet-stream")
+                    placeAdded(from: writing.files.count - 1)
                 }
             }
             .onChange(of: photos) { _, items in
@@ -804,14 +821,14 @@ struct Editor: View {
                     defer { busy = false; photos = [] }
                     do {
                         // Stage every photo so a failure never leaves part of the selection.
-                        var staged = report
+                        var staged = writing
                         for item in items {
                             guard let data = try await item.loadTransferable(type: Data.self) else { throw Issue.file }
                             let name = staged.files.isEmpty ? "Photo" : "Photo \(staged.files.count + 1)"
                             try staged.attachImage(data, name: name)
                         }
-                        let count = report.files.count
-                        report.files.append(contentsOf: staged.files.dropFirst(count))
+                        let count = writing.files.count
+                        writing.files.append(contentsOf: staged.files.dropFirst(count))
                         placeAdded(from: count)
                     } catch { self.error = error.localizedDescription }
                 }
@@ -825,9 +842,9 @@ struct Editor: View {
                 }
             }
             .sheet(item: $annotating) { file in
-                MediaCommentEditor(target: file, notes: report.notes) { notes in
-                    guard !locked, !busy, report.files.contains(where: { $0.id == file.id }) else { throw Issue.file }
-                    report.notes = notes
+                MediaCommentEditor(target: file, notes: writing.notes) { notes in
+                    guard canEdit, !busy, writing.files.contains(where: { $0.id == file.id }) else { throw Issue.file }
+                    writing.notes = notes
                 }
             }
             .alert("Sign in to \(offer?.place ?? "")?", isPresented: .presenting($offer), presenting: offer) { offer in
@@ -836,7 +853,7 @@ struct Editor: View {
             } message: { Text(verbatim: $0.message) }
             .modifier(EmailHandoff(message: $emailing, sent: finishEmail) { error = $0 })
             .failure($error)
-        }.interactiveDismissDisabled(dirty || recovery.active || busy)
+        }.interactiveDismissDisabled(dirty || busy)
     }
 
     /// A toolbar button already has a circle around it on newer systems.
@@ -846,15 +863,15 @@ struct Editor: View {
     private var onlySaves: Bool { !report.security && report.repository != nil }
 
     @ViewBuilder private var mainAction: some View {
-        if onlySaves {
+        if report.delivered {
+            Button(canEdit ? "Send" : "Retry") { Task { await sendReply() } }.mainButton()
+                .disabled(busy || writing.isBlank).keyboardShortcut(.return, modifiers: .command)
+        } else if onlySaves {
             Button("Save") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
         } else {
             sendButton.keyboardShortcut(.return, modifiers: .command)
         }
     }
-
-    /// Nothing was saved on purpose yet, so there is nothing to go back to.
-    private var isNew: Bool { recovery.isNew || !library.entries.contains { $0.id == report.id } }
 
     private var isEmpty: Bool { report.files.isEmpty && report.message.allSatisfy(\.isWhitespace) }
 
@@ -874,22 +891,40 @@ struct Editor: View {
     }
 
     @ViewBuilder private var options: some View {
-        if !locked {
-            Button("Save Draft", systemImage: "tray.and.arrow.down") {
-                perform { try save(report); closing = true; dismiss() }
+        if report.delivered, conversation != nil {
+            if !canEdit {
+                Button("Edit as New Reply", systemImage: "square.and.pencil") {
+                    perform {
+                        try conversation?.editAsNew()
+                        saved = DraftSnapshot(writing)
+                        problem = nil
+                    }
+                }
+                Divider()
             }
-            .disabled(!dirty && !library.entries.contains { $0.id == report.id })
-            .keyboardShortcut("s")
+            if linkable, household {
+                Button("Link to My Account", systemImage: "link") {
+                    Task { await reach { openURL(try await session.linkAddress()) } }
+                }
+            } else if let page {
+                Link(destination: page) { Label("Open in Browser", systemImage: "safari") }
+            }
         }
         if !onlySaves || locked { saveBundle }
-        if locked { copyButton } else {
+        if locked {
+            Button("Details", systemImage: "info.circle") { showingDetails = true }
+            copyButton
+        } else {
             Divider()
             Toggle("This Is a Security Problem", systemImage: "exclamationmark.shield", isOn: $report.security)
+            Divider()
+            Button("Delete Draft", systemImage: "trash", role: .destructive) { confirmDelete = true }.disabled(report.isBlank)
         }
     }
 
     private var copyButton: some View {
         Button("Edit as New Draft", systemImage: "square.and.pencil") {
+            autosave() // Keeps an unfinished reply.
             perform {
                 var draft = Report(subject: report.subject, message: report.message, files: report.files,
                                    comments: report.comments, securityProblem: report.securityProblem,
@@ -898,6 +933,7 @@ struct Editor: View {
                 try save(draft)
                 titles.clear()
                 problem = nil
+                conversation = nil
                 report = draft
             }
         }
@@ -905,74 +941,160 @@ struct Editor: View {
 
     /// When the receiver got it, or when this device last touched it.
     private var deliveryDate: Date {
-        report.receipt?.received.flatMap { try? Date($0, strategy: .iso8601) } ?? report.modified
+        report.receipt?.received.flatMap(Date.init(receiver:)) ?? report.modified
     }
 
     private var delivery: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let title = report.frozen?.subject {
-                        Text(verbatim: title).font(.title2.weight(.bold)).textSelection(.enabled)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    deliveryHeader
+                    ThreadMessage(author: .person, date: deliveryDate, unconfirmed: !report.delivered) {
+                        copy(of: report)
                     }
-                    HStack(spacing: 8) {
-                        if !report.delivered {
-                            Text("Unconfirmed").fontWeight(.medium).foregroundStyle(.orange)
-                                .padding(.horizontal, 9).padding(.vertical, 3)
-                                .background(.orange.opacity(0.14), in: Capsule())
+                    if let conversation {
+                        ForEach(conversation.messages) { message in
+                            line
+                            ThreadMessage(author: message.isFromTeam ? message.asks ? .question : .team : .person, date: message.date) {
+                                if let own = message.copy { copy(of: own) }
+                                else { Text(verbatim: message.text).textSelection(.enabled) }
+                            }
+                            .id(message.id)
                         }
-                        Text(deliveryDate, format: .dateTime.month(.abbreviated).day().year().hour().minute())
-                            .foregroundStyle(.secondary)
-                    }.font(.subheadline)
-                }
-                .padding(.horizontal, DraftSpace.margin).padding(.top, 8).padding(.bottom, 10)
-                FieldRow(label: "To") {
-                    DestinationToken(name: report.destinationName, icon: report.destinationIcon ?? .other)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("To, \(report.destinationName)")
-                    Spacer(minLength: 0)
-                    if report.email == nil { destinationDetails }
-                }.padding(.horizontal, DraftSpace.margin)
-                line
-                if report.from != nil || report.sentAs != nil {
-                    let sender = Sender(known: report.sentAs.map { .init(name: $0.name, icon: Sender.account) }, name: report.from)
-                    FieldRow(label: "From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
-                        .padding(.horizontal, DraftSpace.margin)
-                    line
-                }
-                VStack(alignment: .leading, spacing: 18) {
-                    if let tracked = HouseholdReport(report) { tracking(tracked) }
-                    let message = report.frozen?.message ?? ""
-                    if !message.isEmpty {
-                        MessageReading(message: message, files: report.files, comments: report.commentCounts,
-                                       open: { opener($0) }) { saveFile($0) }
-                            .textSelection(.enabled)
+                        followState(conversation)
+                        if conversation.takesReply { line; replyMessage }
                     }
-                    AttachmentShelves(files: report.files, placed: MessageDocument(message),
-                                      comments: report.commentCounts, open: { opener($0) }, remove: nil,
-                                      actions: { saveFile($0) }, detail: { AttachmentPreview(file: $0) })
-                    Divider()
-                    details
                 }
-                .padding(.horizontal, DraftSpace.margin).padding(.vertical, 16)
+            }
+            .refreshable { await refresh() }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: conversation?.messages.last { $0.asks }?.id) { _, question in
+                // What waits for the person comes into view with the reply below it.
+                if let question { withAnimation { scroll.scrollTo(question, anchor: .top) } }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { problemBar }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if busy {
+            if conversation?.takesReply == true, canEdit { attachBar } else if busy {
                 ProgressView { Text(status) }.progressViewStyle(TightProgress())
                     .padding(.horizontal, 10).frame(minHeight: 44).modifier(FloatingBar()).padding(.vertical, 8)
             }
         }
+        .modifier(ClipboardWatch(hasImages: $canPaste))
         .animation(.snappy, value: problem)
+        .animation(.snappy, value: conversation?.messages.count)
+        .onChange(of: DraftSnapshot(writing)) { if canEdit { problem = nil } }
+    }
+
+    private var deliveryHeader: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let status = conversation?.tracked?.status, ref = conversation?.tracked?.ref ?? report.receipt?.ref
+            if report.frozen?.subject != nil || status != nil || ref != nil {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let title = report.frozen?.subject {
+                        Text(verbatim: title).font(.title2.weight(.bold)).textSelection(.enabled)
+                    }
+                    if status != nil || ref != nil {
+                        HStack(spacing: 8) {
+                            if let status {
+                                let asks = conversation?.tracked?.needsReply == true
+                                Text(verbatim: status).fontWeight(.medium)
+                                    .foregroundStyle(asks ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                                    .padding(.horizontal, 9).padding(.vertical, 3)
+                                    .background(asks ? AnyShapeStyle(.orange.opacity(0.14)) : AnyShapeStyle(.primary.opacity(0.07)), in: Capsule())
+                                    .accessibilityLabel("Status: \(status)")
+                            }
+                            if let ref { Text(verbatim: ref).foregroundStyle(.secondary) }
+                        }.font(.subheadline)
+                    }
+                }
+                .padding(.horizontal, DraftSpace.margin).padding(.top, 8).padding(.bottom, 10)
+            }
+            FieldRow(label: "To") {
+                DestinationToken(name: report.destinationName, icon: report.destinationIcon ?? .other)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("To, \(report.destinationName)")
+                Spacer(minLength: 0)
+                if report.email == nil { destinationDetails }
+            }.padding(.horizontal, DraftSpace.margin)
+            line
+            if report.from != nil || report.sentAs != nil {
+                let sender = Sender(known: report.sentAs.map { .init(name: $0.name, icon: Sender.account) }, name: report.from)
+                FieldRow(label: "From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
+                    .padding(.horizontal, DraftSpace.margin)
+                line
+            }
+        }
+    }
+
+    /// A message that can’t change anymore, with its files in place.
+    @ViewBuilder private func copy(of sent: Report) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            let message = sent.frozen?.message ?? ""
+            if !message.isEmpty {
+                MessageReading(message: message, files: sent.files, comments: sent.commentCounts,
+                               open: { opener($0) }) { saveFile($0) }
+                    .textSelection(.enabled)
+            }
+            AttachmentShelves(files: sent.files, placed: MessageDocument(message),
+                              comments: sent.commentCounts, open: { opener($0) }, remove: nil,
+                              actions: { saveFile($0) }, detail: { AttachmentPreview(file: $0) })
+        }
+    }
+
+    @ViewBuilder private func followState(_ conversation: Conversation) -> some View {
+        Group {
+            switch conversation.failure {
+            // A device that Apple confirms has nothing to sign in to.
+            case .signIn where !household || session.needsSignIn: Button("Sign In…") { Task { await offerSignIn() } }
+            case .otherAccount: Text("Sent from another account").foregroundStyle(.secondary)
+            case .gone: Text("The receiver no longer has this report.").foregroundStyle(.secondary)
+            case .signIn, .unavailable:
+                HStack {
+                    Text("Couldn’t load replies.").foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Button("Try Again") { Task { await refresh() } }
+                }
+            case nil:
+                if conversation.tracked == nil { ProgressView().frame(maxWidth: .infinity) }
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, DraftSpace.margin)
+        .padding(.bottom, conversation.failure == nil && conversation.tracked != nil ? 0 : 14)
+    }
+
+    /// What the person adds. The report above it stays as it was sent.
+    @ViewBuilder private var replyMessage: some View {
+        if canEdit {
+            VStack(alignment: .leading, spacing: 14) {
+                let comments = writing.commentCounts
+                MessageBlocks(draft: draftBinding, comments: comments, prompt: "Reply", open: { opener($0) }) { after, text in
+                    MessageEditor(text: text, after: after, cursor: cursor, focusRequest: focusRequest,
+                                  paste: pasteImages) { moveToGallery(after) }
+                } actions: { actions($0) }
+                AttachmentShelves(files: writing.files, placed: writing.document, comments: comments,
+                                  open: { opener($0) }, remove: { file in writing.remove(file) },
+                                  actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
+                // Tapping below continues the message.
+                Color.clear.frame(height: 80).contentShape(Rectangle())
+                    .onTapGesture {
+                        cursor.focus = writing.document.end
+                        focusRequest += 1
+                    }
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, DraftSpace.margin).padding(.top, 14)
+        } else {
+            ThreadMessage(author: .person, date: nil, unconfirmed: true) { copy(of: writing) }
+        }
     }
 
     /// What only matters when something needs looking up.
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 14) {
+    @ViewBuilder private var details: some View {
+        Section {
             if let id = report.frozen?.id { ReportReference(id: id) }
             if let answer { LabeledContent("Last answer", value: answer) }
-            if let ref = report.receipt?.ref { LabeledContent("At the receiver", value: ref) }
             if let producer = report.producer { LabeledContent("Sent with", value: "\(producer.name) \(producer.version)") }
             if !report.files.isEmpty {
                 DisclosureGroup("Checksums") {
@@ -980,38 +1102,101 @@ struct Editor: View {
                         VStack(alignment: .leading) {
                             Text(verbatim: file.info.name).font(.caption)
                             Text(file.info.sha256).font(.caption2.monospaced()).textSelection(.enabled)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
         }
-        .font(.callout).foregroundStyle(.secondary).tint(.secondary)
     }
 
-    private func tracking(_ tracked: HouseholdReport) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Follow-up").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-            if session.needsSignIn {
-                Button("Sign In…") { Task { await offerSignIn() } }
-            } else if !session.signedIn {
-                Button("Check for Questions") { Task { await reach { try await session.connect() } } }
-            } else {
-                let owned = session.account?.owns(tracked.reporter) == true
-                if owned { ReplyBadge(report: tracked, session: session, showFailure: true) }
-                if linkable {
-                    Button("Link to My Account") {
-                        Task { await reach { openURL(try await session.linkAddress()) } }
-                    }
-                } else if owned {
-                    Link("Open Tracker", destination: tracked.tracker)
-                } else {
-                    Text("Sent from another account").foregroundStyle(.secondary)
-                }
+    /// Whether the receiver said where to follow this report.
+    private var follows: Bool { report.delivered && (HouseholdReport(report) != nil || !household && report.receipt?.report != nil) }
+
+    /// The report’s page, if it is a safe one to open.
+    private var page: URL? {
+        if household { return HouseholdReport(report)?.tracker }
+        return conversation?.tracked?.page.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+    }
+
+    private func openConversation() async {
+        guard follows else { return }
+        if conversation == nil {
+            perform {
+                let opened = try Conversation(report, in: library)
+                conversation = opened
+                saved = DraftSnapshot(opened.reply)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+        await refresh()
+    }
+
+    private func refresh() async {
+        await conversation?.load { try await followUp() }
+        if household, conversation?.failure == .signIn { session.reset() }
+        guard let tracked = conversation?.tracked, conversation?.failure == nil, let id = HouseholdReport(report)?.id else { return }
+        if tracked.needsReply == true { session.waiting.insert(id) } else { session.waiting.remove(id) }
+    }
+
+    /// Follow the report as whoever sent it.
+    private func followUp() async throws -> FollowUp {
+        if let sent = HouseholdReport(report) {
+            try await session.connect()
+            guard let account = session.account else { throw Issue.signedOut }
+            guard account.owns(sent.reporter) else { throw Issue.account }
+            return FollowUp(address: sent.address(in: account.access.base), connection: account.access.connection(progress: progress))
+        }
+        guard let address = report.receipt?.report else { throw Issue.endpoint }
+        let direct = Connection.app(progress: progress)
+        guard report.sentAs != nil else { return FollowUp(address: address, connection: direct) }
+        guard let known = signIns.find(for: address) else { throw Issue.signedOut }
+        return FollowUp(address: address, connection: direct.signedIn(try await signIns.current(known.id)))
+    }
+
+    private func sendReply(confirmed: PendingSend? = nil) async {
+        guard !busy, let conversation, !writing.isBlank else { return }
+        busy = true
+        problem = nil
+        answer = nil
+        status = "Sending"
+        defer { busy = false }
+        let draft = confirmed?.draft ?? conversation.reply
+        do {
+            if confirmed == nil {
+                // Without a description, nobody has said who can read it.
+                var place = site ?? Site()
+                if let own = conversation.tracked?.visibility { place.visibility = own }
+                if let warning = try draft.sendWarning(for: place) {
+                    pendingSend = PendingSend(draft: draft, site: place, signIn: nil, warning: warning)
+                    return
+                }
+            }
+            let place = try await followUp()
+            try await draft.reply(to: place.address, using: place.connection) { update in
+                try conversation.record(update)
+                saved = DraftSnapshot(conversation.reply)
+            }
+            cursor.position = nil
+            if let id = HouseholdReport(report)?.id { session.waiting.remove(id) }
+        } catch {
+            switch Conversation.failure(error) {
+            case .signIn: problem = household && session.usesDevice ? Issue.unconfirmed.localizedDescription : "Sign in again to send this."
+            case .gone: problem = "The receiver no longer has this report."
+            case .otherAccount: problem = "This report was sent from another account."
+            case .unavailable: problem = explain(error)
+            }
+            if household, Household.isLoginFailure(error) { session.reset() }
+        }
+        await refresh()
+    }
+
+    private func explain(_ error: Error) -> String {
+        if let refused = error as? RefusedReport {
+            answer = "HTTP \(refused.status)"
+            return refused.status >= 500 ? "\(report.destinationName) has a problem right now." : "\(report.destinationName) didn’t accept this."
+        }
+        guard let failure = error as? URLError else { return error.localizedDescription }
+        answer = failure.localizedDescription
+        return failure.code == .notConnectedToInternet ? "This device is offline." : "Couldn’t reach \(report.destinationName)."
     }
 
     /// This device sends as itself until someone links it.
@@ -1048,30 +1233,34 @@ struct Editor: View {
     }
 
     private func pasteImages(_ providers: [NSItemProvider]) {
-        guard !busy, !locked, !closing, !providers.isEmpty else { return }
+        guard !busy, canEdit, !closing, !providers.isEmpty else { return }
         busy = true
         status = "Pasting images"
         Task {
             defer { busy = false }
             do {
-                let files = try await report.pastedImages(providers)
-                guard !closing, !locked else { return }
-                let count = report.files.count
-                report.files.append(contentsOf: files)
+                let files = try await writing.pastedImages(providers)
+                guard !closing, canEdit else { return }
+                let count = writing.files.count
+                writing.files.append(contentsOf: files)
                 placeAdded(from: count)
             } catch { self.error = error.localizedDescription }
         }
     }
 
     private func autosave() {
-        guard !closing, !locked else { return }
-        do { try recovery.update(report, dirty: dirty, in: library) }
-        catch { self.error = "Couldn’t autosave this draft. Keep it open and try Save Draft again." }
+        guard !closing, dirty else { return }
+        let failure = "Couldn’t save this draft."
+        do {
+            try (report.delivered ? conversation?.store ?? library : library).keep(writing)
+            saved = DraftSnapshot(writing)
+            if problem == failure { problem = nil }
+        } catch { problem = failure }
     }
 
-    private func closeDiscardingEdits() {
+    private func deleteDraft() {
         perform {
-            try recovery.discard(report.id, in: library)
+            if library.entries.contains(where: { $0.id == report.id }) { try library.delete(report.id) }
             closing = true
             dismiss()
         }
@@ -1079,13 +1268,11 @@ struct Editor: View {
 
     private func save(_ value: Report) throws {
         try library.save(value)
-        recovery = DraftRecovery()
         saved = DraftSnapshot(value)
     }
 
     private func finish(_ value: Report) throws {
         try library.finish(value)
-        recovery = DraftRecovery()
         saved = DraftSnapshot(value)
     }
 
@@ -1151,12 +1338,17 @@ struct Editor: View {
             let returned = try await browser.authenticate(using: request.page, callbackURLScheme: request.returnScheme)
             let signIn = try await request.finish(returned, using: .app)
             try signIns.add(signIn)
-            if household { return try await session.verify(signIn) }
+            if household {
+                try await session.verify(signIn)
+                if report.delivered { await refresh() }
+                return
+            }
             if !locked {
                 report.withholdsAccount = nil
                 if report.from == Sender.anonymous { report.from = nil }
             }
             if let site { await identify(signIn, at: site) }
+            if report.delivered { await refresh() }
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
         } catch { self.error = error.localizedDescription }
     }
@@ -1169,7 +1361,8 @@ struct Editor: View {
     }
 
     private func send(confirmed: PendingSend? = nil) async {
-        guard !busy, !report.delivered else { return }
+        if report.delivered { return await sendReply(confirmed: confirmed) }
+        guard !busy else { return }
         let route = securityRoute
         if report.security, !locked, route?.sends != true {
             problem = route.map { $0.page == nil ? $0.message : "Open their page to report this." }
@@ -1220,15 +1413,10 @@ struct Editor: View {
                 case 403:
                     let said = refused.detail.map { " It says: “\($0.prefix(300))”" } ?? ""
                     self.error = "This site didn’t accept feedback from \(shown == nil ? "you" : "this account")." + said
-                case 500...: self.error = "\(report.destinationName) has a problem right now."
-                default: self.error = "\(report.destinationName) didn’t accept this."
+                default: self.error = explain(refused)
                 }
                 answer = "HTTP \(refused.status)"
-            } else if let failure = error as? URLError {
-                self.error = failure.code == .notConnectedToInternet ? "This device is offline."
-                    : "Couldn’t reach \(report.destinationName)."
-                answer = failure.localizedDescription
-            } else { self.error = error.localizedDescription }
+            } else { self.error = explain(error) }
         }
         busy = false
         problem = error

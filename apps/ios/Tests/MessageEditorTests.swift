@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UFB
 import XCTest
 @testable import Feedback
 
@@ -61,5 +62,86 @@ final class MessageEditorTests: XCTestCase {
         try await wait { editors(window).count == 1 && opening.isFirstResponder }
         XCTAssertEqual(model.report.message, "First.\n\nNext. Then.")
         XCTAssertEqual(model.report.files.map(\.id), [picture.id], "The picture moves to the gallery")
+    }
+
+    /// A letter that wraps the line makes the screen update before the view reports the letter.
+    func testUpdatesKeepWhatWasJustTyped() async throws {
+        let model = Model()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Host(model: model))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func editor(_ view: UIView) -> MessageTextView? {
+            view as? MessageTextView ?? view.subviews.lazy.compactMap { editor($0) }.first
+        }
+        func wait(line: UInt = #line, _ predicate: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(90)
+            while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertTrue(predicate(), line: line)
+        }
+        try await wait { editor(window)?.text == "First. Then." }
+        let box = try XCTUnwrap(editor(window))
+        box.text = "First. Then. N"
+        // The view takes the focus request when it updates.
+        model.cursor.focus = MessagePosition()
+        model.objectWillChange.send()
+        try await wait { model.cursor.focus == nil }
+        XCTAssertEqual(box.text, "First. Then. N")
+
+        model.report.message = "Something else."
+        try await wait { box.text == "Something else." }
+    }
+
+    func testLateUpdatesNeverReplaceTyping() {
+        var text = ""
+        let editor = MessageEditor(text: Binding { text } set: { text = $0 }, after: nil, cursor: MessageCursor(),
+                                   paste: { _ in }, deleteAbove: {})
+        let coordinator = editor.makeCoordinator(), view = UITextView()
+        for typed in ["a", "ab", "a", "ac"] {
+            view.text = typed
+            coordinator.textViewDidChange(view)
+        }
+        XCTAssertEqual(text, "ac")
+        for late in ["", "a", "a", "ab", "ac", "ac"] { XCTAssertFalse(coordinator.replaces(with: late), late) }
+        XCTAssertTrue(coordinator.replaces(with: ""), "Sending a reply empties the box")
+        XCTAssertFalse(coordinator.replaces(with: ""))
+    }
+
+    /// Letters arrive while the screen grows, saves and draws. None may go missing, in a new draft or in a reply.
+    func testTypingKeepsEveryLetter() async throws {
+        let text = "The kitchen list. It has 140 items, and the page stops at about 50. I scrolled down twice and waited. Then I closed it."
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = Library(folder: folder)
+        try library.reload()
+        var sent = Report(message: "The list stops loading.", destination: "https://example.org")
+        sent.frozen = try sent.sentCopy()
+        sent.delivered = true
+        let tracked = try JSONDecoder().decode(TrackedReport.self, from: Data(
+            #"{"report": "https://example.org/1", "received": "2026-12-20T12:00:00Z", "messages": []}"#.utf8))
+        let conversation = try Conversation(sent, in: library, tracked: tracked)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for (report, open) in [(Report(), nil), (sent, conversation)] {
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: Editor(
+                report: report, library: library, session: HouseholdSession(device: nil),
+                signIns: SignIns(vault: sampleVault([])), conversation: open))
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            func editor(_ view: UIView) -> MessageTextView? {
+                view as? MessageTextView ?? view.subviews.lazy.compactMap { editor($0) }.first
+            }
+            let deadline = ContinuousClock.now + .seconds(90)
+            while editor(window) == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            let box = try XCTUnwrap(editor(window))
+            box.becomeFirstResponder()
+            for (index, letter) in text.enumerated() {
+                box.insertText(String(letter))
+                try await Task.sleep(for: .milliseconds(index % 3 * 12))
+            }
+            XCTAssertEqual(box.text, text)
+            if let open { XCTAssertEqual(open.reply.message, text) }
+        }
     }
 }

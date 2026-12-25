@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import os
 import UFB
 
 extension Connection {
@@ -27,7 +28,7 @@ enum Samples {
     }
 
     /// One of these, after `-UFBSampleScreen`, opens at launch.
-    enum Screen: String { case new, draft, email, github, account, asks, security, unconfirmed, sent }
+    enum Screen: String { case new, draft, email, github, account, asks, security, unconfirmed, sent, asked }
 
     static var screen: Report? {
         UserDefaults.standard.string(forKey: "UFBSampleScreen").flatMap(Screen.init).map(report)
@@ -44,6 +45,7 @@ enum Samples {
         case .security: security
         case .unconfirmed: unconfirmed
         case .sent: sent("Search filters reset on return", "Search loses my filters when I go back to the results.")
+        case .asked: asked
         }
     }
 
@@ -116,20 +118,53 @@ enum Samples {
     private static func sent(_ title: String, _ message: String, to destination: String = "https://catalog.example") -> Report {
         var report = Report(subject: FeedbackTitle(text: title), message: message, destination: destination)
         report.frozen = try! report.sentCopy()
-        if report.email == nil { report.receipt = Receipt(received: "2026-12-23T18:04:00Z", ref: "#12") }
+        if report.email == nil {
+            let id = report.frozen!.id.uuidString.lowercased()
+            report.receipt = Receipt(received: "2026-12-23T18:04:00Z", ref: "#12",
+                                     report: URL(string: destination + "/reports/" + id))
+        }
         report.delivered = true
         return report
     }
 
+    /// What each report’s conversation holds so far.
+    private static let threads = OSAllocatedUnfairLock(initialState: [String: [[String: String]]]())
+
     /// Answers like a private receiver, slowly enough to see.
     static let connection = Connection { request in
         try await Task.sleep(for: .milliseconds(700))
-        let host = request.url?.host() ?? ""
-        let identity = ["board.example", "feedback.example"].contains(host)
-            ? #", "identity": {"why": "Hear back when it’s fixed.", "resource": "https://\#(host)/"}"# : ""
+        let url = request.url!, host = url.host() ?? ""
         let post = request.httpMethod == "POST"
-        let body = post ? ##"{"ref": "#13"}"## : #"{"send": {"url": "/feedback"}, "visibility": "private""# + identity + "}"
-        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
+        func answer(_ value: [String: Any], _ status: Int = 200) throws -> (Data, HTTPURLResponse) {
+            (try JSONSerialization.data(withJSONObject: value), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+        if url.path.contains("/reports/") {
+            if post {
+                let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+                let id = body.range(of: #"(?<=\nid: ")[0-9a-f-]{36}"#, options: .regularExpression).map { String(body[$0]) } ?? UUID().uuidString
+                threads.withLock { $0[url.path, default: []].append(["id": id, "from": "reporter", "time": Date().ISO8601Format(), "text": ""]) }
+                return try answer([:], 201)
+            }
+            let added = threads.withLock { $0[url.path] ?? [] }
+            let asks = Household.matches(url)
+            let start = asks ? [
+                ["id": "1", "from": "team", "time": "2026-12-24T20:15:00Z", "text": "Which list was it, and how many items does it have?"],
+            ] : [
+                ["id": "1", "from": "team", "time": "2026-12-23T19:30:00Z", "text": "Thanks. We can see it too."],
+                ["id": "2", "from": "reporter", "time": "2026-12-23T19:53:00Z",
+                 "text": "It happens every time with two filters, and about half the time with one.\n\nSwiping back does the same as the button."],
+                ["id": "3", "from": "team", "time": "2026-12-24T17:20:00Z", "text": "That helped. This is fixed in 2.5."],
+            ]
+            return try answer(["report": url.absoluteString, "received": "2026-12-23T18:04:00Z", "ref": "#12",
+                               "status": !asks ? "Fixed in 2.5" : added.isEmpty ? "Needs information" : "Received",
+                               "page": "https://\(host)/reports", "needsReply": asks && added.isEmpty, "messages": start + added])
+        }
+        if post { return try answer(["ref": "#13"], 201) }
+        var site: [String: Any] = ["send": ["url": "/feedback"], "visibility": "private"]
+        if ["board.example", "feedback.example"].contains(host) {
+            site["identity"] = ["why": "Hear back when it’s fixed.", "resource": "https://\(host)/"]
+        }
+        return try answer(site)
     }
 }
 #endif
