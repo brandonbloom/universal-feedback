@@ -10,7 +10,7 @@ t 90 xcrun simctl boot "$id" || true; t 200 xcrun simctl bootstatus "$id" | tail
 t 60 xcrun simctl install "$id" /tmp/try/Feedback.app
 for look in light dark; do
   t 30 xcrun simctl ui "$id" appearance $look || true
-  for s in warm draft list email github unconfirmed; do
+  for s in warm draft list email github unconfirmed asks; do
     t 30 xcrun simctl terminate "$id" com.fulbloom.ufb.prototype 2>/dev/null || true
     args="-UFBSampleScreen $s"; [ $s = list ] && args=""
     t 60 xcrun simctl launch "$id" com.fulbloom.ufb.prototype $args || true
