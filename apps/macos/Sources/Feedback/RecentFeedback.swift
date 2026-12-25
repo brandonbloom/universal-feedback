@@ -667,7 +667,7 @@ struct SentFeedbackView: View {
     }
 
     @ViewBuilder private func thread(reply: Replying?) -> some View {
-        let scroll = ScrollView {
+        let scroll = SteadyScroll {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }

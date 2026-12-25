@@ -56,16 +56,11 @@ extension View {
         }
     }
 
-    /// Keeps the draft’s buttons in reach while the rest scrolls under them.
-    @ViewBuilder func bottomControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
-        if #available(macOS 26, *) {
-            safeAreaBar(edge: .bottom, spacing: 0, content: controls).scrollEdgeEffectStyle(.hard, for: .bottom)
-        } else {
-            VStack(spacing: 0) {
-                self
-                Divider()
-                controls()
-            }
+    /// Keeps the buttons in reach while the rest scrolls above them.
+    func bottomControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
+        VStack(spacing: 0) {
+            self
+            controls()
         }
     }
 
@@ -77,6 +72,31 @@ extension View {
             glassEffect(.regular, in: shape).clipShape(shape)
         } else {
             background(.regularMaterial, in: shape).overlay { shape.strokeBorder(.primary.opacity(0.14)) }
+        }
+    }
+}
+
+/// Scrolls content that keeps its width when the scroll bar comes and goes.
+///
+/// A picture’s height follows its width. Where scroll bars take up space, a bar that appears could
+/// change the height enough to hide the bar again, and AppKit stops an app whose layout never settles.
+struct SteadyScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var bar = Self.barWidth
+
+    private static var barWidth: CGFloat {
+        NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+    }
+
+    var body: some View {
+        GeometryReader { space in
+            ScrollView {
+                content.frame(width: max(0, space.size.width - bar), alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)) { _ in
+            bar = Self.barWidth
         }
     }
 }
