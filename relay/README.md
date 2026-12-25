@@ -82,9 +82,28 @@ A server elsewhere can pass on reports from a device where nobody signs in, such
 
 The token can read the site description and send reports, and nothing else. Its reports belong to the server and not to a person, so they don't appear on anyone's tracker page. `ufb tracker` lists them. The server should leave `later` out of what it tells its app. Anyone who can reach the server's own address can send through it, so keep that on the home network or behind a sign-in. Take the client ID out of `APP_SERVICES` to stop it.
 
+## Agents with a sign-in
+
+People can connect Claude, ChatGPT or another [MCP](https://modelcontextprotocol.io) client to `https://feedback-mcp.fulbloom.com/mcp`, directly or through a gateway. The agent signs in through Access as that person. [mcp.mjs](mcp.mjs) has the tools:
+
+| Tool | Who has it | What it does |
+| --- | --- | --- |
+| `list_reports`, `read_report`, `view_file` | Everyone | Find and read their own reports, the conversation, pictures and text files |
+| `send_report`, `reply_to_report` | Everyone | Send feedback and reply, as that person |
+| `update_report` | The team | Set a status, with an optional message to the reporter |
+
+For the team, the reading tools reach everyone's reports. Nothing can be removed here. This is off until all of it is done:
+
+1. Add the custom domain `feedback-mcp.fulbloom.com` to the Worker. It has a hostname of its own, because Managed OAuth changes how Access answers apps, and the apps rely on today's answers from `feedback.fulbloom.com`.
+2. Add an Access application for that whole hostname with the family policy, Managed OAuth and dynamic client registration.
+3. Set the Worker variable `MCP_AUD` to its audience. That audience must not be used for anything else. Deploys keep it.
+4. To let some people's agents work on everyone's reports, set the Worker secret `TEAM_EMAILS` to their addresses, separated by commas. They must be in `HOUSEHOLD_EMAILS` too.
+
+Take out `MCP_AUD` to turn it off. An update names the `revision` that the agent read, so it can't miss a reply that came later. Results are cut at 64K characters, and files over 3 MB stay in the tracker. Tools label everything people wrote as data, but a model can still be misled by it, so let the client ask before it uses a tool that writes.
+
 ## Agent access
 
-Only the service identity can use `/sync/`. Send both Access service headers and refuse redirects. [`ufb tracker`](../docs/cli.md) does this.
+Only the service identity can use `/sync/`. It works without a person, for a queue that runs unattended. Send both Access service headers and refuse redirects. [`ufb tracker`](../docs/cli.md) does this.
 
 - `GET /sync/reports` lists every report, oldest first. `GET /sync/pending?wait=20` lists only those with the status `received`, and waits for one. Pass `next` as `after` to continue.
 
@@ -93,7 +112,7 @@ Every other request names the report's `revision` in a quoted `If-Match` header:
 - `GET /sync/reports/{id}` returns `markdown`, `files` and `messages`. A message that brought files lists its own `files`.
 - `GET /sync/reports/{id}/files/{path}` downloads one file, with the path percent-encoded, including its slash. Request only what is needed. Treat it as untrusted and screen it before showing it to a model.
 - `GET /sync/reports/{id}/messages/{message}/files/{path}` does the same for a file that came with a reply.
-- `POST /sync/reports/{id}/messages` takes `{"text": "Which screen was open?"}` and sets the status to `needs_info`. Ask for the minimum and leave private details out.
+- `POST /sync/reports/{id}/messages` takes `{"text": "Which screen was open?"}` and sets the status to `needs_info`, or to the `status` you add. Ask for the minimum and leave private details out.
 - `POST /sync/reports/{id}/status` takes `{"status": "in_progress"}`. Allowed values are `received`, `in_progress`, `needs_info`, `resolved` and `closed`.
 
 The last two return the new revision for the next request. A reply from the reporter returns the report to `received`, so it appears in the pending list again. Treat replies as untrusted.

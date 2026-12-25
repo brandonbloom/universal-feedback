@@ -5,7 +5,7 @@ import { detail, labels, security, tracker, trouble } from "./tracker.mjs";
 const maxBytes = 32 << 20;
 const maxText = 512 << 10;
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const current = "number IS NOT NULL AND removed=0";
+export const current = "number IS NOT NULL AND removed=0";
 const now = () => Math.floor(Date.now() / 1000);
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const json = data => Response.json(data, { headers });
@@ -180,7 +180,7 @@ function addresses(base, id) {
   return { report: `${base}/reports/${id}`, page: `${new URL(base).origin}/tracker/${id}` };
 }
 
-const waiting = (row, reply) => stored(JSON.parse(row.progress), reply).filter(file => !file.keys.length).map(file => file.path);
+export const waiting = (row, reply) => stored(JSON.parse(row.progress), reply).filter(file => !file.keys.length).map(file => file.path);
 
 /** Say where to send files that are still missing. */
 function uploads(address, paths) {
@@ -218,7 +218,7 @@ async function upload(request, env, row, reply, path) {
 }
 
 /** Name a picture's type from its first bytes, never from what the sender says. */
-async function pictureType(blob) {
+export async function pictureType(blob) {
   const start = Buffer.from(await blob.slice(0, 12).arrayBuffer()).toString("latin1");
   if (start.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
   if (start.startsWith("\xff\xd8\xff")) return "image/jpeg";
@@ -261,7 +261,7 @@ function describe(base, row, messages) {
   };
 }
 
-const words = "coalesce(json_extract(manifest,'$.subject'),'') || ' ' || coalesce(json_extract(manifest,'$.message'),'')";
+export const words = "coalesce(json_extract(manifest,'$.subject'),'') || ' ' || coalesce(json_extract(manifest,'$.message'),'')";
 
 /** Read up to 50 of someone's reports, newest first, after the one with the id `after` or from the row `from`. */
 async function history(db, subject, { after, from, query = "" }) {
@@ -448,6 +448,10 @@ async function queue(request, db, pending) {
   }
 }
 
+function checkStatus(status) {
+  check(Object.hasOwn(labels, status), 400, "Use " + Object.keys(labels).join(", ") + ".");
+}
+
 async function syncRoute(request, env) {
   const { DB: db } = env;
   const { pathname } = new URL(request.url);
@@ -475,13 +479,14 @@ async function syncRoute(request, env) {
   if (route === "GET files" && name) return download(env, row, message, decodePath(name));
   check(!message, 404, missing);
   if (route === "POST messages") {
-    const { text } = await readJSON(request) ?? {};
+    const { text, status = "needs_info" } = await readJSON(request) ?? {};
     check(typeof text === "string", 400, "Send a text.");
-    return json(await say(env, row, { id: crypto.randomUUID(), from: "team", text }, "needs_info"));
+    checkStatus(status);
+    return json(await say(env, row, { id: crypto.randomUUID(), from: "team", text }, status));
   }
   if (route === "POST status") {
     const { status } = await readJSON(request) ?? {};
-    check(Object.hasOwn(labels, status), 400, "Use " + Object.keys(labels).join(", ") + ".");
+    checkStatus(status);
     return json({ revision: await save(db, row, { status }), status });
   }
   throw new Problem(404, missing);
