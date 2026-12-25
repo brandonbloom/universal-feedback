@@ -4,24 +4,51 @@ People open Feedback in the middle of doing something else. Help them say what h
 
 Assume people know their settings and their system. They come back often enough to learn where things are, and not often enough to memorize them. Show state and choices where they matter. Leave out lessons, and leave out jargon.
 
+## No explanatory captions
+
+Don’t put a line of text under a control to say what it does, why it’s there or what happens next. If the control is unclear, fix its name. If it’s clear, the line is noise. Moving the line somewhere else, making it smaller or graying it doesn’t help. Delete it.
+
+| Removed | Because |
+| --- | --- |
+| “Hear back when it’s fixed.” under **Sign In…** | People know what signing in is for. |
+| “Filenames and full contents are included unchanged.” | That’s what attaching a file does. |
+| “They’ll see your email address, like any email.” | It says itself that nothing is unusual. |
+| “Your draft is unchanged.” after a failed send | The draft is right there. |
+| “Retrying never sends it twice.” beside **Retry** | Nobody expects it to. |
+| “Can’t send to GitHub Issues from here.” beside **Save** | The button already says what it does. |
+
+The same goes for text that a site or app supplies, such as the `why` of a sign-in request. Show it only in the step where the person has chosen to act on it.
+
+A sentence may stay only if it is one of these:
+
+- A problem, beside the button or field it affects
+- A surprise in this very draft that names the thing, such as “IMG_1.jpg includes where it was taken.”
+- A question that needs an answer before the draft can go on
+- What a system permission or a sign-in is for, at the moment of asking
+- The one gray line that says what a suggestion contains
+
+Before showing a screen to anyone, read every sentence on it and delete each one that isn’t on this list.
+
 ## Same everywhere, or native
 
 Someone who learned one UFB screen should recognize the next one. Share what they learn: the order of a draft, the words, the marks, what each color means and where a problem appears. Leave the rest to the platform.
+
+**When a shared choice and the platform differ, the platform wins.** Use its own controls and materials, such as Liquid Glass on Mac and iPhone, before drawing a custom one. Keep the words and meanings that still fit, and explain the difference in the pull request.
 
 | Same everywhere | Up to the platform |
 | --- | --- |
 | Order of the draft, and what is hidden until it matters | Window, sheet, page or popup, and how it closes |
 | Names of actions and states | Capitals: **Save a Copy…** on Mac and iPhone, **Save a copy** on the web and Android |
-| One filled button, which names what happens next | Where it sits: lower right on a large screen, top right on iPhone, above the keyboard on Android |
+| One prominent button, which names what happens next | Its shape, material and color, and where it sits: lower right on a large screen, top right on iPhone and Android |
 | A problem appears beside the button or field it affects | Which side, when there is no room to the left |
 | Icons and their meaning | Hover for tips and row actions with a pointer. Tap, swipe or a menu for touch. |
 | What red, orange, blue and green mean | Exact shades, system fonts and materials |
 
-Places to write and to read reports use the platform’s neutral surface: white, or gray in dark mode. The filled button is ink navy in light mode. Warm paper can sit behind them, and the website keeps its [own colors](branding.html). Web surfaces share one set of icons and controls.
+Places to write and to read reports use the platform’s neutral surface: white, or gray in dark mode. On the web, the prominent button is ink navy in light mode. A native app uses the system’s prominent button, with ink as its tint only where that looks at home. Warm paper can sit behind them on the web, and the website keeps its [own colors](branding.html). Web surfaces share one set of icons and controls.
 
 ## Composer anatomy
 
-A draft reads from top to bottom: **To** in a standalone composer, **From** if it matters, an optional **Subject**, the message, details, media, files and suggestions. Labels line up in one column. The buttons for files and capture stay in reach beside **Send** while the rest scrolls. Open menus over the draft so the message stays put.
+A draft reads from top to bottom: **To** in a standalone composer, **From** if it matters, an optional **Subject**, the message, details, media, files and suggestions. On the web and Mac, labels line up in one column. On iPhone, each value follows its label, as in Mail. The buttons for files and capture stay in reach beside **Send** while the rest scrolls. Open menus over the draft so the message stays put.
 
 ### Tell the story with pictures
 
@@ -67,7 +94,7 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable. Use a service’s own mark where it has one, such as GitHub’s, because a generic symbol doesn’t say which service it is.
 - While the text is unfinished there is no destination, and **Send** is gray. Never keep the last one behind it.
-- When the chosen place can’t take the draft, such as a repository, **Save a copy** takes over from **Send**. Say why beside it.
+- When the chosen place can’t take the draft, such as a repository, **Save** takes over from **Send**. Don’t add a line about it. The mark on the address has the reason in its tip.
 - Show who can read reports at the end of the line. A padlock alone is enough for private. Say **Public** or **Readers not stated** in words. Either one opens the name, exact address and privacy policy.
 - Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Say the same beside **Send**. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
@@ -133,8 +160,6 @@ The **active draft** is the unsent feedback someone is most likely to come back 
 
 Before adding an explanation, try removing the decision that needs explaining. Use words people recognize.
 
-**Don’t explain what already works the way people expect.** A file is sent as it is, an email shows its sender and a failed send keeps the draft, so none of those needs a caption. Speak up only when something would surprise the person, only in the draft it applies to, and name the thing: “IMG_1.jpg includes where it was taken.”
-
 ### One word for each thing
 
 | Word | Means |
@@ -142,11 +167,13 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **New Feedback** | Starting a draft, and its title until it’s sent |
 | **Send** | The report goes out. **Open Email** or **Next** when another app takes over. |
 | **Retry** | Sends the identical report again |
-| **Save a Copy…** | Saves the report as a bundle file. Say “bundle” in guides and in tools for developers, not on a button. |
+| **Save** | The main button where the app can’t send. It saves the report as a bundle file. |
+| **Save a Copy…** | The same, from the menu beside a **Send** that works. Say “bundle” in guides and in tools for developers, not on a button. |
 | **Save Draft** | Keeps it in UFB to finish later |
 | **Edit as New Draft** | Starts a new report from one that is sent or unconfirmed. If delivery is unconfirmed, a tip says that the first copy may have arrived. |
 | **Drafts**, **Sent** | Sections of a list of feedback, in that order. **Needs Your Reply** comes first when there is one. |
 | **Unconfirmed** | Sent, with no answer from the receiver |
+| **Clear Unsent** | Deletes what was captured for a sent report and never sent |
 | **Question**, **Reply**, **You** | Who wrote what in a conversation: a question that waits for an answer, any other message from the receiver, and the person’s own |
 | **Feedback** | The button on a site or in an app that opens the form, and that form’s title |
 
@@ -187,15 +214,15 @@ Keep **Send**, **Save Draft** and **Save a Copy…** distinct. Confirm delivery 
 
 ### Problems sit beside the button that fixes them
 
-Put a failed send, or the reason **Save a Copy…** took over, in the button’s own row, just left of it. Where the row is too narrow, put it right above. On iPhone, where **Send** is at the top, put it right under the bar. Wrap a long reason. Never let its arrival move the button, because the click that caused it would miss.
+Put a failed send in the button’s own row, just left of it. Where the row is too narrow, put it right above. On iPhone and Android, where the button is at the top, put it right under the bar. Wrap a long reason. Never let its arrival move the button, because the click that caused it would miss.
 
-Say what is wrong in our own words, never a browser’s or system’s, and leave out what the button already says. “Can’t send to GitHub Issues from here.” sits beside **Save a Copy…** and needs no advice. Put codes such as 503 in the details. Clear the line once it no longer applies.
+Say what is wrong in our own words, never a browser’s or system’s, and leave out what the button already says. “Couldn’t connect.” sits beside **Retry** and needs no advice. Put codes such as 503 in the details. Clear the line once it no longer applies.
 
 Don’t announce what people can already see, such as a file they just attached. Tell screen readers instead.
 
 ### One button, and a menu for the rest
 
-There is one filled button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save a Copy…**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
+There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 
@@ -224,6 +251,16 @@ Give every icon an accessible name and a tip that works by hover, focus or tap. 
 A row shows the subject, then a gray line with the destination, if they differ, and a short date: the time today, **Yesterday**, then **Dec 19**. Without a subject, use the first words of the message. Use the person’s own time zone. Add a colored label only for something that needs them or has changed. Sent and received are the normal case and get no label.
 
 Show an opened report the way it was written, with pictures in place. Replies follow as a conversation, theirs in blue on the left and the person’s in gray on the right. On a wide screen, keep the list beside the open report, and write drafts in that same place.
+
+### Add to a report after sending
+
+A sent report never changes. What the person adds later becomes a new message at the end of the conversation, with its pictures and files in place. It can have files and no words. Once sent, it can’t be edited either.
+
+Give the reply box the same file, capture and **+** controls as a draft. Dropping or pasting a file anywhere on the open report adds it to the reply. Nothing leaves the device before **Send**.
+
+The reply’s **+** menu also lists, by name, what the draft’s menu still offered when the report was sent, such as a suggested screenshot or the app’s details. Use what was captured then, not a new capture. A file the person added and then removed is gone. Keep unsent items on the device for 30 days, or until the report leaves the local list if that is sooner. End that group with **Clear Unsent**. Never store unsent items from a report marked as a security problem.
+
+Leave out the reply box where the receiver gives no address for replies, and keep nothing unsent there. If sending fails, keep the reply and its files in the box, with the problem beside **Send**.
 
 ## Let success be quiet
 

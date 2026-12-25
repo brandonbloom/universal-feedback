@@ -26,7 +26,7 @@
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 2.2-5.1L3 7M3 3v4h4M10 6v4.3l2.8 1.7"/></svg>
           Recent
         </button>
-        <button id="open-file" class="plain" title="Open a saved report">
+        <button id="open-file" class="plain">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 15.5v-11h5l2 2.3h7v2.4M2.5 15.5l2.4-6.3h13.4l-2.5 6.3z"/></svg>
           Open…
         </button>
@@ -78,12 +78,11 @@
         </footer>
       </section>
       <div id="device">
-        <label title="Use this only on a device you trust">
+        <label>
           <input type="checkbox" id="remember" />
-          Remember draft &amp; receipts
+          Keep my feedback in this browser
         </label>
-        <small id="storage" role="status">Temporary · lost on reload</small>
-        <small id="trust" hidden>Anyone using this browser profile can read them.</small>
+        <small id="storage" role="status"></small>
       </div>
     </main>
     <dialog id="modal" aria-labelledby="heading">
@@ -96,15 +95,20 @@
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 10M15 5l-10 10"/></svg>
         </button>
       </div>
-      <button id="restore-recent" hidden>Restore draft and receipts</button>
-      <button id="resume" hidden></button>
+      <section id="drafts" hidden>
+        <h3>Drafts</h3>
+        <button id="restore-recent" hidden>Restore draft and sent feedback</button>
+        <button id="resume" hidden></button>
+      </section>
       <div id="history"></div>
       <div id="content"></div>
-      <div id="follow" hidden>
-        <textarea id="note" maxlength="16384" rows="2" autocomplete="off" aria-label="Follow-up" placeholder="Add a note"></textarea>
-        <button class="send" id="post">Send note</button>
+      <div id="foot">
+        <p role="status" id="progress"></p>
+        <div id="follow" hidden>
+          <textarea id="note" maxlength="16384" rows="2" autocomplete="off" aria-label="Reply" placeholder="Add a reply"></textarea>
+          <button class="send" id="post">Send</button>
+        </div>
       </div>
-      <p role="status" id="progress"></p>
     </dialog>
   </body>
 </html>
