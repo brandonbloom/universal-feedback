@@ -1,4 +1,4 @@
-# Temporary, for this branch only. Removed before merging.
+# Temporary, for this branch only. Removed before merging. 1798241359
 name: Try the shared form
 on:
   push:
@@ -7,6 +7,19 @@ on:
 permissions:
   contents: read
 jobs:
+  lib:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          swift build --package-path swift --build-tests 2>&1 | grep -E "error:|warning:" | sort -u | head -80
+          swift test --package-path swift --filter UFBUITests 2>&1 | grep -E "error|Executed|failed" | head -60
   mac:
     runs-on: xcode-27
     timeout-minutes: 55
@@ -14,11 +27,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
           lfs: true
       - shell: bash
         run: |
-          set +e
-          (swift build --package-path swift 2>&1 | grep -E "error|warning: |Compiling|Build" | sort -u | grep -E "error|warning|Build" | head -80)
-          echo ===MAC; (swift build --package-path apps/macos --build-tests 2>&1 | grep -E "error:|Build|warning: var" | sort -u | head -100)
-          echo ===IOS; cd apps/ios; which xcodegen || brew install xcodegen >/dev/null; xcodegen generate >/dev/null; xcodebuild build-for-testing -scheme Feedback -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|TEST BUILD|BUILD" | sort -u | head -100
-# 1798241165
+          swift build --package-path apps/macos --build-tests 2>&1 | grep -E "error:|warning: var" | sort -u | head -120
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          cd apps/ios; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate >/dev/null
+          xcodebuild build-for-testing -scheme Feedback -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD" | sort -u | head -120

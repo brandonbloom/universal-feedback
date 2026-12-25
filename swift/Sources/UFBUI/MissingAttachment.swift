@@ -1,6 +1,6 @@
 import Foundation
 
-@_spi(Apps) public enum MissingAttachment: String {
+@_spi(Apps) public enum MissingAttachment: String, Sendable {
     case screenshot = "You mention a screenshot, but no image is attached."
     case video = "You mention a video or screen recording, but no video is attached."
     case both = "You mention a screenshot and a video, but neither is attached."

@@ -43,10 +43,10 @@ struct FormOptions {
     #endif
 
     init(details: KeyValuePairs<String, String> = [:], screenshot: Data? = nil, options: FormOptions = FormOptions(),
-         store: FormStore = .app, titles: TitleSuggestions = TitleSuggestions()) {
+         store: FormStore = .app, titles: TitleSuggestions? = nil) {
         self.options = options
         self.store = store
-        self.titles = titles
+        self.titles = titles ?? TitleSuggestions()
         let draft = store.load() ?? FormDraft(details: details)
         self.draft = draft
         #if os(iOS)

@@ -42,9 +42,10 @@ import FoundationModels
     private let generate: Generator
     private var request: (String, Task<FeedbackTitle?, Never>)?
 
-    public init(generate: @escaping Generator = { await TitleSuggestions.local($0) }) {
-        self.generate = generate
-    }
+    public init(generate: @escaping Generator) { self.generate = generate }
+
+    /// Written on this device, where the system can.
+    public convenience init() { self.init { await Self.local($0) } }
 
     // Share work between the inline preview and a Send tap during generation.
     public func suggestion(for message: String) async -> FeedbackTitle? {
