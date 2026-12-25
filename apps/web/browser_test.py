@@ -43,7 +43,7 @@ def source(page, base):
 
 
 def exercise(browser, base, folder):
-    page = browser.new_page()
+    page = browser.new_context().new_page()
     page.set_default_timeout(4000)
     requests, errors = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -173,7 +173,6 @@ def exercise(browser, base, folder):
         ui("#more").click()
         ui("#save").click()
     clip, = unpack(recording.value.path())[2].values()
-    # One-time saves are independent from continuous autosave and delivery.
     actions("recording").click()
     page.get_by_role("button", name="Annotate", exact=True).click()
     ui(".media-editor").get_by_text("Comment here").click()
@@ -185,19 +184,20 @@ def exercise(browser, base, folder):
     page.keyboard.press("Escape")
     expect(ui("#more")).to_be_focused()
     expect(ui("#actions")).to_be_hidden()
-    ui("#more").click()
-    ui("#save-draft").click()
-    expect(ui("#storage")).to_have_text("Draft saved")
-    expect(ui("#remember")).not_to_be_checked()
-    ui("#message").fill("temporary")
-    actions("recording").click()
-    page.get_by_role("button", name=re.compile("^Remove .*recording")).click()
+    # Every draft saves itself and comes back, with its files.
     page.reload()
-    expect(ui("#message")).to_have_value("")
-    ui("#open").click()
-    expect(ui("#resume")).to_contain_text("Saved draft")
-    ui("#resume").click()
     expect(ui("#message")).to_have_value("See attached screen recording")
+    ui("#open").click()
+    expect(ui("#delete-all")).to_be_hidden()
+    ui("#resume").get_by_text("Video draft").click()
+    # Only one tab saves, so two can’t overwrite each other.
+    other = page.context.new_page()
+    source(other, base)
+    other.goto(page.url)
+    expect(other.locator("#storage")).to_have_text("Not saving. Studio is open in another tab.")
+    expect(other.locator("#message")).to_have_value("")
+    other.locator("#message").fill("Elsewhere")
+    other.close()
     expect(ui("#subject")).to_have_value("Video draft")
     expect(ui("#composer .attachment ol li")).to_contain_text("Keep this note")
     actions("recording").click()
@@ -206,19 +206,14 @@ def exercise(browser, base, folder):
     ui(".media-editor").get_by_text("Done").click()
     expect(ui("#composer .attachment ol")).to_have_count(0)
     expect(ui("#composer video")).to_have_js_property("videoWidth", 80)
-    expect(ui("#remember")).not_to_be_checked()
     assert not requests
-    ui("#forget").click()
-    agree("Forget")
-    expect(ui("#recover")).to_be_hidden()
-    ui("#message").fill("temporary")
+    ui("#clear").click()
+    agree("Delete draft")
     page.reload()
     expect(ui("#message")).to_have_value("")
     add_subject("Example")
     ui("#message").fill("Synthetic <script>alert(1)</script>")
     ui("#files").set_input_files(dict(name="sample.txt", mimeType="text/plain", buffer=b"x" * 1048580))
-    ui("#remember").check()
-    expect(ui("#storage")).to_have_text("Saved")
     with page.expect_download() as download:
         ui("#more").click()
         ui("#save").click()
@@ -252,10 +247,7 @@ def exercise(browser, base, folder):
     ui("#send").click()
     expect(ui("#status")).to_contain_text("connect")
     expect(ui("#send")).to_have_text("Retry")
-    expect(ui("#storage")).to_have_text("Saved")
     page.reload()
-    expect(ui("#message")).to_have_value("")
-    ui("#restore").click()
     expect(ui("#message")).to_have_value(text)
     ui("#send").click()
     expect(ui("#status")).to_have_text("Feedback #1 sent", use_inner_text=True)
@@ -317,6 +309,12 @@ def exercise(browser, base, folder):
     ui("#back").click()
     ui("#history button").click()
     expect(ui("#additions bdi")).to_have_text(["dropped.txt"])
+    ui("#note").fill("Half a thought")
+    page.reload()
+    ui("#open").click()
+    ui("#history button").click()
+    expect(ui("#note")).to_have_value("Half a thought")
+    expect(ui("#additions bdi")).to_have_text(["dropped.txt"])
     ui("#post").click()
     expect(ui("#content .mine").last).to_contain_text("dropped.txt")
     expect(ui("#additions")).to_be_empty()
@@ -331,13 +329,10 @@ def exercise(browser, base, folder):
     expect(ui("#message")).to_have_value("Next report")
     expect(ui("#subject")).to_have_value("Next subject")
     expect(ui("#items")).to_contain_text("next.txt")
-    expect(ui("#storage")).to_have_text("Saved")
     # Let the previous dialog’s close handler finish before navigating to the same page’s hash.
     expect(ui("#history")).to_be_empty()
     page.goto(base + "/app/#recent")
     page.reload()
-    expect(ui("#history")).not_to_contain_text("Example")
-    ui("#restore-recent").click()
     expect(ui("#history")).to_contain_text("Example")
     back_to_draft.click()
     expect(ui("#message")).to_be_focused()
@@ -345,11 +340,20 @@ def exercise(browser, base, folder):
     expect(ui("#subject")).to_have_value("Next subject")
     expect(ui("#items")).to_contain_text("next.txt")
     page.wait_for_url(base + "/app/")
-    ui("#remember").uncheck()
-    expect(ui("#storage")).to_be_empty()
+    ui("#open").click()
+    ui("#delete-all").click()
+    agree("Delete all")
+    expect(ui("#drafts")).to_be_hidden()
+    expect(ui("#delete-all")).to_be_hidden()
     page.reload()
-    expect(ui("#remember")).to_be_enabled()
-    expect(ui("#recover")).to_be_hidden()
+    expect(ui("#message")).to_have_value("")
+    assert page.evaluate("""() => new Promise(resolve => {
+        const open = indexedDB.open("ufb-studio");
+        open.onsuccess = () => {
+            const keys = open.result.transaction("local").objectStore("local").getAllKeys();
+            keys.onsuccess = () => { open.result.close(); resolve(keys.result); };
+        };
+    })""") == ["session"]
     page.set_viewport_size(dict(width=360, height=740))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # Show pictures and videos in a sent report, with synthetic image bytes.
@@ -582,7 +586,7 @@ def exercise(browser, base, folder):
     assert "Test destination" in body and 'subject: "Form subject"' in body
     expect(ui("#status")).to_contain_text("Reference example-71")
     ui("#open").click()
-    ui("#history button").click()
+    ui("#history button").first.click()
     expect(ui("#heading")).to_have_text("Form subject")
     expect(ui("#content code").first).to_have_text("example-71")
     expect(ui("#content")).to_contain_text("Test destination")
@@ -613,12 +617,7 @@ def exercise(browser, base, folder):
     }""", list(NOTE))
     expect(ui("#message")).to_have_value("Local note")
     expect(ui("#subject")).to_have_value("Local subject")
-    ui("#more").click()
-    ui("#save-draft").click()
-    expect(ui("#storage")).to_have_text("Draft saved")
-    ui("#clear").click()
-    ui("#open").click()
-    ui("#resume").click()
+    page.reload()
     expect(ui("#title")).to_have_text("Saved report")
     expect(ui("#send")).to_be_disabled()
     expect(ui("#to")).to_have_value("sample.test")
@@ -762,11 +761,8 @@ def narrate(browser, base, folder):
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
 
     # A saved draft keeps the order and the answers without contacting the site.
-    ui("#more").click()
-    ui("#save-draft").click()
-    expect(ui("#storage")).to_have_text("Draft saved")
     page.reload()
-    ui("#restore").click()
+    expect(ui("#items, #draft-fields").get_by_role("img", name="one.png").first).to_be_visible()
     assert story() == ["Before", "one.png", "After"]
     expect(page.get_by_label("Steps")).to_have_value("Sorted by title")
     expect(ui("#send")).to_be_disabled()
@@ -819,22 +815,18 @@ def narrate(browser, base, folder):
     ui("#send").click()
     expect(ui("#status")).to_contain_text("sent")
 
-    # Someone who keeps feedback in this browser can add it for 30 days.
-    def restore_after(days):
+    # It can be added for 30 days.
+    def return_after(days):
         page.reload()
         page.evaluate("""days => {
             const now = Date.now;
             Date.now = () => now() + days * 864e5;
         }""", days)
-        ui("#restore").click()
         ui("#open").click()
         ui("#history button").first.click()
         expect(ui("#post")).to_be_disabled()
 
-    ui("#remember").click()
-    page.locator("dialog.ask").get_by_role("button", name="Replace").click()
-    expect(ui("#storage")).to_have_text("Saved")
-    restore_after(29)
+    return_after(29)
     expect(ui("#reply-add")).to_be_visible()
     ui("#reply-add").click()
     page.get_by_role("button", name="Browser", exact=True).click()
@@ -853,12 +845,10 @@ def narrate(browser, base, folder):
     ui("#message").fill("Once more")
     ui("#send").click()
     expect(ui("#status")).to_contain_text("sent")
-    expect(ui("#storage")).to_have_text("Saved")
-    restore_after(31)
+    return_after(31)
     expect(ui("#follow")).to_be_visible()
     expect(ui("#reply-add")).to_be_hidden()
     ui("#close").click()
-    ui("#remember").uncheck()
 
     # An opened bundle shows the same story, read-only.
     ui("#bundle").set_input_files(path)
@@ -946,14 +936,10 @@ def security(browser, base, folder):
     expect(ui("#send")).to_be_enabled()
 
     # The mark survives a saved draft, and starting over drops it.
-    ui("#more").click()
-    ui("#save-draft").click()
-    expect(ui("#storage")).to_contain_text("Draft saved")
     page.reload()
-    ui("#restore").click()
     expect(panel).to_contain_text("the address you typed")
     ui("#clear").click()
-    page.get_by_role("button", name="Delete draft").click()
+    page.locator("dialog.ask").get_by_role("button", name="Delete draft").click()
     expect(panel).to_have_count(0)
     assert not errors, errors
     page.close()

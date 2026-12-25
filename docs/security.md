@@ -20,7 +20,7 @@ Say what you did, what happened and what someone could do with it. Leave out oth
 
 The report carries one extra detail, `security: yes`, so whoever opens it can take care. That doesn’t keep it secret: email isn’t private from mail providers, and UFB doesn’t encrypt. If a site offers an encryption key, UFB links to it for use with another tool.
 
-The extension leaves these reports out of its history. Studio doesn’t save them with your receipts. The Mac and iPhone apps don’t keep them once they are sent. A draft you save yourself stays until you delete it.
+The extension leaves these reports out of its history. Studio doesn’t keep them once you close the page. The Mac and iPhone apps don’t keep them once they are sent. A draft you save yourself stays until you delete it.
 
 <h2 id="contact">Tell people where to report</h2>
 

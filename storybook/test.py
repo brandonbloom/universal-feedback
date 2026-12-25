@@ -72,9 +72,7 @@ with sync_playwright() as p:
                 animations="disabled", caret="hide",
             )
         if "studio" in story:
-            expect(frame.locator("#remember")).to_be_disabled()
             frame.get_by_role("button", name="More actions").click()
-            expect(frame.locator("#save-draft")).to_be_disabled()
             expect(frame.get_by_role("button", name="Save a copy")).to_be_enabled()
             page.keyboard.press("Escape")
             if "details" in story:
