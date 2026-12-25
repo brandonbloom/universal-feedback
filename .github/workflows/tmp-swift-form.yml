@@ -1,4 +1,4 @@
-# Temporary, for this branch only. Removed before merging. 1798242070
+# Temporary, for this branch only. Removed before merging. 1798242150
 name: Try the shared form
 on:
   push:
@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 jobs:
-  mactest:
-    runs-on: macos-latest
+  macshots:
+    runs-on: xcode-27
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -19,4 +19,6 @@ jobs:
       - shell: bash
         run: |
           set +e
-          swift test --package-path apps/macos 2>&1 | tee /tmp/o | grep -E "error:|Executed|failed|✘" | sort -u | head -80; exit ${PIPESTATUS[0]}
+          cd apps/macos; cp PreviewTests/Package.resolved Package.resolved
+          UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=windowServer SWIFTBOOK_RECORD=never swift test --disable-automatic-resolution --filter SwiftBookSnapshots > /tmp/o 2>&1; r=$?
+          grep -E "error:|✘|failed|passed|recorded" /tmp/o | cut -c1-300 | sort -u | head -60; find .build/swiftbook -type d | head -30; find .build/swiftbook -name "*.png" | head -20; exit $r
