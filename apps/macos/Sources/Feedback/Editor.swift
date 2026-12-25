@@ -15,7 +15,7 @@ final class Composer: ObservableObject {
     var activity = Date()
     /// The draft that is still active while a new, empty one is open.
     var setAside: UUID?
-    /// The question that this draft answers.
+    /// The sent report that this draft adds to.
     @Published var question: Question?
 
     @Published var draft = Draft() {
@@ -48,6 +48,8 @@ final class Composer: ObservableObject {
     }
 
     @Published var report: ReviewedDraft?
+    /// What the draft still offered when it was sent.
+    private(set) var leftOut: LeftOut?
     var launchPort: String?
     var approval: Approval?
     var didStartDraft: (() -> Void)?
@@ -134,6 +136,7 @@ final class Composer: ObservableObject {
     func edit() {
         sendChecks = nil
         report = nil
+        leftOut = nil
         receipt = nil
         destination = nil
         sent = false
@@ -244,6 +247,9 @@ final class Composer: ObservableObject {
                     status = "The report or destination changed. Check it and send again."
                     return
                 }
+                leftOut = question == nil && !draft.security ? LeftOut(
+                    screenshot: capture.choice == .included ? nil : capture.suggestion,
+                    app: includesAppDetails ? nil : suggestion) : nil
                 capture.dismissSuggestion()
                 report = snapshot
                 status = ""
@@ -576,11 +582,11 @@ struct Editor: View {
     /// What people add less often. It leaves out what the draft already has.
     private var addMenu: some View {
         Menu {
-            if !showsFrom { Button("Add From") { showingFrom = true } }
-            if canAddScreenshot { Button("Add Screenshot") { model.capture.addSuggestion(to: model) } }
-            if canAddApp { Button("Add App Details") { model.includesAppDetails = true } }
+            if !showsFrom { Button("From") { showingFrom = true } }
+            if canAddScreenshot { Button("Screenshot") { model.capture.addSuggestion(to: model) } }
+            if canAddApp { Button("App Details") { model.includesAppDetails = true } }
             if model.email != nil {
-                if canAddSignature { Button("Add Signature") { model.draft.signed = true } }
+                if canAddSignature { Button("Signature") { model.draft.signed = true } }
                 Divider()
                 Button("Signature Settings…", action: settings)
             }
@@ -652,13 +658,15 @@ struct Editor: View {
     }
 }
 
-private struct DropHint: View {
+struct DropHint: View {
+    var text: LocalizedStringKey = "Drop to add to your feedback"
+
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
             .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(alignment: .bottom) {
-                Text("Drop to add to your feedback").font(.callout.weight(.medium))
+                Text(text).font(.callout.weight(.medium))
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(.regularMaterial, in: Capsule()).padding(14)
             }

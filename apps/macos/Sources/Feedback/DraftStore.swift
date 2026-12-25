@@ -158,14 +158,15 @@ struct DraftStore: Sendable {
     }
 
     @discardableResult
-    func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, externalURL: URL? = nil, retry: Bool = false) throws -> DraftEntry {
+    func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, externalURL: URL? = nil, retry: Bool = false,
+              modified: Date = Date()) throws -> DraftEntry {
         if retry {
             guard externalURL == nil, LocalReceiver.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
         let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app?.name,
                             version: draft.app?.version,
-                            port: port, originalPort: draft.originalPort, email: email, retry: retry, modified: Date(),
+                            port: port, originalPort: draft.originalPort, email: email, retry: retry, modified: modified,
                             files: draft.files.map { Part(artifact: $0.info, isRecording: $0.isRecording) },
                             notes: draft.notes, security: draft.security, from: draft.from, signed: draft.signed, externalURL: externalURL)
         let data = try JSONEncoder().encode(record)

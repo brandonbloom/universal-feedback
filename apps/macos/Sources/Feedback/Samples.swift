@@ -120,11 +120,28 @@ final class Samples: NSObject, NSWindowDelegate {
             history.entries.insert(entry, at: 0)
             history.show(entry.id)
         }
+        let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
+        try? FileManager.default.removeItem(at: folder)
+        let replying = Replying(composer: Composer(), store: DraftStore(directory: folder.appendingPathComponent("Answers")),
+                                leftOut: LeftOutStore(directory: folder.appendingPathComponent("Unsent")))
+        replying.composer.didSend = { [history] reviewed, _ in
+            guard let report = replying.composer.question, let index = history.entries.firstIndex(where: { $0.id == report.report }) else { return }
+            let reply = SentReply(id: reviewed.report.id, message: reviewed.draft.message, files: reviewed.draft.files.map(\.info.name))
+            history.entries[index].replies = (history.entries[index].replies ?? []) + [reply]
+            history.questions.remove(report.report)
+            SampleReplies.shared.add(reply, to: report.address.path)
+            Task {
+                try? await replying.leftOut.remove(reviewed.draft, from: report.report)
+                history.refresh += 1
+            }
+        }
         Task {
+            if let asked = history.entries.last {
+                try? await replying.leftOut.keep(LeftOut(screenshot: try? Evidence(image: sampleScreenshot(rows: 3), name: "Screenshot"),
+                                                         app: SelectedApp(name: "Sample Catalog", version: "2.1.0")), for: asked.id)
+            }
             // Drafts here are real files, so switching between them works. The folder is replaced each time.
-            let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
-            try? FileManager.default.removeItem(at: folder)
-            let store = DraftStore(directory: folder), current = UUID()
+            let store = DraftStore(directory: folder.appendingPathComponent("Drafts")), current = UUID()
             var second = Draft(title: FeedbackTitle(text: "Collection page won’t load"), message: "It stays blank after I sign in.")
             try second.addImage(sampleScreenshot(rows: 2))
             try store.save(second, id: UUID(), port: composer.port)
@@ -135,7 +152,7 @@ final class Samples: NSObject, NSWindowDelegate {
             composer.cursor.focus = MessagePosition(offset: .max)
             history.writing = true
         }
-        return HistoryView(history: history, composer: composer, actions: DraftActions(
+        return HistoryView(history: history, composer: composer, replying: replying, actions: DraftActions(
             popOut: { [weak self] in self?.popOut(composer) },
             bringBack: { [weak self] in self?.popped?.close() },
             compact: { [weak self] in self?.openQuick(composer) },
@@ -270,6 +287,22 @@ extension FrozenScreen {
     }
 }
 
+/// What someone added while trying the samples.
+private final class SampleReplies: @unchecked Sendable {
+    static let shared = SampleReplies()
+    private let lock = NSLock()
+    private var sent: [String: [(reply: SentReply, date: Date)]] = [:]
+
+    func add(_ reply: SentReply, to path: String) { lock.withLock { sent[path, default: []].append((reply, Date())) } }
+
+    /// More items for a list of messages, or nothing.
+    func json(for path: String) -> String {
+        lock.withLock { sent[path] ?? [] }.map { item in
+            #", {"from": "reporter", "id": "\#(item.reply.id)", "time": "\#(item.date.formatted(.iso8601))"}"#
+        }.joined()
+    }
+}
+
 private struct SampleMail: MailApp {
     var takesFiles: Bool { true }
     func open(_ email: EmailMessage) async throws { try await Task.sleep(for: .milliseconds(600)) }
@@ -281,15 +314,16 @@ private extension Connection {
         try await Task.sleep(for: .milliseconds(700))
         let post = request.httpMethod == "POST"
         func time(ago: TimeInterval) -> String { Date().addingTimeInterval(-ago).formatted(.iso8601) }
+        let replies = SampleReplies.shared.json(for: request.url?.path ?? "")
         let body = post ? ##"{"ref": "#13", "report": "/reports/13"}"##
             : request.url?.path == "/reports/2" ? """
-                {"report": "/reports/2", "received": "\(time(ago: 400_000))", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
+                {"report": "/reports/2", "received": "\(time(ago: 400_000))", "ref": "#9", "status": "Looking into it", "needsReply": \(replies.isEmpty), "messages": [
                 {"from": "you", "time": "\(time(ago: 399_000))", "text": "It only happens after I open a result."},
-                {"from": "team", "time": "\(time(ago: 390_000))", "text": "Which browser do you use?"}]}
+                {"from": "team", "time": "\(time(ago: 390_000))", "text": "Which browser do you use?"}\(replies)]}
                 """
             : request.url?.path.hasPrefix("/reports") == true ? """
                 {"report": "/reports/1", "received": "\(time(ago: 7200))", "ref": "#12", "status": "Fixed in 2.5", "messages": [
-                {"from": "team", "time": "\(time(ago: 3000))", "text": "Thanks! Your filters now stay when you go back."}]}
+                {"from": "team", "time": "\(time(ago: 3000))", "text": "Thanks! Your filters now stay when you go back."}\(replies)]}
                 """ : #"{"send": {"url": "/feedback"}}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }
