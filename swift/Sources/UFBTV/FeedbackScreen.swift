@@ -29,11 +29,17 @@ struct FeedbackScreen: View {
                     .disabled(model.draft?.isReady != true || model.isSending)
             }
             .font(.body)
+            // Without this, Down from the message finds nothing below it.
+            .focusSection()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // A cover is clear on tvOS, so the app would show through the words.
         .background { Rectangle().fill(.thickMaterial).ignoresSafeArea() }
-        .onAppear { if model.draft?.message.isEmpty == true { isTyping = true } }
+        .onAppear {
+            if model.draft?.message.isEmpty == true { isTyping = true }
+            // Focus can move only once the screen is in place.
+            else { DispatchQueue.main.async { focus = .send } }
+        }
     }
 
     private var text: Binding<String> {
@@ -59,6 +65,7 @@ struct FeedbackScreen: View {
                 focus = model.draft?.isReady == true ? .send : .message
             }
             .frame(width: 1, height: 1)
+            .clipped()
             .opacity(0.01)
             .accessibilityHidden(true)
         }
@@ -74,6 +81,7 @@ struct FeedbackScreen: View {
                     .frame(height: 70)
             }
             .frame(width: 640)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.card)
         .focused($focus, equals: .picture)
@@ -98,6 +106,7 @@ private struct KeyboardField: UIViewRepresentable {
         field.placeholder = placeholder
         field.autocapitalizationType = .sentences
         field.returnKeyType = .done
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
     }
 
@@ -123,6 +132,8 @@ private struct KeyboardField: UIViewRepresentable {
 
         func textFieldDidEndEditing(_ field: UITextField) {
             parent.text = field.text ?? ""
+            // The message shows on its own button, so leave no faint copy behind it.
+            field.text = nil
             parent.isTyping = false
             parent.onEnd()
         }

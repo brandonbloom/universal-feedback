@@ -21,6 +21,12 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(app.buttons["Feedback"].waitForExistence(timeout: 5))
         openFeedback(typing: false)
         XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Send"].hasFocus)
+
+        for _ in 0..<3 where !message.hasFocus { remote.press(.up); if !message.hasFocus { remote.press(.left) } }
+        XCTAssertTrue(message.hasFocus)
+        remote.press(.down)
+        XCTAssertTrue(app.buttons["Send"].hasFocus)
     }
 
     private func openFeedback(typing: Bool = true) {
