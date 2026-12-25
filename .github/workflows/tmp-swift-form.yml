@@ -1,4 +1,4 @@
-# Temporary, for this branch only. Removed before merging. 1798241615
+# Temporary, for this branch only. Removed before merging. 1798241793
 name: Try the shared form
 on:
   push:
@@ -7,7 +7,20 @@ on:
 permissions:
   contents: read
 jobs:
-  lib:
+  mactest:
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          swift test --package-path apps/macos 2>&1 | tee /tmp/o | grep -E "error:|Executed|failed|✘" | sort -u | head -80; exit ${PIPESTATUS[0]}
+  macshots:
     runs-on: xcode-27
     timeout-minutes: 55
     steps:
@@ -19,22 +32,10 @@ jobs:
       - shell: bash
         run: |
           set +e
-          swift build --package-path swift --build-tests 2>&1 | grep -E "error:|warning:" | sort -u | head -80
-          swift test --package-path swift --filter UFBUITests 2>&1 | grep -E "error|Executed|failed" | head -60
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          lfs: true
-      - shell: bash
-        run: |
-          set +e
-          swift build --package-path apps/macos --build-tests 2>&1 | grep -E "error:|warning: var" | sort -u | head -120
-  ios:
+          cd apps/macos; cp PreviewTests/Package.resolved Package.resolved
+          UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=windowServer SWIFTBOOK_RECORD=never swift test --disable-automatic-resolution --filter SwiftBookSnapshots > /tmp/o 2>&1; r=$?
+          grep -E "error:|✘|failed|passed|recorded" /tmp/o | cut -c1-300 | sort -u | head -60; find .build/swiftbook -maxdepth 3 | head -20; exit $r
+  iostest:
     runs-on: xcode-27
     timeout-minutes: 55
     steps:
@@ -47,8 +48,10 @@ jobs:
         run: |
           set +e
           cd apps/ios; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate >/dev/null
-          xcodebuild build-for-testing -scheme Feedback -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD" | sort -u | head -120
-  sample:
+          id=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $id; xcrun simctl bootstatus $id -b >/dev/null
+          xcodebuild test -scheme Feedback -destination "id=$id" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO > /tmp/o 2>&1; r=$?
+          grep -E "error:|Executed|failed|BUILD|TEST" /tmp/o | sort -u | cut -c1-300 | head -80; exit $r
+  iosshots:
     runs-on: xcode-27
     timeout-minutes: 55
     steps:
@@ -60,5 +63,49 @@ jobs:
       - shell: bash
         run: |
           set +e
-          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate
-          for d in 'generic/platform=iOS Simulator' 'generic/platform=macOS'; do echo "=== $d"; xcodebuild build-for-testing -scheme LittleListApp -destination "$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD" | sort -u | head -40; done
+          cd apps/ios
+          swift run swiftbook test --device iphone -j 1 --record never > /tmp/o 2>&1; r=$?
+          grep -vE "Compiling|Building|^\[" /tmp/o | cut -c1-300 | tail -80; exit $r
+  sampleios:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate >/dev/null
+          id=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $id; xcrun simctl bootstatus $id -b >/dev/null
+          xcodebuild test -scheme LittleListApp -destination "id=$id" -derivedDataPath /tmp/dd -resultBundlePath /tmp/r.xcresult CODE_SIGNING_ALLOWED=NO > /tmp/o 2>&1; r=$?
+          grep -E "error:|Executed|failed|BUILD|TEST" /tmp/o | sort -u | cut -c1-400 | head -60
+          xcrun xcresulttool export attachments --path /tmp/r.xcresult --output-path /tmp/a >/dev/null; cd /tmp/a; python3 -c "
+          import json
+          for t in json.load(open('manifest.json')):
+            for a in t['attachments']: print(a['exportedFileName'], a['suggestedHumanReadableName'])"
+          for f in *.png *.jpg *.jpeg; do [ -f "$f" ] || continue; sips -Z 1300 "$f" --out s.jpg -s format jpeg -s formatOptions 70 >/dev/null; echo "@@FILE $f"; base64 -i s.jpg -b 200; echo "@@END"; rm s.jpg; done
+          exit $r
+  samplemac:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate >/dev/null
+          xcodebuild test -scheme LittleListApp -destination "platform=macOS" -derivedDataPath /tmp/dd -resultBundlePath /tmp/r.xcresult CODE_SIGN_IDENTITY=- > /tmp/o 2>&1; r=$?
+          grep -E "error:|Executed|failed|BUILD|TEST" /tmp/o | sort -u | cut -c1-400 | head -60
+          xcrun xcresulttool export attachments --path /tmp/r.xcresult --output-path /tmp/a >/dev/null; cd /tmp/a; python3 -c "
+          import json
+          for t in json.load(open('manifest.json')):
+            for a in t['attachments']: print(a['exportedFileName'], a['suggestedHumanReadableName'])"
+          for f in *.png *.jpg *.jpeg; do [ -f "$f" ] || continue; sips -Z 1600 "$f" --out s.jpg -s format jpeg -s formatOptions 70 >/dev/null; echo "@@FILE $f"; base64 -i s.jpg -b 200; echo "@@END"; rm s.jpg; done
+          exit $r

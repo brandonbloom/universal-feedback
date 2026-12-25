@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Apps) import UFBUI
 
 /// Becomes true once the app has stayed idle for a while.
 struct QuietPeriod {
