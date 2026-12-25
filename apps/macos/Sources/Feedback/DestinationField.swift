@@ -40,7 +40,7 @@ struct DestinationField: View {
         let error = model.destinationError(editing: focused && !search.submitted)
         FieldRow(label: "To") {
             if model.destination != nil {
-                Label(model.receiverName, systemImage: "lock.fill").fontWeight(.medium)
+                Text(verbatim: model.receiverName).fontWeight(.medium)
                     .help("A retry goes to the same place")
                     .frame(maxWidth: .infinity, alignment: .leading)
                 details
@@ -111,7 +111,7 @@ struct DestinationField: View {
                     focused = !open
                 }
                     .font(.system(size: 11, weight: .semibold))
-                    .buttonStyle(QuietIconStyle(size: 24))
+                    .quietIcon()
                     .help("Show suggestions")
             }
         }
@@ -199,15 +199,12 @@ struct DestinationField: View {
             Button { inspecting.toggle() } label: {
                 Label("Destination details", systemImage: "info.circle")
             }
-            .buttonStyle(QuietIconStyle(size: 24))
+            .quietIcon()
             .help("Show destination address")
             .popover(isPresented: $inspecting) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(model.receiverName).font(.headline)
                     Text(verbatim: endpoint.absoluteString).monospaced().textSelection(.enabled)
-                    Text(model.approvesMessage ? "Codex can act on your message. Attachments are context only." :
-                         "This receiver runs on your Mac. Check who can access it before sharing files.")
-                        .fixedSize(horizontal: false, vertical: true)
                 }.frame(width: 260, alignment: .leading).padding()
             }
         }

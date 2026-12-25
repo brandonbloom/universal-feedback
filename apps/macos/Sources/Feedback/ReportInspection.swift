@@ -2,11 +2,36 @@ import ImageIO
 import SwiftUI
 import UFB
 
-/// What the receiver says about a sent report.
-struct ReportStatus<Actions: View>: View {
+/// One message in a report’s thread. It takes the full width, as in an email thread.
+struct ThreadMessage<Content: View>: View {
+    let author: LocalizedStringKey
+    /// It waits for the person.
+    var asks = false
+    let date: Date?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack(alignment: .firstTextBaseline) {
+                Text(author).fontWeight(.semibold).foregroundStyle(asks ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
+                Spacer()
+                if let date {
+                    Text(date.formatted(date: .abbreviated, time: .shortened)).font(.callout).foregroundStyle(.secondary)
+                }
+            }.padding(.top, 4)
+            content
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A sent report and what the receiver says about it.
+struct ReportStatus<Original: View, Actions: View>: View {
     let address: URL
     var connection = Connection.direct
     let didLoad: (TrackedReport) -> Void
+    /// The report as it was sent. It is the first message.
+    @ViewBuilder let original: Original
     @ViewBuilder let actions: (TrackedReport) -> Actions
     @State private var report: TrackedReport?
     @State private var attempt = 0
@@ -17,44 +42,46 @@ struct ReportStatus<Actions: View>: View {
         report?.page.flatMap(URL.init(string:)).flatMap { LocalReceiver.owns($0, at: address) ? $0 : nil }
     }
 
-    /// Receivers write times for software. Show them as people do.
-    private func arrived(_ time: String) -> String {
-        let plain = Date.ISO8601FormatStyle()
-        let date = (try? plain.parse(time)) ?? (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(time))
-        return date?.formatted(date: .abbreviated, time: .shortened) ?? time
+    /// Receivers write times for software.
+    private func date(_ time: String?) -> Date? {
+        guard let time else { return nil }
+        return (try? Date.ISO8601FormatStyle().parse(time)) ?? (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(time))
+    }
+
+    /// The team’s last message is a question until someone answers it.
+    private func asks(_ report: TrackedReport, at index: Int) -> Bool {
+        report.needsReply == true && index == (report.messages?.count ?? 0) - 1
     }
 
     var body: some View {
-        Divider()
+        if let report, report.status != nil || report.ref != nil {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let status = report.status {
+                    Text(verbatim: status).fontWeight(.semibold)
+                        .padding(.horizontal, 9).padding(.vertical, 3)
+                        .background(report.needsReply == true ? AnyShapeStyle(.orange.opacity(0.18)) : AnyShapeStyle(.tint.opacity(0.14)), in: Capsule())
+                        .accessibilityLabel("Status: \(status)")
+                }
+                if let ref = report.ref { Text(verbatim: ref).foregroundStyle(.secondary) }
+            }.font(.callout)
+        }
+        original
         Group {
             if let report {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let status = report.status {
-                        Text(verbatim: status).fontWeight(.semibold)
-                            .padding(.horizontal, 9).padding(.vertical, 3)
-                            .background(.tint.opacity(0.14), in: Capsule())
-                            .accessibilityLabel("Status: \(status)")
-                    }
-                    Text(verbatim: ["Received \(arrived(report.received))", report.ref].compactMap { $0 }.joined(separator: " · "))
-                        .foregroundStyle(.secondary)
-                }.font(.callout)
                 if let missing = report.missing, !missing.isEmpty {
                     Text(verbatim: "Files that haven’t arrived: \(missing.formatted())")
                 }
-                ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { _, message in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(message.isFromTeam ? "Reply" : "You").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(verbatim: message.text ?? "")
+                ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { index, message in
+                    let question = message.isFromTeam && asks(report, at: index)
+                    ThreadMessage(author: !message.isFromTeam ? "You" : question ? "Question" : "Reply", asks: question, date: date(message.time)) {
+                        Text(verbatim: message.text ?? "").font(.title3)
                     }
-                    .padding(10)
-                    .background(message.isFromTeam ? AnyShapeStyle(.tint.opacity(0.1)) : AnyShapeStyle(.primary.opacity(0.05)),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 actions(report)
                 if let page { Link("Open Report in Browser", destination: page) }
             } else if let failure {
                 Text(failure)
-                Button("Retry") { attempt += 1 }
+                Button("Try Again") { attempt += 1 }
             } else {
                 ProgressView("Loading report…").controlSize(.small)
             }

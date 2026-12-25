@@ -5,12 +5,11 @@ import UFB
 enum DestinationIcon: String {
     case github, email, website, local, household, other
 
-    /// GitHub has its own mark instead. See ``DestinationGlyph``.
+    /// GitHub and sites that take UFB reports have marks instead. A globe would say that anyone can read them. See ``DestinationGlyph``.
     fileprivate var symbol: String? {
         switch self {
-        case .github: nil
+        case .github, .website: nil
         case .email: "envelope"
-        case .website: "globe"
         case .local: "desktopcomputer"
         case .household: "house"
         case .other: "arrow.up.right.square"
@@ -39,9 +38,38 @@ struct DestinationGlyph: View {
     var body: some View {
         if let symbol = icon.symbol {
             Image(systemName: symbol)
+        } else if icon == .website {
+            PlugMark().fill(style: FillStyle(eoFill: true)).frame(width: size, height: size + 1).accessibilityElement()
         } else {
             GitHubMark().frame(width: size, height: size).accessibilityElement()
         }
+    }
+}
+
+/// The UFB plug from docs/brand/icon.svg. Fill it with the even-odd rule, so the contacts and text stay open.
+private struct PlugMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRoundedRect(in: CGRect(x: 81, y: 17, width: 78, height: 49), cornerSize: CGSize(width: 4, height: 4))
+        path.addRect(CGRect(x: 95.84, y: 34.5, width: 14, height: 14))
+        path.addRect(CGRect(x: 130.16, y: 34.5, width: 14, height: 14))
+        path.move(to: CGPoint(x: 61, y: 74))
+        path.addLine(to: CGPoint(x: 179, y: 74))
+        path.addQuadCurve(to: CGPoint(x: 181, y: 76), control: CGPoint(x: 181, y: 74))
+        path.addLine(to: CGPoint(x: 181, y: 174))
+        path.addQuadCurve(to: CGPoint(x: 159, y: 196), control: CGPoint(x: 181, y: 196))
+        path.addLine(to: CGPoint(x: 126, y: 196))
+        path.addLine(to: CGPoint(x: 88, y: 229))
+        path.addLine(to: CGPoint(x: 88, y: 196))
+        path.addLine(to: CGPoint(x: 81, y: 196))
+        path.addQuadCurve(to: CGPoint(x: 59, y: 174), control: CGPoint(x: 59, y: 196))
+        path.addLine(to: CGPoint(x: 59, y: 76))
+        path.addQuadCurve(to: CGPoint(x: 61, y: 74), control: CGPoint(x: 59, y: 74))
+        path.closeSubpath()
+        path.addRect(CGRect(x: 86.5, y: 115.5, width: 67, height: 12))
+        path.addRect(CGRect(x: 86.5, y: 142.5, width: 43, height: 12))
+        let scale = min(rect.width / 122, rect.height / 212)
+        return path.applying(CGAffineTransform(translationX: rect.midX - 120 * scale, y: rect.midY - 123 * scale).scaledBy(x: scale, y: scale))
     }
 }
 

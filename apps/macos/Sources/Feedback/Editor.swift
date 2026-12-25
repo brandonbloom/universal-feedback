@@ -23,7 +23,11 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
-    @Published var suggestion: SelectedApp?
+    @Published var suggestion: SelectedApp? {
+        didSet { dismissedApp = false }
+    }
+    /// The person waved the app away. They can still add it by name.
+    @Published var dismissedApp = false
     var includesAppDetails: Bool {
         get { draft.app != nil }
         set { draft.app = newValue ? suggestion : nil }
@@ -77,14 +81,15 @@ final class Composer: ObservableObject {
     @Published var foundSecurity: FoundSecurity?
     @Published var searchingSecurity = false
     var recentAddresses: () -> [String] = { [] }
-    @Published var mentionsUFB = UserDefaults.standard.object(forKey: EmailMessage.mentionKey) as? Bool ?? true {
-        didSet { UserDefaults.standard.set(mentionsUFB, forKey: EmailMessage.mentionKey) }
-    }
     var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
     /// Someone is dragging files over the message.
     @Published var receivingFiles = false
-    @Published var status = ""
+    @Published var status = "" {
+        didSet { statusDetail = nil }
+    }
+    /// What the receiver said in its own terms, for someone who looks closer. Set it after `status`.
+    @Published private(set) var statusDetail: String?
     @Published var receipt: Delivery?
     @Published var sent = false
     @Published var destination: URL? { didSet { draftChanged() } }
@@ -203,7 +208,7 @@ final class Composer: ObservableObject {
             do {
                 try await Task.detached { try report.archive().write(to: url, options: .atomic) }.value
                 status = "Saved \(url.lastPathComponent)"
-            } catch { status = "Could not save bundle. Choose another location." }
+            } catch { status = "Couldn’t save a copy. Choose another location." }
         }
     }
 
@@ -291,8 +296,9 @@ final class Composer: ObservableObject {
             status = "Sent."
             sent = true
         } catch let refusal as RefusedReport {
-            status = "Receiver returned HTTP \(refusal.status). Delivery unconfirmed."
-        } catch { status = explain(error) ?? "Delivery unconfirmed. Check the receiver and retry." }
+            status = "The receiver returned an error. Delivery unconfirmed."
+            statusDetail = "HTTP \(refusal.status)"
+        } catch { status = explain(error) ?? "Delivery unconfirmed." }
     }
 }
 
@@ -301,6 +307,9 @@ struct Editor: View {
     var connection = Connection.direct
     /// Moves the draft to Quick Feedback.
     var compact: (() -> Void)?
+    var settings: () -> Void = {}
+    /// The feedback window has its own toolbar, with the same choices.
+    var showsTools = true
     let dismiss: () -> Void
     @State private var inspection: Evidence?
     @State private var recording: Evidence?
@@ -309,11 +318,12 @@ struct Editor: View {
     /// The height between the fields and the footer.
     @State private var space: CGFloat = 0
     @State private var showingFrom = false
+    @AppStorage(Signature.usualKey) private var usuallySigned = true
     @FocusState private var editingSubject: Bool
     @FocusState private var addressing: Bool
     @State private var search = DestinationSearch()
 
-    private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
+    private var suggestedApp: SelectedApp? { model.includesAppDetails || model.dismissedApp ? nil : model.suggestion }
     private var showsFrom: Bool { showingFrom || model.draft.from != nil }
     /// The report no longer changes, even if it still has to arrive.
     private var settled: Bool { model.report != nil }
@@ -324,8 +334,7 @@ struct Editor: View {
             Divider()
             Group { if let report = model.report { delivery(report) } else { draft } }
                 .overlay { if model.receivingFiles { DropHint() } }
-            Divider()
-            footer.padding(.horizontal, DraftLayout.margin - 7).padding(.vertical, 10)
+                .bottomControls { footer.padding(.horizontal, DraftLayout.margin).padding(.vertical, 12) }
         }
         .overlay(alignment: .topLeading) {
             // Over everything below To, so the message stays put.
@@ -337,7 +346,7 @@ struct Editor: View {
         }
         .frame(minWidth: 480, minHeight: 380)
         .background(Color(nsColor: .textBackgroundColor))
-        .toolbar { tools }
+        .toolbar { if showsTools { tools } }
         .disabled(model.busy)
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
@@ -444,10 +453,6 @@ struct Editor: View {
                 AttachmentShelves(files: model.draft.files, placed: model.draft.document, comments: comments,
                                   open: { opener($0) }, remove: { model.remove($0) },
                                   actions: { actions($0) }, detail: { _ in EmptyView() })
-                if !model.draft.files.isEmpty {
-                    Text("Filenames and full contents are included unchanged.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 if let app = model.draft.app {
                     Divider()
                     Shelf(title: "App details", count: 1, open: $appOpen) {
@@ -457,6 +462,7 @@ struct Editor: View {
                         RemoveButton(name: "app details") { model.includesAppDetails = false }
                     }
                 }
+                if model.email != nil { SignatureLine(draft: $model.draft) }
                 suggestions
             }
             .disabled(model.capture.active)
@@ -497,7 +503,7 @@ struct Editor: View {
                 CaptureControls(model: model) { inspection = $0 }
                 if let app = suggestedApp {
                     SuggestionRow(title: app.text, detail: "The app you were using", name: "app details",
-                                  add: { model.includesAppDetails = true }, dismiss: { model.suggestion = nil }) {
+                                  add: { model.includesAppDetails = true }, dismiss: { model.dismissedApp = true }) {
                         Image(systemName: "macwindow").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
                     }
                 }
@@ -536,45 +542,61 @@ struct Editor: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.capture.active { CaptureControls(model: model) { inspection = $0 }.padding(.horizontal, 7) }
-            notes.padding(.horizontal, 7)
+            if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
             HStack(spacing: 2) {
                 if !settled {
-                    Group {
+                    HStack(spacing: 2) {
                         Button("Add Files…", systemImage: "paperclip") { model.choose() }
                             .keyboardShortcut("a", modifiers: [.command, .shift])
                             .help("Add Files… (⇧⌘A)")
                         CaptureMenu(model: model)
+                        if offersMore { addMenu }
                     }
-                    .font(.system(size: 15))
-                    .buttonStyle(QuietIconStyle(size: 32))
+                    .labelStyle(.iconOnly).buttonStyle(.accessoryBar).controlSize(.large)
+                    .padding(.horizontal, 4).frame(height: 32).controlGlass()
                     .disabled(model.capture.active)
                 } else if !model.busy, !model.sent {
-                    Button("Edit") { model.edit() }.padding(.leading, 7)
+                    Button("Edit as New Draft") { model.edit() }.controlSize(.large)
+                        .help("The first copy may have arrived. A changed report counts as another one.")
                 }
-                Spacer(minLength: 8)
-                sendControl.padding(.trailing, 7)
+                // Everything here is about sending, so it sits with the button.
+                VStack(alignment: .trailing, spacing: 4) { notes }
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 10)
+                sendControl
             }
         }
     }
 
-    @ViewBuilder private var notes: some View {
-        if model.email != nil {
-            EmailNotes(model: model)
-        } else if let error = model.destinationError(editing: addressing && !search.submitted) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 12)
-                Button("Save Bundle…") { Task { await model.exportBundle() } }
-                    .buttonStyle(.link)
-                    .disabled(!model.canSave)
+    private var canAddSignature: Bool { model.email != nil && !(model.draft.signed ?? usuallySigned) }
+    private var canAddScreenshot: Bool { model.capture.choice == .excluded && model.capture.suggestion != nil }
+    private var canAddApp: Bool { model.suggestion != nil && !model.includesAppDetails && model.dismissedApp }
+    private var offersMore: Bool { !showsFrom || model.email != nil || canAddScreenshot || canAddApp }
+
+    /// What people add less often. It leaves out what the draft already has.
+    private var addMenu: some View {
+        Menu {
+            if !showsFrom { Button("Add From") { showingFrom = true } }
+            if canAddScreenshot { Button("Add Screenshot") { model.capture.addSuggestion(to: model) } }
+            if canAddApp { Button("Add App Details") { model.includesAppDetails = true } }
+            if model.email != nil {
+                if canAddSignature { Button("Add Signature") { model.draft.signed = true } }
+                Divider()
+                Button("Signature Settings…", action: settings)
             }
-            .font(.callout)
-        } else if model.approvesMessage {
-            Text("Codex can act on your message. Attachments are context only.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        } else if model.receiver != nil, model.port != model.presetPort {
-            Text("Only use a receiver you trust on this Mac.").font(.callout).foregroundStyle(.secondary)
+        } label: {
+            Label("Add", systemImage: "plus")
+        }
+        .menuStyle(.button).menuIndicator(.hidden)
+        .help("Add")
+        .fixedSize()
+    }
+
+    @ViewBuilder private var notes: some View {
+        // Save says enough where the app can’t send. The mark in To has the reason.
+        if model.unsendable(editing: addressing && !search.submitted) == nil,
+           let error = model.destinationError(editing: addressing && !search.submitted) {
+            Text(verbatim: error).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if let error = model.draftError { problem(error) }
         if !model.status.isEmpty {
@@ -584,7 +606,7 @@ struct Editor: View {
                     if model.busy { ProgressView().controlSize(.small) }
                     Text(model.status)
                 }.font(.callout).foregroundStyle(.secondary)
-            } else if !model.busy { problem(model.status) }
+            } else if !model.busy { problem(model.status).help(model.statusDetail ?? "") }
         }
     }
 
@@ -595,21 +617,14 @@ struct Editor: View {
     }
 
     private var sendControl: some View {
-        SendControl(model: model) { send() } options: {
-            Button("Save Draft") { Task { await model.saveDraft(dismiss: dismiss) } }
-                .keyboardShortcut("s")
-                .disabled(!model.hasDraft || model.sent)
-            Button("Save Bundle…") { Task { await model.exportBundle() } }
-                .disabled(!model.canSave)
-            Divider()
-            Button("Say Who This Is From") { showingFrom = true }
-                .disabled(showsFrom || settled)
+        let save: (() -> Void)? = model.unsendable(editing: addressing && !search.submitted) == nil ? nil : saveBundle
+        return SendControl(model: model, save: save) { send() } options: {
+            if save == nil {
+                Button("Save a Copy…", action: saveBundle).disabled(!model.canSave)
+            }
             Toggle("This Is a Security Problem", isOn: Binding(
                 get: { model.draft.security }, set: { model.markSecurity($0) }))
                 .disabled(settled)
-            if let producer = model.draft.producer, model.email == nil {
-                Section { Text("Includes “Sent with \(producer.name) \(producer.version)”") }
-            }
         }
         .disabled(model.capture.active)
         .alert("Send checks", isPresented: Binding(
@@ -626,6 +641,8 @@ struct Editor: View {
             Button("Cancel", role: .cancel) {}
         } message: { checks in Text(checks.message) }
     }
+
+    private func saveBundle() { Task { await model.exportBundle() } }
 
     private func send(confirmed: LocalSendChecks? = nil) {
         Task {

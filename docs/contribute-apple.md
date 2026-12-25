@@ -63,8 +63,10 @@ The draft, retry, recent feedback and sent feedback views use synthetic fixtures
 git lfs pull
 cd apps/macos
 cp PreviewTests/Package.resolved Package.resolved
-UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=emulated SWIFTBOOK_RECORD=never swift test --disable-automatic-resolution --filter SwiftBookSnapshots
+UFB_SWIFTBOOK=1 SWIFTBOOK_CAPTURE=windowServer SWIFTBOOK_RECORD=never swift test --disable-automatic-resolution --filter SwiftBookSnapshots
 ```
+
+Liquid Glass only shows in pictures from the window server, so your terminal needs Screen Recording permission and the screen must be unlocked.
 
 Open `.build/swiftbook/review/index.html` to inspect differences. To accept a deliberate change, use `SWIFTBOOK_RECORD=all`, inspect the light and dark PNGs under `Snapshots`, then verify with recording disabled. Commit the reviewed files through Git LFS.
 

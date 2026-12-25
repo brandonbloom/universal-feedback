@@ -32,9 +32,8 @@ final class ComposerDraftTests: XCTestCase {
         XCTAssertNil(model.suggestion)
         XCTAssertEqual(try store.load(second).draft.message, "Second")
         model.draft.message = "Edited"
-        var dismissed = false
-        await model.saveDraft { dismissed = true }
-        XCTAssertTrue(dismissed)
+        let saved = await model.flushDraft()
+        XCTAssertTrue(saved)
         XCTAssertFalse(model.needsSave)
         XCTAssertTrue(model.canRestartForUpdate)
         let restarted = Composer()
@@ -109,7 +108,8 @@ final class ComposerDraftTests: XCTestCase {
         model.port = "57704"
         model.draft.message = "Keep these edits"
         model.draft.title = FeedbackTitle(text: "Important")
-        await model.saveDraft { XCTFail("Save failed") }
+        let saved = await model.flushDraft()
+        XCTAssertFalse(saved)
         XCTAssertNotNil(model.draftError)
         let created = await model.newDraft()
         XCTAssertFalse(created)
