@@ -75,6 +75,8 @@ final class MessageTextView: NSTextView {
     func height(fitting width: CGFloat) -> CGFloat {
         guard let container = textContainer, let layoutManager else { return 0 }
         container.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+        // The width asked about may not be the width it gets.
+        defer { if bounds.width > 0 { container.size.width = bounds.width } }
         layoutManager.ensureLayout(for: container)
         let line = layoutManager.defaultLineHeight(for: font ?? .preferredFont(forTextStyle: .title3))
         return ceil(max(line, layoutManager.usedRect(for: container).height)) + 2 * textContainerInset.height

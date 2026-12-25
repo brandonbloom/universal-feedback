@@ -103,7 +103,8 @@ struct ReplyControls: View {
                     Button("Edit as New Reply") { model.edit() }.controlSize(.large)
                         .help("The first copy may have arrived. A changed reply counts as another one.")
                 }
-                Group {
+                ZStack(alignment: .trailing) {
+                    Color.clear.frame(height: 0) // Keeps Send at the edge when there is no problem to show.
                     if let problem = model.draftError ?? (model.busy || model.sent || model.status.isEmpty ? nil : model.status) {
                         Label { Text(verbatim: problem).fixedSize(horizontal: false, vertical: true) } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
