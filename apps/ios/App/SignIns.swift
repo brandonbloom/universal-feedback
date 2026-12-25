@@ -124,7 +124,7 @@ struct SignInOffer: Identifiable {
     let why: String?
 
     var message: String {
-        [why, "You’ll sign in at \(service.host) in your browser. Nothing in your draft is sent."]
+        [why, "Opens \(service.host) in your browser."]
             .compactMap { $0 }.joined(separator: "\n\n")
     }
 }

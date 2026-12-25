@@ -94,8 +94,6 @@ struct FromLine<Accounts: View>: View {
                     #if os(macOS)
                     .padding(.leading, DraftLayout.margin + DraftLayout.label).padding(.trailing, DraftLayout.margin)
                     .padding(.bottom, 8)
-                    #else
-                    .fieldNote()
                     #endif
             }
         }
@@ -103,6 +101,6 @@ struct FromLine<Accounts: View>: View {
             TextField("Name", text: $typed)
             Button("Done") { rename(Sender.name(typed: typed)) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("Type anything, such as Sam from the front desk. The person who reads this can’t check it.") }
+        }
     }
 }

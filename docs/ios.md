@@ -2,14 +2,14 @@
 
 **Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](extension.html#browsers).
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a copy or change destinations. Creating GitHub issues is unavailable, so **Save a Copy…** takes the place of **Send**.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a copy or change destinations. Creating GitHub issues is unavailable, so **Save** takes the place of **Send** and exports the report as a `.ufb` file.
 
 ## Start a draft
 
 1. Tap the pencil. Write a message, then tap the photo or paperclip button to add pictures or files. When you’ve copied an image, a **Paste** button appears too. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 2. **Subject** is optional. On supported devices, Apple Intelligence can suggest one from your message on the device, marked with sparkles. Edit it, tap **×** to leave the subject out or send it as shown.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
-4. Tap **To** and type an email address or website, or pick a suggestion. A padlock at the end of **To** means that only people the site has chosen can read what you send. Tap it for the name, address and privacy policy.
+4. Tap **To** and type an email address or website, or pick a suggestion. A padlock at the end of **To** means that only people the site has chosen can read what you send. Tap it for the site’s name, address and privacy policy.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -104,7 +104,7 @@ The app checks visible reports for unanswered questions when you return to the a
 
 To read and answer questions in the browser, the tracker needs to know that this device is yours. Open a **Sent** household report and tap **Link to My Account**. Sign in to Fulbloom in the browser and tap **Link this phone**. You do this once. What the device already sent moves to your account.
 
-Then tap **Open tracker to view and reply** in any household report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the note. Other destinations don’t show it.
+Then tap **Open Tracker** in any household report. The browser has its own sign-in. Use the same account there. Read the question, leave out sensitive information and tap **Send reply** before starting another answer. Return to the app to refresh the note. Other destinations don’t show it.
 
 ## Inspect a sent report
 

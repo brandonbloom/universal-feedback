@@ -6,7 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
-- **A tidier [iPhone app](ios.html).** The feedback list separates drafts from what you sent. A draft shows **To**, **Subject** and the message as in a mail app. Problems appear right under the top bar. The “Sent with UFB” line is now an email [signature](ios.html#email) that you can edit.
+- **A tidier [iPhone app](ios.html).** The feedback list separates drafts from what you sent. A draft shows **To**, **Subject** and the message as in a mail app. Problems appear right under the top bar. Buttons use the system’s glass, and **Save** replaces **Send** where the app can’t send. The “Sent with UFB” line is now an email [signature](ios.html#email) that you can edit.
 - The private tracker in `relay/` has a new look. The list stays beside the open report, questions that wait for you come first, and you can search. Pictures appear where the message puts them, and times are in your time zone.
 - **`audience` is now `visibility`** in the [site description](sink.html#32-who-can-read-a-report), every SDK, `ufb sink -visibility` and the MCP tools. Rename it in your `ufb.json` and in `delivery` for the [web composer](web.html). The old name is ignored, so composers would say that the site hasn't said who can read reports.
 - **Shake to give feedback.** Apps can add it with the [web](web.html#shake), [Swift](swift.html#shake) and [Android](android.html#shake) SDKs. It’s off unless an app turns it on. Try it on a phone in [Little List](demo.html).

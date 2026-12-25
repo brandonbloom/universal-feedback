@@ -268,8 +268,8 @@ final class DestinationTests: XCTestCase {
         XCTAssertNil(draft.destinationError(editing: true))
         XCTAssertNotNil(draft.destinationError(editing: false))
         draft.destinationText = "owner/repo"
-        XCTAssertNil(draft.destinationError(editing: true))
-        XCTAssertTrue(draft.destinationError(editing: false)?.contains("GitHub Issues") == true)
+        XCTAssertNil(draft.destinationError(editing: false))
+        draft.destinationText = "owner/"
         draft.security = true
         XCTAssertNil(draft.destinationError(editing: false))
         draft.security = false

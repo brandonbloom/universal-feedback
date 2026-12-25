@@ -187,7 +187,6 @@ struct Report: Codable, Identifiable, MessageDraft {
     func destinationError(editing: Bool) -> String? {
         guard !editing, !security, !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         switch destinationIcon {
-        case .github: return "Can’t send to GitHub Issues from here."
         case nil: return "Enter an email address, website or repository."
         default: return nil
         }

@@ -4,14 +4,12 @@ import SwiftUI
 enum DraftSpace {
     static let margin = 18.0
     static let row = 48.0
-    static let label = 64.0
 }
 
-/// A labeled line above the message, such as To. The labels share one column.
+/// A labeled line above the message, such as To. What it says follows the label, as in Mail.
 struct FieldRow<Content: View>: View {
     let label: LocalizedStringKey
     @ViewBuilder let content: Content
-    @ScaledMetric(relativeTo: .body) private var column = DraftSpace.label
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(label: LocalizedStringKey, @ViewBuilder content: () -> Content) {
@@ -20,29 +18,13 @@ struct FieldRow<Content: View>: View {
     }
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Text(label).foregroundStyle(.secondary).lineLimit(1)
-                .frame(width: stacked ? nil : column, alignment: .leading)
-                .accessibilityHidden(true)
+            Text(label).foregroundStyle(.secondary).lineLimit(1).fixedSize().accessibilityHidden(true)
             HStack(spacing: 8) { content }.frame(maxWidth: .infinity, minHeight: DraftSpace.row, alignment: .leading)
         }
     }
-}
-
-/// Lines up a note with what is above it, past the label.
-private struct FieldNote: ViewModifier {
-    @ScaledMetric(relativeTo: .body) private var column = DraftSpace.label
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    func body(content: Content) -> some View {
-        content.padding(.leading, typeSize.isAccessibilitySize ? 0 : column + 8)
-    }
-}
-
-extension View {
-    func fieldNote() -> some View { modifier(FieldNote()) }
 }
 
 /// Where a report goes, as one thing to tap.

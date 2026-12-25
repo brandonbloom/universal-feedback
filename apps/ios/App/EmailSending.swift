@@ -141,7 +141,7 @@ struct EmailHandoff: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { message in
-                Text(verbatim: "Your message and files come along. Paste \(message.to) as the recipient.")
+                Text(verbatim: "Paste \(message.to) as the recipient.")
             }
             .sheet(item: $sharing, onDismiss: {
                 asking = shared

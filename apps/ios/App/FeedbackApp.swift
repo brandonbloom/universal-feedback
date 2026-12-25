@@ -395,14 +395,11 @@ struct Editor: View {
         showingFrom || report.from != nil || emailTo == nil && (sender.known != nil || sender.alwaysKnown || site?.identity != nil)
     }
 
+    /// The site’s own reason for asking waits until someone taps Sign In.
     private var fromNote: String? {
-        if emailTo != nil { return EmailMessage.addressNote }
-        guard !household, let identity = site?.identity, signIn(for: site) == nil else { return nil }
-        let needs = !identity.required ? nil : identity.resource == nil
-            ? "This site needs to know who is writing, and this app can’t sign in there."
-            : "You need to sign in to send feedback here."
-        let words = [needs, identity.why].compactMap { $0 }.joined(separator: " ")
-        return words.isEmpty ? nil : words
+        guard !household, emailTo == nil, let identity = site?.identity, identity.required, identity.resource == nil,
+              signIn(for: site) == nil else { return nil }
+        return "This site requires signing in, and UFB can’t do that here yet."
     }
 
     private var fromLine: some View {
@@ -471,7 +468,7 @@ struct Editor: View {
             if let failure {
                 Text(verbatim: failure).font(.callout).foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
-                    .fieldNote().padding(.bottom, 12)
+                    .padding(.bottom, 12)
             }
         }
         .padding(.horizontal, DraftSpace.margin)
@@ -730,7 +727,7 @@ struct Editor: View {
                 do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
                 await suggestTitle()
             }
-            .navigationTitle(report.delivered ? "Sent Feedback" : locked ? "Unconfirmed" : onlySaves ? "Feedback" : "New Feedback")
+            .navigationTitle(report.delivered ? "Sent Feedback" : locked ? "Feedback" : "New Feedback")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -843,7 +840,7 @@ struct Editor: View {
 
     @ViewBuilder private var mainAction: some View {
         if onlySaves {
-            Button("Save a Copy…") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
+            Button("Save") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
         } else {
             sendButton.keyboardShortcut(.return, modifiers: .command)
         }
@@ -991,7 +988,6 @@ struct Editor: View {
             Group {
                 if busy { ProgressView { Text(status) }.progressViewStyle(TightProgress()) }
                 else if let problem { Problem(text: problem) }
-                else { Text("Retrying never sends it twice.").font(.callout).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !report.delivered { sendButton.controlSize(.large).fixedSize() }
@@ -1005,9 +1001,9 @@ struct Editor: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Follow-up").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             if session.needsSignIn {
-                Button("Sign In to check for questions") { Task { await offerSignIn() } }
+                Button("Sign In…") { Task { await offerSignIn() } }
             } else if !session.signedIn {
-                Button("Check for questions") { Task { await reach { try await session.connect() } } }
+                Button("Check for Questions") { Task { await reach { try await session.connect() } } }
             } else {
                 let owned = session.account?.owns(tracked.reporter) == true
                 if owned { ReplyBadge(report: tracked, session: session, showFailure: true) }
@@ -1016,17 +1012,11 @@ struct Editor: View {
                         Task { await reach { openURL(try await session.linkAddress()) } }
                     }
                 } else if owned {
-                    Link("Open tracker to view and reply", destination: tracked.tracker)
-                } else if session.usesDevice {
-                    Text("Another account sent this. Open the tracker with that account to follow it.")
+                    Link("Open Tracker", destination: tracked.tracker)
                 } else {
-                    Text("Another account sent this. Sign out under Accounts in the feedback list, then sign in with that one.")
+                    Text("Sent from another account").foregroundStyle(.secondary)
                 }
             }
-            Text(linkable
-                ? "Your browser opens and asks you to sign in to Fulbloom. After you link this device once, you can read and answer questions about its feedback there."
-                : "The tracker opens in your browser. Use the same account there. The app does not share its sign-in with your browser.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1048,33 +1038,17 @@ struct Editor: View {
 
     private var destination: some View {
         Section {
-            if household {
-                Label("Fulbloom household", systemImage: "house")
-                Text(verbatim: report.destination).textSelection(.enabled)
-                if !session.needsSignIn, !session.usesDevice {
-                    Label("Signed in", systemImage: "checkmark.circle")
-                } else if session.usesDevice {
-                    if !report.delivered {
-                        Text("You don’t need to sign in. Apple confirms to Fulbloom that this is a genuine copy of UFB.")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if !report.delivered {
-                    Text("Tap Sign In to save this draft and sign in with your browser before sending.")
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text(verbatim: report.destination).textSelection(.enabled)
+            if household { Label("Fulbloom household", systemImage: "house") }
+            else if let name = site?.name { Text(verbatim: name) }
+            Text(verbatim: report.destination).textSelection(.enabled)
+            if !household, let site {
+                LabeledContent("Visibility", value: site.visibility == .private ? "Private" : site.visibility == .public ? "Public" : "Not stated")
+                if let privacy = site.privacy { Link("Privacy Policy", destination: privacy) }
             }
+            if household, !session.needsSignIn, !session.usesDevice { Label("Signed in", systemImage: "checkmark.circle") }
         } footer: {
             if household {
                 Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account or device.")
-            } else if report.email != nil, !locked {
-                Text("Your mail app sends an ordinary email with your words and files. The person who gets it doesn’t need UFB. \(EmailMessage.addressNote)")
-            } else if !locked, let origin = try? report.origin() {
-                Text(verbatim: "Only this draft goes to \(origin.absoluteString), when you tap Send. The app asks the site how it takes feedback as soon as you choose it, and says nothing about your draft.")
-            }
-            if !locked, report.email == nil {
-                Text("Sending includes the subject, message, files, what From shows, reporting app and version when shown, report ID and format version. This copy locks for retries.")
             }
         }
     }
