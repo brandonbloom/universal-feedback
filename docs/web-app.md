@@ -2,7 +2,7 @@
 
 [Open Bundle Studio](app/) to write feedback, open a saved report or send it. You can work offline once the page loads. Reloading requires a connection to the site.
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. Studio can’t create GitHub issues, so **Save a copy** takes the place of **Send**.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. Studio can’t create GitHub issues, so **Save** takes the place of **Send**.
 
 <img class="screen" src="screens/studio.png" alt="Bundle Studio with a picture between two paragraphs, a To line and a Send button">
 
@@ -65,16 +65,16 @@ Choose **Edit as new draft** to change the subject, message or attachments. Clea
 
 ## Find a recent report
 
-Choose **Recent** and select your saved draft to continue writing, or select a sent report. Check the message, destination and attachment details. For the local demo, Studio loads the report and its replies. If the report is unavailable, choose **Retry**. You can return to the draft even while the report loads. Choose **Send note** to follow up. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
+Choose **Recent** and select your saved draft to continue writing, or select a sent report. Check the message, destination and attachment details. For the local demo, Studio loads the report, with pictures and videos where you placed them, and the replies below it. If the report is unavailable, choose **Retry**. You can return to the draft even while the report loads. Write under the conversation to reply. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
 
-For a completed local upload, choose **View image** or **View video** beside a supported attachment. Studio fetches and checks that file only when you ask. Hiding it or leaving the report releases the preview. Studio does not save the file in your receipt history. For a downloaded report, choose **Open…** to inspect the saved copy.
+Studio doesn’t keep the files of a report you sent. For other destinations it shows their names and sizes. For a downloaded report, choose **Open…** to inspect the saved copy.
 
 Close the list or a report to go back to your draft. Studio keeps any unfinished subject, message and attachments in place. The cursor returns to the message field. If you opened a saved report, it stays read-only until you choose **Edit as new draft**.
 
 ## Keep work on a trusted device
 
-By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget**. Later edits stay temporary. **Remember draft & receipts** saves one draft with its files, plus the subjects, dates and references of reports you sent to the local demo. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
+By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget**. Later edits stay temporary. **Keep my feedback in this browser** saves one draft with its files, plus the subjects, dates and references of reports you sent to the local demo. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
 
 Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you press Return in **To**. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
 
-For automatic saving, wait for **Saved in this browser**. After reloading, choose **Restore**, or choose **Recent** and then **Restore draft and receipts**. This turns automatic saving back on. Uncheck **Remember draft & receipts** or choose **Forget** to remove the stored copy. Downloads and reports already sent remain separate.
+For automatic saving, wait for **Saved**. After reloading, choose **Restore**, or choose **Recent** and then **Restore draft and sent feedback**. This turns automatic saving back on. Uncheck **Keep my feedback in this browser** or choose **Forget** to remove the stored copy. Downloads and reports already sent remain separate.
