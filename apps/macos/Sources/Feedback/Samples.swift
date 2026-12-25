@@ -283,12 +283,12 @@ private extension Connection {
         let body = post ? ##"{"ref": "#13", "report": "/reports/13"}"##
             : request.url?.path == "/reports/2" ? """
                 {"report": "/reports/2", "received": "2026-12-20T09:12:00Z", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
-                {"from": "you", "text": "It only happens after I open a result."},
-                {"from": "team", "text": "Which browser do you use?"}]}
+                {"from": "you", "time": "2026-12-20T09:30:00Z", "text": "It only happens after I open a result."},
+                {"from": "team", "time": "2026-12-20T11:05:00Z", "text": "Which browser do you use?"}]}
                 """
             : request.url?.path.hasPrefix("/reports") == true ? """
                 {"report": "/reports/1", "received": "2026-12-23T18:04:00Z", "ref": "#12", "status": "Fixed in 2.5", "messages": [
-                {"from": "team", "text": "Thanks! Your filters now stay when you go back."}]}
+                {"from": "team", "time": "2026-12-23T19:20:00Z", "text": "Thanks! Your filters now stay when you go back."}]}
                 """ : #"{"send": {"url": "/feedback"}}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }

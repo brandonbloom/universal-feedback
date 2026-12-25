@@ -556,28 +556,18 @@ struct SentFeedbackView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }
-                    Text(verbatim: [entry.email.map { "To \($0)" }, entry.date.formatted(date: .abbreviated, time: .shortened)]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
-                    .font(.title3)
-                if !entry.files.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Attachments").font(.callout.weight(.semibold))
-                        ForEach(Array(entry.files.enumerated()), id: \.offset) { _, name in
-                            Label { Text(verbatim: name).lineLimit(1).truncationMode(.middle) } icon: {
-                                Image(systemName: "paperclip").foregroundStyle(.secondary)
-                            }.font(.callout)
-                        }
-                    }
+                    if let email = entry.email { Text(verbatim: "To \(email)").font(.callout).foregroundStyle(.secondary) }
                 }
                 if let report = entry.report {
-                    ReportStatus(address: report, connection: connection, didLoad: { didRead?(entry.id, $0) }) { tracked in
+                    ReportStatus(address: report, connection: connection, didLoad: { didRead?(entry.id, $0) }) {
+                        original
+                    } actions: { tracked in
                         if let question = WaitingReply(tracked, about: entry)?.question {
                             Button("Answer…") { MenuAgent.running?.answer(question) }
                         }
                     }.id(report)
+                } else {
+                    original
                 }
                 if entry.email == nil {
                     Divider()
@@ -585,5 +575,17 @@ struct SentFeedbackView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(22).textSelection(.enabled)
         }.frame(minWidth: 320, minHeight: 200)
+    }
+
+    private var original: some View {
+        ThreadMessage(author: "You", date: entry.date) {
+            Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
+                .font(.title3)
+            ForEach(Array(entry.files.enumerated()), id: \.offset) { _, name in
+                Label { Text(verbatim: name).lineLimit(1).truncationMode(.middle) } icon: {
+                    Image(systemName: "paperclip").foregroundStyle(.secondary)
+                }.font(.callout)
+            }
+        }
     }
 }
