@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **Add to feedback you already sent** in the [Mac app](macos.html#history). Write, attach, capture, paste or drop into an open report, or add details you left out the first time. The original stays as you sent it.
 - **The [Mac app](macos.html) edits drafts in the feedback window.** A draft opens beside the list and can pop out into its own window. Emails end with a [signature](macos.html#email) you can rewrite or leave out. Comments on a picture sit beside it as a list with numbered pins. Problems appear just left of the button, and **Save** takes over where the app can’t send. Reports that wait for your answer come first in the list.
 - **Drafts save themselves** in the [web composer](web.html#drafts) and the [browser extension](extension.html#drafts), with their files. Close the form or popup and open it again to continue. The extension keeps several drafts and always lists the last ten messages you sent.
 - **Everything is added from one row.** In the web composer, extension and Bundle Studio, **From**, the email signature and the optional details a site asks for are beside the paperclip and camera, or in the **+** menu there. The menu beside **Send** is only about sending.

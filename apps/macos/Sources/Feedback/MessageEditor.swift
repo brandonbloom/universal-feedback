@@ -43,6 +43,30 @@ struct MessageEditor: NSViewRepresentable {
     }
 }
 
+extension Composer {
+    func pasteImage(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard !busy, report == nil else { return false }
+        do {
+            guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
+            try draft.addImage(data)
+            place(Array(draft.files.suffix(1)))
+            status = ""
+            return true
+        } catch {
+            status = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Paste files or a picture without the text having the keyboard.
+    func pasteFiles(from board: NSPasteboard) -> Bool {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        if let files = board.readObjects(forClasses: [NSURL.self], options: options) as? [URL], !files.isEmpty { return attach(files) }
+        guard let type = board.availableType(from: [.png, .tiff]) else { return false }
+        return pasteImage(from: board, type: type)
+    }
+}
+
 // Intercept files before AppKit's plain-text editor inserts their paths.
 final class MessageTextView: NSTextView {
     weak var model: Composer?
@@ -130,18 +154,9 @@ final class MessageTextView: NSTextView {
         guard type == .png || type == .tiff else {
             return super.readSelection(from: board, type: type)
         }
-        guard let model, isEditable, !model.busy, model.report == nil else { return false }
-        do {
-            guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
-            remember(NSMaxRange(selectedRange()))
-            try model.draft.addImage(data)
-            model.place(Array(model.draft.files.suffix(1)))
-            model.status = ""
-            return true
-        } catch {
-            model.status = error.localizedDescription
-            return false
-        }
+        guard let model, isEditable else { return false }
+        remember(NSMaxRange(selectedRange()))
+        return model.pasteImage(from: board, type: type)
     }
 
     private func fileOperation(_ sender: NSDraggingInfo) -> NSDragOperation? {

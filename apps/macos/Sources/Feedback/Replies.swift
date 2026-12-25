@@ -1,7 +1,7 @@
 import Foundation
 import UFB
 
-/// Something the team asked about a sent report.
+/// A sent report to add to, and what the team asked about it, if anything.
 struct Question: Equatable, Identifiable {
     let report: UUID
     /// Where the report lives. An answer goes there too.

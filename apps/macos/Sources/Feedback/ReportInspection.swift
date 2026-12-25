@@ -26,13 +26,16 @@ struct ThreadMessage<Content: View>: View {
 }
 
 /// A sent report and what the receiver says about it.
-struct ReportStatus<Original: View, Actions: View>: View {
+struct ReportStatus<Original: View, Added: View>: View {
     let address: URL
     var connection = Connection.direct
+    /// Changes when there is something new to load.
+    var refresh = 0
     let didLoad: (TrackedReport) -> Void
     /// The report as it was sent. It is the first message.
     @ViewBuilder let original: Original
-    @ViewBuilder let actions: (TrackedReport) -> Actions
+    /// What the person added since, in this app’s own words.
+    let added: (TrackedReport.Message) -> Added?
     @State private var report: TrackedReport?
     @State private var attempt = 0
     @State private var failure: String?
@@ -74,10 +77,9 @@ struct ReportStatus<Original: View, Actions: View>: View {
                 ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { index, message in
                     let question = message.isFromTeam && asks(report, at: index)
                     ThreadMessage(author: !message.isFromTeam ? "You" : question ? "Question" : "Reply", asks: question, date: date(message.time)) {
-                        Text(verbatim: message.text ?? "").font(.title3)
+                        if let own = added(message) { own } else { Text(verbatim: message.text ?? "").font(.title3) }
                     }
                 }
-                actions(report)
                 if let page { Link("Open Report in Browser", destination: page) }
             } else if let failure {
                 Text(failure)
@@ -86,7 +88,7 @@ struct ReportStatus<Original: View, Actions: View>: View {
                 ProgressView("Loading report…").controlSize(.small)
             }
         }
-        .task(id: attempt) {
+        .task(id: [attempt, refresh]) {
             failure = nil
             do {
                 let result = try await connection.report(address)

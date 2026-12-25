@@ -113,7 +113,7 @@ The composer then closes and lists the report under **Sent**. It can’t see whe
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
-Your signature comes last. The original one says “Sent with UFB” with a link, which is the same for everyone. To leave it out of one email, point at it and click **×**. To bring it back, open the **+** menu beside the camera and choose **Add Signature**. Choose **Signature Settings…** there to write your own, or to stop adding one to new emails.
+Your signature comes last. The original one says “Sent with UFB” with a link, which is the same for everyone. To leave it out of one email, point at it and click **×**. To bring it back, open the **+** menu beside the camera and choose **Signature**. Choose **Signature Settings…** there to write your own, or to stop adding one to new emails.
 
 <img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with Open Email">
 
@@ -136,7 +136,7 @@ Open the menu beside **Send** and choose **This Is a Security Problem**. Nothing
 
 These reports stay out of **Sent**. A saved draft stays until you send or delete it. Read more about [security problems](security.html).
 
-## Drafts and sent feedback
+<h2 id="history">Drafts and sent feedback</h2>
 
 Choose **Show All Feedback** from the menu bar. Use **Search feedback** (Command-F) to filter drafts and sent reports by subject, message or filename. You can also search by short reference or full report ID. The search stays on this Mac and skips attachment contents. Press Escape in the field to clear the search.
 
@@ -148,7 +148,11 @@ Under **Sent**, select a report to read its subject, message, date and attachmen
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and attachment filename">
 
-Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there, or **Answer…** if the team asked something. A report that waits for your answer moves to **Needs Your Reply** at the top of the list. If the receiver is unavailable, the local summary remains readable. Choose **Try Again** to check again. Reports sent by earlier versions show only the local summary.
+Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there. A report that waits for your answer moves to **Needs Your Reply** at the top of the list. If the receiver is unavailable, the local summary remains readable. Choose **Try Again** to check again. Reports sent by earlier versions show only the local summary.
+
+To add something to a report you already sent, write under the last message. Add files and captures with the same buttons as in a draft, or drop or paste them anywhere on the report. It joins the conversation as a new message, and the original stays as you sent it. An unfinished reply is saved with its report. Receivers that don’t give reports an address, and emails, have no reply box.
+
+If you left out a suggested screenshot or the app’s details when you sent the report, the reply’s **+** menu still has them. They stay in a private folder at `~/Library/Application Support/com.fulbloom.ufb.mac/Unsent` for 30 days, or until the report leaves the list. Choose **Clear Unsent** in that menu to delete them now. Nothing is kept for a [security problem](#security).
 
 The local history stores subjects, messages, report IDs, dates, email addresses, receiver addresses and filenames in `~/Library/Application Support/com.fulbloom.ufb.mac/recent.json`. It omits attachment contents.
 

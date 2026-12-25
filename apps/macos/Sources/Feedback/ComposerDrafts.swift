@@ -201,8 +201,9 @@ extension Composer {
         return text.count > 44 ? String(text.prefix(43)) + "…" : text
     }
 
-    /// Continue the answer to a question, or start one. Its draft is stored under the report it answers.
-    func openAnswer(to question: Question, in store: DraftStore) async -> Bool {
+    /// Continue what the person was adding to a sent report, or start. Its draft is stored under that report.
+    /// - Parameter focusing: Whether the text takes the keyboard.
+    func openAnswer(to question: Question, in store: DraftStore, focusing: Bool = true) async -> Bool {
         await restoreDrafts(from: store)
         guard let port = question.address.port else { return false }
         if draftEntries.contains(where: { $0.id == question.report }) {
@@ -214,6 +215,7 @@ extension Composer {
         replacingDraft = true
         defer { replacingDraft = false }
         self.port = String(port)
+        if !focusing { cursor.focus = nil }
         self.question = question
         return true
     }

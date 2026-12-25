@@ -46,6 +46,16 @@ extension View {
         }
     }
 
+    /// The main button’s material, for a button with two parts.
+    @ViewBuilder fileprivate func splitGlass(filled: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        if #available(macOS 26, *) {
+            clipShape(shape).glassEffect(filled ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: shape)
+        } else {
+            clipShape(shape).background(filled ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.07)), in: shape)
+        }
+    }
+
     /// Keeps the draft’s buttons in reach while the rest scrolls under them.
     @ViewBuilder func bottomControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
         if #available(macOS 26, *) {
@@ -75,13 +85,15 @@ extension View {
 /// Where the draft can’t be sent, it saves a copy instead.
 ///
 /// The system’s own split button can’t be prominent, and turning it off would take the menu with it.
-/// So these are two system controls.
+/// So two buttons share one piece of its glass.
 struct SendControl<Options: View>: View {
     @ObservedObject var model: Composer
     /// Set when saving is the way to finish this draft.
     let save: (() -> Void)?
     let send: () -> Void
     @ViewBuilder let options: Options
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlActiveState) private var active
 
     private var sending: Bool { model.busy && model.destination != nil }
     private var title: LocalizedStringKey {
@@ -91,33 +103,60 @@ struct SendControl<Options: View>: View {
         save != nil ? "square.and.arrow.down" : model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
     }
 
+    private var off: Bool { save == nil ? !model.canSend : !model.canSave }
+
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: save ?? send) {
-                Label {
-                    Text(title)
-                } icon: {
-                    if sending { ProgressView().controlSize(.mini) } else { Image(systemName: symbol) }
+        Group {
+            if Options.self == EmptyView.self {
+                finish.mainButton()
+            } else {
+                HStack(spacing: 0) {
+                    finish.buttonStyle(SplitPart(width: nil)).foregroundStyle(ink)
+                    Rectangle().fill(ink.opacity(0.3)).frame(width: 1, height: 16)
+                    Menu { options } label: {
+                        Label("More options", systemImage: "chevron.down")
+                            .labelStyle(.iconOnly).fontWeight(.semibold).imageScale(.small)
+                    }
+                    .menuStyle(.button).buttonStyle(SplitPart(width: 28)).menuIndicator(.hidden)
+                    .foregroundStyle(filled ? Color.white : Color.primary)
+                    .help("More options")
                 }
-                .labelStyle(.titleAndIcon)
-            }
-            .mainButton()
-            .controlSize(.large)
-            .keyboardShortcut(.return, modifiers: .command)
-            .help(save != nil ? "Save a copy (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
-            .disabled(save == nil ? !model.canSend : !model.canSave)
-            if Options.self != EmptyView.self {
-                Menu { options } label: {
-                    Label("More options", systemImage: "chevron.down")
-                        .labelStyle(.iconOnly).fontWeight(.semibold).imageScale(.small)
-                        .frame(width: 28, height: 28).contentShape(Circle())
-                }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                .controlGlass()
-                .help("More options")
+                .splitGlass(filled: filled)
             }
         }
+        .controlSize(.large)
         .fixedSize()
+    }
+
+    /// A background window’s main button loses its color, like the system’s.
+    private var filled: Bool { !off && isEnabled && active != .inactive }
+    private var ink: Color { filled ? .white : off ? .secondary : .primary }
+
+    private var finish: some View {
+        Button(action: save ?? send) {
+            Label {
+                Text(title)
+            } icon: {
+                if sending { ProgressView().controlSize(.mini) } else { Image(systemName: symbol) }
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .keyboardShortcut(.return, modifiers: .command)
+        .help(save != nil ? "Save a copy (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
+        .disabled(off)
+    }
+}
+
+/// One side of the split button. The glass behind both sides belongs to the whole.
+private struct SplitPart: ButtonStyle {
+    let width: CGFloat?
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, width == nil ? 11 : 0)
+            .frame(width: width, height: 28)
+            .background(.primary.opacity(configuration.isPressed ? 0.15 : 0))
+            .contentShape(Rectangle())
     }
 }
 

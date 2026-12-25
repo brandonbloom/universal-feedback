@@ -13,6 +13,9 @@ struct SentFeedback: Codable, Identifiable {
     /// How many replies the person has seen. Entries from before replies were tracked have none.
     var repliesRead: Int?
 
+    /// What the person added later, by the reply’s ID.
+    var replies: [SentReply]?
+
     init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil) {
         id = reviewed.report.id
         self.date = date
@@ -30,6 +33,17 @@ struct SentFeedback: Codable, Identifiable {
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
     }
+
+    func reply(_ id: String?) -> SentReply? {
+        guard let id = id.flatMap(UUID.init(uuidString:)) else { return nil }
+        return replies?.first { $0.id == id }
+    }
+}
+
+struct SentReply: Codable, Identifiable {
+    let id: UUID
+    let message: String
+    let files: [String]
 }
 
 @MainActor @Observable
@@ -55,6 +69,10 @@ final class HistorySelection {
     var writing = false
     /// Where else the draft is open. It can be edited in one place at a time.
     var elsewhere: DraftPlace?
+    /// The reply to a sent report is open in Quick Feedback.
+    var replyElsewhere = false
+    /// Changes when an open report has something new, such as a sent reply.
+    var refresh = 0
     var focusRequest = 0
     /// Called when someone sees what the receiver says about a report.
     var didRead: ((UUID, TrackedReport) -> Void)?
@@ -102,6 +120,12 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     /// Called when the window closes with the draft in it.
     var didStopWriting: (() -> Void)?
     var isWriting: Bool { detail?.isVisible == true && history.writing && history.elsewhere == nil }
+    /// Set before `install` to let people add to sent reports.
+    var replying: Replying?
+    var replyElsewhere: Bool {
+        get { history.replyElsewhere }
+        set { if history.replyElsewhere != newValue { history.replyElsewhere = newValue } }
+    }
     var hasSheet: Bool { detail?.attachedSheet != nil }
     var elsewhere: DraftPlace? {
         get { history.elsewhere }
@@ -122,7 +146,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     }
 
     func install(in parent: NSMenu, composer: Composer, actions: DraftActions) {
-        content = HistoryView(history: history, composer: composer, actions: actions)
+        content = HistoryView(history: history, composer: composer, replying: replying, actions: actions)
+        prune()
         parent.addItem(withTitle: "Show All Feedback", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         composer.recentAddresses = { [weak self] in self?.entries.compactMap(\.email) ?? [] }
@@ -130,6 +155,12 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             // History would keep an unfixed problem in the open.
             guard !reviewed.draft.security else { return }
             self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
+            // Without an address for replies there is nowhere to add it later.
+            guard delivery?.report != nil, let store = self?.replying?.leftOut, let items = composer?.leftOut, !items.isEmpty else { return }
+            Task {
+                try? await store.keep(items, for: reviewed.report.id)
+                self?.history.refresh += 1
+            }
         }
     }
 
@@ -140,6 +171,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         if history.writing { history.show(entry.id) }
         waiting.removeAll { reply in !entries.contains { $0.id == reply.id } }
         persist()
+        prune()
     }
 
     func noteReplies(_ tracked: TrackedReport, to id: UUID, read: Bool = false) {
@@ -158,8 +190,25 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         }
     }
 
-    /// The answer is with the team now.
-    func answered(_ id: UUID) { waiting.removeAll { $0.id == id } }
+    /// The reply is with the team now.
+    func replied(to id: UUID, _ reviewed: ReviewedDraft) {
+        waiting.removeAll { $0.id == id }
+        if let index = entries.firstIndex(where: { $0.id == id }) {
+            let reply = SentReply(id: reviewed.report.id, message: reviewed.draft.message, files: reviewed.draft.files.map(\.info.name))
+            entries[index].replies = (entries[index].replies ?? []).filter { $0.id != reply.id } + [reply]
+            persist()
+        }
+        Task {
+            try? await replying?.leftOut.remove(reviewed.draft, from: id)
+            history.refresh += 1
+        }
+    }
+
+    /// Unsent items go away with their report, or after a month.
+    func prune() {
+        let reports = Set(entries.map(\.id))
+        Task { try? await replying?.leftOut.prune(keeping: reports) }
+    }
 
     private func persist() {
         do {
@@ -206,6 +255,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         detail = nil
         entries.removeAll()
         waiting = []
+        prune()
         // Persist an empty index to prevent old sends from being imported again.
         persist()
     }
@@ -264,6 +314,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
 struct HistoryView: View {
     @Bindable var history: HistorySelection
     @ObservedObject var composer: Composer
+    var replying: Replying?
     var actions = DraftActions()
     var connection = Connection.direct
 
@@ -287,6 +338,12 @@ struct HistoryView: View {
             guard key.modifiers == .command else { return .ignored }
             searchFocused = true
             return .handled
+        }
+        .onKeyPress(keys: ["v"]) { key in
+            // The reply takes files while the list has the keyboard.
+            guard key.modifiers == .command, !history.writing, !searchFocused, let reply = replying?.composer,
+                  !history.replyElsewhere, reply.question?.report == history.selection else { return .ignored }
+            return reply.pasteFiles(from: .general) ? .handled : .ignored
         }
         .alert(item: $pendingDeletion) { entry in
             Alert(title: Text("Delete this draft?"),
@@ -465,7 +522,8 @@ struct HistoryView: View {
                                    systemImage: history.failure ? "exclamationmark.triangle" : "paperplane")
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry, connection: connection, didRead: history.didRead).id(entry.id)
+            SentFeedbackView(entry: entry, connection: connection, replying: replying, replyElsewhere: history.replyElsewhere,
+                             refresh: history.refresh, didRead: history.didRead).id(entry.id)
         } else {
             ContentUnavailableView("Select a report", systemImage: "text.bubble")
         }
@@ -549,43 +607,104 @@ extension Date {
 struct SentFeedbackView: View {
     let entry: SentFeedback
     var connection = Connection.direct
+    var replying: Replying?
+    /// The reply is in Quick Feedback. It can be edited in one place at a time.
+    var replyElsewhere = false
+    /// Changes after a reply is sent.
+    var refresh = 0
     var didRead: ((UUID, TrackedReport) -> Void)?
+    /// Whether the receiver still takes replies to this report.
+    @State private var open = false
+    @State private var leftOut: LeftOut?
 
     var body: some View {
-        ScrollView {
+        if let replying, let address = entry.report, LocalReceiver.isLocal(address) {
+            ReplyOpener(model: replying.composer, entry: entry, address: address, store: replying.store, elsewhere: replyElsewhere) { ready in
+                thread(reply: open && ready ? replying : nil)
+            }
+            .task(id: refresh) { leftOut = await replying.leftOut.items(for: entry.id) }
+        } else { thread(reply: nil) }
+    }
+
+    @ViewBuilder private func thread(reply: Replying?) -> some View {
+        let scroll = ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }
                     if let email = entry.email { Text(verbatim: "To \(email)").font(.callout).foregroundStyle(.secondary) }
+                    else { ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary) }
                 }
                 if let report = entry.report {
-                    ReportStatus(address: report, connection: connection, didLoad: { didRead?(entry.id, $0) }) {
+                    ReportStatus(address: report, connection: connection, refresh: refresh, didLoad: {
+                        open = true
+                        didRead?(entry.id, $0)
+                    }) {
                         original
-                    } actions: { tracked in
-                        if let question = WaitingReply(tracked, about: entry)?.question {
-                            Button("Answer…") { MenuAgent.running?.answer(question) }
-                        }
+                    } added: { message in
+                        entry.reply(message.id).map { content($0.message, files: $0.files) }
                     }.id(report)
                 } else {
                     original
                 }
-                if entry.email == nil {
-                    Divider()
-                    ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary)
-                }
+                if let reply { ReplyMessage(model: reply.composer) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(22).textSelection(.enabled)
         }.frame(minWidth: 320, minHeight: 200)
+        if let reply {
+            scroll
+                .bottomControls {
+                    ReplyControls(model: reply.composer, leftOut: leftOut, connection: connection) {
+                        leftOut = nil
+                        Task { try? await reply.leftOut.keep(LeftOut(), for: entry.id) }
+                    }
+                    .padding(.horizontal, 22).padding(.vertical, 12)
+                }
+                .dropDestination(for: URL.self) { files, _ in reply.composer.attach(files) } isTargeted: {
+                    reply.composer.receivingFiles = $0
+                }
+                .overlay { ReplyDropHint(model: reply.composer) }
+        } else { scroll }
     }
 
     private var original: some View {
-        ThreadMessage(author: "You", date: entry.date) {
-            Text(verbatim: entry.message.isEmpty ? "Files only" : MessageDocument.summary(entry.message))
-                .font(.title3)
-            ForEach(Array(entry.files.enumerated()), id: \.offset) { _, name in
-                Label { Text(verbatim: name).lineLimit(1).truncationMode(.middle) } icon: {
-                    Image(systemName: "paperclip").foregroundStyle(.secondary)
-                }.font(.callout)
-            }
+        ThreadMessage(author: "You", date: entry.date) { content(entry.message, files: entry.files) }
+    }
+
+    @ViewBuilder private func content(_ message: String, files: [String]) -> some View {
+        Text(verbatim: message.isEmpty ? "Files only" : MessageDocument.summary(message)).font(.title3)
+        ForEach(Array(files.enumerated()), id: \.offset) { _, name in
+            Label { Text(verbatim: name).lineLimit(1).truncationMode(.middle) } icon: {
+                Image(systemName: "paperclip").foregroundStyle(.secondary)
+            }.font(.callout)
         }
+    }
+}
+
+private struct ReplyDropHint: View {
+    @ObservedObject var model: Composer
+    var body: some View { if model.receivingFiles { DropHint(text: "Drop to add to your reply") } }
+}
+
+/// Puts the right reply in the composer, once the last one is saved or sent.
+private struct ReplyOpener<Content: View>: View {
+    @ObservedObject var model: Composer
+    let entry: SentFeedback
+    let address: URL
+    let store: DraftStore
+    let elsewhere: Bool
+    @ViewBuilder let content: (_ ready: Bool) -> Content
+
+    private struct Moment: Equatable {
+        let busy, elsewhere: Bool
+        let report: UUID?
+    }
+
+    var body: some View {
+        content(!elsewhere && model.question?.report == entry.id)
+            .onChange(of: Moment(busy: model.busy || model.capture.active, elsewhere: elsewhere, report: model.question?.report), initial: true) {
+                // An error stays put. Trying again right away would not end.
+                guard !model.busy, !model.capture.active, !elsewhere, model.question?.report != entry.id, model.draftError == nil else { return }
+                let question = Question(report: entry.id, address: address, title: entry.title, text: "")
+                Task { await model.openAnswer(to: question, in: store, focusing: false) }
+            }
     }
 }
