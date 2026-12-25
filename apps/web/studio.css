@@ -254,7 +254,7 @@ dialog {
   margin-right: -6px;
   font-weight: 500;
 }
-#composer[data-file-drag] {
+:is(#composer, #modal)[data-file-drag] {
   outline: 3px dashed var(--brand);
   outline-offset: -6px;
 }
@@ -584,6 +584,16 @@ dialog > :is(header, footer) {
   margin: 0;
   font-size: 15px;
 }
+#content .said > * + * {
+  margin-top: 6px;
+}
+#content .said > small + pre {
+  margin-top: 0;
+}
+.said .file {
+  border: 0;
+  padding: 0;
+}
 #content .said > small {
   font-size: 12px;
 }
@@ -601,9 +611,48 @@ dialog > :is(header, footer) {
 }
 #follow {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
-  gap: 8px;
+  gap: 2px;
   padding-top: 10px;
+}
+#reply-extra hr {
+  width: calc(100% - 24px);
+  margin: 4px 12px;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+#additions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 6px;
+}
+#additions:not(:empty) {
+  padding-bottom: 8px;
+}
+.addition {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 10px;
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 14px;
+}
+#modal .addition img {
+  width: 44px;
+  height: 32px;
+  margin-left: -6px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.addition bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Replying stays in reach while a long conversation scrolls behind it. */
 #foot {
@@ -615,12 +664,22 @@ dialog > :is(header, footer) {
 }
 #note {
   flex: 1;
+  margin: 0 6px 0 4px;
   resize: none;
   field-sizing: content;
   max-height: 200px;
 }
+#note:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+}
 #follow button {
   flex: none;
+}
+#post:disabled {
+  background: var(--tint);
+  color: var(--muted);
+  opacity: 1;
 }
 #modal #progress:empty {
   margin: 0;

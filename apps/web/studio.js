@@ -2,7 +2,7 @@ import { openEmail } from "../web/mail.js";
 import { mountDestination, typedMailbox } from "../web/destination.js";
 import { destinationDetails } from "../web/destination-details.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
-import { action, bindMenu, isMedia, mountMedia } from "../web/draft-media.js";
+import { action, bindMenu, iconAction, isMedia, mountMedia } from "../web/draft-media.js";
 import { icon } from "../web/icons.js";
 import { mountSignature } from "../web/signature.js";
 import { mountSuggestions } from "../web/suggestions.js";
@@ -13,7 +13,7 @@ import { findSecurityContact, findSite, readTracked, replyTracked, securityFile,
 import {
   confirmDraft, feedbackReference, prepareReport, recipientNotices, reportFilename, sendProblem,
 } from "../web/draft.js";
-import { packReport, writeReport } from "../web/report.js";
+import { packReport } from "../web/report.js";
 import { screenshot, screenRecording } from "../web/collect.js";
 import { openReport, reportItems } from "./bundle.js";
 
@@ -27,8 +27,7 @@ let database,
   saved,
   revealed = false,
   revision = 0,
-  activeReport,
-  pendingNote;
+  activeReport;
 
 async function attach(chosen) {
   let items = [];
@@ -382,7 +381,9 @@ function snapshot(manual) {
     imported,
     manual,
     // Details of a security problem shouldn’t linger on this device after it is reported.
-    receipts: manual ? [] : receipts.filter(receipt => receipt.sent?.fields.security !== "yes"),
+    // What a report left out stays in memory.
+    receipts: manual ? [] : receipts.filter(receipt => receipt.sent?.fields.security !== "yes")
+      .map(({ left, ...receipt }) => receipt),
   };
 }
 
@@ -659,9 +660,9 @@ async function load(file) {
   opened = true;
 }
 
-async function add(items) {
-  if (imported) throw Error("Choose Edit as new draft before adding files.");
-  const next = files.concat(items);
+/** Check files and copy them, in case the originals move or change. */
+async function copies(items, present) {
+  const next = present.concat(items);
   if (
     next.length + Number(next.some(item => item.notes?.length)) > 16 ||
     next.reduce((n, item) => n + item.file.size, 0) > 128 * 1024 ** 2
@@ -671,7 +672,6 @@ async function add(items) {
     if (!file.size || !file.name.trim() || [...file.name].length > 128)
       throw Error("Choose nonempty files with names up to 128 characters.");
   }
-  // Keep a snapshot even if the user moves or changes the original file.
   const snapshots = [];
   for (const item of items) {
     const { file } = item;
@@ -680,6 +680,12 @@ async function add(items) {
     });
     snapshots.push({ ...item, file: copy });
   }
+  return snapshots;
+}
+
+async function add(items) {
+  if (imported) throw Error("Choose Edit as new draft before adding files.");
+  const snapshots = await copies(items, files);
   // One picture belongs where someone is writing. Several start in the gallery.
   for (const item of snapshots) media.add(item, snapshots.length === 1);
   media.update();
@@ -697,12 +703,18 @@ $("bundle").onchange = (event) => {
   if (bundle) run(() => load(bundle));
 };
 bindFileDrop(document, {
-  highlight: $("composer"),
-  enabled: () => !busy && !$("modal").open,
-  onFiles: chosen => chosen.length === 1 && /\.ufb$/i.test(chosen[0].name)
+  highlight: {
+    toggleAttribute(name, on) { $(replying() ? "modal" : "composer").toggleAttribute(name, on); },
+    removeAttribute(name) { for (const id of ["modal", "composer"]) $(id).removeAttribute(name); },
+  },
+  enabled: () => !busy && (!$("modal").open || replying()),
+  onFiles: chosen => replying() ? addToReply(chosen.map(file => ({ file }))) : chosen.length === 1 && /\.ufb$/i.test(chosen[0].name)
     ? run(() => load(chosen[0]))
     : attach(chosen),
-  onError: error => { $("status").textContent = error; },
+  onError: error => {
+    $(replying() ? "progress" : "status").textContent = error;
+    if (replying()) $("progress").className = "problem";
+  },
 });
 
 function mediaNotes() {
@@ -788,12 +800,25 @@ const saveCopy = () =>
 
 $("save").onclick = saveCopy;
 
+/** Details this draft knew but left out, in case they turn out to matter. */
+function leftOut() {
+  if (imported) return [];
+  const answers = (suggested.details?.given() ?? [])
+    .filter(({ field, value, shown }) => shown && field.value && !value).map(({ field }) => field)
+    .concat(suggested.details?.offers() ?? []);
+  return [
+    ...(!includeContext && Object.keys(context).length ? [{ label: "App details", fields: context }] : []),
+    ...answers.map(({ name, label, value }) => ({ label, fields: { [name]: value } })),
+  ];
+}
+
 // Keep what was sent for this visit, without file bytes. A tracker can say more.
 function rememberSent(answer) {
   const { fields, message, files } = draft;
   receipts.unshift({
     id: answer.ref ?? fields.id, own: !answer.ref, subject: fields.subject, received: new Date().toISOString(),
     to: selected.url, page: answer.page, report: answer.report,
+    ...(answer.report && { left: leftOut() }),
     sent: { fields, message, files: [...files].map(([path, { size }]) => ({ path, size })) },
   });
   persist();
@@ -824,7 +849,7 @@ function recent() {
   $("history").hidden = false;
   showDraftEntry();
   clearReceipt();
-  $("progress").className = $("progress").textContent = $("note").value = "";
+  $("progress").className = $("progress").textContent = "";
   $("history").replaceChildren();
   if (receipts.length) $("history").append(element("h3", "Sent"));
   else {
@@ -863,7 +888,6 @@ $("modal").onclose = () => {
     history.replaceState(null, "", location.pathname + location.search);
   clearReceipt();
   $("history").replaceChildren();
-  $("note").value = "";
 };
 let markNext = false;
 $("send").onclick = async () => {
@@ -910,8 +934,7 @@ function clearReceipt() {
 }
 
 /** Show a report the way it was written, with its files in place. */
-function showReport({ fields, message, files }) {
-  const content = $("content");
+function showReport({ fields, message, files }, content = $("content")) {
   const rest = new Map(files.map(file => [file.path, file]));
   for (const { text, file: path } of splitMessage(message, [...rest.keys()])) {
     if (path) {
@@ -924,6 +947,7 @@ function showReport({ fields, message, files }) {
   facts.append(...details(fields).filter(([name]) => name !== known.time).map(([name, value]) => fact(name, value)));
   if (facts.childElementCount) content.append(facts);
 }
+const listed = report => ({ ...report, files: [...report.files].map(([path, file]) => ({ path, size: file.size, file })) });
 
 /** A picture or video, or the name and size of a file that can't be shown. */
 function showFile({ path, size, file }) {
@@ -941,10 +965,11 @@ function showFile({ path, size, file }) {
 }
 
 /** One message of the conversation about a report. */
-function said(who, text) {
+function said(who, report) {
   const bubble = element("div", "");
   bubble.className = who === "You" ? "said mine" : "said";
-  bubble.append(element("small", who), element("pre", text));
+  bubble.append(element("small", who));
+  showReport(report, bubble);
   return bubble;
 }
 
@@ -988,13 +1013,14 @@ async function receiptView(receipt) {
   receiptPreviews.add(cancel);
   const transport = (url, options) =>
     fetch(url, { ...options, signal: controller.signal, cache: "no-store" });
+  const fetchReport = async path => openReport(await (await transport(
+    new URL(path, address).href, { credentials: "omit", redirect: "error" })).blob());
   $("progress").className = "";
   $("progress").textContent = "Loading feedback…";
   let tracked, copy;
   try {
     tracked = await readTracked(address, transport);
-    if (tracked.bundle) copy = await openReport(await (await transport(
-      new URL(tracked.bundle, address).href, { credentials: "omit", redirect: "error" })).blob());
+    if (tracked.bundle) copy = await fetchReport(tracked.bundle);
     if (controller.signal.aborted) return;
   } catch {
     if (controller.signal.aborted) return;
@@ -1009,38 +1035,146 @@ async function receiptView(receipt) {
   }
   $("progress").textContent = "";
   activeReport = address;
-  $("follow").hidden = false;
+  startReply(receipt);
   if (typeof tracked.status === "string") $("content").firstChild.append(fact("Status", tracked.status));
-  if (copy) showReport({ ...copy, files: [...copy.files].map(([path, file]) => ({ path, size: file.size, file })) });
+  if (copy) showReport(listed(copy));
   else if (receipt.sent) showReport(receipt.sent);
   for (const path of tracked.missing ?? [])
     $("content").append(element("p", String(path).split("/").at(-1) + " · still to come"));
   const messages = (tracked.messages ?? []).filter(({ text }) => typeof text === "string");
-  messages.forEach(({ from, text }, i) => {
+  messages.forEach(({ from, text, bundle }, i) => {
     const question = tracked.needsReply === true && i === messages.length - 1;
-    $("content").append(said(from !== "team" ? "You" : question ? "Question" : "Reply", text));
+    const who = from !== "team" ? "You" : question ? "Question" : "Reply";
+    let bubble = said(who, { fields: {}, message: text, files: [] });
+    $("content").append(bubble);
+    if (!bundle) return;
+    // The words are enough to read on while the files arrive.
+    receiptPreviews.add(cancel);
+    fetchReport(bundle).then(report => {
+      const full = said(who, listed(report));
+      bubble.replaceWith(full);
+      bubble = full;
+    }).catch(() => {
+      if (!controller.signal.aborted) bubble.append(element("small", "Couldn’t load the files."));
+    });
   });
   $("modal").scrollTop = 0;
 }
-$("post").onclick = () =>
-  run(async () => {
-    const message = $("note").value.trim();
-    if (!message) throw Error("Write a reply first.");
-    // Sending the same note again after a failure adds it only once.
-    if (pendingNote?.message !== message || pendingNote.address !== activeReport)
-      pendingNote = { message, address: activeReport, report: await writeReport({ message }) };
-    try {
-      await replyTracked(activeReport, pendingNote.report);
-    } catch (error) {
-      throw Error(sendProblem(error));
-    }
-    pendingNote = undefined;
-    $("content").append(said("You", message));
-    $("note").value = "";
-    // The reply is in view, so only a screen reader needs to be told.
-    $("progress").className = "spoken";
-    $("progress").textContent = "Reply sent.";
+
+// A reply is only ever added below the report. An unfinished one waits with its report.
+const replies = new WeakMap();
+let reply;
+const replying = () => $("modal").open && !$("follow").hidden;
+
+function startReply(receipt) {
+  reply = replies.get(receipt) ?? { receipt, items: [] };
+  replies.set(receipt, reply);
+  $("note").value = reply.text ?? "";
+  $("follow").hidden = false;
+  renderReply();
+}
+
+function renderReply() {
+  const { items, receipt } = reply;
+  $("additions").replaceChildren(...items.map(item => {
+    const chip = element("div", "");
+    chip.className = "addition";
+    if (item.file && previewKind(item.file.type) === "image") {
+      const picture = mediaPreview(item.file);
+      picture.onload = () => URL.revokeObjectURL(picture.src);
+      chip.append(picture);
+    } else if (item.file) chip.innerHTML = icon("file", 16);
+    const name = element("bdi", item.label ?? item.file.name);
+    if (item.fields) name.title = details(item.fields).map(([key, value]) => key + ": " + value).join("\n");
+    chip.append(name, iconAction("Remove " + name.textContent, "close", () => {
+      items.splice(items.indexOf(item), 1);
+      changeReply();
+      $("note").focus();
+    }, 14));
+    return chip;
+  }));
+  const left = (receipt.left ?? []).filter(item => !items.includes(item));
+  $("reply-add").hidden = !left.length;
+  $("reply-extra").replaceChildren(...left.map(item => action(item.label, item.label, () => {
+    items.push(item);
+    changeReply();
+    $("note").focus();
+  })));
+  if (left.length) $("reply-extra").append(document.createElement("hr"), action("Clear unsent", "Clear unsent", () => {
+    receipt.left = receipt.left.filter(item => items.includes(item));
+    renderReply();
+    $("note").focus();
+  }));
+  $("post").disabled = !$("note").value.trim() && !items.length;
+}
+
+// Sending the same reply again after a failure adds it only once. An edited one is new.
+function changeReply() {
+  reply.text = $("note").value;
+  reply.report = undefined;
+  renderReply();
+}
+
+const addToReply = items => run(async () => {
+  reply.items.push(...await copies(items, reply.items.filter(item => item.file)));
+  changeReply();
+});
+
+$("reply-pick").innerHTML = icon("attach", 20);
+$("reply-shoot").innerHTML = icon("camera", 20);
+$("reply-add").innerHTML = icon("plus", 20);
+$("reply-pick").onclick = () => $("reply-files").click();
+$("reply-files").onchange = event => {
+  const chosen = [...event.target.files];
+  event.target.value = "";
+  if (chosen.length) addToReply(chosen.map(file => ({ file })));
+};
+$("reply-shoot").hidden = $("reply-capture").hidden = $("capture").hidden;
+$("reply-record").hidden = $("record").hidden;
+bindMenu($("reply-shoot"), $("reply-captures"), () => busy);
+bindMenu($("reply-add"), $("reply-extra"), () => busy);
+$("reply-capture").onclick = async () => {
+  let item;
+  await run(async () => { item = await screenshot(); });
+  if (item) await addToReply([item]);
+};
+$("reply-record").onclick = async () => {
+  let item;
+  await run(async () => { item = await screenRecording(); });
+  if (item) await addToReply([item]);
+};
+bindImagePaste($("note"), () => !busy, chosen => addToReply(chosen.map(file => ({ file }))));
+$("note").oninput = changeReply;
+$("note").onkeydown = event => {
+  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
+  event.preventDefault();
+  if (!$("post").disabled) $("post").click();
+};
+$("post").onclick = () => run(async () => {
+  const { items, receipt } = reply;
+  const attached = items.filter(item => item.file);
+  reply.report ??= await prepareReport({
+    // Trackers show a reply's words and files, so details go in as words.
+    message: [[$("note").value.trim(), items.flatMap(item => details(item.fields ?? {}))
+      .map(([name, value]) => name + ": " + value).join("\n")].filter(Boolean).join("\n\n"),
+    ...attached.map(({ file }) => ({ file }))],
+    items: attached,
   });
+  try {
+    await replyTracked(activeReport, reply.report);
+  } catch (error) {
+    throw Error(sendProblem(error));
+  }
+  $("content").append(said("You", listed(reply.report)));
+  receipt.left = receipt.left?.filter(item => !items.includes(item));
+  replies.delete(receipt);
+  startReply(receipt);
+  persist();
+  // The reply is in view, so only a screen reader needs to be told.
+  $("progress").className = "spoken";
+  $("progress").textContent = "Reply sent.";
+  $("content").lastChild.scrollIntoView({ block: "nearest" });
+});
 
 if (!hosted) to.set(local.name);
 selectDestination(hosted ? null : local);

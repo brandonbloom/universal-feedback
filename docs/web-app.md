@@ -65,7 +65,11 @@ Choose **Edit as new draft** to change the subject, message or attachments. Clea
 
 ## Find a recent report
 
-Choose **Recent** and select your saved draft to continue writing, or select a sent report. Check the message, destination and attachment details. For the local demo, Studio loads the report, with pictures and videos where you placed them, and the replies below it. If the report is unavailable, choose **Retry**. You can return to the draft even while the report loads. Write under the conversation to reply. For other destinations, Studio shows a local copy of the details until you reload. It does not check for replies.
+Choose **Recent** and select your saved draft to continue writing, or select a sent report. Check the message, destination and attachment details. For the local demo, Studio loads the report, with pictures and videos where you placed them, and the replies below it. If the report is unavailable, choose **Retry**. You can return to the draft even while the report loads.
+
+To add something later, write under the conversation. Attach, capture, paste or drop files there as in a draft. Each addition is a new message, and the report you sent never changes. If you left out details such as your browser when you sent it, choose **+** to add them. Studio remembers those until you reload. **Clear unsent** forgets them sooner.
+
+If a destination has no way to follow up, Studio shows a local copy of the details until you reload, without replies or a reply box.
 
 Studio doesn’t keep the files of a report you sent. For other destinations it shows their names and sizes. For a downloaded report, choose **Open…** to inspect the saved copy.
 
