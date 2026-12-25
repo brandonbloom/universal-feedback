@@ -7,19 +7,19 @@ final class EmailTests: XCTestCase {
         XCTAssertEqual(report.email, "sam@example.org")
         XCTAssertThrowsError(try report.origin())
         try report.attach(Data("Notes".utf8), name: "notes.txt", type: "text/plain")
-        let message = try XCTUnwrap(report.emailMessage(mention: false))
+        let message = try XCTUnwrap(report.emailMessage(signature: nil))
         XCTAssertEqual(message.to, "sam@example.org")
         XCTAssertEqual(message.body, "See my notes")
         XCTAssertEqual(message.files.map(\.name), ["notes.txt"])
         XCTAssertNil(try report.emailWarning(message))
         report.destination = "https://example.invalid"
-        XCTAssertNil(try report.emailMessage(mention: true))
+        XCTAssertNil(try report.emailMessage(signature: EmailMessage.mention))
         XCTAssertThrowsError(try report.markEmailed())
     }
 
     func testWarnsAboutAMissingScreenshot() throws {
         let report = Report(message: "See screenshot", destination: "sam@example.org")
-        let message = try XCTUnwrap(report.emailMessage(mention: true))
+        let message = try XCTUnwrap(report.emailMessage(signature: EmailMessage.mention))
         let warning = try XCTUnwrap(report.emailWarning(message))
         XCTAssertTrue(warning.contains("sam@example.org"))
         XCTAssertTrue(warning.contains("screenshot"))
@@ -51,7 +51,7 @@ final class EmailTests: XCTestCase {
         report = try library.load(report.id)
         XCTAssertEqual(try report.written().fields["security"], "yes")
 
-        let message = try XCTUnwrap(report.emailMessage(mention: false, contact: "security@example.org"))
+        let message = try XCTUnwrap(report.emailMessage(signature: nil, contact: "security@example.org"))
         XCTAssertEqual(message.to, "security@example.org")
         XCTAssertEqual(message.body, "Sample\n\nSecurity: yes")
         try report.markEmailed(contact: "security@example.org")

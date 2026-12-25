@@ -6,12 +6,12 @@ enum Issue: String, LocalizedError {
     case file = "Choose up to 16 nonempty files totaling at most 16 MiB, with names up to 128 characters."
     case endpoint = "Enter a web address such as example.org. Leave out credentials, paths and queries."
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
-    case sender = "This delivery started from another account. Sign in with that one, or copy this to a new draft."
+    case sender = "This delivery started from another account. Sign in with that one, or choose Edit as New Draft."
     case keychain = "Couldn’t keep this sign-in on your device. Try again."
-    case account = "Sign in with the Fulbloom account that started this delivery, or copy it to a new draft."
-    case signedOut = "Sign in to Fulbloom again to send. Your report is saved."
+    case account = "Sign in with the Fulbloom account that started this delivery, or choose Edit as New Draft."
+    case signedOut = "Sign in to Fulbloom again to send."
     case unconfirmed = "Couldn’t confirm this device with Fulbloom. Try again."
-    case moved = "This site now sends feedback somewhere else. Copy this to a new draft to send it there."
+    case moved = "This site now sends feedback somewhere else. Choose Edit as New Draft to send it there."
     case incomplete = "The receiver has not confirmed all files. Retry to check again."
     var errorDescription: String? { rawValue }
 }
@@ -93,11 +93,13 @@ struct Report: Codable, Identifiable, MessageDraft {
     var from: String? { didSet { if from != oldValue { edited() } } }
     /// Whether the person left their account off. A draft without an account doesn’t know either way.
     var withholdsAccount: Bool?
+    /// Whether an email carries the signature, if this draft differs from the settings. The report never says.
+    var signed: Bool?
     private(set) var sentAs: SentAs?
     /// The receiver refused whoever sent this, so the next try may come from someone else.
     private(set) var senderRefused: Bool?
     // A local retry binding only. Never add it to the report or exported bundle.
-    private(set) var householdReporter: String?
+    var householdReporter: String?
     private(set) var frozenOrigin: URL?
     // Where the site asked for this report to go.
     private(set) var frozenAddress: URL?
@@ -185,8 +187,7 @@ struct Report: Codable, Identifiable, MessageDraft {
     func destinationError(editing: Bool) -> String? {
         guard !editing, !security, !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         switch destinationIcon {
-        case .github: return "Can’t send to GitHub Issues. Save a copy or choose another destination."
-        case nil: return "Enter a destination or save a copy."
+        case nil: return "Enter an email address, website or repository."
         default: return nil
         }
     }
@@ -203,6 +204,14 @@ struct Report: Codable, Identifiable, MessageDraft {
             destination = words.caseInsensitiveCompare(Household.name) == .orderedSame
                 ? Household.origin.absoluteString : newValue
         }
+    }
+
+    /// The destination as people say it, without the start of a web address.
+    var destinationName: String {
+        let text = destinationText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = ["https://", "http://"].first { text.lowercased().hasPrefix($0) } ?? ""
+        let name = text.dropFirst(start.count)
+        return String(name.hasSuffix("/") ? name.dropLast() : name)
     }
 
     /// The site to look up. A bare domain means HTTPS.
@@ -299,6 +308,7 @@ struct DraftSnapshot: Equatable {
     private let security: Bool
     private let from: String?
     private let withholdsAccount: Bool
+    private let signed: Bool?
 
     init(_ report: Report) {
         message = report.message
@@ -310,13 +320,14 @@ struct DraftSnapshot: Equatable {
         security = report.security
         from = report.from
         withholdsAccount = report.withholdsAccount == true
+        signed = report.signed
     }
 
     func risksLosingEdits(in report: Report) -> Bool {
         guard report.frozen == nil else { return false }
         if message != report.message || destination != report.destination || files != report.files.map(\.id) ||
             notes != report.notes || security != report.security || from != report.from ||
-            withholdsAccount != (report.withholdsAccount == true) {
+            withholdsAccount != (report.withholdsAccount == true) || signed != report.signed {
             return true
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.

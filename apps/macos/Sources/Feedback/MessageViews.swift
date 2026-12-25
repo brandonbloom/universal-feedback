@@ -73,7 +73,7 @@ private struct ActionsMenu<Actions: View>: View {
         .background {
             if overPicture {
                 #if os(iOS)
-                Circle().fill(Color(.systemBackground)).padding(7)
+                Circle().fill(.regularMaterial).padding(6)
                 #else
                 RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .windowBackgroundColor))
                 #endif

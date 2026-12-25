@@ -181,6 +181,14 @@ open Feedback.xcodeproj
 
 Run the Feedback scheme in Simulator. The tests inject a synthetic transport and need no server. Regenerate the project after adding source files.
 
+#### Try every iPhone screen by hand
+
+Debug builds can open the app with made-up feedback. This mode forgets everything when it closes and sends nothing. Your own drafts and accounts stay out of it.
+
+```sh
+xcrun simctl launch booted com.fulbloom.ufb.prototype -UFBSamples YES
+```
+
 For a local test in Simulator, enter `http://127.0.0.1:57704` with your disposable receiver’s port. The app also accepts HTTP on `localhost`. It rejects redirects. A message alone takes one POST. Files require the receiver’s read and offset-upload operations. Photos loads the selected representation into memory before checking its size.
 
 ### Share extension
