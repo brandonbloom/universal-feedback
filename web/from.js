@@ -21,10 +21,11 @@ function clean(text) {
  * The From line: who a report comes from. It hides itself until it matters.
  * @param {ShadowRoot|Document} root Where the line will be, for its styles.
  * @param {Function} changed Called when the person changes it.
+ * @param {HTMLButtonElement} [add] Menu item that brings the line up.
  * @returns {object} element, value for the report's from field, problem if that can't be
  * true at this destination, open() to show the line, disabled, and learns().
  */
-export function mountFrom(root, changed) {
+export function mountFrom(root, changed, add) {
   adoptStyles(root, css);
   const element = document.createElement("div");
   element.id = "from";
@@ -74,6 +75,7 @@ export function mountFrom(root, changed) {
     note.textContent = line.problem ?? "";
     note.hidden = !note.textContent;
     element.hidden = !(opened || kind || shown);
+    if (add) add.hidden = !element.hidden;
   }
   select.onchange = () => {
     kind = select.value;
@@ -87,6 +89,7 @@ export function mountFrom(root, changed) {
     note.hidden = !note.textContent;
     changed();
   };
+  add?.addEventListener("click", line.open);
   render();
   return line;
 }

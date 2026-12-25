@@ -81,8 +81,11 @@ export function detectDetails(agent = navigator.userAgent) {
   };
 }
 
-/** Show a form inside the draft and hold the answers. */
-export function mountForm(container, input, { known = {}, changed, chooseFile }) {
+/**
+ * Show a form inside the draft and hold the answers. A field that isn't
+ * important and has no answer stays out of the draft until open() adds it.
+ */
+export function mountForm(container, input, { known = {}, changed, removed, chooseFile }) {
   const detected = detectDetails();
   const form = validateForm(input).map(group => ({ ...group, fields: group.fields.map(field => {
     const value = field.value ??
@@ -97,9 +100,16 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
     for (const field of fields)
       if (offered(field) && !Object.hasOwn(known, field.name)) answers[field.name] = "";
   const attached = new Set();
+  // Fields the person added. Clearing the text of one doesn't take it away.
+  const opened = new Set();
   const answer = field => Object.hasOwn(answers, field.name) ? answers[field.name] : field.value ?? "";
   const shown = () => shownFields(form, answers);
   const implied = field => !field.file && !offered(field) && Boolean(field.value);
+  // A question that depends on one the person added comes up with it.
+  const follows = field => form.some(group => group.fields.includes(field) &&
+    Object.keys({ ...group.when, ...field.when }).some(key => opened.has(key)));
+  const present = field => field.important || field.value || answer(field) || opened.has(field.name) || follows(field);
+  const wanted = () => shown().filter(field => !attached.has(field.name));
   let drawn = "", summaries = [];
 
   function summarize() {
@@ -110,6 +120,7 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
   }
   function update(field, value) {
     answers[field.name] = value;
+    opened.add(field.name);
     draw();
     changed();
   }
@@ -148,6 +159,23 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
       label.append(caption, input);
       row.append(label);
     }
+    if (!field.file && !field.important && !field.value && !follows(field)) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "plain icon-button";
+      remove.innerHTML = icon("close", 14);
+      remove.title = "Remove " + field.label;
+      remove.setAttribute("aria-label", remove.title);
+      remove.onclick = () => {
+        opened.delete(field.name);
+        answers[field.name] = "";
+        draw();
+        changed();
+        removed?.();
+      };
+      row.classList.add("optional");
+      row.append(remove);
+    }
     if (field.why) {
       row.title = field.why;
       row.querySelector("[data-field]").setAttribute("aria-description", field.why);
@@ -155,7 +183,7 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
     return row;
   }
   function draw() {
-    const visible = shown().filter(field => !attached.has(field.name));
+    const visible = wanted().filter(present);
     const key = visible.map(field => field.name).join();
     if (key === drawn) return summarize();
     drawn = key;
@@ -235,6 +263,15 @@ export function mountForm(container, input, { known = {}, changed, chooseFile })
         .map(field => ({ field, value: answers[field.name], shown: visible.has(field) }));
     },
     shown,
+    /** Fields the person can still add. */
+    waiting: () => wanted().filter(field => !present(field)),
+    /** Add a field to the draft, or choose the file it asks for. */
+    open(field) {
+      if (field.file) return chooseFile(field);
+      opened.add(field.name);
+      draw();
+      this.focus(field.name);
+    },
     offers: () => form.flatMap(group => group.fields).filter(field => offered(field) && !answers[field.name]),
     label: key => form.flatMap(group => group.fields).find(field => field.name === key)?.label ?? key,
     set(key, value) {

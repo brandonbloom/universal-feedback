@@ -1,6 +1,7 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./draft-fields.js";
 import { destinationDetails } from "./destination-details.js";
 import { action, isMedia, mountMedia } from "./draft-media.js";
+import { autosave, claimDraft, openDrafts } from "./drafts.js";
 import { mountFrom } from "./from.js";
 import { icon } from "./icons.js";
 import { mountSignature } from "./signature.js";
@@ -84,8 +85,8 @@ export function openComposer({
   header,footer{justify-content:space-between}
   .end{justify-content:flex-end}
   .line{margin-top:12px}
-  .composer>header{padding-block:10px 2px;padding-right:12px;flex:none}
-  .composer:not(.sent)>header h2{font-size:15px;letter-spacing:0;font-weight:600}
+  .composer>header{gap:2px;padding-block:10px 2px;padding-right:12px;flex:none}
+  .composer:not(.sent)>header h2{margin-right:auto;font-size:15px;letter-spacing:0;font-weight:600}
   form{display:flex;flex-direction:column;min-height:0;margin:0}
   #head{flex:none;margin:0 20px}
   #scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 8px;scrollbar-width:thin}
@@ -120,6 +121,7 @@ export function openComposer({
   #toolbar{display:flex;align-items:center;gap:2px;margin-right:auto}
   #split{display:flex;position:relative;flex:none}
   #split>.send:not(#more){border-radius:8px 0 0 8px}
+  #split:has(>#more[hidden])>.send{border-radius:8px}
   #split>#more{min-width:36px;padding:0;border-radius:0 8px 8px 0;position:relative}
   #split>#more::before{content:"";position:absolute;left:0;top:9px;bottom:9px;border-left:1px solid;opacity:.35}
   #split:has(>.send:disabled:not(#more,[hidden]))>#more:not(:hover){background:var(--tint);color:var(--muted)}
@@ -137,6 +139,8 @@ export function openComposer({
     font:700 11px/1 system-ui;color:#fff;background:#c62f38}
   /* The tools are off after a failed send, so the reason gets their room. */
   footer:has(#edit:not([hidden]))>#toolbar{display:none}
+  footer:has(#reason:not([hidden]),output:not(:empty,.quiet))>#toolbar>.ask{display:none}
+  footer:has(#reason:not([hidden]),output:not(:empty,.quiet))>#toolbar>#extra>.ask{display:flex}
   .composer>footer:has(#edit:not([hidden])){justify-content:flex-end}
   output.quiet,.sent output{position:absolute;width:1px;height:1px;padding:0!important;overflow:hidden;clip-path:inset(50%)}
   #proposal{overflow:auto;padding-bottom:16px}
@@ -160,6 +164,7 @@ export function openComposer({
   .sent #reference code{font:600 14px ui-monospace,monospace;user-select:all;color:var(--ink)}
   .sent #reference span{display:block;margin-top:8px;font:12px ui-monospace,monospace;user-select:all}
   .sent #reference a{color:var(--brand)}
+  .sent #delete-draft{display:none}
   .sent #close{min-height:40px;min-width:120px}
   #success-icon{display:none}
   .sent #success-icon{display:block;margin:auto;background:light-dark(#e3f3e8,#24402e);color:light-dark(#1f7a3d,#8fd6a4);border-radius:50%;padding:11px}
@@ -171,9 +176,6 @@ export function openComposer({
   .tool #scroll{display:flex;flex-direction:column}
   .tool #scroll>fieldset{flex:1 0 auto;display:flex;flex-direction:column}
   .tool #draft-fields{flex:1 0 auto}
-  .tool #actions{width:280px;max-width:92vw}
-  .tool #actions label{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer}
-  .tool #actions small{padding:2px 10px 8px;font-size:12px}.tool #actions small:empty{display:none}
   .sharing{width:min(460px,96vw)}
   .sharing p{margin:10px 0}
   .sharing .stage img{display:block;max-width:100%;max-height:46dvh;border-radius:9px;border:1px solid var(--edge)}
@@ -195,7 +197,7 @@ export function openComposer({
   <svg id="success-icon" aria-hidden="true" width="50" height="50" viewBox="0 0 24 24" fill="none">
     <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
-  <header><h2>Feedback</h2><button class="plain icon-button" id="close" aria-label="Close" title="Close">${icon("close")}</button></header>
+  <header><h2>Feedback</h2><button type="button" class="plain icon-button" id="delete-draft" hidden aria-label="Delete draft" title="Delete draft">${icon("trash")}</button><button class="plain icon-button" id="close" aria-label="Close" title="Close">${icon("close")}</button></header>
   <form id="draft"><div id="head"></div><div id="scroll"><fieldset>
   <div id="draft-fields"></div>
   <div id="form" hidden></div>
@@ -221,8 +223,6 @@ export function openComposer({
   <button type="button" id="retry" class="send" hidden>${icon("retry", 16)}Retry</button>
   <button type="button" class="send" id="more" aria-label="More actions" aria-expanded="false" aria-controls="actions">${icon("down", 16)}</button>
   <div id="actions" hidden><button type="button" id="export">Save a copy</button>
-  <button type="button" id="say-from">Add From</button>
-  <button type="button" id="add-signature" hidden>Add signature</button>
   <button type="button" id="mark-security" hidden>This is a security problem</button></div>
   </div></footer>
   </dialog>`;
@@ -255,7 +255,7 @@ export function openComposer({
     syncPrivacy();
     prepared = undefined;
     gate();
-    tool?.changed?.();
+    keep();
   }
   mountDraftFields($("#draft-fields"), {
     toolbar: $("#toolbar"), embed: true, onFiles: attach, locked: () => $("fieldset").disabled,
@@ -311,13 +311,9 @@ export function openComposer({
     onError: error => { tell(error, "problem"); },
   });
   const { via, from: name, ...about } = fields;
-  const from = mountFrom(root, edited);
+  const from = mountFrom(root, edited, $("#say-from"));
   from.value = name;
   $("#head").append(from.element);
-  $("#say-from").onclick = () => {
-    showActions(false);
-    from.open();
-  };
   let includeApp = true, includeVia = true;
   // Why there is no destination, if there isn't one.
   let unsent = {};
@@ -364,8 +360,8 @@ export function openComposer({
   function showDestination({ missing, checking, blocked } = {}) {
     for (const old of root.querySelectorAll("#target, #notice, .security")) old.remove();
     unsent = { missing, checking, blocked };
-    showMainAction();
     $("#mark-security").hidden = standalone || Boolean(secure) || !canMark();
+    showMainAction();
     if (standalone) {
       let row = $("#where");
       if (!row) {
@@ -431,6 +427,7 @@ export function openComposer({
     else actions.prepend($("#export"));
     $("#export").className = save ? "send" : "";
     $("#export").textContent = save ? "Save" : "Save a copy";
+    more.hidden = [...actions.children].every(item => item.hidden);
     // The mark on the address already says what is wrong with it.
     reason.textContent = (!delivery && !problem && missing) || "";
     reason.hidden = !reason.textContent;
@@ -463,6 +460,7 @@ export function openComposer({
       showDestination();
     }
     editor.focus();
+    keep();
   }
   $("#mark-security").onclick = () => markSecurity(true);
   let annotations = [];
@@ -492,8 +490,8 @@ export function openComposer({
       remove.setAttribute("aria-label", "Remove annotation " + (index + 1));
       remove.onclick = () => {
         annotations.splice(index, 1);
-        prepared = undefined;
         renderAnnotations();
+        edited();
         annotate.focus();
       };
       item.append(note, target, remove);
@@ -521,11 +519,11 @@ export function openComposer({
         dialog.close();
       });
       suspended = true;
-      const edited = await editAnnotations(annotations, { design: visualFeedback.design === true });
-      if (edited) {
-        annotations = edited;
-        prepared = undefined;
+      const next = await editAnnotations(annotations, { design: visualFeedback.design === true });
+      if (next) {
+        annotations = next;
         renderAnnotations();
+        edited();
       }
     } catch {
       tell("Couldn’t open the page editor. Your draft is still here.", "problem");
@@ -646,6 +644,7 @@ export function openComposer({
       // Keep only reviewed files. Never offer the original again after a scrub.
       media.set([result.message], result.files);
       suggested.clear();
+      keep();
       tell(matches(result.count) + " replaced.");
     } else tell("Original draft kept.");
     editor.focus();
@@ -723,6 +722,7 @@ export function openComposer({
   };
   /** Send stays gray until there is something to send and somewhere to send it. */
   function gate() {
+    $("#delete-draft").hidden = empty();
     $("#send").disabled = $("fieldset").disabled || !delivery || !(editor.text.trim() || heading.value.trim() ||
       files.length || annotations.length || suggested.details?.edited);
   }
@@ -732,7 +732,7 @@ export function openComposer({
     for (const button of root.querySelectorAll("#toolbar > button")) button.disabled = $("fieldset").disabled;
     signature.locked = $("fieldset").disabled;
     gate();
-    from.disabled = $("#say-from").disabled = $("fieldset").disabled;
+    from.disabled = $("fieldset").disabled;
     for (const mark of root.querySelectorAll("#security, #mark-security")) mark.disabled = $("fieldset").disabled;
     if (tool) {
       if (destination) destination.input.disabled = $("fieldset").disabled;
@@ -740,7 +740,7 @@ export function openComposer({
     if ($("fieldset").disabled) {
       for (const popup of root.querySelectorAll(":popover-open")) popup.hidePopover();
     }
-    more.disabled = $("#export").disabled = busy || Boolean(proposal);
+    more.disabled = $("#export").disabled = $("#delete-draft").disabled = busy || Boolean(proposal);
     if (busy) showActions(false);
   }
   function ready() {
@@ -903,6 +903,7 @@ export function openComposer({
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       tool?.exported?.(report);
+      keepCopy();
     } catch (err) {
       tell(err.message, "problem");
     } finally {
@@ -1003,6 +1004,7 @@ export function openComposer({
         const { openEmail } = await import("./mail.js");
         handedOver = await openEmail({ to: delivery.email, report: frozen, mention: signature.included });
         tool?.emailed?.(frozen, delivery.email);
+        keepCopy();
       } else {
         tell("Sending feedback…");
         if (delivery.send) receipt = await delivery.send(frozen);
@@ -1038,6 +1040,8 @@ export function openComposer({
       return;
     }
     generation++;
+    finished = true;
+    if (!tool) save();
     media.clear();
     $("form").hidden = true;
 
@@ -1069,13 +1073,95 @@ export function openComposer({
     e.preventDefault();
     send();
   };
-  function dismiss() {
+  /** Whether there is nothing here that the person wrote or added. */
+  function empty() {
+    return !(heading.value || editor.text || files.length || from.value ||
+      annotations.length || suggested.given().length || frozen);
+  }
+  /** The draft as plain data. A number in blocks is a position in files. */
+  function snapshot() {
+    return {
+      subject: heading.value, subjectSource: title.source,
+      blocks: editor.blocks().map(block => typeof block === "string" ? block
+        : files.findIndex(item => item.file === block.file)),
+      files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
+      annotations: annotations.map(({ comment, page }) => ({ comment, page })),
+      answers: suggested.given(),
+      from: from.value,
+      security: Boolean(secure),
+      includeApp, includeVia,
+    };
+  }
+  function restore(saved) {
+    if (frozen) reopen();
+    generation++;
+    const items = saved.files.map(item => ({ ...item }));
+    title.fill(saved.subject || undefined, saved.subjectSource);
+    from.value = saved.from;
+    includeApp = saved.includeApp ?? true;
+    includeVia = saved.includeVia ?? true;
+    annotations = saved.annotations ?? [];
+    renderAnnotations();
+    media.set(saved.blocks.map(block => typeof block === "string" ? block : items[block]), items);
+  }
+
+  // Drafts save themselves in this browser's storage for the site. A form that
+  // opens with other words, such as one for an error, gets back only a draft
+  // that began the same way.
+  const beginning = JSON.stringify([fields.app ?? "", subject ?? "",
+    opening.map(block => typeof block === "string" ? block : [block.file?.name, block.file?.size])]);
+  let draftId, release, store, touched = false, copied = false, finished = false;
+  async function resume() {
+    store = await openDrafts("ufb-drafts");
+    let saved;
+    for (const old of (await store.all()).sort((a, b) => b.edited - a.edited)) {
+      if (Date.now() - old.edited > 30 * 864e5) await store.remove(old.id);
+      else if (!saved && !old.copied && old.beginning === beginning && (release = await claimDraft(old.id))) saved = old;
+    }
+    draftId = saved?.id ?? crypto.randomUUID();
+    if (!saved) release = await claimDraft(draftId);
+    if (!dialog.open) release?.();
+    if (!saved || touched || busy || !dialog.open) return;
+    restore(saved);
+    if (form?.length || saved.answers.length) formReady = suggested.ask(form, about, saved.answers).catch(() => {});
+    if (saved.security && canMark()) await markSecurity(true);
+  }
+  let resumed;
+  const save = autosave(async () => {
+    await resumed;
+    if (finished || empty()) await store.remove(draftId);
+    else await store.put({ ...snapshot(), id: draftId, beginning, edited: Date.now(), copied });
+  }, error => {
+    // Without any storage, closing asks before it drops the draft.
+    if (error && store && !finished) tell("Couldn’t save this draft.", "problem");
+  });
+  /** Save the draft after an edit. */
+  function keep() {
+    touched = true;
+    copied = false;
+    if (tool) tool.changed?.();
+    else if (!finished) save();
+  }
+  /** The draft has gone somewhere by itself, so the form starts empty next time. */
+  function keepCopy() {
+    copied = true;
+    if (!tool) save();
+  }
+  $("#delete-draft").onclick = async () => {
+    if (busy || proposal || !await askToDelete("Keep writing")) return;
+    if (tool) return tool.deleted();
+    finished = true;
+    await save();
+    dialog.close();
+  };
+  async function dismiss() {
     if (busy || !dialog.open) return;
     if (proposal) return finishPreview(false);
-    const hasDraft = heading.value || editor.text || files.length || from.value ||
-      annotations.length || suggested.details?.edited || frozen;
-    if (!hasDraft || dialog.classList.contains("sent")) return dialog.close();
-
+    if (empty() || !touched || dialog.classList.contains("sent")) return dialog.close();
+    if (tool ? await tool.leave() : await save()) return dialog.close();
+    if (await askToDelete("Keep writing")) dialog.close();
+  }
+  async function askToDelete(keep) {
     const warning = document.createElement("dialog");
     warning.setAttribute("aria-labelledby", "discard-title");
     warning.className = "confirm";
@@ -1083,14 +1169,13 @@ export function openComposer({
       <h2 id="discard-title">Delete this draft?</h2>
       <form method="dialog" class="line end">
         <button class="plain discard" value="discard">Delete draft</button>
-        <button autofocus class="send" value="keep">Keep writing</button>
+        <button autofocus class="send" value="keep">${keep}</button>
       </form>`;
-    warning.onclose = () => {
-      warning.remove();
-      if (warning.returnValue === "discard") dialog.close();
-    };
     root.append(warning);
     warning.showModal();
+    await new Promise(resolve => { warning.onclose = resolve; });
+    warning.remove();
+    return warning.returnValue === "discard";
   }
   dialog.oncancel = (event) => {
     event.preventDefault();
@@ -1120,6 +1205,7 @@ export function openComposer({
   };
   dialog.onclose = () => {
     generation++;
+    release?.();
     media.clear();
     host.remove();
   };
@@ -1130,12 +1216,13 @@ export function openComposer({
       $("#close").before(tool.header);
       $("#close").hidden = true;
     }
-    if (tool.menu) actions.append(...tool.menu.childNodes);
     let asked;
     tool.draft = {
       root,
       status: tell,
       focus: () => editor.focus(),
+      askToDelete,
+      get busy() { return busy; },
       suggest: added => suggested.offer(...added),
       get contents() {
         return {
@@ -1143,9 +1230,7 @@ export function openComposer({
           files: files.length > 0,
         };
       },
-      get empty() {
-        return !(heading.value || editor.text || files.length || from.value || suggested.given().length);
-      },
+      get empty() { return empty(); },
       /**
        * Send somewhere else, and ask what that place wants to know. Pass no
        * delivery to say why there isn't one, or that a lookup is under way.
@@ -1167,28 +1252,13 @@ export function openComposer({
           tell("Couldn’t load the site’s questions. You can still send feedback.", "problem");
         });
       },
-      /** The draft as plain data. A number in blocks is a position in files. */
-      snapshot() {
-        return {
-          subject: heading.value, subjectSource: title.source,
-          blocks: editor.blocks().map(block => typeof block === "string" ? block
-            : files.findIndex(item => item.file === block.file)),
-          files: files.map(({ file, field, data, notes }) => ({ file, field, data, notes })),
-          answers: suggested.given(),
-          from: from.value,
-          security: Boolean(secure),
-        };
-      },
-      restore({ subject, subjectSource, from: name, blocks, files: saved, answers = [] }) {
-        if (frozen) reopen();
-        generation++;
-        const items = saved.map(item => ({ ...item }));
+      snapshot,
+      restore(saved) {
         suggested.clear();
-        title.fill(subject || undefined, subjectSource);
-        from.value = name;
-        media.set(blocks.map(block => typeof block === "string" ? block : items[block]), items);
+        restore(saved);
         asked = undefined;
-        formReady = suggested.ask(undefined, {}, answers);
+        formReady = suggested.ask(undefined, {}, saved.answers ?? []);
+        lockDraft();
       },
     };
     showDestination({ missing: "", checking: true });
@@ -1196,6 +1266,10 @@ export function openComposer({
   media.set(opening.filter(block => typeof block === "string" || isMedia(block)),
     opening.filter(block => typeof block !== "string"));
   dialog.showModal();
+  if (!tool) {
+    resumed = resume();
+    resumed.catch(() => {});
+  }
   if (extensionBridge) {
     const button = $("#tab");
     extensionBridge().then((bridge) => {

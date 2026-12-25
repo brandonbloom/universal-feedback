@@ -82,12 +82,11 @@ const to = mountDestination($("to-field"), {
 });
 
 to.onproblem = () => renderSend();
-const from = mountFrom(document, changed);
+const from = mountFrom(document, changed, $("say-from"));
 $("where").after(from.element, $("subject-row"));
 // Leaving the signature out changes the email, not the report.
-const signature = mountSignature(document, { add: $("sign"), changed: () => editor.focus() });
+const signature = mountSignature(document, { add: $("add-signature"), changed: () => editor.focus() });
 $("context").after(signature.element);
-$("say-from").onclick = () => from.open();
 
 // App details arrive with a report. Nobody is asked to type them.
 let context = {}, includeContext = true;
@@ -530,7 +529,6 @@ function render() {
   title.readOnly = imported;
   $("toolbar").hidden = imported;
   $("edit").hidden = !imported;
-  $("say-from").hidden = imported;
   $("metadata").hidden = !imported;
   $("json").textContent = draft?.markdown ?? "";
   renderContext();

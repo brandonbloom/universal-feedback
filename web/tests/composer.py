@@ -113,6 +113,7 @@ with sync_playwright() as playwright:
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
         "report.js", "message.js", "message-editor.js", "from.js", "destination-details.js", "icons.js", "signature.js",
+        "drafts.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -240,7 +241,7 @@ with sync_playwright() as playwright:
         save_bundle(page)
     assert list(read(exported.value.path())[2].values()) == [b"one.txt", b"two.txt"]
     page.get_by_role("button", name="Remove two.txt").click()
-    page.mouse.click(1, 1)
+    page.get_by_role("button", name="Delete draft").click()
     expect(discard.get_by_text("Keep writing")).to_be_focused()
     drop(discard.get_by_text("Keep writing"), ["locked.txt"])
     page.keyboard.press("Escape")
@@ -252,7 +253,7 @@ with sync_playwright() as playwright:
         page.locator("input[type=file]").set_input_files({"name": name, "mimeType": "image/jpeg", "buffer": data})
         expect(page.get_by_role("button", name=f"Enlarge {name}")).to_be_visible()
         expect(page.locator("#locations")).to_have_text(warning)
-    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
     expect(composer).to_have_count(0)
@@ -404,7 +405,7 @@ with sync_playwright() as playwright:
     expect(context).to_be_disabled()
     drop(page.locator("#notice"), ["locked.txt"])
     expect(page.locator("#items pre")).to_have_count(0)
-    page.mouse.click(1, 1)
+    page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Keep writing").click()
     expect(page.locator("#where")).to_have_count(0)
     expect(page.locator("#notice")).to_have_text("Public <b>issue</b>")
@@ -440,7 +441,7 @@ with sync_playwright() as playwright:
     checks.get_by_text("Cancel", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.locator("#subject")).to_have_value("private@example.invalid")
-    page.locator("#close").click()
+    page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
     page.evaluate("""async () => {
@@ -522,7 +523,7 @@ with sync_playwright() as playwright:
     page.locator("#apply").click()
     expect(page.locator("#suggestions")).to_be_hidden()
     expect(page.locator("#items pre")).to_have_text("<[removed]> 🪐")
-    page.locator("#close").click()
+    page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
 
@@ -569,12 +570,12 @@ with sync_playwright() as playwright:
     editor.locator("#save").click()
     editor.locator("#done").click()
     expect(page.locator("#annotations li")).to_contain_text("Make this larger")
-    page.mouse.click(1, 1)
+    page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Keep writing").click()
     updated = save()[0]
     assert updated["id"] != original[0]["id"]
     assert page.evaluate("closes") == 0
-    page.locator("#close").click()
+    page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Keep writing").click()
     page.clock.install()
     page.emulate_media(reduced_motion="reduce")
@@ -696,7 +697,7 @@ with sync_playwright() as playwright:
     assert "![a \\[1\\].png](<attachments/a [1].png>)\n\nTwo. Three.\n\nFour." in bundle()[1]
     menu("a [1].png", "Remove a [1].png")
     assert "One.\n\nTwo. Three." in "\n\n".join(filter(None, story()))
-    page.locator("#close").click()
+    page.get_by_role("button", name="Delete draft").click()
     page.get_by_role("dialog", name="Delete this draft?").get_by_text("Delete draft", exact=True).click()
 
     # A site asks for details. Fields depend on answers, and known ones collapse.
@@ -739,7 +740,10 @@ with sync_playwright() as playwright:
     expect(form.get_by_label("Platform")).to_be_focused()
     expect(form.get_by_label("Browser")).to_have_count(0)
     form.get_by_label("Device").fill("Phone")
-    form.get_by_label("Steps").fill("Sort")
+    expect(form.get_by_label("Steps")).to_have_count(0)
+    page.get_by_role("button", name="Add Steps").click()
+    expect(form.get_by_label("Steps", exact=True)).to_be_focused()
+    form.get_by_label("Steps", exact=True).fill("Sort")
     expect(page.locator("#notice")).to_have_text("Anyone can read this report.")
     page.get_by_role("button", name="Send", exact=True).click()
     warn = page.get_by_role("dialog", name="Check your draft")
@@ -799,8 +803,8 @@ with sync_playwright() as playwright:
     expect(page.locator("#where")).to_contain_text("To sam@example.org")
     who = page.get_by_role("combobox", name="From")
     expect(who).to_have_count(0)
-    page.locator("#more").click()
-    page.get_by_role("button", name="Add From").click()
+    page.get_by_role("button", name="Add more").click()
+    page.get_by_role("button", name="From", exact=True).click()
     expect(who.locator("option")).to_have_text(["Your email address", "Your email address, as…"])
     send = page.get_by_role("button", name="Open email", exact=True)
     send.click()
@@ -815,8 +819,8 @@ with sync_playwright() as playwright:
     expect(signature).to_have_text("Sent with UFB: https://ufb.brandonbloom.name/")
     page.get_by_role("button", name="Leave out signature").click()
     expect(signature).to_be_hidden()
-    page.locator("#more").click()
-    page.get_by_role("button", name="Add signature").click()
+    page.get_by_role("button", name="Add more").click()
+    page.get_by_role("button", name="Signature", exact=True).click()
     expect(signature).to_be_visible()
     page.get_by_role("button", name="Leave out signature").click()
     page.locator("#files").set_input_files({"name": "note.txt", "mimeType": "text/plain", "buffer": b"private note"})
@@ -843,8 +847,8 @@ with sync_playwright() as playwright:
         await show();
     }""")
     expect(who).to_have_count(0)
-    page.locator("#more").click()
-    page.get_by_role("button", name="Add From").click()
+    page.get_by_role("button", name="Add more").click()
+    page.get_by_role("button", name="From", exact=True).click()
     expect(who).to_be_focused()
     who.select_option("A name…")
     page.get_by_label("Name", exact=True).fill("  Night   shift ")
@@ -853,8 +857,8 @@ with sync_playwright() as playwright:
     page.locator("dialog.composer").evaluate("dialog => dialog.close()")
     expect(page.locator("dialog.composer")).to_have_count(0)
     page.evaluate("show()")
-    page.locator("#more").click()
-    page.get_by_role("button", name="Add From").click()
+    page.get_by_role("button", name="Add more").click()
+    page.get_by_role("button", name="From", exact=True).click()
     who.select_option("Anonymous")
     page.locator("#send").click()
     page.get_by_role("dialog", name="Feedback sent").wait_for()
@@ -903,5 +907,100 @@ with sync_playwright() as playwright:
     page.get_by_text("Send anyway").click()
     expect(page.get_by_role("dialog", name="Feedback sent")).to_be_visible()
     assert page.evaluate("sent.map(fields => fields.security ?? null)") == [None]
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    # A draft saves itself. Closing the form keeps it, with its files and comments, and opening it brings it back.
+    page.set_viewport_size({"width": 900, "height": 800})
+    page.evaluate("""() => {
+        window.again = async (extra = {}) => {
+          const {present} = await import("./embed.js");
+          await present({selectedText: "", fields: {app: "Keeper"}, form: [{label: "Setup", fields: [{name: "steps", label: "Steps"}]}],
+            delivery: {send: async () => {}}, ...extra});
+        };
+        window.saved = () => new Promise(resolve => {
+          const open = indexedDB.open("ufb-drafts");
+          open.onsuccess = () => {
+            const tx = open.result.transaction(["drafts", "files"]);
+            const all = tx.objectStore("drafts").getAll(), files = tx.objectStore("files").count();
+            tx.oncomplete = () => {
+              open.result.close();
+              resolve([all.result.filter(draft => JSON.parse(draft.beginning)[0] === "Keeper").length, files.result]);
+            };
+          };
+        });
+        return again();
+    }""")
+    message = page.locator("#message")
+    expect(page.get_by_role("button", name="Delete draft")).to_be_hidden()
+    message.fill("Keep me")
+    before = page.evaluate("saved()")[1]
+    page.locator("#files").set_input_files({"name": "note.txt", "mimeType": "text/plain", "buffer": b"kept"})
+    page.get_by_role("button", name="Add Steps").click()
+    page.get_by_label("Steps", exact=True).fill("One")
+    page.locator("#close").click()
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    assert page.evaluate("saved()") == [1, before + 1]
+    page.evaluate("again()")
+    expect(message).to_have_value("Keep me")
+    expect(page.locator("#items pre")).to_have_text("kept")
+    expect(page.get_by_label("Steps", exact=True)).to_have_value("One")
+    # Other words, such as an app's own error, start a draft of their own.
+    page.locator("#close").click()
+    page.evaluate("again({message: 'Error 5'})")
+    expect(message).to_have_value("Error 5")
+    page.wait_for_timeout(200)
+    expect(message).to_have_value("Error 5")
+    page.locator("#close").click()
+    # Another tab has the draft open, so this one starts empty.
+    page.evaluate("""() => new Promise(resolve => {
+        const open = indexedDB.open("ufb-drafts");
+        open.onsuccess = () => {
+          const all = open.result.transaction("drafts").objectStore("drafts").getAll();
+          all.onsuccess = () => {
+            open.result.close();
+            const {id} = all.result.find(draft => JSON.stringify(draft).includes("Keep me"));
+            navigator.locks.request("ufb-draft " + id, () => new Promise(done => { window.letGo = done; resolve(); }));
+          };
+        };
+    })""")
+    page.evaluate("again()")
+    page.wait_for_timeout(200)
+    expect(message).to_have_value("")
+    page.locator("#close").click()
+    page.evaluate("letGo()")
+    page.evaluate("again()")
+    expect(message).to_have_value("Keep me")
+    # Sending removes it.
+    page.locator("#send").click()
+    page.get_by_role("dialog", name="Feedback sent").wait_for()
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    assert page.evaluate("saved()") == [0, before]
+    # So does deleting it, or thirty days.
+    page.evaluate("again()")
+    message.fill("Old")
+    page.locator("#close").click()
+    expect(page.locator("dialog.composer")).to_have_count(0)
+    assert page.evaluate("saved()")[0] == 1
+    page.evaluate("""() => {
+        window.now = Date.now;
+        Date.now = () => now() + 31 * 864e5;
+        return again();
+    }""")
+    page.wait_for_timeout(200)
+    expect(message).to_have_value("")
+    assert page.evaluate("saved()")[0] == 0
+    page.evaluate("Date.now = now")
+    page.locator("#close").click()
+    # Where the browser keeps nothing, closing asks first.
+    page.evaluate("""() => {
+        IDBFactory.prototype.open = () => { throw new DOMException("No storage", "SecurityError"); };
+        return again();
+    }""")
+    message.fill("Gone on close")
+    page.locator("#close").click()
+    expect(page.get_by_role("dialog", name="Delete this draft?")).to_be_visible()
+    page.get_by_role("dialog", name="Delete this draft?").get_by_text("Delete draft", exact=True).click()
+    expect(page.locator("dialog.composer")).to_have_count(0)
     assert not errors, errors
     browser.close()

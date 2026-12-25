@@ -51,7 +51,7 @@ A site can suggest where to send feedback. You decide. **To** is a text field. C
 - **Anyone's email address.** It’s ready as soon as the address is complete. The recipient doesn't need to know about UFB. See [Send an email](#email).
 - **Another site.** Type its address, such as `example.org`, and press Return. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
 - **The open page’s site.** Pick it from the suggestions to go back.
-- **Someone you wrote to before.** If you turned on [**Remember what I send**](#history), recent addresses are suggestions too.
+- **Someone you wrote to before.** Addresses in [your history](#history) are suggestions too.
 - **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as a GitHub repository, **Save** takes the place of **Send**.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
@@ -62,25 +62,27 @@ The name and visibility are the site’s own claims, so check the address before
 
 The lookup sends no page path, query, cookies or draft, and skips private windows. If the page changes while the popup is open, the popup won’t send the report.
 
-To add your name, open the menu beside **Send** and choose **Add From**. Type any name or choose **Anonymous**. The extension can’t sign in to a site. If a site needs that, save a copy or enter an email address.
+A site can ask for details. The ones it calls important are in the draft from the start. The others are buttons beside the camera or in the **+** menu.
+
+To add your name, choose **+** and then **From**. Type any name or choose **Anonymous**. The extension can’t sign in to a site. If a site needs that, save a copy or enter an email address.
 
 <h2 id="email">Send an email</h2>
 
 Choose **Open email**. A short message opens in your mail app, addressed and ready to send. With files, the popup downloads `feedback.eml`, a draft with the files attached. If your mail app doesn't show the files, attach them yourself.
 
-The recipient sees an ordinary email from you, with your email address. The gray last line of your draft says it was made with UFB. Choose the **×** beside it to leave it out. **Add signature**, in the menu beside **Send**, brings it back.
+The recipient sees an ordinary email from you, with your email address. The gray last line of your draft says it was made with UFB. Choose the **×** beside it to leave it out. **Signature**, in the **+** menu, brings it back.
 
-## Keep a draft on this device
+<h2 id="drafts">Come back to a draft</h2>
 
-Closing the popup discards your draft. On a device you trust, choose the arrow beside **Send** and then **Save draft**. This keeps one copy and closes the popup. **Autosave this draft** keeps it up to date as you write.
+The popup saves your draft in this browser as you write, with its files and where it was going. Suggestions you haven’t included stay out.
 
-The copy holds the message, subject, answers and included files. Suggestions you haven’t included stay out. Cover private details before you turn on autosave, because it stores a picture as soon as you include it.
+Open the popup on the same site within a day and the draft is there. Drafts for other sites, older ones and ones you saved as a copy or opened as an email wait behind the clock at the top. Choose **Resume** to continue one.
 
-To continue, choose the clock at the top and **Resume**, then choose where to send it. **Delete** removes the copy. Private windows can’t keep drafts.
+The pencil at the top starts another draft and keeps this one. The trash can deletes this one. Sending a draft also removes it. Private windows don’t keep drafts.
 
 <h2 id="history">Look back at what you sent</h2>
 
-Choose the arrow beside **Send** and turn on **Remember what I send**. The clock at the top then lists your last 10 messages with their subject, date, number of files and where they went, including copies you saved. It doesn’t keep the files. Leave this off on a shared device. **Clear history** removes the list.
+The clock at the top also lists the last 10 messages you sent, emailed or saved as a copy, with their subject, date, number of files and where they went. It doesn’t keep the files, or anything you marked as a security problem. **Clear history** empties the list.
 
 ### When giving feedback on the UFB docs
 

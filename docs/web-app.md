@@ -33,9 +33,9 @@ Type anyone's email address in **To**. For a website, type its address and press
 
 A site can [ask for details](web.html#form), such as the steps you took. Every field is optional. Studio fills in your browser if the site asks for it, and shows the value on a collapsed line. Open the line to correct it, or choose **×** to leave it out. If you change the destination, Studio keeps your answers and shows any that the new site didn’t ask for.
 
-For an email address, or a site that only takes email, choose **Open email**. A short message opens in your mail app. With files, Studio downloads `feedback.eml`, a draft for your mail app with the files attached. Check the sending account before you send. If the files are missing, attach them yourself. The recipient gets an ordinary email with your address on it. The email ends with a line about UFB, shown in gray. Choose **×** beside it to leave it out, or **Add signature** in the menu beside **Send** to put it back.
+For an email address, or a site that only takes email, choose **Open email**. A short message opens in your mail app. With files, Studio downloads `feedback.eml`, a draft for your mail app with the files attached. Check the sending account before you send. If the files are missing, attach them yourself. The recipient gets an ordinary email with your address on it. The email ends with a line about UFB, shown in gray. Choose **×** beside it to leave it out, or **Signature** in the **+** menu to put it back.
 
-To add your name, open the menu beside **Send** and choose **Add From**. Type any name or choose **Anonymous**. Studio can’t sign in to a site that needs to know who is writing.
+To add your name, choose **+** and then **From**. Type any name or choose **Anonymous**. Studio can’t sign in to a site that needs to know who is writing.
 
 If you found a security problem, choose the button at the end of **To**, then **Security problem?**, to [report it privately](security.html).
 

@@ -59,9 +59,10 @@ time { display: block; color: var(--muted); font-size: 13px; font-weight: 400 }
 article { white-space: pre-wrap; margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; background: var(--wash) }
 #exports { flex: 1 0 auto; padding-bottom: 14px }
 #exports article + p { margin-bottom: 12px }
-#saved-draft { display: flex; align-items: center; gap: 6px; background: var(--wash); border-radius: 12px; padding: 10px 10px 10px 14px; margin-bottom: 10px }
-#draft-label { flex: 1; min-width: 0; color: inherit; font-size: 14px; font-weight: 500 }
-#draft-label::before { content: "Saved draft"; display: block; color: var(--muted); font-size: 13px; font-weight: 400 }
+#drafts { margin-bottom: 10px }
+.draft { display: flex; align-items: center; gap: 6px; background: var(--wash); border-radius: 12px; padding: 10px 10px 10px 14px; margin-bottom: 6px }
+.draft p { flex: 1; min-width: 0; color: inherit; font-size: 14px; font-weight: 500 }
+.draft time:empty { display: none }
 #recent > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding-top: 10px; border-top: 1px solid var(--rule) }
 #studio-note { flex: 1 0 100%; font-size: 12px }
 #studio-note:empty { display: none }
@@ -74,7 +75,7 @@ button:hover:enabled { background: var(--rule) }
 #clear { margin-left: -12px }
 #studio { margin-left: auto }
 #back { min-width: 36px; min-height: 36px; padding: 0 }
-#restore-draft { background: var(--ink); color: var(--paper) }
+.draft button:last-child { background: var(--ink); color: var(--paper) }
 button:disabled { opacity: .5; cursor: default }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
 @media (forced-colors: active) { button { border: 1px solid ButtonText } }
@@ -86,12 +87,8 @@ button:disabled { opacity: .5; cursor: default }
     <button id="back" class="plain" autofocus aria-label="Back to draft" title="Back to draft"></button>
     <h1 id="recent-heading">Drafts and history</h1>
   </header>
-  <section id="saved-draft" aria-label="Saved draft" hidden>
-    <p id="draft-label"></p>
-    <button id="delete-draft" class="plain">Delete</button>
-    <button id="restore-draft">Resume</button>
-  </section>
-  <p id="restore-error" role="status"></p>
+  <section id="drafts" aria-label="Drafts" hidden></section>
+  <p id="draft-error" role="status"></p>
   <div id="exports"></div>
   <footer>
     <button id="clear" class="plain">Clear history</button>

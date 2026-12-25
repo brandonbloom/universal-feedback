@@ -6,6 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **Drafts save themselves** in the [web composer](web.html#drafts) and the [browser extension](extension.html#drafts), with their files. Close the form or popup and open it again to continue. The extension keeps several drafts and always lists the last ten messages you sent.
+- **Everything is added from one row.** In the web composer, extension and Bundle Studio, **From**, the email signature and the optional details a site asks for are beside the paperclip and camera, or in the **+** menu there. The menu beside **Send** is only about sending.
 - The [web composer](web.html), [browser extension](extension.html) and Bundle Studio warn about a photo or video only if it says where it was taken. In the composer and extension, problems now sit beside the button that fixes them. **Edit as new draft** changes a report after a failed send, and **Delete draft** discards one. Captions that explained the form are gone.
 - The private tracker in `relay/` takes files with a reply, so people can add to a report after sending it. `ufb tracker` numbers them after the report’s own files.
 - **The website is easier to get around.** The sidebar lists the sections of the open page, every section has its own link, and code examples have a **Copy** button. Search marks what it matched. The home page shows the app.
