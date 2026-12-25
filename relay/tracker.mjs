@@ -70,6 +70,11 @@ ul { list-style: none; }
 .side li a:active, .side a[aria-current] { background: var(--chosen); }
 .side bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 500; line-height: 1.35; }
 .side .quiet { display: block; margin-top: .1rem; }
+.side .quiet bdi { display: inline; font-weight: inherit; }
+.scope { display: flex; gap: .25rem; margin-top: .5rem; }
+.scope a { padding: .3rem .7rem; border-radius: .6rem; color: var(--quiet); font-size: .875rem; font-weight: 600; text-decoration: none; }
+.scope a:hover { background: var(--hover); }
+.side .scope a[aria-current] { color: var(--ink); background: var(--chosen); }
 .side p, .more { display: block; padding: .6rem; }
 /* Opening a report that is already in view leaves the list where it is. */
 #here { scroll-margin-top: 65vh; }
@@ -127,7 +132,7 @@ button:active { transform: scale(.97); }
   .list .pane, .report .side { display: none; }
   .list { background: var(--side); }
   .side { min-height: 100dvh; }
-  .side a[aria-current]:not(:hover, :active) { background: none; }
+  .side li a[aria-current]:not(:hover, :active) { background: none; }
   .report .pane { padding-bottom: 2rem; }
 }
 @media (min-width: 52rem) {
@@ -163,7 +168,7 @@ ${content}</body></html>`, { status, headers: {
 }
 
 const privacy = `<a class="lock" href="/security" title="Security &amp; privacy" aria-label="Security &amp; privacy">${icons.lock}</a>`;
-const back = (here = "") => `<div class="bar"><a href="/tracker${escape(here)}">${icons.back}My feedback</a>${privacy}</div>`;
+const back = (here = "", title = "My feedback") => `<div class="bar"><a href="/tracker${escape(here)}">${icons.back}${title}</a>${privacy}</div>`;
 
 function plain(title, content, options) {
   return page(title, "plain", `<main class="pane">${back()}<h1>${title}</h1>${content}</main>`, options);
@@ -198,27 +203,36 @@ function name({ subject, ref, message, files }) {
   return words ? words.slice(0, 200) : "Report " + ref;
 }
 
-function sidebar({ reports = [], waiting = [], next, here = "", query = "", part = false, zone }, current, top) {
+const heading = ({ team }) => team ? "Feedback" : "My feedback";
+
+function sidebar(list, current, top) {
+  const { reports = [], waiting = [], next, here = "", query = "", part = false, zone, team, mine } = list;
   const row = (item, i, items) => {
     const { text, tone } = state(item);
     // The heading already says who is waiting, and everyone expects Received.
     const label = items === waiting || text === labels.received ? "" : `<span class="${tone}">${escape(text)}</span> · `;
     const chosen = item.id === current;
     return `<li${chosen ? ` id="here"` : ""}><a ${chosen ? `aria-current="${top ? "true" : "page"}" ` : ""}href="/tracker/${encodeURIComponent(item.id)}${escape(here)}#here">
-      <bdi>${escape(name(item))}</bdi><span class="quiet">${label}${when(item.received, zone, true)}</span></a></li>`;
+      <bdi>${escape(name(item))}</bdi><span class="quiet">${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> · ` : ""}${label}${when(item.received, zone, true)}</span></a></li>`;
   };
   const group = (title, items) => items.length ? `<h2${items === waiting ? ` class="asked"` : ""}>${title}</h2><ul>${items.map(row).join("")}</ul>` : "";
   const sent = reports.filter(item => !waiting.some(({ id }) => id === item.id));
-  const home = `<a href="/tracker">${mark}My feedback</a>`;
-  return `<nav class="side" aria-label="My feedback">
+  const home = `<a href="/tracker">${mark}${heading(list)}</a>`;
+  const address = params => {
+    const text = String(new URLSearchParams(Object.entries(params).filter(([, value]) => value)));
+    return "/tracker" + (text && "?" + escape(text));
+  };
+  const scope = (title, only) => `<a ${only === mine ? `aria-current="true" ` : ""}href="${address({ q: query, mine: only && 1 })}">${title}</a>`;
+  return `<nav class="side" aria-label="${heading(list)}">
     <div class="top"><div class="bar">${top ? `<h1>${home}</h1>` : home}
       ${privacy}</div>
       <form class="search" role="search" action="/tracker">${icons.search}
-        <input type="search" name="q" value="${escape(query)}" maxlength="200" placeholder="Search feedback" aria-label="Search feedback" enterkeyhint="search"></form></div>
-    ${part ? `<a class="more" href="/tracker${query ? "?q=" + encodeURIComponent(query) : ""}">Newest reports</a>` : ""}
+        <input type="search" name="q" value="${escape(query)}" maxlength="200" placeholder="Search feedback" aria-label="Search feedback" enterkeyhint="search">${team && mine ? `<input type="hidden" name="mine" value="1">` : ""}</form>
+      ${team ? `<div class="scope">${scope("Everyone", false)}${scope("Mine", true)}</div>` : ""}</div>
+    ${part ? `<a class="more" href="${address({ q: query, mine: team && mine && 1 })}">Newest reports</a>` : ""}
     ${group("Needs your reply", waiting)}
-    ${group(query ? "Results" : "Sent", sent)}
-    ${reports.length || waiting.length ? "" : query ? `<p>Nothing matches “${escape(query)}”. <a href="/tracker">Show all</a></p>` : "<p>No reports yet.</p>"}
+    ${group(query ? "Results" : team && !mine ? "All feedback" : "Sent", sent)}
+    ${reports.length || waiting.length ? "" : query ? `<p>Nothing matches “${escape(query)}”. <a href="${address({ mine: team && mine && 1 })}">Show all</a></p>` : "<p>No reports yet.</p>"}
     ${next ? `<a class="more" href="/tracker${escape(next)}">Older reports</a>` : ""}</nav>`;
 }
 
@@ -260,37 +274,39 @@ function message(from, time, zone, item) {
   return `<article><header><strong${from === "Question" ? ` class="asked"` : ""}>${from}</strong>${when(time, zone)}</header>${written(item)}</article>`;
 }
 
-function entry({ id, time, from, text, files, missing }, report, zone, asking) {
+function entry({ id, time, from, text, files, missing }, report, zone, asking, author) {
   const team = from === "team";
-  return message(team ? asking ? "Question" : "Reply" : "You", time, zone,
+  return message(team ? asking ? "Question" : "Reply" : author, time, zone,
     { address: `${report}/messages/${encodeURIComponent(id)}`, message: text, files, missing });
 }
 
-function report(item, { here, zone }, heading) {
+function report(item, list, level) {
+  const { here, zone } = list;
+  const author = item.reporter ? `<bdi>${escape(item.reporter)}</bdi>` : "You";
   const { id, ref, subject, messages, status, needsReply } = item;
   const { text, tone } = state(item);
   const address = `/reports/${encodeURIComponent(id)}`;
   const prompt = needsReply ? "Your reply" : [labels.resolved, labels.closed].includes(status) ? "Reply to reopen" : "Add a message";
   // Either field is enough. "required" only lets the styles see which are empty, so the browser must not insist.
   const optional = `required aria-required="false" aria-invalid="false"`;
-  return `<main class="pane">${back(here)}
-    <${heading} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${heading}>
+  return `<main class="pane">${back(here, heading(list))}
+    <${level} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${level}>
     <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${escape(ref)}</span></div>
-    <section class="talk" aria-label="Conversation">${message("You", item.received, zone, { ...item, address })}
-      ${messages.map((message, i) => entry(message, address, zone, needsReply && i === messages.length - 1)).join("")}</section>
-    <form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>
+    <section class="talk" aria-label="Conversation">${message(author, item.received, zone, { ...item, address })}
+      ${messages.map((message, i) => entry(message, address, zone, status === labels.needs_info && i === messages.length - 1, author)).join("")}</section>
+    ${item.reporter ? "" : `<form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="id" value="${crypto.randomUUID()}">
       <textarea name="text" rows="1" maxlength="16384" placeholder="${prompt}" aria-label="${prompt}" ${optional}></textarea>
       <label class="attach">${icons.clip}<span>Add files</span><input type="file" name="files" multiple ${optional}></label>
       <button type="submit">Send</button>
-    </form>
+    </form>`}
     <p class="end quiet"><a href="${address}/bundle" download>Save a copy</a></p></main>`;
 }
 
 /** List reports. A wide window also has room for one of them, `open`. */
 export function tracker(list) {
   const { open } = list;
-  return page("My feedback", open ? "list" : "list empty",
+  return page(heading(list), open ? "list" : "list empty",
     sidebar(list, open?.id, true) + (open ? report(open, list, "h2") : `<main class="pane"></main>`));
 }
 
@@ -320,9 +336,9 @@ export function linking(state) {
 
 export function security() {
   return plain("Security &amp; privacy", `<h2>Who can see my feedback?</h2>
-    <p>Cloudflare Access checks your household sign-in. You can send, read, answer and remove your own reports. Sharing a report link does not grant another family member access.</p>
+    <p>Cloudflare Access checks your household sign-in. You can send, read, answer and remove your own reports. Sharing a report link does not grant another family member access. Only the tracker’s operator can see everyone’s reports.</p>
     <p>The iPhone app can send without a sign-in. Apple confirms that it is a genuine copy from TestFlight, and a key in that phone identifies it from then on. The phone reaches only its own feedback, until you link it to your account. After that, it reaches yours too.</p>
-    <p>Authorized agents use a separate service identity. They can list reports across the household, read messages and metadata, download original files on demand, ask questions, read replies and update status. That identity cannot submit reports as you. You can also connect an AI agent of your own with your sign-in. It reads your reports, and sends and replies as you. The agents of people on the team can read everyone’s reports, ask questions and update status too. Infrastructure administrators can access stored data.</p>
+    <p>Authorized agents use a separate service identity. They can list reports across the household, read messages and metadata, download original files on demand, ask questions, read replies and update status. That identity cannot submit reports as you. You can also connect an AI agent of your own with your sign-in. It reads your reports, and sends and replies as you. The operator’s agents can read everyone’s reports, ask questions and update status too. Infrastructure administrators can access stored data.</p>
     <h2>What do you keep?</h2>
     <p>Cloudflare D1 holds messages, questions, replies, details, a pseudonymous account or phone identifier and status. Private R2 storage holds attachment bytes. The tracker can read the contents. Leave passwords, tokens and unrelated personal information out of reports.</p>
     <p>Reports, discussions and files have no automatic expiry, even after resolution or closure. When you remove a report, only its ID, number and dates stay. A Mac used during setup may hold separate local copies. Automatic import is off. Downloads, exports and agent transcripts can outlive the tracker copy.</p>
