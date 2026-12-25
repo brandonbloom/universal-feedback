@@ -87,10 +87,13 @@ final class MessageTextView: UITextView {
 
     func takeFocus() {
         guard isEditable, window != nil, let offset = focus?() else { return }
+        let before = text
         // The view tree is still updating here.
         DispatchQueue.main.async { [weak self] in
             guard let self, window != nil else { return }
             becomeFirstResponder()
+            // Moving the cursor now would put the next letter before one just typed.
+            guard text == before else { return }
             selectedRange = NSRange(location: min(offset, (text as NSString).length), length: 0)
         }
     }
