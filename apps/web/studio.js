@@ -7,7 +7,7 @@ import { icon } from "../web/icons.js";
 import { mountSignature } from "../web/signature.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
-import { askedBy, mountFrom } from "../web/from.js";
+import { mountFrom } from "../web/from.js";
 import { offerPrivate, securityPanel, securityRoute } from "../web/security.js";
 import { findSecurityContact, findSite, readTracked, replyTracked, securityFile, sendReport } from "../web/sink.js";
 import {
@@ -79,12 +79,11 @@ const to = mountDestination($("to-field"), {
 });
 
 to.onproblem = () => renderSend();
-const from = mountFrom(document, changed);
+const from = mountFrom(document, changed, $("say-from"));
 $("where").after(from.element, $("subject-row"));
 // Leaving the signature out changes the email, not the report.
-const signature = mountSignature(document, { add: $("sign"), changed: () => editor.focus() });
+const signature = mountSignature(document, { add: $("add-signature"), changed: () => editor.focus() });
 $("context").after(signature.element);
-$("say-from").onclick = () => from.open();
 
 // App details arrive with a report. Nobody is asked to type them.
 let context = {}, includeContext = true;
@@ -230,7 +229,7 @@ function showDestination(missing) {
     quiet: !selected || demo || Boolean(email), choices,
   }) : []);
   showSecurity();
-  from.learns(email && "Your email address", { reason: askedBy(selected?.identity) });
+  from.learns(email && "Your email address");
   renderSend();
 }
 
@@ -515,7 +514,6 @@ function render() {
   title.readOnly = imported;
   $("toolbar").hidden = imported;
   $("edit").hidden = !imported;
-  $("say-from").hidden = imported;
   $("metadata").hidden = !imported;
   $("json").textContent = draft?.markdown ?? "";
   renderContext();

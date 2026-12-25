@@ -102,8 +102,9 @@ export function reportFilename(report) {
 export function sendProblem(error) {
   if (typeof error.detail === "string" && error.detail.trim()) return error.detail.slice(0, 500);
   // Browsers report a lost connection as a TypeError, each with wording of its own.
-  if (error instanceof TypeError) return "Couldn’t connect. Check your connection and retry.";
-  return error.status === 401 ? "The receiver needs to know who you are. Sign in there and try again, or save a copy." : error.message;
+  if (error instanceof TypeError) return "Couldn’t connect. Check your connection.";
+  return error.status === 401 ? "The receiver needs to know who you are. Sign in there and try again, or save a copy." :
+    error.status ? "The receiver couldn’t take this report." : error.message;
 }
 
 /**
