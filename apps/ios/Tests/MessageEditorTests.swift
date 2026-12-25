@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UFB
 import XCTest
 @testable import Feedback
 
@@ -61,5 +62,42 @@ final class MessageEditorTests: XCTestCase {
         try await wait { editors(window).count == 1 && opening.isFirstResponder }
         XCTAssertEqual(model.report.message, "First.\n\nNext. Then.")
         XCTAssertEqual(model.report.files.map(\.id), [picture.id], "The picture moves to the gallery")
+    }
+
+    /// Letters arrive while the screen grows, saves and draws. None may go missing, in a new draft or in a reply.
+    func testTypingKeepsEveryLetter() async throws {
+        let text = "The kitchen list. It has 140 items, and the page stops at about 50. I scrolled down twice and waited. Then I closed it."
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = Library(folder: folder)
+        try library.reload()
+        var sent = Report(message: "The list stops loading.", destination: "https://example.org")
+        sent.frozen = try sent.sentCopy()
+        sent.delivered = true
+        let tracked = try JSONDecoder().decode(TrackedReport.self, from: Data(
+            #"{"report": "https://example.org/1", "received": "2026-12-20T12:00:00Z", "messages": []}"#.utf8))
+        let conversation = try Conversation(sent, in: library, tracked: tracked)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for (report, open) in [(Report(), nil), (sent, conversation)] {
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: Editor(
+                report: report, library: library, session: HouseholdSession(device: nil),
+                signIns: SignIns(vault: sampleVault([])), conversation: open))
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            func editor(_ view: UIView) -> MessageTextView? {
+                view as? MessageTextView ?? view.subviews.lazy.compactMap { editor($0) }.first
+            }
+            let deadline = ContinuousClock.now + .seconds(90)
+            while editor(window) == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            let box = try XCTUnwrap(editor(window))
+            box.becomeFirstResponder()
+            for (index, letter) in text.enumerated() {
+                box.insertText(String(letter))
+                try await Task.sleep(for: .milliseconds(index % 3 * 12))
+            }
+            XCTAssertEqual(box.text, text)
+            if let open { XCTAssertEqual(open.reply.message, text) }
+        }
     }
 }
