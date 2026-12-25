@@ -21,4 +21,4 @@ jobs:
           (swift build --package-path swift 2>&1 | grep -E "error|warning: |Compiling|Build" | sort -u | grep -E "error|warning|Build" | head -80)
           echo ===MAC; (swift build --package-path apps/macos --build-tests 2>&1 | grep -E "error:|Build|warning: var" | sort -u | head -100)
           echo ===IOS; cd apps/ios; which xcodegen || brew install xcodegen >/dev/null; xcodegen generate >/dev/null; xcodebuild build-for-testing -scheme Feedback -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|TEST BUILD|BUILD" | sort -u | head -100
-# 1798241004
+# 1798241165

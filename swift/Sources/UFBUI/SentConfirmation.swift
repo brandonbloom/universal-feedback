@@ -1,58 +1,4 @@
-#if os(iOS)
 import SwiftUI
-
-/// Everything that only the person can say before sending, in one place.
-@_spi(Apps) public struct SendQuestionSheet<Extra: View>: View {
-    let title, place, action: String
-    let questions: [SendQuestion]
-    let remembers: Bool
-    let send: (SendAnswers) -> Void
-    @ViewBuilder let extra: Extra
-    @State private var answers = SendAnswers()
-    @Environment(\.dismiss) private var dismiss
-
-    /// - Parameters:
-    ///   - place: What the questions call the place.
-    ///   - action: What the main button says.
-    ///   - remembers: Whether the person can choose the same answer for next time.
-    public init(_ title: String, place: String, action: String, questions: [SendQuestion], remembers: Bool,
-                send: @escaping (SendAnswers) -> Void, @ViewBuilder extra: () -> Extra) {
-        self.title = title
-        self.place = place
-        self.action = action
-        self.questions = questions
-        self.remembers = remembers
-        self.send = send
-        self.extra = extra()
-    }
-
-    public var body: some View {
-        NavigationStack {
-            Form {
-                ForEach(questions, id: \.self) { question in
-                    Section {
-                        SendQuestionRow(question: question, place: place, remembers: remembers, answers: $answers)
-                            .listRowSeparator(.hidden)
-                    }
-                }
-                extra
-            }
-            .listSectionSpacing(.compact)
-            .navigationTitle(Text(verbatim: title))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Back to Draft", systemImage: "xmark") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action) { send(answers) }.mainButton()
-                        .keyboardShortcut(.return, modifiers: .command)
-                }
-            }
-        }
-        .presentationDetents(questions.count > 2 ? [.large] : [.medium, .large])
-    }
-}
 
 /// Says that feedback arrived, then closes itself.
 @_spi(Apps) public struct SentConfirmation<Buttons: View>: View {
@@ -86,7 +32,11 @@ import SwiftUI
             }.controlSize(.large).padding(.top, 6)
         }
         .padding()
+        #if os(iOS)
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(detail == nil ? 250 : 270)])
+        #else
+        .frame(width: 300)
+        #endif
         .task(id: phase == .active && !voiceOver) {
             guard phase == .active, !voiceOver else { return }
             do { try await Task.sleep(for: .seconds(3)) } catch { return }
@@ -109,4 +59,3 @@ private struct SentMark: View {
             .onAppear { withAnimation(.bouncy(duration: 0.45, extraBounce: 0.15)) { landed = true } }
     }
 }
-#endif
