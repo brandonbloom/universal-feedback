@@ -3,6 +3,7 @@
 import yaml
 import json
 import os
+import re
 from email import message_from_bytes
 from email.policy import default
 from urllib.parse import parse_qs, urlparse
@@ -113,7 +114,7 @@ with sync_playwright() as playwright:
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
         "report.js", "message.js", "message-editor.js", "from.js", "destination-details.js", "icons.js", "signature.js",
-        "drafts.js", "message-marks.js", "secrets.js", "send-check.js",
+        "drafts.js", "id.js", "message-marks.js", "secrets.js", "send-check.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -1006,5 +1007,41 @@ with sync_playwright() as playwright:
     expect(page.get_by_role("dialog", name="Delete this draft?")).to_be_visible()
     page.get_by_role("dialog", name="Delete this draft?").get_by_text("Delete draft", exact=True).click()
     expect(page.locator("dialog.composer")).to_have_count(0)
+    # Without HTTPS, as on a home network, drafts and reports still get their IDs.
+    plain = browser.new_page()
+    plain.set_default_timeout(5000)
+    plain.on("pageerror", lambda error: errors.append(str(error)))
+    plain.route("**/*", lambda route: serve(route) if route.request.url.startswith("https:") else
+                route.fulfill(path=web / urlparse(route.request.url).path[1:], content_type="text/javascript")
+                if route.request.url.endswith(".js") else route.fulfill(content_type="text/html", body="<p>Player</p>"))
+    plain.goto("http://player.invalid/")
+    assert plain.evaluate("!isSecureContext && !crypto.randomUUID")
+    plain.evaluate("""async () => {
+        window.keys = [];
+        window.addEventListener("keydown", event => keys.push(event.key));
+        window.open = () => import("./embed.js").then(({ present }) => present({
+            delivery: { send: report => { window.sent = report; return Promise.resolve({}); } },
+        }));
+        await open();
+    }""")
+    note = plain.get_by_role("textbox", name="Message")
+    note.fill("Audio stops")
+    note.press("m")
+    # The page's shortcuts don't hear what is typed in the form.
+    assert plain.evaluate("keys") == []
+    plain.locator("#send").click()
+    plain.get_by_role("dialog", name="Feedback sent").wait_for()
+    assert re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", plain.evaluate("sent.fields.id"))
+    plain.keyboard.press("Escape")
+    # The form looks dark on a page that is always dark, whatever the system says, and light on one that is always light.
+    background = "() => getComputedStyle(document.querySelector('[data-ufb-composer]').shadowRoot.querySelector('dialog')).backgroundColor"
+    for system, page_scheme, color in [
+        ("light", "dark", "rgb(31, 34, 38)"), ("dark", "light", "rgb(255, 255, 255)"),
+        ("dark", "light dark", "rgb(31, 34, 38)"), ("dark", "normal", "rgb(31, 34, 38)"), ("light", "normal", "rgb(255, 255, 255)"),
+    ]:
+        plain.emulate_media(color_scheme=system)
+        plain.evaluate("async scheme => { document.documentElement.style.colorScheme = scheme; await open(); }", page_scheme)
+        assert plain.evaluate(background) == color, (system, page_scheme)
+        plain.locator("#close").click()
     assert not errors, errors
     browser.close()

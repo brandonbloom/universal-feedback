@@ -1,4 +1,5 @@
 /** @module report */
+import { randomID } from "./id.js";
 import { joinMessage } from "./message.js";
 
 /** Edition of the spec that these reports follow. */
@@ -41,7 +42,7 @@ export async function writeReport({ message = "", fields = {}, files = [], data 
   if (new Set(placed).size !== placed.length || placed.some(file => !paths.has(file)))
     throw Error("Attach each file in the message once.");
   const text = blocks ? placeBlocks(blocks, paths) : message;
-  const all = plain({ ufb: edition, id: crypto.randomUUID(), ...fields });
+  const all = plain({ ufb: edition, id: randomID(), ...fields });
   return compose(all, text, new Map([...paths].map(([file, path]) => [path, file])));
 }
 

@@ -7,7 +7,6 @@ These changes are in the alpha source builds. An installed app may have a differ
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
 - **The [browser extension](extension.html#settings) and [Bundle Studio](web-app.html#settings) remember your choices.** Settings, behind the gear, has your signature, your destinations and a rule for photo locations. You can trust a place so **Send** stops asking about it.
-- **Fewer questions in the [web form](web.html#checks).** Likely passwords are underlined as you write, with **Remove** and **Keep**. Photos lose their location unless you put it back. **Send** asks everything in one panel. In `openEmail`, `signature` takes the place of `mention`.
 - **The [iPhone app](ios.html#settings) remembers your choices.** Settings are behind the gear in the feedback list. **To** shows who can read your report, and you can trust a place so **Send** stops asking about it. Photos lose their location unless you say otherwise. Likely passwords are underlined as you write.
 - **Read replies and add to a sent report in the [iPhone app](ios.html#read-replies-and-add-to-a-report).** The conversation reads like an email thread, with a reply box at the end that takes photos and files.
 - **The [iPhone app](ios.html#save-or-send) always saves your draft.** Closing keeps it without asking. **Delete Draft** is in the menu beside **Send**.
@@ -83,6 +82,17 @@ These changes are in the alpha source builds. An installed app may have a differ
 - On Mac, review a suggested screenshot in the draft. Choose **Exclude** to leave it out. If you leave the default selection unchanged, the app asks before sharing it.
 - The [iOS app](ios.html) saves a recovery copy while you edit. If you cancel with unsaved changes, you can keep editing, save the draft or discard the changes.
 - The [iOS app](ios.html) shows a count of unanswered questions for supported reports. Open the report and follow the link to answer in the tracker.
+
+## Web SDK 0.3.0 (2026-12-25)
+
+[Install it](web.html#install) as a package.
+
+- **Change your code:** in `openEmail`, `signature` takes the place of `mention`.
+- **[Fewer questions](web.html#checks) in the form.** Likely passwords are underlined as you write, with **Remove** and **Keep**. Photos lose their location unless you put it back. **Send** asks everything in one panel.
+- The form works on pages without HTTPS, such as an app on your home network.
+- Typing in the form doesn’t set off your page’s keyboard shortcuts.
+- Long app details no longer squeeze their label.
+- On a page that is always dark or always light, [the form matches it](web.html#match-your-site).
 
 ## Web SDK 0.2.0 (2026-12-25)
 
