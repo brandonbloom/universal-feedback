@@ -45,18 +45,17 @@ struct SignatureLine: View {
     }
 }
 
-struct SignatureMenu: View {
+/// What the draft’s Add menu says about the signature.
+struct SignatureItems: View {
     @Binding var report: Report
     let settings: () -> Void
     @AppStorage(Signature.usualKey) private var usual = true
 
     var body: some View {
-        Menu("Signature", systemImage: "signature") {
-            if !(report.signed ?? usual) {
-                Button("Add Signature", systemImage: "plus") { report.signed = true }
-            }
-            Button("Signature Settings…", systemImage: "gearshape", action: settings)
+        if !(report.signed ?? usual) {
+            Button("Signature", systemImage: "signature") { report.signed = true }
         }
+        Button("Signature Settings…", systemImage: "gearshape", action: settings)
     }
 }
 

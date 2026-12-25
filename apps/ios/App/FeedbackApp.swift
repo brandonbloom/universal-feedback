@@ -602,8 +602,13 @@ struct Editor: View {
                 } else {
                     Button("Add Photos", systemImage: "photo") { choosePhoto = true }.frame(width: 48, height: 44)
                     Button("Add a File", systemImage: "paperclip") { picker = true }.frame(width: 48, height: 44)
-                    if emailTo != nil {
-                        SignatureMenu(report: $report) { showingSignature = true }.frame(width: 48, height: 44)
+                    if !showsFrom || emailTo != nil {
+                        Menu("Add", systemImage: "plus") {
+                            if !showsFrom {
+                                Button("From", systemImage: "person.crop.circle") { showingFrom = true }
+                            }
+                            if emailTo != nil { SignatureItems(report: $report) { showingSignature = true } }
+                        }.frame(width: 48, height: 44)
                     }
                 }
             }
@@ -877,13 +882,7 @@ struct Editor: View {
         if !onlySaves || locked { saveBundle }
         if locked { copyButton } else {
             Divider()
-            if !showsFrom {
-                Button("Add From", systemImage: "person.crop.circle") { showingFrom = true }
-            }
             Toggle("This Is a Security Problem", systemImage: "exclamationmark.shield", isOn: $report.security)
-            if let producer = report.producer, emailTo == nil {
-                Section { Text("Includes “Sent with \(producer.name) \(producer.version)”") }
-            }
         }
     }
 
@@ -1045,6 +1044,7 @@ struct Editor: View {
                 LabeledContent("Visibility", value: site.visibility == .private ? "Private" : site.visibility == .public ? "Public" : "Not stated")
                 if let privacy = site.privacy { Link("Privacy Policy", destination: privacy) }
             }
+            if !locked, let producer = report.producer { LabeledContent("Sent with", value: "\(producer.name) \(producer.version)") }
             if household, !session.needsSignIn, !session.usesDevice { Label("Signed in", systemImage: "checkmark.circle") }
             if household { Link("Security & Privacy", destination: Household.origin.appending(path: "security")) }
         }

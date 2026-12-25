@@ -26,7 +26,7 @@ Check filenames and contents. If a photo includes where it was taken, the draft 
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
-The email ends with a signature. At first it says “Sent with UFB” with a link, which is the same for everyone. Tap **×** beside it to leave it out of this email. To change it or turn it off for later emails, tap the signature button and choose **Signature Settings…**.
+The email ends with a signature. At first it says “Sent with UFB” with a link, which is the same for everyone. Tap **×** beside it to leave it out of this email. To change it or turn it off for later emails, tap **+** below the message and choose **Signature Settings…**.
 
 <img class="screen" src="screens/ios-email.png" alt="iPhone draft addressed to an email address, with Next in the toolbar">
 
@@ -36,7 +36,7 @@ If you don’t have an account in Apple’s Mail app, UFB opens your default mai
 
 <h2 id="from">Say who it’s from</h2>
 
-Most feedback needs no name, so the draft doesn’t ask for one. To add one, tap the ellipsis beside **Send**, choose **Add From**, then tap the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name.
+Most feedback needs no name, so the draft doesn’t ask for one. To add one, tap **+** below the message, choose **From**, then tap the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name.
 
 **From** also appears by itself when it matters: when the destination learns your account or this device, or when a website asks who is writing. **Anonymous** isn’t offered where the receiver would know anyway.
 
