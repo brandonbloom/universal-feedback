@@ -1,0 +1,10 @@
+<resources>
+    <string name="name">Little List</string>
+    <string name="feedback">Feedback</string>
+    <string-array name="tasks">
+        <item>Water the plants</item>
+        <item>Pick a film for Friday</item>
+        <item>Call the plumber</item>
+        <item>Return library books</item>
+    </string-array>
+</resources>

@@ -20,7 +20,7 @@ See [Content types](content.html) for what you can attach, preview and annotate.
 | [Swift](swift.html#swift-embedding) | [Swift executable](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleList) |
 | [Go](go.html#go-embedding) | [Go program](https://github.com/brandonbloom/universal-feedback/tree/main/examples/go) |
 | [Python](python.html#python-embedding) | [Python module](https://github.com/brandonbloom/universal-feedback/tree/main/examples/python) |
-| [Android](android.html#android-embedding) | [Android app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list) |
+| [Android](android.html#android-embedding) | [Android app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list), [Android TV app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list-tv) |
 
 ## How the SDKs work together
 

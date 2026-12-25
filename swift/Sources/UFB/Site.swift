@@ -111,6 +111,13 @@ public struct Delivery: Sendable, Equatable {
     public let report: URL?
     /// Paths of files that still have to arrive.
     public internal(set) var missing: [String]
+
+    public init(ref: String? = nil, page: URL? = nil, report: URL? = nil, missing: [String] = []) {
+        self.ref = ref
+        self.page = page
+        self.report = report
+        self.missing = missing
+    }
 }
 
 extension Connection {

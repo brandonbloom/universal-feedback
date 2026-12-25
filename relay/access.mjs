@@ -47,6 +47,13 @@ export async function authenticate(request, env, keys) {
     }
     return;
   }
+  // An app's server signs in as itself, for people it knows but Access doesn't, such as on a TV.
+  if (typeof payload.common_name === "string" && !payload.email && [payload.aud].flat().includes(ACCESS_AUD)) {
+    const services = (env.APP_SERVICES ?? "").split(",").map(s => s.trim()).filter(Boolean);
+    if (!appMay(request.method, url.pathname) || payload.common_name === env.SERVICE_ID ||
+        !services.includes(payload.common_name)) return;
+    return { kind: "user", subject: await reporter(issuer, "service:" + payload.common_name) };
+  }
   if (payload.common_name != null || typeof payload.sub !== "string" || !payload.sub.trim() ||
       typeof payload.email !== "string" || !payload.email.trim()) return;
   const members = (env.HOUSEHOLD_EMAILS ?? "").split(",").map(s => s.trim().toLowerCase());
