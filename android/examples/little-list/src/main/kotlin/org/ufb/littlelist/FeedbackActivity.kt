@@ -123,7 +123,7 @@ class FeedbackActivity : Activity() {
         val detail = findViewById<TextView>(R.id.detail)
         findViewById<View>(R.id.evidence).apply {
             visibility = if (choice == Choice.DISMISSED) View.GONE else View.VISIBLE
-            background = if (included) null else getDrawable(R.drawable.suggestion)
+            background = if (included) null else getDrawable(R.drawable.suggestion)?.apply { alpha = 80 }
         }
         findViewById<TextView>(R.id.heading).setText(if (included) R.string.files else R.string.suggested)
         findViewById<View>(R.id.include).visibility = if (included) View.GONE else View.VISIBLE

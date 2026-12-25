@@ -1,6 +1,7 @@
 <resources>
     <!-- Dark icons on light system bars. -->
     <style name="App" parent="android:Theme.DeviceDefault.Light">
+        <item name="android:actionMenuTextAppearance">@style/BarAction</item>
         <item name="android:statusBarColor">?android:colorPrimary</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">?android:colorBackground</item>

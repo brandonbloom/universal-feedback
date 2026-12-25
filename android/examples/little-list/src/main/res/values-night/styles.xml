@@ -1,3 +1,9 @@
 <resources>
-    <style name="App" parent="android:Theme.DeviceDefault" />
+    <style name="App" parent="android:Theme.DeviceDefault">
+        <item name="android:actionMenuTextAppearance">@style/BarAction</item>
+    </style>
+
+    <style name="Error">
+        <item name="android:textColor">@android:color/holo_red_light</item>
+    </style>
 </resources>
