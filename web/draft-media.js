@@ -1,6 +1,7 @@
 import { isText } from "./draft.js";
 import { icon } from "./icons.js";
 import { mountMessage } from "./message-editor.js";
+import { mountMarks } from "./message-marks.js";
 
 /** Whether an attachment shows as a picture or video instead of a file. */
 export const isMedia = ({ file }) =>
@@ -77,8 +78,8 @@ export function adoptStyles(root, css) {
 
 /**
  * Show a draft's pictures, videos and files, in the message and below it.
- * An item is an object with a file and optional notes, field and data. See
- * prepareReport. To swap its file, set item.file, then call refresh(item).
+ * An item is an object with a file and optional notes, field and data, and
+ * keepsLocation once the person decides about a photo. See prepareReport. To swap its file, set item.file, then call refresh(item).
  * @param {object} options
  * @param {HTMLElement} options.surface The draft. It gets the wide and moving classes.
  * @param {HTMLTextAreaElement} options.first The first message field.
@@ -91,33 +92,53 @@ export function adoptStyles(root, css) {
  * @param {Function} [options.readOnly] Whether the draft can only be inspected.
  * @param {Function} [options.detached] Called with an item after its removal.
  * @param {Function} [options.prepareField] Called with each message field.
+ * @param {Function} [options.locationRule] Whether photos keep the place they were taken: always, ask or never.
  */
 export function mountMedia({
   surface, first, shelves, changed, rendered = () => {}, hold,
-  locked = () => false, readOnly = () => false, detached = () => {}, prepareField = () => {},
+  locked = () => false, readOnly = () => false, detached = () => {}, prepareField = () => {}, locationRule = () => "never",
 }) {
   const root = surface.getRootNode();
   const overlay = root === document ? document.body : root;
-  const files = [], urls = new Set(), located = new WeakMap();
+  const files = [], urls = new Set(), located = new WeakMap(), cleaned = new WeakMap();
   shelves.id = "items";
   const story = document.createElement("div");
   story.id = "story";
   first.before(story);
-  const editor = mountMessage(story, first, { show: item => mediaBlock(item, true), changed, prepareField });
+  const marks = mountMarks(story.parentNode, { fields: () => editor.fields, locked: () => locked() || readOnly() });
+  const editor = mountMessage(story, first, {
+    show: item => mediaBlock(item, true), changed, prepareField, typed: marks.typed, moved: marks.moved,
+  });
   adoptStyles(root, styles);
 
   // Most people don't expect a photo to say where it was taken.
-  async function warnOfLocations(warning) {
-    const media = files.filter(isMedia).map(item => item.file);
-    if (!media.length) return;
-    const { hasLocation } = await import("./location.js");
-    const found = await Promise.all(media.map(file => {
-      if (!located.has(file)) located.set(file, hasLocation(file).catch(() => false));
-      return located.get(file);
+  const mayHaveLocation = ({ type }) => /^(?:image|video)\//.test(type);
+  /** Whether a file says where it was taken, once it has been read. The draft is drawn again then. */
+  function saysWhere({ file }) {
+    if (!mayHaveLocation(file)) return false;
+    if (!located.has(file)) {
+      located.set(file, undefined);
+      import("./location.js").then(({ hasLocation }) => hasLocation(file)).catch(() => false).then(found => {
+        located.set(file, found);
+        if (found && files.some(item => item.file === file)) render();
+      });
+    }
+    return Boolean(located.get(file));
+  }
+  const keepsLocation = item => item.keepsLocation ?? locationRule() === "always";
+
+  function locationMark(item) {
+    const keeps = keepsLocation(item), title = keeps ? "Location included" : "Location removed";
+    const button = iconAction(title, "place", null, 14), popup = document.createElement("div");
+    button.classList.add("location-mark");
+    if (!keeps) button.replaceChildren(document.createElement("b"));
+    popup.className = "tool-menu location";
+    popup.append(title, action(keeps ? "Remove" : "Put back", keeps ? "Remove" : "Put back", () => {
+      item.keepsLocation = !keeps;
+      update();
     }));
-    const names = media.filter((_, index) => found[index]).map(file => file.name);
-    if (names.length) warning.textContent = names.length === 1 ? names[0] + " includes where it was taken." :
-      `${names[0]} and ${names.length - 1} more include where they were taken.`;
+    bindPopover(button, popup, locked);
+    return [button, popup];
   }
 
   function release(item) {
@@ -129,6 +150,30 @@ export function mountMedia({
 
   const api = {
     editor,
+    marks,
+    /** Files that say where they were taken, if the person still has to decide about that. */
+    async undecided() {
+      if (locationRule() !== "ask") return [];
+      const { hasLocation } = await import("./location.js");
+      const open = files.filter(item => item.keepsLocation === undefined && mayHaveLocation(item.file));
+      const found = await Promise.all(open.map(({ file }) => hasLocation(file)));
+      return open.filter((_, index) => found[index]);
+    },
+    /** The message and items as they leave this device, for prepareReport. The draft keeps its originals. */
+    async outgoing() {
+      const copies = new Map();
+      for (const item of files) {
+        if (!mayHaveLocation(item.file) || keepsLocation(item)) continue;
+        const { hasLocation, withoutLocation } = await import("./location.js");
+        if (!cleaned.has(item.file)) cleaned.set(item.file, await hasLocation(item.file) ? await withoutLocation(item.file) : item.file);
+        copies.set(item.file, cleaned.get(item.file));
+      }
+      const swap = file => copies.get(file) ?? file;
+      return {
+        message: editor.blocks().map(block => block.file ? { file: swap(block.file) } : block),
+        items: api.items.map(item => ({ ...item, file: swap(item.file) })),
+      };
+    },
     /** Every attached item, in the order it was added. */
     files,
     /** Every attached item, starting with the ones in the message. */
@@ -150,6 +195,7 @@ export function mountMedia({
       files.forEach(release);
       files.splice(0, files.length, ...items);
       editor.set(blocks);
+      marks.reset();
       api.render();
     },
     /** Show an item again after its file changed. */
@@ -259,7 +305,10 @@ export function mountMedia({
       open.append(el);
       block.append(open);
     } else block.append(el);
-    if (!readOnly()) block.append(...mediaMenu(item, el, placed, enlarge));
+    if (!readOnly()) {
+      if (saysWhere(item)) block.append(...locationMark(item));
+      block.append(...mediaMenu(item, el, placed, enlarge));
+    }
     if (!placed) block.append(caption(item));
     if (item.notes?.length) {
       const badge = document.createElement("span");
@@ -375,6 +424,7 @@ export function mountMedia({
     block.className = "attachment";
     const row = caption(item);
     row.insertAdjacentHTML("afterbegin", icon("file"));
+    if (!readOnly() && saysWhere(item)) row.lastChild.before(...locationMark(item));
     block.append(row);
     if (isText(file.type)) block.append(excerpt(file));
     describe(item, block);
@@ -412,13 +462,6 @@ export function mountMedia({
       summary.textContent = title + " · " + count;
       section.append(summary, ...contents);
       shelves.append(section);
-    }
-    if (!fixed) {
-      const warning = document.createElement("small");
-      warning.id = "locations";
-      warning.setAttribute("role", "status");
-      shelves.append(warning);
-      warnOfLocations(warning);
     }
     rendered();
   }
@@ -459,7 +502,6 @@ const styles = `
   #items>details,#items>div{border-top:1px solid var(--edge)}
   #items{font-size:14px}
   #items>details,#items>div{padding:6px 0 10px}
-  #locations{padding:6px 0 10px;overflow-wrap:anywhere}#locations:empty{display:none}
   #items summary{padding:6px 0;font-size:13px;color:var(--muted)}
   #items .line{margin-top:0;justify-content:space-between;font-size:14px;gap:8px;flex-wrap:nowrap}
   #items .line>.icon{color:var(--muted)}
@@ -469,6 +511,12 @@ const styles = `
   .gallery .thumbnail{display:block;width:100%}
   .gallery .thumbnail,.gallery video{width:100%;aspect-ratio:16/10;background:var(--soft);border:1px solid var(--edge);border-radius:9px;overflow:hidden}
   .gallery img{width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0}
+  .location-mark{min-width:26px;min-height:20px;border-radius:6px;background:#101a28da!important;color:white!important}
+  .location-mark b{width:16px;height:6px;border-radius:2px;background:white}
+  .attachment>.location-mark{position:absolute;top:8px;left:8px;z-index:1}
+  .attachment>.location-mark::after{content:"";position:absolute;inset:-8px}
+  .location-mark~.comments{left:42px}
+  .tool-menu.location:popover-open{display:flex;align-items:center;gap:4px;padding-left:12px;font-size:13px}
   .comments{position:absolute;top:8px;left:8px;background:#101a28da;color:white;font-size:12px;border-radius:6px;padding:3px 8px;pointer-events:none}
   #items pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:12px;line-height:1.5;margin:0 0 10px 26px;padding:8px 10px;border-radius:8px;background:var(--soft);color:var(--muted)}
 

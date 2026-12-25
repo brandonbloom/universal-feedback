@@ -1,7 +1,7 @@
 // Edit a message as text with whole pictures between its paragraphs. There is
 // always a text field before, between and after pictures, so a person can keep
 // writing anywhere without first asking for a new block.
-export function mountMessage(container, first, { show, changed, prepareField }) {
+export function mountMessage(container, first, { show, changed, prepareField, typed = () => {}, moved = () => {} }) {
   // Fields and items alternate. The first and last entries are always fields.
   let entries = [{ field: first }];
   let active;
@@ -14,6 +14,7 @@ export function mountMessage(container, first, { show, changed, prepareField }) 
   function adopt(field) {
     field.addEventListener("input", () => {
       fit(field);
+      typed();
       changed();
     });
     field.addEventListener("focus", () => { active = field; });
@@ -72,6 +73,7 @@ export function mountMessage(container, first, { show, changed, prepareField }) 
     }));
     for (const { field } of entries) if (field) fit(field);
     if (container.contains(focused) && root.activeElement !== focused) focused.focus();
+    moved();
   }
 
   // Moving steps over one paragraph at a time, so moving back undoes it.
@@ -92,6 +94,8 @@ export function mountMessage(container, first, { show, changed, prepareField }) 
       return entries.filter(entry => entry.field && entry.field.value.trim())
         .map(entry => entry.field.value).join("\n\n");
     },
+    /** Every text field, in reading order. */
+    get fields() { return entries.flatMap(entry => entry.field ?? []); },
     get items() { return entries.filter(entry => entry.item).map(entry => entry.item); },
     /** Text and files in the form that ReportBuilder accepts as a message. */
     blocks() {

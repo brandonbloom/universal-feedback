@@ -263,9 +263,8 @@ export function mountSuggestions({
     showChoices,
   };
 
-  /** Ask about each choice inside a confirmation. The verb is Send or Save. */
-  function showChoices(panel, choices, verb) {
-    const proceed = [...panel.querySelectorAll("button")].at(-1);
+  /** Ask about each choice before the panel's other questions. The verb is Send or Save. */
+  function showChoices(panel, list, proceed, choices, verb) {
     const relabel = () => {
       proceed.textContent = choices.every(({ state, ask }) => state && !ask) ? verb
         : verb + (choices.length === 1 ? " without it" : " as is");
@@ -278,9 +277,9 @@ export function mountSuggestions({
       const name = document.createElement("bdi");
       name.textContent = choice.label;
       row.append(name);
-      if (choice.why) {
+      if (choice.mention || choice.why) {
         const why = document.createElement("small");
-        why.textContent = choice.why;
+        why.textContent = choice.mention ?? choice.why;
         row.append(why);
       }
       const line = document.createElement("div");
@@ -339,7 +338,7 @@ export function mountSuggestions({
       row.append(line);
       return row;
     });
-    panel.querySelector("p").after(...rows);
+    list.before(...rows);
     relabel();
   }
   render();

@@ -6,6 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **The [browser extension](extension.html#settings) and [Bundle Studio](web-app.html#settings) remember your choices.** Settings, behind the gear, has your signature, your destinations and a rule for photo locations. You can trust a place so **Send** stops asking about it.
+- **Fewer questions in the [web form](web.html#checks).** Likely passwords are underlined as you write, with **Remove** and **Keep**. Photos lose their location unless you put it back. **Send** asks everything in one panel. In `openEmail`, `signature` takes the place of `mention`.
 - **The [iPhone app](ios.html#settings) remembers your choices.** Settings are behind the gear in the feedback list. **To** shows who can read your report, and you can trust a place so **Send** stops asking about it. Photos lose their location unless you say otherwise. Likely passwords are underlined as you write.
 - **Read replies and add to a sent report in the [iPhone app](ios.html#read-replies-and-add-to-a-report).** The conversation reads like an email thread, with a reply box at the end that takes photos and files.
 - **The [iPhone app](ios.html#save-or-send) always saves your draft.** Closing keeps it without asking. **Delete Draft** is in the menu beside **Send**.

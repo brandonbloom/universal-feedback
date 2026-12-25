@@ -430,19 +430,6 @@ dialog > :is(header, footer) {
   flex-wrap: wrap;
   gap: 8px;
 }
-.evidence-warning {
-  width: min(430px, 94vw);
-}
-.evidence-warning > strong {
-  font-size: 19px;
-  letter-spacing: -0.4px;
-}
-.evidence-warning p {
-  margin: 10px 0;
-}
-.evidence-warning > button {
-  margin-top: 10px;
-}
 .ask {
   width: min(400px, 94vw);
 }

@@ -1,10 +1,11 @@
 import { openComposer } from "./web/composer.js";
 import { mountDestination, typedMailbox } from "./web/destination.js";
-import { confirmDraft } from "./web/draft.js";
+import { openChoices, placeKey } from "./web/choices.js";
 import { autosave, openDrafts } from "./web/drafts.js";
 import { icon } from "./web/icons.js";
 import { plainText } from "./web/message.js";
 import { securityRoute } from "./web/security.js";
+import { openSettings } from "./web/settings.js";
 import { findSecurityContact, findSite, securityFile, sendReport } from "./web/sink.js";
 import { captureVisibleTab, selectedPageText } from "./web/extension.js";
 
@@ -30,8 +31,25 @@ function iconButton(id, title, name) {
 const header = element("span");
 const newButton = iconButton("new", "New feedback", "compose");
 const openButton = iconButton("open-recent", "Drafts and history", "history");
+const settingsButton = iconButton("settings", "Settings", "gear");
 newButton.hidden = true;
-header.append(newButton, openButton);
+header.append(newButton, openButton, settingsButton);
+
+let canRemember = false;
+try {
+  if (!extension?.inIncognitoContext) {
+    localStorage.removeItem("ufb.rememberFeedback"); // A choice that is gone.
+    canRemember = true;
+  }
+} catch { /* Storage restrictions must never block feedback. */ }
+// A private window forgets its choices when it closes.
+const lasting = () => {
+  if (!canRemember) throw Error("Nothing is kept here");
+  return localStorage;
+};
+const choices = openChoices({
+  getItem: key => lasting().getItem(key), setItem: (key, value) => lasting().setItem(key, value),
+});
 
 // Our own docs send to the collector on this computer, through the page.
 const docs = {
@@ -42,6 +60,8 @@ const docs = {
 let to;
 const tool = {
   header,
+  choices,
+  settings,
   mountDestination: container => to = mountDestination(container, {
     localName: docs.name, suggestions, edited, enter: choose, done: () => tool.draft.focus(),
   }),
@@ -54,7 +74,7 @@ const tool = {
     setAside();
   },
   emailed(report, address) {
-    rememberFeedback(report, address, true);
+    rememberFeedback(report, address, true, remembered({ email: address }));
     setAside();
   },
   changed,
@@ -64,6 +84,11 @@ const tool = {
 const composer = openComposer({ standalone: true, tool });
 const { draft } = tool;
 composer.addEventListener("close", () => window.close());
+
+function settings(pane) {
+  openSettings(draft.root, choices, { pane, changed: () => draft.settingsChanged() });
+}
+settingsButton.onclick = () => settings();
 
 /* ---------- Destination ---------- */
 
@@ -197,6 +222,7 @@ function edited(text, missing, resolved) {
 
 function choose(address) {
   choosing = true;
+  to.set(typedMailbox(address) ?? address);
   return enter(address);
 }
 
@@ -224,16 +250,7 @@ async function enter(address) {
 function suggestions() {
   const places = new Map();
   if (openSite) places.set(placeName(openSite), { detail: "The open page’s site", pick: () => { choosing = true; use(openSite); } });
-  let sent = [];
-  try {
-    if (canRemember) sent = readHistory();
-  } catch { /* Unreadable history has nothing to suggest. */ }
-  for (const { recipient } of sent) {
-    // Our own collector takes feedback only from our docs.
-    if (!recipient || recipient === new URL(docs.send.url).origin) continue;
-    const title = recipient.replace("https://", "");
-    if (!places.has(title)) places.set(title, { pick: () => choose(title) });
-  }
+  for (const { name } of choices.destinations) if (!places.has(name)) places.set(name, { pick: () => choose(name) });
   return [...places].map(([title, place]) => ({ title, ...place }));
 }
 
@@ -241,7 +258,7 @@ function showDestination(missing, text) {
   const route = secure?.route;
   if (route?.kind === "email") {
     shown = undefined;
-    return draft.setDestination({ email: route.contact.email }, { text, security: secure });
+    return draft.setDestination({ email: route.contact.email, ...remembered({ email: route.contact.email }) }, { text, security: secure });
   }
   if (!site || secure && !["typed", "usual"].includes(route?.kind)) {
     shown = undefined;
@@ -258,7 +275,7 @@ function showDestination(missing, text) {
   }
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only.", blocked: true, form, text, security: secure });
   draft.setDestination({
-    name, visibility, privacy, email, url: send?.url,
+    name, visibility, privacy, email, url: send?.url, ...remembered(site),
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
@@ -266,11 +283,21 @@ function showDestination(missing, text) {
         transport: site.docs ? throughPage(tab)
           : (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(120000) }),
       });
-      rememberFeedback(report, site.docs ? new URL(send.url).origin : site.origin);
+      rememberFeedback(report, site.docs ? new URL(send.url).origin : site.origin, false, remembered(site));
       finish();
       return answer;
     },
   }, { form, text, security: secure });
+}
+
+/** What this device calls a place, and the other host that gets its reports, if there is one. */
+function remembered({ docs, email, origin, send, visibility }) {
+  if (docs) return {};
+  const forwards = !email && new URL(send.url).host;
+  return {
+    label: placeName({ email, origin }), key: placeKey({ email, origin, send: send?.url, visibility }),
+    forwards: forwards && forwards !== new URL(origin).host ? forwards : undefined,
+  };
 }
 
 /* ---------- Delivery ---------- */
@@ -428,20 +455,22 @@ async function offerToPage(tab, file) {
 
 const historyKey = "ufb.exports";
 const recent = $("#recent"), clear = $("#clear"), list = $("#exports");
-let canRemember = false;
-try {
-  if (!extension?.inIncognitoContext) {
-    localStorage.removeItem("ufb.rememberFeedback"); // A choice that is gone.
-    canRemember = true;
-  }
-} catch { /* Storage restrictions must never block feedback. */ }
 
 const when = date => new Date(date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const readHistory = () => JSON.parse(localStorage.getItem(historyKey) ?? "[]").slice(0, 10);
 
-function rememberFeedback(report, recipient, email) {
+// Start with the people that older versions sent to. Those didn't note who could read a site.
+try {
+  if (choices.isNew) for (const { recipient, date } of readHistory().reverse()) {
+    const email = recipient && typedMailbox(recipient);
+    if (email) choices.record(placeKey({ email }), email, date);
+  }
+} catch { /* Unreadable history has nothing to teach. */ }
+
+function rememberFeedback(report, recipient, email, place) {
   // Details of a security problem shouldn't linger on this device.
   if (!canRemember || report.fields.security === "yes") return;
+  if (place?.key) choices.record(place.key, place.label);
   try {
     const entry = { id: report.fields.id, email, subject: report.fields.subject, message: plainText(report.message, [...report.files.keys()]).trim(),
       files: report.files.size, recipient, date: Date.now() };
@@ -500,7 +529,7 @@ clear.onclick = () => {
 };
 $("#studio").onclick = async () => {
   // A new tab closes the popup. Without storage the draft goes with it.
-  if (!draft.empty && !await save() && !await confirmDraft({ message: "", types: [], root: draft.root, notices: ["Opening Studio closes this draft."], proceed: "Open Studio" })) return;
+  if (!draft.empty && !await save() && !await draft.askToDelete("Keep writing", "Open Studio and lose this draft?", "Open Studio")) return;
   try {
     await tabs.create({ url: "http://127.0.0.1:57704/app/#recent" });
   } catch {

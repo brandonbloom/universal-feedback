@@ -113,7 +113,7 @@ with sync_playwright() as playwright:
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
         "report.js", "message.js", "message-editor.js", "from.js", "destination-details.js", "icons.js", "signature.js",
-        "drafts.js",
+        "drafts.js", "message-marks.js", "secrets.js", "send-check.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {
@@ -247,12 +247,12 @@ with sync_playwright() as playwright:
     page.keyboard.press("Escape")
     expect(discard).to_have_count(0)
     expect(page.locator("#items pre")).to_have_text("one.txt")
-    # Only a picture that says where it was taken gets a warning.
+    # A picture leaves out where it was taken, and only one that says so gets a mark.
     exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x02" + bytes(16)
-    for name, data, warning in [("plain.jpg", b"\xff\xd8", ""), ("park.jpg", b"\xff\xd8" + exif, "park.jpg includes where it was taken.")]:
+    for name, data, marks in [("plain.jpg", b"\xff\xd8", 0), ("park.jpg", b"\xff\xd8" + exif, 1)]:
         page.locator("input[type=file]").set_input_files({"name": name, "mimeType": "image/jpeg", "buffer": data})
         expect(page.get_by_role("button", name=f"Enlarge {name}")).to_be_visible()
-        expect(page.locator("#locations")).to_have_text(warning)
+        expect(page.locator(".location-mark")).to_have_count(marks)
     page.get_by_role("button", name="Delete draft").click()
     discard.get_by_text("Delete draft", exact=True).click()
     expect(page.locator("#close")).to_have_count(0)
@@ -434,11 +434,9 @@ with sync_playwright() as playwright:
         });
     }""")
     page.get_by_role("button", name="Send", exact=True).click()
-    checks = page.get_by_role("dialog", name="Check your draft")
-    expect(checks).to_contain_text("https://example.invalid")
-    expect(checks).to_contain_text("potentially sensitive text")
-    expect(checks).not_to_contain_text("private@example.invalid")
-    checks.get_by_text("Cancel", exact=True).click()
+    checks = page.get_by_role("dialog", name="Send to example.invalid?")
+    expect(checks).to_contain_text("Your feedback includes an email address.")
+    checks.get_by_text("Back to draft", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.locator("#subject")).to_have_value("private@example.invalid")
     page.get_by_role("button", name="Delete draft").click()
@@ -453,18 +451,18 @@ with sync_playwright() as playwright:
         });
     }""")
     expect(page.locator("#suggestions .quote")).to_have_text("Visible")
-    warn = page.get_by_role("dialog", name="Check your draft")
+    warn = page.locator(".send-check")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(warn).to_contain_text("a screenshot")
     expect(warn).not_to_contain_text("Selected text")
-    warn.get_by_text("Cancel", exact=True).click()
+    warn.get_by_text("Back to draft", exact=True).click()
     assert page.evaluate("sent.length") == 1
     expect(page.get_by_label("Message", exact=True)).to_be_enabled()
     save_bundle(page)
     expect(warn).to_contain_text("a screenshot")
-    warn.get_by_text("Cancel", exact=True).click()
+    warn.get_by_text("Back to draft", exact=True).click()
     page.get_by_role("button", name="Send", exact=True).click()
-    warn.get_by_text("Send anyway", exact=True).click()
+    warn.get_by_text("Send", exact=True).click()
     expect(details).to_be_visible()
     page.keyboard.press("Escape")
     expect(success).to_have_count(0)
@@ -682,7 +680,13 @@ with sync_playwright() as playwright:
     menu("b.png", "Move down")
     assert story() == ["One.", "[a [1].png]", "Two. Three.", "[b.png]", "Four."]
     page.get_by_role("button", name="Actions for b.png").hover()
-    page.get_by_role("button", name="Actions for b.png").drag_to(first, target_position={"x": 20, "y": 3})
+    # The draft grows a place to drop as the drag starts, so look for the text again after that.
+    page.mouse.down()
+    first.hover(position={"x": 20, "y": 10})
+    expect(page.locator(".composer.moving")).to_be_visible()
+    page.wait_for_timeout(50)
+    first.hover(position={"x": 20, "y": 3})
+    page.mouse.up()
     assert story() == ["", "[b.png]", "One.", "[a [1].png]", "Two. Three.\n\nFour."]
     menu("b.png", "Move to gallery")
     assert story() == ["One.", "[a [1].png]", "Two. Three.\n\nFour."]
@@ -746,8 +750,8 @@ with sync_playwright() as playwright:
     form.get_by_label("Steps", exact=True).fill("Sort")
     expect(page.locator("#notice")).to_have_text("Anyone can read this report.")
     page.get_by_role("button", name="Send", exact=True).click()
-    warn = page.get_by_role("dialog", name="Check your draft")
-    expect(warn).to_contain_text("Anyone will be able to read this report")
+    warn = page.locator(".send-check")
+    expect(warn).to_contain_text("Anyone can read what you send")
     expect(warn).to_contain_text("Lists <b>titles</b>")
     expect(warn).not_to_contain_text("Selected text")
     expect(warn.locator("[aria-pressed=true]")).to_have_count(0)
@@ -890,7 +894,7 @@ with sync_playwright() as playwright:
         });
     }""")
     page.locator("#send").click()
-    page.get_by_role("dialog", name="Check your draft").get_by_role("button", name="Report it privately").click()
+    page.locator(".send-check").get_by_role("button", name="Report it privately").click()
     panel = page.get_by_role("region", name="Security problem")
     expect(panel).to_contain_text("This goes to security@example.org.")
     page.evaluate("window.mailed = undefined")
@@ -904,7 +908,7 @@ with sync_playwright() as playwright:
     expect(panel).to_be_visible()
     panel.get_by_role("button", name="Not a security problem").click()
     page.locator("#send").click()
-    page.get_by_text("Send anyway").click()
+    page.locator(".send-check .send").click()
     expect(page.get_by_role("dialog", name="Feedback sent")).to_be_visible()
     assert page.evaluate("sent.map(fields => fields.security ?? null)") == [None]
     page.keyboard.press("Escape")

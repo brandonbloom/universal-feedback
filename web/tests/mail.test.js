@@ -18,7 +18,7 @@ test("an email reads like any other, with one optional line about UFB", async ()
     subject: "The captions freeze after I skip ahead.",
     text: plain + "\nSent with UFB: https://ufb.brandonbloom.name/\n",
   });
-  assert.equal((await emailText(report, { mention: false })).text, plain);
+  assert.equal((await emailText(report, { signature: "" })).text, plain);
   const titled = await writeReport({ message: "x", fields: { subject: "Captions" } });
   assert.equal((await emailText(titled)).subject, "Captions");
   const long = await emailText(await writeReport({ message: "one two three ".repeat(10) }));

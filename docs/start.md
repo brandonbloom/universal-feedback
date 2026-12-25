@@ -19,7 +19,7 @@ Choose **Feedback** in the header or the floating speech bubble as you scroll. W
 
 Choose **Annotate page** to comment on an element or drag a box around an area. Select a short heading and choose [Track changes](annotations.html#copy-edits) to suggest a rewrite. You can also preview a color or spacing change. Choose **Done** to return to your draft. You can edit or remove comments before you send. [Page annotations](annotations.html#page-annotations) work without a screenshot.
 
-To point out a passage, select it before opening **Feedback**. Check the suggested text and choose **+** to attach it as `selection.txt` or **×** to leave it out. You can change your mind while editing. If you leave it undecided, it stays out. If you mention an attachment you forgot to add, **Check your draft** opens first. Choose **Cancel** to edit or go ahead without it.
+To point out a passage, select it before opening **Feedback**. Check the suggested text and choose **+** to attach it as `selection.txt` or **×** to leave it out. You can change your mind while editing. If you leave it undecided, it stays out. If you mention an attachment you forgot to add, **Send** asks first. Choose **Back to draft** to edit or go ahead without it.
 
 Paste an image into the message, drop files onto the draft or choose **Attach**. Check the file list and remove anything you want to leave out. Choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.
 
