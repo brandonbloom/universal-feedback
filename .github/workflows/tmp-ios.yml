@@ -2,6 +2,9 @@ name: Temporary iPhone checks
 on:
   push:
     branches: [claude/project-thread-9idbhg]
+concurrency:
+  group: tmp-ios
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

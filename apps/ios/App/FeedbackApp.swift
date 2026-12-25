@@ -564,19 +564,7 @@ struct Editor: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { space = $0 }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // Send is right above.
-            if let problem {
-                HStack(alignment: .firstTextBaseline) {
-                    Problem(text: problem)
-                    Spacer(minLength: 0)
-                    RemoveButton(name: "message") { self.problem = nil }.padding(.vertical, -12)
-                }
-                .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
-                .background(.bar)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
+        .safeAreaInset(edge: .top, spacing: 0) { problemBar }
         .safeAreaInset(edge: .bottom, spacing: 0) { attachBar }
         .animation(.snappy, value: problem)
         .animation(.snappy, value: showsFrom)
@@ -592,6 +580,20 @@ struct Editor: View {
         }
         .onChange(of: DraftSnapshot(report)) { problem = nil }
         .sheet(isPresented: $showingSignature) { SignatureSettings() }
+    }
+
+    /// Right under the button that ran into it.
+    @ViewBuilder private var problemBar: some View {
+        if let problem {
+            HStack(alignment: .firstTextBaseline) {
+                Problem(text: problem)
+                Spacer(minLength: 0)
+                RemoveButton(name: "message") { self.problem = nil }.padding(.vertical, -12)
+            }
+            .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
+            .background(.bar)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
     }
 
     private var attachBar: some View {
@@ -750,7 +752,7 @@ struct Editor: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More options", systemImage: moreIcon) { options }.disabled(busy)
                 }
-                if !locked {
+                if !report.delivered {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .confirmationAction) { mainAction }
                 }
@@ -955,8 +957,12 @@ struct Editor: View {
                 .padding(.horizontal, DraftSpace.margin).padding(.vertical, 16)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { problemBar }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !report.delivered || busy { retryBar }
+            if busy {
+                ProgressView { Text(status) }.progressViewStyle(TightProgress())
+                    .padding(.horizontal, 10).frame(minHeight: 44).modifier(FloatingBar()).padding(.vertical, 8)
+            }
         }
         .animation(.snappy, value: problem)
     }
@@ -980,20 +986,6 @@ struct Editor: View {
             }
         }
         .font(.callout).foregroundStyle(.secondary).tint(.secondary)
-    }
-
-    private var retryBar: some View {
-        HStack(spacing: 12) {
-            Group {
-                if busy { ProgressView { Text(status) }.progressViewStyle(TightProgress()) }
-                else if let problem { Problem(text: problem) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !report.delivered { sendButton.controlSize(.large).fixedSize() }
-        }
-        .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
     }
 
     private func tracking(_ tracked: HouseholdReport) -> some View {
