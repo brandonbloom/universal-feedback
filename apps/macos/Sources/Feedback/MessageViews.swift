@@ -33,6 +33,20 @@ private struct MediaIcon<File: DraftFile>: View {
     }
 }
 
+/// Small signs on files that leave changed. Each app decides which files have one.
+struct FileMarks {
+    var mark: @MainActor (UUID) -> AnyView? = { _ in nil }
+}
+
+private struct FileMarksKey: EnvironmentKey { static let defaultValue = FileMarks() }
+
+extension EnvironmentValues {
+    var fileMarks: FileMarks {
+        get { self[FileMarksKey.self] }
+        set { self[FileMarksKey.self] = newValue }
+    }
+}
+
 private struct CommentCount: View {
     let count: Int
 
@@ -94,6 +108,7 @@ struct PlacedMedia<File: DraftFile, Actions: View>: View {
     var comments = 0
     let open: (() -> Void)?
     @ViewBuilder let actions: Actions
+    @Environment(\.fileMarks) private var marks
 
     var body: some View {
         let image = Thumbnails.image(file)
@@ -117,6 +132,7 @@ struct PlacedMedia<File: DraftFile, Actions: View>: View {
         .overlay(alignment: .bottomTrailing) { CommentCount(count: comments).allowsHitTesting(false) }
         .clipShape(shape)
         .overlay(shape.stroke(.separator))
+        .overlay(alignment: .bottomLeading) { marks.mark(file.id)?.padding(7) }
         .overlay(alignment: .topTrailing) {
             ActionsMenu(name: file.info.name, overPicture: true) { actions }
         }
@@ -132,6 +148,7 @@ struct GalleryMedia<File: DraftFile, Actions: View>: View {
     let open: (() -> Void)?
     let remove: (() -> Void)?
     @ViewBuilder let actions: Actions
+    @Environment(\.fileMarks) private var marks
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9)
@@ -151,6 +168,7 @@ struct GalleryMedia<File: DraftFile, Actions: View>: View {
             .overlay(alignment: .bottomTrailing) { CommentCount(count: comments).allowsHitTesting(false) }
             .clipShape(shape)
             .overlay(shape.stroke(.separator))
+            .overlay(alignment: .bottomLeading) { marks.mark(file.id)?.padding(7) }
             .overlay(alignment: .topTrailing) {
                 ActionsMenu(name: file.info.name, overPicture: true) { actions }
             }

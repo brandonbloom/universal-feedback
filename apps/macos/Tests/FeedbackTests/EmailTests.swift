@@ -210,7 +210,7 @@ final class EmailTests: XCTestCase {
         model.useEmail("sam@example.org")
         await model.openEmail { XCTFail() }
         let checks = try XCTUnwrap(model.sendChecks)
-        XCTAssertTrue(checks.message.contains("Drag log.txt into the email"))
+        XCTAssertEqual(checks.questions, [.unattached(["log.txt"])])
         XCTAssertTrue(mail.opened.isEmpty)
         var closed = false
         await model.openEmail(confirmed: checks) { closed = true }
@@ -223,7 +223,7 @@ final class EmailTests: XCTestCase {
         let store = DraftStore(directory: scratch.appendingPathComponent("Drafts"))
         let model = Composer()
         model.configureReceiver(port: "50123", approval: nil)
-        model.recentAddresses = { ["sam@example.org", "alex@example.org", "Sam@example.org"] }
+        model.choices = .remembering(["sam@example.org", "alex@example.org"])
         await model.restoreDrafts(from: store)
         XCTAssertEqual(model.destinationText, "Local feedback")
         XCTAssertEqual(model.destinationSuggestions(for: nil).map(\.title), ["Local feedback", "sam@example.org", "alex@example.org"])
@@ -270,7 +270,7 @@ final class EmailTests: XCTestCase {
         XCTAssertNil(model.receiver)
 
         // A long history must not run past the window. Typing still finds every address.
-        model.recentAddresses = { (1...20).map { "person\($0)@example.org" } }
+        model.choices = .remembering((1...20).map { "person\($0)@example.org" })
         model.enterDestination("")
         XCTAssertEqual(model.destinationSuggestions(for: "").count, 8)
         XCTAssertEqual(model.destinationSuggestions(for: "person20").map(\.title), ["person20@example.org"])
@@ -304,8 +304,8 @@ final class EmailTests: XCTestCase {
         model.useEmail("sam@example.org")
         model.draft.message = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456"
         await model.openEmail {}
-        XCTAssertTrue(try XCTUnwrap(model.sendChecks).message.contains("credential"))
-        XCTAssertFalse(try XCTUnwrap(model.sendChecks).message.contains("abcdef"))
+        XCTAssertEqual(model.sendChecks?.questions, [.secret("abcdefghijklmnopqrstuvwxyz123456")])
+        XCTAssertEqual(model.choices.destinations.map(\.name), ["alex@example.org", "sam@example.org"])
     }
 }
 

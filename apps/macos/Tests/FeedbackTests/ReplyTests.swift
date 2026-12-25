@@ -71,7 +71,9 @@ final class ReplyTests: XCTestCase {
     func testADraftRemembersWhatItStillOffered() async throws {
         let undecided = try await leftOut { _ in }
         XCTAssertEqual(undecided?.screenshot?.id, file.id)
-        XCTAssertEqual(undecided?.app, app)
+        XCTAssertNil(undecided?.app, "The rule for app details starts at Always")
+        let without = try await leftOut { $0.includesAppDetails = false }
+        XCTAssertEqual(without?.app, app)
         let dismissed = try await leftOut { $0.capture.excludeSuggestion(from: $0) }
         XCTAssertEqual(dismissed?.screenshot?.id, file.id)
         let used = try await leftOut {

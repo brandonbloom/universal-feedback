@@ -122,7 +122,7 @@ final class CaptureTests: XCTestCase {
     }
 
     @MainActor
-    func testUndecidedSuggestionsAreLeftOutWithoutStoppingSend() async throws {
+    func testUndecidedScreenshotIsLeftOutWithoutStoppingSend() async throws {
         let model = Composer()
         model.configureReceiver(port: "57704", approval: nil)
         model.draft.message = "Search results repeat."
@@ -135,7 +135,7 @@ final class CaptureTests: XCTestCase {
         XCTAssertNil(model.sendChecks)
         let draft = try XCTUnwrap(model.report?.draft)
         XCTAssertTrue(draft.files.isEmpty)
-        XCTAssertNil(draft.app)
+        XCTAssertEqual(draft.app?.name, "Optional app")
         XCTAssertEqual(draft.title?.generated, true)
         XCTAssertNil(model.capture.suggestion)
     }
@@ -202,7 +202,7 @@ final class CaptureTests: XCTestCase {
             XCTAssertNil(model.sendChecks)
             let draft = try XCTUnwrap(model.report?.draft)
             XCTAssertEqual(draft.files.map(\.id), include ? [file.id] : [])
-            XCTAssertNil(draft.app)
+            XCTAssertEqual(draft.app?.name, "Optional app")
             XCTAssertEqual(draft.title?.generated, true)
         }
     }

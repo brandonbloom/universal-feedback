@@ -49,7 +49,7 @@ struct SignatureSettings: View {
     @AppStorage(Signature.usualKey) private var usual = true
 
     var body: some View {
-        Section {
+        Form {
             Toggle("Add a signature to new emails", isOn: $usual)
             // Emails are plain text, so this is too. It has room for a name, a role and a few links.
             TextEditor(text: $text)
@@ -63,8 +63,7 @@ struct SignatureSettings: View {
             if text != EmailMessage.mention {
                 Button("Use the Original Signature") { text = EmailMessage.mention }
             }
-        } header: {
-            Text("Email signature")
         }
+        .formStyle(.grouped)
     }
 }

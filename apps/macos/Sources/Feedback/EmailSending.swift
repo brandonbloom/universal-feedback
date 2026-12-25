@@ -57,27 +57,6 @@ struct DefaultMailApp: MailApp {
     }
 }
 
-extension LocalSendChecks {
-    init?(email: EmailMessage, reviewed: ReviewedDraft, screenshotID: UUID?, takesFiles: Bool) {
-        let draft = reviewed.draft
-        let attachments = SendChecks(message: draft.message, mediaTypes: draft.files.map(\.info.mediaType))
-        let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
-        var warnings = [String]()
-        if let attachments { warnings.append(attachments.message) }
-        warnings += email.warnings(for: reviewed.report)
-        // The composer closes when the email opens, so this is the last place to say it.
-        if !takesFiles, !email.files.isEmpty {
-            warnings.append("Your mail app can’t take files from UFB. Drag \(email.files.map(\.name).formatted()) into the email from the Finder window that opens.")
-        }
-        guard !warnings.isEmpty, let link = URL(string: "mailto:" + email.to) else { return nil }
-        id = draft.id
-        endpoint = link
-        missing = attachments?.missing
-        self.screenshotID = offered
-        message = (["Email \(email.to)?"] + warnings).joined(separator: "\n\n")
-    }
-}
-
 extension Composer {
     /// A receiver on this Mac doesn’t ask who is writing, but an email shows its address.
     var sender: Sender {
@@ -99,6 +78,7 @@ extension Composer {
             return
         }
         guard let reviewed = await handOver(to: address, confirmed: confirmed) else { return }
+        remember(reviewed)
         didSend?(reviewed, nil)
         if library != nil {
             guard await deleteDraft(localID) else {
@@ -117,27 +97,26 @@ extension Composer {
         do {
             let draftID = draft.id
             let screenshotID = capture.automatic?.id
-            let snapshot = try draft.review()
+            let asked = ruleQuestions, kept = keptSecrets
+            let snapshot = try await reviewedInBackground()
             let signature = draft.signature()
             let takesFiles = mailApp.takesFiles
-            let (message, checks) = await Task.detached {
+            let (message, questions) = await Task.detached {
                 let message = EmailMessage(to: address, draft: snapshot.draft, fields: snapshot.report.fields, signature: signature)
-                return (message, LocalSendChecks(email: message, reviewed: snapshot, screenshotID: screenshotID,
-                                                 takesFiles: takesFiles))
+                // An address is expected in an email. A password isn’t.
+                var questions = snapshot.questions(kept: kept) + asked
+                if let megabytes = message.oversized { questions.append(.size(megabytes: megabytes)) }
+                // The composer closes when the email opens, so this is the last place to say it.
+                if !takesFiles, !message.files.isEmpty { questions.append(.unattached(message.files.map(\.name))) }
+                return (message, questions)
             }.value
             guard email == address, draftID == draft.id, capture.automatic?.id == screenshotID else {
                 status = "Draft or screenshot changed. Check it and try again."
                 return nil
             }
-            if let checks, checks != confirmed {
-                sendChecks = checks
-                return nil
-            }
-            sendChecks = nil
-            if let confirmed, confirmed != checks {
-                status = "The draft or address changed. Check it and try again."
-                return nil
-            }
+            guard let endpoint = checkedEndpoint else { return nil }
+            let checks = LocalSendChecks(id: draftID, endpoint: endpoint, questions: questions, screenshotID: screenshotID)
+            guard passes(checks, confirmed: confirmed, endpoint: endpoint) else { return nil }
             status = ""
             try await mailApp.open(message)
             return snapshot

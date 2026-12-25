@@ -159,7 +159,6 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         prune()
         parent.addItem(withTitle: "Show All Feedback", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
-        composer.recentAddresses = { [weak self] in self?.entries.compactMap(\.email) ?? [] }
         composer.didSend = { [weak self, weak composer] reviewed, delivery in
             // History would keep an unfixed problem in the open.
             guard !reviewed.draft.security else { return }
@@ -171,6 +170,13 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
                 try? await store.keep(items, for: reviewed.report.id)
                 self?.history.refresh += 1
             }
+        }
+    }
+
+    /// Destinations from before this Mac remembered them.
+    func fill(_ choices: Choices) {
+        for entry in entries.reversed() {
+            if let email = entry.email { choices.record(KnownDestination.id(email: email), name: email, at: entry.date) }
         }
     }
 
@@ -266,7 +272,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     private func confirmClear() {
         let alert = NSAlert()
         alert.messageText = "Clear recent feedback on this Mac?"
-        alert.informativeText = "Sent reports at the receiver and saved drafts stay intact."
+        alert.informativeText = "Sent reports at the receiver, saved drafts and destinations stay intact."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Clear Local History")
         if alert.runModal() == .alertSecondButtonReturn { clear() }

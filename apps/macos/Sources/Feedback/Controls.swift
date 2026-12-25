@@ -186,6 +186,7 @@ extension CGSize {
     /// The windows’ first sizes. After that they open the way the person left them.
     static let draftWindow = CGSize(width: 720, height: 640)
     static let feedbackWindow = CGSize(width: 1060, height: 700)
+    static let settingsWindow = CGSize(width: 780, height: 540)
 }
 
 extension NSWindow {

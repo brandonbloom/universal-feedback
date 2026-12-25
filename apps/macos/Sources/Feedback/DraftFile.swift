@@ -8,8 +8,8 @@ struct FileInfo: Codable, Equatable, Sendable {
     let name, mediaType, sha256: String
     let size: Int
 
-    init(name: String, mediaType: String, data: Data) {
-        id = UUID()
+    init(id: UUID = UUID(), name: String, mediaType: String, data: Data) {
+        self.id = id
         self.name = name
         self.mediaType = mediaType
         sha256 = data.sha256

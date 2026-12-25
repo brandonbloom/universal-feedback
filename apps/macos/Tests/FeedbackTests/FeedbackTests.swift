@@ -51,6 +51,7 @@ final class FeedbackTests: XCTestCase {
     func testConsentAndReset() throws {
         let model = Composer()
         let app = SelectedApp(name: "Example", version: "1")
+        model.choices.setUsual(.never, for: .app)
         model.suggestion = app
         model.draft.message = "  A suggestion  "
         model.review()

@@ -194,7 +194,7 @@ In a **+** menu, name an item after what it adds: **From**, **Signature**. Label
 | Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Once the mail app has it, assume it was sent: close the draft and keep the report with the sent ones. Say anything the person must still do, such as attaching a file, before that. Keep the draft if the mail app can’t open, says it wasn’t sent, or can’t be seen from the browser. |
 | Sharing a page name and web app version | **Include page details** |
 | A system permission would help | Say what it’s for, beside **Allow**. Stay with the person through System Settings and bring them back to the draft. |
-| A screenshot seems to be missing | **Send without a screenshot?** · **Add Screenshot** · **Send Anyway** |
+| A screenshot seems to be missing | “You mention a screenshot, but no image is attached.” · **Add Screenshot** |
 | Delivery succeeds | **Feedback #45 sent** |
 | Retrying could fix a failure | **Couldn’t send** · **Retry** |
 
@@ -260,6 +260,20 @@ On iPhone, iPad, Mac and Android, use the system’s own toolbar and menus for t
 
 The line about UFB is a signature. Show it in gray where it will be sent, with an **×** that leaves it out of this draft. The **+** menu brings it back. Where an app has settings, they hold the text and the usual choice, in an editor with room for several lines. Changing one draft never changes the usual choice.
 
+<h3 id="rules">Remember choices, and ask once</h3>
+
+Pick the quietest of these that works:
+
+1. If the person can’t do anything about it, say nothing.
+2. If it’s worth a glance, show an icon with a tip.
+3. If it’s new, risky or only the person can say, ask when they choose **Send**. Put every question in one panel, with **Back to Draft** beside **Send**.
+
+Logs, app details and photo locations each follow a rule: **Always**, **Ask** or **Never**. A destination can have its own, and one more covers everywhere else. The draft shows what a rule added, with an **×** that leaves it out this once. A box in the panel turns an answer into the rule for that destination. A missing screenshot or an oversized email has no such box, because the answer depends on the draft.
+
+Settings list the places a person has sent feedback under **Destinations**, and **To** suggests from the same list. Remember an answer for the place, its address and who can read it. If any of those change, treat it as a new place: ask as usual, and make it plain that a public place is public. Don’t explain the change. Keep all of this on the device. A security report leaves no trace in it. A form embedded in a site remembers nothing.
+
+Underline a likely password or key while the person writes, after a pause. Offer **Remove** and **Keep**, and show the real text, since it’s theirs. Ask at **Send** only if they chose neither.
+
 ### Marks and colors mean one thing
 
 | Mark or color | Means |
@@ -268,6 +282,8 @@ The line about UFB is a signature. Show it in gray where it will be sent, with a
 | Globe | Public. Don’t use it for a website or address. |
 | Icon before the recipient’s name | What kind of place it is: an envelope for email, the UFB plug for a site that takes UFB reports, a service’s own logo |
 | Sparkles | Written on this device by software. **×** clears it. |
+| Black bar | Removed before sending. The tip says what, with **Put Back** where possible. In text, the reader sees `[removed]`. |
+| Red underline | Looks like a password or key |
 | Paperclip, camera | Add files, capture the screen |
 | Red | It failed or can’t go there |
 | Orange | Unconfirmed, or waiting for the person |
