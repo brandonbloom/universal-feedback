@@ -9,22 +9,24 @@ extension ColorScheme {
 }
 
 #if os(iOS)
-/// The one button that finishes what the screen is for.
-private struct MainButton: ViewModifier {
-    @Environment(\.colorScheme) private var colors
-    @Environment(\.isEnabled) private var enabled
-
-    func body(content: Content) -> some View {
-        content
-            .foregroundStyle(enabled ? AnyShapeStyle(colors.feedbackBackground) : AnyShapeStyle(.secondary))
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-            .tint(colors.feedbackForeground)
-    }
-}
-
 extension View {
-    /// Put `disabled` after this, so the button can look disabled.
-    func mainButton() -> some View { modifier(MainButton()) }
+    /// The one button that finishes what the screen is for, in the system’s own glass and color.
+    @ViewBuilder func mainButton() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        }
+    }
+
+    /// A button beside the main one.
+    @ViewBuilder func sideButton() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
+        }
+    }
 }
 #endif
 

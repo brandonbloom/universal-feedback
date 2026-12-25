@@ -226,7 +226,6 @@ struct SendConfirmation {
 }
 
 struct Editor: View {
-    @Environment(\.colorScheme) private var colors
     @State private var confirmation = SendConfirmation()
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -317,7 +316,7 @@ struct Editor: View {
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 HStack(spacing: 12) {
-                    Button("Details") { confirmation.showDetails() }.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
+                    Button("Details") { confirmation.showDetails() }.sideButton()
                     Button("Done") { finishSend() }.mainButton()
                 }.controlSize(.large).padding(.top, 6)
             }
@@ -617,7 +616,7 @@ struct Editor: View {
             // Only when there is a picture to paste. The system asks no question for this button.
             if canPaste, !busy {
                 PasteButton(supportedContentTypes: [.image], payloadAction: pasteImages)
-                    .labelStyle(.titleAndIcon).buttonBorderShape(.capsule).tint(colors == .dark ? .accentColor : colors.feedbackForeground)
+                    .labelStyle(.titleAndIcon).buttonBorderShape(.capsule)
                     .accessibilityLabel("Paste images")
             }
         }
