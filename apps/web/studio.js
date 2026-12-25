@@ -381,10 +381,14 @@ function snapshot(manual) {
     imported,
     manual,
     // Details of a security problem shouldn’t linger on this device after it is reported.
-    // What a report left out stays in memory.
-    receipts: manual ? [] : receipts.filter(receipt => receipt.sent?.fields.security !== "yes")
-      .map(({ left, ...receipt }) => receipt),
+    receipts: manual ? [] : receipts.filter(receipt => receipt.sent?.fields.security !== "yes").map(expire),
   };
+}
+
+// What a report left out is offered for 30 days.
+function expire(receipt) {
+  if (receipt.left && Date.now() - Date.parse(receipt.received) > 30 * 864e5) delete receipt.left;
+  return receipt;
 }
 
 function showSaved() {
@@ -464,7 +468,7 @@ async function restore() {
     $("storage").textContent = "";
   } else {
     const known = new Set(receipts.map((r) => r.id));
-    receipts.push(...saved.receipts.filter((r) => !known.has(r.id)));
+    receipts.push(...saved.receipts.filter((r) => !known.has(r.id)).map(expire));
     saved = undefined;
     $("remember").checked = true;
     $("recover").hidden = true;
@@ -1067,6 +1071,7 @@ let reply;
 const replying = () => $("modal").open && !$("follow").hidden;
 
 function startReply(receipt) {
+  expire(receipt);
   reply = replies.get(receipt) ?? { receipt, items: [] };
   replies.set(receipt, reply);
   $("note").value = reply.text ?? "";
@@ -1103,6 +1108,7 @@ function renderReply() {
   if (left.length) $("reply-extra").append(document.createElement("hr"), action("Clear unsent", "Clear unsent", () => {
     receipt.left = receipt.left.filter(item => items.includes(item));
     renderReply();
+    persist();
     $("note").focus();
   }));
   $("post").disabled = !$("note").value.trim() && !items.length;

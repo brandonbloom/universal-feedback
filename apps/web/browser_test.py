@@ -817,12 +817,25 @@ def narrate(browser, base, folder):
     page.get_by_role("button", name="Leave out Setup").click()
     ui("#message").fill("It happens again")
     ui("#send").click()
-    if warning.count():
-        warning.get_by_text("Send anyway").click()
     expect(ui("#status")).to_contain_text("sent")
-    ui("#open").click()
-    ui("#history button").first.click()
-    expect(ui("#post")).to_be_disabled()
+
+    # Someone who keeps feedback in this browser can add it for 30 days.
+    def restore_after(days):
+        page.reload()
+        page.evaluate("""days => {
+            const now = Date.now;
+            Date.now = () => now() + days * 864e5;
+        }""", days)
+        ui("#restore").click()
+        ui("#open").click()
+        ui("#history button").first.click()
+        expect(ui("#post")).to_be_disabled()
+
+    ui("#remember").click()
+    page.locator("dialog.ask").get_by_role("button", name="Replace").click()
+    expect(ui("#storage")).to_have_text("Saved")
+    restore_after(29)
+    expect(ui("#reply-add")).to_be_visible()
     ui("#reply-add").click()
     page.get_by_role("button", name="Browser", exact=True).click()
     expect(ui("#additions bdi")).to_have_text(["Browser"])
@@ -835,6 +848,17 @@ def narrate(browser, base, folder):
     assert replies[0] == replies[1] and "Browser: " in replies[1]
     expect(ui("#additions")).to_be_empty()
     ui("#close").click()
+    send_to("later.test")
+    page.get_by_role("button", name="Leave out Setup").click()
+    ui("#message").fill("Once more")
+    ui("#send").click()
+    expect(ui("#status")).to_contain_text("sent")
+    expect(ui("#storage")).to_have_text("Saved")
+    restore_after(31)
+    expect(ui("#follow")).to_be_visible()
+    expect(ui("#reply-add")).to_be_hidden()
+    ui("#close").click()
+    ui("#remember").uncheck()
 
     # An opened bundle shows the same story, read-only.
     ui("#bundle").set_input_files(path)
