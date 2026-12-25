@@ -11,7 +11,7 @@ const css = `
     background:light-dark(#d3222c14,#ff7b7b26);border-radius:3px}
   /* Cover the words, so the bar is the same everywhere. */
   .mirror b{background:linear-gradient(var(--ink),var(--ink)) center/calc(100% - 2px) 62% no-repeat,var(--paper)}
-  .mark{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}
+  .mark-stop{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}
   .mark-tip:popover-open{display:flex}
   @media(forced-colors:active){.mirror b{background:CanvasText;forced-color-adjust:none}}`;
 
@@ -80,7 +80,7 @@ export function mountMarks(box, { fields, locked }) {
     stops.replaceChildren(...marks.flatMap(item => {
       if (!choices(item).length) return [];
       const stop = action(item.secret === undefined ? "Removed text" : `Looks like a password or key: “${item.secret}”`, "", () => open(item, true));
-      stop.className = "mark";
+      stop.className = "mark-stop";
       stop.onfocus = () => open(item);
       stop.onblur = leave;
       item.stop = stop;

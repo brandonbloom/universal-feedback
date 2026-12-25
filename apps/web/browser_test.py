@@ -126,6 +126,8 @@ def exercise(browser, base, folder):
     ui("#capture").click()
     expect(ui("#status")).to_contain_text("Permission denied")
     ui("#message").fill("See attached screenshot")
+    # The logo survives the styles that the shared parts add.
+    assert ui("header .mark").first.bounding_box()["width"] > 40
     warning = page.locator(".send-check")
     ui("#send").click()
     warning.get_by_text("Back to draft", exact=True).click()
