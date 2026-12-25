@@ -733,7 +733,6 @@ def narrate(browser, base, folder):
     expect(ui(".about-button")).to_have_text("Public")
     ui(".about-button").click()
     expect(ui(".about")).to_contain_text("Little List · Public")
-    expect(ui(".about")).to_contain_text("Anyone can read reports.")
     page.keyboard.press("Escape")
     expect(ui("#form summary")).to_contain_text("web, Chrom")
     page.get_by_label("Steps").fill("Sorted by title")

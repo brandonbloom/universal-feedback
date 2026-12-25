@@ -243,7 +243,7 @@ function showDestination(missing, text) {
   }
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only.", blocked: true, form, text, security: secure });
   draft.setDestination({
-    name, visibility, privacy, email, identity, url: send?.url,
+    name, visibility, privacy, email, url: send?.url,
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");

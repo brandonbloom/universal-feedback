@@ -12,7 +12,7 @@ async function loadSearch() {
     return async term => {
       const {results} = await pagefind.search(term);
       const pages = await Promise.all(results.slice(0, 10).map(hit => hit.data()));
-      return pages.map(page => [page.url, page.meta.title, page.excerpt.replace(/<\/?mark>/g, "")]);
+      return pages.map(page => [page.url, page.meta.title, page.meta.group, page.excerpt.split(/<\/?mark>/)]);
     };
   }
 
@@ -20,11 +20,12 @@ async function loadSearch() {
   const pages = await response.json();
   return term => {
     const words = term.toLowerCase().split(/\s+/);
-    return pages.filter(([, , text]) => words.every(w => text.toLowerCase().includes(w)))
+    return pages.filter(([, , , text]) => words.every(w => text.toLowerCase().includes(w)))
       .sort((a, b) => Number(b[1].toLowerCase().includes(words[0])) - Number(a[1].toLowerCase().includes(words[0])))
-      .slice(0, 10).map(([url, title, text]) => {
+      .slice(0, 10).map(([url, title, group, text]) => {
         const start = Math.max(0, text.toLowerCase().indexOf(words[0]) - 50);
-        return [url, title, text.slice(start, start + 165)];
+        const found = new RegExp(`(${words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+        return [url, title, group, text.slice(start, start + 165).split(found)];
       });
   };
 }
@@ -42,14 +43,22 @@ function update() {
       engine ??= loadSearch();
       const hits = await (await engine)(term);
       if (current !== revision) return;
-      for (const [path, title, excerpt] of hits) {
+      for (const [path, title, group, excerpt] of hits) {
         const url = new URL(path, root);
         if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) continue;
         const link = document.createElement("a");
         link.href = url.href;
         const label = document.createElement("strong");
         label.textContent = title;
-        link.append(label, excerpt);
+        const section = document.createElement("small");
+        section.textContent = group ?? "";
+        link.append(label, section);
+        // Every other part is a match.
+        for (const [i, part] of excerpt.entries()) {
+          const text = document.createElement(i % 2 ? "mark" : "span");
+          text.textContent = part;
+          link.append(text);
+        }
         results.append(link);
       }
       status.textContent = results.childElementCount ? "Top matches" : "No matches. Try another word.";
@@ -60,6 +69,7 @@ function update() {
   }, 120);
 }
 
+trigger.querySelector("kbd").textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 trigger.hidden = false;
 trigger.onclick = () => {
   dialog.showModal();
@@ -73,6 +83,11 @@ dialog.onclose = () => {
 input.oninput = update;
 dialog.onkeydown = event => {
   if (event.isComposing) return;
+  // A browser would only clear the field the first time.
+  if (event.key === "Escape") {
+    event.preventDefault();
+    dialog.close();
+  }
   const active = document.activeElement;
   if (event.key === "Enter" && active === input) results.firstElementChild?.click();
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
