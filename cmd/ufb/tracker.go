@@ -171,6 +171,17 @@ type trackerFile struct {
 	Size    int64  `json:"size"`
 	SHA256  string `json:"sha256"`
 	Missing bool   `json:"missing"`
+	// reply is the ID of the message that brought the file, if it wasn't the report.
+	reply string
+}
+
+// address is where to download the file, under the address of its report.
+func (f trackerFile) address() string {
+	address := "/files/" + url.PathEscape(f.Path)
+	if f.reply != "" {
+		address = "/messages/" + url.PathEscape(f.reply) + address
+	}
+	return address
 }
 
 func (f trackerFile) evidence() queueFile {
@@ -272,10 +283,22 @@ func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.
 		ID       string        `json:"id"`
 		Markdown string        `json:"markdown"`
 		Files    []trackerFile `json:"files"`
-		Messages []ufb.Message `json:"messages"`
+		Messages []struct {
+			ufb.Message
+			Files []trackerFile `json:"files"`
+		} `json:"messages"`
 	}
 	if json.Unmarshal(raw, &s) != nil || s.ID != id || s.Revision.String() != rev || !validStatus(s.Status) {
 		return errors.New("invalid snapshot")
+	}
+	// Files that came with replies are numbered after the report's own.
+	added := make([][]int, len(s.Messages))
+	for i, m := range s.Messages {
+		for _, f := range m.Files {
+			f.reply = m.ID
+			s.Files = append(s.Files, f)
+			added[i] = append(added[i], len(s.Files))
+		}
 	}
 	report, err := ufb.ReadMarkdown([]byte(s.Markdown))
 	if err != nil {
@@ -289,8 +312,9 @@ func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.
 			Missing bool   `json:"missing,omitempty"`
 		}
 		type message struct {
-			From string         `json:"from"`
-			Text evidenceResult `json:"text"`
+			From  string         `json:"from"`
+			Text  evidenceResult `json:"text"`
+			Files []int          `json:"files,omitempty"`
 		}
 		result := struct {
 			trackerStatus
@@ -302,12 +326,12 @@ func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.
 		for i, f := range s.Files {
 			result.Files = append(result.Files, file{i + 1, evidenceKind(f.evidence()), f.Size, f.Missing})
 		}
-		for _, m := range s.Messages {
+		for i, m := range s.Messages {
 			from := "reporter"
 			if m.From == "team" {
 				from = "team"
 			}
-			result.Messages = append(result.Messages, message{from, scrubEvidenceText([]byte(m.Text))})
+			result.Messages = append(result.Messages, message{from, scrubEvidenceText([]byte(m.Text)), added[i]})
 		}
 		return enc.Encode(result)
 	}
@@ -333,7 +357,7 @@ func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.
 	if f.Size < 0 || f.Size > 32<<20 {
 		return errors.New("invalid size")
 	}
-	data, err := r.request(ctx, "GET", path+"/files/"+url.PathEscape(f.Path), rev, nil, f.Size)
+	data, err := r.request(ctx, "GET", path+f.address(), rev, nil, f.Size)
 	if err != nil {
 		return err
 	}

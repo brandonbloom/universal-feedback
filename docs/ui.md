@@ -173,6 +173,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **Edit as New Draft** | Starts a new report from one that is sent or unconfirmed. If delivery is unconfirmed, a tip says that the first copy may have arrived. |
 | **Drafts**, **Sent** | Sections of a list of feedback, in that order. **Needs Your Reply** comes first when there is one. |
 | **Unconfirmed** | Sent, with no answer from the receiver |
+| **Clear Unsent** | Deletes what was captured for a sent report and never sent |
 | **Question**, **Reply**, **You** | Who wrote what in a conversation: a question that waits for an answer, any other message from the receiver, and the person’s own |
 | **Feedback** | The button on a site or in an app that opens the form, and that form’s title |
 
@@ -250,6 +251,16 @@ Give every icon an accessible name and a tip that works by hover, focus or tap. 
 A row shows the subject, then a gray line with the destination, if they differ, and a short date: the time today, **Yesterday**, then **Dec 19**. Without a subject, use the first words of the message. Use the person’s own time zone. Add a colored label only for something that needs them or has changed. Sent and received are the normal case and get no label.
 
 Show an opened report the way it was written, with pictures in place. Replies follow as a conversation, theirs in blue on the left and the person’s in gray on the right. On a wide screen, keep the list beside the open report, and write drafts in that same place.
+
+### Add to a report after sending
+
+A sent report never changes. What the person adds later becomes a new message at the end of the conversation, with its pictures and files in place. It can have files and no words. Once sent, it can’t be edited either.
+
+Give the reply box the same file, capture and **+** controls as a draft. Dropping or pasting a file anywhere on the open report adds it to the reply. Nothing leaves the device before **Send**.
+
+The reply’s **+** menu also lists, by name, what the draft’s menu still offered when the report was sent, such as a suggested screenshot or the app’s details. Use what was captured then, not a new capture. A file the person added and then removed is gone. Keep unsent items on the device for 30 days, or until the report leaves the local list if that is sooner. End that group with **Clear Unsent**. Never store unsent items from a report marked as a security problem.
+
+Leave out the reply box where the receiver gives no address for replies, and keep nothing unsent there. If sending fails, keep the reply and its files in the box, with the problem beside **Send**.
 
 ## Let success be quiet
 
