@@ -25,15 +25,40 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp"
                     android:layout_marginBottom="8dp"
-                    android:accessibilityHeading="true"
-                    android:text="@string/ufb_tv_feedback"
-                    android:textColor="#e3e3e3"
-                    android:textSize="20sp" />
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:accessibilityHeading="true"
+                        android:text="@string/ufb_tv_feedback"
+                        android:textColor="#e3e3e3"
+                        android:textSize="20sp" />
+
+                    <!-- Above the message, so that Down from there goes to Send. -->
+                    <Button
+                        android:id="@+id/ufb_tv_details"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/ufb_tv_quiet"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:paddingStart="12dp"
+                        android:paddingTop="0dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="0dp"
+                        android:stateListAnimator="@null"
+                        android:text="@string/ufb_tv_details"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ufb_tv_quiet_label"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <EditText
                     android:id="@+id/ufb_tv_message"
@@ -93,21 +118,12 @@
             android:gravity="center_vertical">
 
             <TextView
-                android:id="@+id/ufb_tv_details"
+                android:id="@+id/ufb_tv_problem"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="#a8a8a8"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/ufb_tv_problem"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
+                android:gravity="end"
                 android:accessibilityLiveRegion="polite"
                 android:textColor="#f2b8b5"
                 android:textSize="16sp" />

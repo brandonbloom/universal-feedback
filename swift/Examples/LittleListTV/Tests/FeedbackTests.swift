@@ -29,6 +29,22 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(app.buttons["Send"].hasFocus)
     }
 
+    func testDetailsListWhatGoesAlong() {
+        openFeedback()
+        app.typeText("The list jumps to the top.\n")
+        let details = app.buttons["Details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !details.hasFocus { remote.press(.up) }
+        XCTAssertTrue(details.hasFocus)
+        remote.press(.select)
+        let alert = app.alerts["Details"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'App: '")).exists)
+        remote.press(.menu)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Send"].exists)
+    }
+
     private func openFeedback(typing: Bool = true) {
         let button = app.buttons["Feedback"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))

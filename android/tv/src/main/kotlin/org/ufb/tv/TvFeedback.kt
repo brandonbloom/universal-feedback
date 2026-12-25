@@ -26,7 +26,7 @@ fun interface Sender {
  * @param sender Where reports go. The app decides, so the screen shows no address.
  */
 class TvFeedback(private val activity: Activity, private val sender: Sender) {
-    /** Details to send along, such as app and version. The screen shows them. Asked for each new draft. */
+    /** Details to send along, such as app and version. The screen lists them under Details. Asked for each new draft. */
     var fields: () -> Map<String, String> = { emptyMap() }
 
     /**
