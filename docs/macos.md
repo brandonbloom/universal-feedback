@@ -49,7 +49,7 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 1. Open the full form with the arrows in [Quick Feedback](#quick), or choose **New Feedback** in the feedback window.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose the paperclip (Shift-Command-A). One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 3. Type a **Subject** if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
-4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. Anything you leave there stays out of the report. Window titles and source paths are never included.
+4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. A suggestion you dismiss moves to the **+** menu at the bottom. Anything you leave out stays out of the report. Window titles and source paths are never included.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -113,7 +113,7 @@ The composer then closes and lists the report under **Sent**. It can’t see whe
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
 
-Your signature comes last. The original one says “Sent with UFB” with a link, which is the same for everyone. To leave it out of one email, point at it and click **×**. The signature button beside the camera brings it back. Choose **Signature Settings…** there to write your own, or to stop adding one to new emails.
+Your signature comes last. The original one says “Sent with UFB” with a link, which is the same for everyone. To leave it out of one email, point at it and click **×**. To bring it back, open the **+** menu beside the camera and choose **Add Signature**. Choose **Signature Settings…** there to write your own, or to stop adding one to new emails.
 
 <img class="screen" src="screens/mac-email.png" alt="Mac draft addressed to an email address, with Open Email">
 
@@ -123,7 +123,7 @@ Apple Mail receives the files directly. Other mail apps don’t accept files thi
 
 <h2 id="from">Say who it’s from</h2>
 
-To add your name, open the menu beside **Send** and choose **Add From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. The person who gets an email always sees your address, so **Anonymous** isn’t offered there.
+To add your name, open the **+** menu beside the camera and choose **Add From**. Then click the **From** line. Type any name, or choose **Anonymous** to ask the receiver not to find out who you are. Nobody checks a typed name. The person who gets an email always sees your address, so **Anonymous** isn’t offered there.
 
 <h2 id="security">Report a security problem</h2>
 

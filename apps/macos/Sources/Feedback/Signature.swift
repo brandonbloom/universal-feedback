@@ -44,26 +44,6 @@ struct SignatureLine: View {
     }
 }
 
-struct SignatureMenu: View {
-    @Binding var draft: Draft
-    let settings: () -> Void
-    @AppStorage(Signature.usualKey) private var usual = true
-
-    var body: some View {
-        Menu {
-            Button("Add Signature") { draft.signed = true }
-                .disabled(draft.signed ?? usual)
-            Divider()
-            Button("Signature Settings…", action: settings)
-        } label: {
-            Label("Signature", systemImage: "signature")
-        }
-        .menuStyle(.button).menuIndicator(.hidden)
-        .help("Signature")
-        .fixedSize()
-    }
-}
-
 struct SignatureSettings: View {
     @AppStorage(Signature.textKey) private var text = EmailMessage.mention
     @AppStorage(Signature.usualKey) private var usual = true

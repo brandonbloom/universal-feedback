@@ -23,7 +23,11 @@ final class Composer: ObservableObject {
             draftChanged()
         }
     }
-    @Published var suggestion: SelectedApp?
+    @Published var suggestion: SelectedApp? {
+        didSet { dismissedApp = false }
+    }
+    /// The person waved the app away. They can still add it by name.
+    @Published var dismissedApp = false
     var includesAppDetails: Bool {
         get { draft.app != nil }
         set { draft.app = newValue ? suggestion : nil }
@@ -314,11 +318,12 @@ struct Editor: View {
     /// The height between the fields and the footer.
     @State private var space: CGFloat = 0
     @State private var showingFrom = false
+    @AppStorage(Signature.usualKey) private var usuallySigned = true
     @FocusState private var editingSubject: Bool
     @FocusState private var addressing: Bool
     @State private var search = DestinationSearch()
 
-    private var suggestedApp: SelectedApp? { model.includesAppDetails ? nil : model.suggestion }
+    private var suggestedApp: SelectedApp? { model.includesAppDetails || model.dismissedApp ? nil : model.suggestion }
     private var showsFrom: Bool { showingFrom || model.draft.from != nil }
     /// The report no longer changes, even if it still has to arrive.
     private var settled: Bool { model.report != nil }
@@ -498,7 +503,7 @@ struct Editor: View {
                 CaptureControls(model: model) { inspection = $0 }
                 if let app = suggestedApp {
                     SuggestionRow(title: app.text, detail: "The app you were using", name: "app details",
-                                  add: { model.includesAppDetails = true }, dismiss: { model.suggestion = nil }) {
+                                  add: { model.includesAppDetails = true }, dismiss: { model.dismissedApp = true }) {
                         Image(systemName: "macwindow").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
                     }
                 }
@@ -545,7 +550,7 @@ struct Editor: View {
                             .keyboardShortcut("a", modifiers: [.command, .shift])
                             .help("Add Files… (⇧⌘A)")
                         CaptureMenu(model: model)
-                        if model.email != nil { SignatureMenu(draft: $model.draft, settings: settings) }
+                        if offersMore { addMenu }
                     }
                     .labelStyle(.iconOnly).buttonStyle(.accessoryBar).controlSize(.large)
                     .padding(.horizontal, 4).frame(height: 32).controlGlass()
@@ -561,6 +566,30 @@ struct Editor: View {
                 sendControl
             }
         }
+    }
+
+    private var canAddSignature: Bool { model.email != nil && !(model.draft.signed ?? usuallySigned) }
+    private var canAddScreenshot: Bool { model.capture.choice == .excluded && model.capture.suggestion != nil }
+    private var canAddApp: Bool { model.suggestion != nil && !model.includesAppDetails && model.dismissedApp }
+    private var offersMore: Bool { !showsFrom || model.email != nil || canAddScreenshot || canAddApp }
+
+    /// What people add less often. It leaves out what the draft already has.
+    private var addMenu: some View {
+        Menu {
+            if !showsFrom { Button("Add From") { showingFrom = true } }
+            if canAddScreenshot { Button("Add Screenshot") { model.capture.addSuggestion(to: model) } }
+            if canAddApp { Button("Add App Details") { model.includesAppDetails = true } }
+            if model.email != nil {
+                if canAddSignature { Button("Add Signature") { model.draft.signed = true } }
+                Divider()
+                Button("Signature Settings…", action: settings)
+            }
+        } label: {
+            Label("Add", systemImage: "plus")
+        }
+        .menuStyle(.button).menuIndicator(.hidden)
+        .help("Add")
+        .fixedSize()
     }
 
     @ViewBuilder private var notes: some View {
@@ -592,10 +621,7 @@ struct Editor: View {
         return SendControl(model: model, save: save) { send() } options: {
             if save == nil {
                 Button("Save a Copy…", action: saveBundle).disabled(!model.canSave)
-                Divider()
             }
-            Button("Add From") { showingFrom = true }
-                .disabled(showsFrom || settled)
             Toggle("This Is a Security Problem", isOn: Binding(
                 get: { model.draft.security }, set: { model.markSecurity($0) }))
                 .disabled(settled)
