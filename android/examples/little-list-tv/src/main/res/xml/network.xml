@@ -1,0 +1,4 @@
+<!-- The sample sends to a receiver on your computer, through adb reverse. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain></domain-config>
+</network-security-config>
