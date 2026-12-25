@@ -18,10 +18,7 @@ The camera button offers **Screenshot** and **Record screen**. **Screenshot** as
 
 Choose **Record screen** and pick a tab, window or display offered by the browser. **Stop recording** adds the silent clip to the draft. **Cancel** discards it. Recording stops after 30 seconds. If the browser does not support recording, attach an existing file.
 
-Open the arrow beside **Send** for two ways to keep your work. Both work without a destination and send nothing.
-
-- **Save draft** saves the draft and attachments once in this browser. It leaves automatic saving off unless you already enabled it. Only use this on a trusted device.
-- **Save a copy** saves the report on your device, to share later. It's a Markdown file you can read anywhere, or a `.ufb` ZIP if there are other files. It isn't encrypted.
+To keep a file of your own, open the arrow beside **Send** and choose **Save a copy**. It works without a destination and sends nothing. It's a Markdown file you can read anywhere, or a `.ufb` ZIP if there are other files. It isn't encrypted.
 
 ## Comment on media
 
@@ -51,7 +48,7 @@ Use sample data with the **Local demo** suggestion because anyone with access to
 - You changed the destination after starting the draft.
 - The draft for a site you found holds whole files, details, or text that looks like an email address, credential or long number.
 
-These checks run on your device and can miss private information. **Cancel** keeps your work. **Send anyway** sends it to the displayed recipient. Saving a copy skips the warnings about recipients. **Save draft** skips every check.
+These checks run on your device and can miss private information. **Cancel** keeps your work. **Send anyway** sends it to the displayed recipient. Saving a copy skips the warnings about recipients.
 
 The receiver gets one report with your message, answers and files, in the [format](sink.html) that saved copies use.
 
@@ -65,20 +62,20 @@ Choose **Edit as new draft** to change the subject, message or attachments. Clea
 
 ## Find a recent report
 
-Choose **Recent** and select your saved draft to continue writing, or select a sent report. Check the message, destination and attachment details. For the local demo, Studio loads the report, with pictures and videos where you placed them, and the replies below it. If the report is unavailable, choose **Retry**. You can return to the draft even while the report loads.
+Choose **Recent** and select your draft to continue writing, or select a sent report. Check the message, destination and attachment details. For the local demo, Studio loads the report, with pictures and videos where you placed them, and the replies below it. If the report is unavailable, choose **Retry**. You can return to the draft even while the report loads.
 
-To add something later, write under the conversation. Attach, capture, paste or drop files there as in a draft. Each addition is a new message, and the report you sent never changes. If you left out details such as your browser when you sent it, choose **+** to add them. They’re offered until you reload, or for 30 days with **Keep my feedback in this browser**. **Clear unsent** forgets them sooner. For a security problem they’re never saved.
+To add something later, write under the conversation. Attach, capture, paste or drop files there as in a draft. Each addition is a new message, and the report you sent never changes. If you left out details such as your browser when you sent it, choose **+** to add them. They’re offered for 30 days. **Clear unsent** forgets them sooner. For a security problem they’re never saved.
 
-If a destination has no way to follow up, Studio shows a local copy of the details until you reload, without replies or a reply box.
+If a destination has no way to follow up, Studio shows a local copy of the details, without replies or a reply box.
 
 Studio doesn’t keep the files of a report you sent. For other destinations it shows their names and sizes. For a downloaded report, choose **Open…** to inspect the saved copy.
 
 Close the list or a report to go back to your draft. Studio keeps any unfinished subject, message and attachments in place. The cursor returns to the message field. If you opened a saved report, it stays read-only until you choose **Edit as new draft**.
 
-## Keep work on a trusted device
+## Drafts save themselves
 
-By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget**. Later edits stay temporary. **Keep my feedback in this browser** saves one draft with its files, plus the subjects, dates and references of reports you sent to the local demo. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
+Studio saves your draft and its files in this browser as you write, along with what you sent and any unfinished reply. They come back when you open the page again. If saving fails, Studio says so above **Send**. If you have Studio open in two tabs, only the first one saves.
 
-Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you press Return in **To**. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
+A saved draft keeps its destination. The local demo and email addresses are ready to send. For a website, press Return in **To** first, because bringing back a draft never contacts a site.
 
-For automatic saving, wait for **Saved**. After reloading, choose **Restore**, or choose **Recent** and then **Restore draft and sent feedback**. This turns automatic saving back on. Uncheck **Keep my feedback in this browser** or choose **Forget** to remove the stored copy. Downloads and reports already sent remain separate.
+**Delete draft** removes the draft. To remove everything, choose **Recent**, then **Delete all**. Files you downloaded and reports you sent stay where they are.

@@ -32,7 +32,7 @@ If the report is about a security hole, [find a private contact](security.html) 
 
 ## Browser history
 
-[Studio](web-app.html) forgets temporary work on reload. On a trusted device, **Keep my feedback in this browser** lets the browser store one draft with files, plus the subjects, IDs and dates of feedback you sent. Anyone with access to the browser profile or code running on the same origin could read the stored data. The history for remote destinations lasts only for the page session.
+[Studio](web-app.html#drafts-save-themselves) keeps your draft with its files, and what you sent without its files, in this browser. Details you left out of a report stay for 30 days. A security problem isn’t kept once you send it. **Delete all** under **Recent** removes everything.
 
 The [browser extension](extension.html#drafts) saves drafts in the extension’s own storage in this browser profile, with their messages, answers and included files. A suggested screenshot stays in memory until you include it. A draft goes away when you send it or choose **Delete draft**.
 

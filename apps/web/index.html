@@ -32,15 +32,10 @@
         </button>
         <input hidden id="bundle" type="file" accept=".ufb,.zip,.md" aria-label="Saved report" />
       </header>
-      <section class="card" id="recover" hidden>
-        <span id="kept"></span>
-        <button id="forget" class="plain">Forget</button>
-        <button id="restore">Restore</button>
-      </section>
       <section class="card" id="composer" aria-labelledby="title">
         <div class="row">
           <h2 id="title" tabindex="-1">New feedback</h2>
-          <button id="clear" class="plain">Start over</button>
+          <button id="clear" class="plain">Delete draft</button>
         </div>
         <div id="where">
           <div class="to-row">
@@ -58,6 +53,7 @@
           <summary>What is sent</summary>
           <pre id="json"></pre>
         </details>
+        <p id="storage" role="status"></p>
         <footer>
           <p id="status" role="status"></p>
           <p id="reason" role="status"></p>
@@ -70,18 +66,10 @@
             </button>
           </div>
           <div id="actions" class="tool-menu">
-            <button id="save-draft" disabled>Save draft</button>
             <button id="save">Save a copy</button>
           </div>
         </footer>
       </section>
-      <div id="device">
-        <label>
-          <input type="checkbox" id="remember" />
-          Keep my feedback in this browser
-        </label>
-        <small id="storage" role="status"></small>
-      </div>
     </main>
     <dialog id="modal" aria-labelledby="heading">
       <div class="row">
@@ -95,10 +83,10 @@
       </div>
       <section id="drafts" hidden>
         <h3>Drafts</h3>
-        <button id="restore-recent" hidden>Restore draft and sent feedback</button>
-        <button id="resume" hidden></button>
+        <button id="resume"></button>
       </section>
       <div id="history"></div>
+      <button id="delete-all" class="plain" hidden>Delete all</button>
       <div id="content"></div>
       <div id="foot">
         <p role="status" id="progress"></p>
