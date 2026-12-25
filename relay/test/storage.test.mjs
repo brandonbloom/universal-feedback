@@ -163,6 +163,50 @@ test("lists come in pages, newest first, also with equal times", async t => {
   assert.deepEqual([queue.items.length, later.items.length, later.next], [50, 1, undefined]);
 });
 
+test("a person finds reports by words or number, and old ones by address", async t => {
+  const { markdown, call, db, pending, post } = setup(t);
+  const page = async path => (await call(path)).text();
+  const listed = html => [...html.split("</nav>")[0].matchAll(/<bdi>([^<]*)/g)].map(([, name]) => name);
+  await markdown("---\nsubject: Theirs\n---\nApple", "/feedback", other);
+  const old = await (await markdown("---\nsubject: Oldest\n---\nAn apple & 100%")).json();
+  for (let i = 0; i < 51; i++) await markdown(`---\nsubject: Later ${i}\n---\nHi`);
+  db.exec("UPDATE reports SET received=printf('2026-12-20T00:00:00.%03dZ', number)");
+  assert.deepEqual(listed(await page("/tracker?q=APPLE")), ["Oldest"]);
+  assert.deepEqual(listed(await page("/tracker?q=100%25")), ["Oldest"]);
+  assert.deepEqual(listed(await page("/tracker?q=%232")), ["Oldest"]);
+  assert.match(await page("/tracker?q=%3Cb%3E"), /Nothing matches “&lt;b&gt;”/);
+  assert.match(await page("/tracker?q=Later"), /href="\/tracker\?after=[^"&]+&amp;q=Later">Older/);
+
+  const direct = await page(new URL(old.page).pathname);
+  assert.deepEqual(listed(direct), ["Oldest"]);
+  assert.match(direct, /Newest reports/);
+  const item = (await pending()).find(({ ref }) => ref === "#2");
+  await post(`/sync/reports/${item.id}/messages`, { text: "Which?" }, item.revision);
+  assert.equal(listed(await page("/tracker"))[0], "Oldest");
+});
+
+test("only real pictures are shown, and the rest is saved", async t => {
+  const { send, call } = setup(t);
+  const files = { "a.png": "\x89PNG\r\n\x1a\n....", "b.png": "<script>alert(1)</script>" };
+  const { report: address } = await (await send(await writeReport({ message: "Hi", fields: {},
+    files: Object.entries(files).map(([name, text]) => new File([Buffer.from(text, "latin1")], name)) }))).json();
+  const read = async (name, show = "?show") => {
+    const { headers } = await call(`${address}/files/attachments%2F${name}${show}`);
+    return [headers.get("Content-Type"), headers.get("Content-Disposition").split(";")[0]];
+  };
+  assert.deepEqual(await read("a.png"), ["image/png", "inline"]);
+  assert.deepEqual(await read("a.png", ""), ["application/octet-stream", "attachment"]);
+  assert.deepEqual(await read("b.png"), ["application/octet-stream", "attachment"]);
+});
+
+test("someone in a browser gets a page when something is wrong", async t => {
+  const { call } = setup(t);
+  const response = await call("/tracker/" + crypto.randomUUID());
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("Content-Type"), /html/);
+  assert.match(await response.text(), /Nothing here/);
+});
+
 test("the team asks, the reporter answers and the report returns to the queue", async t => {
   const { send, get, call, markdown, pending, post } = setup(t);
   const sent = await report({ "a.txt": "abc" });
@@ -209,7 +253,7 @@ test("the reply form works only from this site", async t => {
     type: "application/x-www-form-urlencoded", body: String(new URLSearchParams({ id, text })) });
   for (const from of [undefined, "null", origin + ".evil.example"]) assert.equal((await submit(from)).status, 403);
   const done = await submit(origin);
-  assert.deepEqual([done.status, done.headers.get("Location")], [303, new URL(page).pathname]);
+  assert.deepEqual([done.status, done.headers.get("Location")], [303, new URL(page).pathname + "#reply"]);
   assert.equal((await submit(origin)).status, 303);
   assert.deepEqual((await get(address)).messages.map(m => m.text), ["Yes & no"]);
   assert.match(await (await call(page)).text(), /Yes &amp; no/);
