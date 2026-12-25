@@ -14,6 +14,8 @@ Don’t put a line of text under a control to say what it does, why it’s there
 | “Filenames and full contents are included unchanged.” | That’s what attaching a file does. |
 | “They’ll see your email address, like any email.” | It says itself that nothing is unusual. |
 | “Your draft is unchanged.” after a failed send | The draft is right there. |
+| “Retrying never sends it twice.” beside **Retry** | Nobody expects it to. |
+| “Can’t send to GitHub Issues from here.” beside **Save** | The button already says what it does. |
 
 The same goes for text that a site or app supplies, such as the `why` of a sign-in request. Show it only in the step where the person has chosen to act on it.
 
@@ -46,7 +48,7 @@ Places to write and to read reports use the platform’s neutral surface: white,
 
 ## Composer anatomy
 
-A draft reads from top to bottom: **To** in a standalone composer, **From** if it matters, an optional **Subject**, the message, details, media, files and suggestions. Labels line up in one column. The buttons for files and capture stay in reach beside **Send** while the rest scrolls. Open menus over the draft so the message stays put.
+A draft reads from top to bottom: **To** in a standalone composer, **From** if it matters, an optional **Subject**, the message, details, media, files and suggestions. On the web and Mac, labels line up in one column. On iPhone, each value follows its label, as in Mail. The buttons for files and capture stay in reach beside **Send** while the rest scrolls. Open menus over the draft so the message stays put.
 
 ### Tell the story with pictures
 
@@ -92,7 +94,7 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable. Use a service’s own mark where it has one, such as GitHub’s, because a generic symbol doesn’t say which service it is.
 - While the text is unfinished there is no destination, and **Send** is gray. Never keep the last one behind it.
-- When the chosen place can’t take the draft, such as a repository, **Save a copy** takes over from **Send**. Say why beside it.
+- When the chosen place can’t take the draft, such as a repository, **Save** takes over from **Send**. Don’t add a line about it. The mark on the address has the reason in its tip.
 - Show who can read reports at the end of the line. A padlock alone is enough for private. Say **Public** or **Readers not stated** in words. Either one opens the name, exact address and privacy policy.
 - Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Say the same beside **Send**. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
@@ -165,7 +167,8 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | **New Feedback** | Starting a draft, and its title until it’s sent |
 | **Send** | The report goes out. **Open Email** or **Next** when another app takes over. |
 | **Retry** | Sends the identical report again |
-| **Save a Copy…** | Saves the report as a bundle file. Say “bundle” in guides and in tools for developers, not on a button. |
+| **Save** | The main button where the app can’t send. It saves the report as a bundle file. |
+| **Save a Copy…** | The same, from the menu beside a **Send** that works. Say “bundle” in guides and in tools for developers, not on a button. |
 | **Save Draft** | Keeps it in UFB to finish later |
 | **Edit as New Draft** | Starts a new report from one that is sent or unconfirmed. If delivery is unconfirmed, a tip says that the first copy may have arrived. |
 | **Drafts**, **Sent** | Sections of a list of feedback, in that order. **Needs Your Reply** comes first when there is one. |
@@ -210,15 +213,15 @@ Keep **Send**, **Save Draft** and **Save a Copy…** distinct. Confirm delivery 
 
 ### Problems sit beside the button that fixes them
 
-Put a failed send, or the reason **Save a Copy…** took over, in the button’s own row, just left of it. Where the row is too narrow, put it right above. On iPhone, where **Send** is at the top, put it right under the bar. Wrap a long reason. Never let its arrival move the button, because the click that caused it would miss.
+Put a failed send in the button’s own row, just left of it. Where the row is too narrow, put it right above. On iPhone, where **Send** is at the top, put it right under the bar. Wrap a long reason. Never let its arrival move the button, because the click that caused it would miss.
 
-Say what is wrong in our own words, never a browser’s or system’s, and leave out what the button already says. “Can’t send to GitHub Issues from here.” sits beside **Save a Copy…** and needs no advice. Put codes such as 503 in the details. Clear the line once it no longer applies.
+Say what is wrong in our own words, never a browser’s or system’s, and leave out what the button already says. “Couldn’t connect.” sits beside **Retry** and needs no advice. Put codes such as 503 in the details. Clear the line once it no longer applies.
 
 Don’t announce what people can already see, such as a file they just attached. Tell screen readers instead.
 
 ### One button, and a menu for the rest
 
-There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save a Copy…**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
+There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 
