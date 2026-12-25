@@ -39,7 +39,7 @@ Someone who learned one UFB screen should recognize the next one. Share what the
 | --- | --- |
 | Order of the draft, and what is hidden until it matters | Window, sheet, page or popup, and how it closes |
 | Names of actions and states | Capitals: **Save a Copy…** on Mac and iPhone, **Save a copy** on the web and Android |
-| One prominent button, which names what happens next | Its shape, material and color, and where it sits: lower right on a large screen, top right on iPhone, above the keyboard on Android |
+| One prominent button, which names what happens next | Its shape, material and color, and where it sits: lower right on a large screen, top right on iPhone and Android |
 | A problem appears beside the button or field it affects | Which side, when there is no room to the left |
 | Icons and their meaning | Hover for tips and row actions with a pointer. Tap, swipe or a menu for touch. |
 | What red, orange, blue and green mean | Exact shades, system fonts and materials |
@@ -213,7 +213,7 @@ Keep **Send**, **Save Draft** and **Save a Copy…** distinct. Confirm delivery 
 
 ### Problems sit beside the button that fixes them
 
-Put a failed send in the button’s own row, just left of it. Where the row is too narrow, put it right above. On iPhone, where **Send** is at the top, put it right under the bar. Wrap a long reason. Never let its arrival move the button, because the click that caused it would miss.
+Put a failed send in the button’s own row, just left of it. Where the row is too narrow, put it right above. On iPhone and Android, where the button is at the top, put it right under the bar. Wrap a long reason. Never let its arrival move the button, because the click that caused it would miss.
 
 Say what is wrong in our own words, never a browser’s or system’s, and leave out what the button already says. “Couldn’t connect.” sits beside **Retry** and needs no advice. Put codes such as 503 in the details. Clear the line once it no longer applies.
 
