@@ -107,6 +107,43 @@ final class ReplyTests: XCTestCase {
         XCTAssertNil(entry.reply("another"))
     }
 
+    func testSentFilesStayWithTheirMessage() async throws {
+        let store = SentStore(directory: directory()), report = UUID(), reply = UUID(), words = UUID()
+        var draft = Draft(message: "Example", files: [file])
+        draft.notes = [FileNote(file: file.id, comment: "Here")]
+        try await store.keep(draft, for: report)
+        try await store.keep(Draft(files: [file]), for: reply)
+        try await store.keep(Draft(message: "Only words"), for: words)
+        let found = await store.files(for: [report, reply, words])
+        XCTAssertEqual(Set(found.keys), [report, reply])
+        XCTAssertEqual(found[report]?.files.first?.id, file.id)
+        XCTAssertEqual(found[report]?.files.first?.bytes, file.bytes)
+        XCTAssertEqual(found[report]?.comments, [file.id: 1])
+        try await store.prune(keeping: [reply])
+        let left = await store.files(for: [report, reply])
+        XCTAssertEqual(Array(left.keys), [reply])
+    }
+
+    @MainActor
+    func testSentFilesGoWithTheirReport() async throws {
+        _ = NSApplication.shared
+        let folder = directory(), recent = RecentFeedback(directory: folder)
+        let first = try Draft(message: "First").review(), reply = try Draft(files: [file]).review()
+        recent.record(SentFeedback(first))
+        recent.replied(to: first.report.id, reply)
+        let store = SentStore(directory: folder.appendingPathComponent("Sent"))
+        func waits(until there: Bool) async throws {
+            for _ in 0..<200 {
+                if await store.files(for: [reply.report.id]).isEmpty != there { return }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTFail(there ? "Not kept" : "Not deleted")
+        }
+        try await waits(until: true)
+        recent.clear()
+        try await waits(until: false)
+    }
+
     @MainActor
     func testOpeningAReplyLeavesTheKeyboardAlone() async throws {
         let model = Composer(), store = DraftStore(directory: directory())

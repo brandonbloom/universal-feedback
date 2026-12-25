@@ -159,10 +159,11 @@ private func sent(_ id: String, at time: TimeInterval, subject: String, _ messag
 }
 
 #Preview("Sent feedback") {
-    let file = Evidence(info: FileInfo(name: "results.png", mediaType: "image/png", data: Data([1])), bytes: Data([1]))
+    let file = try! Evidence(image: sampleScreenshot(rows: 3), name: "results")
     let history = HistorySelection()
     history.entries = [sent("82d1c1e9-217a-431e-980f-f1e16f534135", at: 1700000000,
                             subject: "Results scroll position", "The results list scrolls back to the top.", files: [file])]
+    history.copies = [history.entries[0].id: SentFiles(files: [file], comments: [:])]
     return HistoryView(history: history, composer: Composer())
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)

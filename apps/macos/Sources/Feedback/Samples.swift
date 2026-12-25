@@ -112,16 +112,23 @@ final class Samples: NSObject, NSWindowDelegate {
 
     private func feedbackWindow() -> HistoryView {
         let composer = Self.composer(.new)
-        history.entries = Self.history
+        let picture = try! Evidence(image: sampleScreenshot(rows: 3), name: "Results")
+        history.entries = Self.history(picture)
         history.questions = Set(history.entries.suffix(1).map(\.id))
         history.writing = false
+        let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
+        try? FileManager.default.removeItem(at: folder)
+        let sent = SentStore(directory: folder.appendingPathComponent("Sent"))
+        history.sent = sent
         composer.didSend = { [history] reviewed, delivery in
             let entry = SentFeedback(reviewed, delivery: delivery)
             history.entries.insert(entry, at: 0)
             history.show(entry.id)
+            Task {
+                try? await sent.keep(reviewed.draft, for: entry.id)
+                history.refresh += 1
+            }
         }
-        let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
-        try? FileManager.default.removeItem(at: folder)
         let replying = Replying(composer: Composer(), store: DraftStore(directory: folder.appendingPathComponent("Answers")),
                                 leftOut: LeftOutStore(directory: folder.appendingPathComponent("Unsent")))
         replying.composer.didSend = { [history] reviewed, _ in
@@ -131,12 +138,15 @@ final class Samples: NSObject, NSWindowDelegate {
             history.questions.remove(report.report)
             SampleReplies.shared.add(reply, to: report.address.path)
             Task {
+                try? await sent.keep(reviewed.draft, for: reply.id)
                 try? await replying.leftOut.remove(reviewed.draft, from: report.report)
                 history.refresh += 1
             }
         }
         Task {
             if let asked = history.entries.last {
+                try? await sent.keep(Draft(files: [picture]), for: asked.id)
+                history.refresh += 1
                 try? await replying.leftOut.keep(LeftOut(screenshot: try? Evidence(image: sampleScreenshot(rows: 3), name: "Screenshot"),
                                                          app: SelectedApp(name: "Sample Catalog", version: "2.1.0")), for: asked.id)
             }
@@ -235,9 +245,10 @@ final class Samples: NSObject, NSWindowDelegate {
         return model
     }
 
-    private static var history: [SentFeedback] {
+    private static func history(_ picture: Evidence) -> [SentFeedback] {
         func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil, asks: Bool = false) -> SentFeedback {
-            let draft = Draft(title: FeedbackTitle(text: title), message: message)
+            var draft = Draft(title: FeedbackTitle(text: title), message: message, files: asks ? [picture] : [])
+            if asks { draft.place(picture, at: nil) }
             var entry = SentFeedback(try! draft.review(), at: Date().addingTimeInterval(-ago), email: email)
             if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
             return entry

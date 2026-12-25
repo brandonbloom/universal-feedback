@@ -34,6 +34,9 @@ struct SentFeedback: Codable, Identifiable {
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
     }
 
+    /// The report and everything added to it.
+    var messages: [UUID] { [id] + (replies ?? []).map(\.id) }
+
     func reply(_ id: String?) -> SentReply? {
         guard let id = id.flatMap(UUID.init(uuidString:)) else { return nil }
         return replies?.first { $0.id == id }
@@ -73,6 +76,9 @@ final class HistorySelection {
     var replyElsewhere = false
     /// Changes when an open report has something new, such as a sent reply.
     var refresh = 0
+    var sent: SentStore?
+    /// The files of the open report, by message.
+    var copies: [UUID: SentFiles] = [:]
     var focusRequest = 0
     /// Called when someone sees what the receiver says about a report.
     var didRead: ((UUID, TrackedReport) -> Void)?
@@ -100,6 +106,7 @@ struct DraftActions {
 @MainActor
 final class RecentFeedback: NSObject, NSWindowDelegate {
     private let file: URL
+    private let sent: SentStore
     private let menu = NSMenu(title: "Recent Feedback")
     private var detail: NSWindow?
     private(set) var content: HistoryView?
@@ -134,7 +141,9 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
 
     init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("com.fulbloom.ufb.mac")) {
         file = directory.appendingPathComponent("recent.json")
+        sent = SentStore(directory: directory.appendingPathComponent("Sent"))
         super.init()
+        history.sent = sent
         if FileManager.default.fileExists(atPath: file.path) {
             do {
                 entries = Array(try JSONDecoder().decode([SentFeedback].self, from: Data(contentsOf: file)).prefix(10))
@@ -155,6 +164,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             // History would keep an unfixed problem in the open.
             guard !reviewed.draft.security else { return }
             self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
+            self?.keep(reviewed)
             // Without an address for replies there is nowhere to add it later.
             guard delivery?.report != nil, let store = self?.replying?.leftOut, let items = composer?.leftOut, !items.isEmpty else { return }
             Task {
@@ -198,16 +208,28 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             entries[index].replies = (entries[index].replies ?? []).filter { $0.id != reply.id } + [reply]
             persist()
         }
+        keep(reviewed)
         Task {
             try? await replying?.leftOut.remove(reviewed.draft, from: id)
             history.refresh += 1
         }
     }
 
-    /// Unsent items go away with their report, or after a month.
+    /// The report can show its pictures and files later.
+    private func keep(_ reviewed: ReviewedDraft) {
+        Task {
+            try? await sent.keep(reviewed.draft, for: reviewed.report.id)
+            history.refresh += 1
+        }
+    }
+
+    /// Files go away with their report. Unsent items also go after a month.
     func prune() {
-        let reports = Set(entries.map(\.id))
-        Task { try? await replying?.leftOut.prune(keeping: reports) }
+        let reports = Set(entries.map(\.id)), messages = Set(entries.flatMap(\.messages))
+        Task {
+            try? await sent.prune(keeping: messages)
+            try? await replying?.leftOut.prune(keeping: reports)
+        }
     }
 
     private func persist() {
@@ -283,6 +305,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         detail.setFrameAutosaveName("") // The next window takes the name.
         self.detail = nil
         history.writing = false
+        history.copies = [:]
         if writing { didStopWriting?() }
     }
 
@@ -516,14 +539,23 @@ struct HistoryView: View {
         }
     }
 
+    private struct Shown: Equatable {
+        let report: UUID
+        let refresh: Int
+    }
+
     @ViewBuilder private var reports: some View {
         if history.entries.isEmpty {
             ContentUnavailableView(history.failure ? "Local history unavailable" : "Nothing sent yet",
                                    systemImage: history.failure ? "exclamationmark.triangle" : "paperplane")
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry, connection: connection, replying: replying, replyElsewhere: history.replyElsewhere,
+            SentFeedbackView(entry: entry, copies: history.copies, connection: connection, replying: replying, replyElsewhere: history.replyElsewhere,
                              refresh: history.refresh, didRead: history.didRead).id(entry.id)
+                .task(id: Shown(report: entry.id, refresh: history.refresh)) {
+                    guard let found = await history.sent?.files(for: entry.messages), !Task.isCancelled else { return }
+                    history.copies = found
+                }
         } else {
             ContentUnavailableView("Select a report", systemImage: "text.bubble")
         }
@@ -606,6 +638,8 @@ extension Date {
 
 struct SentFeedbackView: View {
     let entry: SentFeedback
+    /// The files of the report and its replies, by message.
+    var copies: [UUID: SentFiles] = [:]
     var connection = Connection.direct
     var replying: Replying?
     /// The reply is in Quick Feedback. It can be edited in one place at a time.
@@ -641,7 +675,7 @@ struct SentFeedbackView: View {
                     }) {
                         original
                     } added: { message in
-                        entry.reply(message.id).map { content($0.message, files: $0.files) }
+                        entry.reply(message.id).map { content($0.message, files: $0.files, id: $0.id) }
                     }.id(report)
                 } else {
                     original
@@ -666,16 +700,11 @@ struct SentFeedbackView: View {
     }
 
     private var original: some View {
-        ThreadMessage(author: "You", date: entry.date) { content(entry.message, files: entry.files) }
+        ThreadMessage(author: "You", date: entry.date) { content(entry.message, files: entry.files, id: entry.id) }
     }
 
-    @ViewBuilder private func content(_ message: String, files: [String]) -> some View {
-        Text(verbatim: message.isEmpty ? "Files only" : MessageDocument.summary(message)).font(.title3)
-        ForEach(Array(files.enumerated()), id: \.offset) { _, name in
-            Label { Text(verbatim: name).lineLimit(1).truncationMode(.middle) } icon: {
-                Image(systemName: "paperclip").foregroundStyle(.secondary)
-            }.font(.callout)
-        }
+    private func content(_ message: String, files: [String], id: UUID) -> SentMessage {
+        SentMessage(message: message, names: files, sent: copies[id])
     }
 }
 
