@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - run: |
           command -v xcodegen || brew install xcodegen
-          xcodegen generate --spec apps/ios/project.yml
+          python3 .github/tmp-log.py; xcodegen generate --spec apps/ios/project.yml
           id=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}'); echo "ID=$id" >> "$GITHUB_ENV"
           xcodebuild build-for-testing -destination "id=$id" $ARGS > /tmp/build.log 2>&1 || { grep error: /tmp/build.log; exit 1; }
       - run: |
@@ -33,4 +33,5 @@ jobs:
         run: |
           perl -e 'alarm shift; exec @ARGV' 400 nice -n 10 xcodebuild test-without-building -destination "id=$ID" $ARGS > /tmp/test.log 2>&1 || failed=1
           uptime; grep -E "error:|failed|Executed|started" /tmp/test.log | tail -40 | cut -c1-250
+          grep -aE "Tests.swift:[0-9]+|OVERWRITE" /tmp/test.log | cut -c1-700 | head -40
           exit ${failed:-0}
