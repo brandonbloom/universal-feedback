@@ -41,7 +41,7 @@ Migration 4 adds a report number and changes no stored report. Older reports sta
 - Require Access on the whole hostname, except `/device/*` once phones may send without a sign-in. Use a family policy and a separate service-only application on `/sync/*`. Configure `ACCESS_TEAM` (slug), distinct `ACCESS_AUD` and `SYNC_AUD`, exact service client ID `SERVICE_ID` and private comma-separated `HOUSEHOLD_EMAILS` from the family allowlist. Refresh the allowlist on membership changes. Never log request bodies, cookies, assertions or credentials.
 - Someone who signed in can send, read, answer and remove only their own reports. The opaque `X-UFB-Reporter` header on `/.well-known/ufb.json` lets an app bind a retry to the same account. Even that description needs a sign-in or a confirmed phone. Keep the native cookie scoped to the exact origin.
 - D1 holds each `feedback.md`, the conversation, a pseudonymous account or phone identifier and the status. Private R2 holds files. A report has at most 512 KiB of text and 32 MiB in total. Files that never arrive are listed as missing. Hourly cleanup deletes only objects that no report refers to. Removing a report leaves its ID, number and dates.
-- A reply is text. To send more files, send a new report.
+- A reply can bring files, up to 32 MiB of them. Each stays with its message and is removed with the report. A whole report, with its conversation but without its files, takes at most 1.9 MB of text.
 
 ## Phones without a sign-in
 
@@ -80,8 +80,9 @@ Only the service identity can use `/sync/`. Send both Access service headers and
 
 Every other request names the report's `revision` in a quoted `If-Match` header:
 
-- `GET /sync/reports/{id}` returns `markdown`, `files` and `messages`.
+- `GET /sync/reports/{id}` returns `markdown`, `files` and `messages`. A message that brought files lists its own `files`.
 - `GET /sync/reports/{id}/files/{path}` downloads one file, with the path percent-encoded, including its slash. Request only what is needed. Treat it as untrusted and screen it before showing it to a model.
+- `GET /sync/reports/{id}/messages/{message}/files/{path}` does the same for a file that came with a reply.
 - `POST /sync/reports/{id}/messages` takes `{"text": "Which screen was open?"}` and sets the status to `needs_info`. Ask for the minimum and leave private details out.
 - `POST /sync/reports/{id}/status` takes `{"status": "in_progress"}`. Allowed values are `received`, `in_progress`, `needs_info`, `resolved` and `closed`.
 

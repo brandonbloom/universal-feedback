@@ -231,10 +231,11 @@ function attachment({ id, missing }, { path, size: bytes }, label) {
   return `<a class="file" href="${address}" download>${icons.file}<span><bdi>${title}</bdi> <span class="quiet">${size(bytes)}</span></span></a>`;
 }
 
-function entry({ time, from, text }, zone, asking) {
+function entry({ time, from, text, bundle }, zone, asking) {
   const team = from === "team";
   return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Reply" : "You"}</strong> · ${when(time, zone)}</header>
-    <p class="message">${escape(text)}</p></article>`;
+    ${text.trim() ? `<p class="message">${escape(text)}</p>` : ""}
+    ${bundle ? `<p class="quiet"><a href="${escape(bundle)}" download>Save its files</a></p>` : ""}</article>`;
 }
 
 function report(item, { here, zone }, heading) {
