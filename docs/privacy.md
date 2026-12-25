@@ -38,6 +38,10 @@ The [browser extension](extension.html) offers **Save draft** and **Autosave thi
 
 The extension can remember your last ten sent or saved reports, with the subject, message, date, number of files and where each went. It never keeps the files. This is off until you turn on **Remember what I send**. Turning it off stops new entries. Choose **Clear history** to remove earlier ones. Clearing either history leaves unencrypted downloads and any reports you sent intact.
 
+## Captured and not sent
+
+An app that lets you add to a sent report can keep what it captured for that report and you didn't send, such as a suggested screenshot. It stays on your device for up to 30 days, or until the report leaves your list if that is sooner. It is sent only if you add it to a reply and choose **Send**. To delete it earlier, choose **Clear Unsent** in the reply's **+** menu. Apps must not store any for a report marked as a security problem, and the browser extension stores none.
+
 ## Excision
 
 [Removing a report](tracker.html) deletes the entire report, including its replies and files still on the way. The Go receiver deletes the folder and keeps the ID, so a retry can't restore the content. This says nothing about disk snapshots, backups, exported files or copies held by others.

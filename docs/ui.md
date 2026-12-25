@@ -258,7 +258,7 @@ A sent report never changes. What the person adds later becomes a new message at
 
 Give the reply box the same file, capture and **+** controls as a draft. Dropping or pasting a file anywhere on the open report adds it to the reply. Nothing leaves the device before **Send**.
 
-The reply’s **+** menu also lists, by name, what the draft’s menu still offered when the report was sent, such as a suggested screenshot or the app’s details. Use what was captured then, not a new capture. A file the person added and then removed is gone. End that group with **Clear Unsent**. Never store unsent items from a report marked as a security problem.
+The reply’s **+** menu also lists, by name, what the draft’s menu still offered when the report was sent, such as a suggested screenshot or the app’s details. Use what was captured then, not a new capture. A file the person added and then removed is gone. Keep unsent items on the device for 30 days, or until the report leaves the local list if that is sooner. End that group with **Clear Unsent**. Never store unsent items from a report marked as a security problem.
 
 Leave out the reply box where the receiver gives no address for replies, and keep nothing unsent there. If sending fails, keep the reply and its files in the box, with the problem beside **Send**.
 
