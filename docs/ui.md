@@ -218,9 +218,11 @@ Save every draft on the device as the person writes, with its files. Don’t off
 
 Say nothing when saving works. When it fails, say so in the draft and keep the draft open.
 
+Use the ordinary storage of the app or the browser, which already belongs to one person’s account or profile. Don’t warn about shared computers, ask permission to save or treat a draft as a privacy risk. The form embedded in other people’s sites saves the same way, in that site’s storage, for 30 days.
+
 A suggestion the person hasn’t included isn’t part of the saved draft. Saving never sends anything or uploads it.
 
-A share sheet that hands its draft to the app keeps **Save Draft** as its main button, because that is its whole job. A page without scripts, such as the tracker’s reply form, can’t save. The form embedded in other people’s sites follows [its own guide](web.html).
+A share sheet that hands its draft to the app keeps **Save Draft** as its main button, because that is its whole job. A page without scripts, such as the tracker’s reply form, can’t save.
 
 ### Problems sit beside the button that fixes them
 
