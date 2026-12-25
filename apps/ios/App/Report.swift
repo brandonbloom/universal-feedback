@@ -298,6 +298,14 @@ struct Report: Codable, Identifiable, MessageDraft {
 }
 
 // Compare only editable fields. Attachment bytes are immutable for a given ID.
+extension Report {
+    /// Nothing to keep: no words, files or subject. A suggested subject doesn’t count.
+    var isBlank: Bool {
+        files.isEmpty && message.allSatisfy(\.isWhitespace) &&
+            (subject?.generated == true || subject?.text.allSatisfy(\.isWhitespace) != false)
+    }
+}
+
 struct DraftSnapshot: Equatable {
     private let message: String
     private let subject: String?

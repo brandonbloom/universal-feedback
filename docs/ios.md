@@ -72,11 +72,11 @@ Say “Start a report in UFB” or add **Compose Feedback** in Shortcuts. Leave 
 
 ## Save or send
 
-The app saves a recovery copy on this device after a short pause in editing and when you leave the app. If the app closes unexpectedly, reopen the draft in **Feedback**. Check the destination again. Recovery copies leave out invalid or incomplete destinations.
+Your draft saves itself on this device as you write, with its files. Tap **×** or swipe down to close it, and find it in **Feedback** under **Drafts**. An empty draft isn’t kept. An address you haven’t finished typing isn’t saved either, so check **To** when you come back.
 
-Tap the ellipsis beside **Send** and choose **Save Draft** to keep your edits and close the editor. The **×** at the top offers **Save Draft**, **Discard Changes** or **Keep Writing** if you made changes. Discard restores the draft you opened or explicitly saved, including any checkpoint made for sign-in. A new draft has **Delete Draft** instead, which removes its recovery copy. You can swipe down to close an unchanged draft.
+To delete a draft, tap the ellipsis beside **Send** and choose **Delete Draft**, or swipe it in the list.
 
-**Save a Copy…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving a draft or a copy works offline.
+**Save a Copy…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving works offline.
 
 For the private household test, tap **To**, choose **Fulbloom household**, then **Send**. You don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of UFB from TestFlight, and a key in this device identifies it from then on. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference.
 

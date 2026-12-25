@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **The [iPhone app](ios.html#save-or-send) always saves your draft.** Closing keeps it without asking. **Delete Draft** is in the menu beside **Send**.
 - **A tidier [iPhone app](ios.html).** The feedback list separates drafts from what you sent. A draft shows **To**, **Subject** and the message as in a mail app. Problems appear right under the top bar. Buttons use the system’s glass, and **Save** replaces **Send** where the app can’t send. The “Sent with UFB” line is now an email [signature](ios.html#email) that you can edit.
 - **Feedback on a TV.** The [Android](android.html#tv) and [Swift](swift.html#tv) SDKs have a ready-made screen for Android TV and Apple TV. It works with a remote, takes dictation and includes a picture of the app, which people can remove.
 - The private tracker in `relay/` can take reports from an app’s own server, for a TV where nobody signs in. The server’s token can only send.

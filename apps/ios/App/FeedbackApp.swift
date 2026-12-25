@@ -231,8 +231,7 @@ struct Editor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var report: Report
     @State private var saved: DraftSnapshot
-    @State private var confirmClose = false
-    @State private var recovery = DraftRecovery()
+    @State private var confirmDelete = false
     @State private var closing = false
     @Environment(\.scenePhase) private var phase
     let library: Library
@@ -739,18 +738,19 @@ struct Editor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") {
-                        if dirty { confirmClose = true } else { closeDiscardingEdits() }
+                        autosave()
+                        // A draft that couldn’t be saved stays open.
+                        guard !dirty else { return }
+                        closing = true
+                        dismiss()
                     }
                     .disabled(busy)
-                    .confirmationDialog(isNew ? "Save this draft?" : "Save changes to this draft?", isPresented: $confirmClose,
-                                        titleVisibility: .visible) {
-                        Button("Save Draft") { perform { try save(report); closing = true; dismiss() } }
-                        Button(isNew ? "Delete Draft" : "Discard Changes", role: .destructive) { closeDiscardingEdits() }
-                        Button("Keep Writing", role: .cancel) {}
-                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More options", systemImage: moreIcon) { options }.disabled(busy)
+                        .confirmationDialog("Delete this draft?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete Draft", role: .destructive, action: deleteDraft)
+                        }
                 }
                 if !report.delivered {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
@@ -836,7 +836,7 @@ struct Editor: View {
             } message: { Text(verbatim: $0.message) }
             .modifier(EmailHandoff(message: $emailing, sent: finishEmail) { error = $0 })
             .failure($error)
-        }.interactiveDismissDisabled(dirty || recovery.active || busy)
+        }.interactiveDismissDisabled(dirty || busy)
     }
 
     /// A toolbar button already has a circle around it on newer systems.
@@ -852,9 +852,6 @@ struct Editor: View {
             sendButton.keyboardShortcut(.return, modifiers: .command)
         }
     }
-
-    /// Nothing was saved on purpose yet, so there is nothing to go back to.
-    private var isNew: Bool { recovery.isNew || !library.entries.contains { $0.id == report.id } }
 
     private var isEmpty: Bool { report.files.isEmpty && report.message.allSatisfy(\.isWhitespace) }
 
@@ -874,17 +871,12 @@ struct Editor: View {
     }
 
     @ViewBuilder private var options: some View {
-        if !locked {
-            Button("Save Draft", systemImage: "tray.and.arrow.down") {
-                perform { try save(report); closing = true; dismiss() }
-            }
-            .disabled(!dirty && !library.entries.contains { $0.id == report.id })
-            .keyboardShortcut("s")
-        }
         if !onlySaves || locked { saveBundle }
         if locked { copyButton } else {
             Divider()
             Toggle("This Is a Security Problem", systemImage: "exclamationmark.shield", isOn: $report.security)
+            Divider()
+            Button("Delete Draft", systemImage: "trash", role: .destructive) { confirmDelete = true }.disabled(report.isBlank)
         }
     }
 
@@ -1064,14 +1056,18 @@ struct Editor: View {
     }
 
     private func autosave() {
-        guard !closing, !locked else { return }
-        do { try recovery.update(report, dirty: dirty, in: library) }
-        catch { self.error = "Couldn’t autosave this draft. Keep it open and try Save Draft again." }
+        guard !closing, dirty else { return }
+        let failure = "Couldn’t save this draft."
+        do {
+            try library.keep(report)
+            saved = DraftSnapshot(report)
+            if problem == failure { problem = nil }
+        } catch { problem = failure }
     }
 
-    private func closeDiscardingEdits() {
+    private func deleteDraft() {
         perform {
-            try recovery.discard(report.id, in: library)
+            if library.entries.contains(where: { $0.id == report.id }) { try library.delete(report.id) }
             closing = true
             dismiss()
         }
@@ -1079,13 +1075,11 @@ struct Editor: View {
 
     private func save(_ value: Report) throws {
         try library.save(value)
-        recovery = DraftRecovery()
         saved = DraftSnapshot(value)
     }
 
     private func finish(_ value: Report) throws {
         try library.finish(value)
-        recovery = DraftRecovery()
         saved = DraftSnapshot(value)
     }
 
