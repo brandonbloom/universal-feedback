@@ -1,6 +1,6 @@
 {
   "name": "@fulbloom/ufb",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Universal Feedback Bus · alpha web SDK",
   "license": "MIT",
   "type": "module",
