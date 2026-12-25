@@ -1,12 +1,21 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension MessageDocument {
+    /// After the last thing in the message.
+    var end: MessagePosition {
+        MessagePosition(after: blocks.last?.id, offset: ((blocks.last?.text ?? opening) as NSString).length)
+    }
+}
+
 /// One run of text in the message. It grows with its contents and leaves scrolling to the draft.
 struct MessageEditor: UIViewRepresentable {
     @Binding var text: String
     let after: UUID?
     let cursor: MessageCursor
     var minimumHeight: CGFloat = 0
+    /// Changes when the cursor should move here, because the views update only for something new.
+    var focusRequest = 0
     let paste: ([NSItemProvider]) -> Void
     let deleteAbove: () -> Void
 

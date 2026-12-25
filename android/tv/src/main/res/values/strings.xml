@@ -1,0 +1,11 @@
+<resources>
+    <string name="ufb_tv_feedback">Feedback</string>
+    <string name="ufb_tv_hint">What happened?</string>
+    <string name="ufb_tv_add_screenshot">Add screenshot</string>
+    <string name="ufb_tv_remove_screenshot">Remove screenshot</string>
+    <string name="ufb_tv_send">Send</string>
+    <string name="ufb_tv_sending">Sending…</string>
+    <string name="ufb_tv_retry">Retry</string>
+    <string name="ufb_tv_failed">Couldn’t send</string>
+    <string name="ufb_tv_sent">%s sent</string>
+</resources>

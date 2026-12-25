@@ -1,0 +1,36 @@
+name: LittleListTV
+packages:
+  UFB:
+    path: ../..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TVOS_DEPLOYMENT_TARGET: "15.0"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  LittleListTV:
+    type: application
+    platform: tvOS
+    sources: [App]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.ufb.littlelist.tv
+      INFOPLIST_KEY_CFBundleDisplayName: Little List
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    dependencies:
+      - package: UFB
+      - package: UFB
+        product: UFBTV
+  LittleListTVTests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [Tests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.ufb.littlelist.tv.tests
+    dependencies:
+      - target: LittleListTV
+schemes:
+  LittleListTV:
+    build:
+      targets: {LittleListTV: all, LittleListTVTests: [test]}
+    test:
+      targets: [LittleListTVTests]

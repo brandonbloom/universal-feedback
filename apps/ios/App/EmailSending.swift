@@ -6,10 +6,9 @@ extension Report {
     var email: String? { EmailMessage.address(destination) }
 
     /// - Parameter contact: Where the site wants security problems, if that isn’t the address the person typed.
-    func emailMessage(mention: Bool, contact: String? = nil) throws -> EmailMessage? {
+    func emailMessage(signature: String?, contact: String? = nil) throws -> EmailMessage? {
         guard let email = email ?? contact else { return nil }
-        return EmailMessage(to: email, draft: self, fields: try written().fields,
-                            signature: mention ? EmailMessage.mention : nil)
+        return EmailMessage(to: email, draft: self, fields: try written().fields, signature: signature)
     }
 
     func emailWarning(_ message: EmailMessage) throws -> String? {
@@ -138,11 +137,11 @@ struct EmailHandoff: ViewModifier {
             .alert("Choose your mail app next", isPresented: .presenting($choosing), presenting: choosing) { message in
                 Button("Copy Address and Continue") {
                     UIPasteboard.general.string = message.to
-                    do { sharing = try EmailShare(message) } catch { failed("Couldn’t prepare the files. Your draft is still here.") }
+                    do { sharing = try EmailShare(message) } catch { failed("Couldn’t prepare the files.") }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { message in
-                Text(verbatim: "Your message and files come along. Paste \(message.to) as the recipient.")
+                Text(verbatim: "Paste \(message.to) as the recipient.")
             }
             .sheet(item: $sharing, onDismiss: {
                 asking = shared
@@ -160,6 +159,9 @@ struct EmailHandoff: ViewModifier {
     }
 
     private func open(_ message: EmailMessage) {
+        #if DEBUG
+        if Samples.requested { return sent() }
+        #endif
         if MailComposer.available {
             composing = message
         } else if !message.files.isEmpty {
@@ -167,7 +169,7 @@ struct EmailHandoff: ViewModifier {
         } else if let link = message.link {
             openURL(link) { opened in
                 if opened { sent() }
-                else { failed("This device has no mail app to open. Set one up, or save a bundle.") }
+                else { failed("This device has no mail app to open. Set one up, or save a copy.") }
             }
         }
     }
@@ -177,8 +179,8 @@ struct EmailHandoff: ViewModifier {
         outcome = nil
         switch result {
         case .sent: sent()
-        case .saved: failed("The email is in Mail’s drafts. This draft is still here too.")
-        case .failed: failed("Mail couldn’t send this. Your draft is still here.")
+        case .saved: failed("The email is in Mail’s drafts.")
+        case .failed: failed("Mail couldn’t send this.")
         case .cancelled, nil: break
         }
     }

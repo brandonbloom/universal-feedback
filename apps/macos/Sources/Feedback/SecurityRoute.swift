@@ -77,7 +77,7 @@ struct SecurityPanel: View {
                     "Type an email address you trust. Or type a website, and the app looks for its private contact.")
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-            } icon: { Image(systemName: "lock.shield").accessibilityHidden(true) }
+            } icon: { Image(systemName: "exclamationmark.shield").accessibilityHidden(true) }
             if route?.email != nil, contact?.encryption != nil {
                 Text("They offer a key for encrypted email. UFB doesn’t encrypt, so use another tool if that matters.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

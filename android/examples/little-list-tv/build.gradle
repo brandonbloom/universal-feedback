@@ -1,0 +1,19 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'org.ufb.littlelist.tv'
+    compileSdk 35
+    kotlinOptions { jvmTarget = '1.8' }
+    defaultConfig {
+        minSdk 21
+        targetSdk 35
+        versionName '1.0'
+    }
+}
+
+dependencies {
+    implementation project(':tv')
+}

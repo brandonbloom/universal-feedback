@@ -106,24 +106,20 @@ struct SendControl<Options: View>: View {
     private var off: Bool { save == nil ? !model.canSend : !model.canSave }
 
     var body: some View {
-        Group {
-            if Options.self == EmptyView.self {
-                finish.mainButton()
-            } else {
-                HStack(spacing: 0) {
-                    finish.buttonStyle(SplitPart(width: nil)).foregroundStyle(ink)
-                    Rectangle().fill(ink.opacity(0.3)).frame(width: 1, height: 16)
-                    Menu { options } label: {
-                        Label("More options", systemImage: "chevron.down")
-                            .labelStyle(.iconOnly).fontWeight(.semibold).imageScale(.small)
-                    }
-                    .menuStyle(.button).buttonStyle(SplitPart(width: 28)).menuIndicator(.hidden)
-                    .foregroundStyle(filled ? Color.white : Color.primary)
-                    .help("More options")
+        HStack(spacing: 0) {
+            finish.buttonStyle(SplitPart(width: nil)).foregroundStyle(ink)
+            if Options.self != EmptyView.self {
+                Rectangle().fill(ink.opacity(0.3)).frame(width: 1, height: 16)
+                Menu { options } label: {
+                    Label("More options", systemImage: "chevron.down")
+                        .labelStyle(.iconOnly).fontWeight(.semibold).imageScale(.small)
                 }
-                .splitGlass(filled: filled)
+                .menuStyle(.button).buttonStyle(SplitPart(width: 28)).menuIndicator(.hidden)
+                .foregroundStyle(filled ? Color.white : Color.primary)
+                .help("More options")
             }
         }
+        .splitGlass(filled: filled)
         .controlSize(.large)
         .fixedSize()
     }
