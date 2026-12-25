@@ -31,6 +31,8 @@ struct FeedbackScreen: View {
             .font(.body)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // A cover is clear on tvOS, so the app would show through the words.
+        .background { Rectangle().fill(.thickMaterial).ignoresSafeArea() }
         .onAppear { if model.draft?.message.isEmpty == true { isTyping = true } }
     }
 
