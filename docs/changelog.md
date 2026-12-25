@@ -83,6 +83,12 @@ These changes are in the alpha source builds. An installed app may have a differ
 - The [iOS app](ios.html) saves a recovery copy while you edit. If you cancel with unsaved changes, you can keep editing, save the draft or discard the changes.
 - The [iOS app](ios.html) shows a count of unanswered questions for supported reports. Open the report and follow the link to answer in the tracker.
 
+## Web SDK 0.3.1 (2026-12-25)
+
+[Install it](web.html#install) as a package.
+
+- App details are out of the way in your site’s own form. They’re listed by name under **Privacy controls**, where people can leave them out.
+
 ## Web SDK 0.3.0 (2026-12-25)
 
 [Install it](web.html#install) as a package.

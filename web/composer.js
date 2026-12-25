@@ -124,6 +124,10 @@ export function openComposer({
   #context small{margin:0;min-width:0;font-size:inherit;overflow-wrap:anywhere}
   #privacy summary{padding:6px 0;font-size:13px;color:var(--muted);font-weight:400}
   #privacy .line{margin-top:4px}
+  #privacy #context{border:0;padding:0 0 4px}
+  #context dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;padding:2px 0 6px 24px;color:var(--muted)}
+  #context dt::first-letter{text-transform:uppercase}
+  #context dd{margin:0;min-width:0;overflow-wrap:anywhere}
   #identifier{flex:1 1 155px}
 
   .composer>footer{border-top:1px solid var(--edge);padding:9px 20px 12px 12px;gap:4px;justify-content:flex-start;flex-wrap:nowrap;flex:none}
@@ -340,8 +344,14 @@ export function openComposer({
   });
   $("#draft-fields").after(signature.element);
   title.fill(subject, subjectSource);
+  // The owner of a site already knows what its own form sends along, so the
+  // details stay out of the way there. A person's own tool shows them.
+  const embedded = !standalone && !tool;
+  if (embedded) $("#privacy summary").after($("#context"));
   function syncPrivacy() {
-    $("#privacy").hidden = !(heading.value || editor.text || files.length || $("#identifier").value);
+    const written = Boolean(heading.value || editor.text || files.length || $("#identifier").value);
+    $("#privacy .line").hidden = !written;
+    $("#privacy").hidden = !written && !(embedded && $("#context").childElementCount);
   }
   $("#identifier").oninput = syncPrivacy;
   const retry = $("#retry");
@@ -574,12 +584,27 @@ export function openComposer({
       section.append(label);
     }
     const { app, version, ...others } = about;
+    const known = Object.entries(about).filter(([, value]) => value);
+    if (embedded && known.length) {
+      context("app-details", "Include app details", "", includeApp, checked => { includeApp = checked; });
+      const list = document.createElement("dl");
+      list.id = "app-details";
+      for (const [name, value] of known) {
+        const term = document.createElement("dt"), detail = document.createElement("dd");
+        term.textContent = name;
+        detail.textContent = value;
+        list.append(term, detail);
+      }
+      section.querySelector("#app-details").replaceWith(list);
+      section.append(list);
+    }
     const target = [[app, version].filter(Boolean).join(" "), ...Object.values(others)].filter(Boolean).join(" / ");
-    if (target) context("app-details", "Include app details", target,
+    if (target && !embedded) context("app-details", "Include app details", target,
       includeApp, checked => { includeApp = checked; });
     if (via && !delivery?.email) context("made-with", "Include reporting app", via,
       includeVia, checked => { includeVia = checked; });
     section.hidden = !section.childElementCount;
+    syncPrivacy();
   }
 
   const add = (item) => {
