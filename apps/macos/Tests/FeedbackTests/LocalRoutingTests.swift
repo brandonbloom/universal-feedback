@@ -77,7 +77,6 @@ final class LocalRoutingTests: XCTestCase {
         let check = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(check.missing, .screenshot)
         XCTAssertTrue(check.message.contains("http://127.0.0.1:50124"))
-        XCTAssertTrue(check.message.contains("metadata"))
         XCTAssertTrue(check.message.contains("private address"))
         XCTAssertFalse(check.message.contains("tester@example.invalid"))
         model.port = "50125"
@@ -113,6 +112,25 @@ final class LocalRoutingTests: XCTestCase {
         let ports = await probe.ports
         XCTAssertTrue(ports.isEmpty)
         XCTAssertNil(model.report)
+    }
+
+    @MainActor
+    func testUnfamiliarReceiverAsksBeforeTakingFiles() async throws {
+        let model = await start("50123")
+        let file = scratch.appendingPathComponent("sample.txt")
+        try Data("Nothing private".utf8).write(to: file)
+        model.draft.title = FeedbackTitle(text: "Example")
+        model.draft.message = "The list is empty"
+        try model.draft.add([file])
+        model.port = "50124"
+        let probe = PortProbe()
+        await model.sendDraft(connection: probe.connection) { XCTFail() }
+        // The question names the place. It has no other lines when nothing else needs a look.
+        let check = try XCTUnwrap(model.sendChecks)
+        XCTAssertTrue(check.message.contains("http://127.0.0.1:50124"))
+        XCTAssertFalse(check.message.contains("\n"))
+        let ports = await probe.ports
+        XCTAssertTrue(ports.isEmpty)
     }
 
     @MainActor

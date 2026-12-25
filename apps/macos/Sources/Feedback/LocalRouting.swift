@@ -235,15 +235,10 @@ struct LocalSendChecks: Equatable {
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
         let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
-        if offered != nil {
-            warnings.append("You can add the suggested screenshot and check it for private details, or send without it.")
-        }
+        // A new or changed place gets files or app details only after the person has seen its address.
+        let unfamiliar = checkEvidence && (!draft.files.isEmpty || draft.app != nil)
         if checkEvidence {
             let screening = reviewed.report.screened()
-            if !draft.files.isEmpty {
-                warnings.append("This receiver will get all attached files, including their names and metadata.")
-            }
-            if draft.app != nil { warnings.append("The selected app details will also be shared.") }
             if !screening.findings.isEmpty {
                 warnings.append("The report may contain a private address or credential.")
             }
@@ -251,7 +246,7 @@ struct LocalSendChecks: Equatable {
                 warnings.append("Some file contents couldn’t be checked on this Mac.")
             }
         }
-        guard !warnings.isEmpty else { return nil }
+        guard unfamiliar || !warnings.isEmpty else { return nil }
         id = draft.id
         self.endpoint = endpoint
         missing = attachments?.missing

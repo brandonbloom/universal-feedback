@@ -249,16 +249,14 @@ extension MediaCommentEditor {
     private var entry: some View {
         VStack(alignment: .leading, spacing: 8) {
             if image {
-                HStack(spacing: 6) {
-                    if point == nil {
-                        Text("Click the picture to point at something.")
-                    } else {
+                if point != nil {
+                    HStack(spacing: 6) {
                         CommentPin(number: number, lit: true)
                         Text("On the picture")
                         Button("Remove the point", systemImage: "xmark") { point = nil }
                             .labelStyle(.iconOnly).buttonStyle(QuietIconStyle(size: 20))
-                    }
-                }.font(.callout).foregroundStyle(.secondary).frame(height: 22)
+                    }.font(.callout).foregroundStyle(.secondary).frame(height: 22)
+                }
             } else {
                 HStack {
                     TextField("Start (seconds)", text: $start)

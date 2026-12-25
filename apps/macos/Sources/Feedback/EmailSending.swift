@@ -64,9 +64,6 @@ extension LocalSendChecks {
         let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
         var warnings = [String]()
         if let attachments { warnings.append(attachments.message) }
-        if offered != nil {
-            warnings.append("You can add the suggested screenshot and check it for private details, or continue without it.")
-        }
         warnings += email.warnings(for: reviewed.report)
         // The composer closes when the email opens, so this is the last place to say it.
         if !takesFiles, !email.files.isEmpty {

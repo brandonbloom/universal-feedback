@@ -205,9 +205,6 @@ struct DestinationField: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(model.receiverName).font(.headline)
                     Text(verbatim: endpoint.absoluteString).monospaced().textSelection(.enabled)
-                    Text(model.approvesMessage ? "Codex can act on your message. Attachments are context only." :
-                         "This receiver runs on your Mac. Check who can access it before sharing files.")
-                        .fixedSize(horizontal: false, vertical: true)
                 }.frame(width: 260, alignment: .leading).padding()
             }
         }

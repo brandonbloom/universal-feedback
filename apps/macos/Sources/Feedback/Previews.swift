@@ -25,7 +25,7 @@ private func composerPreview(failed: Bool = false) -> some View {
         model.report = try! Draft(id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
                                   title: model.draft.title, message: model.draft.message, app: model.draft.app).review()
         model.destination = LocalReceiver.endpoint(port: model.port)
-        model.status = "Delivery unconfirmed. Check the receiver."
+        model.status = "Delivery unconfirmed."
     }
     return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
 }

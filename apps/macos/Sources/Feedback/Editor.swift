@@ -294,7 +294,7 @@ final class Composer: ObservableObject {
         } catch let refusal as RefusedReport {
             status = "The receiver returned an error. Delivery unconfirmed."
             statusDetail = "HTTP \(refusal.status)"
-        } catch { status = explain(error) ?? "Delivery unconfirmed. Check the receiver." }
+        } catch { status = explain(error) ?? "Delivery unconfirmed." }
     }
 }
 
@@ -565,13 +565,10 @@ struct Editor: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if let error = model.destinationError(editing: addressing && !search.submitted) {
+        // Save says enough where the app can’t send. The mark in To has the reason.
+        if model.unsendable(editing: addressing && !search.submitted) == nil,
+           let error = model.destinationError(editing: addressing && !search.submitted) {
             Text(verbatim: error).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        } else if model.approvesMessage {
-            Text("Codex can act on your message. Attachments are context only.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        } else if model.receiver != nil, model.port != model.presetPort {
-            Text("Only use a receiver you trust on this Mac.").font(.callout).foregroundStyle(.secondary)
         }
         if let error = model.draftError { problem(error) }
         if !model.status.isEmpty {
@@ -604,9 +601,6 @@ struct Editor: View {
             Toggle("This Is a Security Problem", isOn: Binding(
                 get: { model.draft.security }, set: { model.markSecurity($0) }))
                 .disabled(settled)
-            if let producer = model.draft.producer, model.email == nil {
-                Section { Text("Includes “Sent with \(producer.name) \(producer.version)”") }
-            }
         }
         .disabled(model.capture.active)
         .alert("Send checks", isPresented: Binding(

@@ -208,7 +208,7 @@ final class Samples: NSObject, NSWindowDelegate {
             model.draft.app = SelectedApp(name: "Sample Catalog", version: "2.1.0")
             model.review()
             model.destination = LocalReceiver.endpoint(port: model.port)
-            model.status = "Delivery unconfirmed. Check the receiver."
+            model.status = "Delivery unconfirmed."
         default: break
         }
         if screen == .new || screen == .pictures {

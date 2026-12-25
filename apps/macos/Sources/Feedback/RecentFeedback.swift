@@ -462,8 +462,7 @@ struct HistoryView: View {
     @ViewBuilder private var reports: some View {
         if history.entries.isEmpty {
             ContentUnavailableView(history.failure ? "Local history unavailable" : "Nothing sent yet",
-                                   systemImage: history.failure ? "exclamationmark.triangle" : "paperplane",
-                                   description: Text("Up to ten recent reports appear here on this Mac."))
+                                   systemImage: history.failure ? "exclamationmark.triangle" : "paperplane")
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
             SentFeedbackView(entry: entry, connection: connection, didRead: history.didRead).id(entry.id)

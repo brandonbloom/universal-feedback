@@ -95,7 +95,7 @@ Open the arrow beside **Send** or **Retry** for two ways to save.
 - **Save Draft** (Command-S) saves immediately and closes the composer.
 - **Save a Copy…** saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
 
-If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save a Copy…**.
+If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save**. Point at the red mark in **To** to see why.
 
 Neither option sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 

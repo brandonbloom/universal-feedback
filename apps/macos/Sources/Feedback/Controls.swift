@@ -68,7 +68,7 @@ struct SendControl<Options: View>: View {
     private var lit: Bool { ready || model.busy }
     private var ready: Bool { save == nil ? model.canSend : model.canSave }
     private var title: LocalizedStringKey {
-        sending ? "Sending…" : save != nil ? "Save a Copy…" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
+        sending ? "Sending…" : save != nil ? "Save" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
     }
     private var symbol: String {
         save != nil ? "square.and.arrow.down" : model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
@@ -91,7 +91,7 @@ struct SendControl<Options: View>: View {
             }
             .buttonStyle(SendSegmentStyle())
             .keyboardShortcut(.return, modifiers: .command)
-            .help(save != nil ? "Save a Copy (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
+            .help(save != nil ? "Save a copy (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
             .disabled(!ready)
             if Options.self != EmptyView.self {
                 Rectangle().fill(ink.opacity(0.25)).frame(width: 1, height: 18)
@@ -139,6 +139,7 @@ private struct SendSegmentStyle: ButtonStyle {
 /// Something the draft could include, with the choice beside it.
 struct SuggestionRow<Picture: View>: View {
     let title: String
+    /// Where it comes from, as a tip.
     let detail: LocalizedStringKey
     /// What the buttons call it, such as “screenshot”.
     let name: String
@@ -149,10 +150,8 @@ struct SuggestionRow<Picture: View>: View {
     var body: some View {
         HStack(spacing: 10) {
             picture.frame(width: 64, height: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
+            Text(verbatim: title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                .help(detail)
             Spacer(minLength: 8)
             HStack(spacing: 2) {
                 Button("Add \(name)", systemImage: "plus", action: add).help("Add \(name)")

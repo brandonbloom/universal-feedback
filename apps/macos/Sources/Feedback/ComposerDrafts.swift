@@ -131,7 +131,7 @@ extension Composer {
         if let snapshot {
             report = snapshot
             destination = LocalReceiver.endpoint(port: port)
-            status = "Delivery unconfirmed. Retry to check the receiver."
+            status = "Delivery unconfirmed."
         }
     }
 
