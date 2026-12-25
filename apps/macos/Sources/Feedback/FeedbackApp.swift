@@ -65,9 +65,10 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
         let window = NSWindow(feedback: Editor(
-            model: model, compact: { [weak self] in self?.continueDraft(leavingFullForm: true) }) { [weak self] in
+            model: model, compact: { [weak self] in self?.continueDraft(leavingFullForm: true) },
+            settings: { [weak self] in self?.showSettings() }) { [weak self] in
                 self?.window.close()
-            }, title: "New Feedback", size: NSSize(width: 580, height: 540))
+            }, title: "New Feedback", size: .draftWindow, name: "Draft")
         window.delegate = self
         return window
     }()
@@ -171,10 +172,15 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         menu.addItem(compose)
         model.didStartDraft = { [weak self] in
             // A hidden composer gets its suggestion when presented instead.
-            guard let self, self.window.isVisible else { return }
+            guard let self, self.window.isVisible || self.recent.isWriting else { return }
             self.model.suggestForFreshDraft()
         }
-        recent.install(in: menu, composer: model) { [weak self] in self?.presentComposer() }
+        recent.install(in: menu, composer: model, actions: DraftActions(
+            popOut: { [weak self] in self?.presentComposer() },
+            bringBack: { [weak self] in self?.window.close() },
+            compact: { [weak self] in self?.continueDraft(leavingFullForm: true) },
+            settings: { [weak self] in self?.showSettings() }))
+        recent.didStopWriting = { [weak self] in self?.stopWriting() }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         #if DEBUG
@@ -187,8 +193,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private func connectQuickFeedback() {
         quick.expand = { [weak self] draft in
             guard let self else { return }
-            if draft === self.model { self.window.presentFeedbackWindow() } else { self.recent.openHistory() }
+            if draft === self.model { self.showDraft() } else { self.recent.openHistory() }
         }
+        quick.didMove = { [weak self] in self?.locateDraft() }
         quick.allow = { [weak self] draft, source in
             if draft === self?.model { ScreenAccess.returnToQuickFeedback(new: !draft.hasDraft) }
             AccessGuide.shared.present(from: source) { granted in
@@ -233,7 +240,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     private func tidy() async {
         await recent.checkReplies()
-        if !quick.isOpen, !window.isVisible, !window.isMiniaturized { await model.retireDraft() }
+        if !quick.isOpen, !window.isVisible, !window.isMiniaturized, !recent.isWriting { await model.retireDraft() }
     }
 
     // MARK: Icon
@@ -290,8 +297,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     /// Always a new draft. The one before it stays active until this one has something in it.
     func startFeedback(video: Bool = false, afterMenu: Bool = false, hidingSettings: Bool = false) {
         guard !quick.isOpen else { return quick.focus() }
-        guard window.attachedSheet == nil, !model.capture.active, !AccessGuide.shared.active else {
-            return window.isVisible ? window.presentFeedbackWindow() : ()
+        guard !hasSheet, !model.capture.active, !AccessGuide.shared.active else {
+            return window.isVisible || recent.isWriting ? showDraft() : ()
         }
         let app = Self.frontApp()
         quick.open(model, video: video, afterMenu: afterMenu, hidingSettings: hidingSettings) { [weak self] in
@@ -307,11 +314,25 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     private func continueDraft(leavingFullForm: Bool = false, afterMenu: Bool = false, hidingSettings: Bool = false) {
         guard !quick.isOpen else { return quick.focus() }
-        guard window.attachedSheet == nil, !model.busy, !model.capture.active else { return }
-        if !leavingFullForm, window.isVisible || window.isMiniaturized { return window.presentFeedbackWindow() }
+        guard !hasSheet, !model.busy, !model.capture.active else { return }
+        if !leavingFullForm, window.isVisible || window.isMiniaturized || recent.isWriting { return showDraft() }
         quick.open(model, afterMenu: afterMenu, hidingSettings: hidingSettings)
         if leavingFullForm { window.close() }
     }
+
+    private var hasSheet: Bool { window.attachedSheet != nil || recent.hasSheet }
+
+    /// Bring the draft forward where it is.
+    private func showDraft() {
+        if recent.isWriting { recent.openHistory() } else { window.presentFeedbackWindow() }
+    }
+
+    /// The feedback window lets go of a draft that is open somewhere else.
+    private func locateDraft(closing: Bool = false) {
+        recent.elsewhere = quick.model === model ? .quick : !closing && (window.isVisible || window.isMiniaturized) ? .window : nil
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { locateDraft() }
 
     func answer(_ question: Question) { answer(question, afterMenu: false) }
 
@@ -332,7 +353,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     func composeFromShortcut(_ message: String) async throws {
         await restoration?.value
-        guard !quick.isOpen, window.attachedSheet == nil,
+        guard !quick.isOpen, !hasSheet,
               await model.startShortcutDraft(message) else { throw DraftIntentError.unavailable }
         window.presentFeedbackWindow()
     }
@@ -448,7 +469,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     #if DEBUG
     /// Runs the real setup again: access goes off, the app restarts and a draft offers to turn it on.
     @objc private func replayScreenAccess() {
-        guard !quick.isOpen, !model.busy, !model.capture.active, window.attachedSheet == nil else { return }
+        guard !quick.isOpen, !model.busy, !model.capture.active, !hasSheet else { return }
         Task {
             await ScreenAccess.startReplay()
             if !relaunch() { _ = ScreenAccess.takeReplay() }
@@ -463,6 +484,12 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         guard let closing = notification.object as? NSWindow else { return }
         FeedbackAppPolicy.close(closing)
         guard closing === window else { return }
+        locateDraft(closing: true)
+        stopWriting()
+    }
+
+    /// The draft’s window is gone. Keep what is in it.
+    private func stopWriting() {
         model.capture.reset()
         ScreenAccess.forgetRequest()
         guard !model.busy, !quick.isOpen else { return }
@@ -522,7 +549,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     func returnFromSettings(granted: Bool = false, relaunching: Bool = true) {
         if granted, relaunching, ScreenAccess.needsRelaunch, relaunch() { return }
         if granted, !model.busy, model.report == nil { model.capture.suggest(target: .currentDisplay()) }
-        window.presentFeedbackWindow()
+        showDraft()
     }
 
     private func presentComposer() {
@@ -530,6 +557,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         if !window.isVisible {
             model.suggestForFreshDraft()
         }
+        if recent.isWriting { model.cursor.focus = model.cursor.position }
         window.presentFeedbackWindow()
     }
 }

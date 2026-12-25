@@ -19,6 +19,27 @@ final class EmailTests: XCTestCase {
         return url
     }
 
+    func testSignatureFollowsSettingsUnlessTheDraftDiffers() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        var draft = Draft(message: "Sample")
+        XCTAssertEqual(draft.signature(defaults), EmailMessage.mention)
+        defaults.set(" Night shift\n", forKey: Signature.textKey)
+        XCTAssertEqual(draft.signature(defaults), "Night shift")
+        defaults.set(false, forKey: Signature.usualKey)
+        XCTAssertNil(draft.signature(defaults))
+        let id = draft.id
+        draft.signed = true
+        XCTAssertEqual(draft.signature(defaults), "Night shift")
+        XCTAssertEqual(draft.id, id, "The signature isn’t part of the report.")
+        defaults.set(" ", forKey: Signature.textKey)
+        XCTAssertNil(draft.signature(defaults))
+
+        let store = DraftStore(directory: scratch.appendingPathComponent("Drafts")), saved = UUID()
+        draft.signed = false
+        try store.save(draft, id: saved, port: "8787", email: "sam@example.org")
+        XCTAssertEqual(try store.load(saved).draft.signed, false)
+    }
+
     private func email(_ draft: Draft, mention: Bool = false) throws -> EmailMessage {
         let report = try draft.review()
         return EmailMessage(to: "sam@example.org", draft: report.draft, fields: report.report.fields,

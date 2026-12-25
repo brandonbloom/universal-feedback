@@ -24,6 +24,7 @@ final class Samples: NSObject, NSWindowDelegate {
         case failed = "Delivery that failed"
         case quick = "Quick Feedback"
         case sent = "Feedback window"
+        case settings = "Settings"
 
         var symbol: String {
             switch self {
@@ -34,12 +35,23 @@ final class Samples: NSObject, NSWindowDelegate {
             case .failed: "arrow.clockwise"
             case .quick: "bolt"
             case .sent: "tray.full"
+            case .settings: "gearshape"
             }
         }
     }
 
     private let quick = QuickFeedback()
     private var windows: [Screen: NSWindow] = [:]
+    private let history = HistorySelection()
+    /// The draft of the feedback window, while it is in a window of its own.
+    private var popped: NSWindow?
+    private lazy var settings: NSWindow = {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: DestinationSettings(plugins: DestinationPlugin.macPlugins)))
+        window.title = "Sample settings"
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }()
     private lazy var picker: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SamplePicker { [weak self] in self?.open($0) }))
         window.title = "Feedback Samples"
@@ -68,6 +80,10 @@ final class Samples: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
+        if closing === popped {
+            popped = nil
+            history.elsewhere = nil
+        }
         windows = windows.filter { $0.value !== closing }
         if closing === picker { NSApp.terminate(nil) }
     }
@@ -76,20 +92,11 @@ final class Samples: NSObject, NSWindowDelegate {
         if let window = windows[screen] { return window.makeKeyAndOrderFront(nil) }
         let close: () -> Void = { [weak self] in self?.windows[screen]?.close() }
         if screen == .quick { return openQuick(Self.composer(.quick)) }
+        if screen == .settings { return settings.makeKeyAndOrderFront(nil) }
         let window: NSWindow
         switch screen {
         case .sent:
-            let history = HistorySelection()
-            history.entries = Self.history
-            let composer = Self.composer(.new)
-            composer.draftEntries = [
-                DraftEntry(id: composer.localID, title: "Search results appear twice", modified: Date().addingTimeInterval(-1500),
-                           retry: false, fileCount: 0),
-                DraftEntry(id: UUID(), title: "Collection page won’t load", modified: Date().addingTimeInterval(-90_000),
-                           retry: true, fileCount: 1)
-            ]
-            window = NSWindow(feedback: HistoryView(history: history, composer: composer, openDraft: { [weak self] in self?.open(.new) },
-                                                    connection: .sample), title: "Feedback", size: NSSize(width: 780, height: 500))
+            window = NSWindow(feedback: feedbackWindow(), title: "Feedback", size: .feedbackWindow)
         default:
             window = editor(Self.composer(screen), close: close)
         }
@@ -100,7 +107,50 @@ final class Samples: NSObject, NSWindowDelegate {
         NSWindow(feedback: Editor(model: model, connection: .sample, compact: { [weak self] in
             close()
             self?.openQuick(model)
-        }, dismiss: close), title: "New Feedback", size: NSSize(width: 580, height: 540))
+        }, settings: { [weak self] in self?.settings.makeKeyAndOrderFront(nil) }, dismiss: close), title: "New Feedback", size: .draftWindow)
+    }
+
+    private func feedbackWindow() -> HistoryView {
+        let composer = Self.composer(.new)
+        history.entries = Self.history
+        history.questions = Set(history.entries.suffix(1).map(\.id))
+        history.writing = false
+        composer.didSend = { [history] reviewed, delivery in
+            let entry = SentFeedback(reviewed, delivery: delivery)
+            history.entries.insert(entry, at: 0)
+            history.show(entry.id)
+        }
+        Task {
+            // Drafts here are real files, so switching between them works. The folder is replaced each time.
+            let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
+            try? FileManager.default.removeItem(at: folder)
+            let store = DraftStore(directory: folder), current = UUID()
+            var second = Draft(title: FeedbackTitle(text: "Collection page won’t load"), message: "It stays blank after I sign in.")
+            try second.addImage(sampleScreenshot(rows: 2))
+            try store.save(second, id: UUID(), port: composer.port)
+            try store.save(Draft(title: FeedbackTitle(text: "Search results appear twice"), message: "Every result is in the list two times."),
+                           id: current, port: composer.port)
+            try store.select(current)
+            await composer.restoreDrafts(from: store)
+            composer.cursor.focus = MessagePosition(offset: .max)
+            history.writing = true
+        }
+        return HistoryView(history: history, composer: composer, actions: DraftActions(
+            popOut: { [weak self] in self?.popOut(composer) },
+            bringBack: { [weak self] in self?.popped?.close() },
+            compact: { [weak self] in self?.openQuick(composer) },
+            settings: { [weak self] in self?.settings.makeKeyAndOrderFront(nil) }), connection: .sample)
+    }
+
+    private func popOut(_ model: Composer) {
+        guard !quick.isOpen else { return quick.focus() }
+        if popped == nil {
+            popped = editor(model) { [weak self] in self?.popped?.close() }
+            popped?.delegate = self
+        }
+        history.elsewhere = .window
+        model.cursor.focus = model.cursor.position
+        popped?.makeKeyAndOrderFront(nil)
     }
 
     private func show(_ window: NSWindow, as screen: Screen) {
@@ -114,8 +164,14 @@ final class Samples: NSObject, NSWindowDelegate {
     private func openQuick(_ model: Composer) {
         quick.connection = .sample
         quick.sample = { NSScreen.screens.compactMap(FrozenScreen.sample) }
+        // Only the feedback window’s own draft has files.
+        quick.didMove = { [weak self] in
+            guard let self, quick.model?.library != nil || history.elsewhere == .quick else { return }
+            history.elsewhere = quick.isOpen ? .quick : nil
+        }
         quick.expand = { [weak self] model in
             guard let self else { return }
+            if model.library != nil { return open(.sent) }
             windows[.quick]?.close()
             show(editor(model) { [weak self] in self?.windows[.quick]?.close() }, as: .quick)
         }
@@ -135,6 +191,12 @@ final class Samples: NSObject, NSWindowDelegate {
             model.draft.place(model.draft.files[0], at: nil)
             model.draft.setText("Then I went back, and every result was there again.", after: model.draft.files[0].id)
             model.draft.title = FeedbackTitle(text: "Search filters reset on return", generated: true)
+            let picture = model.draft.files[0].id
+            if screen == .pictures {
+                model.draft.notes = [FileNote(file: picture, comment: "This row shows up twice.", x: 0.62, y: 0.6),
+                                     FileNote(file: picture, comment: "The filter I chose is gone.", x: 0.5, y: 0.35),
+                                     FileNote(file: picture, comment: "It happens on every search.")]
+            }
             if screen == .email { model.email = "sam@example.org" }
         case .github:
             model.enterDestination("github.com/example/catalog/issues")
@@ -146,7 +208,7 @@ final class Samples: NSObject, NSWindowDelegate {
             model.draft.app = SelectedApp(name: "Sample Catalog", version: "2.1.0")
             model.review()
             model.destination = LocalReceiver.endpoint(port: model.port)
-            model.status = "Delivery unconfirmed. Check the receiver and retry."
+            model.status = "Delivery unconfirmed."
         default: break
         }
         if screen == .new || screen == .pictures {
@@ -157,15 +219,15 @@ final class Samples: NSObject, NSWindowDelegate {
     }
 
     private static var history: [SentFeedback] {
-        func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil) -> SentFeedback {
+        func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil, asks: Bool = false) -> SentFeedback {
             let draft = Draft(title: FeedbackTitle(text: title), message: message)
             var entry = SentFeedback(try! draft.review(), at: Date().addingTimeInterval(-ago), email: email)
-            if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/1") }
+            if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
             return entry
         }
         return [sent("Search filters reset on return", "Search loses my filters when I go back to the results.", ago: 7200),
                 sent("Checkout button hidden", "The checkout button is under the keyboard on my phone.", ago: 100_000, email: "support@shop.example"),
-                sent("Results scroll position", "The results list scrolls back to the top.", ago: 400_000)]
+                sent("Results scroll position", "The results list scrolls back to the top.", ago: 400_000, asks: true)]
     }
 }
 
@@ -218,10 +280,16 @@ private extension Connection {
     static let sample = Connection { request in
         try await Task.sleep(for: .milliseconds(700))
         let post = request.httpMethod == "POST"
+        func time(ago: TimeInterval) -> String { Date().addingTimeInterval(-ago).formatted(.iso8601) }
         let body = post ? ##"{"ref": "#13", "report": "/reports/13"}"##
+            : request.url?.path == "/reports/2" ? """
+                {"report": "/reports/2", "received": "\(time(ago: 400_000))", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
+                {"from": "you", "time": "\(time(ago: 399_000))", "text": "It only happens after I open a result."},
+                {"from": "team", "time": "\(time(ago: 390_000))", "text": "Which browser do you use?"}]}
+                """
             : request.url?.path.hasPrefix("/reports") == true ? """
-                {"report": "/reports/1", "received": "2026-12-23T18:04:00Z", "ref": "#12", "status": "Fixed in 2.5", "messages": [
-                {"from": "team", "text": "Thanks! Your filters now stay when you go back."}]}
+                {"report": "/reports/1", "received": "\(time(ago: 7200))", "ref": "#12", "status": "Fixed in 2.5", "messages": [
+                {"from": "team", "time": "\(time(ago: 3000))", "text": "Thanks! Your filters now stay when you go back."}]}
                 """ : #"{"send": {"url": "/feedback"}}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }

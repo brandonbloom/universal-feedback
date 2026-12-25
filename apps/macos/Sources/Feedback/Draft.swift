@@ -113,6 +113,8 @@ struct Draft: MessageDraft, Sendable {
     var security = false { didSet { id = UUID() } }
     /// What the person calls themselves, or “anonymous”. Mostly nil.
     var from: String? { didSet { id = UUID() } }
+    /// Whether an email carries the signature, if this draft differs from Settings. The report never says.
+    var signed: Bool?
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
     var notes: [FileNote] = [] { didSet { id = UUID() } }
 

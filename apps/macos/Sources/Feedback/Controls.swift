@@ -24,117 +24,107 @@ struct FieldRow<Content: View>: View {
     }
 }
 
-/// An icon that shows its shape only under the pointer.
-struct QuietIconStyle: ButtonStyle {
-    var size: CGFloat = 28
+extension View {
+    /// A small icon in the content. The system shows its shape under the pointer.
+    func quietIcon() -> some View { labelStyle(.iconOnly).buttonStyle(.accessoryBar).controlSize(.small) }
 
-    func makeBody(configuration: Configuration) -> some View {
-        Quiet(configuration: configuration, size: size)
+    /// The one button that finishes the draft, in the system’s own material and color.
+    @ViewBuilder func mainButton() -> some View {
+        if #available(macOS 26, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
     }
 
-    private struct Quiet: View {
-        @Environment(\.isEnabled) private var enabled
-        let configuration: Configuration
-        let size: CGFloat
-        @State private var hovering = false
+    /// Puts small controls on one piece of glass, as in a window’s toolbar.
+    @ViewBuilder func controlGlass() -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            background(.primary.opacity(0.07), in: Capsule())
+        }
+    }
 
-        var body: some View {
-            configuration.label
-                .labelStyle(.iconOnly)
-                .foregroundStyle(hovering && enabled ? .primary : .secondary)
-                .frame(width: size, height: size)
-                .background(.primary.opacity(!enabled ? 0 : configuration.isPressed ? 0.15 : hovering ? 0.08 : 0),
-                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .opacity(enabled ? 1 : 0.4)
-                .contentShape(Rectangle())
-                .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.12), value: hovering)
+    /// Keeps the draft’s buttons in reach while the rest scrolls under them.
+    @ViewBuilder func bottomControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
+        if #available(macOS 26, *) {
+            safeAreaBar(edge: .bottom, spacing: 0, content: controls)
+        } else {
+            VStack(spacing: 0) {
+                self
+                Divider()
+                controls()
+            }
+        }
+    }
+
+    /// The surface of a panel that floats over other windows.
+    @ViewBuilder func floatingPanel(cornerRadius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(macOS 26, *) {
+            // Glass casts a shadow of its own, which the window’s edge would cut into a square outline.
+            glassEffect(.regular, in: shape).clipShape(shape)
+        } else {
+            background(.regularMaterial, in: shape).overlay { shape.strokeBorder(.primary.opacity(0.14)) }
         }
     }
 }
 
-/// The one button that finishes the draft. It can carry a menu of other ways to finish.
+/// The one button that finishes the draft, and a menu of other ways to finish.
+/// Where the draft can’t be sent, it saves a copy instead.
+///
+/// The system’s own split button can’t be prominent, and turning it off would take the menu with it.
+/// So these are two system controls.
 struct SendControl<Options: View>: View {
-    @Environment(\.colorScheme) private var colors
     @ObservedObject var model: Composer
+    /// Set when saving is the way to finish this draft.
+    let save: (() -> Void)?
     let send: () -> Void
     @ViewBuilder let options: Options
 
     private var sending: Bool { model.busy && model.destination != nil }
-    /// Work in progress keeps its color. Only a draft that can’t go anywhere turns gray.
-    private var lit: Bool { model.canSend || model.busy }
     private var title: LocalizedStringKey {
-        sending ? "Sending…" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
+        sending ? "Sending…" : save != nil ? "Save" : model.email != nil ? "Open Email" : model.destination == nil ? "Send" : "Retry"
     }
     private var symbol: String {
-        model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
+        save != nil ? "square.and.arrow.down" : model.email != nil ? "envelope.fill" : model.destination == nil ? "paperplane.fill" : "arrow.clockwise"
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: send) {
-                HStack(spacing: 7) {
-                    if sending {
-                        ProgressView().controlSize(.mini).environment(\.colorScheme, colors == .dark ? .light : .dark)
-                            .frame(width: 16)
-                    } else {
-                        Image(systemName: symbol).frame(width: 16).accessibilityHidden(true)
-                    }
+        HStack(spacing: 6) {
+            Button(action: save ?? send) {
+                Label {
                     Text(title)
+                } icon: {
+                    if sending { ProgressView().controlSize(.mini) } else { Image(systemName: symbol) }
                 }
-                .fontWeight(.semibold)
-                .padding(.horizontal, 14)
+                .labelStyle(.titleAndIcon)
             }
-            .buttonStyle(SendSegmentStyle())
+            .mainButton()
+            .controlSize(.large)
             .keyboardShortcut(.return, modifiers: .command)
-            .help(model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
-            .disabled(!model.canSend)
+            .help(save != nil ? "Save a copy (⌘↩)" : model.email != nil ? "Open Email (⌘↩)" : "Send (⌘↩)")
+            .disabled(save == nil ? !model.canSend : !model.canSave)
             if Options.self != EmptyView.self {
-                Rectangle().fill(ink.opacity(0.25)).frame(width: 1, height: 18)
                 Menu { options } label: {
                     Label("More options", systemImage: "chevron.down")
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(width: 30)
+                        .labelStyle(.iconOnly).fontWeight(.semibold).imageScale(.small)
+                        .frame(width: 28, height: 28).contentShape(Circle())
                 }
-                .menuStyle(.button)
-                .buttonStyle(SendSegmentStyle())
-                .menuIndicator(.hidden)
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .controlGlass()
                 .help("More options")
             }
         }
-        .foregroundStyle(ink)
-        .background(lit ? AnyShapeStyle(colors.feedbackForeground) : AnyShapeStyle(.primary.opacity(0.08)))
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .fixedSize()
-        .animation(.easeOut(duration: 0.15), value: lit)
-    }
-
-    private var ink: Color { lit ? colors.feedbackBackground : .secondary }
-}
-
-private struct SendSegmentStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Segment(configuration: configuration) }
-
-    private struct Segment: View {
-        @Environment(\.isEnabled) private var enabled
-        let configuration: Configuration
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .frame(height: 32)
-                .contentShape(Rectangle())
-                .background(.gray.opacity(!enabled ? 0 : configuration.isPressed ? 0.45 : hovering ? 0.25 : 0))
-                .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.12), value: hovering)
-        }
     }
 }
 
 /// Something the draft could include, with the choice beside it.
 struct SuggestionRow<Picture: View>: View {
     let title: String
+    /// Where it comes from, as a tip.
     let detail: LocalizedStringKey
     /// What the buttons call it, such as “screenshot”.
     let name: String
@@ -145,30 +135,40 @@ struct SuggestionRow<Picture: View>: View {
     var body: some View {
         HStack(spacing: 10) {
             picture.frame(width: 64, height: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
+            Text(verbatim: title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                .help(detail)
             Spacer(minLength: 8)
             HStack(spacing: 2) {
                 Button("Add \(name)", systemImage: "plus", action: add).help("Add \(name)")
                 Button("Dismiss \(name)", systemImage: "xmark", action: dismiss).help("Dismiss \(name)")
             }
-            .buttonStyle(QuietIconStyle(size: 26))
+            .quietIcon()
         }
     }
 }
 
+extension CGSize {
+    /// The windows’ first sizes. After that they open the way the person left them.
+    static let draftWindow = CGSize(width: 720, height: 640)
+    static let feedbackWindow = CGSize(width: 1060, height: 700)
+}
+
 extension NSWindow {
     /// A window whose SwiftUI content supplies the toolbar.
-    convenience init<Content: View>(feedback content: Content, title: String, size: CGSize) {
+    /// - Parameter name: Remembers the size and place that the person chooses.
+    convenience init<Content: View>(feedback content: Content, title: String, size: CGSize, name: String? = nil) {
         let hosting = NSHostingController(rootView: content)
         hosting.sceneBridgingOptions = [.toolbars]
         self.init(contentViewController: hosting)
         self.title = title
         toolbarStyle = .unified
         isReleasedWhenClosed = false
-        setContentSize(size)
+        let room = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.insetBy(dx: 20, dy: 40).size ?? size
+        setContentSize(CGSize(width: min(size.width, room.width), height: min(size.height, room.height)))
         center()
+        if let name {
+            setFrameUsingName(name)
+            setFrameAutosaveName(name)
+        }
     }
 }

@@ -87,7 +87,7 @@ final class SecurityTests: XCTestCase {
         XCTAssertEqual(saved.id, model.draft.id)
 
         let history = RecentFeedback(directory: folder)
-        history.install(in: NSMenu(), composer: model) {}
+        history.install(in: NSMenu(), composer: model, actions: DraftActions())
         model.didSend?(try model.draft.review(), nil)
         XCTAssertTrue(history.entries.isEmpty)
         model.markSecurity(false)
