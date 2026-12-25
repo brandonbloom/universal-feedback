@@ -8,7 +8,7 @@ permissions:
 jobs:
   android:
     if: false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -53,6 +53,6 @@ jobs:
           cd swift/Examples/LittleListTV; cp ../../../ci/tmp/Pictures.swift Tests/; xcodegen generate
           id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k,v in d.items() if "tvOS" in k for x in v][-1])')
           xcodebuild -project LittleListTV.xcodeproj -scheme LittleListTV -destination "id=$id" CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "error|warning: |SHOT|TREE|FOCUS|label|Keyboard|Test Case|\*\*|XCTAssert" | cut -c1-240 | tail -300
-          find /tmp/inbox -type f; find /tmp/inbox -name '*.md' -exec cat {} +; find /tmp/inbox -name '*.jpg' -exec cp {} /tmp/shots/received.jpg \; || true
+          find /tmp/inbox -type f; find /tmp/inbox -name '*.md' -exec cat {} +; echo; echo END-OF-REPORT; find /tmp/inbox -name '*.jpg' -exec cp {} /tmp/shots/received.jpg \; || true
       - if: always()
         run: cd /tmp/shots && for f in *.png; do sips -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" >/dev/null; rm "$f"; done; ls -la; tar cf - * | gzip | base64 -b 200 | sed 's/^/B64:/'
