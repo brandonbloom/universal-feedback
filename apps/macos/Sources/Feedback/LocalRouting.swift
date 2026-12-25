@@ -106,8 +106,10 @@ extension Composer {
         let choices = pendingMatches
         if choices.count > 1 { return choices.map(suggestion) }
         var seen = Set<String>()
-        let addresses = recentAddresses().filter { seen.insert($0.lowercased()).inserted }
-        var all = addresses.map { DestinationSuggestion(title: $0, icon: .email, chosen: $0 == email) }
+        // The preset has its own row, under its own name.
+        let preset = presetPort.flatMap(LocalReceiver.endpoint)?.absoluteString
+        var all = self.choices.destinations.filter { $0.id != preset }
+            .map { DestinationSuggestion(title: $0.address, icon: $0.icon, chosen: $0.id == placeID) }
         for entry in draftEntries {
             guard let url = entry.externalURL, seen.insert(url.absoluteString).inserted,
                   let match = restoredDestination(url) else { continue }
@@ -215,42 +217,5 @@ extension Composer {
     func copyMessage() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(MessageDocument.words(draft.message), forType: .string)
-    }
-}
-
-// Bind Send Anyway to the reviewed report and receiver. A stale alert must
-// not authorize a different submission or silently redirect a retry.
-struct LocalSendChecks: Equatable {
-    let id: UUID
-    let endpoint: URL
-    let missing: MissingAttachment?
-    let screenshotID: UUID?
-    // Set when the message mentions a screenshot and the suggested one is still undecided.
-    var offersScreenshot: Bool { screenshotID != nil }
-    let message: String
-
-    init?(reviewed: ReviewedDraft, endpoint: URL, name: String, screenshotID: UUID?, checkEvidence: Bool) {
-        let draft = reviewed.draft
-        let attachments = SendChecks(message: draft.message, mediaTypes: draft.files.map(\.info.mediaType))
-        var warnings = [String]()
-        if let attachments { warnings.append(attachments.message) }
-        let offered = [.screenshot, .both].contains(attachments?.missing) ? screenshotID : nil
-        // A new or changed place gets files or app details only after the person has seen its address.
-        let unfamiliar = checkEvidence && (!draft.files.isEmpty || draft.app != nil)
-        if checkEvidence {
-            let screening = reviewed.report.screened()
-            if !screening.findings.isEmpty {
-                warnings.append("The report may contain a private address or credential.")
-            }
-            if !screening.unchecked.isEmpty {
-                warnings.append("Some file contents couldn’t be checked on this Mac.")
-            }
-        }
-        guard unfamiliar || !warnings.isEmpty else { return nil }
-        id = draft.id
-        self.endpoint = endpoint
-        missing = attachments?.missing
-        self.screenshotID = offered
-        message = (["Send to \(name) at \(endpoint.absoluteString)?"] + warnings).joined(separator: "\n\n")
     }
 }

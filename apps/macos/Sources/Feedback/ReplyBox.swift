@@ -36,6 +36,7 @@ struct ReplyMessage: View {
                 shelves(model.draft, editable: true)
             }
         }
+        .environment(\.fileMarks, model.fileMarks)
         .disabled(model.busy || model.capture.active)
         .sheet(item: $annotating) { file in
             MediaCommentEditor(target: file, notes: model.draft.notes) { notes in
@@ -118,12 +119,9 @@ struct ReplyControls: View {
             }
         }
         .disabled(model.busy)
-        .alert("Send checks", isPresented: Binding(
-            get: { model.sendChecks != nil }, set: { if !$0 { model.sendChecks = nil } }
-        ), presenting: model.sendChecks) { checks in
-            Button("Send Anyway") { send(confirmed: checks) }
-            Button("Cancel", role: .cancel) {}
-        } message: { checks in Text(checks.message) }
+        .sheet(item: $model.sendChecks) { checks in
+            SendCheckPanel(model: model, checks: checks) { send(confirmed: $0) }.padding(20).frame(width: 440)
+        }
     }
 
     private var addMenu: some View {

@@ -48,6 +48,8 @@ struct DraftStore: Sendable {
         var security: Bool?
         var from: String?
         var signed: Bool?
+        var offeredApp: SelectedApp?
+        var keepsLocation: [String: Bool]?
         var externalURL: URL?
 
         func entry(_ id: UUID) -> DraftEntry {
@@ -168,7 +170,9 @@ struct DraftStore: Sendable {
                             version: draft.app?.version,
                             port: port, originalPort: draft.originalPort, email: email, retry: retry, modified: modified,
                             files: draft.files.map { Part(artifact: $0.info, isRecording: $0.isRecording) },
-                            notes: draft.notes, security: draft.security, from: draft.from, signed: draft.signed, externalURL: externalURL)
+                            notes: draft.notes, security: draft.security, from: draft.from, signed: draft.signed, offeredApp: draft.offeredApp,
+                            keepsLocation: Dictionary(uniqueKeysWithValues: draft.keepsLocation.map { ($0.key.uuidString, $0.value) }),
+                            externalURL: externalURL)
         let data = try JSONEncoder().encode(record)
         guard data.count <= metadataLimit else { throw Problem("Draft text is too long to save.") }
         try prepare()
@@ -213,7 +217,10 @@ struct DraftStore: Sendable {
         let draft = Draft(id: saved.submission, originalPort: saved.originalPort ?? saved.port, producer: saved.producer,
                           title: saved.title, message: saved.message,
                           app: saved.app.map { SelectedApp(name: $0, version: saved.version) },
-                          security: saved.security ?? false, from: saved.from, signed: saved.signed,
+                          security: saved.security ?? false, from: saved.from, signed: saved.signed, offeredApp: saved.offeredApp,
+                          keepsLocation: Dictionary(uniqueKeysWithValues: (saved.keepsLocation ?? [:]).compactMap { key, keeps in
+                              UUID(uuidString: key).map { ($0, keeps) }
+                          }),
                           files: files, notes: saved.notes ?? [])
         if saved.retry {
             guard saved.externalURL == nil, LocalReceiver.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }

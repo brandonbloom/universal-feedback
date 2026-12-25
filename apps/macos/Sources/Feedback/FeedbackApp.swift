@@ -41,6 +41,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var instance: InstanceLock?
     private let model = Composer()
     private let recent = RecentFeedback()
+    private let choices = Choices(.standard)
     /// Holds an answer to the team apart from the person’s own drafts.
     private let answers = Composer()
     private let answerStore = DraftStore(directory: URL.applicationSupportDirectory
@@ -74,12 +75,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }()
 
     private lazy var settingsWindow: NSWindow = {
-        let view = DestinationSettings(plugins: model.plugins)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "Settings"
+        let window = NSWindow(feedback: SettingsView(choices: choices, plugins: model.plugins),
+                              title: "Settings", size: .settingsWindow, name: "Settings")
         window.delegate = self
-        window.isReleasedWhenClosed = false
-        window.center()
         return window
     }()
 
@@ -175,6 +173,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             guard let self, self.window.isVisible || self.recent.isWriting else { return }
             self.model.suggestForFreshDraft()
         }
+        if choices.isNew { recent.fill(choices) }
+        model.choices = choices
+        answers.choices = choices
         recent.replying = Replying(composer: answers, store: answerStore, leftOut: LeftOutStore())
         recent.install(in: menu, composer: model, actions: DraftActions(
             popOut: { [weak self] in self?.presentComposer() },

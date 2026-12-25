@@ -2,7 +2,7 @@
 
 **Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable. Open **Settings** to see which addresses each destination plugin recognizes.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
@@ -49,7 +49,7 @@ Say “Start a report in Feedback” or add **Compose Feedback** in Shortcuts. L
 1. Open the full form with the arrows in [Quick Feedback](#quick), or choose **New Feedback** in the feedback window.
 2. Write a message or add a file. Paste a screenshot with Command-V, drag files onto the message or choose the paperclip (Shift-Command-A). One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 3. Type a **Subject** if you like. On supported Macs, Apple Intelligence can suggest one from the message on your device. Edit the suggestion, choose **×** to leave the subject out or send it as shown.
-4. Under **Suggested**, choose **+** to add the app’s name and version or **×** to dismiss them. A suggestion you dismiss moves to the **+** menu at the bottom. Anything you leave out stays out of the report. Window titles and source paths are never included.
+4. The name and version of the app you were using appear in gray below the message. Choose **×** to leave them out this time, or [change the rule](#settings). The **+** menu at the bottom brings them back. Window titles and source paths are never included.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
@@ -67,7 +67,7 @@ The app sends filenames, file contents and embedded metadata unchanged. Choose u
 
 With screen recording access, a new draft can suggest a screenshot of the display under the pointer. Click the preview to enlarge it. Resuming a saved draft never takes another screenshot.
 
-- Choose **+** to attach the screenshot or **×** to dismiss it. **Add all** includes all suggestions.
+- Choose **+** to attach the screenshot or **×** to dismiss it.
 - A suggested screenshot stays in memory. Sending without choosing leaves it out. Closing or switching drafts discards it.
 - **Try Again** captures the current display and attaches the image if a suggestion fails.
 
@@ -100,13 +100,28 @@ Check **To** at the top of the draft. Click the info button to inspect the exact
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
-**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. If a suggested screenshot could be the missing one, choose **Add Screenshot** or **Send Without It**. For a custom or changed destination, check the exact address before sharing files, app details or text flagged as potentially private. These checks run locally. Binary files and large attachments may go unchecked. Choose **Cancel** to return to the draft, or confirm to send the files shown.
+If something needs your answer, **Send** asks everything in one panel: a screenshot you mention but didn’t attach, a likely password, a rule set to **Ask**, or a receiver this Mac doesn’t trust yet. Tick **Trust … from now on** to stop hearing about that receiver. **Back to Draft** sends nothing. The checks run on this Mac. They can miss things, and pictures and large files go unchecked.
+
+<h2 id="secrets">Passwords, keys and photo locations</h2>
+
+Text that looks like a password or key gets a red underline when you pause. Point at it or click it, then choose **Remove** or **Keep**. A black bar marks removed text, and whoever gets the report sees `[removed]`. Click the bar and choose **Put Back** to undo it. The app forgets the original text when it quits.
+
+Photos leave without the location where they were taken. A small mark on the picture says so. Click it and choose **Put Back** to include the location. The file on your Mac never changes. Videos keep theirs.
+
+<h2 id="settings">Settings</h2>
+
+- **Signature** holds the lines at the end of an email.
+- **Destinations** lists everywhere you’ve sent feedback. **To** suggests from it. Open one to change its rules or whether you trust it. Remove it and the app forgets it.
+- **App Details** and **Photo Locations** each have a rule: **Always**, **Ask** or **Never**. One destination can differ from everywhere else.
+- **Providers** shows the kinds of address that **To** recognizes.
+
+These choices stay on this Mac. [Security reports](#security) never add a destination.
 
 The window closes and the local draft is removed once delivery and any local handoff succeed. If either fails, **Retry** sends the same report to the same destination, so it counts once. Choose **Edit as New Draft** to change the content. Changes create a new report and leave any accepted copy at the receiver.
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from your recent feedback appear as you type, with the rest of the best match in gray. Press Tab or Return to take it, or pick another with the mouse or the arrow keys. Escape puts the last destination back.
+1. Click **To** and type any email address. The person who gets it doesn’t need UFB. Your [destinations](#settings) appear as you type, with the rest of the best match in gray. Press Tab or Return to take it, or pick another with the mouse or the arrow keys. Escape puts the last destination back.
 2. Choose **Open Email**. Your mail app opens a new message with your words, files and any app details you added. Check it and send it from there.
 
 The composer then closes and lists the report under **Sent**. It can’t see whether you sent the email, so it assumes you did. If your mail app doesn’t open, the draft stays.
@@ -119,7 +134,7 @@ Your signature comes last. The original one says “Sent with UFB” with a link
 
 Apple Mail receives the files directly. Other mail apps don’t accept files this way. The composer first names the files to attach, then opens the message and shows them in Finder.
 
-**Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
+**Open Email** asks first if a file you mention seems to be missing, if your feedback may contain a password, or if the email is over about 20 MB.
 
 <h2 id="from">Say who it’s from</h2>
 

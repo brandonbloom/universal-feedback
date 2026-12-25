@@ -92,9 +92,28 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
 #Preview("Quick Feedback checks") {
     quickPreview { model in
         model.draft.message = "See the attached screenshot."
-        model.sendChecks = LocalSendChecks(reviewed: try! model.draft.review(), endpoint: model.receiver!,
-                                           name: model.receiverName, screenshotID: nil, checkEvidence: false)
+        model.sendChecks = LocalSendChecks(id: model.draft.id, endpoint: model.receiver!, questions: [.missing(.screenshot)], screenshotID: nil)
     }
+}
+#Preview("Questions at Send") {
+    let model = Composer()
+    model.useEmail("support@shop.example")
+    let checks = LocalSendChecks(id: model.draft.id, endpoint: URL(string: "mailto:support@shop.example")!, questions: [
+        .missing(.screenshot), .secret("sunflower-42"), .app("Sample Catalog 2.1.0"), .locations(["Photo.jpg"])
+    ], screenshotID: UUID())!
+    return SendCheckPanel(model: model, checks: checks) { _ in }.padding(20).frame(width: 440)
+}
+#Preview("Marks in a draft") {
+    let model = Composer()
+    model.useEmail("support@shop.example")
+    model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
+    model.draft.message = "I can’t sign in with password: sunflower-42 on the shop page.\nMy other one, tulip-77, works."
+    model.removeSecret("tulip-77")
+    let photo = samplePhoto()
+    model.draft.append([photo])
+    model.place([photo])
+    model.cursor.focus = nil
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 640)
 }
 #Preview("Quick Feedback without access") { quickPreview(access: false) }
 #Preview("Menu bar icons") {

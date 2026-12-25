@@ -200,7 +200,7 @@ final class MessageDocumentTests: XCTestCase {
         _ = NSApplication.shared
         let model = Composer()
         model.configureReceiver(port: "50123", approval: nil)
-        model.recentAddresses = { ["sam@example.org", "alex@example.org"] }
+        model.choices = .remembering(["sam@example.org", "alex@example.org"])
         let window = NSWindow(contentViewController: NSHostingController(rootView: Editor(model: model) {}))
         window.setContentSize(NSSize(width: 560, height: 640))
         window.makeKeyAndOrderFront(nil)

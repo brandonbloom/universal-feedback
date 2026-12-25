@@ -34,6 +34,7 @@ struct MessageEditor: NSViewRepresentable {
             text.undoManager?.removeAllActions(withTarget: text)
         }
         text.takeFocus()
+        text.marks.refresh()
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: MessageTextView, context: Context) -> CGSize? {
@@ -71,6 +72,51 @@ extension Composer {
 final class MessageTextView: NSTextView {
     weak var model: Composer?
     var after: UUID?
+    private(set) lazy var marks = MessageMarks(self)
+    private var tracking: NSTrackingArea?
+
+    /// An edit that Undo can take back, like typing.
+    func replace(_ range: NSRange, with words: String) -> Bool {
+        guard isEditable, NSMaxRange(range) <= (string as NSString).length,
+              shouldChangeText(in: range, replacementString: words) else { return false }
+        textStorage?.replaceCharacters(in: range, with: words)
+        didChangeText()
+        return true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        marks.drawBehind()
+        super.draw(dirtyRect)
+        marks.drawInFront()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        marks.pointerMoved(to: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        marks.pointerMoved(to: nil)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        if let menu { marks.add(to: menu, at: convert(event.locationInWindow, from: nil)) }
+        return menu
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        (super.accessibilityCustomActions() ?? []) + marks.accessibilityActions
+    }
 
     func height(fitting width: CGFloat) -> CGFloat {
         guard let container = textContainer, let layoutManager else { return 0 }
@@ -84,6 +130,7 @@ final class MessageTextView: NSTextView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if window == nil { marks.close() }
         NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
         if let window {
             NotificationCenter.default.addObserver(self, selector: #selector(takeFocus),
@@ -117,7 +164,11 @@ final class MessageTextView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         guard event.clickCount == 1, !event.modifierFlags.contains(.shift), isEditable,
-              isBelowText(convert(event.locationInWindow, from: nil)) else { return super.mouseDown(with: event) }
+              isBelowText(convert(event.locationInWindow, from: nil)) else {
+            super.mouseDown(with: event) // Returns once the button is up.
+            if event.clickCount == 1 { marks.clicked(at: convert(event.locationInWindow, from: nil)) }
+            return
+        }
         window?.makeFirstResponder(self)
         setSelectedRange(NSRange(location: (string as NSString).length, length: 0))
     }
@@ -130,12 +181,18 @@ final class MessageTextView: NSTextView {
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        let old = selectedRange().location
+        let ranges = ranges.map { NSValue(range: marks.snapped($0.rangeValue, from: old)) }
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         if window?.firstResponder === self { remember(NSMaxRange(selectedRange())) }
     }
 
     // Backspace at the start of the text moves the picture above it to the gallery. Nothing is lost.
     override func deleteBackward(_ sender: Any?) {
+        if selectedRange().length == 0, let bar = marks.bar(endingAt: selectedRange().location) {
+            _ = replace(bar, with: "")
+            return
+        }
         guard let model, let after, isEditable, selectedRange() == NSRange(location: 0, length: 0) else {
             return super.deleteBackward(sender)
         }
@@ -145,6 +202,7 @@ final class MessageTextView: NSTextView {
     override func didChangeText() {
         super.didChangeText()
         model?.draft.setText(string, after: after)
+        marks.typed()
         remember(NSMaxRange(selectedRange()))
     }
 

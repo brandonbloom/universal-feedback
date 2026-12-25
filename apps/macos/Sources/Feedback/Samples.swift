@@ -21,6 +21,7 @@ final class Samples: NSObject, NSWindowDelegate {
         case pictures = "Draft with a picture"
         case github = "A place it can’t send to"
         case email = "Email"
+        case checks = "Questions at Send"
         case failed = "Delivery that failed"
         case quick = "Quick Feedback"
         case sent = "Feedback window"
@@ -32,6 +33,7 @@ final class Samples: NSObject, NSWindowDelegate {
             case .pictures: "photo"
             case .github: "exclamationmark.circle"
             case .email: "envelope"
+            case .checks: "questionmark.bubble"
             case .failed: "arrow.clockwise"
             case .quick: "bolt"
             case .sent: "tray.full"
@@ -46,11 +48,7 @@ final class Samples: NSObject, NSWindowDelegate {
     /// The draft of the feedback window, while it is in a window of its own.
     private var popped: NSWindow?
     private lazy var settings: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: DestinationSettings(plugins: DestinationPlugin.macPlugins)))
-        window.title = "Sample settings"
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
+        NSWindow(feedback: SettingsView(choices: Self.choices, plugins: DestinationPlugin.macPlugins), title: "Sample settings", size: .settingsWindow)
     }()
     private lazy var picker: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SamplePicker { [weak self] in self?.open($0) }))
@@ -195,12 +193,14 @@ final class Samples: NSObject, NSWindowDelegate {
         quick.open(model)
     }
 
+    private static let choices = Choices.sample
+
     private static func composer(_ screen: Screen) -> Composer {
         let model = Composer()
         // Nothing listens here, and the sample connection never leaves the app anyway.
         model.configureReceiver(port: "9", approval: nil)
         model.mailApp = SampleMail()
-        model.recentAddresses = { ["sam@example.org", "alex@example.org", "support@shop.example"] }
+        model.choices = choices
         switch screen {
         case .pictures, .email:
             model.draft.message = "I filtered the list and opened a result."
@@ -219,6 +219,12 @@ final class Samples: NSObject, NSWindowDelegate {
             model.enterDestination("github.com/example/catalog/issues")
             model.finishDestination()
             model.draft.message = "The search results disappear when I go back."
+        case .checks:
+            let address = "beta@maps.example"
+            for kind in RuleKind.allCases { choices.setRule(.ask, kind, for: KnownDestination.id(email: address), name: address) }
+            model.email = address
+            model.draft.message = "See the screenshot. The map stays empty when I sign in with password: sunflower-42 on my phone."
+            model.draft.append([samplePhoto()])
         case .failed:
             model.draft.message = "Search loses my filters when I go back to the results."
             model.draft.title = FeedbackTitle(text: "Search filters reset on return")
@@ -228,7 +234,7 @@ final class Samples: NSObject, NSWindowDelegate {
             model.status = "Delivery unconfirmed."
         default: break
         }
-        if screen == .new || screen == .pictures {
+        if screen == .new || screen == .pictures || screen == .checks {
             model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
             model.capture.showPreview(try! Evidence(image: sampleScreenshot(rows: 2), name: "Sample"))
         }
