@@ -472,10 +472,8 @@ dialog > :is(header, footer) {
 }
 .ask > strong {
   font-size: 17px;
-}
-.ask p {
-  margin: 6px 0 18px;
-  color: var(--muted);
+  display: block;
+  margin-bottom: 18px;
 }
 .danger {
   color: white;

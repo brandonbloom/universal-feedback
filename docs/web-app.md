@@ -2,7 +2,7 @@
 
 [Open Bundle Studio](app/) to write feedback, open a saved report or send it. You can work offline once the page loads. Reloading requires a connection to the site.
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. Studio can’t create GitHub issues, so **Save a copy** takes the place of **Send**.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. Studio can’t create GitHub issues, so **Save** takes the place of **Send**.
 
 <img class="screen" src="screens/studio.png" alt="Bundle Studio with a picture between two paragraphs, a To line and a Send button">
 
@@ -73,8 +73,8 @@ Close the list or a report to go back to your draft. Studio keeps any unfinished
 
 ## Keep work on a trusted device
 
-By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget**. Later edits stay temporary. **Remember my feedback** saves one draft with its files, plus the subjects, dates and references of reports you sent to the local demo. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
+By default, reloading clears unsaved work. A one-time save keeps the last copy until you replace it or choose **Forget**. Later edits stay temporary. **Keep my feedback in this browser** saves one draft with its files, plus the subjects, dates and references of reports you sent to the local demo. Anyone using this browser profile may see them. Use one tab at a time and download important drafts separately.
 
 Studio remembers the original and selected site origins with the draft. It restores the built-in local demo directly. For a discovered destination, it fills in the site and leaves sending off until you press Return in **To**. Restoring a draft without a saved destination clears the current selection. Restoring never contacts a site.
 
-For automatic saving, wait for **Saved in this browser**. After reloading, choose **Restore**, or choose **Recent** and then **Restore draft and sent feedback**. This turns automatic saving back on. Uncheck **Remember my feedback** or choose **Forget** to remove the stored copy. Downloads and reports already sent remain separate.
+For automatic saving, wait for **Saved**. After reloading, choose **Restore**, or choose **Recent** and then **Restore draft and sent feedback**. This turns automatic saving back on. Uncheck **Keep my feedback in this browser** or choose **Forget** to remove the stored copy. Downloads and reports already sent remain separate.

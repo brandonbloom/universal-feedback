@@ -182,7 +182,7 @@ async function markSecurity(on) {
 async function routeSecurity() {
   to.error();
   const mark = secure, site = usual, page = site?.origin ?? place?.page ?? (typeof place === "string" ? place : null);
-  if (site === local) mark.route = { kind: "usual", say: "Marked as a security problem. This demo stays on your computer." };
+  if (site === local) mark.route = { kind: "usual", say: "Marked as a security problem." };
   else if (site?.email && !site.origin) mark.route = securityRoute({ typed: site.email });
   else if (!page) mark.route = waiting;
   else {
@@ -220,13 +220,10 @@ function showDestination(missing) {
     missing = "";
   }
   const email = selected?.email, demo = selected === local;
-  target.textContent = selected
-    ? selected.accepts && !selected.accepts.includes("application/zip") ? "Takes text only, without files" : ""
-    : missing ?? "";
+  target.textContent = selected ? "" : missing ?? "";
   target.hidden = !target.textContent;
 
   const choices = [];
-  if (demo) choices.push(element("div", "Anyone with access to this demo receiver can read or delete your feedback."));
   if (!secure && !imported) {
     const mark = action("Security problem?", "Security problem?", () => markSecurity(true));
     mark.id = "security";
@@ -244,13 +241,15 @@ function showDestination(missing) {
 /** One main button: what this draft can do next. */
 function renderSend() {
   const save = !selected && !secure && Boolean(place?.missing || refused);
-  const [name, text] = save ? ["", "Save a copy"] : failed ? ["retry", "Retry"]
+  const [name, text] = save ? ["", "Save"] : failed ? ["retry", "Retry"]
     : selected?.email ? ["mail", "Open email"] : ["send", "Send"];
   $("send").innerHTML = name && icon(name, 16);
   $("send").append(text);
   $("send").disabled = !hasContent() || !(selected || save);
   $("save").hidden = save;
-  $("reason").textContent = $("status").textContent || selected || secure ? "" : to.problem;
+  const textOnly = selected?.accepts && !selected.accepts.includes("application/zip");
+  $("reason").textContent = $("status").textContent || secure || save ? ""
+    : !selected ? to.problem : textOnly && files.length ? "This site doesn’t take files." : "";
   signature.email = Boolean(selected?.email);
   signature.locked = busy;
   $("clear").hidden = !imported && !hasContent();
@@ -275,7 +274,7 @@ function use(destination, missing) {
 function askDetails(given) {
   formReady = suggested.ask(selected?.form, context, given)
     .catch(() => {
-      $("status").textContent = "Couldn’t load the extra questions. You can still send feedback.";
+      $("status").textContent = "Couldn’t load the site’s questions.";
     });
   return formReady;
 }
@@ -340,11 +339,11 @@ function hasContent() {
 function write(state) {
   const ticket = ++revision;
   $("save-draft").disabled = true;
-  $("storage").textContent = state ? "Saving…" : "Removing saved data…";
+  $("storage").textContent = "";
   const failed = () => {
     if (ticket !== revision) return;
     $("save-draft").disabled = false;
-    $("storage").textContent = "Couldn’t save in this browser. Older data may remain.";
+    $("storage").textContent = state ? "Couldn’t save in this browser." : "Couldn’t delete the saved copy.";
   };
   try {
     const tx = database.transaction("local", "readwrite");
@@ -355,9 +354,7 @@ function write(state) {
     tx.oncomplete = () => {
       if (ticket !== revision) return;
       $("save-draft").disabled = false;
-      $("storage").textContent = state?.manual
-        ? "Draft saved once · further edits are temporary"
-        : state ? "Saved in this browser" : "Temporary · lost on reload";
+      $("storage").textContent = state?.manual ? "Draft saved" : state ? "Saved" : "";
       saved = state?.manual ? state : undefined;
       revealed = !!saved;
       showSaved();
@@ -391,8 +388,8 @@ function snapshot(manual) {
 
 function showSaved() {
   $("recover").hidden = !saved;
-  $("kept").textContent = saved?.manual ? "You saved a draft in this browser."
-    : "Your last draft and sent feedback are saved in this browser.";
+  $("kept").textContent = saved?.manual ? "Saved draft"
+    : "Saved draft and sent feedback";
 }
 
 function persist() {
@@ -402,7 +399,7 @@ function persist() {
 $("remember").checked = false;
 $("remember").disabled = true;
 function unavailable() {
-  $("storage").textContent = "Storage unavailable · temporary only";
+  $("storage").textContent = "This browser can’t save feedback.";
 }
 try {
   const request = indexedDB.open(hosted ? "ufb-studio-pages" : "ufb-studio", 1);
@@ -434,14 +431,14 @@ $("remember").onchange = async () => {
   if (box.checked && saved) {
     // Nothing is remembered until the question is answered.
     box.checked = false;
-    if (!(await ask("Replace the saved draft?", "This draft takes its place, and later edits are saved too.", "Replace"))) return;
+    if (!(await ask("Replace the saved draft?", "Replace"))) return;
     box.checked = true;
   }
   if (box.checked) persist();
   else write(null);
 };
 $("forget").onclick = async () => {
-  if (await ask("Forget the saved draft?", "This deletes the draft and sent feedback saved in this browser.", "Forget"))
+  if (await ask(saved.manual ? "Forget the saved draft?" : "Forget the saved draft and sent feedback?", "Forget"))
     write(null);
 };
 async function restore() {
@@ -463,7 +460,7 @@ async function restore() {
   includeContext = saved.includeContext ?? true;
   if (manual) {
     revealed = true;
-    $("storage").textContent = "Draft restored · further edits are temporary";
+    $("storage").textContent = "";
   } else {
     const known = new Set(receipts.map((r) => r.id));
     receipts.push(...saved.receipts.filter((r) => !known.has(r.id)));
@@ -547,7 +544,7 @@ function changed() {
 }
 
 /** Ask before losing something. Resolves to whether to go ahead. */
-async function ask(question, consequence, verb, keep = "Cancel") {
+async function ask(question, verb, keep = "Cancel") {
   const dialog = document.createElement("dialog");
   dialog.className = "ask";
   dialog.setAttribute("aria-label", question);
@@ -557,7 +554,7 @@ async function ask(question, consequence, verb, keep = "Cancel") {
   cancel.onclick = () => dialog.close();
   proceed.onclick = () => dialog.close("yes");
   buttons.append(cancel, proceed);
-  dialog.append(element("strong", question), element("p", consequence), buttons);
+  dialog.append(element("strong", question), buttons);
   document.body.append(dialog);
   const closed = new Promise(resolve => { dialog.onclose = resolve; });
   dialog.showModal();
@@ -569,7 +566,7 @@ async function ask(question, consequence, verb, keep = "Cancel") {
 async function replaceable() {
   // Closing an opened report loses nothing. The file is still there.
   return imported || !hasContent() ||
-    ask("Delete this draft?", "Its words, pictures and files go away. To keep them, save a copy first.", "Delete draft", "Keep writing");
+    ask("Delete this draft?", "Delete draft", "Keep writing");
 }
 
 function reset() {
@@ -753,13 +750,11 @@ async function checkEvidence(sending = false) {
       }));
     }
     if (selected.email && files.reduce((sum, { file }) => sum + file.size, 0) > 14e6)
-      notices.push("These files may be too large to email. Many mail services stop at about 20 MB.");
+      notices.push("These files may be too large to email.");
     if (selected.visibility === "public") notices.push("Anyone will be able to read this report.");
   }
   const open = imported ? [] : suggested.choices();
-  if (open.length) notices.unshift(open.length === 1
-    ? "Your call: this could help, but it won’t be included unless you say so."
-    : "Your call: these could help, but they won’t be included unless you say so.");
+  if (open.length) notices.unshift(open.length === 1 ? "Include this?" : "Include these?");
   const email = sending && selected?.email;
   const verb = email ? "Open email" : sending ? "Send" : "Save";
   return confirmDraft({
@@ -776,7 +771,7 @@ $("save-draft").onclick = async () => {
     $("status").textContent = "Add a note, subject or file to save a draft.";
     return;
   }
-  if (saved && !(await ask("Replace the saved draft?", "This browser keeps one. This draft takes its place.", "Replace"))) return;
+  if (saved && !(await ask("Replace the saved draft?", "Replace"))) return;
   write(snapshot(!$("remember").checked));
 };
 
@@ -984,7 +979,6 @@ async function receiptView(receipt) {
   $("modal").scrollTop = 0;
   if (!address) {
     if (receipt.sent) showReport(receipt.sent);
-    $("content").append(element("p", "This destination doesn’t share replies here."));
     return;
   }
   // Leaving the detail view cancels the read, even if the same receipt is
@@ -1004,7 +998,7 @@ async function receiptView(receipt) {
     if (controller.signal.aborted) return;
   } catch {
     if (controller.signal.aborted) return;
-    $("progress").textContent = "Couldn’t load this report. Showing what you sent.";
+    $("progress").textContent = "Couldn’t load this report.";
     if (receipt.sent) showReport(receipt.sent);
     const retry = element("button", "Retry");
     retry.onclick = () => receiptView(receipt);
