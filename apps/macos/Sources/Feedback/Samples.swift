@@ -21,6 +21,7 @@ final class Samples: NSObject, NSWindowDelegate {
         case pictures = "Draft with a picture"
         case github = "A place it can’t send to"
         case email = "Email"
+        case checks = "Questions at Send"
         case failed = "Delivery that failed"
         case quick = "Quick Feedback"
         case sent = "Feedback window"
@@ -32,6 +33,7 @@ final class Samples: NSObject, NSWindowDelegate {
             case .pictures: "photo"
             case .github: "exclamationmark.circle"
             case .email: "envelope"
+            case .checks: "questionmark.bubble"
             case .failed: "arrow.clockwise"
             case .quick: "bolt"
             case .sent: "tray.full"
@@ -46,11 +48,7 @@ final class Samples: NSObject, NSWindowDelegate {
     /// The draft of the feedback window, while it is in a window of its own.
     private var popped: NSWindow?
     private lazy var settings: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: DestinationSettings(plugins: DestinationPlugin.macPlugins)))
-        window.title = "Sample settings"
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
+        NSWindow(feedback: SettingsView(choices: Self.choices, plugins: DestinationPlugin.macPlugins), title: "Sample settings", size: .settingsWindow)
     }()
     private lazy var picker: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SamplePicker { [weak self] in self?.open($0) }))
@@ -120,11 +118,28 @@ final class Samples: NSObject, NSWindowDelegate {
             history.entries.insert(entry, at: 0)
             history.show(entry.id)
         }
+        let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
+        try? FileManager.default.removeItem(at: folder)
+        let replying = Replying(composer: Composer(), store: DraftStore(directory: folder.appendingPathComponent("Answers")),
+                                leftOut: LeftOutStore(directory: folder.appendingPathComponent("Unsent")))
+        replying.composer.didSend = { [history] reviewed, _ in
+            guard let report = replying.composer.question, let index = history.entries.firstIndex(where: { $0.id == report.report }) else { return }
+            let reply = SentReply(id: reviewed.report.id, message: reviewed.draft.message, files: reviewed.draft.files.map(\.info.name))
+            history.entries[index].replies = (history.entries[index].replies ?? []) + [reply]
+            history.questions.remove(report.report)
+            SampleReplies.shared.add(reply, to: report.address.path)
+            Task {
+                try? await replying.leftOut.remove(reviewed.draft, from: report.report)
+                history.refresh += 1
+            }
+        }
         Task {
+            if let asked = history.entries.last {
+                try? await replying.leftOut.keep(LeftOut(screenshot: try? Evidence(image: sampleScreenshot(rows: 3), name: "Screenshot"),
+                                                         app: SelectedApp(name: "Sample Catalog", version: "2.1.0")), for: asked.id)
+            }
             // Drafts here are real files, so switching between them works. The folder is replaced each time.
-            let folder = URL.temporaryDirectory.appendingPathComponent("Feedback Samples")
-            try? FileManager.default.removeItem(at: folder)
-            let store = DraftStore(directory: folder), current = UUID()
+            let store = DraftStore(directory: folder.appendingPathComponent("Drafts")), current = UUID()
             var second = Draft(title: FeedbackTitle(text: "Collection page won’t load"), message: "It stays blank after I sign in.")
             try second.addImage(sampleScreenshot(rows: 2))
             try store.save(second, id: UUID(), port: composer.port)
@@ -135,7 +150,7 @@ final class Samples: NSObject, NSWindowDelegate {
             composer.cursor.focus = MessagePosition(offset: .max)
             history.writing = true
         }
-        return HistoryView(history: history, composer: composer, actions: DraftActions(
+        return HistoryView(history: history, composer: composer, replying: replying, actions: DraftActions(
             popOut: { [weak self] in self?.popOut(composer) },
             bringBack: { [weak self] in self?.popped?.close() },
             compact: { [weak self] in self?.openQuick(composer) },
@@ -178,12 +193,14 @@ final class Samples: NSObject, NSWindowDelegate {
         quick.open(model)
     }
 
+    private static let choices = Choices.sample
+
     private static func composer(_ screen: Screen) -> Composer {
         let model = Composer()
         // Nothing listens here, and the sample connection never leaves the app anyway.
         model.configureReceiver(port: "9", approval: nil)
         model.mailApp = SampleMail()
-        model.recentAddresses = { ["sam@example.org", "alex@example.org", "support@shop.example"] }
+        model.choices = choices
         switch screen {
         case .pictures, .email:
             model.draft.message = "I filtered the list and opened a result."
@@ -202,6 +219,12 @@ final class Samples: NSObject, NSWindowDelegate {
             model.enterDestination("github.com/example/catalog/issues")
             model.finishDestination()
             model.draft.message = "The search results disappear when I go back."
+        case .checks:
+            let address = "beta@maps.example"
+            for kind in RuleKind.allCases { choices.setRule(.ask, kind, for: KnownDestination.id(email: address), name: address) }
+            model.email = address
+            model.draft.message = "See the screenshot. The map stays empty when I sign in with password: sunflower-42 on my phone."
+            model.draft.append([samplePhoto()])
         case .failed:
             model.draft.message = "Search loses my filters when I go back to the results."
             model.draft.title = FeedbackTitle(text: "Search filters reset on return")
@@ -211,7 +234,7 @@ final class Samples: NSObject, NSWindowDelegate {
             model.status = "Delivery unconfirmed."
         default: break
         }
-        if screen == .new || screen == .pictures {
+        if screen == .new || screen == .pictures || screen == .checks {
             model.suggestion = SelectedApp(name: "Sample Catalog", version: "2.1.0")
             model.capture.showPreview(try! Evidence(image: sampleScreenshot(rows: 2), name: "Sample"))
         }
@@ -270,6 +293,22 @@ extension FrozenScreen {
     }
 }
 
+/// What someone added while trying the samples.
+private final class SampleReplies: @unchecked Sendable {
+    static let shared = SampleReplies()
+    private let lock = NSLock()
+    private var sent: [String: [(reply: SentReply, date: Date)]] = [:]
+
+    func add(_ reply: SentReply, to path: String) { lock.withLock { sent[path, default: []].append((reply, Date())) } }
+
+    /// More items for a list of messages, or nothing.
+    func json(for path: String) -> String {
+        lock.withLock { sent[path] ?? [] }.map { item in
+            #", {"from": "reporter", "id": "\#(item.reply.id)", "time": "\#(item.date.formatted(.iso8601))"}"#
+        }.joined()
+    }
+}
+
 private struct SampleMail: MailApp {
     var takesFiles: Bool { true }
     func open(_ email: EmailMessage) async throws { try await Task.sleep(for: .milliseconds(600)) }
@@ -281,15 +320,16 @@ private extension Connection {
         try await Task.sleep(for: .milliseconds(700))
         let post = request.httpMethod == "POST"
         func time(ago: TimeInterval) -> String { Date().addingTimeInterval(-ago).formatted(.iso8601) }
+        let replies = SampleReplies.shared.json(for: request.url?.path ?? "")
         let body = post ? ##"{"ref": "#13", "report": "/reports/13"}"##
             : request.url?.path == "/reports/2" ? """
-                {"report": "/reports/2", "received": "\(time(ago: 400_000))", "ref": "#9", "status": "Looking into it", "needsReply": true, "messages": [
+                {"report": "/reports/2", "received": "\(time(ago: 400_000))", "ref": "#9", "status": "Looking into it", "needsReply": \(replies.isEmpty), "messages": [
                 {"from": "you", "time": "\(time(ago: 399_000))", "text": "It only happens after I open a result."},
-                {"from": "team", "time": "\(time(ago: 390_000))", "text": "Which browser do you use?"}]}
+                {"from": "team", "time": "\(time(ago: 390_000))", "text": "Which browser do you use?"}\(replies)]}
                 """
             : request.url?.path.hasPrefix("/reports") == true ? """
                 {"report": "/reports/1", "received": "\(time(ago: 7200))", "ref": "#12", "status": "Fixed in 2.5", "messages": [
-                {"from": "team", "time": "\(time(ago: 3000))", "text": "Thanks! Your filters now stay when you go back."}]}
+                {"from": "team", "time": "\(time(ago: 3000))", "text": "Thanks! Your filters now stay when you go back."}\(replies)]}
                 """ : #"{"send": {"url": "/feedback"}}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }

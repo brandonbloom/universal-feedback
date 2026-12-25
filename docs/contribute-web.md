@@ -24,11 +24,13 @@ bin/ufb inspect example.ufb
 UFB_URL=http://127.0.0.1:8787 bin/ufb send example.ufb
 ```
 
-## Release the web SDK
+## Release the web and Android SDKs
 
 To release, raise `version` in `web/package.json` and add the change to the changelog. Run the full CI on the branch first. After the merge, [web-package.yml](https://github.com/brandonbloom/universal-feedback/blob/main/.github/workflows/web-package.yml) tests the package and attaches it to a GitHub release named `web-v` and the version. While the version is 0.x, raise the middle number if an app has to change its code, and the last number otherwise.
 
 A released version is never replaced. Apps lock its checksum, so a changed file would break their installs. Update the address in the [install instructions](web.html#install) too.
+
+The Android SDK works the same way. Raise `version` in `android/build.gradle`, and [android-package.yml](https://github.com/brandonbloom/universal-feedback/blob/main/.github/workflows/android-package.yml) makes a release named `android-v` and the version. Try the package first with `bash ci/android-package.sh --check`, which builds a small app from it. Update the version in its [install instructions](android.html#install).
 
 ## Search the documentation
 

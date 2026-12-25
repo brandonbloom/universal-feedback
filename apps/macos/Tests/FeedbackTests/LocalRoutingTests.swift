@@ -76,9 +76,7 @@ final class LocalRoutingTests: XCTestCase {
         await model.sendDraft(connection: probe.connection) { XCTFail() }
         let check = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(check.missing, .screenshot)
-        XCTAssertTrue(check.message.contains("http://127.0.0.1:50124"))
-        XCTAssertTrue(check.message.contains("private address"))
-        XCTAssertFalse(check.message.contains("tester@example.invalid"))
+        XCTAssertEqual(check.questions, [.place("http://127.0.0.1:50124"), .missing(.screenshot), .address])
         model.port = "50125"
         await model.sendDraft(connection: probe.connection, confirmed: check) { XCTFail() }
         let next = try XCTUnwrap(model.sendChecks)
@@ -125,12 +123,21 @@ final class LocalRoutingTests: XCTestCase {
         model.port = "50124"
         let probe = PortProbe()
         await model.sendDraft(connection: probe.connection) { XCTFail() }
-        // The question names the place. It has no other lines when nothing else needs a look.
+        // The question names the place. It asks nothing else when nothing else needs a look.
         let check = try XCTUnwrap(model.sendChecks)
-        XCTAssertTrue(check.message.contains("http://127.0.0.1:50124"))
-        XCTAssertFalse(check.message.contains("\n"))
-        let ports = await probe.ports
+        XCTAssertEqual(check.questions, [.place("http://127.0.0.1:50124")])
+        var ports = await probe.ports
         XCTAssertTrue(ports.isEmpty)
+        // Trusting it goes on now, and asks nothing the next time.
+        let settled = try XCTUnwrap(model.answer(check, with: SendAnswers(trusts: true)))
+        await model.sendDraft(connection: probe.connection, confirmed: settled) { XCTFail() }
+        XCTAssertNil(model.sendChecks)
+        ports = await probe.ports
+        XCTAssertEqual(ports, [50124])
+        model.edit()
+        model.draft.message = "Reach me at tester@example.invalid"
+        await model.sendDraft(connection: probe.connection) { XCTFail() }
+        XCTAssertNil(model.sendChecks)
     }
 
     @MainActor
@@ -145,8 +152,8 @@ final class LocalRoutingTests: XCTestCase {
         let probe = PortProbe()
         await restarted.sendDraft(connection: probe.connection) { XCTFail() }
         let warning = try XCTUnwrap(restarted.sendChecks)
-        XCTAssertTrue(warning.message.contains("Codex on this Mac"))
-        XCTAssertTrue(warning.message.contains("private address"))
+        XCTAssertEqual(restarted.destinationText, "Codex on this Mac")
+        XCTAssertEqual(warning.questions, [.address])
         let ports = await probe.ports
         XCTAssertTrue(ports.isEmpty)
     }

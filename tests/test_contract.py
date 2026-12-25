@@ -56,9 +56,13 @@ class Contract(TestCase):
                 self.assertIn(f">{zipped:,} B</td>", row)
 
     def test_versions(self):
-        self.assertEqual(
-            json.loads(Path("web/package.json").read_text())["version"], __version__
-        )
+        web = json.loads(Path("web/package.json").read_text())["version"]
+        lock = json.loads(Path("web/package-lock.json").read_text())
+        self.assertEqual((lock["version"], lock["packages"][""]["version"]), (web, web))
+        self.assertIn(f"/web-v{web}/fulbloom-ufb-{web}.tgz", Path("docs/web.md").read_text())
+        for entry in json.loads(Path("dist/registry.json").read_text()):
+            expected = web if entry["entry"].startswith("web/") else __version__
+            self.assertEqual(entry["version"], expected, entry["name"])
         self.assertEqual(
             json.loads(Path("extension/manifest.json").read_text())["version"], __version__
         )

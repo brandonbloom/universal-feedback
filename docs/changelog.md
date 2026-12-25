@@ -8,9 +8,12 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 - **Read replies and add to a sent report in the [iPhone app](ios.html#read-replies-and-add-to-a-report).** The conversation reads like an email thread, with a reply box at the end that takes photos and files.
 - **The [iPhone app](ios.html#save-or-send) always saves your draft.** Closing keeps it without asking. **Delete Draft** is in the menu beside **Send**.
+- **The [Mac app](macos.html#settings) remembers your choices.** Settings has a sidebar and lists your destinations. App details and photo locations each follow a rule: **Always**, **Ask** or **Never**. App details now come along unless you say otherwise, and photos lose their location. Likely passwords are underlined as you write, and **Send** asks everything in one panel.
+- **[Install the Android SDK](android.html#install) as a package.** Gradle gets an exact version from a GitHub release, starting with 0.1.0. The TV screen is a package of its own. Since 0.1.1 it also opens with a picture that the app took.
 - **A tidier [iPhone app](ios.html).** The feedback list separates drafts from what you sent. A draft shows **To**, **Subject** and the message as in a mail app. Problems appear right under the top bar. Buttons use the system’s glass, and **Save** replaces **Send** where the app can’t send. The “Sent with UFB” line is now an email [signature](ios.html#email) that you can edit.
 - **Feedback on a TV.** The [Android](android.html#tv) and [Swift](swift.html#tv) SDKs have a ready-made screen for Android TV and Apple TV. It works with a remote, takes dictation and includes a picture of the app, which people can remove.
 - The private tracker in `relay/` can take reports from an app’s own server, for a TV where nobody signs in. The server’s token can only send.
+- **Add to feedback you already sent** in the [Mac app](macos.html#history). Write, attach, capture, paste or drop into an open report, or add details you left out the first time. The original stays as you sent it.
 - **The [Mac app](macos.html) edits drafts in the feedback window.** A draft opens beside the list and can pop out into its own window. Emails end with a [signature](macos.html#email) you can rewrite or leave out. Comments on a picture sit beside it as a list with numbered pins. Problems appear just left of the button, and **Save** takes over where the app can’t send. Reports that wait for your answer come first in the list.
 - **Drafts save themselves** in the [web composer](web.html#drafts) and the [browser extension](extension.html#drafts), with their files. Close the form or popup and open it again to continue. The extension keeps several drafts and always lists the last ten messages you sent.
 - **Everything is added from one row.** In the web composer, extension and Bundle Studio, **From**, the email signature and the optional details a site asks for are beside the paperclip and camera, or in the **+** menu there. The menu beside **Send** is only about sending.
@@ -77,3 +80,14 @@ These changes are in the alpha source builds. An installed app may have a differ
 - On Mac, review a suggested screenshot in the draft. Choose **Exclude** to leave it out. If you leave the default selection unchanged, the app asks before sharing it.
 - The [iOS app](ios.html) saves a recovery copy while you edit. If you cancel with unsaved changes, you can keep editing, save the draft or discard the changes.
 - The [iOS app](ios.html) shows a count of unanswered questions for supported reports. Open the report and follow the link to answer in the tracker.
+
+## Web SDK 0.2.0 (2026-12-25)
+
+[Install it](web.html#install) as a package.
+
+- **Change your code:** `audience` is now `visibility` in `delivery`. The old name is ignored, so a public form would lose its warning.
+- Drafts [save themselves](web.html#drafts) in your site’s browser storage for 30 days.
+- Optional details from your `form` are added from the row beside **Send**. Mark one `important: true` to show it from the start.
+- The form has a new look, and problems appear beside the button that fixes them.
+- People can say who they are in [**From**](web.html#from).
+- `@fulbloom/ufb/shake` opens the form when someone [shakes a phone](web.html#shake).

@@ -88,7 +88,7 @@ struct ReportingApp: Codable, Sendable, Equatable {
 }
 
 /// The app that the feedback is about.
-struct SelectedApp: Sendable, Equatable {
+struct SelectedApp: Codable, Sendable, Equatable {
     let name: String
     var version: String?
     var text: String { [name, version].compactMap { $0 }.joined(separator: " ") }
@@ -115,6 +115,10 @@ struct Draft: MessageDraft, Sendable {
     var from: String? { didSet { id = UUID() } }
     /// Whether an email carries the signature, if this draft differs from Settings. The report never says.
     var signed: Bool?
+    /// The app that a rule may add when the draft goes out. The report never says that it was only offered.
+    var offeredApp: SelectedApp?
+    /// Whether a photo keeps its location, where the person decided for this draft.
+    var keepsLocation: [UUID: Bool] = [:] { didSet { id = UUID() } }
     private(set) var files: [Evidence] = [] { didSet { id = UUID() } }
     var notes: [FileNote] = [] { didSet { id = UUID() } }
 
@@ -163,6 +167,32 @@ struct Draft: MessageDraft, Sendable {
     mutating func remove(_ id: UUID) {
         forget(id)
         files.removeAll { $0.id == id }
+    }
+
+    /// The draft as it leaves this Mac. The one in the form keeps its originals.
+    func outgoing(app: SelectedApp?, withoutLocation: Set<UUID>) throws -> Draft {
+        var copy = self
+        var changes = [String]()
+        if app != self.app {
+            copy.app = app
+            changes.append("app \(app?.text ?? "")")
+        }
+        for (index, file) in files.enumerated() where withoutLocation.contains(file.id) {
+            let clean = try PhotoLocation.removed(from: file)
+            copy.files[index] = clean
+            copy.message = copy.message.replacingOccurrences(of: "artifacts/\(file.id.uuidString.lowercased())",
+                                                             with: "artifacts/\(clean.id.uuidString.lowercased())")
+            copy.notes = copy.notes.map { note in
+                note.file != file.id ? note : FileNote(id: note.id, file: clean.id, comment: note.comment, x: note.x, y: note.y,
+                                                       startMS: note.startMS, endMS: note.endMS)
+            }
+            changes.append("location \(file.id)")
+        }
+        copy.title = title
+        // The same draft and choices are the same report, so sending again can’t make a second one.
+        copy.id = changes.isEmpty ? id : UUID(from: ([id.uuidString] + changes).joined(separator: "\n"))
+        copy.producer = producer
+        return copy
     }
 
     var fields: [String: String] {

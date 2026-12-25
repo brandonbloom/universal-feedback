@@ -77,11 +77,14 @@ struct EmailMessage: Identifiable, Sendable {
     /// The size in transit. Attachments grow by about a third in an email.
     var encodedBytes: Int { body.utf8.count + files.reduce(0) { $0 + $1.bytes.count } * 4 / 3 * 78 / 76 }
 
+    /// The size in megabytes, if many mail services would refuse it.
+    var oversized: Int? { encodedBytes > 20_000_000 ? encodedBytes / 1_000_000 : nil }
+
     /// What the mail app’s own preview won’t point out.
     func warnings(for report: UFB.Report) -> [String] {
         var warnings = [String]()
-        if encodedBytes > 20_000_000 {
-            warnings.append("This email is about \(encodedBytes / 1_000_000) MB. Many mail services stop at 20 MB.")
+        if let oversized {
+            warnings.append("This email is about \(oversized) MB. Many mail services stop at 20 MB.")
         }
         // An address is expected in an email. A password or token isn’t.
         if report.screened().findings.values.contains(where: { $0.contains { $0 != "email" } }) {

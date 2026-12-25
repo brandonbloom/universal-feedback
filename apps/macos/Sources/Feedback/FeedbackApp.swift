@@ -41,6 +41,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var instance: InstanceLock?
     private let model = Composer()
     private let recent = RecentFeedback()
+    private let choices = Choices(.standard)
     /// Holds an answer to the team apart from the person’s own drafts.
     private let answers = Composer()
     private let answerStore = DraftStore(directory: URL.applicationSupportDirectory
@@ -74,12 +75,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }()
 
     private lazy var settingsWindow: NSWindow = {
-        let view = DestinationSettings(plugins: model.plugins)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "Settings"
+        let window = NSWindow(feedback: SettingsView(choices: choices, plugins: model.plugins),
+                              title: "Settings", size: .settingsWindow, name: "Settings")
         window.delegate = self
-        window.isReleasedWhenClosed = false
-        window.center()
         return window
     }()
 
@@ -175,6 +173,10 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             guard let self, self.window.isVisible || self.recent.isWriting else { return }
             self.model.suggestForFreshDraft()
         }
+        if choices.isNew { recent.fill(choices) }
+        model.choices = choices
+        answers.choices = choices
+        recent.replying = Replying(composer: answers, store: answerStore, leftOut: LeftOutStore())
         recent.install(in: menu, composer: model, actions: DraftActions(
             popOut: { [weak self] in self?.presentComposer() },
             bringBack: { [weak self] in self?.window.close() },
@@ -193,7 +195,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private func connectQuickFeedback() {
         quick.expand = { [weak self] draft in
             guard let self else { return }
-            if draft === self.model { self.showDraft() } else { self.recent.openHistory() }
+            if draft === self.model { self.showDraft() }
+            else if let report = draft.question?.report { self.recent.open(report: report) }
+            else { self.recent.openHistory() }
         }
         quick.didMove = { [weak self] in self?.locateDraft() }
         quick.allow = { [weak self] draft, source in
@@ -218,9 +222,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             // An email still has to be sent from the mail app.
             if let delivery { self?.showSent(delivery.ref) }
         }
-        answers.didSend = { [weak self] _, delivery in
+        answers.didSend = { [weak self] reviewed, delivery in
             guard let self else { return }
-            if let question = self.answers.question { self.recent.answered(question.report) }
+            if let question = self.answers.question { self.recent.replied(to: question.report, reviewed) }
             self.showSent(delivery?.ref)
         }
         recent.didChange = { [weak self] in self?.showIcon() }
@@ -240,6 +244,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     private func tidy() async {
         await recent.checkReplies()
+        recent.prune()
         if !quick.isOpen, !window.isVisible, !window.isMiniaturized, !recent.isWriting { await model.retireDraft() }
     }
 
@@ -329,16 +334,16 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 
     /// The feedback window lets go of a draft that is open somewhere else.
     private func locateDraft(closing: Bool = false) {
+        recent.replyElsewhere = quick.model === answers
         recent.elsewhere = quick.model === model ? .quick : !closing && (window.isVisible || window.isMiniaturized) ? .window : nil
     }
 
     func windowDidBecomeKey(_ notification: Notification) { locateDraft() }
 
-    func answer(_ question: Question) { answer(question, afterMenu: false) }
-
-    private func answer(_ question: Question, afterMenu: Bool) {
+    private func answer(_ question: Question) {
         guard !quick.isOpen else { return quick.focus() }
-        quick.open(answers, afterMenu: afterMenu) { [answers, answerStore] in
+        guard !answers.busy, !answers.capture.active else { return }
+        quick.open(answers, afterMenu: true) { [answers, answerStore] in
             await answers.openAnswer(to: question, in: answerStore)
         }
     }
@@ -403,7 +408,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
                 waiting.append(waitingItem(reply.text, detail: reply.question == nil ? "Reply about “\(reply.title)”"
                                            : "Question about “\(reply.title)”",
                                            image: reply.question == nil ? "bubble.left" : "questionmark.bubble") { [weak self] in
-                    if let question = reply.question { self?.answer(question, afterMenu: true) } else { self?.recent.open(report: reply.report) }
+                    if let question = reply.question { self?.answer(question) } else { self?.recent.open(report: reply.report) }
                 })
             }
             if hasActiveDraft {

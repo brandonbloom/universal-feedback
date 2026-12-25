@@ -135,9 +135,12 @@ diagram.write_text(diagram.read_text().replace("</svg>", """<style>
 }
 </style></svg>"""))
 catalog = json.loads(Path("registry.json").read_text())
+web_version = json.loads(Path("web/package.json").read_text())["version"]
 for entry in catalog:
     assert Path(entry["entry"]).exists()
-    entry.update(version=__version__, stability="alpha", spec=EDITION)
+    # The web SDK is released on its own, so it has its own version.
+    version = web_version if entry["entry"].startswith("web/") else __version__
+    entry.update(version=version, stability="alpha", spec=EDITION)
 (out / "registry.json").write_text(json.dumps(catalog, indent=2))
 (out / "filter.js").write_text("""
 const input = document.querySelector('#filter');

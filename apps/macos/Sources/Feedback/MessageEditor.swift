@@ -34,6 +34,7 @@ struct MessageEditor: NSViewRepresentable {
             text.undoManager?.removeAllActions(withTarget: text)
         }
         text.takeFocus()
+        text.marks.refresh()
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: MessageTextView, context: Context) -> CGSize? {
@@ -43,14 +44,85 @@ struct MessageEditor: NSViewRepresentable {
     }
 }
 
+extension Composer {
+    func pasteImage(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard !busy, report == nil else { return false }
+        do {
+            guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
+            try draft.addImage(data)
+            place(Array(draft.files.suffix(1)))
+            status = ""
+            return true
+        } catch {
+            status = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Paste files or a picture without the text having the keyboard.
+    func pasteFiles(from board: NSPasteboard) -> Bool {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        if let files = board.readObjects(forClasses: [NSURL.self], options: options) as? [URL], !files.isEmpty { return attach(files) }
+        guard let type = board.availableType(from: [.png, .tiff]) else { return false }
+        return pasteImage(from: board, type: type)
+    }
+}
+
 // Intercept files before AppKit's plain-text editor inserts their paths.
 final class MessageTextView: NSTextView {
     weak var model: Composer?
     var after: UUID?
+    private(set) lazy var marks = MessageMarks(self)
+    private var tracking: NSTrackingArea?
+
+    /// An edit that Undo can take back, like typing.
+    func replace(_ range: NSRange, with words: String) -> Bool {
+        guard isEditable, NSMaxRange(range) <= (string as NSString).length,
+              shouldChangeText(in: range, replacementString: words) else { return false }
+        textStorage?.replaceCharacters(in: range, with: words)
+        didChangeText()
+        return true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        marks.drawBehind()
+        super.draw(dirtyRect)
+        marks.drawInFront()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        marks.pointerMoved(to: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        marks.pointerMoved(to: nil)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        if let menu { marks.add(to: menu, at: convert(event.locationInWindow, from: nil)) }
+        return menu
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        (super.accessibilityCustomActions() ?? []) + marks.accessibilityActions
+    }
 
     func height(fitting width: CGFloat) -> CGFloat {
         guard let container = textContainer, let layoutManager else { return 0 }
         container.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+        // The width asked about may not be the width it gets.
+        defer { if bounds.width > 0 { container.size.width = bounds.width } }
         layoutManager.ensureLayout(for: container)
         let line = layoutManager.defaultLineHeight(for: font ?? .preferredFont(forTextStyle: .title3))
         return ceil(max(line, layoutManager.usedRect(for: container).height)) + 2 * textContainerInset.height
@@ -58,6 +130,7 @@ final class MessageTextView: NSTextView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if window == nil { marks.close() }
         NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
         if let window {
             NotificationCenter.default.addObserver(self, selector: #selector(takeFocus),
@@ -91,7 +164,11 @@ final class MessageTextView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         guard event.clickCount == 1, !event.modifierFlags.contains(.shift), isEditable,
-              isBelowText(convert(event.locationInWindow, from: nil)) else { return super.mouseDown(with: event) }
+              isBelowText(convert(event.locationInWindow, from: nil)) else {
+            super.mouseDown(with: event) // Returns once the button is up.
+            if event.clickCount == 1 { marks.clicked(at: convert(event.locationInWindow, from: nil)) }
+            return
+        }
         window?.makeFirstResponder(self)
         setSelectedRange(NSRange(location: (string as NSString).length, length: 0))
     }
@@ -104,12 +181,18 @@ final class MessageTextView: NSTextView {
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        let old = selectedRange().location
+        let ranges = ranges.map { NSValue(range: marks.snapped($0.rangeValue, from: old)) }
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         if window?.firstResponder === self { remember(NSMaxRange(selectedRange())) }
     }
 
     // Backspace at the start of the text moves the picture above it to the gallery. Nothing is lost.
     override func deleteBackward(_ sender: Any?) {
+        if selectedRange().length == 0, let bar = marks.bar(endingAt: selectedRange().location) {
+            _ = replace(bar, with: "")
+            return
+        }
         guard let model, let after, isEditable, selectedRange() == NSRange(location: 0, length: 0) else {
             return super.deleteBackward(sender)
         }
@@ -119,6 +202,7 @@ final class MessageTextView: NSTextView {
     override func didChangeText() {
         super.didChangeText()
         model?.draft.setText(string, after: after)
+        marks.typed()
         remember(NSMaxRange(selectedRange()))
     }
 
@@ -130,18 +214,9 @@ final class MessageTextView: NSTextView {
         guard type == .png || type == .tiff else {
             return super.readSelection(from: board, type: type)
         }
-        guard let model, isEditable, !model.busy, model.report == nil else { return false }
-        do {
-            guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
-            remember(NSMaxRange(selectedRange()))
-            try model.draft.addImage(data)
-            model.place(Array(model.draft.files.suffix(1)))
-            model.status = ""
-            return true
-        } catch {
-            model.status = error.localizedDescription
-            return false
-        }
+        guard let model, isEditable else { return false }
+        remember(NSMaxRange(selectedRange()))
+        return model.pasteImage(from: board, type: type)
     }
 
     private func fileOperation(_ sender: NSDraggingInfo) -> NSDragOperation? {

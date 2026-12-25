@@ -1,13 +1,13 @@
 # Web SDK
 
-[Official SDKs](clients.html) · Alpha 0.1.0
+[Official SDKs](clients.html) · Alpha 0.2.0
 
 The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer. See [what loads when](#sizes) for the cost of adding a Feedback button.
 
 <h2 id="install">Install</h2>
 
 ```sh
-npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.1.0/fulbloom-ufb-0.1.0.tgz
+npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.2.0/fulbloom-ufb-0.2.0.tgz
 ```
 
 Each [release](https://github.com/brandonbloom/universal-feedback/releases) has one version, which never changes. The package isn't on the npm registry yet. Any alpha version can change the API, so read the [changelog](changelog.html) before you move to a newer one.
@@ -50,7 +50,7 @@ present({ delivery: { email: "feedback@example.org" } });
 | --- | --- |
 | `url` | Takes the report. The default is `/feedback`. |
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
-| `visibility` | `"public"` or `"private"`. A public one shows a warning and asks before sending. Release 0.1.0 calls this `audience`. |
+| `visibility` | `"public"` or `"private"`. A public one shows a warning and asks before sending. Release 0.1.0 called this `audience`. |
 | `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
 | `from` | The account that the receiver will know, for someone signed in to your site. The form shows it in [From](#from). |
 | `notice` | Your own warning, such as “This creates a public issue.” |

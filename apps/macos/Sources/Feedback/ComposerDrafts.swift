@@ -77,6 +77,9 @@ extension Composer {
     private func persistDraft() async -> Bool {
         guard let library, needsSave else { return true }
         let version = revision
+        // A retry sends the same report again, so keep that instead of what the rules would make of the draft now.
+        var draft = destination == nil ? self.draft : report?.draft ?? self.draft
+        if destination == nil { draft.offeredApp = dismissedApp || rule(.app) == .never ? nil : suggestion }
         do {
             let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
                                                   // Leave out unfinished text. It can hold anything, such as a pasted password.
@@ -119,7 +122,7 @@ extension Composer {
         } else if let address = saved.email {
             if address.isEmpty { unfinished = "" } else { email = address }
         }
-        suggestion = saved.draft.app
+        suggestion = saved.draft.app ?? saved.draft.offeredApp
         if let snapshot {
             report = snapshot
             destination = LocalReceiver.endpoint(port: port)
@@ -201,8 +204,9 @@ extension Composer {
         return text.count > 44 ? String(text.prefix(43)) + "…" : text
     }
 
-    /// Continue the answer to a question, or start one. Its draft is stored under the report it answers.
-    func openAnswer(to question: Question, in store: DraftStore) async -> Bool {
+    /// Continue what the person was adding to a sent report, or start. Its draft is stored under that report.
+    /// - Parameter focusing: Whether the text takes the keyboard.
+    func openAnswer(to question: Question, in store: DraftStore, focusing: Bool = true) async -> Bool {
         await restoreDrafts(from: store)
         guard let port = question.address.port else { return false }
         if draftEntries.contains(where: { $0.id == question.report }) {
@@ -214,6 +218,7 @@ extension Composer {
         replacingDraft = true
         defer { replacingDraft = false }
         self.port = String(port)
+        if !focusing { cursor.focus = nil }
         self.question = question
         return true
     }
