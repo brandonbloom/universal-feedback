@@ -105,7 +105,17 @@
       <div id="foot">
         <p role="status" id="progress"></p>
         <div id="follow" hidden>
-          <textarea id="note" maxlength="16384" rows="2" autocomplete="off" aria-label="Reply" placeholder="Add a reply"></textarea>
+          <textarea id="note" maxlength="16384" rows="1" autocomplete="off" aria-label="Reply" placeholder="Add a reply"></textarea>
+          <div id="additions"></div>
+          <button id="reply-pick" class="plain icon-button" aria-label="Attach files" title="Attach files"></button>
+          <input id="reply-files" type="file" multiple hidden />
+          <button id="reply-shoot" class="plain icon-button" aria-label="Capture" title="Capture"></button>
+          <div id="reply-captures" class="tool-menu">
+            <button id="reply-capture">Screenshot</button>
+            <button id="reply-record">Record screen</button>
+          </div>
+          <button id="reply-add" class="plain icon-button" aria-label="Add unsent details" title="Add unsent details" hidden></button>
+          <div id="reply-extra" class="tool-menu"></div>
           <button class="send" id="post">Send</button>
         </div>
       </div>
