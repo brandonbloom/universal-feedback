@@ -72,6 +72,16 @@ An app on the same Cloudflare account can take feedback in its own page and pass
 
 The signature, the expiry and the family list are checked as for any other request. Such a sign-in can't read, answer or remove anything, or add files later, so the app should leave `later` out of what it tells its page. Take the audience out of `APP_AUDS` to stop an app.
 
+## Reports from an app's own server
+
+A server elsewhere can pass on reports from a device where nobody signs in, such as a TV.
+
+1. Create an Access service token for that server alone. Add a Service Auth policy for it to the Access application of this hostname.
+2. Set the Worker variable `APP_SERVICES` to the token's client ID. Separate several with commas. Deploys keep it.
+3. The server sends `POST /feedback` with the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers.
+
+The token can read the site description and send reports, and nothing else. Its reports belong to the server and not to a person, so they don't appear on anyone's tracker page. `ufb tracker` lists them. The server should leave `later` out of what it tells its app. Anyone who can reach the server's own address can send through it, so keep that on the home network or behind a sign-in. Take the client ID out of `APP_SERVICES` to stop it.
+
 ## Agent access
 
 Only the service identity can use `/sync/`. Send both Access service headers and refuse redirects. [`ufb tracker`](../docs/cli.md) does this.

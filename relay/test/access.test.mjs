@@ -61,3 +61,22 @@ test("another app's sign-in only sends", async () => {
   assert.equal(await check("/feedback", {...service, aud: "slides"}, apps, "POST"), undefined);
   assert.equal(await check("/feedback", slides, {...env, APP_AUDS: "slides,sync"}, "POST"), undefined);
 });
+
+test("an app's server only sends, as itself", async () => {
+  const servers = {...env, APP_SERVICES: "tv, collector"};
+  const tv = {common_name: "tv", sub: ""};
+  const own = await check("/feedback", tv, servers, "POST");
+  assert.equal(own.kind, "user");
+  assert.match(own.subject, /^[a-f0-9]{64}$/);
+  assert.notDeepEqual(own, await check("/tracker", human));
+  assert.deepEqual(await check("/.well-known/ufb.json", tv, servers), own);
+  for (const [method, path] of [["GET", "/tracker"], ["GET", "/reports"], ["GET", "/feedback"], ["DELETE", "/reports/1"],
+    ["PUT", "/reports/1/files/a"], ["POST", "/reports/1"], ["POST", "/link"]])
+    assert.equal(await check(path, tv, servers, method), undefined, path);
+  await assert.rejects(check("/sync/reports", tv, servers));
+  assert.equal(await check("/sync/reports", {...tv, aud: "sync"}, servers), undefined);
+  assert.equal(await check("/feedback", tv, env, "POST"), undefined);
+  assert.equal(await check("/feedback", {...tv, common_name: "other"}, servers, "POST"), undefined);
+  assert.equal(await check("/feedback", {...tv, common_name: "collector"}, servers, "POST"), undefined);
+  assert.equal(await check("/feedback", {...tv, aud: "slides"}, {...servers, APP_AUDS: "slides"}, "POST"), undefined);
+});
