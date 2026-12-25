@@ -46,7 +46,12 @@ struct SignInVault {
 
 /// The accounts this person signed in to, one for each receiver. No receiver hears about another.
 @MainActor @Observable final class SignIns {
-    static let shared = SignIns()
+    static let shared: SignIns = {
+        #if DEBUG
+        if Samples.requested { return SignIns(vault: Samples.vault, connection: Samples.connection) }
+        #endif
+        return SignIns()
+    }()
     private(set) var all: [SignIn]
     private let vault: SignInVault
     private let connection: Connection
@@ -119,7 +124,7 @@ struct SignInOffer: Identifiable {
     let why: String?
 
     var message: String {
-        [why, "You’ll sign in at \(service.host) in your browser. Nothing in your draft is sent."]
+        [why, "Opens \(service.host) in your browser."]
             .compactMap { $0 }.joined(separator: "\n\n")
     }
 }

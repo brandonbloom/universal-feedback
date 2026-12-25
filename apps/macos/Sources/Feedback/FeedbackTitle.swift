@@ -118,7 +118,8 @@ struct FeedbackTitleField: View {
                     .help("Written on this Mac from your message")
                     .accessibilityLabel("Generated on device")
                 #else
-                Text("Generated on device").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "sparkles").font(.callout).foregroundStyle(.secondary)
+                    .accessibilityLabel("Generated on device")
                 #endif
             }
         }

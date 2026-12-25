@@ -80,7 +80,7 @@ private func askingPreview(from: String? = nil, person: String? = nil, required:
                   found: ("https://feedback.example", site))
         .environment(\.locale, Locale(identifier: "en_US"))
 }
-private func sampleVault(_ people: [(String, String)]) -> SignInVault {
+func sampleVault(_ people: [(String, String)]) -> SignInVault {
     let all = people.map { resource, person in
         try! JSONDecoder().decode(SignIn.self, from: JSONSerialization.data(withJSONObject: [
             "id": UUID().uuidString, "resource": resource, "clientID": "sample", "person": person,
