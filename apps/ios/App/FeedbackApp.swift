@@ -287,7 +287,8 @@ struct Editor: View {
     @State private var located: String?
 
     init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil,
-         found: (place: String, site: Site)? = nil) {
+         found: (place: String, site: Site)? = nil, conversation: Conversation? = nil) {
+        _conversation = State(initialValue: conversation)
         _found = State(initialValue: found)
         _report = State(initialValue: report)
         _saved = State(initialValue: DraftSnapshot(report))

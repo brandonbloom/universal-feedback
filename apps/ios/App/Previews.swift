@@ -62,6 +62,33 @@ private func editorPreview(delivered: Bool) -> some View {
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
 }
+/// A sent report with a question that nobody has answered yet.
+@MainActor
+private func conversationPreview() -> some View {
+    var report = Report(
+        id: UUID(uuidString: "82d1c1e9-217a-431e-980f-f1e16f534135")!,
+        producer: ReportingApp(name: "Feedback", version: "0.1.0"),
+        subject: FeedbackTitle(text: "Search filters reset on return"),
+        message: "I select a filter and open a result. When I go back, the list shows every result again.",
+        destination: "https://feedback.example")
+    report.frozen = try! report.sentCopy()
+    report.receipt = Receipt(received: "2026-12-20T12:00:00Z")
+    report.delivered = true
+    let tracked = try! JSONDecoder().decode(TrackedReport.self, from: Data("""
+        {"report": "https://feedback.example/reports/1", "received": "2026-12-20T12:00:00Z", "ref": "#12",
+         "status": "Needs information", "needsReply": true, "messages": [
+           {"id": "1", "from": "team", "time": "2026-12-20T13:30:00Z", "text": "Thanks. We can see it too."},
+           {"id": "2", "from": "reporter", "time": "2026-12-20T13:53:00Z",
+            "text": "It happens every time with two filters, and about half the time with one."},
+           {"id": "3", "from": "team", "time": "2026-12-21T09:20:00Z", "text": "Which filters did you choose?"}]}
+        """.utf8))
+    let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    return Editor(report: report, library: library, session: HouseholdSession(),
+                  conversation: try! Conversation(report, in: library, tracked: tracked))
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+}
+
 /// A draft for a website that asks who is writing.
 @MainActor
 private func askingPreview(from: String? = nil, person: String? = nil, required: Bool = false) -> some View {
@@ -100,4 +127,5 @@ func sampleVault(_ people: [(String, String)]) -> SignInVault {
 }
 #Preview("Draft") { editorPreview(delivered: false) }
 #Preview("Sent feedback") { editorPreview(delivered: true) }
+#Preview("Conversation") { conversationPreview() }
 #endif

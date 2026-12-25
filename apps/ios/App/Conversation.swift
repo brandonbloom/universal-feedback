@@ -33,8 +33,9 @@ struct FollowUp {
     private var unlisted = Set<UUID>()
     private let original: Report
 
-    init(_ report: Report, in library: Library) throws {
+    init(_ report: Report, in library: Library, tracked: TrackedReport? = nil) throws {
         original = report
+        self.tracked = tracked
         store = library.replies(to: report.id)
         reply = Self.blank(for: report)
         try store.reload()
@@ -134,7 +135,7 @@ struct ThreadMessage<Content: View>: View {
                 if unconfirmed {
                     Text("Unconfirmed").fontWeight(.medium).foregroundStyle(.orange)
                 } else if let date {
-                    Text(verbatim: date.inThread).foregroundStyle(.secondary)
+                    Text(date, format: date.threadFormat).foregroundStyle(.secondary)
                 }
             }
             .font(.subheadline)
@@ -152,9 +153,10 @@ extension Date {
         self = date
     }
 
-    var inThread: String {
-        let day = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
-        return formatted(Calendar.current.isDate(self, equalTo: Date(), toGranularity: .year) ? day : day.year())
+    /// The day and time, with the year only if it isn’t this one.
+    var threadFormat: FormatStyle {
+        let day = FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
+        return Calendar.current.isDate(self, equalTo: Date(), toGranularity: .year) ? day : day.year()
     }
 }
 
