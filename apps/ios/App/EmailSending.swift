@@ -137,7 +137,7 @@ struct EmailHandoff: ViewModifier {
             .alert("Choose your mail app next", isPresented: .presenting($choosing), presenting: choosing) { message in
                 Button("Copy Address and Continue") {
                     UIPasteboard.general.string = message.to
-                    do { sharing = try EmailShare(message) } catch { failed("Couldn’t prepare the files. Your draft is still here.") }
+                    do { sharing = try EmailShare(message) } catch { failed("Couldn’t prepare the files.") }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { message in
@@ -179,8 +179,8 @@ struct EmailHandoff: ViewModifier {
         outcome = nil
         switch result {
         case .sent: sent()
-        case .saved: failed("The email is in Mail’s drafts. This draft is still here too.")
-        case .failed: failed("Mail couldn’t send this. Your draft is still here.")
+        case .saved: failed("The email is in Mail’s drafts.")
+        case .failed: failed("Mail couldn’t send this.")
         case .cancelled, nil: break
         }
     }

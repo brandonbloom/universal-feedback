@@ -1046,10 +1046,7 @@ struct Editor: View {
                 if let privacy = site.privacy { Link("Privacy Policy", destination: privacy) }
             }
             if household, !session.needsSignIn, !session.usesDevice { Label("Signed in", systemImage: "checkmark.circle") }
-        } footer: {
-            if household {
-                Text("Fulbloom keeps completed reports and files in the cloud without automatic expiry. Authorized agents can read reports and replies, download files and ask questions. The tracker can identify your account or device.")
-            }
+            if household { Link("Security & Privacy", destination: Household.origin.appending(path: "security")) }
         }
     }
 
@@ -1183,7 +1180,7 @@ struct Editor: View {
         guard !busy, !report.delivered else { return }
         let route = securityRoute
         if report.security, !locked, route?.sends != true {
-            problem = route.map { $0.page == nil ? $0.message : "Open their page to report this. Your draft stays here." }
+            problem = route.map { $0.page == nil ? $0.message : "Open their page to report this." }
                 ?? "Still looking for a private contact. Try again in a moment."
             return
         }
