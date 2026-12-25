@@ -18,7 +18,6 @@
   --brand: #162335;
   --on-brand: #f3f1eb;
   --tint: #eceef1;
-  --theirs: #dfebfb;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -35,7 +34,6 @@
     --brand: #f0f1f3;
     --on-brand: #1b1d21;
     --tint: #343940;
-    --theirs: #1f3a5c;
   }
 }
 * {
@@ -254,7 +252,7 @@ dialog {
   margin-right: -6px;
   font-weight: 500;
 }
-#composer[data-file-drag] {
+:is(#composer, #modal)[data-file-drag] {
   outline: 3px dashed var(--brand);
   outline-offset: -6px;
 }
@@ -560,7 +558,7 @@ dialog > :is(header, footer) {
   text-align: center;
 }
 #content > * {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 #content pre {
   margin: 14px 0;
@@ -569,23 +567,31 @@ dialog > :is(header, footer) {
   background: none;
   font: 16px/1.5 system-ui, sans-serif;
 }
-#content > .said {
-  width: fit-content;
-  max-width: 82%;
-  padding: 7px 13px 9px;
-  border-radius: 14px;
-  background: var(--theirs);
+/* A conversation reads like an email thread, because people write at length. */
+.said {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
 }
-#content > .mine {
-  margin-left: auto;
-  background: var(--tint);
+.said > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
 }
-#content .said > * {
+.said > header small {
+  flex: none;
   margin: 0;
-  font-size: 15px;
 }
-#content .said > small {
-  font-size: 12px;
+.question > header strong {
+  color: var(--warning);
+}
+#content .said > pre {
+  margin: 6px 0 12px;
+}
+.said .file {
+  border: 0;
+  padding: 4px 0;
 }
 .file {
   display: flex;
@@ -601,9 +607,48 @@ dialog > :is(header, footer) {
 }
 #follow {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
-  gap: 8px;
+  gap: 2px;
   padding-top: 10px;
+}
+#reply-extra hr {
+  width: calc(100% - 24px);
+  margin: 4px 12px;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+#additions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 6px;
+}
+#additions:not(:empty) {
+  padding-bottom: 8px;
+}
+.addition {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 10px;
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 14px;
+}
+#modal .addition img {
+  width: 44px;
+  height: 32px;
+  margin-left: -6px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.addition bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Replying stays in reach while a long conversation scrolls behind it. */
 #foot {
@@ -614,13 +659,27 @@ dialog > :is(header, footer) {
   background: var(--paper);
 }
 #note {
-  flex: 1;
+  flex: 0 0 100%;
+  margin-bottom: 6px;
   resize: none;
   field-sizing: content;
-  max-height: 200px;
+  min-height: 68px;
+  max-height: 34dvh;
+}
+#note:focus-visible {
+  outline: none;
+  border-color: var(--brand);
 }
 #follow button {
   flex: none;
+}
+#post {
+  margin-left: auto;
+}
+#post:disabled {
+  background: var(--tint);
+  color: var(--muted);
+  opacity: 1;
 }
 #modal #progress:empty {
   margin: 0;
@@ -668,6 +727,17 @@ dialog > :is(header, footer) {
     width: 54px;
     margin-right: 4px;
     padding-right: 8px;
+  }
+  /* Leave the conversation most of the screen. */
+  #note {
+    min-height: 0;
+  }
+  #additions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .addition {
+    flex: none;
   }
   /* No room in the row, so lay it over the end of the draft. */
   :is(#status:not(:has(> span)), #reason):not(:empty) {
