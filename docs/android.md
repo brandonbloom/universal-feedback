@@ -73,7 +73,7 @@ override fun onDestroy() { feedback.close(); super.onDestroy() }
 
 Call `feedback.open()` from a button, and from a spare key on the remote if your app has one. `KEYCODE_MEDIA_RECORD` suits a remote with a record button.
 
-- The picture is a suggestion. Set `includesScreenshot` if opening feedback is how people ask for the picture. Video is part of it, unless it's protected. Before Android 8 there is no picture.
+- The picture is included from the start, and people can remove it. Set `includesScreenshot` to false if your app shows private things, and it's only suggested. Video is part of it, unless it's protected. Before Android 8 there is no picture.
 - `fields` go along with the report, and the screen shows their values.
 - Send from the keyboard's own Send key or from the screen. The draft survives closing the screen and a failed send, for as long as the activity does.
 - Your app chooses where reports go, and sends them however it likes. Return a `Delivery`, and throw `IOException` if the report may not have arrived.

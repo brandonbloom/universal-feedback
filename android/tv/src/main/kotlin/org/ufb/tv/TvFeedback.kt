@@ -30,10 +30,10 @@ class TvFeedback(private val activity: Activity, private val sender: Sender) {
     var fields: () -> Map<String, String> = { emptyMap() }
 
     /**
-     * Whether a new draft starts with the picture of the app included. Otherwise it's suggested.
-     * Turn it on only where people ask for the picture by opening feedback.
+     * Whether a new draft starts with the picture of the app included. The person can remove it.
+     * Turn it off if the app shows private things, and the picture is only suggested.
      */
-    var includesScreenshot = false
+    var includesScreenshot = true
 
     /** Called when the screen closes, sent or not. Resume playback here. */
     var onClose: Runnable? = null
@@ -69,7 +69,7 @@ class TvFeedback(private val activity: Activity, private val sender: Sender) {
         screen = FeedbackScreen(activity, draft, ::send).apply {
             setOnDismissListener {
                 screen = null
-                if (!draft.isReady && !sending) this@TvFeedback.draft = null
+                if (!draft.isWorthKeeping && !sending) this@TvFeedback.draft = null
                 onClose?.run()
             }
             show()

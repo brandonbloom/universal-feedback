@@ -35,4 +35,18 @@ final class DraftTests: XCTestCase {
         XCTAssertFalse(none.includesScreenshot)
         XCTAssertFalse(none.isReady)
     }
+
+    func testClosingDropsADraftThatOnlyHasThePictureItStartedWith() throws {
+        var draft = Draft(screenshot: picture, includesScreenshot: true)
+        XCTAssertFalse(draft.isWorthKeeping)
+        _ = try draft.report()
+        XCTAssertTrue(draft.isWorthKeeping)
+        draft.include(false)
+        XCTAssertFalse(draft.isWorthKeeping)
+        draft.message = "Stuck"
+        XCTAssertTrue(draft.isWorthKeeping)
+        var chosen = Draft(screenshot: picture)
+        chosen.include(true)
+        XCTAssertTrue(chosen.isWorthKeeping)
+    }
 }

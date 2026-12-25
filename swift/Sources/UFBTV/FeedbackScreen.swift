@@ -62,7 +62,7 @@ struct FeedbackScreen: View {
         .disabled(model.isSending)
         .background {
             KeyboardField(text: text, placeholder: "What happened?", isTyping: $isTyping) {
-                focus = model.draft?.isReady == true ? .send : .message
+                focus = model.draft?.hasWords == true ? .send : .message
             }
             .frame(width: 1, height: 1)
             .clipped()

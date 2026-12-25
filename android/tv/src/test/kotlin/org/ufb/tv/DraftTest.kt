@@ -39,4 +39,16 @@ class DraftTest {
         assertFalse(none.includesScreenshot)
         assertFalse(none.isReady)
     }
+
+    @Test fun `closing drops a draft that only has the picture it started with`() {
+        val draft = Draft(emptyMap(), picture, true)
+        assertFalse(draft.isWorthKeeping)
+        draft.report()
+        assertTrue(draft.isWorthKeeping)
+        draft.includesScreenshot = false
+        assertFalse(draft.isWorthKeeping)
+        draft.message = "Stuck"
+        assertTrue(draft.isWorthKeeping)
+        assertTrue(Draft(emptyMap(), picture, false).apply { includesScreenshot = true }.isWorthKeeping)
+    }
 }

@@ -11,17 +11,22 @@ struct Draft {
         didSet { if message != oldValue { built = nil } }
     }
     private(set) var includesScreenshot: Bool
+    private let startedIncluded: Bool
     private var built: Report?
 
     init(fields: KeyValuePairs<String, String> = [:], screenshot: Data? = nil, includesScreenshot: Bool = false) {
         self.fields = fields.map { ($0.key, $0.value) }
         self.screenshot = screenshot
-        self.includesScreenshot = includesScreenshot && screenshot != nil
+        startedIncluded = includesScreenshot && screenshot != nil
+        self.includesScreenshot = startedIncluded
     }
 
-    var isReady: Bool {
-        includesScreenshot || !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    var hasWords: Bool { !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var isReady: Bool { includesScreenshot || hasWords }
+
+    /// Whether closing keeps it. A picture that was there from the start is nobody's work until it's sent.
+    var isWorthKeeping: Bool { hasWords || includesScreenshot && (!startedIncluded || built != nil) }
 
     mutating func include(_ include: Bool) {
         guard screenshot != nil, include != includesScreenshot else { return }

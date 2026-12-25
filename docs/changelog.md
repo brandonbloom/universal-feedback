@@ -6,7 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
-- **Feedback on a TV.** The [Android](android.html#tv) and [Swift](swift.html#tv) SDKs have a ready-made screen for Android TV and Apple TV. It works with a remote, takes dictation and suggests a picture of the app.
+- **Feedback on a TV.** The [Android](android.html#tv) and [Swift](swift.html#tv) SDKs have a ready-made screen for Android TV and Apple TV. It works with a remote, takes dictation and includes a picture of the app, which people can remove.
 - The private tracker in `relay/` can take reports from an app’s own server, for a TV where nobody signs in. The server’s token can only send.
 - A conversation in the private tracker in `relay/` reads like an email thread, with each message’s pictures and files in place. Its reply box takes files, with or without words.
 - The private tracker in `relay/` takes files with a reply, so people can add to a report after sending it. `ufb tracker` numbers them after the report’s own files.

@@ -13,12 +13,12 @@ extension View {
     ///
     /// - Parameters:
     ///   - fields: Details to send along, such as app and version. The screen shows them.
-    ///   - includesScreenshot: Whether a new draft starts with the picture included. Otherwise it's
-    ///     suggested. Turn it on only where people ask for the picture by opening feedback.
+    ///   - includesScreenshot: Whether a new draft starts with the picture included. The person can
+    ///     remove it. Turn it off if the app shows private things, and the picture is only suggested.
     ///   - send: Delivers the report. The app decides where, so the screen shows no address.
     public func tvFeedback(
         isPresented: Binding<Bool>, fields: @autoclosure @escaping () -> KeyValuePairs<String, String> = [:],
-        includesScreenshot: Bool = false, send: @escaping Sender
+        includesScreenshot: Bool = true, send: @escaping Sender
     ) -> some View {
         modifier(TVFeedback(isPresented: isPresented, fields: fields, includesScreenshot: includesScreenshot, send: send))
     }
@@ -62,7 +62,7 @@ private struct TVFeedback: ViewModifier {
 @MainActor
 final class FeedbackModel: ObservableObject {
     @Published var isOpen = false {
-        didSet { if !isOpen, !isSending, draft?.isReady == false { draft = nil } }
+        didSet { if !isOpen, !isSending, draft?.isWorthKeeping == false { draft = nil } }
     }
     @Published var draft: Draft? {
         didSet { problem = nil; canRetry = false }
