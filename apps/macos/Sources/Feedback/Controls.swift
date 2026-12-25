@@ -59,7 +59,7 @@ extension View {
     /// Keeps the draft’s buttons in reach while the rest scrolls under them.
     @ViewBuilder func bottomControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
         if #available(macOS 26, *) {
-            safeAreaBar(edge: .bottom, spacing: 0, content: controls)
+            safeAreaBar(edge: .bottom, spacing: 0, content: controls).scrollEdgeEffectStyle(.hard, for: .bottom)
         } else {
             VStack(spacing: 0) {
                 self

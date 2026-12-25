@@ -54,8 +54,10 @@ struct SentMessage: View {
                     MessageReading(message: message, files: sent.files, comments: sent.comments, open: { opener($0) }) { _ in EmptyView() }
                         .font(.title3)
                 }
-                if !media.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: media.count == 1 ? 260 : 150), spacing: 12, alignment: .top)],
+                if media.count == 1 {
+                    PlacedMedia(file: media[0], comments: sent.comments[media[0].id] ?? 0, open: opener(media[0])) { EmptyView() }
+                } else if !media.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)],
                               alignment: .leading, spacing: 12) {
                         ForEach(media) { file in
                             GalleryMedia(file: file, comments: sent.comments[file.id] ?? 0, open: opener(file), remove: nil) { EmptyView() }
