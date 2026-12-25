@@ -1,8 +1,6 @@
 <resources>
     <style name="App" parent="android:Theme.DeviceDefault.Light" />
 
-    <style name="MainButton" parent="android:Widget.Material.Button" />
-
     <style name="Error">
         <item name="android:textColor">@android:color/holo_red_dark</item>
     </style>

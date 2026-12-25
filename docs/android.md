@@ -12,7 +12,7 @@ Open `android/` in Android Studio and run the [Little List app](https://github.c
 gradle -p android :little-list:assembleDebug
 ```
 
-Check off a task, tap **Feedback** and write something. **+** adds `status.txt`, which lists the tasks and which are done. Tap its row to read it first. Tap **Save a copy** and choose a local folder. Closing the form keeps the message for next time. The app needs no network permission. The copy is an unencrypted ZIP with the message, app details and any chosen status file.
+Check off a task, tap **Feedback** and write something. **+** adds `status.txt`, which lists the tasks and which are done. Tap its row to read it first. Tap **Save** and choose a local folder. Closing the form keeps the message for next time. The app needs no network permission. The copy is an unencrypted ZIP with the message, app details and any chosen status file.
 
 ## Write a report
 

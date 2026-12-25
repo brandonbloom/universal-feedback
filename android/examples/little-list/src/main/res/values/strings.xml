@@ -10,8 +10,8 @@
     <string name="include_status">Include task status</string>
     <string name="dismiss_status">Dismiss suggestion</string>
     <string name="remove_status">Remove task status</string>
-    <string name="save">Save a copy</string>
-    <string name="saved">Copy saved</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
     <string name="not_saved">Couldn’t save</string>
     <string-array name="tasks">
         <item>Water the plants</item>

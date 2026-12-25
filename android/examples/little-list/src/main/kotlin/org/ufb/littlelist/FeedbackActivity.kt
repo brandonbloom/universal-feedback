@@ -11,6 +11,7 @@ import android.provider.DocumentsContract
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.Formatter
+import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
@@ -30,7 +31,7 @@ class FeedbackActivity : Activity() {
     private var choice = Choice.UNDECIDED
     private var saved = false
     private lateinit var message: EditText
-    private lateinit var save: Button
+    private var save: Button? = null
     private lateinit var error: TextView
 
     override fun onCreate(state: Bundle?) {
@@ -43,7 +44,6 @@ class FeedbackActivity : Activity() {
         }
         setContentView(R.layout.feedback)
         message = findViewById(R.id.message)
-        save = findViewById(R.id.save)
         error = findViewById(R.id.error)
 
         if (state == null) message.append(draft.getString(MESSAGE, ""))
@@ -60,20 +60,6 @@ class FeedbackActivity : Activity() {
         findViewById<View>(R.id.status).setOnClickListener {
             AlertDialog.Builder(this).setTitle(findViewById<TextView>(R.id.name).text).setMessage(status.trimEnd())
                 .setPositiveButton(R.string.close, null).show()
-        }
-        save.setOnClickListener {
-            error.text = null
-            val create = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/octet-stream"
-                putExtra(Intent.EXTRA_TITLE, "little-list.ufb")
-            }
-            try {
-                startActivityForResult(create, SAVE)
-            } catch (_: ActivityNotFoundException) {
-                // Some TVs have nowhere to save.
-                error.setText(R.string.not_saved)
-            }
         }
         show()
         message.requestFocus()
@@ -96,10 +82,34 @@ class FeedbackActivity : Activity() {
         super.onDestroy()
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.feedback, menu)
+        save = menu.findItem(R.id.save_item).actionView?.findViewById<Button>(R.id.save)?.apply {
+            setOnClickListener { save() }
+        }
+        show()
+        return true
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId != android.R.id.home) return super.onOptionsItemSelected(item)
         finish()
         return true
+    }
+
+    private fun save() {
+        error.visibility = View.GONE
+        val create = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, "little-list.ufb")
+        }
+        try {
+            startActivityForResult(create, SAVE)
+        } catch (_: ActivityNotFoundException) {
+            // Some TVs have nowhere to save.
+            error.visibility = View.VISIBLE
+        }
     }
 
     private fun choose(next: Choice) {
@@ -126,7 +136,7 @@ class FeedbackActivity : Activity() {
             name.setText(R.string.status)
             detail.setText(R.string.status_detail)
         }
-        save.isEnabled = !saving && (included || message.text.isNotBlank())
+        save?.isEnabled = !saving && (included || message.text.isNotBlank())
         message.isEnabled = !saving
     }
 
@@ -176,7 +186,7 @@ class FeedbackActivity : Activity() {
                 saved = stored
                 if (stored) finish() else {
                     show()
-                    error.setText(R.string.not_saved)
+                    error.visibility = View.VISIBLE
                 }
             }
         }
