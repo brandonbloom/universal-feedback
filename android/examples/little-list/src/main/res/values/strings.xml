@@ -1,0 +1,21 @@
+<resources>
+    <string name="app">Little List</string>
+    <string name="feedback">Feedback</string>
+    <string name="close">Close</string>
+    <string name="message">What happened?</string>
+    <string name="suggested">Suggested</string>
+    <string name="files">Files</string>
+    <string name="status">Task status</string>
+    <string name="status_detail">Your tasks and which are done</string>
+    <string name="include_status">Include task status</string>
+    <string name="dismiss_status">Dismiss suggestion</string>
+    <string name="remove_status">Remove task status</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="not_saved">Couldn’t save</string>
+    <string-array name="tasks">
+        <item>Water the plants</item>
+        <item>Return library books</item>
+        <item>Buy light bulbs</item>
+    </string-array>
+</resources>
