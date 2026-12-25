@@ -59,25 +59,33 @@ struct SignatureItems: View {
     }
 }
 
-struct SignatureSettings: View {
+struct SignatureForm: View {
     @AppStorage(Signature.textKey) private var text = EmailMessage.mention
     @AppStorage(Signature.usualKey) private var usual = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Add to New Emails", isOn: $usual)
+                TextField("Signature", text: $text, prompt: Text("None"), axis: .vertical).lineLimit(4...12)
+                if text != EmailMessage.mention {
+                    Button("Use the Original Signature") { text = EmailMessage.mention }
+                }
+            }
+        }
+        .navigationTitle("Email Signature")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The signature alone, opened from a draft.
+struct SignatureSettings: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Toggle("Add to New Emails", isOn: $usual)
-                    TextField("Signature", text: $text, prompt: Text("None"), axis: .vertical).lineLimit(4...12)
-                    if text != EmailMessage.mention {
-                        Button("Use the Original Signature") { text = EmailMessage.mention }
-                    }
-                }
-            }
-            .navigationTitle("Email Signature")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            SignatureForm()
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }.presentationDetents([.medium, .large])
     }
 }

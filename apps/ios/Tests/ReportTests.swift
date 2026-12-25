@@ -31,17 +31,6 @@ private let site: Site = {
 }()
 
 final class ReportTests: XCTestCase {
-    func testOnlyPhotosWithALocationAreMentioned() throws {
-        var report = Report()
-        try report.attach(sampleScreenshot(), name: "Results.png", type: "image/png")
-        try report.attach(Data("notes".utf8), name: "notes.txt", type: "text/plain")
-        XCTAssertNil(PhotoLocation.note(report.files))
-        try report.attach(Samples.photo, name: "IMG_1.png", type: "image/png")
-        XCTAssertEqual(PhotoLocation.note(report.files), "IMG_1.png includes where it was taken.")
-        try report.attach(Samples.photo, name: "IMG_2.png", type: "image/png")
-        XCTAssertEqual(PhotoLocation.note(report.files), "2 photos include where they were taken.")
-    }
-
     func testReportingAppSurvivesRetry() throws {
         let draft = Report(message: "An observation")
         let info = try XCTUnwrap(Bundle.main.infoDictionary)
@@ -90,17 +79,6 @@ final class ReportTests: XCTestCase {
         report.frozen = try report.sentCopy()
         report.subject = FeedbackTitle(text: "")
         XCTAssertEqual(try report.written().fields["subject"], "Search filters")
-    }
-
-    func testMissingAttachmentBeforeFirstSendOnly() throws {
-        var report = Report(message: "See screenshot")
-        XCTAssertEqual(report.sendChecks?.missing, .screenshot)
-        try report.attach(Data([42]), name: "sample", type: "image/png")
-        XCTAssertNil(report.sendChecks)
-        report.files.removeAll()
-        XCTAssertEqual(report.sendChecks?.missing, .screenshot)
-        report.frozen = try report.sentCopy()
-        XCTAssertNil(report.sendChecks)
     }
 
     func testReviewRequirements() throws {
@@ -241,7 +219,6 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(Report.newDraft(useHousehold: false).destination, "")
         let restored = try JSONDecoder().decode(Report.self, from: bytes)
         XCTAssertEqual(try restored.origin().absoluteString, draft.destination)
-        XCTAssertNil(try restored.sendWarning(for: site))
     }
 
     func testDestinationIconTracksTheCurrentAddress() {
@@ -301,13 +278,13 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(saved.destinationText, "owner/repo")
         XCTAssertEqual(saved.destinationIcon, .github)
         XCTAssertThrowsError(try saved.origin())
-        XCTAssertEqual(library.recentDestinations(), ["owner/repo"])
+        XCTAssertEqual(library.repositories(), ["owner/repo"])
         draft.security = true
         try library.save(draft)
-        XCTAssertTrue(library.recentDestinations().isEmpty)
+        XCTAssertTrue(library.repositories().isEmpty)
     }
 
-    @MainActor func testSuggestsOnlyFinishedDestinations() throws {
+    @MainActor func testLearnsWhereOlderVersionsSent() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = Library(folder: folder)
@@ -318,37 +295,18 @@ final class DestinationTests: XCTestCase {
             report.delivered = sent
             try library.save(report)
         }
-        XCTAssertEqual(library.recentDestinations(), ["Alex@example.org", "sam@example.org"])
-    }
-
-    func testLocalWarningsNameTheDestinationWithoutEchoingEvidence() throws {
-        var draft = Report(message: "note", destination: "https://example.invalid:8443")
-        try draft.attach(Data("person@example.org".utf8), name: "file.txt", type: "text/plain")
-        let warning = try XCTUnwrap(draft.sendWarning(for: site))
-        XCTAssertTrue(warning.contains(draft.destination))
-        XCTAssertTrue(warning.contains("attached file"))
-        XCTAssertTrue(warning.contains("private address"))
-        XCTAssertFalse(warning.contains("person@example.org"))
-        var other = site
-        other.name = "Example Labs"
-        other.visibility = .public
-        other.send = Site.Destination(url: URL(string: "https://feedback.example.net/labs")!)
-        let shown = try XCTUnwrap(draft.sendWarning(for: other))
-        XCTAssertTrue(shown.hasPrefix("Send to Example Labs at https://example.invalid:8443?"))
-        XCTAssertTrue(shown.contains("feedback.example.net"))
-        XCTAssertTrue(shown.contains("anyone can read"))
-        other.visibility = nil
-        XCTAssertTrue(try XCTUnwrap(draft.sendWarning(for: other)).contains("doesn’t say who"))
-        draft.destination = Household.origin.absoluteString
-        XCTAssertNil(try draft.sendWarning(for: site))
-        draft.destination = "https://other.invalid"
-        draft.files = []
-        draft.message = "See screenshot, account person@example.org"
-        let combined = try XCTUnwrap(draft.sendWarning(for: site))
-        XCTAssertTrue(combined.contains("screenshot"))
-        XCTAssertTrue(combined.contains("private address"))
-        draft.destination = "http://other.invalid"
-        XCTAssertThrowsError(try draft.sendWarning(for: site))
+        let suite = "tests." + UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let choices = Choices(defaults)
+        choices.learn(from: library)
+        XCTAssertEqual(Set(choices.destinations.map(\.id)),
+                       ["mailto:alex@example.org", "mailto:sam@example.org", Household.origin.absoluteString + "#private"])
+        XCTAssertEqual(choices["mailto:alex@example.org"]?.count, 2)
+        // Forgetting one is final, even though its report is still here.
+        choices.forget("mailto:sam@example.org")
+        let later = Choices(defaults)
+        later.learn(from: library)
+        XCTAssertNil(later["mailto:sam@example.org"])
     }
 
     @MainActor func testRetryCannotChangeOrigin() async throws {

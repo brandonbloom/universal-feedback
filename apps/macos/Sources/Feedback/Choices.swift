@@ -17,6 +17,11 @@ enum Choice: String, Codable, CaseIterable, Sendable {
 enum RuleKind: String, CaseIterable, Sendable {
     case app, location
 
+    #if os(iOS)
+    // A report from iPhone or iPad never says which app it is about.
+    static let allCases: [RuleKind] = [.location]
+    #endif
+
     var name: String {
         switch self {
         case .app: "App Details"
@@ -51,10 +56,20 @@ struct KnownDestination: Codable, Equatable, Identifiable {
         self.name = name
     }
 
-    var icon: DestinationIcon { id.hasPrefix("mailto:") ? .email : .local }
+    var icon: DestinationIcon {
+        if id.hasPrefix("mailto:") { return .email }
+        #if os(iOS)
+        if Household.matches(URL(string: id)) { return .household }
+        #endif
+        return id.hasPrefix("https://") ? .website : .local
+    }
 
     /// What someone would type in To.
-    var address: String { icon == .email ? name : String(id.trimmingPrefix("http://")) }
+    var address: String {
+        if icon == .email { return name }
+        let site = id.prefix { $0 != "?" && $0 != "#" }
+        return String(site.trimmingPrefix("https://").trimmingPrefix("http://"))
+    }
 
     subscript(kind: RuleKind) -> Choice? {
         get { rules[kind.rawValue] }
@@ -64,7 +79,7 @@ struct KnownDestination: Codable, Equatable, Identifiable {
     static func id(email: String) -> String { "mailto:" + email.lowercased() }
 }
 
-/// Destinations and rules, kept on this Mac.
+/// Destinations and rules, kept on this device.
 @MainActor
 final class Choices: ObservableObject {
     private struct Saved: Codable {
@@ -82,7 +97,7 @@ final class Choices: ObservableObject {
         saved = defaults?.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
     }
 
-    /// Whether this Mac has nothing from an earlier launch.
+    /// Whether this device has nothing from an earlier launch.
     var isNew: Bool { defaults?.object(forKey: Self.key) == nil }
 
     private func persist() {

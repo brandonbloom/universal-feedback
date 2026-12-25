@@ -130,31 +130,28 @@ struct SignInOffer: Identifiable {
 }
 
 /// Every sign-in on this device, and a way to end each one.
-struct SignInList: View {
+struct AccountList: View {
     let signIns: SignIns
     let signedOut: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List(signIns.all) { signIn in
-                let host = signIn.resource.host() ?? ""
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: signIn.person ?? host)
-                        if signIn.person != nil { Text(verbatim: host).font(.caption).foregroundStyle(.secondary) }
-                    }
-                    Spacer()
-                    Button("Sign Out", role: .destructive) {
-                        signIns.signOut(signIn.id)
-                        signedOut()
-                        if signIns.all.isEmpty { dismiss() }
-                    }.buttonStyle(.borderless)
+        List(signIns.all) { signIn in
+            let host = signIn.resource.host() ?? ""
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(verbatim: signIn.person ?? host)
+                    if signIn.person != nil { Text(verbatim: host).font(.caption).foregroundStyle(.secondary) }
                 }
+                Spacer()
+                Button("Sign Out", role: .destructive) {
+                    signIns.signOut(signIn.id)
+                    signedOut()
+                    if signIns.all.isEmpty { dismiss() }
+                }.buttonStyle(.borderless)
             }
-            .navigationTitle("Accounts")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }.presentationDetents([.medium, .large])
+        }
+        .navigationTitle("Accounts")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

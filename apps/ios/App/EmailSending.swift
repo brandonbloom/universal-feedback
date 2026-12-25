@@ -11,13 +11,6 @@ extension Report {
         return EmailMessage(to: email, draft: self, fields: try written().fields, signature: signature)
     }
 
-    func emailWarning(_ message: EmailMessage) throws -> String? {
-        var warnings = [String]()
-        if let missing = sendChecks { warnings.append(missing.message) }
-        warnings += try message.warnings(for: written())
-        return warnings.isEmpty ? nil : (["Email \(message.to)?"] + warnings).joined(separator: "\n\n")
-    }
-
     /// A mail app has it, or the person said it was sent. An email has no receipt.
     mutating func markEmailed(contact: String? = nil) throws {
         guard email != nil || contact != nil, frozen == nil else { throw Issue.endpoint }

@@ -7,8 +7,8 @@ struct Entry: Identifiable {
     let status: String
     let reference: UUID?
     let tracked: HouseholdReport?
-    /// A finished destination or a repository chosen for a saved draft.
-    let destination: String?
+    /// A repository chosen for a saved draft.
+    let repository: String?
     /// The destination to show, if there is one yet.
     let place: String?
     let files: Int
@@ -19,11 +19,7 @@ struct Entry: Identifiable {
     init(_ report: Report) {
         reference = report.receipt == nil ? nil : report.frozen?.id
         tracked = HouseholdReport(report)
-        if let repository = report.repository {
-            destination = report.security ? nil : repository.name
-        } else {
-            destination = report.delivered && !Household.matches(try? report.origin()) ? report.destination : nil
-        }
+        repository = report.security ? nil : report.repository?.name
         place = report.destinationName.isEmpty ? nil : report.destinationName
         files = report.files.count
         delivered = report.delivered
@@ -54,10 +50,10 @@ struct Entry: Identifiable {
             .map { try Entry(load($0)) }.sorted { $0.modified > $1.modified }
     }
 
-    /// The people and sites this person wrote to last. Deleting a report removes its suggestion.
-    func recentDestinations() -> [String] {
+    /// The repositories in saved drafts. The app can’t send to one, so ``Choices`` doesn’t have them.
+    func repositories() -> [String] {
         var seen = Set<String>()
-        return Array(entries.compactMap(\.destination).filter { seen.insert($0.lowercased()).inserted }.prefix(5))
+        return entries.compactMap(\.repository).filter { seen.insert($0.lowercased()).inserted }
     }
 
     func load(_ id: UUID) throws -> Report {

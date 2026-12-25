@@ -120,10 +120,36 @@ func sampleVault(_ people: [(String, String)]) -> SignInVault {
 #Preview("From required") { askingPreview(required: true) }
 #Preview("From account") { askingPreview(person: "sam@example.org") }
 #Preview("From anonymous") { askingPreview(from: Sender.anonymous) }
-#Preview("Accounts") {
-    SignInList(signIns: SignIns(vault: sampleVault([
-        ("https://feedback.example/", "sam@example.org"), ("https://board.example/", "Sam Rivera"),
-    ]))) {}
+@MainActor private let previewAccounts = SignIns(vault: sampleVault([
+    ("https://feedback.example/", "sam@example.org"), ("https://board.example/", "Sam Rivera"),
+]))
+private let previewZone = TimeZone(secondsFromGMT: 0)!
+#Preview("Accounts") { NavigationStack { AccountList(signIns: previewAccounts) {} } }
+#Preview("Settings") { SettingsSheet(choices: .sample, signIns: previewAccounts) {} }
+#Preview("Settings destinations") {
+    NavigationStack { DestinationList(choices: .sample) }.environment(\.timeZone, previewZone)
+}
+#Preview("Settings destination") {
+    NavigationStack { DestinationPage(choices: .sample, id: "https://maps.example#public") }.environment(\.timeZone, previewZone)
+}
+#Preview("Settings rule") {
+    NavigationStack {
+        RuleSettings(choices: .sample, kind: .location).navigationTitle(RuleKind.location.name).navigationBarTitleDisplayMode(.inline)
+    }
+}
+private let publicSite: Site = {
+    var site = Site(send: .init(url: URL(string: "https://board.example/feedback")!))
+    site.visibility = .public
+    return site
+}()
+#Preview("Marks in a draft") {
+    Editor(report: Samples.marks, library: Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString)),
+           session: HouseholdSession(), choices: Choices(), found: ("https://board.example", publicSite))
+        .environment(\.locale, Locale(identifier: "en_US"))
+}
+#Preview("Questions at Send") {
+    SendCheckSheet(place: SendPlace(name: "board.example", origin: URL(string: "https://board.example")!, site: publicSite),
+                   questions: [.site(.public, to: nil), .secret("plum-42-sky"), .locations(["Photo.jpeg"])], security: {}) { _ in }
 }
 #Preview("Draft") { editorPreview(delivered: false) }
 #Preview("Sent feedback") { editorPreview(delivered: true) }

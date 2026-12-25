@@ -51,6 +51,13 @@ enum Secrets {
         return !rest.contains(where: \.isLetter)
     }
 
+    /// Each value once.
+    static func values(in texts: [String]) -> [String] {
+        var seen = Set<String>()
+        return texts.flatMap { text in ranges(in: text).map { (text as NSString).substring(with: $0) } }
+            .filter { seen.insert($0).inserted }
+    }
+
     static func marks(in text: String) -> [NSRange] {
         let source = text as NSString
         var found = [NSRange](), start = 0
@@ -94,66 +101,16 @@ struct Removals: Equatable {
     }
 }
 
-extension Draft {
-    /// Each value once, from everything the person typed.
-    var secrets: [String] {
+extension MessageDraft {
+    /// The place of a mark among all of the marks in the message.
+    /// - Parameter id: The file above the text that has the mark.
+    func index(ofMarkAt location: Int, after id: UUID?) -> Int {
         let document = document
-        var texts = [title?.value ?? "", document.opening]
-        texts += document.blocks.map(\.text)
-        texts.append(from ?? "")
-        texts += notes.map(\.comment)
-        var seen = Set<String>()
-        return texts.flatMap { text in Secrets.ranges(in: text).map { (text as NSString).substring(with: $0) } }
-            .filter { seen.insert($0).inserted }
-    }
-}
-
-extension Composer {
-    private func index(ofMarkAt location: Int, after id: UUID?) -> Int {
-        let document = draft.document
         var before = 0
         if id != nil {
             before += Secrets.marks(in: document.opening).count
             for block in document.blocks.prefix(while: { $0.id != id }) { before += Secrets.marks(in: block.text).count }
         }
         return before + Secrets.marks(in: document.text(after: id)).filter { $0.location < location }.count
-    }
-
-    /// What a mark in the message replaced, if this Mac still knows.
-    func original(at location: Int, after id: UUID?) -> String? {
-        let index = index(ofMarkAt: location, after: id)
-        return removals.originals.indices.contains(index) ? removals.originals[index] : nil
-    }
-
-    /// Call this once the mark is in the message.
-    func noteRemoval(of value: String, at location: Int, after id: UUID?) {
-        removals.note(value, at: index(ofMarkAt: location, after: id))
-    }
-
-    /// Takes a value out of everything the person typed.
-    func removeSecret(_ value: String) {
-        guard !value.isEmpty, !Secrets.mark.contains(value) else { return }
-        let places: [UUID?] = [nil] + draft.document.blocks.map(\.id)
-        for id in places {
-            while true {
-                let text = draft.document.text(after: id) as NSString
-                let range = text.range(of: value)
-                guard range.location != NSNotFound else { break }
-                draft.setText(text.replacingCharacters(in: range, with: Secrets.mark), after: id)
-                noteRemoval(of: value, at: range.location, after: id)
-            }
-        }
-        if let title = draft.title, title.text.contains(value) {
-            draft.title = FeedbackTitle(text: title.text.replacingOccurrences(of: value, with: Secrets.mark))
-        }
-        if let from = draft.from, from.contains(value) {
-            draft.from = from.replacingOccurrences(of: value, with: Secrets.mark)
-        }
-        if draft.notes.contains(where: { $0.comment.contains(value) }) {
-            draft.notes = draft.notes.map { note in
-                FileNote(id: note.id, file: note.file, comment: note.comment.replacingOccurrences(of: value, with: Secrets.mark),
-                         x: note.x, y: note.y, startMS: note.startMS, endMS: note.endMS)
-            }
-        }
     }
 }

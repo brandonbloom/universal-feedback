@@ -71,6 +71,10 @@ struct Report: Codable, Identifiable, MessageDraft {
             if subject?.generated == true, MessageDocument.words(message) != MessageDocument.words(oldValue) {
                 subject = nil
             }
+            if message.contains(Secrets.mark) || oldValue.contains(Secrets.mark) {
+                secrecy = secrecy ?? Secrecy()
+                secrecy?.removals.follow(oldValue, message)
+            }
             edited()
         }
     }
@@ -95,6 +99,9 @@ struct Report: Codable, Identifiable, MessageDraft {
     var withholdsAccount: Bool?
     /// Whether an email carries the signature, if this draft differs from the settings. The report never says.
     var signed: Bool?
+    /// Whether a photo keeps its location, where the person decided about it here. The rules say for the rest.
+    var keepsLocation: [UUID: Bool]? { didSet { if keepsLocation != oldValue { edited() } } }
+    private(set) var secrecy: Secrecy?
     private(set) var sentAs: SentAs?
     /// The receiver refused whoever sent this, so the next try may come from someone else.
     private(set) var senderRefused: Bool?
@@ -118,42 +125,6 @@ struct Report: Codable, Identifiable, MessageDraft {
         return text.isEmpty ? files.first?.info.name ?? "No subject" : text
     }
 
-    var sendChecks: SendChecks? {
-        guard frozen == nil else { return nil }
-        return SendChecks(message: message, mediaTypes: files.map { $0.info.mediaType })
-    }
-
-    /// What to confirm before sending to a site.
-    func sendWarning(for site: Site) throws -> String? {
-        let url = try origin()
-        guard frozen == nil else { return nil }
-        var warnings = [String]()
-        if let missing = sendChecks { warnings.append(missing.message) }
-        if !Household.matches(url) {
-            let screening = try written().screened()
-            if let host = site.send?.url.host, host != url.host {
-                warnings.append("This site’s feedback goes to \(host).")
-            }
-            switch site.visibility {
-            case .public: warnings.append("The site says anyone can read what you send.")
-            case .private: break
-            case nil: warnings.append("The site doesn’t say who can read what you send.")
-            }
-            if !files.isEmpty {
-                warnings.append("This destination will receive \(files.count == 1 ? "the attached file" : "all \(files.count) attached files"), including filenames and metadata.")
-            }
-            if !screening.findings.isEmpty {
-                warnings.append("Your report may contain a private address or credential. Check it before sharing.")
-            }
-            if !screening.unchecked.isEmpty {
-                warnings.append("Some file contents couldn’t be checked on this device.")
-            }
-        }
-        guard !warnings.isEmpty else { return nil }
-        let place = [site.name, url.absoluteString].compactMap { $0 }.joined(separator: " at ")
-        return (["Send to \(place)?"] + warnings).joined(separator: "\n\n")
-    }
-
     var remaining: Int { (16 << 20) - files.reduce(0) { $0 + $1.bytes.count } }
 
     mutating func attach(_ bytes: Data, name: String, type: String) throws {
@@ -166,6 +137,18 @@ struct Report: Codable, Identifiable, MessageDraft {
     mutating func remove(_ file: Attachment) {
         forget(file.id)
         files.removeAll { $0.id == file.id }
+    }
+
+    /// Call this once the mark is in the message.
+    mutating func noteRemoval(of value: String, at location: Int, after id: UUID?) {
+        let index = index(ofMarkAt: location, after: id)
+        secrecy?.removals.note(value, at: index)
+    }
+
+    /// Stop asking about a value.
+    mutating func keepSecret(_ value: String) {
+        secrecy = secrecy ?? Secrecy()
+        secrecy?.kept.insert(value)
     }
 
     /// A local match only. No repository access or issue delivery is implied.
@@ -338,6 +321,7 @@ struct DraftSnapshot: Equatable {
     private let from: String?
     private let withholdsAccount: Bool
     private let signed: Bool?
+    private let keepsLocation: [UUID: Bool]?
 
     init(_ report: Report) {
         message = report.message
@@ -350,13 +334,14 @@ struct DraftSnapshot: Equatable {
         from = report.from
         withholdsAccount = report.withholdsAccount == true
         signed = report.signed
+        keepsLocation = report.keepsLocation
     }
 
     func risksLosingEdits(in report: Report) -> Bool {
         guard report.frozen == nil else { return false }
         if message != report.message || destination != report.destination || files != report.files.map(\.id) ||
             notes != report.notes || security != report.security || from != report.from ||
-            withholdsAccount != (report.withholdsAccount == true) || signed != report.signed {
+            withholdsAccount != (report.withholdsAccount == true) || signed != report.signed || keepsLocation != report.keepsLocation {
             return true
         }
         // An automatic suggestion on reopening a saved draft is not a user edit.

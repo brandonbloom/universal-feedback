@@ -25,14 +25,3 @@ enum MissingAttachment: String {
         return nil
     }
 }
-
-struct SendChecks: Equatable {
-    let missing: MissingAttachment
-
-    init?(message: String, mediaTypes: [String]) {
-        guard let missing = MissingAttachment.check(message: message, mediaTypes: mediaTypes) else { return nil }
-        self.missing = missing
-    }
-
-    var message: String { missing.rawValue }
-}

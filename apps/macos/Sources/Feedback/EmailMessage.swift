@@ -80,19 +80,6 @@ struct EmailMessage: Identifiable, Sendable {
     /// The size in megabytes, if many mail services would refuse it.
     var oversized: Int? { encodedBytes > 20_000_000 ? encodedBytes / 1_000_000 : nil }
 
-    /// What the mail app’s own preview won’t point out.
-    func warnings(for report: UFB.Report) -> [String] {
-        var warnings = [String]()
-        if let oversized {
-            warnings.append("This email is about \(oversized) MB. Many mail services stop at 20 MB.")
-        }
-        // An address is expected in an email. A password or token isn’t.
-        if report.screened().findings.values.contains(where: { $0.contains { $0 != "email" } }) {
-            warnings.append("Your feedback may contain a password or other credential. Check it before sharing.")
-        }
-        return warnings
-    }
-
     /// A link carries the text but never the files.
     var link: URL? {
         let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")

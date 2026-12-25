@@ -28,7 +28,7 @@ enum Samples {
     }
 
     /// One of these, after `-UFBSampleScreen`, opens at launch.
-    enum Screen: String { case new, draft, email, github, account, asks, security, unconfirmed, sent, asked }
+    enum Screen: String { case new, draft, email, github, account, asks, security, unconfirmed, sent, asked, marks, questions }
 
     static var screen: Report? {
         UserDefaults.standard.string(forKey: "UFBSampleScreen").flatMap(Screen.init).map(report)
@@ -46,7 +46,22 @@ enum Samples {
         case .unconfirmed: unconfirmed
         case .sent: sent("Search filters reset on return", "Search loses my filters when I go back to the results.")
         case .asked: asked
+        case .marks: marks
+        case .questions: questions
         }
+    }
+
+    /// A password that is still there, one that is gone, and a photo with a location.
+    static var marks: Report {
+        var report = story(to: "https://board.example", located: true)
+        report.setText("I signed in with password: plum-42-sky, then with password: grape-17-sea, and opened a result.", after: nil)
+        report.removeSecret("grape-17-sea")
+        return report
+    }
+
+    /// Something for Send to ask about.
+    static var questions: Report {
+        Report(message: "The screenshot shows it. My password: plum-42-sky stopped working.", destination: "https://board.example")
     }
 
     @MainActor static func library() -> Library {
@@ -164,6 +179,7 @@ enum Samples {
         if ["board.example", "feedback.example"].contains(host) {
             site["identity"] = ["why": "Hear back when it’s fixed.", "resource": "https://\(host)/"]
         }
+        if host == "board.example" { site["visibility"] = "public" }
         return try answer(site)
     }
 }
