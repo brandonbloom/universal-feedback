@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 enum SettingsPane: Hashable {
     case signature, destinations, rule(RuleKind), providers

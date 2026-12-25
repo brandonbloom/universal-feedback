@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 struct SentFeedback: Codable, Identifiable {
     let id: UUID

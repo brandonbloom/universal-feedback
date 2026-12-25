@@ -1,12 +1,12 @@
 import Foundation
 
-enum MissingAttachment: String {
+@_spi(Apps) public enum MissingAttachment: String {
     case screenshot = "You mention a screenshot, but no image is attached."
     case video = "You mention a video or screen recording, but no video is attached."
     case both = "You mention a screenshot and a video, but neither is attached."
     case file = "You mention an attachment, but no files are attached."
 
-    static func check(message: String, mediaTypes: [String]) -> Self? {
+    public static func check(message: String, mediaTypes: [String]) -> Self? {
         let message = MessageDocument.words(message)
         func mentions(_ pattern: String) -> Bool {
             message.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil

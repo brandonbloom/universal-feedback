@@ -5,17 +5,22 @@ import FoundationModels
 #endif
 
 // nil means eligible for a suggestion. An explicitly cleared field stays empty.
-struct FeedbackTitle: Codable, Sendable {
-    var text: String
-    var generated = false
+@_spi(Apps) public struct FeedbackTitle: Codable, Sendable {
+    public var text: String
+    public var generated: Bool
 
-    var value: String? {
+    public init(text: String, generated: Bool = false) {
+        self.text = text
+        self.generated = generated
+    }
+
+    public var value: String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
 
     // Suggest a portable leaf name without using the message or attachment names.
-    static func bundleFilename(_ title: String?, id: UUID? = nil) -> String {
+    public static func bundleFilename(_ title: String?, id: UUID? = nil) -> String {
         let slug = (title ?? "").replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
             .lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "-"))
             .prefix(48).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
@@ -25,24 +30,24 @@ struct FeedbackTitle: Codable, Sendable {
         return slug + ".ufb"
     }
 
-    var valid: Bool {
+    public var valid: Bool {
         guard let value else { return true }
         return value.unicodeScalars.count <= 120 && !value.contains(where: \.isNewline)
     }
 }
 
 @MainActor
-final class TitleSuggestions {
-    typealias Generator = @Sendable (String) async -> String?
+@_spi(Apps) public final class TitleSuggestions {
+    public typealias Generator = @Sendable (String) async -> String?
     private let generate: Generator
     private var request: (String, Task<FeedbackTitle?, Never>)?
 
-    init(generate: @escaping Generator = { await TitleSuggestions.local($0) }) {
+    public init(generate: @escaping Generator = { await TitleSuggestions.local($0) }) {
         self.generate = generate
     }
 
     // Share work between the inline preview and a Send tap during generation.
-    func suggestion(for message: String) async -> FeedbackTitle? {
+    public func suggestion(for message: String) async -> FeedbackTitle? {
         let input = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { return nil }
         if let (previous, task) = request, previous == input { return await task.value }
@@ -68,7 +73,7 @@ final class TitleSuggestions {
         return await task.value
     }
 
-    func clear() {
+    public func clear() {
         request?.1.cancel()
         request = nil
     }
@@ -102,11 +107,16 @@ final class TitleSuggestions {
     }
 }
 
-struct FeedbackTitleField: View {
+@_spi(Apps) public struct FeedbackTitleField: View {
     @Binding var title: FeedbackTitle?
-    var prompt: LocalizedStringKey = "Subject (optional)"
+    var prompt: LocalizedStringKey
 
-    var body: some View {
+    public init(title: Binding<FeedbackTitle?>, prompt: LocalizedStringKey = "Subject (optional)") {
+        _title = title
+        self.prompt = prompt
+    }
+
+    public var body: some View {
         HStack {
             TextField(prompt, text: Binding(
                 get: { title?.text ?? "" },

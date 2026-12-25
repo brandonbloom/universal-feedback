@@ -1,6 +1,7 @@
 import UFB
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 @MainActor final class SendCheckTests: XCTestCase {
     private let home = URL(string: "https://board.example")!

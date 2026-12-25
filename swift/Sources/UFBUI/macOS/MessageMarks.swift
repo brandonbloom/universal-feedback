@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Something in the message with a mark on it: a likely password, or a bar where text was.
@@ -248,3 +249,4 @@ final class MessageMarks: NSObject, NSPopoverDelegate {
         return NSRange(location: old <= bar.location ? NSMaxRange(bar) : bar.location, length: 0)
     }
 }
+#endif

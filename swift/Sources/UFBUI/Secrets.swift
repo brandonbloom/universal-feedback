@@ -1,9 +1,9 @@
 import Foundation
 
 /// Text that looks like a password or key. It misses some, and it is sometimes wrong.
-enum Secrets {
+@_spi(Apps) public enum Secrets {
     /// What takes the place of removed text. Whoever gets the report reads this.
-    static let mark = "[removed]"
+    public static let mark = "[removed]"
 
     // The first group is the value alone, so the words around it stay.
     private static let labeled = [
@@ -19,7 +19,7 @@ enum Secrets {
         #"(-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z))"#
     ].map { try! NSRegularExpression(pattern: $0) }
 
-    static func ranges(in text: String) -> [NSRange] {
+    public static func ranges(in text: String) -> [NSRange] {
         let source = text as NSString, all = NSRange(location: 0, length: source.length)
         var found = [NSRange]()
         func add(_ range: NSRange) {
@@ -52,13 +52,13 @@ enum Secrets {
     }
 
     /// Each value once.
-    static func values(in texts: [String]) -> [String] {
+    public static func values(in texts: [String]) -> [String] {
         var seen = Set<String>()
         return texts.flatMap { text in ranges(in: text).map { (text as NSString).substring(with: $0) } }
             .filter { seen.insert($0).inserted }
     }
 
-    static func marks(in text: String) -> [NSRange] {
+    public static func marks(in text: String) -> [NSRange] {
         let source = text as NSString
         var found = [NSRange](), start = 0
         while true {
@@ -71,12 +71,14 @@ enum Secrets {
 }
 
 /// What the marks in a message replaced, in order. It stays in memory, so closing the app forgets it.
-struct Removals: Equatable {
+@_spi(Apps) public struct Removals: Equatable {
     /// Nil where nobody knows what was there, such as after the app opens again.
-    private(set) var originals: [String?] = []
+    public private(set) var originals: [String?] = []
+
+    public init() {}
 
     /// Keep each original with its mark while the text around it changes.
-    mutating func follow(_ old: String, _ new: String) {
+    public mutating func follow(_ old: String, _ new: String) {
         guard old != new else { return }
         let marks = Secrets.marks(in: new)
         guard !marks.isEmpty else { originals = []; return }
@@ -96,12 +98,25 @@ struct Removals: Equatable {
         originals = Array(originals.prefix(head)) + middle + Array(originals.suffix(tail))
     }
 
-    mutating func note(_ original: String, at index: Int) {
+    public mutating func note(_ original: String, at index: Int) {
         if originals.indices.contains(index) { originals[index] = original }
     }
 }
 
-extension MessageDraft {
+/// What the person decided about likely passwords and keys in a draft.
+/// It is never written to disk, so a removed value is gone once the draft closes.
+@_spi(Apps) public struct Secrecy: Codable {
+    public var kept = Set<String>()
+    public var removals = Removals()
+
+    private enum Nothing: CodingKey {}
+
+    public init() {}
+    public init(from decoder: Decoder) {}
+    public func encode(to encoder: Encoder) { _ = encoder.container(keyedBy: Nothing.self) }
+}
+
+@_spi(Apps) public extension MessageDraft {
     /// The place of a mark among all of the marks in the message.
     /// - Parameter id: The file above the text that has the mark.
     func index(ofMarkAt location: Int, after id: UUID?) -> Int {

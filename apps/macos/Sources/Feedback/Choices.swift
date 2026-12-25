@@ -1,41 +1,7 @@
 import SwiftUI
+@_spi(Apps) import UFBUI
 
-/// Whether UFB adds something, as Safari’s settings for a website.
-enum Choice: String, Codable, CaseIterable, Sendable {
-    case always, ask, never
-
-    var name: String {
-        switch self {
-        case .always: "Always"
-        case .ask: "Ask"
-        case .never: "Never"
-        }
-    }
-}
-
-/// What a rule is about.
-enum RuleKind: String, CaseIterable, Sendable {
-    case app, location
-
-    #if os(iOS)
-    // A report from iPhone or iPad never says which app it is about.
-    static let allCases: [RuleKind] = [.location]
-    #endif
-
-    var name: String {
-        switch self {
-        case .app: "App Details"
-        case .location: "Photo Locations"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .app: "macwindow"
-        case .location: "location"
-        }
-    }
-
+extension RuleKind {
     /// The rule until the person sets one.
     fileprivate var original: Choice { self == .app ? .always : .never }
 }

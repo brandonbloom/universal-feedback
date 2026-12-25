@@ -1,13 +1,14 @@
+#if os(macOS)
 import AVKit
 import SwiftUI
 
 // ScreenCaptureKit and AVPlayer need file URLs. Keep each operation's files
 // in a fresh directory accessible only to the current user.
-final class CaptureDirectory {
-    let url: URL
+@_spi(Apps) public final class CaptureDirectory {
+    public let url: URL
     private var termination: NSObjectProtocol?
 
-    init() throws {
+    public init() throws {
         url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
@@ -22,14 +23,16 @@ final class CaptureDirectory {
     }
 }
 
-struct RecordingPreview: View {
-    let file: Evidence
+@_spi(Apps) public struct RecordingPreview<File: DraftFile>: View {
+    let file: File
     @Environment(\.dismiss) private var dismiss
     @State private var directory: CaptureDirectory?
     @State private var player: AVPlayer?
     @State private var failed = false
 
-    var body: some View {
+    public init(file: File) { self.file = file }
+
+    public var body: some View {
         VStack(alignment: .trailing) {
             Group {
                 if failed { Text("Could not open the recording.") }
@@ -54,3 +57,4 @@ struct RecordingPreview: View {
         }
     }
 }
+#endif

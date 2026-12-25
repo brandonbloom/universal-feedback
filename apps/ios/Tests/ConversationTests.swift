@@ -1,6 +1,7 @@
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class ConversationTests: XCTestCase {
     private let address = URL(string: "https://example.org/reports/1")!

@@ -1,6 +1,7 @@
 import UniformTypeIdentifiers
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 @MainActor final class SharedInboxTests: XCTestCase {
     private var root: URL!

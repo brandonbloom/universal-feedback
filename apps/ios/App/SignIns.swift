@@ -2,6 +2,7 @@ import Foundation
 import Security
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 extension ClientApp {
     /// `site/oauth-client.json` says the same to login services.

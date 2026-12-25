@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 
 /// Where a photo was taken, as the camera wrote it into the file.
-enum PhotoLocation {
+@_spi(Apps) public enum PhotoLocation {
     struct Failure: LocalizedError {
         let name: String
         var errorDescription: String? { "Couldn’t remove the location from \(name). Remove the picture, or keep its location." }
@@ -12,14 +12,14 @@ enum PhotoLocation {
     @MainActor private static var known: [UUID: Bool] = [:]
 
     /// The bytes of a file never change for a given ID, so each one is read once.
-    @MainActor static func isIn(_ file: some DraftFile) -> Bool {
+    @MainActor public static func isIn(_ file: some DraftFile) -> Bool {
         if let known = known[file.id] { return known }
         let found = file.info.mediaType.hasPrefix("image/") && isIn(file.bytes)
         known[file.id] = found
         return found
     }
 
-    static func isIn(_ data: Data) -> Bool {
+    public static func isIn(_ data: Data) -> Bool {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
         return (0..<CGImageSourceGetCount(source)).contains { index in
             if let all = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
@@ -31,7 +31,7 @@ enum PhotoLocation {
     }
 
     /// The same picture without its location. The pixels stay as they are where the format allows it.
-    static func removed(from file: some DraftFile) throws -> (info: FileInfo, bytes: Data) {
+    public static func removed(from file: some DraftFile) throws -> (info: FileInfo, bytes: Data) {
         let failure = Failure(name: file.info.name)
         guard let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
               let type = CGImageSourceGetType(source) else { throw failure }
@@ -58,7 +58,7 @@ enum PhotoLocation {
     }
 }
 
-extension UUID {
+@_spi(Apps) public extension UUID {
     /// The same text always gives the same ID.
     init(from text: String) {
         var bytes = Array(SHA256.hash(data: Data(text.utf8)).prefix(16))
@@ -68,7 +68,7 @@ extension UUID {
     }
 }
 
-extension MessageDraft {
+@_spi(Apps) public extension MessageDraft {
     /// Use another file wherever the message and comments have this one.
     mutating func refer(to new: UUID, insteadOf old: UUID) {
         message = message.replacingOccurrences(of: "artifacts/\(old.uuidString.lowercased())", with: "artifacts/\(new.uuidString.lowercased())")
@@ -79,17 +79,3 @@ extension MessageDraft {
         }
     }
 }
-
-#if DEBUG && os(macOS)
-/// A made-up photo that says it was taken in the middle of the ocean.
-func samplePhoto(name: String = "Photo.jpg", rows: Int = 4) -> Evidence {
-    let source = CGImageSourceCreateWithData(sampleScreenshot(rows: rows) as CFData, nil)!
-    let data = NSMutableData()
-    let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
-    let place: [CFString: Any] = [kCGImagePropertyGPSLatitude: 12.5, kCGImagePropertyGPSLatitudeRef: "N",
-                                  kCGImagePropertyGPSLongitude: 40.25, kCGImagePropertyGPSLongitudeRef: "W"]
-    CGImageDestinationAddImageFromSource(destination, source, 0, [kCGImagePropertyGPSDictionary: place] as CFDictionary)
-    CGImageDestinationFinalize(destination)
-    return Evidence(info: FileInfo(name: name, mediaType: "image/jpeg", data: data as Data), bytes: data as Data)
-}
-#endif

@@ -1,4 +1,5 @@
 import SwiftUI
+@_spi(Apps) import UFBUI
 
 /// The lines at the end of an email, as in the Mac app. The settings hold the usual choice, and each draft can differ.
 enum Signature {

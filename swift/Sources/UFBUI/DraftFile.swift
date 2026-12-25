@@ -3,12 +3,12 @@ import Foundation
 import UFB
 
 /// What a draft knows about a file besides its contents. The ID stays on this device.
-struct FileInfo: Codable, Equatable, Sendable {
-    let id: UUID
-    let name, mediaType, sha256: String
-    let size: Int
+@_spi(Apps) public struct FileInfo: Codable, Equatable, Sendable {
+    public let id: UUID
+    public let name, mediaType, sha256: String
+    public let size: Int
 
-    init(id: UUID = UUID(), name: String, mediaType: String, data: Data) {
+    public init(id: UUID = UUID(), name: String, mediaType: String, data: Data) {
         self.id = id
         self.name = name
         self.mediaType = mediaType
@@ -17,37 +17,63 @@ struct FileInfo: Codable, Equatable, Sendable {
     }
 }
 
-extension Data {
+@_spi(Apps) public extension Data {
     var sha256: String { SHA256.hash(data: self).map { String(format: "%02x", $0) }.joined() }
 }
 
-protocol DraftFile: Identifiable where ID == UUID {
+@_spi(Apps) public protocol DraftFile: Identifiable where ID == UUID {
     var info: FileInfo { get }
     var bytes: Data { get }
+    /// A clip of the screen that this app made.
+    var isRecording: Bool { get }
 }
 
-extension DraftFile {
+@_spi(Apps) public extension DraftFile {
+    var isRecording: Bool { false }
     var isMedia: Bool { info.mediaType.hasPrefix("image/") || info.mediaType.hasPrefix("video/") }
 }
 
+/// A file in a draft.
+@_spi(Apps) public struct Attachment: Codable, DraftFile, Sendable {
+    public let info: FileInfo
+    public let bytes: Data
+    public var id: UUID { info.id }
+
+    public init(info: FileInfo, bytes: Data) {
+        self.info = info
+        self.bytes = bytes
+    }
+}
+
 /// A comment on a picture, video or recording. Points are fractions of the picture as displayed.
-struct FileNote: Codable, Equatable, Identifiable, Sendable {
-    var id = UUID()
-    let file: UUID
-    let comment: String
-    var x, y: Double?
-    var startMS, endMS: Int?
+@_spi(Apps) public struct FileNote: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let file: UUID
+    public let comment: String
+    public var x, y: Double?
+    public var startMS, endMS: Int?
+
+    public init(id: UUID = UUID(), file: UUID, comment: String, x: Double? = nil, y: Double? = nil,
+                startMS: Int? = nil, endMS: Int? = nil) {
+        self.id = id
+        self.file = file
+        self.comment = comment
+        self.x = x
+        self.y = y
+        self.startMS = startMS
+        self.endMS = endMS
+    }
 }
 
 /// A draft whose message and comments refer to its own files.
-protocol MessageDraft {
+@_spi(Apps) public protocol MessageDraft {
     associatedtype File: DraftFile
     var message: String { get set }
     var files: [File] { get }
     var notes: [FileNote] { get set }
 }
 
-extension MessageDraft {
+@_spi(Apps) public extension MessageDraft {
     var commentCounts: [UUID: Int] { Dictionary(notes.map { ($0.file, 1) }, uniquingKeysWith: +) }
 
     /// The files’ paths in the report. Two files with one name get different paths.

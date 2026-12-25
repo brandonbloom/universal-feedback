@@ -2,7 +2,7 @@ import SwiftUI
 import UFB
 
 /// Something only the person can say before a draft leaves this device.
-enum SendQuestion: Hashable, Sendable {
+@_spi(Apps) public enum SendQuestion: Hashable, Sendable {
     /// A receiver the person hasn’t trusted would get files or app details.
     case place(String)
     /// A site where others may read this, or that sends it on to another host. The person hasn’t trusted it.
@@ -22,16 +22,18 @@ enum SendQuestion: Hashable, Sendable {
 }
 
 /// What the panel’s controls say.
-struct SendAnswers: Equatable {
-    var keptSecrets: Set<String> = []
-    var includesApp = true
-    var includesLocations = false
+@_spi(Apps) public struct SendAnswers: Equatable {
+    public var keptSecrets: Set<String> = []
+    public var includesApp = true
+    public var includesLocations = false
     /// Rules to change for this place from now on.
-    var remembered: Set<RuleKind> = []
-    var trusts = false
+    public var remembered: Set<RuleKind> = []
+    public var trusts = false
+
+    public init() {}
 }
 
-extension SendQuestion {
+@_spi(Apps) public extension SendQuestion {
     var isWarning: Bool {
         switch self {
         case .app, .locations, .place: false
@@ -60,6 +62,8 @@ extension SendQuestion {
 struct SendQuestionRow: View {
     let question: SendQuestion
     let place: String
+    /// Whether the person can choose the same answer for next time.
+    var remembers = true
     @Binding var answers: SendAnswers
     /// Nil where the app has no screenshot to offer.
     var addScreenshot: (() -> Void)?
@@ -121,8 +125,8 @@ struct SendQuestionRow: View {
         #endif
     }
 
-    private var trust: some View {
-        Toggle(isOn: $answers.trusts) { Text(verbatim: "Trust \(place) from now on") }
+    @ViewBuilder private var trust: some View {
+        if remembers { Toggle(isOn: $answers.trusts) { Text(verbatim: "Trust \(place) from now on") } }
     }
 
     private func choice(_ title: String, yes: String, no: String, isOn: Binding<Bool>) -> some View {
@@ -136,11 +140,13 @@ struct SendQuestionRow: View {
         #endif
     }
 
-    private func remember(_ kind: RuleKind) -> some View {
-        Toggle(isOn: Binding(
-            get: { answers.remembered.contains(kind) },
-            set: { if $0 { answers.remembered.insert(kind) } else { answers.remembered.remove(kind) } }
-        )) { Text(verbatim: "Do this for \(place) from now on") }
+    @ViewBuilder private func remember(_ kind: RuleKind) -> some View {
+        if remembers {
+            Toggle(isOn: Binding(
+                get: { answers.remembered.contains(kind) },
+                set: { if $0 { answers.remembered.insert(kind) } else { answers.remembered.remove(kind) } }
+            )) { Text(verbatim: "Do this for \(place) from now on") }
+        }
     }
 }
 
@@ -152,13 +158,15 @@ struct RemovedBar: View {
 }
 
 /// Says on a photo what happens to its location. Its tip can change that for this draft.
-struct LocationMark: View {
+@_spi(Apps) public struct LocationMark: View {
     @Binding var keeps: Bool
     @State private var open = false
 
+    public init(keeps: Binding<Bool>) { _keeps = keeps }
+
     private var title: String { keeps ? "Location included" : "Location removed" }
 
-    var body: some View {
+    public var body: some View {
         Button { open.toggle() } label: {
             Group { if keeps { Image(systemName: "location.fill").font(.caption) } else { RemovedBar() } }
                 .foregroundStyle(.white)

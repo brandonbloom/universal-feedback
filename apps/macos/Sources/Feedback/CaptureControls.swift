@@ -1,4 +1,5 @@
 import SwiftUI
+@_spi(Apps) import UFBUI
 
 @MainActor @Observable
 final class CaptureSession {

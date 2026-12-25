@@ -1,5 +1,6 @@
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class EmailTests: XCTestCase {
     private let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

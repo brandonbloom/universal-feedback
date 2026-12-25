@@ -1,5 +1,6 @@
 import Foundation
 import UFB
+@_spi(Apps) import UFBUI
 
 /// A sent report to add to, and what the team asked about it, if anything.
 struct Question: Equatable, Identifiable {

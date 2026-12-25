@@ -2,6 +2,7 @@ import AppKit
 import UFB
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 /// Adding to a report after it was sent.
 final class ReplyTests: XCTestCase {

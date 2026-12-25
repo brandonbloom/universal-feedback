@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 /// Where a sent report can be followed, with the connection that shows it to its sender.
 struct FollowUp {
@@ -157,20 +158,5 @@ extension Date {
     var threadFormat: FormatStyle {
         let day = FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
         return Calendar.current.isDate(self, equalTo: Date(), toGranularity: .year) ? day : day.year()
-    }
-}
-
-/// Knows whether the clipboard has a picture. Looking doesn’t read it.
-struct ClipboardWatch: ViewModifier {
-    @Binding var hasImages: Bool
-    @Environment(\.scenePhase) private var phase
-
-    func body(content: Content) -> some View {
-        content
-            .onAppear { hasImages = UIPasteboard.general.hasImages }
-            .onChange(of: phase) { hasImages = UIPasteboard.general.hasImages }
-            .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
-                hasImages = UIPasteboard.general.hasImages
-            }
     }
 }

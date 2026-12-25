@@ -2,14 +2,14 @@ import ImageIO
 import SwiftUI
 
 // Attachment bytes never change for a given ID. Decode each picture once, not on every keystroke.
-@MainActor enum Thumbnails {
-    static let cache: NSCache<NSUUID, CGImage> = {
+@_spi(Apps) @MainActor public enum Thumbnails {
+    public static let cache: NSCache<NSUUID, CGImage> = {
         let cache = NSCache<NSUUID, CGImage>()
         cache.countLimit = 32
         return cache
     }()
 
-    static func image<File: DraftFile>(_ file: File) -> CGImage? {
+    public static func image<File: DraftFile>(_ file: File) -> CGImage? {
         guard file.info.mediaType.hasPrefix("image/") else { return nil }
         if let image = cache.object(forKey: file.id as NSUUID) { return image }
         guard let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
@@ -34,13 +34,15 @@ private struct MediaIcon<File: DraftFile>: View {
 }
 
 /// Small signs on files that leave changed. Each app decides which files have one.
-struct FileMarks {
-    var mark: @MainActor (UUID) -> AnyView? = { _ in nil }
+@_spi(Apps) public struct FileMarks {
+    public var mark: @MainActor (UUID) -> AnyView?
+
+    public init(_ mark: @escaping @MainActor (UUID) -> AnyView? = { _ in nil }) { self.mark = mark }
 }
 
 private struct FileMarksKey: EnvironmentKey { static let defaultValue = FileMarks() }
 
-extension EnvironmentValues {
+@_spi(Apps) public extension EnvironmentValues {
     var fileMarks: FileMarks {
         get { self[FileMarksKey.self] }
         set { self[FileMarksKey.self] = newValue }
@@ -103,14 +105,21 @@ private struct ActionsMenu<Actions: View>: View {
 }
 
 /// A picture between paragraphs. It keeps its natural size until it fills the width.
-struct PlacedMedia<File: DraftFile, Actions: View>: View {
+@_spi(Apps) public struct PlacedMedia<File: DraftFile, Actions: View>: View {
     let file: File
-    var comments = 0
+    let comments: Int
     let open: (() -> Void)?
     @ViewBuilder let actions: Actions
     @Environment(\.fileMarks) private var marks
 
-    var body: some View {
+    public init(file: File, comments: Int = 0, open: (() -> Void)?, @ViewBuilder actions: () -> Actions) {
+        self.file = file
+        self.comments = comments
+        self.open = open
+        self.actions = actions()
+    }
+
+    public var body: some View {
         let image = Thumbnails.image(file)
         let shape = RoundedRectangle(cornerRadius: 9)
         Button { open?() } label: {
@@ -142,15 +151,23 @@ struct PlacedMedia<File: DraftFile, Actions: View>: View {
 }
 
 /// A picture outside the message.
-struct GalleryMedia<File: DraftFile, Actions: View>: View {
+@_spi(Apps) public struct GalleryMedia<File: DraftFile, Actions: View>: View {
     let file: File
-    var comments = 0
+    let comments: Int
     let open: (() -> Void)?
     let remove: (() -> Void)?
     @ViewBuilder let actions: Actions
     @Environment(\.fileMarks) private var marks
 
-    var body: some View {
+    public init(file: File, comments: Int = 0, open: (() -> Void)?, remove: (() -> Void)?, @ViewBuilder actions: () -> Actions) {
+        self.file = file
+        self.comments = comments
+        self.open = open
+        self.remove = remove
+        self.actions = actions()
+    }
+
+    public var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9)
         VStack(alignment: .leading, spacing: 4) {
             Button { open?() } label: {
@@ -177,13 +194,20 @@ struct GalleryMedia<File: DraftFile, Actions: View>: View {
     }
 }
 
-struct FileRow<File: DraftFile, Actions: View>: View {
+@_spi(Apps) public struct FileRow<File: DraftFile, Actions: View>: View {
     let file: File
     let open: (() -> Void)?
     let remove: (() -> Void)?
     @ViewBuilder let actions: Actions
 
-    var body: some View {
+    public init(file: File, open: (() -> Void)?, remove: (() -> Void)?, @ViewBuilder actions: () -> Actions) {
+        self.file = file
+        self.open = open
+        self.remove = remove
+        self.actions = actions()
+    }
+
+    public var body: some View {
         HStack(spacing: 8) {
             Image(systemName: file.info.mediaType.hasPrefix("audio/") ? "waveform" : "doc")
                 .foregroundStyle(.secondary).frame(width: 22).accessibilityHidden(true)
@@ -212,11 +236,16 @@ private struct FileCaption<File: DraftFile>: View {
     }
 }
 
-struct RemoveButton: View {
+@_spi(Apps) public struct RemoveButton: View {
     let name: String
     let action: () -> Void
 
-    var body: some View {
+    public init(name: String, action: @escaping () -> Void) {
+        self.name = name
+        self.action = action
+    }
+
+    public var body: some View {
         Button(action: action) {
             Label("Remove \(name)", systemImage: "xmark")
                 .labelStyle(.iconOnly).font(.caption.weight(.semibold))
@@ -232,13 +261,20 @@ struct RemoveButton: View {
 }
 
 /// A titled group that collapses. The count shows only while it is closed.
-struct Shelf<Content: View>: View {
+@_spi(Apps) public struct Shelf<Content: View>: View {
     let title: String
     let count: Int
     @Binding var open: Bool
     @ViewBuilder let content: Content
 
-    var body: some View {
+    public init(title: String, count: Int, open: Binding<Bool>, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.count = count
+        _open = open
+        self.content = content()
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { open.toggle() } label: {
                 HStack(spacing: 7) {
@@ -263,7 +299,7 @@ struct Shelf<Content: View>: View {
 }
 
 /// Media in a gallery, then everything else as a list. Skips files the message places.
-struct AttachmentShelves<File: DraftFile, Actions: View, Detail: View>: View {
+@_spi(Apps) public struct AttachmentShelves<File: DraftFile, Actions: View, Detail: View>: View {
     let files: [File]
     let placed: MessageDocument
     let comments: [UUID: Int]
@@ -275,7 +311,19 @@ struct AttachmentShelves<File: DraftFile, Actions: View, Detail: View>: View {
     @State private var filesOpen = true
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
+    public init(files: [File], placed: MessageDocument, comments: [UUID: Int], open: @escaping (File) -> (() -> Void)?,
+                remove: ((File) -> Void)?, @ViewBuilder actions: @escaping (File) -> Actions,
+                @ViewBuilder detail: @escaping (File) -> Detail) {
+        self.files = files
+        self.placed = placed
+        self.comments = comments
+        self.open = open
+        self.remove = remove
+        self.actions = actions
+        self.detail = detail
+    }
+
+    public var body: some View {
         // Comments travel in their own file. The badge on each picture stands in for it.
         let shown = files.filter { !placed.contains($0.id) }
         let media = shown.filter(\.isMedia)
@@ -309,15 +357,26 @@ struct AttachmentShelves<File: DraftFile, Actions: View, Detail: View>: View {
 }
 
 /// The editable message. Each platform supplies its own text view.
-struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
+@_spi(Apps) public struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
     @Binding var draft: Draft
     let comments: [UUID: Int]
-    var prompt = "What happened?"
+    let prompt: String
     let open: (Draft.File) -> (() -> Void)?
     @ViewBuilder let textBox: (UUID?, Binding<String>) -> TextBox
     @ViewBuilder let actions: (Draft.File) -> Actions
 
-    var body: some View {
+    public init(draft: Binding<Draft>, comments: [UUID: Int], prompt: String = "What happened?", open: @escaping (Draft.File) -> (() -> Void)?,
+                @ViewBuilder textBox: @escaping (UUID?, Binding<String>) -> TextBox,
+                @ViewBuilder actions: @escaping (Draft.File) -> Actions) {
+        _draft = draft
+        self.comments = comments
+        self.prompt = prompt
+        self.open = open
+        self.textBox = textBox
+        self.actions = actions
+    }
+
+    public var body: some View {
         let document = draft.document
         VStack(alignment: .leading, spacing: 6) {
             box(after: nil, text: document.opening, prompt: prompt)
@@ -346,14 +405,23 @@ struct MessageBlocks<Draft: MessageDraft, TextBox: View, Actions: View>: View {
 }
 
 /// The message in a report that can no longer change.
-struct MessageReading<File: DraftFile, Actions: View>: View {
+@_spi(Apps) public struct MessageReading<File: DraftFile, Actions: View>: View {
     let message: String
     let files: [File]
     let comments: [UUID: Int]
     let open: (File) -> (() -> Void)?
     @ViewBuilder let actions: (File) -> Actions
 
-    var body: some View {
+    public init(message: String, files: [File], comments: [UUID: Int], open: @escaping (File) -> (() -> Void)?,
+                @ViewBuilder actions: @escaping (File) -> Actions) {
+        self.message = message
+        self.files = files
+        self.comments = comments
+        self.open = open
+        self.actions = actions
+    }
+
+    public var body: some View {
         let ids = Set(files.map(\.id))
         let document = MessageDocument(message, knows: ids.contains)
         VStack(alignment: .leading, spacing: 8) {
@@ -402,7 +470,7 @@ struct FileActions<Draft: MessageDraft>: View {
 
 #if DEBUG
 /// A synthetic task list for previews and tests.
-func sampleScreenshot(rows: Int = 4) -> Data {
+@_spi(Apps) public func sampleScreenshot(rows: Int = 4) -> Data {
     let width = 810, height = 182 + rows * 58
     let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!,

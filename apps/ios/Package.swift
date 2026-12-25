@@ -16,6 +16,7 @@ let package = Package(
     targets: [
         .target(name: "Feedback", dependencies: [
             .product(name: "UFB", package: "swift"),
+            .product(name: "UFBUI", package: "swift"),
             .product(name: "SwiftBook", package: "SwiftBook"),
         ], path: ".", exclude: ["App/Assets.xcassets", "Tests", "Share", "AppGroup.entitlements", "project.yml"],
             sources: ["App", "PreviewSupport"], swiftSettings: [.swiftLanguageMode(.v5)])

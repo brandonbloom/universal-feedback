@@ -1,6 +1,8 @@
 #if DEBUG
+import ImageIO
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 /// Every screen with made-up feedback, to try by hand next to the real app.
 ///
@@ -344,5 +346,17 @@ private extension Connection {
                 """ : #"{"send": {"url": "/feedback"}}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
     }
+}
+
+/// A made-up photo that says it was taken in the middle of the ocean.
+func samplePhoto(name: String = "Photo.jpg", rows: Int = 4) -> Evidence {
+    let source = CGImageSourceCreateWithData(sampleScreenshot(rows: rows) as CFData, nil)!
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
+    let place: [CFString: Any] = [kCGImagePropertyGPSLatitude: 12.5, kCGImagePropertyGPSLatitudeRef: "N",
+                                  kCGImagePropertyGPSLongitude: 40.25, kCGImagePropertyGPSLongitudeRef: "W"]
+    CGImageDestinationAddImageFromSource(destination, source, 0, [kCGImagePropertyGPSDictionary: place] as CFDictionary)
+    CGImageDestinationFinalize(destination)
+    return Evidence(info: FileInfo(name: name, mediaType: "image/jpeg", data: data as Data), bytes: data as Data)
 }
 #endif

@@ -24,21 +24,11 @@ targets:
       - ../macos/Sources/Feedback/FeedbackBrand.swift
       - ../macos/Sources/Feedback/ComposeFeedbackIntent.swift
       - ../macos/Sources/Feedback/ReportReference.swift
-      - ../macos/Sources/Feedback/FeedbackTitle.swift
-      - ../macos/Sources/Feedback/MissingAttachment.swift
-      - ../macos/Sources/Feedback/MediaCommentEditor.swift
-      - ../macos/Sources/Feedback/DraftFile.swift
-      - ../macos/Sources/Feedback/MessageDocument.swift
-      - ../macos/Sources/Feedback/MessageViews.swift
       - ../macos/Sources/Feedback/EmailMessage.swift
       - ../macos/Sources/Feedback/DestinationSuggestions.swift
       - ../macos/Sources/Feedback/SecurityRoute.swift
-      - ../macos/Sources/Feedback/FromLine.swift
       - ../macos/Sources/Feedback/Choices.swift
-      - ../macos/Sources/Feedback/PhotoLocation.swift
       - ../macos/Sources/Feedback/RuleSettings.swift
-      - ../macos/Sources/Feedback/Secrets.swift
-      - ../macos/Sources/Feedback/SendQuestionRow.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
       CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements
@@ -52,6 +42,7 @@ targets:
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
     dependencies:
       - package: UFB
+        products: [UFB, UFBUI]
       - target: FeedbackSafari
       - target: FeedbackShare
   FeedbackSafari:

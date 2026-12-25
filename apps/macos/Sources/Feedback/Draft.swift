@@ -2,6 +2,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 import UFB
+@_spi(Apps) import UFBUI
 
 struct Problem: LocalizedError {
     let errorDescription: String?

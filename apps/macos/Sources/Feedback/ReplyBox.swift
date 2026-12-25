@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 /// What the feedback window needs to add to a report that was already sent.
 struct Replying {
@@ -12,9 +13,7 @@ struct Replying {
 /// The reply at the end of an open report. The report itself stays as it was sent.
 struct ReplyMessage: View {
     @ObservedObject var model: Composer
-    @State private var annotating: Evidence?
-    @State private var inspection: Evidence?
-    @State private var recording: Evidence?
+    @State private var opened = OpenFiles<Evidence>()
     @State private var appOpen = false
 
     var body: some View {
@@ -24,40 +23,20 @@ struct ReplyMessage: View {
                 let draft = reviewed.draft
                 MessageReading(message: draft.message, files: draft.files, comments: draft.commentCounts, open: { opener($0) }) { _ in EmptyView() }
                     .font(.title3)
-                shelves(draft, editable: false)
+                AttachmentShelves(files: draft.files, placed: draft.document, comments: draft.commentCounts, open: { opener($0) },
+                                  remove: nil, actions: { _ in EmptyView() }, detail: { _ in EmptyView() })
+                appDetails(draft, editable: false)
             } else {
-                MessageBlocks(draft: $model.draft, comments: model.draft.commentCounts, prompt: "Reply", open: { opener($0) }) { after, _ in
-                    MessageEditor(model: model, after: after, minimumHeight: model.draft.document.blocks.isEmpty ? 66 : 0)
-                } actions: { file in
-                    FileActions(draft: $model.draft, file: file, cursor: model.cursor,
-                                annotate: { annotating = file }, remove: { model.remove(file) })
-                }
-                .font(.title3)
-                shelves(model.draft, editable: true)
+                DraftMessage(model: model, opened: $opened, prompt: "Reply", minimumHeight: 66)
+                appDetails(model.draft, editable: true)
             }
         }
         .environment(\.fileMarks, model.fileMarks)
         .disabled(model.busy || model.capture.active)
-        .sheet(item: $annotating) { file in
-            MediaCommentEditor(target: file, notes: model.draft.notes) { notes in
-                guard model.report == nil, !model.busy, model.draft.files.contains(where: { $0.id == file.id }) else {
-                    throw Problem("Draft changed. Reopen the attachment.")
-                }
-                model.draft.notes = notes
-            }
-        }
-        .sheet(item: $inspection) { AttachmentInspection(file: $0) }
-        .sheet(item: $recording) { RecordingPreview(file: $0) }
+        .openFiles($opened, in: model)
     }
 
-    @ViewBuilder private func shelves(_ draft: Draft, editable: Bool) -> some View {
-        AttachmentShelves(files: draft.files, placed: draft.document, comments: draft.commentCounts, open: { opener($0) },
-                          remove: editable ? { model.remove($0) } : nil, actions: { file in
-            if editable {
-                FileActions(draft: $model.draft, file: file, cursor: model.cursor,
-                            annotate: { annotating = file }, remove: { model.remove(file) })
-            }
-        }, detail: { _ in EmptyView() })
+    @ViewBuilder private func appDetails(_ draft: Draft, editable: Bool) -> some View {
         if let app = draft.app {
             Shelf(title: "App details", count: 1, open: $appOpen) {
                 Text(verbatim: app.text).font(.callout).textSelection(.enabled)
@@ -69,7 +48,7 @@ struct ReplyMessage: View {
     }
 
     private func opener(_ file: Evidence) -> (() -> Void)? {
-        { if file.isRecording { recording = file } else { inspection = file } }
+        { opened.open(file) }
     }
 }
 
@@ -107,10 +86,7 @@ struct ReplyControls: View {
                 ZStack(alignment: .trailing) {
                     Color.clear.frame(height: 0) // Keeps Send at the edge when there is no problem to show.
                     if let problem = model.draftError ?? (model.busy || model.sent || model.status.isEmpty ? nil : model.status) {
-                        Label { Text(verbatim: problem).fixedSize(horizontal: false, vertical: true) } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                        }
-                        .font(.callout).help(model.statusDetail ?? "")
+                        ProblemLabel(text: problem).help(model.statusDetail ?? "")
                     }
                 }
                 .multilineTextAlignment(.trailing)

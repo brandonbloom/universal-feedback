@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -9,10 +10,10 @@ extension MessageDocument {
 }
 
 /// One run of text in the message. It grows with its contents and leaves scrolling to the draft.
-struct MessageEditor: UIViewRepresentable {
+struct MessageEditor<Draft: ComposedDraft>: UIViewRepresentable {
     @Binding var text: String
     /// The whole draft, for the marks in this text.
-    @Binding var draft: Report
+    @Binding var draft: Draft
     let after: UUID?
     let cursor: MessageCursor
     var minimumHeight: CGFloat = 0
@@ -54,7 +55,8 @@ struct MessageEditor: UIViewRepresentable {
             view.text = text
             view.selectedRange = NSRange(location: caret, length: 0)
         }
-        view.marks.draft = $draft
+        let draft = $draft
+        view.marks.draft = Binding { draft.wrappedValue } set: { if let changed = $0 as? Draft { draft.wrappedValue = changed } }
         view.marks.after = after
         view.marks.refresh()
         view.takeFocus()
@@ -163,3 +165,4 @@ final class MessageTextView: UITextView {
         })
     }
 }
+#endif

@@ -1,6 +1,7 @@
 import UFB
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class SecurityTests: XCTestCase {
     /// Answers each path, and 404 for the rest.

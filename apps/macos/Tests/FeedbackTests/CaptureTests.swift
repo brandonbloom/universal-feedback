@@ -3,6 +3,7 @@ import ScreenCaptureKit
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class CaptureTests: XCTestCase {
     private func screenshot() throws -> Evidence {

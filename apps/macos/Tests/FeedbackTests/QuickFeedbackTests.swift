@@ -3,6 +3,7 @@ import SwiftUI
 import UFB
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class QuickFeedbackTests: XCTestCase {
     private func directory() -> URL {

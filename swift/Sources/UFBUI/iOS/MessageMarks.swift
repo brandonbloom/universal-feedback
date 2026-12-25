@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 /// Something in the message with a mark on it: a likely password, or a bar where text was.
@@ -10,7 +11,7 @@ private struct TextMark: Equatable {
 /// Draws the marks over a message and offers what to do about each one. The message itself only ever has its words.
 @MainActor final class MessageMarks: UIView, @preconcurrency UIEditMenuInteractionDelegate, UIGestureRecognizerDelegate {
     private unowned let text: MessageTextView
-    var draft: Binding<Report>?
+    var draft: Binding<any ComposedDraft>?
     /// The file above this text.
     var after: UUID?
     private var marks: [TextMark] = []
@@ -188,3 +189,4 @@ extension UITextInput {
         return textRange(from: start, to: end)
     }
 }
+#endif

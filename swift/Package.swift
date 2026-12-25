@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "UFB",
-    platforms: [.iOS(.v15), .macOS(.v12), .tvOS(.v15)],
+    platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v15)],
     products: [
         .library(name: "UFB", targets: ["UFB"]),
         .library(name: "UFBTV", targets: ["UFBTV"]),
@@ -18,3 +18,12 @@ let package = Package(
         .testTarget(name: "UFBTests", dependencies: ["UFB"]),
         .testTarget(name: "UFBTVTests", dependencies: ["UFBTV"]),
     ])
+
+#if !os(Linux)
+// The form for iPhone, iPad and Mac. UFB's own apps use its parts too.
+package.products.append(.library(name: "UFBUI", targets: ["UFBUI"]))
+package.targets += [
+    .target(name: "UFBUI", dependencies: ["UFB"]),
+    .testTarget(name: "UFBUITests", dependencies: ["UFBUI"]),
+]
+#endif

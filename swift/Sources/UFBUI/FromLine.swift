@@ -1,29 +1,41 @@
 import SwiftUI
 
 /// Who a report comes from. The identity spec calls this the From line.
-struct Sender: Equatable {
-    static let anonymous = "anonymous"
+@_spi(Apps) public struct Sender: Equatable {
+    public static let anonymous = "anonymous"
     /// The symbol for an account that the receiver checks.
-    static let account = "person.crop.circle.badge.checkmark"
+    public static let account = "person.crop.circle.badge.checkmark"
 
     /// What the receiver learns by itself, such as an account, whatever the person types.
-    struct Known: Equatable {
+    public struct Known: Equatable {
         let name, icon: String
-        static let email = Known(name: "Your email address", icon: "envelope")
+
+        public init(name: String, icon: String) {
+            self.name = name
+            self.icon = icon
+        }
+
+        public static let email = Known(name: "Your email address", icon: "envelope")
     }
 
-    var known: Known?
+    public var known: Known?
     /// What the person calls themselves. Nobody checks it.
-    var name: String?
+    public var name: String?
     /// The receiver learns who sent this whatever the person chooses.
-    var alwaysKnown = false
+    public var alwaysKnown: Bool
 
-    var isAnonymous: Bool { name == Self.anonymous }
+    public init(known: Known? = nil, name: String? = nil, alwaysKnown: Bool = false) {
+        self.known = known
+        self.name = name
+        self.alwaysKnown = alwaysKnown
+    }
+
+    public var isAnonymous: Bool { name == Self.anonymous }
     /// A promise that can’t be kept at this destination.
-    var brokenPromise: Bool { isAnonymous && (alwaysKnown || known != nil) }
-    static let brokenPromiseNote = "This destination learns who you are, so the report can’t be anonymous. Choose something else in From."
+    public var brokenPromise: Bool { isAnonymous && (alwaysKnown || known != nil) }
+    public static let brokenPromiseNote = "This destination learns who you are, so the report can’t be anonymous. Choose something else in From."
 
-    var text: String {
+    public var text: String {
         switch (known, name) {
         case (let known?, let name?) where !isAnonymous: "\(known.name), as \(name)"
         case (let known?, _): known.name
@@ -32,10 +44,10 @@ struct Sender: Equatable {
         }
     }
 
-    var icon: String { known?.icon ?? (isAnonymous ? "theatermasks" : name == nil ? "person.crop.circle.dashed" : "pencil") }
+    public var icon: String { known?.icon ?? (isAnonymous ? "theatermasks" : name == nil ? "person.crop.circle.dashed" : "pencil") }
 
     /// One line, or nil if nothing is left. Anyone who types “Anonymous” means it.
-    static func name(typed text: String) -> String? {
+    public static func name(typed text: String) -> String? {
         let words = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
         guard !words.isEmpty else { return nil }
         return words.caseInsensitiveCompare(anonymous) == .orderedSame ? anonymous : String(words.prefix(100))
@@ -43,7 +55,7 @@ struct Sender: Equatable {
 }
 
 /// “From”, under “To”. Show it only when it matters.
-struct FromLine<Accounts: View>: View {
+@_spi(Apps) public struct FromLine<Accounts: View>: View {
     let sender: Sender
     var note: String?
     /// Leave out the account and any typed name. Nil if the receiver always learns the account.
@@ -55,7 +67,16 @@ struct FromLine<Accounts: View>: View {
     @State private var typing = false
     @State private var typed = ""
 
-    var body: some View {
+    public init(sender: Sender, note: String? = nil, clear: (() -> Void)?, rename: @escaping (String?) -> Void,
+                @ViewBuilder accounts: () -> Accounts) {
+        self.sender = sender
+        self.note = note
+        self.clear = clear
+        self.rename = rename
+        self.accounts = accounts()
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             FieldRow(label: "From") {
                 Menu {

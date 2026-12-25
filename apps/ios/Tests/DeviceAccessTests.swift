@@ -3,6 +3,7 @@ import DeviceCheck
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 private let deviceReporter = String(repeating: "a", count: 64)
 private let personReporter = String(repeating: "b", count: 64)

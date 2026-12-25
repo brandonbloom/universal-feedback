@@ -1,6 +1,7 @@
 import AppKit
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class RecentFeedbackTests: XCTestCase {
     private func sent(_ message: String, id: UUID = UUID(), subject: String? = nil, files: [Evidence] = []) throws -> ReviewedDraft {

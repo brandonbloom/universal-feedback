@@ -1,12 +1,31 @@
+#if os(macOS)
 import SwiftUI
 
 /// One run of text in the message. It grows with its contents and leaves scrolling to the draft.
-struct MessageEditor: NSViewRepresentable {
-    @ObservedObject var model: Composer
-    var after: UUID?
-    var minimumHeight: CGFloat = 0
-    /// Take whatever height is left over.
-    var fills = false
+@_spi(Apps) public struct MessageEditor<Host: DraftHost>: View {
+    @ObservedObject var model: Host
+    let after: UUID?
+    let minimumHeight: CGFloat
+    let fills: Bool
+
+    /// - Parameters:
+    ///   - after: The file above the text.
+    ///   - fills: Take whatever height is left over.
+    public init(model: Host, after: UUID? = nil, minimumHeight: CGFloat = 0, fills: Bool = false) {
+        self.model = model
+        self.after = after
+        self.minimumHeight = minimumHeight
+        self.fills = fills
+    }
+
+    public var body: some View { MessageBox(model: model, after: after, minimumHeight: minimumHeight, fills: fills) }
+}
+
+private struct MessageBox<Host: DraftHost>: NSViewRepresentable {
+    @ObservedObject var model: Host
+    let after: UUID?
+    let minimumHeight: CGFloat
+    let fills: Bool
 
     func makeNSView(context: Context) -> MessageTextView {
         let text = MessageTextView(frame: .zero)
@@ -26,7 +45,7 @@ struct MessageEditor: NSViewRepresentable {
 
     func updateNSView(_ text: MessageTextView, context: Context) {
         text.isEditable = context.environment.isEnabled
-        let value = model.draft.document.text(after: after)
+        let value = model.text(after: after)
         if text.string != value {
             let caret = min(text.selectedRange().location, (value as NSString).length)
             text.string = value
@@ -44,33 +63,9 @@ struct MessageEditor: NSViewRepresentable {
     }
 }
 
-extension Composer {
-    func pasteImage(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
-        guard !busy, report == nil else { return false }
-        do {
-            guard let data = board.data(forType: type) else { throw Problem("Could not read the clipboard image.") }
-            try draft.addImage(data)
-            place(Array(draft.files.suffix(1)))
-            status = ""
-            return true
-        } catch {
-            status = error.localizedDescription
-            return false
-        }
-    }
-
-    /// Paste files or a picture without the text having the keyboard.
-    func pasteFiles(from board: NSPasteboard) -> Bool {
-        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
-        if let files = board.readObjects(forClasses: [NSURL.self], options: options) as? [URL], !files.isEmpty { return attach(files) }
-        guard let type = board.availableType(from: [.png, .tiff]) else { return false }
-        return pasteImage(from: board, type: type)
-    }
-}
-
 // Intercept files before AppKit's plain-text editor inserts their paths.
 final class MessageTextView: NSTextView {
-    weak var model: Composer?
+    weak var model: (any DraftHost)?
     var after: UUID?
     private(set) lazy var marks = MessageMarks(self)
     private var tracking: NSTrackingArea?
@@ -200,12 +195,12 @@ final class MessageTextView: NSTextView {
         guard let model, let after, isEditable, selectedRange() == NSRange(location: 0, length: 0) else {
             return super.deleteBackward(sender)
         }
-        model.cursor.focus = model.draft.unplace(after)
+        model.cursor.focus = model.unplace(after)
     }
 
     override func didChangeText() {
         super.didChangeText()
-        model?.draft.setText(string, after: after)
+        model?.setText(string, after: after)
         marks.typed()
         remember(NSMaxRange(selectedRange()))
     }
@@ -268,3 +263,4 @@ final class MessageTextView: NSTextView {
         return model?.attach(files) == true
     }
 }
+#endif

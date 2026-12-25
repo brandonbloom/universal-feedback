@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 /// What the form shows besides the draft.
 @MainActor @Observable

@@ -1,4 +1,5 @@
 import SwiftUI
+@_spi(Apps) import UFBUI
 
 /// The files of one sent message, as they left this Mac.
 struct SentFiles: Sendable {

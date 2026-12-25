@@ -1,5 +1,6 @@
 import AppKit
 import UFB
+@_spi(Apps) import UFBUI
 
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }

@@ -2,17 +2,22 @@ import Foundation
 import UFB
 
 /// A caret in the message. `after` is the picture above the text, or nil for the opening text.
-struct MessagePosition: Equatable {
-    var after: UUID?
-    var offset = 0 // UTF-16 units
+@_spi(Apps) public struct MessagePosition: Equatable {
+    public var after: UUID?
+    public var offset: Int // UTF-16 units
+
+    public init(after: UUID? = nil, offset: Int = 0) {
+        self.after = after
+        self.offset = offset
+    }
 }
 
 /// Where the next picture goes. Focus stays set until a text view takes it.
-@MainActor final class MessageCursor {
-    var position: MessagePosition?
-    var focus: MessagePosition?
+@_spi(Apps) @MainActor public final class MessageCursor {
+    public var position: MessagePosition?
+    public var focus: MessagePosition?
 
-    init(focus: MessagePosition? = nil) { self.focus = focus }
+    public init(focus: MessagePosition? = nil) { self.focus = focus }
 }
 
 /// The message as text with pictures between paragraphs.
@@ -20,21 +25,21 @@ struct MessagePosition: Equatable {
 /// The message string is the only record of the order. A placed picture is a Markdown image alone in its
 /// own paragraph, and a video is a link. Drafts name the file by its ID, so renaming or adding another
 /// never breaks it. Reports name its path, as spec/sink.md describes. Reading and writing keep typed text exact.
-struct MessageDocument: Equatable {
-    struct Block: Equatable, Identifiable {
-        let id: UUID
-        var label: String
-        var picture = true
-        var text = ""
+@_spi(Apps) public struct MessageDocument: Equatable {
+    public struct Block: Equatable, Identifiable {
+        public let id: UUID
+        public var label: String
+        public var picture = true
+        public var text = ""
     }
 
-    var opening = ""
-    private(set) var blocks: [Block] = []
+    public var opening = ""
+    public private(set) var blocks: [Block] = []
 
     private static let reference = try! NSRegularExpression(
         pattern: #"^!?\[((?:\\.|[^\\\[\]])*)\]\(<?artifacts/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})>?\)\r?$"#)
 
-    init(_ message: String, knows: (UUID) -> Bool = { _ in true }) {
+    public init(_ message: String, knows: (UUID) -> Bool = { _ in true }) {
         let lines = message.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { String($0) }
         func blank(_ index: Int) -> Bool {
             !lines.indices.contains(index) || lines[index].allSatisfy(\.isWhitespace)
@@ -79,7 +84,7 @@ struct MessageDocument: Equatable {
         return Block(id: id, label: label, picture: line.hasPrefix("!"))
     }
 
-    var message: String {
+    public var message: String {
         write { block in
             let label = block.label.replacingOccurrences(of: #"[\\\[\]]"#, with: #"\\$0"#, options: .regularExpression)
             return "\(block.picture ? "!" : "")[\(label)](artifacts/\(block.id.uuidString.lowercased()))"
@@ -87,7 +92,7 @@ struct MessageDocument: Equatable {
     }
 
     /// The message for a report, where each placed file has a path.
-    func written(paths: [UUID: String]) -> String {
+    public func written(paths: [UUID: String]) -> String {
         write { UFB.Report.place(paths[$0.id]!, label: $0.label) }
     }
 
@@ -101,26 +106,26 @@ struct MessageDocument: Equatable {
     }
 
     /// The written words, for titles and reminders. Filenames are not something the person said.
-    static func words(_ message: String) -> String {
+    public static func words(_ message: String) -> String {
         let document = Self(message)
         return ([document.opening] + document.blocks.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     /// A plain-text rendering for lists and views without the files.
-    static func summary(_ message: String) -> String {
+    public static func summary(_ message: String) -> String {
         let document = Self(message)
         let rest = document.blocks.flatMap { ["[\($0.label.isEmpty ? "File" : $0.label)]", $0.text] }
         return ([document.opening] + rest).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
-    func contains(_ id: UUID) -> Bool { blocks.contains { $0.id == id } }
+    public func contains(_ id: UUID) -> Bool { blocks.contains { $0.id == id } }
 
-    func text(after id: UUID?) -> String {
+    public func text(after id: UUID?) -> String {
         guard let id else { return opening }
         return blocks.first { $0.id == id }?.text ?? ""
     }
 
-    mutating func setText(_ text: String, after id: UUID?) {
+    public mutating func setText(_ text: String, after id: UUID?) {
         guard let id else { opening = text; return }
         guard let index = blocks.firstIndex(where: { $0.id == id }) else { return }
         blocks[index].text = text
@@ -130,7 +135,7 @@ struct MessageDocument: Equatable {
     private var keepsPlaces: Bool { Self(message, knows: contains).blocks.map(\.id) == blocks.map(\.id) }
 
     /// Split the text at the caret. Returns false if a file can't go there.
-    mutating func place(_ id: UUID, label: String, picture: Bool = true, at position: MessagePosition?) -> Bool {
+    public mutating func place(_ id: UUID, label: String, picture: Bool = true, at position: MessagePosition?) -> Bool {
         guard !contains(id) else { return false }
         var copy = self
         let target = position.flatMap { $0.after == nil || contains($0.after!) ? $0 : nil }
@@ -150,7 +155,7 @@ struct MessageDocument: Equatable {
     }
 
     /// Take a file out and join the text around it.
-    mutating func remove(_ id: UUID) {
+    public mutating func remove(_ id: UUID) {
         guard let index = blocks.firstIndex(where: { $0.id == id }) else { return }
         let text = blocks.remove(at: index).text
         let previous = index > 0 ? blocks[index - 1].id : nil
@@ -158,7 +163,7 @@ struct MessageDocument: Equatable {
     }
 
     /// Move a file past the neighboring paragraph or file. Returns nil at either end.
-    func moving(_ id: UUID, up: Bool) -> Self? {
+    public func moving(_ id: UUID, up: Bool) -> Self? {
         enum Item { case text(String), file(Block) }
         func paragraphs(_ text: String) -> [Item] {
             text.components(separatedBy: "\n\n").filter { !$0.allSatisfy(\.isWhitespace) }.map { .text($0) }
@@ -187,7 +192,7 @@ struct MessageDocument: Equatable {
     }
 }
 
-extension MessageDraft {
+@_spi(Apps) public extension MessageDraft {
     var document: MessageDocument {
         let known = Set(files.map(\.id))
         return MessageDocument(message, knows: known.contains)

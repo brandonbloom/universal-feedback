@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Apps) import UFBUI
 
 // Keep file I/O off the main actor. An explicit save, switch or delete must
 // finish after any autosave already writing the same draft.

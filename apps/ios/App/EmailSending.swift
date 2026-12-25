@@ -1,5 +1,6 @@
 import MessageUI
 import SwiftUI
+@_spi(Apps) import UFBUI
 
 extension Report {
     /// The address when this goes out as an ordinary email.

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class MessageDocumentTests: XCTestCase {
     private let first = UUID(uuidString: "ad5c44ec-39ed-422d-811d-cdd884676870")!
