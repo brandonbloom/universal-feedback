@@ -45,11 +45,15 @@ struct MessageEditor: UIViewRepresentable {
             cursor.position = focus
             return focus.offset
         }
-        // Replacing marked text would interrupt an input method.
-        if view.text != text, view.markedTextRange == nil {
-            let caret = min(view.selectedRange.location, (text as NSString).length)
-            view.text = text
-            view.selectedRange = NSRange(location: caret, length: 0)
+        // A letter that wraps the line gets here before textViewDidChange reports it, so only text that changed
+        // elsewhere replaces what is typed. Replacing marked text would interrupt an input method.
+        if context.coordinator.known != text, view.markedTextRange == nil {
+            context.coordinator.known = text
+            if view.text != text {
+                let caret = min(view.selectedRange.location, (text as NSString).length)
+                view.text = text
+                view.selectedRange = NSRange(location: caret, length: 0)
+            }
         }
         view.takeFocus()
     }
@@ -62,9 +66,14 @@ struct MessageEditor: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: MessageEditor
+        /// The text that the draft and the view last agreed on.
+        var known = ""
         init(_ parent: MessageEditor) { self.parent = parent }
 
-        func textViewDidChange(_ view: UITextView) { parent.text = view.text }
+        func textViewDidChange(_ view: UITextView) {
+            known = view.text
+            parent.text = view.text
+        }
 
         func textViewDidChangeSelection(_ view: UITextView) {
             guard view.isFirstResponder else { return }
