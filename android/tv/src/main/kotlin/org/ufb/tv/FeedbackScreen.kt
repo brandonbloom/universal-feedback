@@ -1,5 +1,6 @@
 package org.ufb.tv
 
+import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -70,8 +71,16 @@ internal class FeedbackScreen(context: Context, private val draft: Draft, privat
         }
         button.setOnClickListener { send(draft) }
 
-        findViewById<TextView>(R.id.ufb_tv_details).text =
-            draft.fields.values.filter { it.isNotBlank() }.joinToString(" · ")
+        findViewById<Button>(R.id.ufb_tv_details).apply {
+            if (draft.details.isEmpty()) visibility = View.GONE
+            setOnClickListener {
+                AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(R.string.ufb_tv_details)
+                    .setMessage(draft.details)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+        }
 
         val screenshot = draft.screenshot
         if (screenshot == null) picture.visibility = View.GONE else {
