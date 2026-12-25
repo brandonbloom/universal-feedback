@@ -660,13 +660,15 @@ struct SentFeedbackView: View {
     var body: some View {
         if let replying, let address = entry.report, LocalReceiver.isLocal(address) {
             ReplyOpener(model: replying.composer, entry: entry, address: address, store: replying.store, elsewhere: replyElsewhere) { ready in
-                thread(reply: open && ready ? replying : nil)
+                thread(reply: replying, ready: open && ready)
             }
             .task(id: refresh) { leftOut = await replying.leftOut.items(for: entry.id) }
         } else { thread(reply: nil) }
     }
 
-    @ViewBuilder private func thread(reply: Replying?) -> some View {
+    /// Sending clears the reply for a moment. Only the box goes away then. Replacing the whole
+    /// report would load it again and lose the place someone scrolled to.
+    @ViewBuilder private func thread(reply: Replying?, ready: Bool = false) -> some View {
         let scroll = SteadyScroll {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -686,20 +688,23 @@ struct SentFeedbackView: View {
                 } else {
                     original
                 }
-                if let reply { ReplyMessage(model: reply.composer) }
+                if let reply, ready { ReplyMessage(model: reply.composer) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(22).textSelection(.enabled)
         }.frame(minWidth: 320, minHeight: 200)
         if let reply {
             scroll
                 .bottomControls {
-                    ReplyControls(model: reply.composer, leftOut: leftOut, connection: connection) {
-                        leftOut = nil
-                        Task { try? await reply.leftOut.keep(LeftOut(), for: entry.id) }
+                    if open, !replyElsewhere {
+                        ReplyControls(model: reply.composer, leftOut: leftOut, connection: connection) {
+                            leftOut = nil
+                            Task { try? await reply.leftOut.keep(LeftOut(), for: entry.id) }
+                        }
+                        .disabled(!ready)
+                        .padding(.horizontal, 22).padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 22).padding(.vertical, 12)
                 }
-                .dropDestination(for: URL.self) { files, _ in reply.composer.attach(files) } isTargeted: {
-                    reply.composer.receivingFiles = $0
+                .dropDestination(for: URL.self) { files, _ in ready && reply.composer.attach(files) } isTargeted: {
+                    reply.composer.receivingFiles = $0 && ready
                 }
                 .overlay { ReplyDropHint(model: reply.composer) }
         } else { scroll }
