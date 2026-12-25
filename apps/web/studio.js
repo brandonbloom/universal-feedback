@@ -572,6 +572,7 @@ function reset() {
   // Forget the last draft's answers before saving over it.
   askDetails([]).then(() => {
     if (!hasContent()) draftRecipient = undefined;
+    renderSend();
     save();
   });
 }

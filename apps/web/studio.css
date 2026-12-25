@@ -528,7 +528,7 @@ dialog > :is(header, footer) {
   white-space: nowrap;
 }
 #delete-all {
-  margin: 14px 0 0 -12px;
+  margin: 14px 0 0 -6px;
   color: var(--danger);
 }
 .empty {
