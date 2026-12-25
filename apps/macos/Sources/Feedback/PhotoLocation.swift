@@ -4,10 +4,15 @@ import ImageIO
 
 /// Where a photo was taken, as the camera wrote it into the file.
 enum PhotoLocation {
+    struct Failure: LocalizedError {
+        let name: String
+        var errorDescription: String? { "Couldn’t remove the location from \(name). Remove the picture, or keep its location." }
+    }
+
     @MainActor private static var known: [UUID: Bool] = [:]
 
     /// The bytes of a file never change for a given ID, so each one is read once.
-    @MainActor static func isIn(_ file: Evidence) -> Bool {
+    @MainActor static func isIn(_ file: some DraftFile) -> Bool {
         if let known = known[file.id] { return known }
         let found = file.info.mediaType.hasPrefix("image/") && isIn(file.bytes)
         known[file.id] = found
@@ -26,8 +31,8 @@ enum PhotoLocation {
     }
 
     /// The same picture without its location. The pixels stay as they are where the format allows it.
-    static func removed(from file: Evidence) throws -> Evidence {
-        let failure = Problem("Couldn’t remove the location from \(file.info.name). Remove the picture, or keep its location.")
+    static func removed(from file: some DraftFile) throws -> (info: FileInfo, bytes: Data) {
+        let failure = Failure(name: file.info.name)
         guard let source = CGImageSourceCreateWithData(file.bytes as CFData, nil),
               let type = CGImageSourceGetType(source) else { throw failure }
         func write(_ fill: (CGImageDestination) -> Bool) -> Data? {
@@ -48,8 +53,8 @@ enum PhotoLocation {
         }
         guard let copy else { throw failure }
         // The same photo always becomes the same file, so sending again is safe.
-        return Evidence(info: FileInfo(id: UUID(from: "without location \(file.id)"), name: file.info.name,
-                                       mediaType: file.info.mediaType, data: copy), bytes: copy)
+        return (FileInfo(id: UUID(from: "without location \(file.id)"), name: file.info.name,
+                         mediaType: file.info.mediaType, data: copy), copy)
     }
 }
 
@@ -63,7 +68,19 @@ extension UUID {
     }
 }
 
-#if DEBUG
+extension MessageDraft {
+    /// Use another file wherever the message and comments have this one.
+    mutating func refer(to new: UUID, insteadOf old: UUID) {
+        message = message.replacingOccurrences(of: "artifacts/\(old.uuidString.lowercased())", with: "artifacts/\(new.uuidString.lowercased())")
+        guard notes.contains(where: { $0.file == old }) else { return }
+        notes = notes.map { note in
+            note.file != old ? note : FileNote(id: note.id, file: new, comment: note.comment, x: note.x, y: note.y,
+                                               startMS: note.startMS, endMS: note.endMS)
+        }
+    }
+}
+
+#if DEBUG && os(macOS)
 /// A made-up photo that says it was taken in the middle of the ocean.
 func samplePhoto(name: String = "Photo.jpg", rows: Int = 4) -> Evidence {
     let source = CGImageSourceCreateWithData(sampleScreenshot(rows: rows) as CFData, nil)!

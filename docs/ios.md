@@ -9,19 +9,23 @@ In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.h
 1. Tap the pencil. Write a message, then tap the photo or paperclip button to add pictures or files. When you’ve copied an image, a **Paste** button appears too. One picture lands at the cursor, so you can keep writing below it. Several at once go to the gallery.
 2. **Subject** is optional. On supported devices, Apple Intelligence can suggest one from your message on the device, marked with sparkles. Edit it, tap **×** to leave the subject out or send it as shown.
 3. Check the attachments in the draft. You can preview images, expand text previews up to 4 KiB and choose **Remove** from a file’s menu to exclude it.
-4. Tap **To** and type an email address or website, or pick a suggestion. A padlock at the end of **To** means that only people the site has chosen can read what you send. Tap it for the site’s name, address and privacy policy.
+4. Tap **To** and type an email address or website, or pick a suggestion. The icon at the end of **To** says [who can read what you send](#settings). Tap it for the site’s name, address and privacy policy.
 
 Open the menu on a picture or video to choose **Move Up**, **Move Down** or **Move to Gallery**. In the gallery, choose **Insert in Message** to put it at the cursor. Removing a picture keeps the words around it.
 
 Choose **Annotate…** from a media item’s menu to comment on an image, video or audio file. Pick a point on an image or enter a time in seconds for a recording. Add an end time for a range. You can edit or remove comments before sending. Removing the file removes its comments.
 
-Check filenames and contents. If a photo includes where it was taken, the draft says so. The app collects no diagnostics and sends selected files unchanged. Choose up to 16 nonempty files totaling at most 16 MiB.
+Check filenames and contents. Photos leave without the place they were taken, and a black bar on the picture says so. Tap the bar and choose **Put Back** to keep the location this once. Everything else in your files stays as it is. The app collects no diagnostics.
+
+A likely password or key gets a red underline after you stop typing. Tap it, then choose **Remove** or **Keep**. Removed text becomes a black bar, and the reader sees `[removed]`. Tap the bar to put the text back while the draft is open.
+
+Choose up to 16 nonempty files totaling at most 16 MiB.
 
 <img class="screen" src="screens/ios-draft.png" alt="iPhone draft with a picture between two paragraphs, a custom destination and Send in the toolbar">
 
 <h2 id="email">Email your feedback to anyone</h2>
 
-1. Tap **To** and type any email address. The person who gets it doesn’t need UFB. Addresses from reports you sent appear as suggestions. Delete a report to forget its address.
+1. Tap **To** and type any email address. The person who gets it doesn’t need UFB. Addresses you sent to appear as suggestions. To forget one, remove it from [**Destinations**](#settings).
 2. Tap **Next**. Mail opens a message with your words and files. Check it and tap Mail’s send button.
 
 The email is an ordinary one, with no `.ufb` file. A picture in your message appears as its filename in brackets, such as `[Results.png]`, and the file is attached. Comments on pictures and recordings become sentences below the message. The person will see your email address, and replies come back to you.
@@ -32,7 +36,7 @@ The email ends with a signature. At first it says “Sent with UFB” with a lin
 
 If you don’t have an account in Apple’s Mail app, UFB opens your default mail app instead. The report then counts as sent. With files, UFB copies the address and shows the share sheet instead. Pick your mail app there and paste the address. The app can’t see which app took the files, so it asks. Choose **I Sent It** or **Keep Draft**.
 
-**Send checks** asks first if a file you mention seems to be missing, if the message may contain a credential, or if the email is over about 20 MB.
+**Next** asks first if a file you mention seems to be missing, if a password is still in the message, or if the email is over about 20 MB.
 
 <h2 id="from">Say who it’s from</h2>
 
@@ -42,13 +46,13 @@ Most feedback needs no name, so the draft doesn’t ask for one. To add one, tap
 
 If a website asks, tap **Sign In…**. The app says which login page it will open, and opens it in the system’s browser window, so your passkeys and saved passwords work. Signing in sends nothing from your draft and can’t change where it goes. If the site only asks, you can send without an account. If it needs one, **Send** offers the same sign-in.
 
-A line with a checked person shows the account that the site will see. To leave it off one report, choose **No Name**. To sign out everywhere, tap **Accounts** in the feedback list. Each website has its own sign-in, and never hears about the others. Tokens stay in this device’s Keychain.
+A line with a checked person shows the account that the site will see. To leave it off one report, choose **No Name**. To sign out everywhere, tap the gear in the feedback list and choose **Accounts**. Each website has its own sign-in, and never hears about the others. Tokens stay in this device’s Keychain.
 
 An interrupted report keeps the account it started with. If the site refuses an account, the report stays on your device.
 
 <h2 id="security">Report a security problem</h2>
 
-Tap the ellipsis beside **Send** and choose **This Is a Security Problem**. The warning before a public report offers this too. Nothing is sent. If **To** holds a website, the app looks for the site’s private contact in its `security.txt` and `ufb.json`, and shows what it found.
+Tap the ellipsis beside **Send** and choose **This Is a Security Problem**. The page that **Send** opens before a public report offers this too. Nothing is sent. If **To** holds a website, the app looks for the site’s private contact in its `security.txt` and `ufb.json`, and shows what it found.
 
 - **An email address:** tap **Next** to write the email.
 - **A web page:** tap **Copy Message**, open the page and paste. For a GitHub repository, such as `github.com/example/board`, that is the project’s security page.
@@ -80,17 +84,37 @@ To delete a draft, tap the ellipsis beside **Send** and choose **Delete Draft**,
 
 For the private household test, tap **To**, choose **Fulbloom household**, then **Send**. You don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of UFB from TestFlight, and a key in this device identifies it from then on. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference.
 
-If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft locally and opens the household’s login in the browser. Sign out under **Accounts** in the feedback list. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
+If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft locally and opens the household’s login in the browser. To sign out, tap the gear in the feedback list and choose **Accounts**. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
 
 The household tracker stores your feedback and a stable identifier for your account or device in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
-To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). The app reads that description when you choose the site, and again when you tap **Send**. Reading it says nothing about your draft. The app asks you to confirm if the feedback goes to another domain, if anyone can read it, or if the site doesn’t say who can. If the site takes feedback by email, the app tells you the address.
+To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). The app reads that description when you choose the site, and again when you tap **Send**. Reading it says nothing about your draft. If the site takes feedback by email, the app tells you the address.
 
 Keep the app open during transfer. The app saves the report and locks its contents and destination before it sends anything. It never follows redirects. **Sent** means the receiver confirmed the report and every file.
 
 After **Feedback sent** appears, tap **Details** to keep the receipt open or **Done** to return to the list. The confirmation closes after three seconds while the app is active. With VoiceOver on, it waits for your choice. Reopen a sent report from **Feedback** at any time.
 
-**Send checks** warns you before sending if the message mentions a screenshot, recording or attachment that appears to be missing. For custom destinations, the app also warns about attachments and possible private addresses or credentials. It checks metadata and small text or JSON files locally. Checks can miss sensitive data. Verify the destination in the warning. Tap **Cancel** to edit or **Continue** to send as shown.
+<h2 id="settings">Settle questions once</h2>
+
+If something needs an answer, **Send** asks everything on one page. Tap **×** to go back to your draft. It asks:
+
+- Whether to go ahead where anyone can read your report, the site doesn’t say who can, or your report goes to another domain. Turn on **Trust … from now on** and it won’t ask about that place again.
+- Whether to remove a likely password or key that you haven’t decided about.
+- About a screenshot, recording or file that you mention but didn’t attach.
+- About an email address in a report that anyone may read.
+
+The app looks at your words and at small text files on your device. It can miss things, so check for yourself too.
+
+The icon at the end of **To** stands for the readers. A padlock means only people the site has chosen. A globe means anyone. A question mark means the site doesn’t say. The last two are orange until you trust the place.
+
+Tap the gear in the feedback list for settings:
+
+- **Signature** is the end of your emails.
+- **Destinations** lists where you have sent feedback, and **To** suggests from it. Tap one to trust it, give it rules of its own or remove it. If a site changes who can read reports, the app treats it as a new place.
+- **Photo Locations** is **Always**, **Ask** or **Never**, for one destination or for all of them. It starts at **Never**.
+- **Providers** shows the kinds of address that **To** understands.
+
+All of this stays on your device. Reports about a security problem aren’t added to **Destinations**.
 
 ## Find and retry reports
 

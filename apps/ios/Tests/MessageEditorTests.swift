@@ -18,7 +18,7 @@ final class MessageEditorTests: XCTestCase {
         var body: some View {
             ScrollView {
                 MessageBlocks(draft: $model.report, comments: [:], open: { _ in nil }) { after, text in
-                    MessageEditor(text: text, after: after, cursor: model.cursor, paste: { _ in }) {
+                    MessageEditor(text: text, draft: $model.report, after: after, cursor: model.cursor, paste: { _ in }) {
                         if let after { model.cursor.focus = model.report.unplace(after) }
                     }
                 } actions: { _ in EmptyView() }
@@ -26,22 +26,61 @@ final class MessageEditorTests: XCTestCase {
         }
     }
 
-    func testWritingAroundAPicture() async throws {
-        let model = Model()
+    private func show(_ model: Model) throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: Host(model: model))
         window.makeKeyAndVisible()
+        return window
+    }
+
+    private func editors(_ view: UIView) -> [MessageTextView] {
+        (view as? MessageTextView).map { [$0] } ?? view.subviews.flatMap { editors($0) }
+    }
+
+    // A fresh simulator can take over 30 seconds to load its keyboard.
+    private func wait(line: UInt = #line, _ predicate: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(90)
+        while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(predicate(), line: line)
+    }
+
+    func testRemovingAPasswordAndPuttingItBack() async throws {
+        let model = Model()
+        model.report.message = "My password: plum-42-sky fails."
+        let window = try show(model)
         defer { window.isHidden = true }
-        func editors(_ view: UIView) -> [MessageTextView] {
-            (view as? MessageTextView).map { [$0] } ?? view.subviews.flatMap { editors($0) }
+        try await wait { editors(window).count == 1 }
+        let text = editors(window)[0]
+        func names() -> [String] { (text.accessibilityCustomActions ?? []).map(\.name) }
+        func choose(_ name: String) throws {
+            let action = try XCTUnwrap(text.accessibilityCustomActions?.first { $0.name == name })
+            XCTAssertEqual(action.actionHandler?(action), true)
         }
-        // A fresh simulator can take over 30 seconds to load its keyboard.
-        func wait(line: UInt = #line, _ predicate: () -> Bool) async throws {
-            let deadline = ContinuousClock.now + .seconds(90)
-            while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
-            XCTAssertTrue(predicate(), line: line)
-        }
+        try await wait { names() == ["Remove “plum-42-sky”", "Keep “plum-42-sky”"] }
+        try choose("Remove “plum-42-sky”")
+        XCTAssertEqual(model.report.message, "My password: [removed] fails.")
+        XCTAssertEqual(names(), ["Put Back"])
+        try choose("Put Back")
+        XCTAssertEqual(model.report.message, "My password: plum-42-sky fails.")
+        try choose("Keep “plum-42-sky”")
+        XCTAssertEqual(names(), [])
+
+        // The caret stays out of a bar, and backspace takes all of it.
+        model.report.message = "Say [removed]"
+        try await wait { text.text == "Say [removed]" }
+        XCTAssertTrue(text.becomeFirstResponder())
+        text.selectedRange = NSRange(location: 11, length: 0)
+        XCTAssertEqual(text.selectedRange.location, 13)
+        text.deleteBackward()
+        // The system takes the space before it too, as for any deleted word.
+        XCTAssertEqual(model.report.message, "Say")
+    }
+
+    func testWritingAroundAPicture() async throws {
+        let model = Model()
+        let window = try show(model)
+        defer { window.isHidden = true }
         try await wait { editors(window).count == 1 }
         let opening = editors(window)[0]
         XCTAssertTrue(opening.becomeFirstResponder())
@@ -95,8 +134,8 @@ final class MessageEditorTests: XCTestCase {
 
     func testLateUpdatesNeverReplaceTyping() {
         var text = ""
-        let editor = MessageEditor(text: Binding { text } set: { text = $0 }, after: nil, cursor: MessageCursor(),
-                                   paste: { _ in }, deleteAbove: {})
+        let editor = MessageEditor(text: Binding { text } set: { text = $0 }, draft: .constant(Report()), after: nil,
+                                   cursor: MessageCursor(), paste: { _ in }, deleteAbove: {})
         let coordinator = editor.makeCoordinator(), view = UITextView()
         for typed in ["a", "ab", "a", "ac"] {
             view.text = typed

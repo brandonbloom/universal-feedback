@@ -1,24 +1,6 @@
 import Foundation
 import UFB
 
-/// Something only the person can say before a draft leaves this Mac.
-enum SendQuestion: Hashable, Sendable {
-    /// A receiver the person hasn’t trusted would get files or app details.
-    case place(String)
-    case missing(MissingAttachment)
-    /// The value itself, because the person typed it.
-    case secret(String)
-    /// A text file that may hold a password or key.
-    case secretFile(String)
-    /// An email address, on its way to a receiver the person hasn’t trusted.
-    case address
-    case app(String)
-    case locations([String])
-    case size(megabytes: Int)
-    /// The mail app opens without these files.
-    case unattached([String])
-}
-
 /// Every question for one Send. An answer counts only for the draft, place and questions it was given for.
 struct LocalSendChecks: Equatable, Identifiable {
     /// The draft in the form.
@@ -51,16 +33,6 @@ struct LocalSendChecks: Equatable, Identifiable {
         matches(later.id, later.endpoint) && screenshotID == later.screenshotID
             && Set(later.questions).isSubset(of: questions)
     }
-}
-
-/// What the panel’s controls say.
-struct SendAnswers: Equatable {
-    var keptSecrets: Set<String> = []
-    var includesApp = true
-    var includesLocations = false
-    /// Rules to change for this place from now on.
-    var remembered: Set<RuleKind> = []
-    var trusts = false
 }
 
 extension ReviewedDraft {

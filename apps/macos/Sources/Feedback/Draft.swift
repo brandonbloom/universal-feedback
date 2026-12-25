@@ -179,13 +179,8 @@ struct Draft: MessageDraft, Sendable {
         }
         for (index, file) in files.enumerated() where withoutLocation.contains(file.id) {
             let clean = try PhotoLocation.removed(from: file)
-            copy.files[index] = clean
-            copy.message = copy.message.replacingOccurrences(of: "artifacts/\(file.id.uuidString.lowercased())",
-                                                             with: "artifacts/\(clean.id.uuidString.lowercased())")
-            copy.notes = copy.notes.map { note in
-                note.file != file.id ? note : FileNote(id: note.id, file: clean.id, comment: note.comment, x: note.x, y: note.y,
-                                                       startMS: note.startMS, endMS: note.endMS)
-            }
+            copy.files[index] = Evidence(info: clean.info, bytes: clean.bytes)
+            copy.refer(to: clean.info.id, insteadOf: file.id)
             changes.append("location \(file.id)")
         }
         copy.title = title

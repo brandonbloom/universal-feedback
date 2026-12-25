@@ -60,7 +60,8 @@ private struct FeedbackList: View {
     @AppStorage("householdDestination") private var useHousehold = false
     @State private var session = HouseholdSession.app
     private let signIns = SignIns.shared
-    @State private var showingAccounts = false
+    @ObservedObject private var choices = Choices.app
+    @State private var showingSettings = false
     @State private var presentation = FeedbackPresentation.shared
     private var library: Library { presentation.library }
     @State private var search = ""
@@ -101,10 +102,8 @@ private struct FeedbackList: View {
             }
             .navigationTitle("Feedback")
             .toolbar {
-                if !signIns.all.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Accounts", systemImage: "person.crop.circle") { showingAccounts = true }
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape") { showingSettings = true }.keyboardShortcut(",")
                 }
                 if #available(iOS 26, *) {
                     DefaultToolbarItem(kind: .search, placement: .bottomBar)
@@ -116,12 +115,13 @@ private struct FeedbackList: View {
                     Button("New Feedback", systemImage: "square.and.pencil", action: compose).keyboardShortcut("n")
                 }
             }
-            .sheet(isPresented: $showingAccounts) {
-                SignInList(signIns: signIns) { if session.account?.access.onDevice == false { session.reset() } }
+            .sheet(isPresented: $showingSettings) {
+                SettingsSheet(choices: choices, signIns: signIns) { if session.account?.access.onDevice == false { session.reset() } }
             }
             .task {
                 do { try library.reload() }
                 catch { presentation.error = error.localizedDescription }
+                choices.learn(from: library)
             }
             .task(id: phase) {
                 guard phase == .active else { return }
@@ -130,7 +130,7 @@ private struct FeedbackList: View {
                 if library.entries.contains(where: { $0.tracked != nil }) { await session.resume() }
             }
             .sheet(item: $presentation.selected) { report in
-                Editor(report: report, library: library, session: session, signIns: signIns)
+                Editor(report: report, library: library, session: session, signIns: signIns, choices: choices)
             }
             .confirmationDialog("Delete only the local copy?", isPresented: .presenting($presentation.deleting),
                                 titleVisibility: .visible, presenting: presentation.deleting) { entry in
@@ -238,20 +238,27 @@ struct Editor: View {
     let session: HouseholdSession
     let signIns: SignIns
     @AppStorage("householdDestination") private var useHousehold = false
+    @ObservedObject private var choices: Choices
     @State private var emailing: EmailMessage?
+    /// The report as that email has it.
+    @State private var emailed: Report?
     @State private var offer: SignInOffer?
     @Environment(\.webAuthenticationSession) private var browser
 
     private var household: Bool { Household.matches(try? report.origin()) }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    private struct PendingSend {
-        let draft: Report
+    private struct PendingSend: Identifiable {
+        let id = UUID()
+        var draft: Report
+        let place: SendPlace
         let site: Site?
         let signIn: UUID?
-        let warning: String
+        let questions: [SendQuestion]
     }
     @State private var pendingSend: PendingSend?
+    /// Answered, and waiting for its panel to close.
+    @State private var confirmedSend: PendingSend?
     /// What the destination says about itself, and the address it was asked at.
     @State private var found: (place: String, site: Site)?
     @State private var showingFrom = false
@@ -283,11 +290,10 @@ struct Editor: View {
     @State private var problem: String?
     /// What came back from that try, for looking up.
     @State private var answer: String?
-    /// Which photos say where they were taken, since nothing on screen shows that.
-    @State private var located: String?
 
-    init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil,
+    init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil, choices: Choices? = nil,
          found: (place: String, site: Site)? = nil, conversation: Conversation? = nil) {
+        _choices = ObservedObject(wrappedValue: choices ?? .app)
         _conversation = State(initialValue: conversation)
         _found = State(initialValue: found)
         _report = State(initialValue: report)
@@ -384,6 +390,27 @@ struct Editor: View {
         // Earlier reports keep their visibility when a site changes its mind.
         if let own = conversation?.tracked?.visibility { site.visibility = own }
         return site
+    }
+
+    /// The place in To, once this device knows who can read what goes there.
+    private var place: SendPlace? {
+        if let emailTo { return SendPlace(email: emailTo) }
+        guard let origin = try? report.origin(), let site = household ? self.site ?? Site() : self.site else { return nil }
+        return SendPlace(name: report.destinationName, origin: origin, site: site)
+    }
+
+    private var locationRule: Choice { choices.rule(.location, for: place?.key) }
+
+    /// Signs on photos that say where they were taken.
+    private var fileMarks: FileMarks {
+        FileMarks { id in
+            guard canEdit, let file = writing.files.first(where: { $0.id == id }), PhotoLocation.isIn(file) else { return nil }
+            // Send asks about this one, so nothing has happened to it yet.
+            guard locationRule != .ask || writing.keepsLocation?[id] != nil else { return nil }
+            return AnyView(LocationMark(keeps: Binding { writing.keepsLocation(file, rule: locationRule) } set: {
+                writing.keepsLocation = (writing.keepsLocation ?? [:]).merging([id: $0]) { $1 }
+            }))
+        }
     }
 
     /// The account this would go out with. A retry keeps the one it started with.
@@ -493,20 +520,16 @@ struct Editor: View {
     private var destinationDetails: some View {
         Button { showingDetails = true } label: {
             Group {
-                if household || site?.visibility == .private {
-                    Image(systemName: "lock").accessibilityLabel("Private")
-                } else if site?.visibility == .public {
-                    Label("Public", systemImage: "globe").labelStyle(TightLabel())
-                } else if site != nil {
-                    Text("Readers not stated").font(.caption)
+                if let place {
+                    VisibilityIcon(visibility: place.visibility, trusted: choices.trusts(place.key))
                 } else {
-                    Image(systemName: "info.circle").accessibilityLabel("Destination details")
+                    Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityLabel("Destination details")
                 }
             }
             .font(.callout).fixedSize()
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
         }
-        .foregroundStyle(.secondary).buttonStyle(.plain)
+        .buttonStyle(.plain)
         .accessibilityHint("Shows the details")
     }
 
@@ -554,16 +577,12 @@ struct Editor: View {
                     }
                     let comments = report.commentCounts
                     MessageBlocks(draft: $report, comments: comments, open: { opener($0) }) { after, text in
-                        MessageEditor(text: text, after: after, cursor: cursor, focusRequest: focusRequest,
+                        MessageEditor(text: text, draft: draftBinding, after: after, cursor: cursor, focusRequest: focusRequest,
                                       paste: pasteImages) { moveToGallery(after) }
                     } actions: { actions($0) }
                     AttachmentShelves(files: report.files, placed: report.document, comments: comments,
                                       open: { opener($0) }, remove: { file in report.remove(file) },
                                       actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
-                    if let located {
-                        Label { Text(verbatim: located) } icon: { Image(systemName: "location") }
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
                     if emailTo != nil { SignatureLine(report: $report) }
                 }
                 .padding(.horizontal, DraftSpace.margin).padding(.top, 14)
@@ -584,10 +603,6 @@ struct Editor: View {
         .animation(.snappy, value: problem)
         .animation(.snappy, value: showsFrom)
         .animation(.snappy, value: report.security)
-        .task(id: report.files.map(\.id)) {
-            let files = report.files
-            located = await Task.detached { PhotoLocation.note(files) }.value
-        }
         .modifier(ClipboardWatch(hasImages: $canPaste))
         .onChange(of: DraftSnapshot(report)) { problem = nil }
         .sheet(isPresented: $showingSignature) { SignatureSettings() }
@@ -640,24 +655,26 @@ struct Editor: View {
     }
 
     private var destinationSuggestions: [DestinationSuggestion] {
-        let recent = library.recentDestinations().map { address in
-            if let match = DestinationPlugin.github.matches(address).first {
-                return DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: .github,
-                                             chosen: match.url == report.repository?.url, address: match.url.absoluteString)
-            }
-            let icon: DestinationIcon = if EmailMessage.address(address) != nil {
-                .email
-            } else if address.hasPrefix("http://") {
-                .local
-            } else {
-                .website
-            }
-            return DestinationSuggestion(title: address.replacingOccurrences(of: "^https://", with: "", options: .regularExpression),
-                                         icon: icon, chosen: address == report.destination, address: address)
+        // A place that changed who can read its reports is in the list twice.
+        var seen = Set<String>()
+        let places = choices.destinations.filter { $0.icon != .household && seen.insert($0.address.lowercased()).inserted }
+        let known = places.map { place in
+            DestinationSuggestion(title: place.address, icon: place.icon,
+                                  chosen: place.address.caseInsensitiveCompare(report.destinationName) == .orderedSame,
+                                  address: place.destination)
         }
-        let all = [DestinationSuggestion(title: Household.name, icon: .household, chosen: household)] + recent
+        let repositories = library.repositories().compactMap { name in
+            DestinationPlugin.github.matches(name).first.map { match in
+                DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: .github,
+                                      chosen: match.url == report.repository?.url, address: match.url.absoluteString)
+            }
+        }
+        let home = [DestinationSuggestion(title: Household.name, icon: .household, chosen: household)]
         // The destination that was there is something to change, not something to search for.
-        return DestinationSuggestion.matching(report.destination == previousDestination ? "" : report.destinationText, in: all)
+        let words = report.destination == previousDestination ? "" : report.destinationText
+        // The list doesn’t scroll, so both kinds get a share of it.
+        guard !words.allSatisfy(\.isWhitespace) else { return home + Array(known.prefix(4)) + Array(repositories.prefix(2)) }
+        return Array(DestinationSuggestion.matching(words, in: home + known + repositories).prefix(6))
     }
 
     private func choose(_ suggestion: DestinationSuggestion) {
@@ -720,6 +737,7 @@ struct Editor: View {
                 if locked { delivery } else { draft }
             }
             .background(Color(uiColor: .systemBackground))
+            .environment(\.fileMarks, fileMarks)
             .disabled(busy)
             .task(id: DraftSnapshot(writing)) {
                 if dirty {
@@ -784,14 +802,23 @@ struct Editor: View {
                     }
                 }.presentationDetents([.medium, .large])
             }
-            .alert("Send checks", isPresented: .presenting($pendingSend), presenting: pendingSend) { pending in
-                Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
-                Button("Continue") { Task { await send(confirmed: pending) } }
-                if let site = pending.site, site.visibility != .private, !pending.draft.security, !report.delivered {
-                    Button("It’s a Security Problem") { report.security = true }
+            .sheet(item: $pendingSend, onDismiss: {
+                // Sending can open a sheet of its own.
+                guard let confirmed = confirmedSend else { return }
+                confirmedSend = nil
+                Task { await send(confirmed: confirmed) }
+            }) { pending in
+                SendCheckSheet(place: pending.place, questions: pending.questions,
+                               security: pending.place.isOpen && !pending.draft.security && !report.delivered ? {
+                                   report.security = true
+                                   pendingSend = nil
+                               } : nil) { answers in
+                    var confirmed = pending
+                    confirmed.draft.answer(pending.questions, with: answers, for: pending.place, choices: choices)
+                    writing = confirmed.draft
+                    confirmedSend = confirmed
+                    pendingSend = nil
                 }
-            } message: { pending in
-                Text(verbatim: pending.warning)
             }
             .fileExporter(isPresented: $exporting, document: document, contentType: document?.type ?? .data,
                           defaultFilename: document?.filename) { result in
@@ -1070,7 +1097,7 @@ struct Editor: View {
             VStack(alignment: .leading, spacing: 14) {
                 let comments = writing.commentCounts
                 MessageBlocks(draft: draftBinding, comments: comments, prompt: "Reply", open: { opener($0) }) { after, text in
-                    MessageEditor(text: text, after: after, cursor: cursor, focusRequest: focusRequest,
+                    MessageEditor(text: text, draft: draftBinding, after: after, cursor: cursor, focusRequest: focusRequest,
                                   paste: pasteImages) { moveToGallery(after) }
                 } actions: { actions($0) }
                 AttachmentShelves(files: writing.files, placed: writing.document, comments: comments,
@@ -1161,18 +1188,22 @@ struct Editor: View {
         defer { busy = false }
         let draft = confirmed?.draft ?? conversation.reply
         do {
+            // Without a description, nobody has said who can read it.
+            var site = self.site ?? Site()
+            if let own = conversation.tracked?.visibility { site.visibility = own }
+            let place = SendPlace(name: report.destinationName, origin: try report.origin(), site: site)
             if confirmed == nil {
-                // Without a description, nobody has said who can read it.
-                var place = site ?? Site()
-                if let own = conversation.tracked?.visibility { place.visibility = own }
-                if let warning = try draft.sendWarning(for: place) {
-                    pendingSend = PendingSend(draft: draft, site: place, signIn: nil, warning: warning)
+                let questions = try draft.questions(for: place, choices: choices, following: true)
+                guard questions.isEmpty else {
+                    pendingSend = PendingSend(draft: draft, place: place, site: site, signIn: nil, questions: questions)
                     return
                 }
             }
-            let place = try await followUp()
-            try await draft.reply(to: place.address, using: place.connection) { update in
-                try conversation.record(update)
+            let outgoing = try await draft.outgoing(choices.rule(.location, for: place.key))
+            let way = try await followUp()
+            try await outgoing.reply(to: way.address, using: way.connection) { update in
+                // If nothing arrived, the reply is still a draft with its originals.
+                try conversation.record(update.frozen == nil ? draft : update)
                 saved = DraftSnapshot(conversation.reply)
             }
             cursor.position = nil
@@ -1218,9 +1249,10 @@ struct Editor: View {
             else if let name = site?.name { Text(verbatim: name) }
             Text(verbatim: report.destination).textSelection(.enabled)
             if !household, let site {
-                LabeledContent("Visibility", value: site.visibility == .private ? "Private" : site.visibility == .public ? "Public" : "Not stated")
+                VisibilityRow(visibility: site.visibility, trusted: choices.trusts(place?.key))
                 if let privacy = site.privacy { Link("Privacy Policy", destination: privacy) }
             }
+            if !locked, let place, place.takesTrust { TrustToggle(choices: choices, place: place) }
             if !locked, let producer = report.producer { LabeledContent("Sent with", value: "\(producer.name) \(producer.version)") }
             if household, !session.needsSignIn, !session.usesDevice { Label("Signed in", systemImage: "checkmark.circle") }
             if household { Link("Security & Privacy", destination: Household.origin.appending(path: "security")) }
@@ -1282,9 +1314,11 @@ struct Editor: View {
 
     private func finishEmail() {
         perform {
-            var copy = report
+            var copy = emailed ?? report
+            emailed = nil
             try copy.markEmailed(contact: securityRoute?.email)
             try finish(copy)
+            if let place { remember(place) }
             report = copy
             confirmation.show(afterSaving: copy)
         }
@@ -1304,11 +1338,13 @@ struct Editor: View {
         status = "Saving a copy"
         defer { busy = false }
         await suggestTitle()
-        perform {
-            let title = try report.written().fields["subject"]
-            document = ExportDocument(bundle: try report.archive(), title: title)
+        do {
+            var copy = try await report.outgoing(locationRule)
+            let title = try copy.written().fields["subject"]
+            document = ExportDocument(bundle: try copy.archive(), title: title)
+            report.exported = true
             exporting = true
-        }
+        } catch { self.error = error.localizedDescription }
     }
 
     /// Look for the login service, and say where it is before anything opens.
@@ -1384,10 +1420,15 @@ struct Editor: View {
         do {
             if confirmed == nil { await suggestTitle() }
             let draft = confirmed?.draft ?? report
-            if let message = try draft.emailMessage(signature: draft.signature(), contact: route?.email) {
-                if confirmed == nil, let warning = try draft.emailWarning(message) {
-                    pendingSend = PendingSend(draft: draft, site: nil, signIn: nil, warning: warning)
-                } else { emailing = message }
+            if let address = draft.email ?? route?.email {
+                let place = SendPlace(email: address)
+                let outgoing = try await draft.outgoing(choices.rule(.location, for: place.key))
+                guard let message = try outgoing.emailMessage(signature: draft.signature(), contact: route?.email) else { throw Issue.endpoint }
+                let questions = confirmed == nil ? try draft.questions(for: place, choices: choices, megabytes: message.oversized) : []
+                if questions.isEmpty {
+                    emailed = outgoing
+                    emailing = message
+                } else { pendingSend = PendingSend(draft: draft, place: place, site: nil, signIn: nil, questions: questions) }
             } else if household {
                 try await sendToHousehold(draft, confirmed: confirmed)
             } else {
@@ -1431,7 +1472,15 @@ struct Editor: View {
         }
     }
 
+    /// Remember where feedback went. A report about a security problem leaves no trace here either.
+    private func remember(_ place: SendPlace) {
+        guard !report.security else { return }
+        choices.record(place.key, name: place.name)
+    }
+
     private func store(_ update: Report) throws {
+        // Nothing arrived, so the draft is still there with its originals.
+        guard update.frozen != nil else { return try save(report) }
         if update.delivered { try finish(update) } else { try save(update) }
         report = update
     }
@@ -1443,11 +1492,15 @@ struct Editor: View {
         let connection = account.access.connection(progress: progress)
         let site: Site
         if let known = confirmed?.site { site = known } else { site = try await account.access.site(using: connection) }
-        if confirmed == nil, let warning = try draft.sendWarning(for: site) {
-            pendingSend = PendingSend(draft: draft, site: site, signIn: nil, warning: warning)
+        let place = SendPlace(name: draft.destinationName, origin: try draft.origin(), site: site)
+        let questions = confirmed == nil ? try draft.questions(for: place, choices: choices) : []
+        guard questions.isEmpty else {
+            pendingSend = PendingSend(draft: draft, place: place, site: site, signIn: nil, questions: questions)
             return
         }
-        try await draft.send(to: site, using: connection, reporter: account.reporter(for: draft), checkpoint: store)
+        try await draft.outgoing(choices.rule(.location, for: place.key))
+            .send(to: site, using: connection, reporter: account.reporter(for: draft), checkpoint: store)
+        remember(place)
         if !Task.isCancelled { confirmation.show(afterSaving: report) }
     }
 
@@ -1485,13 +1538,16 @@ struct Editor: View {
                 signIns.name(current.id, person: own.person)
             }
         }
-        if confirmed == nil, let warning = try draft.sendWarning(for: site) {
-            pendingSend = PendingSend(draft: draft, site: site, signIn: account?.id, warning: warning)
+        let place = SendPlace(name: draft.destinationName, origin: origin, site: site)
+        let questions = confirmed == nil ? try draft.questions(for: place, choices: choices) : []
+        guard questions.isEmpty else {
+            pendingSend = PendingSend(draft: draft, place: place, site: site, signIn: account?.id, questions: questions)
             return true
         }
+        let outgoing = try await draft.outgoing(choices.rule(.location, for: place.key))
         let direct = Connection.app(progress: progress)
         func attempt() async throws {
-            try await draft.send(to: site, using: account.map { direct.signedIn($0) } ?? direct,
+            try await outgoing.send(to: site, using: account.map { direct.signedIn($0) } ?? direct,
                                  as: account.map { SentAs(signIn: $0.id, name: accountName($0)) }, checkpoint: store)
         }
         do { try await attempt() }
@@ -1500,6 +1556,7 @@ struct Editor: View {
             account = try await signIns.current(account!.id, renewing: true)
             try await attempt()
         }
+        remember(place)
         if !Task.isCancelled { confirmation.show(afterSaving: report) }
         return true
     }

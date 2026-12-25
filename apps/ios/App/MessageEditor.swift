@@ -11,6 +11,8 @@ extension MessageDocument {
 /// One run of text in the message. It grows with its contents and leaves scrolling to the draft.
 struct MessageEditor: UIViewRepresentable {
     @Binding var text: String
+    /// The whole draft, for the marks in this text.
+    @Binding var draft: Report
     let after: UUID?
     let cursor: MessageCursor
     var minimumHeight: CGFloat = 0
@@ -29,6 +31,7 @@ struct MessageEditor: UIViewRepresentable {
         view.font = .preferredFont(forTextStyle: .body)
         view.adjustsFontForContentSizeCategory = true
         view.textContainer.lineFragmentPadding = 0
+        view.addSubview(view.marks)
         view.textContainerInset = UIEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
@@ -51,6 +54,9 @@ struct MessageEditor: UIViewRepresentable {
             view.text = text
             view.selectedRange = NSRange(location: caret, length: 0)
         }
+        view.marks.draft = $draft
+        view.marks.after = after
+        view.marks.refresh()
         view.takeFocus()
     }
 
@@ -79,10 +85,15 @@ struct MessageEditor: UIViewRepresentable {
         func textViewDidChange(_ view: UITextView) {
             typed.append(view.text)
             parent.text = view.text
+            (view as? MessageTextView)?.marks.typed()
         }
 
         func textViewDidChangeSelection(_ view: UITextView) {
             guard view.isFirstResponder else { return }
+            if view.selectedRange.length == 0, view.markedTextRange == nil, let marks = (view as? MessageTextView)?.marks {
+                let place = marks.snapped(view.selectedRange.location)
+                if place != view.selectedRange.location { view.selectedRange = NSRange(location: place, length: 0) }
+            }
             parent.cursor.position = MessagePosition(after: parent.after, offset: NSMaxRange(view.selectedRange))
         }
 
@@ -94,6 +105,24 @@ final class MessageTextView: UITextView {
     var pasteImages: (([NSItemProvider]) -> Void)?
     var deleteAbove: (() -> Void)?
     var focus: (() -> Int?)?
+    private(set) lazy var marks = MessageMarks(self)
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard marks.superview === self else { return }
+        bringSubviewToFront(marks)
+        if marks.frame != bounds { marks.frame = bounds }
+        marks.setNeedsDisplay()
+    }
+
+    /// Change part of the text as if the person had, so Undo works.
+    func change(_ range: NSRange, to words: String) -> Bool {
+        guard isEditable, markedTextRange == nil, let place = textRange(range) else { return false }
+        replace(place, withText: words)
+        delegate?.textViewDidChange?(self)
+        marks.settle()
+        return true
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -115,8 +144,9 @@ final class MessageTextView: UITextView {
 
     // Backspace at the start of the text moves the picture above it to the gallery. Nothing is lost.
     override func deleteBackward() {
-        if let deleteAbove, isEditable, selectedRange == NSRange(location: 0, length: 0) { deleteAbove() }
-        else { super.deleteBackward() }
+        if let deleteAbove, isEditable, selectedRange == NSRange(location: 0, length: 0) { return deleteAbove() }
+        if selectedRange.length == 0, let bar = marks.bar(endingAt: selectedRange.location) { selectedRange = bar }
+        super.deleteBackward()
     }
 
     private var pasteboardHasOnlyImages: Bool { UIPasteboard.general.hasImages && !UIPasteboard.general.hasStrings }

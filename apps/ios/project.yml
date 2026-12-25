@@ -34,6 +34,11 @@ targets:
       - ../macos/Sources/Feedback/DestinationSuggestions.swift
       - ../macos/Sources/Feedback/SecurityRoute.swift
       - ../macos/Sources/Feedback/FromLine.swift
+      - ../macos/Sources/Feedback/Choices.swift
+      - ../macos/Sources/Feedback/PhotoLocation.swift
+      - ../macos/Sources/Feedback/RuleSettings.swift
+      - ../macos/Sources/Feedback/Secrets.swift
+      - ../macos/Sources/Feedback/SendQuestionRow.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
       CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements

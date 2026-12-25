@@ -86,7 +86,7 @@ final class MessageDocumentTests: XCTestCase {
         try draft.addImage(sampleScreenshot())
         XCTAssertNotNil(draft.place(draft.files[0], at: nil))
         XCTAssertNotNil(draft.title, "Placing a picture keeps the suggested subject")
-        XCTAssertNil(SendChecks(message: draft.message, mediaTypes: []))
+        XCTAssertNil(MissingAttachment.check(message: draft.message, mediaTypes: []))
         XCTAssertTrue(MessageDocument.summary(draft.message).contains("[Screenshot-"))
         let name = draft.files[0].info.name
         XCTAssertEqual(try draft.review().report.message, "Look here.\n\n![\(name)](<attachments/\(name)>)")
