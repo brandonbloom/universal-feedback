@@ -104,6 +104,8 @@ Open a sent report to see its conversation, in the order it happened. Your repor
 
 Write below the last message to answer, or to add something you left out. Photos, files and pasted pictures work as in a draft, and an unfinished reply saves itself with the report. Tap **Send** when it’s ready. Everything you already sent stays as it was. If delivery was interrupted, tap **Retry**, and the reply still counts once.
 
+<img class="screen" src="screens/ios-conversation.png" alt="Sent report with replies below it, a question in orange and an empty reply">
+
 This works for the household tracker and for any site that [gives your report an address](tracker.html#3-following-a-report). For other sites and for email, the app shows only what you sent. If you signed in to send, stay signed in with the same account to read the replies.
 
 The list checks household reports for questions when you return to the app, and puts them under **Needs Your Reply**.
