@@ -30,7 +30,7 @@ All six files have transparent backgrounds. Leave the eyes and text open to the 
 
 ## Theme the interface
 
-**Standalone** · Follow the system appearance. The website and other pages people come to read use ink on warm paper, reversed in dark mode. Apps, composers and the tracker put reports on white, or neutral gray in dark mode, and may keep warm paper behind them in light mode. Give each view one filled button, in ink on light and in contrast on dark. Use the platform’s system font and text sizes. Reserve the custom lettering for the logo.
+**Standalone** · Follow the system appearance. The website and other pages people come to read use ink on warm paper, reversed in dark mode. Web composers and the tracker put reports on white, or neutral gray in dark mode, and may keep warm paper behind them in light mode. Give each web view one filled button, in ink on light and in contrast on dark. Native apps use the system’s backgrounds, materials and buttons, even where they differ from these colors. Use the platform’s system font and text sizes. Reserve the custom lettering for the logo.
 
 **Embedded** · Follow the host’s type, colors and controls. A button labeled **Feedback** can be enough. Keep the host’s focus indicator visible and make sure the form stays legible in both appearances.
 
