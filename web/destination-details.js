@@ -50,10 +50,9 @@ export function destinationDetails(root, { name, address, visibility, privacy, q
     return el;
   };
   if (name) line(isolated("strong", name), said ? " · " + said : "");
+  else if (said) line(said);
   if (address) line(isolated("span", address));
-  if (visibility === "public") line("Anyone can read reports.");
-  else if (visibility === "private") line("Only a limited group can read reports.");
-  else if (!quiet) line("It hasn’t said who can read reports.");
+  if (!said && !quiet) line("It hasn’t said who can read reports.");
   if (privacy) {
     const policy = document.createElement("a");
     Object.assign(policy, { textContent: "Privacy policy", href: privacy, target: "_blank", rel: "noreferrer" });

@@ -17,11 +17,6 @@ function clean(text) {
   return words.toLowerCase() === anonymous ? anonymous : words || undefined;
 }
 
-/** What From's tip says if a site asks for an account. These composers can't sign in to one. */
-export function askedBy(identity) {
-  return identity && `This site asks who is writing${identity.why ? `: “${identity.why}”` : "."} You can’t sign in from here.`;
-}
-
 /**
  * The From line: who a report comes from. It hides itself until it matters.
  * @param {ShadowRoot|Document} root Where the line will be, for its styles.
@@ -37,7 +32,7 @@ export function mountFrom(root, changed) {
     <input id="from-name" aria-label="Name" maxlength="100" placeholder="Such as Sam from the front desk" autocomplete="off">
     <small role="status"></small>`;
   const select = element.querySelector("select"), input = element.querySelector("input"), note = element.querySelector("small");
-  let kind = "", opened = false, shown = false, known, why;
+  let kind = "", opened = false, shown = false, known;
   const line = {
     element,
     get value() { return kind === "name" ? clean(input.value) : kind || undefined; },
@@ -60,12 +55,11 @@ export function mountFrom(root, changed) {
     set disabled(off) { select.disabled = input.disabled = off; },
     /**
      * Say what the destination learns by itself, such as an email address or the
-     * account that the page is signed in to, and what its tip says.
+     * account that the page is signed in to.
      * Only surprising should bring the line up without being asked.
      */
-    learns(account, { reason, surprising = false } = {}) {
+    learns(account, { surprising = false } = {}) {
       known = account;
-      why = reason;
       shown = surprising;
       render();
     },
@@ -79,7 +73,6 @@ export function mountFrom(root, changed) {
     input.hidden = kind !== "name";
     note.textContent = line.problem ?? "";
     note.hidden = !note.textContent;
-    select.title = why ?? "";
     element.hidden = !(opened || kind || shown);
   }
   select.onchange = () => {

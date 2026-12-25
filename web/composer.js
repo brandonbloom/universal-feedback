@@ -1,7 +1,7 @@
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject } from "./draft-fields.js";
 import { destinationDetails } from "./destination-details.js";
 import { action, isMedia, mountMedia } from "./draft-media.js";
-import { askedBy, mountFrom } from "./from.js";
+import { mountFrom } from "./from.js";
 import { icon } from "./icons.js";
 import { mountSignature } from "./signature.js";
 import { mountSuggestions } from "./suggestions.js";
@@ -405,7 +405,7 @@ export function openComposer({
       }
     }
     if (delivery?.email) from.learns("Your email address");
-    else from.learns(delivery?.from, { reason: askedBy(delivery?.identity), surprising: Boolean(delivery?.from) });
+    else from.learns(delivery?.from, { surprising: Boolean(delivery?.from) });
     signature.email = Boolean(delivery?.email);
     // A standalone draft says who can read it beside To.
     const warning = delivery?.notice || (delivery?.visibility === "public" && !standalone && "Anyone can read this report.");
@@ -713,7 +713,7 @@ export function openComposer({
       $("form").hidden = true;
       $("#proposal").hidden = false;
       $("h3").focus();
-      tell(matches(result.count) + ".");
+      tell(matches(result.count) + ".", "quiet");
     } catch (err) {
       tell(err.message, "problem");
     } finally {
@@ -1078,11 +1078,9 @@ export function openComposer({
 
     const warning = document.createElement("dialog");
     warning.setAttribute("aria-labelledby", "discard-title");
-    warning.setAttribute("aria-describedby", "discard-details");
     warning.className = "confirm";
     warning.innerHTML = `
       <h2 id="discard-title">Delete this draft?</h2>
-      <p id="discard-details">To keep it, save a copy first.</p>
       <form method="dialog" class="line end">
         <button class="plain discard" value="discard">Delete draft</button>
         <button autofocus class="send" value="keep">Keep writing</button>

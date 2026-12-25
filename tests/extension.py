@@ -1,6 +1,5 @@
 """Offline popup tests. Pass --installed for a real Chromium toolbar capture."""
 
-import re
 import json
 import os
 import shutil
@@ -433,7 +432,7 @@ def delivery(browser):
     expect(asking.page.locator("#from")).to_be_hidden()
     asking.page.locator("#more").click()
     asking.page.locator("#say-from").click()
-    expect(asking.page.get_by_role("combobox", name="From")).to_have_attribute("title", re.compile("Hear when it is <b>fixed</b>"))
+    expect(asking.page.locator("#from")).not_to_contain_text("Hear when")
     asking.page.get_by_role("combobox", name="From").select_option("A name…")
     asking.page.get_by_label("Name", exact=True).fill("Sam")
     assert asking.save()[0]["from"] == "Sam"

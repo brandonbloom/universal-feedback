@@ -7,7 +7,7 @@ import { icon } from "../web/icons.js";
 import { mountSignature } from "../web/signature.js";
 import { mountSuggestions } from "../web/suggestions.js";
 import { plainText, splitMessage } from "../web/message.js";
-import { askedBy, mountFrom } from "../web/from.js";
+import { mountFrom } from "../web/from.js";
 import { offerPrivate, securityPanel, securityRoute } from "../web/security.js";
 import { findSecurityContact, findSite, readTracked, replyTracked, securityFile, sendReport } from "../web/sink.js";
 import {
@@ -226,7 +226,7 @@ function showDestination(missing) {
     quiet: !selected || demo || Boolean(email), choices,
   }) : []);
   showSecurity();
-  from.learns(email && "Your email address", { reason: askedBy(selected?.identity) });
+  from.learns(email && "Your email address");
   renderSend();
 }
 
