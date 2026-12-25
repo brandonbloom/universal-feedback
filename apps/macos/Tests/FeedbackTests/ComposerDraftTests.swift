@@ -17,7 +17,7 @@ final class ComposerDraftTests: XCTestCase {
         let id = model.localID
         model.port = "57704"
         model.draft.message = "First"
-        model.suggestion = SelectedApp(name: "Private app name")
+        model.suggestion = SelectedApp(name: "Sample app")
         model.draft.title = FeedbackTitle(text: "First title")
         let created = await model.newDraft()
         XCTAssertTrue(created)
@@ -28,8 +28,9 @@ final class ComposerDraftTests: XCTestCase {
         let opened = await model.openDraft(id)
         XCTAssertTrue(opened)
         XCTAssertEqual(model.draft.message, "First")
+        // The rule still adds the app after a trip through the disk, but the draft itself doesn’t hold it.
         XCTAssertNil(model.draft.app)
-        XCTAssertNil(model.suggestion)
+        XCTAssertEqual(model.includedApp?.name, "Sample app")
         XCTAssertEqual(try store.load(second).draft.message, "Second")
         model.draft.message = "Edited"
         let saved = await model.flushDraft()

@@ -20,17 +20,28 @@ final class Composer: ObservableObject {
 
     @Published var draft = Draft() {
         didSet {
+            removals.follow(oldValue.message, draft.message)
             draftChanged()
         }
     }
+    /// What the marks in the message replaced.
+    var removals = Removals()
+    /// Passwords and keys that the person chose to keep in this draft.
+    @Published var keptSecrets: Set<String> = []
+    /// Destinations and rules. Each composer in the app shares one.
+    var choices = Choices()
     @Published var suggestion: SelectedApp? {
         didSet { dismissedApp = false }
     }
     /// The person waved the app away. They can still add it by name.
     @Published var dismissedApp = false
+    /// Setting it decides for this draft, whatever the rule says.
     var includesAppDetails: Bool {
-        get { draft.app != nil }
-        set { draft.app = newValue ? suggestion : nil }
+        get { includedApp != nil }
+        set {
+            draft.app = newValue ? suggestion : nil
+            dismissedApp = !newValue
+        }
     }
 
     // Start in the message. AppKit otherwise picks the first control when Keyboard Navigation is on.
@@ -82,7 +93,6 @@ final class Composer: ObservableObject {
     /// What a site answered, and the text it was asked about.
     @Published var foundSecurity: FoundSecurity?
     @Published var searchingSecurity = false
-    var recentAddresses: () -> [String] = { [] }
     var mailApp: any MailApp = DefaultMailApp()
     @Published var busy = false
     /// Someone is dragging files over the message.
@@ -122,6 +132,7 @@ final class Composer: ObservableObject {
         capture.reset()
         titles.clear()
         draft = Draft()
+        keptSecrets = []
         email = nil
         external = nil
         unfinished = nil
@@ -145,7 +156,7 @@ final class Composer: ObservableObject {
 
     func review() {
         do {
-            report = try draft.review()
+            report = try reviewed()
             status = ""
         } catch { status = error.localizedDescription }
     }
@@ -189,14 +200,14 @@ final class Composer: ObservableObject {
         return true
     }
 
-    // Undecided suggestions stay out of exports and deliveries.
+    /// The rules decide what goes along. Whatever they would ask about stays out.
     func exportBundle() async {
         guard !busy, !capture.active, !capture.preparing else { return }
         if let report { save(report); return }
         busy = true
         await suggestTitle(whileBusy: true)
         busy = false
-        do { save(try draft.review()) } catch { status = error.localizedDescription }
+        do { save(try await reviewedInBackground()) } catch { status = error.localizedDescription }
     }
 
     func save(_ reviewed: ReviewedDraft) {
@@ -224,29 +235,25 @@ final class Composer: ObservableObject {
             do {
                 let draftID = draft.id
                 let screenshotID = capture.automatic?.id
-                let snapshot = try draft.review()
+                let asked = ruleQuestions, kept = keptSecrets
+                let snapshot = try await reviewedInBackground()
                 // An answer goes where its report went.
                 let custom = question == nil && url.port.map(String.init) != presetPort
                 let changed = draft.originalPort.map { $0 != port } ?? false
-                let name = receiverName
-                let checks = await Task.detached {
-                    LocalSendChecks(reviewed: snapshot, endpoint: url, name: name,
-                                    screenshotID: screenshotID, checkEvidence: custom || changed)
+                let unfamiliar = (custom || changed) && !choices.trusts(placeID)
+                let place = unfamiliar ? url.absoluteString : nil
+                let mayAddApp = asksAboutApp
+                let questions = await Task.detached {
+                    snapshot.questions(kept: kept, place: place, mayAddApp: mayAddApp,
+                                       checksAddresses: unfamiliar, checksFiles: unfamiliar) + asked
                 }.value
+                let checks = LocalSendChecks(id: draftID, endpoint: url, questions: questions, screenshotID: screenshotID)
                 busy = false
                 guard receiver == url, draftID == draft.id, capture.automatic?.id == screenshotID else {
                     status = "Draft or screenshot changed. Check it and send again."
                     return
                 }
-                if let checks, checks != confirmed {
-                    sendChecks = checks
-                    return
-                }
-                sendChecks = nil
-                if let confirmed, confirmed != checks {
-                    status = "The report or destination changed. Check it and send again."
-                    return
-                }
+                guard passes(checks, confirmed: confirmed, endpoint: url) else { return }
                 leftOut = question == nil && !draft.security ? LeftOut(
                     screenshot: capture.choice == .included ? nil : capture.suggestion,
                     app: includesAppDetails ? nil : suggestion) : nil
@@ -298,6 +305,7 @@ final class Composer: ObservableObject {
             if let question { delivery = try await reviewed.answer(question, using: connection, stored: stored) }
             else { delivery = try await reviewed.send(to: url, using: connection, stored: stored) }
             if let approval, approval.endpoint == url { try approval.record(reviewed.report) }
+            remember(reviewed)
             didSend?(reviewed, delivery)
             status = "Sent."
             sent = true
@@ -320,7 +328,6 @@ struct Editor: View {
     @State private var inspection: Evidence?
     @State private var recording: Evidence?
     @State private var annotating: Evidence?
-    @State private var appOpen = false
     /// The height between the fields and the footer.
     @State private var space: CGFloat = 0
     @State private var showingFrom = false
@@ -329,7 +336,6 @@ struct Editor: View {
     @FocusState private var addressing: Bool
     @State private var search = DestinationSearch()
 
-    private var suggestedApp: SelectedApp? { model.includesAppDetails || model.dismissedApp ? nil : model.suggestion }
     private var showsFrom: Bool { showingFrom || model.draft.from != nil }
     /// The report no longer changes, even if it still has to arrive.
     private var settled: Bool { model.report != nil }
@@ -459,18 +465,11 @@ struct Editor: View {
                 AttachmentShelves(files: model.draft.files, placed: model.draft.document, comments: comments,
                                   open: { opener($0) }, remove: { model.remove($0) },
                                   actions: { actions($0) }, detail: { _ in EmptyView() })
-                if let app = model.draft.app {
-                    Divider()
-                    Shelf(title: "App details", count: 1, open: $appOpen) {
-                        Text(verbatim: app.text).font(.callout).textSelection(.enabled)
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        RemoveButton(name: "app details") { model.includesAppDetails = false }
-                    }
-                }
+                AppLine(model: model)
                 if model.email != nil { SignatureLine(draft: $model.draft) }
                 suggestions
             }
+            .environment(\.fileMarks, model.fileMarks)
             .disabled(model.capture.active)
             .padding(DraftLayout.margin)
             .frame(minHeight: space, alignment: .top)
@@ -490,29 +489,13 @@ struct Editor: View {
 
     @ViewBuilder private var suggestions: some View {
         let screenshot = model.capture.automatic
-        let pending = suggestedApp != nil || screenshot != nil
-        if !model.capture.active, pending || model.capture.preparing || model.capture.needsPermission
+        if !model.capture.active, screenshot != nil || model.capture.preparing || model.capture.needsPermission
             || model.capture.notice != nil {
             VStack(alignment: .leading, spacing: 8) {
-                if pending {
-                    HStack {
-                        Text("Suggested").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        Spacer()
-                        if suggestedApp != nil && screenshot != nil {
-                            Button("Add all") {
-                                model.capture.addSuggestion(to: model)
-                                if model.capture.choice == .included { model.includesAppDetails = true }
-                            }.buttonStyle(.link).font(.callout)
-                        }
-                    }
+                if screenshot != nil {
+                    Text("Suggested").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
                 CaptureControls(model: model) { inspection = $0 }
-                if let app = suggestedApp {
-                    SuggestionRow(title: app.text, detail: "The app you were using", name: "app details",
-                                  add: { model.includesAppDetails = true }, dismiss: { model.dismissedApp = true }) {
-                        Image(systemName: "macwindow").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
-                }
             }
             .padding(12)
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
@@ -576,7 +559,7 @@ struct Editor: View {
 
     private var canAddSignature: Bool { model.email != nil && !(model.draft.signed ?? usuallySigned) }
     private var canAddScreenshot: Bool { model.capture.choice == .excluded && model.capture.suggestion != nil }
-    private var canAddApp: Bool { model.suggestion != nil && !model.includesAppDetails && model.dismissedApp }
+    private var canAddApp: Bool { model.suggestion != nil && !model.includesAppDetails }
     private var offersMore: Bool { !showsFrom || model.email != nil || canAddScreenshot || canAddApp }
 
     /// What people add less often. It leaves out what the draft already has.
@@ -633,19 +616,10 @@ struct Editor: View {
                 .disabled(settled)
         }
         .disabled(model.capture.active)
-        .alert("Send checks", isPresented: Binding(
-            get: { model.sendChecks != nil },
-            set: { if !$0 { model.sendChecks = nil } }
-        ), presenting: model.sendChecks) { checks in
-            // Adding returns to the draft, so the person sees the picture before it goes anywhere.
-            if checks.offersScreenshot {
-                Button("Add Screenshot") { model.capture.addSuggestion(to: model) }
-            }
-            Button(checks.offersScreenshot ? "Send Without It" : model.email == nil ? "Send Anyway" : "Continue") {
-                send(confirmed: checks)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { checks in Text(checks.message) }
+        .sheet(item: $model.sendChecks) { checks in
+            SendCheckPanel(model: model, checks: checks) { send(confirmed: $0) }
+                .padding(20).frame(width: 440)
+        }
     }
 
     private func saveBundle() { Task { await model.exportBundle() } }

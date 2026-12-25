@@ -36,6 +36,7 @@ struct QuickFeedbackForm: View {
                     .padding([.top, .trailing], -4)
             }
             files
+            if model.report == nil { AppLine(model: model) }
             from
             notices
             toolbar
@@ -44,6 +45,7 @@ struct QuickFeedbackForm: View {
         .frame(width: Self.width)
         .floatingPanel(cornerRadius: 20)
         .fixedSize()
+        .environment(\.fileMarks, model.fileMarks)
         .disabled(model.busy)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -105,6 +107,7 @@ struct QuickFeedbackForm: View {
         .popover(isPresented: Binding(get: { preview?.id == file.id }, set: { if !$0 { preview = nil } })) {
             closeUp(file)
         }
+        .overlay(alignment: .bottomLeading) { model.fileMarks.mark(file.id)?.padding(4) }
         .overlay(alignment: .topTrailing) {
             Button { model.remove(file) } label: {
                 Label("Remove \(file.info.name)", systemImage: "xmark.circle.fill")
@@ -141,16 +144,9 @@ struct QuickFeedbackForm: View {
             }
         }
         if let checks = model.sendChecks {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: checks.message).font(.callout).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button(model.email == nil ? "Send Anyway" : "Continue") { send(confirmed: checks) }
-                    Button("Cancel") { model.sendChecks = nil }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(.orange.opacity(0.13), in: RoundedRectangle(cornerRadius: 9))
+            SendCheckPanel(model: model, checks: checks) { send(confirmed: $0) }
+                .padding(12)
+                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
         }
         ForEach([state.notice, model.draftError, model.status.isEmpty ? nil : model.status].compactMap { $0 }, id: \.self) { text in
             HStack {

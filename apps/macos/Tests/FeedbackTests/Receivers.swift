@@ -28,3 +28,14 @@ extension Evidence {
         self.init(info: FileInfo(name: name, mediaType: mediaType, data: bytes), bytes: bytes)
     }
 }
+
+extension Choices {
+    /// The first address is the latest.
+    static func remembering(_ addresses: [String]) -> Choices {
+        let choices = Choices()
+        for (index, address) in addresses.enumerated() {
+            choices.record(KnownDestination.id(email: address), name: address, at: Date(timeIntervalSince1970: Double(1000 - index)))
+        }
+        return choices
+    }
+}

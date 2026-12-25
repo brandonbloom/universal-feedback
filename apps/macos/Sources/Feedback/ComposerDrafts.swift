@@ -77,6 +77,9 @@ extension Composer {
     private func persistDraft() async -> Bool {
         guard let library, needsSave else { return true }
         let version = revision
+        // A retry sends the same report again, so keep that instead of what the rules would make of the draft now.
+        var draft = destination == nil ? self.draft : report?.draft ?? self.draft
+        if destination == nil { draft.offeredApp = dismissedApp || rule(.app) == .never ? nil : suggestion }
         do {
             let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
                                                   // Leave out unfinished text. It can hold anything, such as a pasted password.
@@ -119,7 +122,7 @@ extension Composer {
         } else if let address = saved.email {
             if address.isEmpty { unfinished = "" } else { email = address }
         }
-        suggestion = saved.draft.app
+        suggestion = saved.draft.app ?? saved.draft.offeredApp
         if let snapshot {
             report = snapshot
             destination = LocalReceiver.endpoint(port: port)
