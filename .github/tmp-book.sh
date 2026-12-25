@@ -33,8 +33,26 @@ open('App/Previews.swift','a').write('''
 #Preview("T-asks") { tmpEditor(.asks, asks: "board.example") }
 #Preview("T-security") { tmpEditor(.security) }
 #Preview("T-unconfirmed") { tmpEditor(.unconfirmed) }
-#Preview("T-sent") { tmpEditor(.sent) }
-#Preview("T-asked") { Editor(report: Samples.report(.asked), library: Samples.library(), session: .app, signIns: .shared) }
+@MainActor func tmpThread(_ screen: Samples.Screen, _ status: String, _ asks: Bool, _ messages: [[String: String]], reply: String = "") -> some View {
+    let report = Samples.report(screen), library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    let json: [String: Any] = ["report": "https://x.example/reports/1", "received": "2026-12-23T18:04:00Z", "ref": "#12", "status": status, "needsReply": asks, "messages": messages]
+    let tracked = try! JSONDecoder().decode(TrackedReport.self, from: JSONSerialization.data(withJSONObject: json))
+    let conversation = try! Conversation(report, in: library, tracked: tracked)
+    if !reply.isEmpty {
+        conversation.reply.message = reply
+        try! conversation.reply.attach(sampleScreenshot(), name: "Kitchen.png", type: "image/png")
+        conversation.reply.place(conversation.reply.files[0], at: conversation.reply.document.end)
+    }
+    var site = Site(send: .init(url: URL(string: "https://catalog.example/feedback")!)); site.visibility = .private
+    return Editor(report: report, library: library, session: .app, signIns: .shared, found: ("https://catalog.example", site), conversation: conversation)
+}
+let tmpQuestion = ["id": "1", "from": "team", "time": "2026-12-24T20:15:00Z", "text": "Which list was it, and how many items does it have?"]
+#Preview("T-asked") { tmpThread(.asked, "Needs information", true, [tmpQuestion]) }
+#Preview("T-replying") { tmpThread(.asked, "Needs information", true, [tmpQuestion], reply: "The kitchen list. It has 140 items, and the page stops at about 50.") }
+#Preview("T-fixed") { tmpThread(.sent, "Fixed in 2.5", false, [
+    ["id": "1", "from": "team", "time": "2026-12-23T19:30:00Z", "text": "Thanks. We can see it too."],
+    ["id": "2", "from": "reporter", "time": "2026-12-23T19:53:00Z", "text": "It happens every time with two filters, and about half the time with one.\\n\\nSwiping back does the same as the button."],
+    ["id": "3", "from": "team", "time": "2026-12-24T17:20:00Z", "text": "That helped. This is fixed in 2.5."]]) }
 #Preview("T-share") {
     let url = URL.temporaryDirectory.appending(path: "Screenshot.png")
     try! sampleScreenshot(rows: 6).write(to: url)
