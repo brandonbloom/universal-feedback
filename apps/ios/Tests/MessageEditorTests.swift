@@ -93,6 +93,21 @@ final class MessageEditorTests: XCTestCase {
         try await wait { box.text == "Something else." }
     }
 
+    func testLateUpdatesNeverReplaceTyping() {
+        var text = ""
+        let editor = MessageEditor(text: Binding { text } set: { text = $0 }, after: nil, cursor: MessageCursor(),
+                                   paste: { _ in }, deleteAbove: {})
+        let coordinator = editor.makeCoordinator(), view = UITextView()
+        for typed in ["a", "ab", "a", "ac"] {
+            view.text = typed
+            coordinator.textViewDidChange(view)
+        }
+        XCTAssertEqual(text, "ac")
+        for late in ["", "a", "a", "ab", "ac", "ac"] { XCTAssertFalse(coordinator.replaces(with: late), late) }
+        XCTAssertTrue(coordinator.replaces(with: ""), "Sending a reply empties the box")
+        XCTAssertFalse(coordinator.replaces(with: ""))
+    }
+
     /// Letters arrive while the screen grows, saves and draws. None may go missing, in a new draft or in a reply.
     func testTypingKeepsEveryLetter() async throws {
         let text = "The kitchen list. It has 140 items, and the page stops at about 50. I scrolled down twice and waited. Then I closed it."

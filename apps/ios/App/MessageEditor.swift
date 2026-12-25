@@ -45,15 +45,11 @@ struct MessageEditor: UIViewRepresentable {
             cursor.position = focus
             return focus.offset
         }
-        // A letter that wraps the line gets here before textViewDidChange reports it, so only text that changed
-        // elsewhere replaces what is typed. Replacing marked text would interrupt an input method.
-        if context.coordinator.known != text, view.markedTextRange == nil {
-            context.coordinator.known = text
-            if view.text != text {
-                let caret = min(view.selectedRange.location, (text as NSString).length)
-                view.text = text
-                view.selectedRange = NSRange(location: caret, length: 0)
-            }
+        // Replacing marked text would interrupt an input method.
+        if view.markedTextRange == nil, context.coordinator.replaces(with: text), view.text != text {
+            let caret = min(view.selectedRange.location, (text as NSString).length)
+            view.text = text
+            view.selectedRange = NSRange(location: caret, length: 0)
         }
         view.takeFocus()
     }
@@ -66,12 +62,22 @@ struct MessageEditor: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: MessageEditor
-        /// The text that the draft and the view last agreed on.
-        var known = ""
+        /// The draft's text at the last update, then everything typed since.
+        private var typed = [""]
         init(_ parent: MessageEditor) { self.parent = parent }
 
+        /// Whether the draft's text was changed elsewhere. Updates can bring back typed text late, after more letters.
+        func replaces(with text: String) -> Bool {
+            guard let index = typed.firstIndex(of: text) else {
+                typed = [text]
+                return true
+            }
+            typed.removeFirst(index)
+            return false
+        }
+
         func textViewDidChange(_ view: UITextView) {
-            known = view.text
+            typed.append(view.text)
             parent.text = view.text
         }
 
