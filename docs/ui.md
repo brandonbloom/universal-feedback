@@ -268,7 +268,14 @@ Give every icon an accessible name and a tip that works by hover, focus or tap. 
 
 A row shows the subject, then a gray line with the destination, if they differ, and a short date: the time today, **Yesterday**, then **Dec 19**. Without a subject, use the first words of the message. Use the person’s own time zone. Add a colored label only for something that needs them or has changed. Sent and received are the normal case and get no label.
 
-Show an opened report the way it was written, with pictures in place. Replies follow as a conversation, theirs in blue on the left and the person’s in gray on the right. On a wide screen, keep the list beside the open report, and write drafts in that same place.
+Show an opened report the way it was written, with pictures in place. The conversation reads like an email thread, because people write long messages:
+
+- Each message takes the full width, with a thin line between messages. Don’t use bubbles or put the two sides on different edges.
+- The original report is the first message. The newest is last.
+- **You**, **Reply** or **Question** heads each message, with its time at the other end of the line. **Question** is orange, the color of something that waits for the person.
+- The reply box comes after the last message and takes the full width. Its add buttons and **Send** are in a row below it, unless the platform puts them elsewhere.
+
+On a wide screen, keep the list beside the open report, and write drafts in that same place.
 
 ### Add to a report after sending
 
