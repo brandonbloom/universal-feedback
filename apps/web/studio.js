@@ -938,7 +938,7 @@ function clearReceipt() {
 }
 
 /** Show a report the way it was written, with its files in place. */
-function showReport({ fields, message, files }, content = $("content")) {
+function showReport({ fields, message, files }, content) {
   const rest = new Map(files.map(file => [file.path, file]));
   for (const { text, file: path } of splitMessage(message, [...rest.keys()])) {
     if (path) {
@@ -968,13 +968,15 @@ function showFile({ path, size, file }) {
   return row;
 }
 
-/** One message of the conversation about a report. */
-function said(who, report) {
-  const bubble = element("div", "");
-  bubble.className = who === "You" ? "said mine" : "said";
-  bubble.append(element("small", who));
-  showReport(report, bubble);
-  return bubble;
+/** One entry of the conversation, starting with the report itself. */
+function said(who, time, report) {
+  const entry = element("article", ""), head = element("header", "");
+  entry.className = who === "Question" ? "said question" : who === "You" ? "said mine" : "said";
+  head.append(element("strong", who));
+  if (time) head.append(element("small", moment(time)));
+  entry.append(head);
+  showReport(report, entry);
+  return entry;
 }
 
 async function receiptView(receipt) {
@@ -1002,12 +1004,13 @@ async function receiptView(receipt) {
   }
   const facts = element("div", "");
   if (to) facts.append(fact("To", receiptPlace(receipt)));
-  facts.append(fact("Sent", moment(received)), fact("Reference", ...value));
+  facts.append(fact("Reference", ...value));
+  const original = report => $("content").append(said("You", received, report));
   $("content").replaceChildren(facts);
   $("heading").focus();
   $("modal").scrollTop = 0;
   if (!address) {
-    if (receipt.sent) showReport(receipt.sent);
+    if (receipt.sent) original(receipt.sent);
     return;
   }
   // Leaving the detail view cancels the read, even if the same receipt is
@@ -1029,7 +1032,7 @@ async function receiptView(receipt) {
   } catch {
     if (controller.signal.aborted) return;
     $("progress").textContent = "Couldn’t load this report.";
-    if (receipt.sent) showReport(receipt.sent);
+    if (receipt.sent) original(receipt.sent);
     const retry = element("button", "Retry");
     retry.onclick = () => receiptView(receipt);
     $("content").append(retry);
@@ -1041,25 +1044,25 @@ async function receiptView(receipt) {
   activeReport = address;
   startReply(receipt);
   if (typeof tracked.status === "string") $("content").firstChild.append(fact("Status", tracked.status));
-  if (copy) showReport(listed(copy));
-  else if (receipt.sent) showReport(receipt.sent);
+  if (copy) original(listed(copy));
+  else if (receipt.sent) original(receipt.sent);
   for (const path of tracked.missing ?? [])
-    $("content").append(element("p", String(path).split("/").at(-1) + " · still to come"));
+    $("content").lastChild.append(element("p", String(path).split("/").at(-1) + " · still to come"));
   const messages = (tracked.messages ?? []).filter(({ text }) => typeof text === "string");
-  messages.forEach(({ from, text, bundle }, i) => {
+  messages.forEach(({ from, time, text, bundle }, i) => {
     const question = tracked.needsReply === true && i === messages.length - 1;
     const who = from !== "team" ? "You" : question ? "Question" : "Reply";
-    let bubble = said(who, { fields: {}, message: text, files: [] });
-    $("content").append(bubble);
+    let entry = said(who, time, { fields: {}, message: text, files: [] });
+    $("content").append(entry);
     if (!bundle) return;
     // The words are enough to read on while the files arrive.
     receiptPreviews.add(cancel);
     fetchReport(bundle).then(report => {
-      const full = said(who, listed(report));
-      bubble.replaceWith(full);
-      bubble = full;
+      const full = said(who, time, listed(report));
+      entry.replaceWith(full);
+      entry = full;
     }).catch(() => {
-      if (!controller.signal.aborted) bubble.append(element("small", "Couldn’t load the files."));
+      if (!controller.signal.aborted) entry.append(element("small", "Couldn’t load the files."));
     });
   });
   $("modal").scrollTop = 0;
@@ -1171,7 +1174,7 @@ $("post").onclick = () => run(async () => {
   } catch (error) {
     throw Error(sendProblem(error));
   }
-  $("content").append(said("You", listed(reply.report)));
+  $("content").append(said("You", Date.now(), listed(reply.report)));
   receipt.left = receipt.left?.filter(item => !items.includes(item));
   replies.delete(receipt);
   startReply(receipt);
@@ -1179,7 +1182,7 @@ $("post").onclick = () => run(async () => {
   // The reply is in view, so only a screen reader needs to be told.
   $("progress").className = "spoken";
   $("progress").textContent = "Reply sent.";
-  $("content").lastChild.scrollIntoView({ block: "nearest" });
+  $("content").lastChild.scrollIntoView();
 });
 
 if (!hosted) to.set(local.name);

@@ -18,7 +18,6 @@
   --brand: #162335;
   --on-brand: #f3f1eb;
   --tint: #eceef1;
-  --theirs: #dfebfb;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -35,7 +34,6 @@
     --brand: #f0f1f3;
     --on-brand: #1b1d21;
     --tint: #343940;
-    --theirs: #1f3a5c;
   }
 }
 * {
@@ -560,7 +558,7 @@ dialog > :is(header, footer) {
   text-align: center;
 }
 #content > * {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 #content pre {
   margin: 14px 0;
@@ -569,33 +567,31 @@ dialog > :is(header, footer) {
   background: none;
   font: 16px/1.5 system-ui, sans-serif;
 }
-#content > .said {
-  width: fit-content;
-  max-width: 82%;
-  padding: 7px 13px 9px;
-  border-radius: 14px;
-  background: var(--theirs);
+/* A conversation reads like an email thread, because people write at length. */
+.said {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
 }
-#content > .mine {
-  margin-left: auto;
-  background: var(--tint);
+.said > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
 }
-#content .said > * {
+.said > header small {
+  flex: none;
   margin: 0;
-  font-size: 15px;
 }
-#content .said > * + * {
-  margin-top: 6px;
+.question > header strong {
+  color: var(--warning);
 }
-#content .said > small + pre {
-  margin-top: 0;
+#content .said > pre {
+  margin: 6px 0 12px;
 }
 .said .file {
   border: 0;
-  padding: 0;
-}
-#content .said > small {
-  font-size: 12px;
+  padding: 4px 0;
 }
 .file {
   display: flex;
@@ -663,11 +659,12 @@ dialog > :is(header, footer) {
   background: var(--paper);
 }
 #note {
-  flex: 1;
-  margin: 0 6px 0 4px;
+  flex: 0 0 100%;
+  margin-bottom: 6px;
   resize: none;
   field-sizing: content;
-  max-height: 200px;
+  min-height: 68px;
+  max-height: 34dvh;
 }
 #note:focus-visible {
   outline: none;
@@ -675,6 +672,9 @@ dialog > :is(header, footer) {
 }
 #follow button {
   flex: none;
+}
+#post {
+  margin-left: auto;
 }
 #post:disabled {
   background: var(--tint);
@@ -727,6 +727,17 @@ dialog > :is(header, footer) {
     width: 54px;
     margin-right: 4px;
     padding-right: 8px;
+  }
+  /* Leave the conversation most of the screen. */
+  #note {
+    min-height: 0;
+  }
+  #additions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .addition {
+    flex: none;
   }
   /* No room in the row, so lay it over the end of the draft. */
   :is(#status:not(:has(> span)), #reason):not(:empty) {

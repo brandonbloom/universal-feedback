@@ -323,7 +323,7 @@ def exercise(browser, base, folder):
     ui("#back").click()
     ui("#history button").click()
     expect(ui("#content .mine").last).to_contain_text("dropped.txt7 B")
-    expect(ui("#content .mine")).to_have_count(2)
+    expect(ui("#content .mine")).to_have_count(3)
     assert ("GET", base + "/reports") not in requests
     back_to_draft = page.get_by_role("button", name="Back to draft")
     back_to_draft.click()
@@ -844,7 +844,7 @@ def narrate(browser, base, folder):
     expect(ui("#progress")).to_have_class("problem")
     expect(ui("#additions bdi")).to_have_text(["Browser"])
     ui("#post").click()
-    expect(ui("#content .mine")).to_contain_text("Browser: Chrom")
+    expect(ui("#content .mine").last).to_contain_text("Browser: Chrom")
     assert replies[0] == replies[1] and "Browser: " in replies[1]
     expect(ui("#additions")).to_be_empty()
     ui("#close").click()
