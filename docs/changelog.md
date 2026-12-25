@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **[Install the Android SDK](android.html#install) as a package.** Gradle gets an exact version from a GitHub release, starting with 0.1.0. The TV screen is a package of its own.
 - **Feedback on a TV.** The [Android](android.html#tv) and [Swift](swift.html#tv) SDKs have a ready-made screen for Android TV and Apple TV. It works with a remote, takes dictation and includes a picture of the app, which people can remove.
 - The private tracker in `relay/` can take reports from an app’s own server, for a TV where nobody signs in. The server’s token can only send.
 - **The [Mac app](macos.html) edits drafts in the feedback window.** A draft opens beside the list and can pop out into its own window. Emails end with a [signature](macos.html#email) you can rewrite or leave out. Comments on a picture sit beside it as a list with numbered pins. Problems appear just left of the button, and **Save** takes over where the app can’t send. Reports that wait for your answer come first in the list.

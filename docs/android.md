@@ -4,6 +4,34 @@
 
 The Android library in `android/` exposes `org.ufb`. It has no UI, automatic collectors, storage service or manifest permissions. An optional second library has a [feedback screen for TVs](#tv). An app can write, check and save a report entirely offline. The app asks for consent, shows the destination and decides when to retry. Write archives, check files and send on a worker thread.
 
+<h2 id="install">Install</h2>
+
+Each version is attached to a [GitHub release](https://github.com/brandonbloom/universal-feedback/releases). Add this repository in `settings.gradle.kts`, under `dependencyResolutionManagement`:
+
+```kotlin
+repositories {
+    google()
+    mavenCentral()
+    ivy {
+        url = uri("https://github.com/brandonbloom/universal-feedback/releases/download")
+        patternLayout { artifact("android-v[revision]/[artifact]-[revision](-[classifier]).[ext]") }
+        metadataSources { gradleMetadata() }
+        content { includeGroup("org.ufb") }
+    }
+}
+```
+
+Then depend on an exact version. The [TV screen](#tv) brings the SDK with it.
+
+```kotlin
+dependencies {
+    implementation("org.ufb:ufb:0.1.0")
+    implementation("org.ufb:ufb-tv:0.1.0") // Only for a TV
+}
+```
+
+A released version never changes. The package isn't on Maven Central yet. Any alpha version can change the API, so read the [changelog](changelog.html) before you move to a newer one.
+
 <h2 id="android-embedding">Embedding</h2>
 
 Open `android/` in Android Studio and run the [Little List app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list) on an emulator. Or build its debug APK from the repository root with JDK 17, Gradle 8.14.9 and Android SDK 35.
