@@ -2,6 +2,7 @@ name: TV pictures (temporary)
 on:
   push:
     branches: [claude/project-thread-xt203f]
+concurrency: {group: tv-pictures, cancel-in-progress: true}
 permissions:
   contents: read
 jobs:
@@ -34,7 +35,7 @@ jobs:
       - if: always()
         run: cd /tmp/shots && ls -la && tar cf - * | gzip | base64 -w 200 | sed 's/^/B64:/'
   tvos:
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

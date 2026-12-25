@@ -27,4 +27,9 @@ print(subprocess.run("find /tmp/inbox -type f | head -20; find /tmp/inbox -name 
 # The remote's record key, long text, and the keyboard's own send action.
 key("MEDIA_RECORD"); time.sleep(3); write("When I open the list from another room the TV takes a while and then shows last week instead of this week. " * 3); shot("13-long"); key("ENTER"); shot("14-enter",2); ui("enter")
 print(sh("am","start","-W","-n",P+"/.VideoActivity")); time.sleep(3); shot("15-video"); key("MEDIA_RECORD"); shot("16-video-feedback",4); key("BACK"); shot("17-video-panel")
+sh("am","force-stop",P); rec=subprocess.Popen(["adb","shell","screenrecord","--time-limit","60","--bit-rate","3000000","/sdcard/v.mp4"]); time.sleep(1)
+sh("am","start","-W","-n",P+"/.MainActivity"); time.sleep(2); key("DPAD_DOWN","DPAD_CENTER","DPAD_UP","DPAD_UP"); time.sleep(1); key("DPAD_CENTER"); time.sleep(3)
+for w in "The list jumps to the top when I check off a task.".split(): write(w+" ") if w!="task." else write(w)
+time.sleep(1); key("BACK"); time.sleep(1); key("DPAD_RIGHT"); time.sleep(1); key("DPAD_CENTER"); time.sleep(1.5); key("DPAD_DOWN"); time.sleep(1); key("DPAD_CENTER"); time.sleep(5)
+sh("pkill","-INT","screenrecord"); rec.wait(20); time.sleep(1); adb("pull","/sdcard/v.mp4",out+"/tour.mp4")
 print("CRASHES",sh("logcat","-d","-b","crash")[-3000:])
