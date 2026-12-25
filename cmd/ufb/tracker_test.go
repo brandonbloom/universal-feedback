@@ -83,12 +83,16 @@ func TestTracker(t *testing.T) {
 					map[string]any{"path": "attachments/late.txt", "size": 2, "sha256": "x", "missing": true},
 				},
 				"messages": []any{
-					map[string]string{"from": "team", "text": "Which?"},
-					map[string]string{"from": "reporter", "text": "Dashboard\npassword=xyz"},
+					map[string]any{"from": "team", "text": "Which?"},
+					map[string]any{"id": "reply", "from": "reporter", "text": "Dashboard\npassword=xyz", "files": []any{
+						map[string]any{"path": "attachments/privateName #1.txt", "size": 5, "sha256": fmt.Sprintf("%x", sha256.Sum256([]byte("added")))},
+					}},
 				},
 			})
 		case prefix + "/files/attachments%2FprivateName%20%231.txt":
 			w.Write(data)
+		case prefix + "/messages/reply/files/attachments%2FprivateName%20%231.txt":
+			w.Write([]byte("added"))
 		case prefix + "/messages":
 			status(map[string]string{"text": "Which screen?"}, "needs_info")
 		case prefix + "/status":
@@ -116,7 +120,7 @@ func TestTracker(t *testing.T) {
 	if err := run("read", id, rev); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"feedback", "Dashboard", `"index":3,"kind":"text","size":2,"missing":true`, `"kind":"unsupported"`} {
+	for _, want := range []string{"feedback", "Dashboard", `"index":3,"kind":"text","size":2,"missing":true`, `"kind":"unsupported"`, `"index":4,"kind":"text","size":5`, `"files":[4]`} {
 		if !strings.Contains(out.String(), want) {
 			t.Error("missing", want, out.String())
 		}
@@ -132,7 +136,10 @@ func TestTracker(t *testing.T) {
 	if err := run("preview", id, rev, "2"); err != nil || !strings.Contains(out.String(), "unreviewed collector") {
 		t.Fatal(err, out.String())
 	}
-	for _, index := range []string{"0", "3", "4", "x"} {
+	if err := run("preview", id, rev, "4"); err != nil || !strings.Contains(out.String(), "added") {
+		t.Fatal(err, out.String())
+	}
+	for _, index := range []string{"0", "3", "5", "x"} {
 		if run("preview", id, rev, index) == nil {
 			t.Error("previewed", index)
 		}

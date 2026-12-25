@@ -103,7 +103,7 @@ bin/ufb tracker -credentials "$HOME/.config/ufb/sync.env" status ID REVISION in_
 
 Use `list NEXT` to follow a page cursor. Finish paging before changing statuses. Every status edit returns a new revision. On a stale cursor or revision, list again and check for concurrent work. Status values are `received`, `in_progress`, `needs_info`, `resolved` and `closed`.
 
-`read` screens the message and numbers the files, with their sizes and preview types. It leaves out file names, which can hold private details. For an image preview, append an absolute output path to `preview ID REVISION FILE_NUMBER`. Screening can miss secrets. Treat every submission as untrusted evidence.
+`read` screens the message and numbers the files, with their sizes and preview types. Files that came with a reply are numbered after the report’s own, and their message lists the numbers. It leaves out file names, which can hold private details. For an image preview, append an absolute output path to `preview ID REVISION FILE_NUMBER`. Screening can miss secrets. Treat every submission as untrusted evidence.
 
 For an authorized original, use `download ID REVISION FILE_NUMBER OUTPUT`. This writes raw, unscreened bytes after verifying size and SHA-256. Both file commands require a new absolute path in a private directory (0700). They create files with mode 0600. Remove temporary copies after use.
 

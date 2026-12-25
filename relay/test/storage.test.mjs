@@ -242,7 +242,101 @@ test("the team asks, the reporter answers and the report returns to the queue", 
   assert.equal((await done.json()).status, "resolved");
   assert.equal((await post(path + "/status", { status: "toString" }, again.revision)).status, 412);
   assert.equal((await get(address)).status, "Resolved");
-  assert.equal((await call(address, { method: "POST", body: "PK", type: "application/zip" })).status, 415);
+  assert.equal((await call(address, { method: "POST", body: "{}", type: "application/json" })).status, 415);
+});
+
+test("a reply can bring files, now or later, and they stay beside the original", async t => {
+  const { send, call, get, pending, post, db, env, objects } = setup(t);
+  const sent = await report({ "a.txt": "original" });
+  const { report: address } = await (await send(sent)).json();
+  const original = await (await call(address + "/bundle")).arrayBuffer();
+  const say = async (reply, who) => {
+    const body = await packReport(reply, true);
+    return call(address, { who, method: "POST", body, type: body.type });
+  };
+
+  // The same name as in the original, and no words.
+  const first = await report({ "a.txt": "added" }, "");
+  assert.equal((await say(first, other)).status, 404);
+  assert.equal((await say(first)).status, 204);
+  assert.equal((await say(first)).status, 204);
+  assert.equal((await say(await report({ "more.txt": "more" }, ""))).status, 204);
+  const changed = await writeReport({ message: "", fields: { id: first.fields.id }, files: [new File(["changed"], "a.txt")] });
+  assert.equal((await say(changed)).status, 409);
+
+  const late = await report({ "clip.mov": "movie", "b.txt": "bee" }, "And this");
+  const waiting = await say(await withoutFiles(late));
+  assert.equal(waiting.status, 200);
+  const { uploads } = await waiting.json();
+  assert.deepEqual(Object.keys(uploads), ["attachments/b.txt", "attachments/clip.mov"]);
+  const put = (path, body, who) => call(uploads[path], { who, method: "PUT", body });
+  assert.equal((await put("attachments/clip.mov", "wrong")).status, 400);
+  assert.equal((await put("attachments/clip.mov", "movie", other)).status, 404);
+  assert.equal((await pending())[0].missing, 2);
+  const both = await Promise.all([put("attachments/clip.mov", "movie"), put("attachments/b.txt", "bee")]);
+  assert.deepEqual(both.map(({ status }) => status), [204, 204]);
+  assert.equal((await pending())[0].missing, 0);
+
+  const item = await get(address);
+  assert.deepEqual(item.missing, []);
+  const [one, , two] = item.messages;
+  assert.deepEqual(Object.keys(one), ["id", "time", "from", "text", "bundle"]);
+  assert.deepEqual([one.text, two.text], ["", "And this"]);
+  const saved = await readReport(await (await call(two.bundle)).blob());
+  assert.equal(await saved.files.get("attachments/clip.mov").text(), "movie");
+  assert.equal((await call(two.bundle, { who: other })).status, 404);
+  assert.deepEqual(await (await call(address + "/bundle")).arrayBuffer(), original);
+  assert.equal(await (await call(`${address}/files/attachments%2Fa.txt`)).text(), "original");
+  assert.equal(await (await call(`${address}/messages/${one.id}/files/attachments%2Fa.txt`)).text(), "added");
+  for (const path of [`/messages/${one.id}`, `/messages/${crypto.randomUUID()}/bundle`, `/messages/${one.id}/files/attachments%2Fno`])
+    assert.equal((await call(address + path)).status, 404, path);
+
+  const [{ id, revision }] = await pending();
+  const read = await get("/sync/reports/" + id, { who: sync, revision });
+  assert.deepEqual(read.files.map(({ path }) => path), ["attachments/a.txt"]);
+  assert.deepEqual(read.messages[2].files.map(({ path, missing }) => [path, missing]), [["attachments/b.txt", false], ["attachments/clip.mov", false]]);
+  const file = `/sync/reports/${id}/messages/${two.id}/files/attachments%2Fb.txt`;
+  assert.equal(await (await call(file, { who: sync, revision })).text(), "bee");
+  assert.equal((await call(file, { who: sync })).status, 412);
+  assert.equal((await post(`/sync/reports/${id}/messages/${two.id}/status`, { status: "closed" }, revision)).status, 404);
+
+  assert.equal((await call(address, { method: "DELETE" })).status, 204);
+  assert.equal((await call(two.bundle)).status, 410);
+  assert.doesNotMatch(JSON.stringify(db.prepare("SELECT * FROM reports").all()), /And this|clip/);
+  db.exec("UPDATE objects SET purge_after=0 WHERE purge_after IS NOT NULL");
+  await cleanup(env);
+  assert.equal(objects.size, 0);
+});
+
+test("replies sent at the same time all arrive, and repeats fill in what was missing", async t => {
+  const { markdown, call, get, db, env, objects } = setup(t);
+  const { report: address } = await (await markdown("Hi")).json();
+  const replies = await Promise.all(["one", "two", "three"].map(name => report({ [name]: name }, name)));
+  const say = async reply => call(address, { method: "POST", body: await packReport(reply, true), type: "application/zip" });
+  assert.deepEqual((await Promise.all(replies.map(say))).map(({ status }) => status), [204, 204, 204]);
+  assert.equal((await get(address)).messages.length, 3);
+
+  const whole = await report({ "late.txt": "late" });
+  const without = await withoutFiles(whole);
+  assert.equal((await say(without)).status, 200);
+  assert.equal((await say({ ...without, files: whole.files })).status, 204);
+  // Nothing that a conversation refers to expires.
+  db.exec("UPDATE objects SET purge_after=0 WHERE purge_after IS NOT NULL");
+  await cleanup(env);
+  for (const { bundle } of (await get(address)).messages) assert.equal((await call(bundle)).status, 200);
+  assert.equal(objects.size, 4);
+});
+
+test("a conversation from before replies had files goes on", async t => {
+  const { send, call, get, markdown, db } = setup(t);
+  const { report: address } = await (await send(await report({ "a.txt": "abc" }))).json();
+  const old = { id: crypto.randomUUID(), time: "2026-12-20T00:00:00.000Z", from: "reporter", text: "Earlier" };
+  db.prepare("UPDATE reports SET requests=?").run(JSON.stringify([old]));
+  assert.deepEqual((await get(address)).messages, [old]);
+  assert.equal((await markdown(`---\nid: ${old.id}\n---\nEarlier`, address)).status, 204);
+  assert.equal((await markdown("Now", address)).status, 204);
+  assert.deepEqual((await get(address)).messages.map(({ text }) => text), ["Earlier", "Now"]);
+  assert.equal((await call(`${address}/messages/${old.id}/bundle`)).status, 404);
 });
 
 test("the reply form works only from this site", async t => {
@@ -257,6 +351,30 @@ test("the reply form works only from this site", async t => {
   assert.equal((await submit(origin)).status, 303);
   assert.deepEqual((await get(address)).messages.map(m => m.text), ["Yes & no"]);
   assert.match(await (await call(page)).text(), /Yes &amp; no/);
+});
+
+test("the reply form takes files, with or without words", async t => {
+  const { send, call, get } = setup(t);
+  const { report: address, page } = await (await send(await report({ "a.png": "original" }))).json();
+  const submit = (text, files) => {
+    const body = new FormData();
+    body.set("id", crypto.randomUUID());
+    body.set("text", text);
+    // What a browser sends when nobody chose a file.
+    for (const file of files ?? [new File([], "")]) body.append("files", file);
+    const request = new Request(new URL(page + "/reply"), { method: "POST", body, headers: { Origin: origin } });
+    return request.arrayBuffer().then(body => call(page + "/reply", { method: "POST", from: origin, type: request.headers.get("Content-Type"), body }));
+  };
+  assert.equal((await submit("Words")).status, 303);
+  assert.equal((await submit(" ")).status, 303);
+  assert.equal((await submit("", [new File(["one"], "a.png"), new File(["two"], "a.png")])).status, 303);
+  const { messages } = await get(address);
+  assert.deepEqual(messages.map(({ text, bundle }) => [text, Boolean(bundle)]), [["Words", false], ["", true]]);
+  const saved = await readReport(await (await call(messages[1].bundle)).blob());
+  assert.deepEqual([...saved.files.keys()], ["attachments/a (2).png", "attachments/a.png"]);
+  const html = await (await call(page)).text();
+  assert.ok(html.includes(`/messages/${messages[1].id}/files/attachments%2Fa%20(2).png?show`));
+  assert.equal((await call(page + "/reply", { method: "POST", from: origin, type: "multipart/form-data; boundary=x", body: "junk" })).status, 400);
 });
 
 test("removing keeps only the ID", async t => {

@@ -1,16 +1,9 @@
 <div class="demo">
-  <div class="between">
-    <span class="tag">Sandbox · single user</span
-    ><a href="start.html">How it works →</a>
-  </div>
-  <section id="tasks" class="panel" style="margin-top: 20px">
+  <section id="tasks" class="panel">
     <div class="between">
       <h1 data-ufb-share>Little List</h1>
       <button id="sent" class="secondary">Sent →</button>
     </div>
-    <p class="muted">
-      A tiny task list for trying the web SDK. Tasks reset on reload.
-    </p>
     <form id="new">
       <input
         id="task"
@@ -18,7 +11,7 @@
         placeholder="Add a task…"
         required
         maxlength="180"
-      /><button>Add</button>
+      /><button class="secondary">Add</button>
     </form>
     <div id="list" data-ufb-private></div>
     <div class="between">
@@ -34,7 +27,8 @@
     </div>
     <div id="reports"></div>
   </section>
-  <p class="muted" id="demo-info" style="margin-top: 20px">
+  <p style="margin-top: 20px"><a href="web.html#embedding">Web SDK example →</a></p>
+  <p class="muted" id="demo-info">
     Use sample data. The local demo shares one inbox with anyone who can access
     the receiver. On a static copy, use Save a copy.
   </p>
