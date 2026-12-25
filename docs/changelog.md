@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- A conversation in the private tracker in `relay/` reads like an email thread, with each message’s pictures and files in place. Its reply box takes files, with or without words.
 - The private tracker in `relay/` takes files with a reply, so people can add to a report after sending it. `ufb tracker` numbers them after the report’s own files.
 - **The website is easier to get around.** The sidebar lists the sections of the open page, every section has its own link, and code examples have a **Copy** button. Search marks what it matched. The home page shows the app.
 - The private tracker in `relay/` has a new look. The list stays beside the open report, questions that wait for you come first, and you can search. Pictures appear where the message puts them, and times are in your time zone.

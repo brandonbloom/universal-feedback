@@ -95,28 +95,21 @@ ul { list-style: none; }
 .file { display: flex; align-items: center; gap: .6rem; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .6rem; color: inherit; font-size: .9375rem; text-decoration: none; }
 a.file:hover { background: var(--hover); }
 .file .icon { color: var(--quiet); }
-.talk { display: grid; gap: 1rem; margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-.talk article { justify-self: start; max-width: 85%; }
-.talk .mine { justify-self: end; }
-.talk header { padding: 0 .9rem .2rem; font-size: .8125rem; color: var(--quiet); }
-.talk .mine header { text-align: right; }
-.talk article > * + * { margin-top: .4rem; }
-.talk .story { gap: .4rem; margin-top: 0; }
-.talk .mine .story { justify-items: end; }
-.talk .mine :is(.gallery, .files) { justify-content: end; }
-.talk .picture img { max-height: 20rem; }
-.talk .message { width: fit-content; padding: .6rem .9rem; border-radius: 1.1rem; border-bottom-left-radius: .3rem; background: var(--blue-soft); }
-.talk .mine .message { width: fit-content; margin-left: auto; border-radius: 1.1rem; border-bottom-right-radius: .3rem; background: var(--field); }
-.reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .2rem .4rem; margin-top: 1.5rem; padding: .35rem; border: 1px solid var(--line); border-radius: 1rem; }
-.reply:focus-within { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
-.reply textarea { grid-column: 1 / -1; width: 100%; min-height: 2.5rem; max-height: 16rem; padding: .5rem .65rem; resize: none; field-sizing: content; font: inherit; color: inherit; background: none; border: 0; outline: 0; }
-@supports not (field-sizing: content) { .reply textarea { height: 4.5rem; } }
+.talk { margin-top: 1.25rem; }
+.talk article { padding: 1.1rem 0 1.35rem; border-top: 1px solid var(--line); }
+.talk header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
+.talk header time { font-size: .875rem; color: var(--quiet); }
+.talk header + .story { margin-top: .4rem; }
+.talk header + :is(.gallery, .files) { margin-top: .75rem; }
+.reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+.reply textarea { grid-column: 1 / -1; width: 100%; min-height: 4.5rem; max-height: 20rem; padding: .6rem .8rem; resize: none; field-sizing: content; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: .7rem; }
+.reply textarea:focus { border-color: var(--blue); outline: 1px solid var(--blue); outline-offset: -2px; }
 textarea::placeholder, input::placeholder { color: var(--quiet); opacity: 1; }
 button { min-height: 2.5rem; padding: 0 1.1rem; font: inherit; font-weight: 600; color: var(--paper); background: var(--ink); border: 0; border-radius: .7rem; cursor: pointer; }
 button:hover { opacity: .88; }
 button:active { transform: scale(.97); }
 /* The whole row takes a click or a dropped file. Once there is one, the browser's own field names it. */
-.attach { position: relative; display: flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .55rem; border-radius: .7rem; color: var(--quiet); font-size: .9375rem; cursor: pointer; }
+.attach { position: relative; display: flex; margin-left: -.55rem; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .55rem; border-radius: .7rem; color: var(--quiet); font-size: .9375rem; cursor: pointer; }
 .attach:hover { color: var(--ink); background: var(--hover); }
 .attach:focus-within:has(:focus-visible) { outline: 2px solid var(--blue); }
 .attach input { flex: 1; min-width: 0; padding: .5rem 0; font: inherit; color: var(--ink); outline: 0; cursor: pointer; }
@@ -262,10 +255,15 @@ function written(item) {
   return (story.length ? `<div class="story">${story.join("")}</div>` : "") + group("gallery", shown) + group("files", others);
 }
 
+/** Show one message of the conversation, which reads like an email thread. */
+function message(from, time, zone, item) {
+  return `<article><header><strong${from === "Question" ? ` class="asked"` : ""}>${from}</strong>${when(time, zone)}</header>${written(item)}</article>`;
+}
+
 function entry({ id, time, from, text, files, missing }, report, zone, asking) {
   const team = from === "team";
-  return `<article${team ? "" : ` class="mine"`}><header><strong>${team ? asking ? "Question" : "Reply" : "You"}</strong> · ${when(time, zone)}</header>
-    ${written({ address: `${report}/messages/${encodeURIComponent(id)}`, message: text, files, missing })}</article>`;
+  return message(team ? asking ? "Question" : "Reply" : "You", time, zone,
+    { address: `${report}/messages/${encodeURIComponent(id)}`, message: text, files, missing });
 }
 
 function report(item, { here, zone }, heading) {
@@ -277,9 +275,9 @@ function report(item, { here, zone }, heading) {
   const optional = `required aria-required="false" aria-invalid="false"`;
   return `<main class="pane">${back(here)}
     <${heading} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${heading}>
-    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${when(item.received, zone)} · ${escape(ref)}</span></div>
-    ${written({ ...item, address })}
-    ${messages.length ? `<section class="talk" aria-label="Conversation">${messages.map((message, i) => entry(message, address, zone, needsReply && i === messages.length - 1)).join("")}</section>` : ""}
+    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${escape(ref)}</span></div>
+    <section class="talk" aria-label="Conversation">${message("You", item.received, zone, { ...item, address })}
+      ${messages.map((message, i) => entry(message, address, zone, needsReply && i === messages.length - 1)).join("")}</section>
     <form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="id" value="${crypto.randomUUID()}">
       <textarea name="text" rows="1" maxlength="16384" placeholder="${prompt}" aria-label="${prompt}" ${optional}></textarea>

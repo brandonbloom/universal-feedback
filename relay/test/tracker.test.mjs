@@ -27,7 +27,7 @@ test("a report shows inert text, its files and the conversation", async () => {
   assert.match(html, /&lt;button&gt;&quot;&amp;/);
   assert.ok(html.includes(`href="/reports/${item.id}/files/attachments%2F%3Cbutton%3E%22%26" download`));
   assert.match(html, /late\.json<\/bdi> <span class="quiet">hasn’t arrived yet/);
-  assert.match(html, /<strong>Question<\/strong>[^]*&lt;script&gt;\?/);
+  assert.match(html, /<strong class="asked">Question<\/strong>[^]*&lt;script&gt;\?/);
   assert.ok(html.includes(`method="post" action="/tracker/${item.id}/reply"`));
 });
 

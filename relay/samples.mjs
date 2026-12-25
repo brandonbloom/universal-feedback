@@ -41,7 +41,7 @@ const samples = [
   { age: 20 * 6e4, subject: "Search results appear twice", message: "Every result shows up two times when I search from the home page.", ask: "Which browser are you using?" },
   { age: 3 * hour, subject: "Search filters reset on return", status: "in_progress", files: [catalog],
     message: "I filtered the list and opened a result.\n\n![The filtered list](attachments/results.png)\n\nThen I went back, and every result was there again.",
-    added: { message: "It happens with a saved search too, but only on a small screen.", files: [phone] } },
+    added: { message: "I tried a few more things tonight. With one filter, the list comes back whole about half the time. With two or more, it happens every time I use the back button.\n\nIt happens with a saved search too, but only on a small screen. If I open the result in a new tab and close it, the filters are still there.", files: [phone] } },
   { age: 5 * hour, message: "Can the weekly summary come on Sunday evening instead of Monday morning? I plan the week on Sundays." },
   { age: day, subject: "Checkout button hidden", status: "resolved", message: "On my phone, the button sits under the keyboard until I scroll.",
     files: [phone, new File([JSON.stringify({ sample: "x".repeat(18e3) })], "console.json")],
