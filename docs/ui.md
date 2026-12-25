@@ -232,13 +232,21 @@ Don’t announce what people can already see, such as a file they just attached.
 
 ### One button, and a menu for the rest
 
-There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. Everything else about finishing the draft is in the menu beside it, without repeating the button. Don’t add separate links for those actions. A small embedded form with one action needs no menu.
+There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. The menu beside it holds only other things about sending, without repeating the button: **Save a Copy…** and marking a security problem, which changes where the report goes. Leave the menu out when it would be empty.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 
+### Everything is added from one row
+
+One row of buttons adds everything to the draft: files, a capture, **From**, a signature, the app’s details and any field the receiver asks for. Show the most likely ones as buttons, starting with files and capture. Put the rest in a **+** menu at the end of the row, by name. A suggestion the person dismissed moves there too.
+
+Leave out what is already in the draft and what this destination can’t use. A field the receiver requires is in the draft from the start. Adding a field puts the cursor in it, and removing it puts it back in the row.
+
+On iPhone, iPad, Mac and Android, use the system’s own toolbar and menus for this. Deleting a draft and starting another belong to the draft as a whole, so they are neither in this row nor in the menu beside **Send**. Put them at the top of the draft or where the platform has them.
+
 ### An email ends with a signature
 
-The line about UFB is a signature. Show it in gray where it will be sent, with an **×** that leaves it out of this draft. A menu brings it back. Where an app has settings, they hold the text and the usual choice, in an editor with room for several lines. Changing one draft never changes the usual choice.
+The line about UFB is a signature. Show it in gray where it will be sent, with an **×** that leaves it out of this draft. The **+** menu brings it back. Where an app has settings, they hold the text and the usual choice, in an editor with room for several lines. Changing one draft never changes the usual choice.
 
 ### Marks and colors mean one thing
 
