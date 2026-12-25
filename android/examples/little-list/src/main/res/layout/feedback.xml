@@ -82,14 +82,14 @@
                                 android:id="@+id/name"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/text"
+                                android:textColor="?android:textColorPrimary"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:id="@+id/detail"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/muted"
+                                android:textColor="?android:textColorSecondary"
                                 android:textSize="14sp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -113,7 +113,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/line" />
+        android:background="?android:listDivider" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -127,26 +127,20 @@
 
         <TextView
             android:id="@+id/error"
+            style="@style/Error"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
             android:layout_weight="1"
             android:accessibilityLiveRegion="polite"
             android:gravity="end"
-            android:textColor="@color/error"
             android:textSize="14sp" />
 
         <Button
             android:id="@+id/save"
+            style="@style/MainButton"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:background="@drawable/button"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:stateListAnimator="@null"
-            android:text="@string/save"
-            android:textAllCaps="false"
-            android:textColor="@color/button_text"
-            android:textSize="16sp" />
+            android:layout_height="wrap_content"
+            android:text="@string/save" />
     </LinearLayout>
 </LinearLayout>

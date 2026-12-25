@@ -1,4 +1,3 @@
 <resources>
-    <style name="Base" parent="android:Theme.Material" />
-    <style name="BaseDialog" parent="android:Theme.Material.Dialog.Alert" />
+    <style name="App" parent="android:Theme.DeviceDefault" />
 </resources>

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Error">
+        <item name="android:textColor">?android:colorError</item>
+    </style>
+</resources>

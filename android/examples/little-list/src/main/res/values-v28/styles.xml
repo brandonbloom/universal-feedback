@@ -1,0 +1,3 @@
+<resources>
+    <style name="MainButton" parent="android:Widget.DeviceDefault.Button.Colored" />
+</resources>
