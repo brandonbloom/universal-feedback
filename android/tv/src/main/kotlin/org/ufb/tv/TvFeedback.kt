@@ -55,10 +55,24 @@ class TvFeedback(private val activity: Activity, private val sender: Sender) {
         val details = fields()
         Screenshot.capture(activity) { picture ->
             opening = false
-            if (!activity.isFinishing && !activity.isDestroyed)
-                show(Draft(details, picture, includesScreenshot).also { draft = it })
+            if (!activity.isFinishing && !activity.isDestroyed) show(details, picture)
         }
     }
+
+    /**
+     * Open feedback with a picture that the app already has, such as one from a player that has
+     * since closed. An unsent draft keeps its own picture. Does nothing if feedback is open.
+     *
+     * @param screenshot A JPEG, or null for none.
+     */
+    fun open(screenshot: ByteArray?) {
+        if (isOpen) return
+        draft?.let { return show(it) }
+        show(fields(), screenshot)
+    }
+
+    private fun show(details: Map<String, String>, picture: ByteArray?) =
+        show(Draft(details, picture, includesScreenshot).also { draft = it })
 
     /** Close the screen and keep the draft. Call this from the activity's onDestroy. */
     fun close() {
