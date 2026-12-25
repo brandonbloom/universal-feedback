@@ -1,4 +1,5 @@
 /** @module drafts */
+import { randomID } from "./id.js";
 
 const done = tx => new Promise((resolve, reject) => {
   tx.oncomplete = resolve;
@@ -27,7 +28,7 @@ export async function openDrafts(name) {
   const copies = new WeakMap();
   function copy(file) {
     if (!copies.has(file)) copies.set(file, file.arrayBuffer().then(bytes =>
-      ({ key: crypto.randomUUID(), file: new File([bytes], file.name, { type: file.type }) })));
+      ({ key: randomID(), file: new File([bytes], file.name, { type: file.type }) })));
     return copies.get(file);
   }
   const begin = mode => {

@@ -1,13 +1,13 @@
 # Web SDK
 
-[Official SDKs](clients.html) · Alpha 0.2.0
+[Official SDKs](clients.html) · Alpha 0.3.0
 
 The Web SDK supports both [embedded and standalone feedback](model.html#feedback-entry). The difference is who provides the composer. See [what loads when](#sizes) for the cost of adding a Feedback button.
 
 <h2 id="install">Install</h2>
 
 ```sh
-npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.2.0/fulbloom-ufb-0.2.0.tgz
+npm install --save-exact https://github.com/brandonbloom/universal-feedback/releases/download/web-v0.3.0/fulbloom-ufb-0.3.0.tgz
 ```
 
 Each [release](https://github.com/brandonbloom/universal-feedback/releases) has one version, which never changes. The package isn't on the npm registry yet. Any alpha version can change the API, so read the [changelog](changelog.html) before you move to a newer one.
@@ -116,7 +116,7 @@ Choose **Annotate** from an image or video’s menu. Pick a point on an image or
 
 ## Match your site
 
-The composer inherits CSS custom properties from the document body. Set both accent colors together so the button label stays readable. Check both system appearances. Omit the properties for the [UFB theme](branding.html).
+The composer inherits CSS custom properties from the document body. Set both accent colors together so the button label stays readable. The form is dark or light as the system is, unless your page’s `color-scheme` is only `dark` or only `light`. Omit the properties for the [UFB theme](branding.html).
 
 ```css
 body {
@@ -131,6 +131,8 @@ body {
   }
 }
 ```
+
+Keys typed in the form don’t reach your page’s own shortcuts. A listener that captures still sees them, with the form’s element, `[data-ufb-composer]`, as their target. Have it ignore those.
 
 <h2 id="from">Say who it's from</h2>
 

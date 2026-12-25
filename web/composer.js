@@ -11,7 +11,11 @@ import {
   feedbackReference, nextFeedbackNumber, prepareReport, reportFilename, sendProblem, validateSubject,
 } from "./draft.js";
 import { plainText } from "./message.js";
+import { randomID } from "./id.js";
 import { packReport } from "./report.js";
+
+const dark = `color-scheme:dark;--ink:#f0f1f3;--muted:#a9b0b9;--paper:#1f2226;--soft:#2a2e33;--edge:#3b4047;
+    --brand:var(--ufb-accent,#f0f1f3);--on-brand:var(--ufb-on-accent,#1b1d21);--tint:#343940`;
 
 export function openComposer({
   fields = {},
@@ -38,6 +42,11 @@ export function openComposer({
   // Lets shake.js see that a draft is open.
   host.toggleAttribute("data-ufb-composer", true);
   const root = host.attachShadow({ mode: "open" });
+  // Keys typed here are not the page's shortcuts. The page only sees this host, not the field inside it.
+  if (!tool) for (const type of ["keydown", "keypress", "keyup"]) host.addEventListener(type, event => event.stopPropagation());
+  // A page that is always dark or always light keeps its form that way. Any other follows the system.
+  const scheme = getComputedStyle(document.body).colorScheme.replace("only", "").trim();
+  if (scheme === "dark" || scheme === "light") host.dataset.scheme = scheme;
   root.innerHTML = `<style>
   :host{all:initial}
   *{box-sizing:border-box}
@@ -64,9 +73,8 @@ export function openComposer({
   .composer>header,#proposal{padding-inline:20px}
   dialog[data-file-drag]::after{content:"Drop to attach";position:absolute;inset:8px;display:grid;place-items:center;z-index:9;pointer-events:none;
     font-size:16px;font-weight:600;border:2px dashed var(--brand);border-radius:10px;background:color-mix(in srgb,var(--paper) 88%,transparent)}
-  @media(prefers-color-scheme:dark){
-    dialog{color-scheme:dark;--ink:#f0f1f3;--muted:#a9b0b9;--paper:#1f2226;--soft:#2a2e33;--edge:#3b4047;--brand:var(--ufb-accent,#f0f1f3);--on-brand:var(--ufb-on-accent,#1b1d21);--tint:#343940}
-  }
+  @media(prefers-color-scheme:dark){:host(:not([data-scheme=light])) dialog{${dark}}}
+  :host([data-scheme=dark]) dialog{${dark}}
   [hidden]{display:none!important}
   :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
   h2{margin:0;font-size:18px;line-height:1.25;letter-spacing:-.2px}
@@ -110,8 +118,10 @@ export function openComposer({
   #annotations p{white-space:pre-wrap;margin:0}#annotations small{margin:4px 0}
 
   #context{border-top:1px solid var(--edge);font-size:13px;padding:7px 0}
-  #context label{cursor:pointer;display:flex;align-items:center;gap:8px;padding:3px 0}
-  #context small{margin:0;min-width:0}
+  #context label{cursor:pointer;display:flex;align-items:start;gap:8px;padding:3px 0}
+  #context input{margin-top:1px}
+  #context span{flex:none}
+  #context small{margin:0;min-width:0;font-size:inherit;overflow-wrap:anywhere}
   #privacy summary{padding:6px 0;font-size:13px;color:var(--muted);font-weight:400}
   #privacy .line{margin-top:4px}
   #identifier{flex:1 1 155px}
@@ -547,7 +557,9 @@ export function openComposer({
     function context(id, caption, value, enabled, change) {
       const label = document.createElement("label"),
         check = document.createElement("input"),
+        name = document.createElement("span"),
         details = document.createElement("small");
+      name.textContent = caption.replace(/^Include (.)/, (_, first) => first.toUpperCase());
       check.type = "checkbox";
       check.checked = enabled;
       check.onchange = () => {
@@ -558,7 +570,7 @@ export function openComposer({
       details.textContent = value;
       check.setAttribute("aria-describedby", id);
       check.setAttribute("aria-label", caption);
-      label.append(check, caption.replace(/^Include (.)/, (_, first) => first.toUpperCase()), details);
+      label.append(check, name, details);
       section.append(label);
     }
     const { app, version, ...others } = about;
@@ -1149,7 +1161,7 @@ export function openComposer({
       if (Date.now() - old.edited > 30 * 864e5) await store.remove(old.id);
       else if (!saved && !old.copied && old.beginning === beginning && (release = await claimDraft(old.id))) saved = old;
     }
-    draftId = saved?.id ?? crypto.randomUUID();
+    draftId = saved?.id ?? randomID();
     if (!saved) release = await claimDraft(draftId);
     if (!dialog.open) release?.();
     if (!saved || touched || busy || !dialog.open) return;
