@@ -55,6 +55,16 @@ An app can open its embedded form when someone [shakes their phone](web.html#sha
 - Ignore a shake while a draft is open. On iPhone, a shake while typing means Undo.
 - Open an ordinary draft. Suggest a screenshot, and never include one because of a shake.
 
+### On a TV
+
+People hold a remote, sit far away and would rather talk than type. Feedback there is one short screen.
+
+- Picture the app before the screen covers it, and suggest the picture beside the message.
+- Open the keyboard straight away, because it has the microphone. On Android TV, keep the whole draft above it, and let its **Send** key send. On Apple TV the keyboard fills the screen, so come back to the draft with **Send** in focus.
+- Make every control reachable with the arrows, and make focus obvious from across a room.
+- Offer only **Send**. A TV has nowhere to save a copy.
+- Confirm over the app, and go back to what the person was watching.
+
 ### Who chooses the destination
 
 | | Embedded form | Standalone composer |

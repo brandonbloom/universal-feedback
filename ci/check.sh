@@ -21,9 +21,12 @@ if [[ "$suite" == basic ]]; then
       python -m py_compile tests/extension.py
       exit ;;
     live) python -m py_compile tests/live.py; exit ;;
-    android) gradle -p android testDebugUnitTest :little-list:assembleDebug; exit ;;
+    android) gradle -p android testDebugUnitTest :little-list:assembleDebug :little-list-tv:assembleDebug; exit ;;
     macos|ios)
-      if [[ "$project" == ios ]]; then bash -n ci/ios/testflight; else
+      if [[ "$project" == ios ]]; then
+        bash -n ci/ios/testflight
+        find swift/Sources/UFBTV swift/Examples/LittleListTV -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse
+      else
         swiftc -frontend -parse ci/evidence/scrub.swift
         python3 -m unittest discover -s apps/macos/Tests
       fi

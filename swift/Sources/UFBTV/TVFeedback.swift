@@ -84,7 +84,8 @@ final class FeedbackModel: ObservableObject {
                     guard delivery.missing.isEmpty else { return fail("Couldn’t send", canRetry: true) }
                     draft = nil
                     isOpen = false
-                    await confirm("\(delivery.ref ?? "Feedback") sent")
+                    let ref = delivery.ref ?? "Feedback"
+                    await confirm("\(ref.hasPrefix("#") ? "Feedback " : "")\(ref) sent")
                 } catch let error as InvalidReport {
                     isSending = false
                     fail(error.localizedDescription, canRetry: false)

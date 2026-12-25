@@ -70,9 +70,8 @@ internal class FeedbackScreen(context: Context, private val draft: Draft, privat
         }
         button.setOnClickListener { send(draft) }
 
-        val details = findViewById<TextView>(R.id.ufb_tv_details)
-        details.text = draft.fields.values.filter { it.isNotBlank() }.joinToString(" · ")
-        details.visibility = if (details.length() == 0) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.ufb_tv_details).text =
+            draft.fields.values.filter { it.isNotBlank() }.joinToString(" · ")
 
         val screenshot = draft.screenshot
         if (screenshot == null) picture.visibility = View.GONE else {
@@ -106,7 +105,7 @@ internal class FeedbackScreen(context: Context, private val draft: Draft, privat
         button.isEnabled = draft.isReady && !isSending
         if (isSending) button.setText(R.string.ufb_tv_sending)
         val included = draft.includesScreenshot
-        findViewById<View>(R.id.ufb_tv_image).alpha = if (included) 1f else 0.4f
+        findViewById<ImageView>(R.id.ufb_tv_image).imageAlpha = if (included) 255 else 100
         findViewById<TextView>(R.id.ufb_tv_picture_label).apply {
             setText(if (included) R.string.ufb_tv_remove_screenshot else R.string.ufb_tv_add_screenshot)
             setCompoundDrawablesRelativeWithIntrinsicBounds(

@@ -95,7 +95,9 @@ class TvFeedback(private val activity: Activity, private val sender: Sender) {
         screen?.isSending = false
         result.onSuccess {
             draft = null
-            val text = activity.getString(R.string.ufb_tv_sent, it.ref ?: activity.getString(R.string.ufb_tv_feedback))
+            val name = activity.getString(R.string.ufb_tv_feedback)
+            val ref = it.ref?.let { ref -> if (ref.startsWith("#")) "$name $ref" else ref } ?: name
+            val text = activity.getString(R.string.ufb_tv_sent, ref)
             Toast.makeText(activity.applicationContext, text, Toast.LENGTH_LONG).show()
             screen?.dismiss()
         }.onFailure {
