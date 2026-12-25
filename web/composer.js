@@ -129,11 +129,11 @@ export function openComposer({
   #actions button:hover:enabled{background:var(--tint)}
   #results pre{white-space:pre-wrap;max-height:115px;overflow:auto;font-size:13px;margin:4px 0 10px;color:var(--muted)}
   /* What went wrong sits beside the button that fixes it. The row keeps its height, so the button stays put. */
-  #word{flex:1;min-width:0;padding:0 8px;font-size:13px;line-height:18px;color:var(--muted);text-align:right;text-wrap:balance;overflow-wrap:anywhere}
+  #word{flex:1;min-width:0;display:flex;flex-direction:column;align-items:end;padding:0 8px;font-size:13px;line-height:18px;color:var(--muted);text-wrap:pretty;overflow-wrap:anywhere}
   #word:not(:has(#reason:not([hidden]),output:not(:empty,.quiet))){flex:none;padding:0}
   #reason,output{display:block;margin:0}
-  output.problem:not(:empty){color:var(--ink)}
-  output.problem:not(:empty)::before{content:"!";display:inline-grid;place-items:center;width:16px;height:16px;margin-right:7px;border-radius:50%;
+  output.problem:not(:empty){position:relative;padding-left:23px;color:var(--ink)}
+  output.problem:not(:empty)::before{content:"!";position:absolute;left:0;top:1px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;
     font:700 11px/1 system-ui;color:#fff;background:#c62f38}
   /* The tools are off after a failed send, so the reason gets their room. */
   footer:has(#edit:not([hidden]))>#toolbar{display:none}
@@ -186,7 +186,7 @@ export function openComposer({
     #head,#notice{margin-inline:16px}
     .composer>footer{padding-inline:8px 16px}
     .composer>footer:has(#reason:not([hidden]),output:not(:empty,.quiet)){flex-wrap:wrap}
-    #word:has(#reason:not([hidden]),output:not(:empty,.quiet)){flex:1 0 100%;order:-1;padding:0 0 4px 8px}
+    #word:has(#reason:not([hidden]),output:not(:empty,.quiet)){flex:1 0 100%;order:-1;align-items:start;padding:0 0 4px 8px}
     input,textarea,select,#subject-row input,#message-box #story textarea{font-size:16px}
   }
   @media(pointer:coarse){button{min-height:42px}#actions button,.line button{min-height:42px}}
