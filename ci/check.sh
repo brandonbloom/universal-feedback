@@ -110,7 +110,9 @@ case "$project" in
   live)
     make build site
     python tests/live.py ;;
-  android) gradle -p android testDebugUnitTest assembleRelease ;;
+  android)
+    gradle -p android testDebugUnitTest assembleRelease
+    bash ci/android-package.sh --check ;;
   macos|ios)
     command -v xcodegen || brew install xcodegen
     xcodegen generate --spec "apps/$project/project.yml"
