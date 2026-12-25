@@ -11,8 +11,8 @@ const isPicture = ({ file }) => /^image\/(png|jpeg|webp|gif)$/.test(file?.type);
  * @param {object} options
  * @param {HTMLElement} options.section Container for the suggestions.
  * @param {HTMLElement} options.form Container for the detail fields.
- * @param {HTMLElement} options.menu Where a dismissed suggestion stays in reach.
- * @param {HTMLElement} options.trigger Button that opens that menu.
+ * @param {HTMLElement} options.menu Where dismissed suggestions and optional fields stay in reach.
+ * @param {HTMLElement} options.trigger Button that opens that menu. The first fields go before it.
  * @param {object} options.media The draft's files, from mountMedia.
  * @param {Function} options.gather Runs a collector. Resolves to nothing if it fails.
  * @param {Function} options.attach Attaches files the person chose. Returns the new items.
@@ -22,7 +22,7 @@ const isPicture = ({ file }) => /^image\/(png|jpeg|webp|gif)$/.test(file?.type);
 export function mountSuggestions({
   section, form, menu, trigger, media, gather, attach, changed, report,
 }) {
-  let offers = [], details, loading = 0;
+  let offers = [], details, loading = 0, carrying;
   section.id = "suggestions";
   section.setAttribute("aria-label", "Suggestions");
   section.innerHTML = `<div class="line end"><strong>Suggested</strong>
@@ -63,14 +63,15 @@ export function mountSuggestions({
       if (item) media.detach(item);
       if (offer.answer) details.set(offer.field.name, "");
     }
+    const taken = offer.state === "in";
     offer.state = "out";
-    media.update();
+    if (taken) media.update();
+    else render();
   }
 
-  // The menu can be empty and hidden once everything is in the draft.
   function returnFocus(next = undefined) {
     if (next) next.focus();
-    else if (trigger.hidden) media.editor.focus();
+    else if ([...menu.children].every(item => item.hidden)) media.editor.focus();
     else trigger.focus();
   }
 
@@ -120,14 +121,32 @@ export function mountSuggestions({
         iconAction("Leave out " + offer.label, "close", settle(exclude), 16));
       return row;
     }));
-    // A dismissed suggestion stays within reach in the Add menu.
-    for (const button of menu.querySelectorAll(".offer")) button.remove();
+    // Optional fields and dismissed suggestions are added like anything else.
+    // Two fields fit in the row on a wide screen, and the menu has them on a narrow one.
+    for (const button of menu.parentNode.querySelectorAll(".ask, .offer")) button.remove();
+    const last = menu.querySelector("#add-signature");
+    (details?.waiting() ?? []).forEach((field, index) => {
+      const open = () => {
+        details.open(field);
+        render();
+      };
+      const button = action(field.label, field.label, open);
+      button.className = index < 2 ? "ask" : "offer";
+      menu.insertBefore(button, last);
+      if (index > 1) return;
+      const short = action("Add " + field.label, "", open);
+      const text = document.createElement("span");
+      text.textContent = field.label;
+      short.append(text);
+      short.className = "ask";
+      short.disabled = trigger.disabled;
+      trigger.before(short);
+    });
     for (const offer of usable().filter(offer => offer.state === "out")) {
       const button = action(offer.label, offer.label, () => include(offer));
       button.classList.add("offer");
-      menu.append(button);
+      menu.insertBefore(button, last);
     }
-    trigger.hidden = !menu.childElementCount;
   }
   all.onclick = async () => {
     for (const offer of undecided()) await include(offer);
@@ -138,7 +157,7 @@ export function mountSuggestions({
     /** The answers on show, or undefined before a form loads. See mountForm. */
     get details() { return details; },
     /** Answers to carry into another form or a saved draft. See mountForm. */
-    given: () => details?.given() ?? [],
+    given: () => carrying ?? details?.given() ?? [],
     /** Offer something without adding it to the draft. */
     offer(...added) {
       offers.push(...added);
@@ -166,16 +185,19 @@ export function mountSuggestions({
      */
     async ask(fields, known = {}, answers) {
       const turn = ++loading;
+      // Another form can be asked for before this one loads.
+      carrying = answers ?? carrying;
       const tools = await import("./form.js");
       if (turn !== loading || !section.isConnected) return;
       const groups = tools.validateForm(fields).slice(0, 31);
       const wanted = groups.flatMap(group => group.fields);
       const asked = new Set(wanted.map(field => field.name));
-      const carried = (answers ?? api.given()).filter(answer =>
+      const carried = api.given().filter(answer =>
         asked.has(answer.field.name) || answer.shown && answer.value);
       const others = carried.filter(answer => !asked.has(answer.field.name))
         .map(({ field: { name, label, multiline, options } }) => ({ name, label, multiline, options }));
       if (others.length) groups.push({ label: "From your draft", fields: others });
+      carrying = undefined;
       known = { ...known, ...Object.fromEntries(carried.map(answer => [answer.field.name, answer.value])) };
       offers = offers.filter(offer => !offer.answer);
       for (const item of media.files) {
@@ -201,6 +223,7 @@ export function mountSuggestions({
           changed();
           render();
         },
+        removed: () => returnFocus(),
         chooseFile(field) {
           const input = document.createElement("input");
           input.type = "file";
@@ -333,6 +356,11 @@ const styles = `
   .detail label:has(textarea){grid-template-columns:minmax(0,1fr);gap:4px}
   .detail label span{color:var(--muted);font-size:13px}
   .detail :is(input,textarea,select){width:100%;background:var(--soft);border-color:transparent;border-radius:8px;padding:7px 10px;resize:none}
+  .detail.optional{display:flex;align-items:start;gap:4px}
+  .detail.optional>label{flex:1;min-width:0}
+  .detail.optional>button{margin-right:-8px}
+  .detail.optional:has(textarea){position:relative}
+  .detail.optional:has(textarea)>button{position:absolute;right:0;top:-6px}
   .detail textarea{min-height:58px;field-sizing:content}
   .detail :is(input,textarea,select):hover{border-color:var(--edge)}
   .detail small{margin:2px 0 4px calc(max(96px,30%) + 8px);font-size:12px}

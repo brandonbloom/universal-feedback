@@ -98,13 +98,27 @@ export function mountMedia({
 }) {
   const root = surface.getRootNode();
   const overlay = root === document ? document.body : root;
-  const files = [], urls = new Set();
+  const files = [], urls = new Set(), located = new WeakMap();
   shelves.id = "items";
   const story = document.createElement("div");
   story.id = "story";
   first.before(story);
   const editor = mountMessage(story, first, { show: item => mediaBlock(item, true), changed, prepareField });
   adoptStyles(root, styles);
+
+  // Most people don't expect a photo to say where it was taken.
+  async function warnOfLocations(warning) {
+    const media = files.filter(isMedia).map(item => item.file);
+    if (!media.length) return;
+    const { hasLocation } = await import("./location.js");
+    const found = await Promise.all(media.map(file => {
+      if (!located.has(file)) located.set(file, hasLocation(file).catch(() => false));
+      return located.get(file);
+    }));
+    const names = media.filter((_, index) => found[index]).map(file => file.name);
+    if (names.length) warning.textContent = names.length === 1 ? names[0] + " includes where it was taken." :
+      `${names[0]} and ${names.length - 1} more include where they were taken.`;
+  }
 
   function release(item) {
     if (!item.element) return;
@@ -399,12 +413,12 @@ export function mountMedia({
       section.append(summary, ...contents);
       shelves.append(section);
     }
-    if (files.length && !fixed) {
-      const warning = document.createElement("div");
-      const text = document.createElement("small");
-      text.textContent = "Check files and media metadata for private details. No automatic redaction.";
-      warning.append(text);
+    if (!fixed) {
+      const warning = document.createElement("small");
+      warning.id = "locations";
+      warning.setAttribute("role", "status");
       shelves.append(warning);
+      warnOfLocations(warning);
     }
     rendered();
   }
@@ -445,6 +459,7 @@ const styles = `
   #items>details,#items>div{border-top:1px solid var(--edge)}
   #items{font-size:14px}
   #items>details,#items>div{padding:6px 0 10px}
+  #locations{padding:6px 0 10px;overflow-wrap:anywhere}#locations:empty{display:none}
   #items summary{padding:6px 0;font-size:13px;color:var(--muted)}
   #items .line{margin-top:0;justify-content:space-between;font-size:14px;gap:8px;flex-wrap:nowrap}
   #items .line>.icon{color:var(--muted)}

@@ -16,7 +16,6 @@ export async function coverDetails(root, file) {
   panel.setAttribute("aria-label", "Cover details in " + file.name);
   panel.innerHTML = `
     <header><strong>Cover private details</strong><button type="button" class="plain">Cancel</button></header>
-    <small>Drag across anything you don’t want to share.</small>
     <div class="stage"></div>
     <div class="line"><button type="button">Add a box</button><button type="button">Undo</button></div>
     <small role="status"></small>
@@ -24,6 +23,7 @@ export async function coverDetails(root, file) {
   const find = selector => panel.querySelector(selector);
   const stage = find(".stage");
   source.alt = file.name;
+  source.title = "Drag to cover";
   source.draggable = false;
   source.style.touchAction = "none";
   stage.append(source);

@@ -38,8 +38,7 @@ export function designPreview(panel, layer, rect, initial = {}, readOriginal) {
       <label>Text color<input id="color" type="color"></label>
       <label>Padding (px)<input id="padding" type="number" min="0" max="96" placeholder="Auto"></label>
       <button id="reset-design" type="button">Reset</button>
-    </div>
-    <small>Preview only. The page stays unchanged.</small>`;
+    </div>`;
   panel.replaceChildren(controls);
   const sample = document.createElement("div");
   sample.className = "sample";
