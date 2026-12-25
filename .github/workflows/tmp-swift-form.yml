@@ -1,0 +1,24 @@
+# Temporary, for this branch only. Removed before merging.
+name: Try the shared form
+on:
+  push:
+    branches: [claude/project-thread-b702k5]
+    paths: [.github/workflows/tmp-swift-form.yml]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          (swift build --package-path swift 2>&1 | grep -E "error|warning: |Compiling|Build" | sort -u | grep -E "error|warning|Build" | head -80)
+          echo ===MAC; (swift build --package-path apps/macos --build-tests 2>&1 | grep -E "error:|Build|warning: var" | sort -u | head -100)
+          echo ===IOS; cd apps/ios; which xcodegen || brew install xcodegen >/dev/null; xcodegen generate >/dev/null; xcodebuild build-for-testing -scheme Feedback -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|TEST BUILD|BUILD" | sort -u | head -100
+# 1798241004
