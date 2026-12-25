@@ -1,5 +1,6 @@
 import Foundation
 import UFB
+@_spi(Apps) import UFBUI
 
 /// Local owner intent is scoped to the launch destination and the reviewed message.
 struct Approval {
