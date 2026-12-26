@@ -79,5 +79,5 @@ export async function authenticate(request, env, keys) {
     return { kind: "user", subject: await reporter(issuer, "service:" + payload.common_name) };
   }
   const person = await member(payload, issuer, env);
-  return person && { kind: "user", subject: person.subject };
+  return person && { kind: "user", subject: person.subject, ...listed(env.TEAM_EMAILS, person.email) && { team: true } };
 }

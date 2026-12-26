@@ -412,3 +412,60 @@ test("older rows stay as they are and out of sight", async t => {
   assert.equal((await markdown(`---\nid: ${id}\n---\nNew`)).status, 409);
   assert.equal(live.prepare("SELECT manifest FROM reports").get().manifest, '{"message":"Old"}');
 });
+
+test("only an operator sees everyone's reports, and can't act as their reporter", async t => {
+  const { markdown, send, call, get, db } = setup(t);
+  const boss = { kind: "user", subject: "boss", team: true };
+  await markdown("Mine alone", "/feedback", boss);
+  const theirs = await writeReport({ message: "Theirs", fields: { subject: "From two", from: "<b>Kim" }, files: [new File(["abc"], "a.txt")] });
+  const { report: address } = await (await send(theirs, other)).json();
+  const page = async (path, who) => {
+    const response = await call(path, { who });
+    return { status: response.status, html: await response.text() };
+  };
+
+  const list = await page("/tracker", boss);
+  assert.match(list.html, /From two[^]*&lt;b&gt;Kim[^]*Mine alone/);
+  const mine = await page("/tracker?mine=1", boss);
+  assert.match(mine.html, /Mine alone/);
+  assert.doesNotMatch(mine.html, /From two/);
+  const open = await page("/tracker/2", boss);
+  assert.match(open.html, /<strong><bdi>&lt;b&gt;Kim<\/bdi><\/strong>/);
+  assert.doesNotMatch(open.html, /action="\/tracker\/2\/reply"|<textarea/);
+  assert.match(open.html, /href="\/reports\/2\/bundle"/);
+  assert.equal(await (await call("/reports/2/files/attachments%2Fa.txt", { who: boss })).text(), "abc");
+  assert.equal((await call("/reports/2/bundle", { who: boss })).status, 200);
+  assert.match((await page("/tracker?q=theirs", boss)).html, /From two/);
+
+  // Apps list only the operator's own, and nothing that changes a report works.
+  assert.equal((await get("/reports", { who: boss })).reports.length, 1);
+  for (const path of ["/reports/2", new URL(address).pathname]) {
+    assert.equal((await call(path, { who: boss })).status, 404);
+    assert.equal((await call(path, { who: boss, method: "DELETE" })).status, 404);
+    assert.equal((await markdown("Hi", path, boss)).status, 404);
+    assert.equal((await call(path + "/files/attachments%2Fa.txt", { who: boss, method: "PUT", body: "abc" })).status, 404);
+  }
+
+  // A question for someone else doesn't wait for the operator.
+  db.exec("UPDATE reports SET status='needs_info' WHERE number=2");
+  const asked = await page("/tracker", boss);
+  assert.doesNotMatch(asked.html, /Needs your reply/);
+  assert.match(asked.html, /Needs information/);
+
+  // Without the role, numbers and parameters reach nothing more.
+  for (const path of ["/tracker/1", "/tracker/2", "/reports/2/bundle", "/reports/1/files/a", "/tracker?after=2"])
+    assert.equal((await page(path, other)).status, 404, path);
+  const own = await page("/tracker", other);
+  assert.doesNotMatch(own.html, /Mine alone|Everyone/);
+  assert.match(own.html, /My feedback/);
+});
+
+test("an operator can page through everyone's reports", async t => {
+  const { markdown, call } = setup(t);
+  for (let i = 1; i <= 52; i++) await markdown("Report " + i, "/feedback", i % 2 ? sender : other);
+  const boss = { ...sender, team: true };
+  const html = await (await call("/tracker", { who: boss })).text();
+  const next = /href="(\/tracker\?after=[^"]+)">Older/.exec(html)[1];
+  const older = await (await call(next.replaceAll("&amp;", "&"), { who: boss })).text();
+  assert.equal(older.match(/<li/g).length, 2);
+});

@@ -96,6 +96,8 @@ test("an agent acts for the person who signed in, and its sign-in opens nothing 
     await assert.rejects(agent({ aud }));
     assert.equal(await agent({ aud }, {...agents, MCP_AUD: aud}), undefined);
   }
+  assert.equal((await check("/tracker", human, agents)).team, true);
+  assert.equal("team" in await check("/tracker", { sub: "second", email: "other@example.org" }, agents), false);
   assert.equal(await agent({}, env), undefined);
   for (const path of ["/tracker", "/feedback", "/sync/reports"]) await assert.rejects(check(path, {...human, aud: "mcp"}, agents));
 });

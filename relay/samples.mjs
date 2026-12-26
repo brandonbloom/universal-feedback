@@ -1,4 +1,5 @@
 // Open the tracker's pages with made-up reports: npm run samples
+// To see them as an operator, who has everyone's: OPERATOR=1 npm run samples
 // Everything stays in memory, and restarting brings the samples back.
 import { createServer } from "node:http";
 import { crc32, deflateSync } from "node:zlib";
@@ -42,6 +43,10 @@ const samples = [
   { age: 3 * hour, subject: "Search filters reset on return", status: "in_progress", files: [catalog],
     message: "I filtered the list and opened a result.\n\n![The filtered list](attachments/results.png)\n\nThen I went back, and every result was there again.",
     added: { message: "I tried a few more things tonight. With one filter, the list comes back whole about half the time. With two or more, it happens every time I use the back button.\n\nIt happens with a saved search too, but only on a small screen. If I open the result in a new tab and close it, the filters are still there.", files: [phone] } },
+  { age: 4 * hour, by: "other", from: "Robin", subject: "Photos open upside down", files: [phone], ask: "Which phone took them?",
+    message: "Pictures from my old phone are upside down when I open them." },
+  { age: 7 * hour, by: "tv", message: "The picture froze after I paused, but the sound went on." },
+  { age: 2 * day, by: "other", from: "Robin", subject: "Search by color", status: "resolved", message: "I remember the color of the cover, never the title.", more: "You can now." },
   { age: 5 * hour, message: "Can the weekly summary come on Sunday evening instead of Monday morning? I plan the week on Sundays." },
   { age: day, subject: "Checkout button hidden", status: "resolved", message: "On my phone, the button sits under the keyboard until I scroll.",
     files: [phone, new File([JSON.stringify({ sample: "x".repeat(18e3) })], "console.json")],
@@ -54,11 +59,11 @@ const samples = [
 
 /** Fill an empty tracker by sending, asking and answering, as people and agents do. */
 export async function fill({ db, env }) {
-  const user = { kind: "user", subject: "sample" };
   const call = (identity, path, type, body, revision) => handle(new Request("http://localhost" + path, { method: "POST", body,
     headers: { "Content-Type": type, ...revision && { "If-Match": `"${revision}"` } } }), env, identity);
-  for (const { age, subject, message, files, status, ask, answer, more, added } of samples.toReversed()) {
-    const report = await writeReport({ message, fields: subject ? { subject } : {}, files });
+  for (const { age, by = "sample", from, subject, message, files, status, ask, answer, more, added } of samples.toReversed()) {
+    const user = { kind: "user", subject: by };
+    const report = await writeReport({ message, fields: { subject, from }, files });
     const body = await packReport(report);
     await call(user, "/feedback", body.type, body);
     const { id } = report.fields;
@@ -91,7 +96,7 @@ export async function serve(port) {
     const request = new Request("http://" + headers.host + url, { method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined });
     // Cloudflare says which time zone a visitor is in.
     request.cf = { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-    const response = await handle(request, store.env, { kind: "user", subject: "sample" });
+    const response = await handle(request, store.env, { kind: "user", subject: "sample", team: Boolean(process.env.OPERATOR) });
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
   });

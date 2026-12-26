@@ -39,7 +39,7 @@ Migration 4 adds a report number and changes no stored report. Older reports sta
 ## Boundaries
 
 - Require Access on the whole hostname, except `/device/*` once phones may send without a sign-in. Use a family policy and a separate service-only application on `/sync/*`. Configure `ACCESS_TEAM` (slug), distinct `ACCESS_AUD` and `SYNC_AUD`, exact service client ID `SERVICE_ID` and private comma-separated `HOUSEHOLD_EMAILS` from the family allowlist. Refresh the allowlist on membership changes. Never log request bodies, cookies, assertions or credentials.
-- Someone who signed in can send, read, answer and remove only their own reports. The opaque `X-UFB-Reporter` header on `/.well-known/ufb.json` lets an app bind a retry to the same account. Even that description needs a sign-in or a confirmed phone. Keep the native cookie scoped to the exact origin.
+- Someone who signed in can send, read, answer and remove only their own reports. The operators named in the Worker secret `TEAM_EMAILS`, separated by commas, can also read everyone else's on the tracker page. They must be in `HOUSEHOLD_EMAILS` too. The page calls the others by the name in the report's own `from`, which proves nothing. An operator's phone still reaches only its own reports. The opaque `X-UFB-Reporter` header on `/.well-known/ufb.json` lets an app bind a retry to the same account. Even that description needs a sign-in or a confirmed phone. Keep the native cookie scoped to the exact origin.
 - D1 holds each `feedback.md`, the conversation, a pseudonymous account or phone identifier and the status. Private R2 holds files. A report has at most 512 KiB of text and 32 MiB in total. Files that never arrive are listed as missing. Hourly cleanup deletes only objects that no report refers to. Removing a report leaves its ID, number and dates.
 - A reply can bring files, up to 32 MiB of them. Each stays with its message and is removed with the report. A whole report, with its conversation but without its files, takes at most 1.9 MB of text.
 
@@ -92,14 +92,14 @@ People can connect Claude, ChatGPT or another [MCP](https://modelcontextprotocol
 | --- | --- | --- |
 | `list_reports`, `read_report`, `view_file` | Everyone | Find and read their own reports, the conversation, pictures and text files |
 | `send_report`, `reply_to_report` | Everyone | Send feedback and reply, as that person |
-| `update_report` | The team | Set a status, with an optional message to the reporter |
+| `update_report` | Operators | Set a status, with an optional message to the reporter |
 
-For the team, the reading tools reach everyone's reports. Nothing can be removed here. This is off until all of it is done:
+For operators, the reading tools reach everyone's reports. Nothing can be removed here. This is off until all of it is done:
 
 1. Add the custom domain `feedback-mcp.fulbloom.com` to the Worker. It has a hostname of its own, because Managed OAuth changes how Access answers apps, and the apps rely on today's answers from `feedback.fulbloom.com`.
 2. Add an Access application for that whole hostname with the family policy, Managed OAuth and dynamic client registration.
 3. Set the Worker variable `MCP_AUD` to its audience. That audience must not be used for anything else. Deploys keep it.
-4. To let some people's agents work on everyone's reports, set the Worker secret `TEAM_EMAILS` to their addresses, separated by commas. They must be in `HOUSEHOLD_EMAILS` too.
+4. To let an operator's agents work on everyone's reports, [name the operator](#boundaries).
 
 Take out `MCP_AUD` to turn it off. An update names the `revision` that the agent read, so it can't miss a reply that came later. Results are cut at 64K characters, and files over 3 MB stay in the tracker. Tools label everything people wrote as data, but a model can still be misled by it, so let the client ask before it uses a tool that writes.
 

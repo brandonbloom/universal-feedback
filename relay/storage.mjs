@@ -109,6 +109,19 @@ async function owned(db, id, subject) {
   return row;
 }
 
+/**
+ * An ID is unique only for its reporter, so the team reaches other people's reports by number.
+ * Only pages and downloads use this. Everything that changes a report needs `owned`.
+ */
+async function readable(db, id, { subject, team }) {
+  if (!team || !/^\d{1,9}$/.test(id)) return owned(db, id, subject);
+  const row = await db.prepare(`SELECT * FROM reports WHERE number=? AND ${current}`).bind(Number(id)).first();
+  check(row, 404, missing);
+  return row;
+}
+
+const pageID = (row, subject) => row.subject === subject ? row.id : String(row.number);
+
 async function receive(request) {
   const type = kind(request);
   check(["text/markdown", "application/zip"].includes(type), 415, "Send text/markdown or application/zip.");
@@ -263,43 +276,54 @@ function describe(base, row, messages) {
 
 export const words = "coalesce(json_extract(manifest,'$.subject'),'') || ' ' || coalesce(json_extract(manifest,'$.message'),'')";
 
-/** Read up to 50 of someone's reports, newest first, after the one with the id `after` or from the row `from`. */
-async function history(db, subject, { after, from, query = "" }) {
-  const cursor = from ?? (after ? await owned(db, after, subject) : undefined);
-  const { results } = await db.prepare(`SELECT * FROM reports WHERE subject=? AND ${current}
+/** Read up to 50 of the reports someone may see, newest first, after the one with the id `after` or from the row `from`. */
+async function history(db, { subject, team }, { after, from, mine = !team, query = "" }) {
+  const cursor = from ?? (after ? await readable(db, after, { subject, team }) : undefined);
+  const { results } = await db.prepare(`SELECT * FROM reports WHERE (? OR subject=?) AND ${current}
     AND (received,storage_id) ${from ? "<=" : "<"} (?,?)
     AND (?='' OR '#' || number = '#' || ltrim(?,'#') OR instr(lower(${words}), lower(?)))
     ORDER BY received DESC,storage_id DESC LIMIT 51`)
-    .bind(subject, cursor?.received ?? "Z", cursor?.storage_id ?? "", query, query, query).all();
+    .bind(mine ? 0 : 1, subject, cursor?.received ?? "Z", cursor?.storage_id ?? "", query, query, query).all();
   const more = results.length > 50 && results.pop();
-  return { rows: results, next: more ? results.at(-1).id : undefined };
+  return { rows: results, next: more ? pageID(results.at(-1), subject) : undefined };
 }
 
-function pageItem(base, row) {
-  const { message, files } = JSON.parse(row.manifest);
+/** What a reporter called themselves. It proves nothing. */
+function claimed(markdown) {
+  const value = /^---\r?\n(?:(?!---)[^\n]*\n)*?from: *([^\r\n]+)/.exec(markdown)?.[1].trim();
+  if (!value?.startsWith('"')) return value;
+  try { return JSON.parse(value); } catch {}
+}
+
+function pageItem(base, row, subject) {
+  const { message, markdown, files } = JSON.parse(row.manifest);
   const messages = JSON.parse(row.requests).map(({ files = [], ...message }) => ({ ...message, files, missing: waiting(row, message.id) }));
-  return { ...describe(base, row, false), message, files, messages };
+  const item = { ...describe(base, row, false), message, files, messages };
+  return row.subject === subject ? item :
+    { ...item, id: pageID(row, subject), needsReply: false, reporter: claimed(markdown)?.slice(0, 80) || "Someone else" };
 }
 
 /** What the pages show beside a report. `row` is the open one, if any. */
-async function listing(request, db, subject, base, row) {
+async function listing(request, db, who, base, row) {
+  const { subject, team } = who;
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") ?? "").trim().slice(0, 200);
   const after = searchParams.get("after") ?? undefined;
+  const mine = !team || searchParams.has("mine");
   let from;
-  let { rows, next } = await history(db, subject, { after, query });
+  let { rows, next } = await history(db, who, { after, mine, query });
   // Someone can follow a link to a report that is too old for the first page.
-  if (row && !query && !rows.some(({ id }) => id === row.id) && row.status !== "needs_info")
-    ({ rows, next } = await history(db, subject, { from: from = row }));
+  if (row && !query && !rows.some(({ number }) => number === row.number) && row.status !== "needs_info")
+    ({ rows, next } = await history(db, who, { from: from = row, mine }));
   const part = Boolean(after || from);
   const { results: waiting } = part || query ? { results: [] } : await db.prepare(`SELECT * FROM reports
     WHERE subject=? AND ${current} AND status='needs_info' ORDER BY received DESC,storage_id DESC LIMIT 50`).bind(subject).all();
   const link = (after, q = query) => {
-    const text = String(new URLSearchParams({ ...after && { after }, ...q && { q } }));
+    const text = String(new URLSearchParams({ ...after && { after }, ...q && { q }, ...team && mine && { mine: 1 } }));
     return text && "?" + text;
   };
-  const items = list => list.map(row => pageItem(base, row));
-  return { reports: items(rows), waiting: items(waiting), query, part, next: next && link(next),
+  const items = list => list.map(row => pageItem(base, row, subject));
+  return { reports: items(rows), waiting: items(waiting), query, part, team, mine, next: next && link(next),
     here: link(from ? undefined : after), zone: request.cf?.timezone };
 }
 
@@ -374,7 +398,8 @@ export function site(origin, base) {
   };
 }
 
-async function userRoute(request, env, subject, prefix) {
+async function userRoute(request, env, who, prefix) {
+  const { subject } = who;
   const { DB: db } = env;
   const { origin, pathname } = new URL(request.url);
   const { method } = request;
@@ -386,11 +411,11 @@ async function userRoute(request, env, subject, prefix) {
     if (pathname === "/.well-known/ufb.json") return json(site(origin, base));
     if (pathname === "/security") return security();
     if (pathname === "/" || pathname === "/tracker") {
-      const list = await listing(request, db, subject, base);
+      const list = await listing(request, db, who, base);
       return tracker({ ...list, open: list.waiting[0] ?? list.reports[0] });
     }
     if (pathname === "/reports") {
-      const { rows, next } = await history(db, subject, { after: new URL(request.url).searchParams.get("after") });
+      const { rows, next } = await history(db, { subject }, { after: new URL(request.url).searchParams.get("after") });
       return json({ reports: rows.map(row => describe(base, row, false)), next: next && `${base}/reports?after=${next}` });
     }
   }
@@ -399,9 +424,10 @@ async function userRoute(request, env, subject, prefix) {
   const [, folder, id, message, action, name] =
     /^\/(tracker|reports)\/([^/]+)(?:\/messages\/([^/]+)(?=\/))?(?:\/([a-z]+)(?:\/([^/]+))?)?$/.exec(pathname) ?? [];
   check(folder && !(message && folder === "tracker"), 404, missing);
-  const row = await owned(db, id, subject);
   const route = [method, folder, action].filter(Boolean).join(" ");
-  if (route === "GET tracker") return detail(pageItem(base, row), await listing(request, db, subject, base, row));
+  const viewing = ["GET tracker", "GET reports files", "GET reports bundle"].includes(route);
+  const row = await (viewing ? readable(db, id, who) : owned(db, id, subject));
+  if (route === "GET tracker") return detail(pageItem(base, row, subject), await listing(request, db, who, base, row));
   if (route === "POST tracker reply") return answerForm(request, env, row);
   if (route === "GET reports") return json(describe(base, row, true));
   if (route === "POST reports") return answer(request, env, row, base);
@@ -502,7 +528,7 @@ export async function handle(request, env, identity) {
     }
     check(identity?.kind === "user" && typeof identity.subject === "string" && identity.subject, 403, "Sign in first.");
     check(!sync, 404, missing);
-    return await userRoute(request, env, identity.subject, identity.prefix ?? "");
+    return await userRoute(request, env, identity, identity.prefix ?? "");
   } catch (error) {
     const status = error instanceof InvalidReport ? 400 : error instanceof ReportTooLarge ? 413 : error.status;
     if (!status) throw error;
