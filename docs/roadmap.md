@@ -44,9 +44,9 @@ Send ten real pieces of feedback by email to people who have never heard of UFB.
 ## Later
 
 - **Connect a signed-in sender to a tracker.** The [identity spec](identity.html) describes the sign-in, and no app has it yet. Show which identity the receiver verified, and let the reporter choose whether an agent may act. A name in a report can’t establish identity or grant permission. See [reporter identity](privacy.html).
-- Invite another device to [add evidence](review.html#batch-capture) to an existing report. Keep the original intact and let the other person decline.
+- Invite another device to add evidence to an existing report. Keep the original intact and let the other person decline.
 - Check that independent apps and receivers can exchange reports before opening the [registry](registry.html) to third parties.
 
 Before UFB is published as stable, move the site and schemas to a permanent domain and redirect the old addresses.
 
-Before public distribution, the documentation site needs a public destination or offline export alone. The [release checklist](review.html#release-checklist) covers removing the local test route and checking delivery from a clean browser.
+The site’s own **Feedback** button needs a public destination too. Today it only reaches a collector on your own computer.

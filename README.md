@@ -45,7 +45,7 @@ Run `npm ci --prefix web --ignore-scripts` and `make references` on macOS with X
 - [Glossary](docs/model.md) and [entity diagram source](docs/model.dot)
 - [Spec](spec/README.md): the [report format and sending](spec/sink.md), [following reports](spec/tracker.md) and [signing in](spec/identity.md)
 - [Privacy boundaries](docs/privacy.md) and [prior art](docs/prior.md)
-- [Review decisions](docs/review.md) and the [decision log](spec/decisions.md)
+- [Decision log](spec/decisions.md)
 
 The static site is built from an explicit set of public sources. Only distribute a clean dist build after review. Keep deployment-specific notes, credentials and real reports out of the public tree.
 
@@ -66,7 +66,12 @@ The live suite starts disposable receivers on loopback. It exercises the browser
 
 ## Before release
 
-Follow the [release checklist](docs/review.md#release-checklist), including removal of the documentation site’s local collector settings. Review security, identity, size limits and version negotiation. No credentials, package registry account or vendor service are needed for local use.
+- Give the documentation site a public destination. Until then its Feedback button sends to a collector on the reader’s own computer. Remove that address from `site/feedback.js`, `extension/popup.js` and their tests, and leave `-docs-feedback` off.
+- Review which sites the extension can reach.
+- Check the deployed pages in a clean browser with no collector running. Nothing should contact localhost. Test text, attachments and **Save a copy**.
+- Run the full CI workflow on the exact release candidate and verify every job.
+
+No credentials, package registry account or vendor service are needed for local use.
 
 ## License
 

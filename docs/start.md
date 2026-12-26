@@ -43,4 +43,4 @@ A video player can offer to include playback position, caption language and a sh
 
 Developers can [run the demo locally](contribute-web.html), add the [Web SDK](web.html) or [build your own composer](web.html#custom).
 
-See [design goals](vision.html) for proposed features and [design review](review.html) for implementation limits.
+See [design goals](vision.html) for proposed features and the [roadmap](roadmap.html) for what comes first.

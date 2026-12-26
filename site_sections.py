@@ -46,7 +46,6 @@ groups = {
         "contribute-web": "Web & extension",
         "contribute-apple": "Apple apps",
         "storybook": "Storybook",
-        "review": "Design review",
     },
 }
 

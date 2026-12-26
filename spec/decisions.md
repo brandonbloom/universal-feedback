@@ -93,6 +93,10 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Can a report become public later? | Only if the reporter agrees. | 1 | |
 | How does a tracker say that one report differs? | `visibility` on that report. Without it, a reply to an old public report could look private. | 1 | |
 | Can a reporter ask for a private report at a public place? | Not in the spec, except for security problems. | 5 | Two receivers offer it |
+| Can another device add to a report? | Not in the spec yet. An addition is a reply, so the first report never waits. | 1, 5 | Two apps want to pair devices |
+| Does the spec cover passing a report on to other services? | No. The privacy policy says so in words. | 5 | A receiver forwards reports automatically |
+| Who can list a component in the registry? | Only this project, until other people's receivers and senders pass the conformance suite. | 5 | Someone asks to be listed |
+| When do packages go to npm and other registries? | When the site has its permanent domain. Until then they are released on GitHub, each with its own version. | Brandon's plan for the domain | Someone can't install from GitHub |
 | Is there a fixed list of statuses? | No. `status` is a few words, plus `needsReply`. Brandon's notes rule out a required workflow. | 5 | Clients need to sort by status |
 | What is a reply? | Another report, sent to the first one's address. | 4, 5 | |
 | Does each question get its own ID? | No. The hosted tracker has them today. | 5 | People answer the wrong question |
