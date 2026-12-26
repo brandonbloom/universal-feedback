@@ -31,7 +31,7 @@ class Contract(TestCase):
         for label, names in (
             ("Page load", ["embed", "selection"]),
             ("First open", ["composer", "draft", "draft-fields", "draft-media", "drafts", "suggestions", "report", "message",
-                            "message-editor", "message-marks", "secrets", "send-check", "from", "destination-details", "signature", "icons", "id"]),
+                            "message-editor", "message-marks", "secrets", "send-check", "from", "destination-details", "signature", "icons", "id", "plugins"]),
             ("Screenshot or recording", ["collect"]),
             ("Preview scrub", ["privacy"]),
             ("Annotate page", ["visual-feedback"]),
@@ -43,6 +43,7 @@ class Contract(TestCase):
             ("Extension check", ["bridge"]),
             ("Send", ["sink"]),
             ("Send by email", ["mail"]),
+            ("Open a GitHub issue", ["issue", "mail"]),
         ):
             with self.subTest(label=label):
                 modules = [Path(f"dist/web/{name}.js").read_bytes() for name in names]
@@ -68,7 +69,7 @@ class Contract(TestCase):
         )
 
     def test_docs_destination(self):
-        # The docs send to a collector on the reader's own computer, so they publish no address.
+        # The docs take feedback as GitHub issues, which a site description can't say.
         self.assertFalse(Path("dist/.well-known/ufb.json").exists())
 
     def test_review_images(self):
