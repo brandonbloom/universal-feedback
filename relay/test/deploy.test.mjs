@@ -27,6 +27,13 @@ test("a deploy keeps the app's team if there is one", () => {
   assert.equal(configure("tracker", "account", [...live, team]).vars.APP_TEAM, "1234567890");
 });
 
+test("a deploy keeps the agents' settings, and an address list stays secret", () => {
+  const audience = { type: "plain_text", name: "MCP_AUD", text: "agents" };
+  assert.deepEqual(Object.keys(configure("tracker", "account", [...live, audience, { type: "secret_text", name: "TEAM_EMAILS" }]).vars),
+    ["ACCESS_TEAM", "ACCESS_AUD", "SYNC_AUD", "MCP_AUD"]);
+  assert.throws(() => configure("tracker", "account", [...live, { type: "plain_text", name: "TEAM_EMAILS", text: "a" }]), /secret/);
+});
+
 test("a deploy stops when a setting is missing or would be dropped", () => {
   for (const { name } of live) {
     assert.throws(() => configure("tracker", "account", live.filter((b) => b.name !== name)), new RegExp(name));

@@ -22,6 +22,30 @@ function appMay(method, pathname) {
   return method === "POST" && pathname === "/feedback" || method === "GET" && pathname === "/.well-known/ufb.json";
 }
 
+const listed = (setting, value) => (setting ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean).includes(value);
+
+/** Someone in the family who signed in, by their address and their stable key. */
+async function member(payload, issuer, env) {
+  if (payload.common_name != null || typeof payload.sub !== "string" || !payload.sub.trim() ||
+      typeof payload.email !== "string") return;
+  const email = payload.email.trim().toLowerCase();
+  if (listed(env.HOUSEHOLD_EMAILS, email)) return { email, subject: await reporter(issuer, payload.sub) };
+}
+
+/** Check an agent that acts for someone who signed in. Its audience opens nothing else. */
+export async function authenticateAgent(request, env, keys) {
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  const { ACCESS_TEAM: team, MCP_AUD: audience } = env;
+  const others = [env.ACCESS_AUD, env.SYNC_AUD, ...(env.APP_AUDS ?? "").split(",").map(s => s.trim())];
+  if (!token || !team || !/^[a-z0-9-]+$/.test(team) || !audience || others.includes(audience)) return;
+  const issuer = "https://" + team + ".cloudflareaccess.com";
+  const { payload } = await jwtVerify(token, keys ?? signingKeys(issuer), {
+    issuer, audience, algorithms: ["RS256"], requiredClaims: ["exp"],
+  });
+  const person = await member(payload, issuer, env);
+  return person && { subject: person.subject, team: listed(env.TEAM_EMAILS, person.email) };
+}
+
 export async function authenticate(request, env, keys) {
   const url = new URL(request.url);
   if (url.origin !== "https://feedback.fulbloom.com") return;
@@ -54,9 +78,6 @@ export async function authenticate(request, env, keys) {
         !services.includes(payload.common_name)) return;
     return { kind: "user", subject: await reporter(issuer, "service:" + payload.common_name) };
   }
-  if (payload.common_name != null || typeof payload.sub !== "string" || !payload.sub.trim() ||
-      typeof payload.email !== "string" || !payload.email.trim()) return;
-  const members = (env.HOUSEHOLD_EMAILS ?? "").split(",").map(s => s.trim().toLowerCase());
-  if (!members.includes(payload.email.trim().toLowerCase())) return;
-  return { kind: "user", subject: await reporter(issuer, payload.sub) };
+  const person = await member(payload, issuer, env);
+  return person && { kind: "user", subject: person.subject };
 }

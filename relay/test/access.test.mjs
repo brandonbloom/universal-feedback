@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPair, SignJWT } from "jose";
-import { authenticate } from "../access.mjs";
+import { authenticate, authenticateAgent } from "../access.mjs";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256");
 const env = { ACCESS_TEAM: "example", ACCESS_AUD: "family", SYNC_AUD: "sync",
   SERVICE_ID: "collector", HOUSEHOLD_EMAILS: "member@example.org, other@example.org" };
 const human = { sub: "person", email: "Member@example.org" };
 const service = { aud: "sync", common_name: "collector" };
-async function check(path, claims, settings = env, method = "GET") {
+async function check(path, claims, settings = env, method = "GET", verify = authenticate) {
   const jwt = await new SignJWT({ iss: "https://example.cloudflareaccess.com",
     aud: "family", exp: Math.floor(Date.now() / 1000) + 60, ...claims })
     .setProtectedHeader({ alg: "RS256" }).sign(privateKey);
   const request = new Request(new URL(path, "https://feedback.fulbloom.com"), {
     method, headers: { "Cf-Access-Jwt-Assertion": jwt, "Cf-Access-Authenticated-User-Email": human.email }
   });
-  return authenticate(request, settings, publicKey);
+  return verify(request, settings, publicKey);
 }
 
 test("reporter key survives renewal without exposing an address", async () => {
@@ -79,4 +79,23 @@ test("an app's server only sends, as itself", async () => {
   assert.equal(await check("/feedback", {...tv, common_name: "other"}, servers, "POST"), undefined);
   assert.equal(await check("/feedback", {...tv, common_name: "collector"}, servers, "POST"), undefined);
   assert.equal(await check("/feedback", {...tv, aud: "slides"}, {...servers, APP_AUDS: "slides"}, "POST"), undefined);
+});
+
+test("an agent acts for the person who signed in, and its sign-in opens nothing else", async () => {
+  const agents = {...env, MCP_AUD: "mcp", APP_AUDS: "slides", TEAM_EMAILS: "Member@example.org"};
+  const agent = (claims, settings = agents) => check("https://feedback-mcp.fulbloom.com/mcp", {...human, aud: "mcp", ...claims}, settings, "POST", authenticateAgent);
+  const { subject } = await check("/tracker", human);
+  assert.deepEqual(await agent({}), { subject, team: true });
+  assert.deepEqual(await agent({}, {...agents, TEAM_EMAILS: undefined}), { subject, team: false });
+  assert.equal((await agent({ sub: "second", email: "other@example.org" })).team, false);
+  // Being on the team is not enough without the family.
+  assert.equal(await agent({}, {...agents, HOUSEHOLD_EMAILS: "other@example.org"}), undefined);
+  assert.equal(await agent({ email: "" }, {...agents, TEAM_EMAILS: ",", HOUSEHOLD_EMAILS: "," }), undefined);
+  assert.equal(await agent({ common_name: "collector" }), undefined);
+  for (const aud of ["family", "sync", "slides"]) {
+    await assert.rejects(agent({ aud }));
+    assert.equal(await agent({ aud }, {...agents, MCP_AUD: aud}), undefined);
+  }
+  assert.equal(await agent({}, env), undefined);
+  for (const path of ["/tracker", "/feedback", "/sync/reports"]) await assert.rejects(check(path, {...human, aud: "mcp"}, agents));
 });

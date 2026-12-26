@@ -1,8 +1,10 @@
-import { authenticate } from "./access.mjs";
+import { authenticate, authenticateAgent } from "./access.mjs";
 import { deviceRoute, linkRoute } from "./device.mjs";
+import { agents } from "./mcp.mjs";
 import { cleanup, handle } from "./storage.mjs";
 
 const origin = "https://feedback.fulbloom.com";
+const agentOrigin = "https://feedback-mcp.fulbloom.com";
 
 /** Serve the tracker to someone whose identity was checked. */
 async function serve(request, env, identity) {
@@ -19,8 +21,10 @@ async function route(request, env) {
   const url = new URL(request.url);
   if (url.origin === origin && url.pathname.startsWith("/device/"))
     return deviceRoute(request, env, (inner, identity) => serve(inner, env, identity));
-  const identity = await authenticate(request, env).catch(() => undefined);
+  const forAgents = url.origin === agentOrigin;
+  const identity = await (forAgents ? authenticateAgent : authenticate)(request, env).catch(() => undefined);
   if (!identity) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (forAgents) return agents(request, env, identity);
   return serve(request, env, identity);
 }
 
