@@ -94,6 +94,8 @@ import XCTest
         let with = try await form.draft.outgoing()
         XCTAssertEqual(with.files.values.map { $0 }, [sampleScreenshot()])
         XCTAssertTrue(form.draft.document.contains(form.draft.files[0].id))
+        await form.save()
+        XCTAssertFalse(model(screenshot: sampleScreenshot()).offersScreenshot, "One is in the draft already")
     }
 
     func testAsksOnceAboutAPasswordAndAMissingPicture() async throws {

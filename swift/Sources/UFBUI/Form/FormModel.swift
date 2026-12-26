@@ -57,6 +57,8 @@ struct FormOptions {
         self.screenshot = screenshot.map {
             Attachment(info: FileInfo(name: "Screenshot.png", mediaType: "image/png", data: $0), bytes: $0)
         }
+        // A draft that has one already offers another under Add.
+        dismissedScreenshot = draft.files.contains { $0.info.name.hasPrefix("Screenshot") }
     }
 
     // MARK: What the form shows
