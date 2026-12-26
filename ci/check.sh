@@ -96,6 +96,8 @@ case "$project" in
     fi ;;
   swift)
     swift test --package-path swift
+    # The manifest that other apps depend on.
+    swift build
     swift build --package-path swift/Examples/LittleList ;;
   web)
     node --test web/tests/*.test.js

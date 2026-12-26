@@ -2,7 +2,13 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 17+, macOS 14+ or tvOS 15+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
+Add this repository as a Swift Package Manager dependency and link `UFB`, or `UFBUI` for the [ready-made form](#form). There are no tagged versions yet, so pin a commit.
+
+```swift
+.package(url: "https://github.com/brandonbloom/universal-feedback.git", revision: "<commit>")
+```
+
+Use Swift 5.9+, iOS 17+, macOS 14+ or tvOS 15+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
 
 <h2 id="swift-embedding">Embedding</h2>
 
