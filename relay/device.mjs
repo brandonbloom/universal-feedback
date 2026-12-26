@@ -1,13 +1,19 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { assertion, attest } from "./appattest.mjs";
+import { assertion, attest, developer, testFlight } from "./appattest.mjs";
 import { readJSON, site } from "./storage.mjs";
 import { linking } from "./tracker.mjs";
 
-/** Phones send without a sign-in, by proving that they run a genuine copy of the app.
+/** Phones and Macs send without a sign-in, by proving that they run a genuine copy of one of our apps.
  * This is `apple-app-attest` in spec/identity.md.
  * Cloudflare Access lets anyone reach /device/, so everything here needs its own proof. */
 const prefix = "/device/";
-const bundleID = "com.fulbloom.ufb";
+/** Our apps, all signed by one team. Only that team can make a build that Apple calls "developer". */
+const apps = [
+  { bundle: "com.fulbloom.ufb", installed: [testFlight] },
+  // Fulbloom Finance is built on the Mac that runs it, and comes from TestFlight on a phone.
+  { bundle: "com.fulbloom.finance", installed: [testFlight, developer], mac: true },
+  { bundle: "com.fulbloom.finance.dev", installed: [developer], development: true, mac: true },
+];
 const minutes = 60;
 // App versions up to 0.2 ask for a "session". It is a token too, but for the tracker's
 // ordinary addresses, because those apps add /device themselves.
@@ -64,8 +70,8 @@ function passes(check) {
 
 const unconfirmed = () => problem(403, "This copy of the app couldn't be confirmed.");
 
-async function register(db, app, sent) {
-  const publicKey = passes(() => attest(sent.proof, { ...sent, app }));
+async function register(db, apps, sent) {
+  const publicKey = passes(() => attest(sent.proof, { ...sent, apps }));
   if (!publicKey) return unconfirmed();
   // A key is accepted once. Sending its proof again changes nothing.
   await db.prepare(`INSERT INTO devices (subject,public_key,counter,created) VALUES(?,?,0,?)
@@ -73,10 +79,10 @@ async function register(db, app, sent) {
   return new Response(null, { status: 204, headers });
 }
 
-async function start(db, app, sent, purpose) {
+async function start(db, apps, sent, purpose) {
   const device = await find(db, sent.subject);
   if (!device) return problem(404, "This phone isn't known here.");
-  const counter = passes(() => assertion(sent.proof, { ...sent, app, publicKey: Buffer.from(device.public_key, "base64") }));
+  const counter = passes(() => assertion(sent.proof, { ...sent, apps, publicKey: Buffer.from(device.public_key, "base64") }));
   if (!counter) return unconfirmed();
   // A repeated proof has a count that was used already.
   const { meta } = await db.prepare("UPDATE devices SET counter=? WHERE subject=? AND counter<?")
@@ -101,7 +107,7 @@ const description = origin => ({
 export async function deviceRoute(request, env, next) {
   const { DB: db, APP_TEAM: team } = env;
   if (!/^[A-Z0-9]{10}$/.test(team ?? "")) return problem(403, "Phones have to sign in here.");
-  const app = `${team}.${bundleID}`;
+  const ours = apps.map(app => ({ ...app, id: `${team}.${app.bundle}` }));
   const url = new URL(request.url);
   const route = request.method + " " + url.pathname.slice(prefix.length);
 
@@ -109,7 +115,7 @@ export async function deviceRoute(request, env, next) {
   if (["POST keys", "POST token", "POST session"].includes(route)) {
     const sent = await prove(request, db);
     if (!sent) return problem(400, "Ask for a new challenge.");
-    return route === "POST keys" ? register(db, app, sent) : start(db, app, sent, route.slice("POST ".length));
+    return route === "POST keys" ? register(db, ours, sent) : start(db, ours, sent, route.slice("POST ".length));
   }
 
   const [, token] = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "") ?? [];

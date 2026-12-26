@@ -1,6 +1,6 @@
 # Private feedback tracker
 
-The Worker is the private tracker at `https://feedback.fulbloom.com`. It follows the [sink](../spec/sink.md) and [tracker](../spec/tracker.md) specs, for people who sign in with Cloudflare Access and for phones that run a genuine copy of the UFB app.
+The Worker is the private tracker at `https://feedback.fulbloom.com`. It follows the [sink](../spec/sink.md) and [tracker](../spec/tracker.md) specs, for people who sign in with Cloudflare Access and for phones and Macs that run a genuine copy of one of our apps.
 
 Fulbloom Cloud owns Access policy, bindings, credential rotation and recovery. The Worker imports `web/report.js`, so deploy from the whole checkout, on Node 24. Disable previews and workers.dev.
 
@@ -45,15 +45,15 @@ Migration 4 adds a report number and changes no stored report. Older reports sta
 
 ## Phones without a sign-in
 
-The iPhone app proves itself with Apple's [App Attest](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity) instead of signing in. This is off until both are done:
+The UFB iPhone app, and Fulbloom Finance on iPhone and Mac, prove themselves with Apple's [App Attest](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity) instead of signing in. [device.mjs](device.mjs) lists the apps. They must share one team. This is off until both are done:
 
 1. Set the Worker variable `APP_TEAM` to the ten-character Apple team ID of `com.fulbloom.ufb`. Deploys keep it.
 2. Add an Access application for `/device/*` on this hostname with a Bypass policy for everyone.
 
-Remove either one to turn it off. The app then asks people to sign in. [device.mjs](device.mjs) does its own checks, because anyone can reach that path:
+Remove either one to turn it off. The app then asks people to sign in. It does its own checks, because anyone can reach that path:
 
 - `GET /device/challenge` gives out words to sign. They work for five minutes.
-- `POST /device/keys` accepts a new key if [Apple's certificate](appattest.mjs) says that it was made by this app, installed from TestFlight. iOS versions that don't say how the app was installed are accepted too, so check this before an App Store release.
+- `POST /device/keys` accepts a new key if [Apple's certificate](appattest.mjs) says that it was made by one of these apps, installed from TestFlight. Fulbloom Finance can also be a build signed by the team's own developers, because that is how it gets onto a Mac. On a Mac, the certificate must also say that System Integrity Protection and Full Security are on. iOS versions that don't say how the app was installed are accepted too, so check this before an App Store release.
 - `POST /device/token` returns a token for 15 minutes if the key signed the words. The count in each signature must grow, so a copy is worthless.
 - `POST /device/session` does the same for app versions up to 0.2. Its answer has other field names, and the addresses it leads to leave out `/device`, because those versions add it. Remove it once nobody uses them.
 - `GET /device/.well-known/ufb.json` describes all this to anyone, as the [identity spec](../spec/identity.md#72-apple-app-attest) says.

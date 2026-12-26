@@ -27,16 +27,18 @@ const example = JSON.parse(readFileSync(new URL("attestation.json", import.meta.
 const bytes = name => Buffer.from(example[name], "base64");
 const object = (change = {}) => cbor({ fmt: "apple-appattest", authData: bytes("data"),
   attStmt: { x5c: [bytes("leaf"), bytes("issuer")], receipt: Buffer.alloc(0) }, ...change });
-const good = { key: bytes("key"), hash: Buffer.from(example.hash), app: example.app,
-  now: new Date("2026-04-21T12:00:00Z"), installed: 1 };
+const good = { key: bytes("key"), hash: Buffer.from(example.hash), apps: [{ id: example.app, installed: [1] }],
+  now: new Date("2026-04-21T12:00:00Z") };
 
 test("Apple's example is accepted, and any change to it is not", () => {
   const publicKey = attest(object(), good);
   assert.ok(sha256(publicKey.subarray(-65)).equals(good.key));
   const refuse = (change, reason, proof = object()) => assert.throws(() => attest(proof, { ...good, ...change }), reason);
-  refuse({ installed: undefined }, /TestFlight/);
+  refuse({ apps: [{ id: example.app, installed: [2, 3] }] }, /accepted way/);
   refuse({ hash: Buffer.from("other") }, /something else/);
-  refuse({ app }, /different app/);
+  refuse({ apps: [{ id: app, installed: [1] }] }, /different app/);
+  // It came from a phone, so nothing about a Mac is asked.
+  attest(object(), { ...good, apps: [{ id: app, installed: [2] }, { id: example.app, installed: [1], mac: true }] });
   refuse({ key: Buffer.alloc(32) }, /different key/);
   refuse({ now: new Date("2026-05-01") }, /expired/);
   refuse({ now: new Date("2026-04-01") }, /expired/);
@@ -190,6 +192,13 @@ test("proofs work once, for this app, from TestFlight", async t => {
     const other = phone("other", options);
     accept(other);
     assert.equal((await start(other)).status, status, JSON.stringify(options));
+  }
+  // Fulbloom Finance is also built on the Mac that runs it.
+  for (const [name, category, status] of [["finance", 2, 200], ["finance", 3, 200], ["finance", 4, 403],
+    ["finance.dev", 3, 200], ["finance.dev", 2, 403], ["finance.other", 3, 403]]) {
+    const other = phone(name, { from: "1234567890.com.fulbloom." + name, category });
+    accept(other);
+    assert.equal((await start(other)).status, status, `${name} ${category}`);
   }
   const impostor = { ...phone("two"), key: device.key };
   assert.equal((await start(impostor)).status, 403);
