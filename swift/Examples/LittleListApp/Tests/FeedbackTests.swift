@@ -40,8 +40,8 @@ import XCTest
         picture("4 Question at Send")
         // The question covers the form, so its button is the one that can be pressed.
         app.buttons.matching(identifier: "Send").allElementsBoundByIndex.last { $0.isHittable }?.press()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' sent' OR value ENDSWITH ' sent'")).firstMatch
-            .waitForExistence(timeout: 20))
+        // The confirmation closes itself after three seconds.
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 20))
         picture("5 Sent")
     }
 

@@ -1,4 +1,4 @@
-# Temporary, for this branch only. Removed before merging. 1798246442
+# Temporary, for this branch only. Removed before merging. 1798246468
 name: Try the shared form
 on:
   push:
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 jobs:
-  lib:
+  samplemacsend:
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -19,5 +19,48 @@ jobs:
       - shell: bash
         run: |
           set +e
-          swift build --package-path swift --build-tests 2>&1 | grep -E "error:|warning:" | sort -u | head -80
-          swift test --package-path swift --filter UFBUITests 2>&1 | grep -E "error|Executed|failed" | head -60
+          defaults write -g AppleInterfaceStyle Dark; osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' &
+          which go || brew install go >/dev/null 2>&1; (go build -o /tmp/ufb ./cmd/ufb && mkdir -p /tmp/sink && /tmp/ufb sink -tracker -dir /tmp/sink >/tmp/sink.log 2>&1 &)
+          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null; xcodegen generate >/dev/null
+          sleep 1; for i in $(seq 30); do curl -s localhost:8788/ >/dev/null && break; sleep 3; done; cat /tmp/sink.log; TEST_RUNNER_UFB_SINK=1 xcodebuild test -scheme LittleListApp -destination "platform=macOS" -derivedDataPath /tmp/dd -resultBundlePath /tmp/r.xcresult CODE_SIGN_IDENTITY=- > /tmp/o 2>&1; r=$?
+          grep -E "error:|Executed|failed|BUILD|TEST" /tmp/o | sort -u | cut -c1-400 | head -60
+          xcrun xcresulttool export attachments --path /tmp/r.xcresult --output-path /tmp/a >/dev/null; cd /tmp/a; python3 -c "
+          import json
+          for t in json.load(open('manifest.json')):
+            for a in t['attachments']: print(a['exportedFileName'], a['suggestedHumanReadableName'])"
+          for f in *; do case "$f" in manifest.json|*.mp4) ;; *.txt) grep -l "UI hierarchy" manifest.json >/dev/null; [ $(wc -c < "$f") -gt 3000 ] && { echo "@@TXT $f"; head -c 9000 "$f"; } ;; *) file "$f"; sips -Z 1600 "$f" --out s.jpg -s format jpeg -s formatOptions 70 >/dev/null 2>&1 && { echo "@@FILE $f.jpg"; base64 -i s.jpg -b 200; echo "@@END"; rm s.jpg; } ;; esac; done
+          echo "== received"; find /tmp/sink -type f | head; grep -rhoE "The password: [^\"]{0,40}" /tmp/sink | head -3
+          exit $r
+  sampleiossendD:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          which go >/dev/null || brew install go >/dev/null 2>&1; go build -o /tmp/ufb ./cmd/ufb; mkdir -p /tmp/sink
+          nohup /tmp/ufb sink -tracker -dir /tmp/sink >/tmp/sink.log 2>&1 &
+          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null 2>&1; xcodegen generate >/dev/null
+          S=LittleListApp
+          lim(){ n=$1; shift; "$@" & p=$!; (sleep $n; kill $p) >/dev/null 2>&1 & wait $p; }
+          SCHEME_ARGS="-scheme $S -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO"
+          xcodebuild build-for-testing $SCHEME_ARGS -destination 'generic/platform=iOS Simulator' > /tmp/b 2>&1; tail -1 /tmp/b; date
+          xcode-select -p; xcodebuild -version | head -1
+          id=$(xcrun simctl list devices available | awk '/^-- iOS/{v=$0} /iPhone 17 \(/{print v, $0}' | sort -u | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "sim $id"
+          xcrun simctl boot $id; lim 300 xcrun simctl bootstatus $id -b | tail -2; date
+          for i in $(seq 12); do xcodebuild -scheme $S -showdestinations > /tmp/d 2>&1; grep -q "$id" /tmp/d && break; sleep 10; done; date; grep -c "iOS Simulator" /tmp/d; grep "$id" /tmp/d || tail -30 /tmp/d
+          xcrun simctl ui $id appearance dark; cat /tmp/sink.log; export TEST_RUNNER_UFB_SINK=1
+          lim 400 xcodebuild test-without-building $SCHEME_ARGS -destination "id=$id" -resultBundlePath /tmp/r.xcresult > /tmp/o 2>&1; r=$?; date
+          grep -E "error:|Executed|failed|BUILD|TEST|✘|Test run" /tmp/o | sort -u | cut -c1-400 | head -60
+          xcrun xcresulttool export attachments --path /tmp/r.xcresult --output-path /tmp/a >/dev/null; cd /tmp/a; python3 -c "
+          import json
+          for t in json.load(open('manifest.json')):
+            for a in t['attachments']: print(a['exportedFileName'], a['suggestedHumanReadableName'])"
+          for f in *; do case "$f" in manifest.json|*.mp4) ;; *.txt) grep -l "UI hierarchy" manifest.json >/dev/null; [ $(wc -c < "$f") -gt 3000 ] && { echo "@@TXT $f"; head -c 9000 "$f"; } ;; *) file "$f"; sips -Z 1600 "$f" --out s.jpg -s format jpeg -s formatOptions 70 >/dev/null 2>&1 && { echo "@@FILE $f.jpg"; base64 -i s.jpg -b 200; echo "@@END"; rm s.jpg; } ;; esac; done
+          echo "== received"; find /tmp/sink -type f | head; grep -rhoE "The password: [^\"]{0,40}" /tmp/sink | head -3
+          exit $r
