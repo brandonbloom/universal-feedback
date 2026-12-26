@@ -2,7 +2,7 @@
 
 Every product should have a feedback address that people and software can find. Today each one invents its own form, or has none. UFB aims to make feedback channels easy to discover and open to any tool, the way email addresses are.
 
-These goals extend beyond the prototype. The [roadmap](roadmap.html) says what comes first, and the [design review](review.html) covers tested behavior and open questions. For app behavior and wording, see [UI principles](ui.html).
+These goals extend beyond the prototype. The [roadmap](roadmap.html) says what comes first. For app behavior and wording, see [UI principles](ui.html).
 
 ## Work for people who haven’t adopted it
 
