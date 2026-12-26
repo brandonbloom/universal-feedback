@@ -3,17 +3,24 @@ import { assertion, attest, developer, testFlight } from "./appattest.mjs";
 import { readJSON, site } from "./storage.mjs";
 import { linking } from "./tracker.mjs";
 
-/** Phones and Macs send without a sign-in, by proving that they run a genuine copy of one of our apps.
+/** Phones and Macs send without a sign-in, by proving that they run a genuine copy of an app that this tracker accepts.
  * This is `apple-app-attest` in spec/identity.md.
  * Cloudflare Access lets anyone reach /device/, so everything here needs its own proof. */
 const prefix = "/device/";
-/** Our apps, all signed by one team. Only that team can make a build that Apple calls "developer". */
-const apps = [
-  { bundle: "com.fulbloom.ufb", installed: [testFlight] },
-  // Fulbloom Finance is built on the Mac that runs it, and comes from TestFlight on a phone.
-  { bundle: "com.fulbloom.finance", installed: [testFlight, developer], mac: true },
-  { bundle: "com.fulbloom.finance.dev", installed: [developer], development: true, mac: true },
-];
+/** The apps that may send, all signed by one team. `setting` adds more to UFB's own: bundle IDs, with commas
+ * between them. One that ends in ":developer" may also be a build that the team signed for its own devices.
+ * Only that team can make one. */
+export function accepted(team, setting = "") {
+  const apps = [{ id: `${team}.com.fulbloom.ufb`, installed: [testFlight] }];
+  for (const entry of setting.split(",").map(s => s.trim()).filter(Boolean)) {
+    const [, bundle, own] = /^([A-Za-z0-9.-]+)(:developer)?$/.exec(entry) ?? [];
+    if (bundle) apps.push({ id: `${team}.${bundle}`, mac: true, development: !!own,
+      installed: own ? [testFlight, developer] : [testFlight] });
+    else console.warn("APP_BUNDLES has an entry that isn't a bundle ID, so it is left out:", entry);
+  }
+  return apps;
+}
+
 const minutes = 60;
 // App versions up to 0.2 ask for a "session". It is a token too, but for the tracker's
 // ordinary addresses, because those apps add /device themselves.
@@ -105,9 +112,9 @@ const description = origin => ({
 
 /** Answer a request under /device/. `next` serves the tracker to an identity. */
 export async function deviceRoute(request, env, next) {
-  const { DB: db, APP_TEAM: team } = env;
+  const { DB: db, APP_TEAM: team, APP_BUNDLES: others } = env;
   if (!/^[A-Z0-9]{10}$/.test(team ?? "")) return problem(403, "Phones have to sign in here.");
-  const ours = apps.map(app => ({ ...app, id: `${team}.${app.bundle}` }));
+  const apps = accepted(team, others);
   const url = new URL(request.url);
   const route = request.method + " " + url.pathname.slice(prefix.length);
 
@@ -115,7 +122,7 @@ export async function deviceRoute(request, env, next) {
   if (["POST keys", "POST token", "POST session"].includes(route)) {
     const sent = await prove(request, db);
     if (!sent) return problem(400, "Ask for a new challenge.");
-    return route === "POST keys" ? register(db, ours, sent) : start(db, ours, sent, route.slice("POST ".length));
+    return route === "POST keys" ? register(db, apps, sent) : start(db, apps, sent, route.slice("POST ".length));
   }
 
   const [, token] = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "") ?? [];

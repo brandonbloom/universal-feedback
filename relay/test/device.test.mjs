@@ -174,7 +174,7 @@ test("a phone reaches nothing else", async t => {
 });
 
 test("proofs work once, for this app, from TestFlight", async t => {
-  const { post, challenge, accept, start } = setup(t);
+  const { env, post, challenge, accept, start } = setup(t);
   const device = phone("one");
   assert.equal((await start(device)).status, 404);
   accept(device);
@@ -193,13 +193,19 @@ test("proofs work once, for this app, from TestFlight", async t => {
     accept(other);
     assert.equal((await start(other)).status, status, JSON.stringify(options));
   }
-  // Fulbloom Finance is also built on the Mac that runs it.
-  for (const [name, category, status] of [["finance", 2, 200], ["finance", 3, 200], ["finance", 4, 403],
-    ["finance.dev", 3, 200], ["finance.dev", 2, 403], ["finance.other", 3, 403]]) {
-    const other = phone(name, { from: "1234567890.com.fulbloom." + name, category });
+  // The tracker's settings can name more of the team's apps.
+  const example = (name, category) => phone(name, { from: "1234567890.com.example." + name, category });
+  const unknown = example("one", 2);
+  accept(unknown);
+  assert.equal((await start(unknown)).status, 403);
+  env.APP_BUNDLES = "com.example.one, com.example.two:developer,not an app";
+  for (const [name, category, status] of [["one", 2, 200], ["one", 3, 403], ["two", 2, 200], ["two", 3, 200],
+    ["two", 4, 403], ["three", 3, 403]]) {
+    const other = example(name, category);
     accept(other);
     assert.equal((await start(other)).status, status, `${name} ${category}`);
   }
+  delete env.APP_BUNDLES;
   const impostor = { ...phone("two"), key: device.key };
   assert.equal((await start(impostor)).status, 403);
   assert.throws(() => assertion(Buffer.alloc(0), {}));
