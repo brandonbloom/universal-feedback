@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const here = new URL("./", import.meta.url);
 const variables = ["ACCESS_TEAM", "ACCESS_AUD", "SYNC_AUD"];
-// Without APP_TEAM, phones have to sign in. Without APP_AUDS and APP_SERVICES, other apps can't pass reports on.
+// Without APP_TEAM, phones have to sign in. Without APP_BUNDLES, only UFB's own app does without. Without APP_AUDS and APP_SERVICES, other apps can't pass reports on.
 // Without MCP_AUD, agents can't sign in.
-const optional = ["APP_TEAM", "APP_AUDS", "APP_SERVICES", "MCP_AUD"];
+const optional = ["APP_TEAM", "APP_BUNDLES", "APP_AUDS", "APP_SERVICES", "MCP_AUD"];
 const secrets = ["SERVICE_ID", "HOUSEHOLD_EMAILS"];
 // Without TEAM_EMAILS, nobody's agent works on other people's reports.
 const optionalSecrets = ["TEAM_EMAILS"];

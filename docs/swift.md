@@ -221,6 +221,17 @@ let connection = Connection.direct.signedIn(signIn)
 
 Keep a `SignIn` in the Keychain, and never in a draft or a log. When it `expires(within: 60)`, or after a 401, replace it with `renewed()`. If that throws `SignInError.ended`, offer to sign in again. To sign out, delete it and call `revoke()`. If a site answers 401 without having said that it wants a sign-in, pass the `RefusedReport` to `find` instead of `identity`.
 
+<h2 id="app-proof">Skip the sign-in</h2>
+
+A private receiver that knows your app can accept its word instead of a person's. The app proves with Apple's App Attest that it is a genuine copy, as the [identity spec](identity.html) describes. The receiver's description then has `site.identity?.appAttest`.
+
+```swift
+let proof = AppProof(resource: URL(string: "https://feedback.example.org/device/")!)
+let delivery = try await proof.connection().send(report, to: destination)
+```
+
+The first time, this makes a key and asks Apple about it. The token lasts a short while and goes only to addresses under `resource`. It needs a real iPhone, iPad or Apple TV, or a Mac with macOS 27. Extensions and command-line tools on a Mac can't do it. Where the system can't, `connection()` throws `AppProof.Failure.unsupported`.
+
 ## Follow a report
 
 A [tracker](tracker.html) answers with a `report` address. Keep it private, because it may work for anyone who has it.

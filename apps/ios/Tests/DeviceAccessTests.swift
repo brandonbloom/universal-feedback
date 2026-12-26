@@ -60,9 +60,9 @@ final class DeviceAccessTests: XCTestCase {
     override func tearDown() { store.removePersistentDomain(forName: name) }
 
     private func access(_ tracker: Tracker) -> DeviceAccess {
-        let attest = AppAttest(generateKey: { await tracker.makeKey() },
-                               attest: { try await tracker.sign($0, $1) }, sign: { try await tracker.sign($0, $1) })
-        return DeviceAccess(attest: attest, connection: Connection { try await tracker.reply(to: $0) }, store: store)
+        let apple = AppProof.Service(generateKey: { await tracker.makeKey() },
+                                     attest: { try await tracker.sign($0, $1) }, sign: { try await tracker.sign($0, $1) })
+        return DeviceAccess(service: apple, connection: Connection { try await tracker.reply(to: $0) }, defaults: name)
     }
 
     @MainActor func testDeviceIsConfirmedOnceAndReused() async throws {

@@ -19,7 +19,12 @@ VcE3iexZZtKeYnpqtijVoyFraWVIyd/dganmrduC1bmTBGwD
 // The certificate extension 1.2.840.113635.100.8.2, up to the 32 bytes that it holds.
 const nonceField = Buffer.from("06092a864886f76364080204263024a1220420", "hex");
 const production = Buffer.from("appattest\0\0\0\0\0\0\0", "latin1");
-const testFlight = 2;
+const development = Buffer.from("appattestdevelop", "latin1");
+/** How an app was installed, as Apple counts. */
+export const testFlight = 2, developer = 3;
+// What a Mac's certificate says about who can use the key if the Mac's own protections are on. Apple names this exact value.
+const protectedMac = Buffer.from(
+  "MEAMAjExMDowCQwCb2uhAwEB/zAJDAJvYaEDAQH/MAsMBG9kZWyhAwEB/zAVDARvc2duoAYMBHJzZWMwBaYDAgEB", "base64");
 
 const sha256 = (...parts) => parts.reduce((hash, part) => hash.update(part), createHash("sha256")).digest();
 
@@ -61,22 +66,29 @@ function decodeMap(bytes) {
   return map;
 }
 
-/** What both kinds of proof say about the app. `rest` holds the key and the extensions. */
-function inspect(data, app, rest, installed = testFlight) {
+/** Which of our apps made a proof, by its team and bundle ID. */
+function which(data, apps) {
   require(Buffer.isBuffer(data) && data.length >= 37, "the app's details are missing");
-  require(data.subarray(0, 32).equals(sha256(app)), "this is a different app");
-  // Older systems don't say how the app was installed. The App Store and Xcode are other ways.
+  const app = apps.find(app => data.subarray(0, 32).equals(sha256(app.id)));
+  require(app, "this is a different app");
+  return app;
+}
+
+/** What both kinds of proof say about the app. `rest` holds the key and the extensions. */
+function inspect(data, app, rest) {
+  // Older systems don't say how the app was installed. The App Store is another way.
   const category = decode(rest).at(-1)?.get?.("apple_validation_category_01");
   require(category === undefined || Buffer.isBuffer(category) && category.length === 4 &&
-    category.readUInt32LE() === installed, "the app didn't come from TestFlight");
+    app.installed.includes(category.readUInt32LE()), "the app wasn't installed in an accepted way");
   return data.readUInt32BE(33);
 }
 
 /**
- * Accept a new key from an app that came from TestFlight, and return its public key.
- * `app` is the team and bundle ID. `hash` is what the app passed to Apple along with the key.
+ * Accept a new key from one of our apps, and return its public key.
+ * Each app has its team and bundle ID as `id`, the ways to have `installed` it, and whether it runs on a
+ * `mac` or may be a `development` build. `hash` is what the app passed to Apple along with the key.
  */
-export function attest(proof, { key, hash, app, now = new Date(), installed }) {
+export function attest(proof, { key, hash, apps, now = new Date() }) {
   const object = decodeMap(proof);
   const statement = object.get("attStmt");
   const data = object.get("authData");
@@ -98,18 +110,23 @@ export function attest(proof, { key, hash, app, now = new Date(), installed }) {
   // The last 65 bytes are the point itself, for this kind of key.
   require(leaf.publicKey.asymmetricKeyDetails?.namedCurve === "prime256v1" && key.length === 32 &&
     sha256(publicKey.subarray(-65)).equals(key), "the proof is for a different key");
-  require(data.subarray(37, 53).equals(production), "the app is a development build");
+  const app = which(data, apps);
+  const environment = data.subarray(37, 53);
+  require(environment.equals(production) || app.development && environment.equals(development), "the app is a development build");
+  // The certificate names the system, which is iphoneos on an iPad too.
+  require(!app.mac || leafBytes.includes("iphoneos") || leafBytes.includes(protectedMac), "this Mac's protections are off");
   require(data.readUInt16BE(53) === 32 && data.subarray(55, 87).equals(key), "the proof is for a different key");
-  require(inspect(data, app, data.subarray(87), installed) === 0, "the key was used before");
+  require(inspect(data, app, data.subarray(87)) === 0, "the key was used before");
   return publicKey;
 }
 
 /** Check a signature by an accepted key. Returns its count, which must grow every time. */
-export function assertion(proof, { publicKey, hash, app }) {
+export function assertion(proof, { publicKey, hash, apps }) {
   const object = decodeMap(proof);
   const data = object.get("authenticatorData");
   const signature = object.get("signature");
   require(Buffer.isBuffer(data) && Buffer.isBuffer(signature), "the proof has an unexpected form");
+  const app = which(data, apps);
   const signer = createPublicKey({ key: publicKey, type: "spki", format: "der" });
   require(verify("sha256", sha256(data, hash), signer, signature), "the signature is wrong");
   return inspect(data, app, data.subarray(37));

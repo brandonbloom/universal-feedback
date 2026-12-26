@@ -145,7 +145,7 @@ struct HouseholdAccount: Sendable {
     private var saved: SignIn? { signIns.find(for: Household.login) }
     var needsSignIn: Bool { !signedIn && device == nil && saved == nil }
 
-    init(device: DeviceAccess? = AppAttest.system.map { DeviceAccess(attest: $0) }, signIns: SignIns? = nil) {
+    init(device: DeviceAccess? = AppProof.Service.system.map { DeviceAccess(service: $0) }, signIns: SignIns? = nil) {
         self.device = device
         self.signIns = signIns ?? .shared
     }

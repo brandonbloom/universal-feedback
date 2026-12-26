@@ -1,13 +1,26 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { assertion, attest } from "./appattest.mjs";
+import { assertion, attest, developer, testFlight } from "./appattest.mjs";
 import { readJSON, site } from "./storage.mjs";
 import { linking } from "./tracker.mjs";
 
-/** Phones send without a sign-in, by proving that they run a genuine copy of the app.
+/** Phones and Macs send without a sign-in, by proving that they run a genuine copy of an app that this tracker accepts.
  * This is `apple-app-attest` in spec/identity.md.
  * Cloudflare Access lets anyone reach /device/, so everything here needs its own proof. */
 const prefix = "/device/";
-const bundleID = "com.fulbloom.ufb";
+/** The apps that may send, all signed by one team. `setting` adds more to UFB's own: bundle IDs, with commas
+ * between them. One that ends in ":developer" may also be a build that the team signed for its own devices.
+ * Only that team can make one. */
+export function accepted(team, setting = "") {
+  const apps = [{ id: `${team}.com.fulbloom.ufb`, installed: [testFlight] }];
+  for (const entry of setting.split(",").map(s => s.trim()).filter(Boolean)) {
+    const [, bundle, own] = /^([A-Za-z0-9.-]+)(:developer)?$/.exec(entry) ?? [];
+    if (bundle) apps.push({ id: `${team}.${bundle}`, mac: true, development: !!own,
+      installed: own ? [testFlight, developer] : [testFlight] });
+    else console.warn("APP_BUNDLES has an entry that isn't a bundle ID, so it is left out:", entry);
+  }
+  return apps;
+}
+
 const minutes = 60;
 // App versions up to 0.2 ask for a "session". It is a token too, but for the tracker's
 // ordinary addresses, because those apps add /device themselves.
@@ -64,8 +77,8 @@ function passes(check) {
 
 const unconfirmed = () => problem(403, "This copy of the app couldn't be confirmed.");
 
-async function register(db, app, sent) {
-  const publicKey = passes(() => attest(sent.proof, { ...sent, app }));
+async function register(db, apps, sent) {
+  const publicKey = passes(() => attest(sent.proof, { ...sent, apps }));
   if (!publicKey) return unconfirmed();
   // A key is accepted once. Sending its proof again changes nothing.
   await db.prepare(`INSERT INTO devices (subject,public_key,counter,created) VALUES(?,?,0,?)
@@ -73,10 +86,10 @@ async function register(db, app, sent) {
   return new Response(null, { status: 204, headers });
 }
 
-async function start(db, app, sent, purpose) {
+async function start(db, apps, sent, purpose) {
   const device = await find(db, sent.subject);
   if (!device) return problem(404, "This phone isn't known here.");
-  const counter = passes(() => assertion(sent.proof, { ...sent, app, publicKey: Buffer.from(device.public_key, "base64") }));
+  const counter = passes(() => assertion(sent.proof, { ...sent, apps, publicKey: Buffer.from(device.public_key, "base64") }));
   if (!counter) return unconfirmed();
   // A repeated proof has a count that was used already.
   const { meta } = await db.prepare("UPDATE devices SET counter=? WHERE subject=? AND counter<?")
@@ -99,9 +112,9 @@ const description = origin => ({
 
 /** Answer a request under /device/. `next` serves the tracker to an identity. */
 export async function deviceRoute(request, env, next) {
-  const { DB: db, APP_TEAM: team } = env;
+  const { DB: db, APP_TEAM: team, APP_BUNDLES: others } = env;
   if (!/^[A-Z0-9]{10}$/.test(team ?? "")) return problem(403, "Phones have to sign in here.");
-  const app = `${team}.${bundleID}`;
+  const apps = accepted(team, others);
   const url = new URL(request.url);
   const route = request.method + " " + url.pathname.slice(prefix.length);
 
@@ -109,7 +122,7 @@ export async function deviceRoute(request, env, next) {
   if (["POST keys", "POST token", "POST session"].includes(route)) {
     const sent = await prove(request, db);
     if (!sent) return problem(400, "Ask for a new challenge.");
-    return route === "POST keys" ? register(db, app, sent) : start(db, app, sent, route.slice("POST ".length));
+    return route === "POST keys" ? register(db, apps, sent) : start(db, apps, sent, route.slice("POST ".length));
   }
 
   const [, token] = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "") ?? [];
