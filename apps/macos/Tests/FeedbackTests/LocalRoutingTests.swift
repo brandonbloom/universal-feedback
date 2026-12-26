@@ -1,6 +1,7 @@
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class LocalRoutingTests: XCTestCase {
     private let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

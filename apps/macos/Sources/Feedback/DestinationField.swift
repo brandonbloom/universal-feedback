@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+@_spi(Apps) import UFBUI
 
 /// The list under “To” while someone uses it.
 struct DestinationSearch: Equatable {

@@ -2,7 +2,7 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 15+, macOS 12+ or tvOS 15+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
+Add the local swift directory as a Swift Package Manager dependency and link UFB. Use Swift 5.9+, iOS 17+, macOS 14+ or tvOS 15+. Apple builds use CryptoKit and system zlib. Linux builds need the OpenSSL and zlib development packages (libssl-dev and zlib1g-dev on Debian).
 
 <h2 id="swift-embedding">Embedding</h2>
 
@@ -35,6 +35,54 @@ try report.archive().write(to: destination, options: .withoutOverwriting)
 
 The archive is a ZIP, unencrypted and assembled in memory. Allow memory for the files and the archive, and keep large ones off the main actor. A report without files can also be saved as text, from `report.markdown`.
 
+<h2 id="form">Feedback form</h2>
+
+The `UFBUI` library has a ready-made form for iPhone, iPad and Mac. UFB's own apps are built from the same parts. Link it beside `UFB` and put the modifier on your outermost view. It needs Xcode 26 or later.
+
+```swift
+import UFB
+import UFBUI
+
+ContentView()
+    .feedbackForm(isPresented: $showingFeedback, fields: ["app": "Corkboard", "version": "2.4"]) { report in
+        try await Connection.direct.send(report, to: destination)
+    }
+```
+
+People write, place pictures between paragraphs, comment on them, attach files and paste. The form handles the rest:
+
+- It pictures your window as it opens and suggests the picture. Nothing is included until the person adds it. Pass `suggestsScreenshot: false` to leave it out.
+- `fields` go along with the report. People can read them and leave them out under **Privacy Controls**.
+- Photos lose their location, likely passwords are underlined, and **Send** asks about anything that only the person can decide.
+- The draft and its files save themselves in your app's own storage for 30 days. Closing the form or a failed send loses nothing.
+- Your app chooses where reports go, and sends them however it likes. Return a `Delivery`. Its `ref` appears in the confirmation, such as “Feedback #45 sent”.
+- Leave out the closure if your app has nowhere to send, and the form saves a file instead.
+
+| Option | Meaning |
+| --- | --- |
+| `visibility` | `.public` or `.private`. A public form says so, and asks before sending. |
+| `notice` | Your own warning, such as “This creates a public issue.” |
+
+If you present with UIKit or AppKit, host `FeedbackForm`. Take the picture before the form covers your app.
+
+```swift
+let form = FeedbackForm(fields: ["version": "2.4"], screenshot: FeedbackForm.screenshot()) { report in
+    try await Connection.direct.send(report, to: destination)
+}
+present(UIHostingController(rootView: form), animated: true)
+```
+
+A window of your own needs `close:`, a closure that closes it.
+
+The form doesn't ask for [extra fields](web.html) or offer a private route for security problems yet, and it can't send email. Use the web form or build your own for those.
+
+Run the [Little List app](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleListApp) in the iOS simulator or on your Mac, with a receiver on your Mac:
+
+```sh
+bin/ufb sink -tracker -dir "$(mktemp -d)" &
+cd swift/Examples/LittleListApp && xcodegen generate && open LittleListApp.xcodeproj
+```
+
 <h2 id="shake">Shake to give feedback</h2>
 
 On iPhone and iPad, a shake can open your feedback screen. It's off unless you add it.
@@ -42,7 +90,7 @@ On iPhone and iPad, a shake can open your feedback screen. It's off unless you a
 ```swift
 ContentView()
     .shakeToFeedback(isEnabled: shakeSetting) { showingFeedback = true }
-    .sheet(isPresented: $showingFeedback) { FeedbackForm() }
+    .feedbackForm(isPresented: $showingFeedback) { report in try await send(report) }
 ```
 
 In UIKit, keep a `ShakeToFeedback` for as long as you want it to listen.

@@ -1,5 +1,6 @@
 import Foundation
 import UFB
+@_spi(Apps) import UFBUI
 
 /// Feedback as an ordinary email. The person who gets it needs no account, app or special file.
 struct EmailMessage: Identifiable, Sendable {

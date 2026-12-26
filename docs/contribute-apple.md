@@ -1,6 +1,8 @@
 # Contributing to the Apple apps
 
-The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [browser extension](extension.html#browsers) for Safari. They share the subject field and on-device generator in `apps/macos/Sources/Feedback/FeedbackTitle.swift`. Test changes there on both platforms.
+The [Mac](macos.html) and [iOS](ios.html) apps use the local [Swift SDK](swift.html). Both Xcode projects bundle the [browser extension](extension.html#browsers) for Safari. The parts of a draft live in the SDK's `UFBUI` library, in `swift/Sources/UFBUI`: the message with its pictures, files, comments, privacy marks, **Subject**, **From** and the questions at **Send**. The apps and the SDK's [own form](swift.html#form) are all built from them, so test a change there in both apps and in `swift/Examples/LittleListApp`.
+
+What only UFB's apps need is marked `@_spi(Apps) public`. Import it with `@_spi(Apps) import UFBUI`. Plain `public` is a promise to everyone who uses the SDK. **To**, accounts, conversations and settings belong to the apps and stay there.
 
 ## macOS
 

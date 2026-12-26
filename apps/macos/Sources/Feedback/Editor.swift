@@ -1,8 +1,9 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 @MainActor
-final class Composer: ObservableObject {
+final class Composer: DraftHost {
     @Published var localID = UUID()
     @Published var draftEntries: [DraftEntry] = []
     @Published var draftError: String?
@@ -325,9 +326,7 @@ struct Editor: View {
     /// The feedback window has its own toolbar, with the same choices.
     var showsTools = true
     let dismiss: () -> Void
-    @State private var inspection: Evidence?
-    @State private var recording: Evidence?
-    @State private var annotating: Evidence?
+    @State private var opened = OpenFiles<Evidence>()
     /// The height between the fields and the footer.
     @State private var space: CGFloat = 0
     @State private var showingFrom = false
@@ -364,18 +363,7 @@ struct Editor: View {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             await model.suggestTitle()
         }
-        .sheet(item: $annotating) { file in
-            MediaCommentEditor(target: file, notes: model.draft.notes) { notes in
-                guard model.report == nil, !model.busy, model.draft.files.contains(where: { $0.id == file.id }) else {
-                    throw Problem("Draft changed. Reopen the attachment.")
-                }
-                model.draft.notes = notes
-            }
-        }
-        .sheet(item: $inspection) { file in
-            AttachmentInspection(file: file)
-        }
-        .sheet(item: $recording) { RecordingPreview(file: $0) }
+        .openFiles($opened, in: model)
         .id(model.localID)
     }
 
@@ -455,16 +443,8 @@ struct Editor: View {
                     SecurityPanel(route: model.securityRoute, searching: model.searchingSecurity,
                                   copy: { model.copyMessage() }, undo: { model.markSecurity(false) })
                 }
-                let comments = model.draft.commentCounts
-                let last = model.draft.document.blocks.last?.id
-                MessageBlocks(draft: $model.draft, comments: comments, open: { opener($0) }) { after, _ in
-                    // The last text box takes the space that is left. A click or a drop anywhere there lands in it.
-                    MessageEditor(model: model, after: after, minimumHeight: last == nil ? 80 : 0, fills: after == last)
-                } actions: { actions($0) }
-                .font(.title3)
-                AttachmentShelves(files: model.draft.files, placed: model.draft.document, comments: comments,
-                                  open: { opener($0) }, remove: { model.remove($0) },
-                                  actions: { actions($0) }, detail: { _ in EmptyView() })
+                // The last text box takes the space that is left. A click or a drop anywhere there lands in it.
+                DraftMessage(model: model, opened: $opened, minimumHeight: 80, fills: true)
                 AppLine(model: model)
                 if model.email != nil { SignatureLine(draft: $model.draft) }
                 suggestions
@@ -478,13 +458,7 @@ struct Editor: View {
     }
 
     private func opener(_ file: Evidence) -> (() -> Void)? {
-        { if file.isRecording { recording = file } else { inspection = file } }
-    }
-
-    @ViewBuilder private func actions(_ file: Evidence) -> some View {
-        Button("Preview…", systemImage: "eye") { opener(file)?() }
-        FileActions(draft: $model.draft, file: file, cursor: model.cursor,
-                    annotate: { annotating = file }, remove: { model.remove(file) })
+        { opened.open(file) }
     }
 
     @ViewBuilder private var suggestions: some View {
@@ -495,7 +469,7 @@ struct Editor: View {
                 if screenshot != nil {
                     Text("Suggested").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
-                CaptureControls(model: model) { inspection = $0 }
+                CaptureControls(model: model) { opened.open($0) }
             }
             .padding(12)
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
@@ -531,7 +505,7 @@ struct Editor: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.capture.active { CaptureControls(model: model) { inspection = $0 } }
+            if model.capture.active { CaptureControls(model: model) { opened.open($0) } }
             HStack(spacing: 2) {
                 if !settled {
                     HStack(spacing: 2) {
@@ -587,7 +561,7 @@ struct Editor: View {
            let error = model.destinationError(editing: addressing && !search.submitted) {
             Text(verbatim: error).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        if let error = model.draftError { problem(error) }
+        if let error = model.draftError { ProblemLabel(text: error) }
         if !model.status.isEmpty {
             // The button already shows that it is sending. A delivery that stops needs a look.
             if model.destination == nil || model.sent {
@@ -595,14 +569,8 @@ struct Editor: View {
                     if model.busy { ProgressView().controlSize(.small) }
                     Text(model.status)
                 }.font(.callout).foregroundStyle(.secondary)
-            } else if !model.busy { problem(model.status).help(model.statusDetail ?? "") }
+            } else if !model.busy { ProblemLabel(text: model.status).help(model.statusDetail ?? "") }
         }
-    }
-
-    private func problem(_ text: String) -> some View {
-        Label { Text(verbatim: text).fixedSize(horizontal: false, vertical: true) } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-        }.font(.callout)
     }
 
     private var sendControl: some View {
@@ -629,22 +597,5 @@ struct Editor: View {
             if model.email != nil { await model.openEmail(confirmed: confirmed, dismiss: dismiss) }
             else { await model.sendDraft(connection: connection, confirmed: confirmed, dismiss: dismiss) }
         }
-    }
-}
-
-struct DropHint: View {
-    var text: LocalizedStringKey = "Drop to add to your feedback"
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
-            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(alignment: .bottom) {
-                Text(text).font(.callout.weight(.medium))
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(.regularMaterial, in: Capsule()).padding(14)
-            }
-            .padding(6)
-            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

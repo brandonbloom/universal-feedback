@@ -1,5 +1,6 @@
 import Foundation
 import UFB
+@_spi(Apps) import UFBUI
 
 /// Every question for one Send. An answer counts only for the draft, place and questions it was given for.
 struct LocalSendChecks: Equatable, Identifiable {

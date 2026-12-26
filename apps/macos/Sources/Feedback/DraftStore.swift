@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Apps) import UFBUI
 
 struct DraftEntry: Identifiable, Sendable {
     let id: UUID

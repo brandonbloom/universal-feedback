@@ -3,6 +3,7 @@ import UIKit
 import UFB
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 /// Drives the real text views the way typing, pasting and deleting do.
 @MainActor

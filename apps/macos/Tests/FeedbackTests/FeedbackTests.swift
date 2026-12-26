@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class FeedbackTests: XCTestCase {
     func testOneMenuOwnerAcrossBuilds() throws {

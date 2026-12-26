@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 /// Everything the person can set, from the gear in the feedback list.
 struct SettingsSheet: View {

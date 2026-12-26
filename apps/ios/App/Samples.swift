@@ -2,6 +2,7 @@ import Foundation
 import ImageIO
 import os
 import UFB
+@_spi(Apps) import UFBUI
 
 extension Connection {
     /// How the app reaches sites. Samples never reach any.

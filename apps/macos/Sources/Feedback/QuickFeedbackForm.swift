@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 struct QuickFeedbackForm: View {
     static let width: CGFloat = 640

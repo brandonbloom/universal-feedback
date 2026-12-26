@@ -25,7 +25,7 @@ if [[ "$suite" == basic ]]; then
     macos|ios)
       if [[ "$project" == ios ]]; then
         bash -n ci/ios/testflight
-        find swift/Sources/UFBTV swift/Examples/LittleListTV -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse
+        find swift/Sources/UFBTV swift/Sources/UFBUI swift/Tests/UFBUITests swift/Examples/LittleListTV swift/Examples/LittleListApp -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse
       else
         swiftc -frontend -parse ci/evidence/scrub.swift
         python3 -m unittest discover -s apps/macos/Tests

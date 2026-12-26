@@ -2,6 +2,7 @@ import AppKit
 import UFB
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class ChoicesTests: XCTestCase {
     private let shop = KnownDestination.id(email: "Support@shop.example")

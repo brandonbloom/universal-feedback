@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+@_spi(Apps) import UFBUI
 
 @MainActor protocol MailApp {
     /// Whether the email arrives with its files attached.

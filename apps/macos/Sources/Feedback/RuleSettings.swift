@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 extension DestinationPlugin {
     var icon: DestinationIcon { DestinationIcon(rawValue: id) ?? .other }

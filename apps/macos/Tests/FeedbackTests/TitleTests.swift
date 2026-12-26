@@ -1,5 +1,6 @@
 import XCTest
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class TitleTests: XCTestCase {
     func testBundleFilename() {

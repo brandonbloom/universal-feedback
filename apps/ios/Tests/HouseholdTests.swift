@@ -1,6 +1,7 @@
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 private let site: Site = {
     var site = Site()

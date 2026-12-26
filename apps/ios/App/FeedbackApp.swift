@@ -1,8 +1,7 @@
 import AuthenticationServices
 import SwiftUI
-import PhotosUI
-import UniformTypeIdentifiers
 import UFB
+@_spi(Apps) import UFBUI
 
 #if !SWIFT_PACKAGE
 @MainActor @Observable final class FeedbackPresentation {
@@ -197,20 +196,6 @@ private struct EntryRow: View {
 
 #endif
 
-extension Binding where Value == Bool {
-    static func presenting<T>(_ value: Binding<T?>) -> Self {
-        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
-    }
-}
-
-extension View {
-    func failure(_ message: Binding<String?>) -> some View {
-        alert("Feedback", isPresented: .presenting(message)) {
-            Button("OK") {}
-        } message: { Text(message.wrappedValue ?? "") }
-    }
-}
-
 struct SendConfirmation {
     private(set) var reportID: UUID?
 
@@ -227,12 +212,9 @@ struct SendConfirmation {
 
 struct Editor: View {
     @State private var confirmation = SendConfirmation()
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var report: Report
     @State private var saved: DraftSnapshot
     @State private var confirmDelete = false
-    @State private var closing = false
     @Environment(\.scenePhase) private var phase
     let library: Library
     let session: HouseholdSession
@@ -264,30 +246,14 @@ struct Editor: View {
     @State private var showingFrom = false
     /// What a site answered, and the text it was asked about.
     @State private var foundSecurity: (place: String, route: SecurityRoute)?
-    @State private var cursor: MessageCursor
-    @State private var focusRequest = 0
-    /// The height that the draft can fill.
-    @State private var space: CGFloat = 0
+    @State private var tools: DraftTools
     @State private var showingSignature = false
-    @State private var canPaste = false
     @FocusState private var addressing: Bool
     @State private var previousDestination = ""
     @State private var showingDetails = false
     /// Set while a sent report is open.
     @State private var conversation: Conversation?
-    @State private var viewing: Attachment?
-    @State private var annotating: Attachment?
-    @State private var picker = false
-    @State private var choosePhoto = false
-    @State private var photos: [PhotosPickerItem] = []
-    @State private var document: ExportDocument?
-    @State private var exporting = false
     @State private var titles = TitleSuggestions()
-    @State private var busy = false
-    @State private var status = ""
-    @State private var error: String?
-    /// Why the last try to send stopped. It stays beside the button.
-    @State private var problem: String?
     /// What came back from that try, for looking up.
     @State private var answer: String?
 
@@ -298,13 +264,19 @@ struct Editor: View {
         _found = State(initialValue: found)
         _report = State(initialValue: report)
         _saved = State(initialValue: DraftSnapshot(report))
-        // An empty draft starts in the message.
-        let empty = report.frozen == nil && report.message.isEmpty && report.files.isEmpty
-        _cursor = State(initialValue: MessageCursor(focus: empty ? MessagePosition() : nil))
+        _tools = State(initialValue: DraftTools(report))
         self.library = library
         self.session = session
         self.signIns = signIns ?? .shared
     }
+
+    private var cursor: MessageCursor { tools.cursor }
+    private var busy: Bool { get { tools.busy } nonmutating set { tools.busy = newValue } }
+    private var status: String { get { tools.status } nonmutating set { tools.status = newValue } }
+    /// Why the last try to send stopped. It stays beside the button.
+    private var problem: String? { get { tools.problem } nonmutating set { tools.problem = newValue } }
+    private var error: String? { get { tools.error } nonmutating set { tools.error = newValue } }
+    private var closing: Bool { get { tools.closing } nonmutating set { tools.closing = newValue } }
 
     private var locked: Bool { report.frozen != nil }
     private var needsLogin: Bool { household && session.needsSignIn }
@@ -324,25 +296,9 @@ struct Editor: View {
 
     var body: some View {
         if showingConfirmation {
-            VStack(spacing: 14) {
-                SentMark()
-                VStack(spacing: 4) {
-                    Text("Feedback sent").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: [report.destinationName, report.receipt?.ref].compactMap { $0 }.joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
-                HStack(spacing: 12) {
-                    Button("Details") { confirmation.showDetails() }.sideButton()
-                    Button("Done") { finishSend() }.mainButton()
-                }.controlSize(.large).padding(.top, 6)
-            }
-            .padding()
-            .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(270)])
-            .task(id: phase == .active && !voiceOver) {
-                guard phase == .active, !voiceOver else { return }
-                do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                guard !Task.isCancelled, phase == .active, !voiceOver else { return }
-                finishSend()
+            SentConfirmation("Feedback sent", detail: [report.destinationName, report.receipt?.ref].compactMap { $0 }.joined(separator: " · "),
+                             finish: finishSend) {
+                Button("Details") { confirmation.showDetails() }.sideButton()
             }
         } else {
             editor
@@ -566,92 +522,24 @@ struct Editor: View {
     }
 
     private var draft: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                fields.zIndex(1)
-                VStack(alignment: .leading, spacing: 14) {
-                    if report.security {
-                        SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
-                                      copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
-                                      undo: { report.security = false })
-                    }
-                    let comments = report.commentCounts
-                    MessageBlocks(draft: $report, comments: comments, open: { opener($0) }) { after, text in
-                        MessageEditor(text: text, draft: draftBinding, after: after, cursor: cursor, focusRequest: focusRequest,
-                                      paste: pasteImages) { moveToGallery(after) }
-                    } actions: { actions($0) }
-                    AttachmentShelves(files: report.files, placed: report.document, comments: comments,
-                                      open: { opener($0) }, remove: { file in report.remove(file) },
-                                      actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
-                    if emailTo != nil { SignatureLine(report: $report) }
-                }
-                .padding(.horizontal, DraftSpace.margin).padding(.top, 14)
-                // Tapping the empty space below continues the message.
-                Color.clear.frame(minHeight: 60, maxHeight: .infinity).contentShape(Rectangle())
-                    .onTapGesture {
-                        cursor.focus = report.document.end
-                        focusRequest += 1
-                    }
-                    .accessibilityHidden(true)
+        DraftForm(draft: draftBinding, tools: tools, offersMore: !showsFrom || emailTo != nil) {
+            fields
+        } above: {
+            if report.security {
+                SecurityPanel(route: securityRoute, searching: !addressing && securitySite != nil && securityRoute == nil,
+                              copy: { UIPasteboard.general.string = MessageDocument.words(report.message) },
+                              undo: { report.security = false })
             }
-            .frame(minHeight: space, alignment: .top)
+        } below: {
+            if emailTo != nil { SignatureLine(report: $report) }
+        } more: {
+            if !showsFrom { Button("From", systemImage: "person.crop.circle") { showingFrom = true } }
+            if emailTo != nil { SignatureItems(report: $report) { showingSignature = true } }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { space = $0 }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .top, spacing: 0) { problemBar }
-        .safeAreaInset(edge: .bottom, spacing: 0) { attachBar }
-        .animation(.snappy, value: problem)
         .animation(.snappy, value: showsFrom)
         .animation(.snappy, value: report.security)
-        .modifier(ClipboardWatch(hasImages: $canPaste))
         .onChange(of: DraftSnapshot(report)) { problem = nil }
         .sheet(isPresented: $showingSignature) { SignatureSettings() }
-    }
-
-    /// Right under the button that ran into it.
-    @ViewBuilder private var problemBar: some View {
-        if let problem {
-            HStack(alignment: .firstTextBaseline) {
-                Problem(text: problem)
-                Spacer(minLength: 0)
-                RemoveButton(name: "message") { self.problem = nil }.padding(.vertical, -12)
-            }
-            .padding(.horizontal, DraftSpace.margin).padding(.vertical, 12)
-            .background(.bar)
-            .transition(.move(edge: .top).combined(with: .opacity))
-        }
-    }
-
-    private var attachBar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) {
-                if busy {
-                    ProgressView { Text(status) }.progressViewStyle(TightProgress()).padding(.horizontal, 10).frame(minHeight: 44)
-                } else {
-                    Button("Add Photos", systemImage: "photo") { choosePhoto = true }.frame(width: 48, height: 44)
-                    Button("Add a File", systemImage: "paperclip") { picker = true }.frame(width: 48, height: 44)
-                    if !report.delivered, !showsFrom || emailTo != nil {
-                        Menu("Add", systemImage: "plus") {
-                            if !showsFrom {
-                                Button("From", systemImage: "person.crop.circle") { showingFrom = true }
-                            }
-                            if emailTo != nil { SignatureItems(report: $report) { showingSignature = true } }
-                        }.frame(width: 48, height: 44)
-                    }
-                }
-            }
-            .labelStyle(.iconOnly).imageScale(.large).tint(.primary)
-            .modifier(FloatingBar())
-            Spacer(minLength: 0)
-            // Only when there is a picture to paste. The system asks no question for this button.
-            if canPaste, !busy {
-                PasteButton(supportedContentTypes: [.image], payloadAction: pasteImages)
-                    .labelStyle(.titleAndIcon).buttonBorderShape(.capsule)
-                    .accessibilityLabel("Paste images")
-            }
-        }
-        .padding(.horizontal, DraftSpace.margin).padding(.vertical, 8)
-        .animation(.snappy, value: canPaste)
     }
 
     private var destinationSuggestions: [DestinationSuggestion] {
@@ -700,35 +588,6 @@ struct Editor: View {
         } else if placeName != nil, report.destination != previousDestination {
             useHousehold = household // New drafts start with the household only while it is the choice.
         }
-    }
-
-    private func opener(_ file: Attachment) -> (() -> Void)? {
-        guard file.info.mediaType.hasPrefix("image/") else { return nil }
-        return { viewing = file }
-    }
-
-    private func saveFile(_ file: Attachment) -> some View {
-        Button("Save file…", systemImage: "square.and.arrow.down") {
-            document = ExportDocument(file: file)
-            exporting = true
-        }
-    }
-
-    @ViewBuilder private func actions(_ file: Attachment) -> some View {
-        if let open = opener(file) { Button("Preview", systemImage: "eye", action: open) }
-        saveFile(file)
-        FileActions(draft: draftBinding, file: file, cursor: cursor, annotate: { annotating = file },
-                    remove: { writing.remove(file) })
-    }
-
-    private func moveToGallery(_ id: UUID?) {
-        if let id { cursor.focus = writing.unplace(id) }
-    }
-
-    // One picture continues the story where the person is writing. Several at once make a gallery.
-    private func placeAdded(from count: Int) {
-        guard writing.files.count == count + 1 else { return }
-        cursor.focus = writing.place(writing.files[count], at: cursor.position)
     }
 
     private var editor: some View {
@@ -820,66 +679,12 @@ struct Editor: View {
                     pendingSend = nil
                 }
             }
-            .fileExporter(isPresented: $exporting, document: document, contentType: document?.type ?? .data,
-                          defaultFilename: document?.filename) { result in
-                document = nil
-                if case .failure(let failure) = result { error = failure.localizedDescription }
-            }
-            .photosPicker(isPresented: $choosePhoto, selection: $photos, maxSelectionCount: max(1, 16 - writing.files.count),
-                          selectionBehavior: .ordered, matching: .images)
-            .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
-                perform {
-                    let url = try result.get()
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    let handle = try FileHandle(forReadingFrom: url)
-                    defer { try? handle.close() }
-                    let data = try handle.read(upToCount: writing.remaining + 1) ?? Data()
-                    let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
-                    try writing.attach(data, name: url.lastPathComponent, type: type ?? "application/octet-stream")
-                    placeAdded(from: writing.files.count - 1)
-                }
-            }
-            .onChange(of: photos) { _, items in
-                guard !items.isEmpty else { return }
-                busy = true
-                status = items.count == 1 ? "Loading photo" : "Loading photos"
-                Task {
-                    defer { busy = false; photos = [] }
-                    do {
-                        // Stage every photo so a failure never leaves part of the selection.
-                        var staged = writing
-                        for item in items {
-                            guard let data = try await item.loadTransferable(type: Data.self) else { throw Issue.file }
-                            let name = staged.files.isEmpty ? "Photo" : "Photo \(staged.files.count + 1)"
-                            try staged.attachImage(data, name: name)
-                        }
-                        let count = writing.files.count
-                        writing.files.append(contentsOf: staged.files.dropFirst(count))
-                        placeAdded(from: count)
-                    } catch { self.error = error.localizedDescription }
-                }
-            }
-            .fullScreenCover(item: $viewing) { file in
-                if let image = file.previewImage { ImageViewer(image: image, name: file.info.name) }
-                else {
-                    ContentUnavailableView { Text("Preview unavailable") } actions: {
-                        Button("Done") { viewing = nil }
-                    }
-                }
-            }
-            .sheet(item: $annotating) { file in
-                MediaCommentEditor(target: file, notes: writing.notes) { notes in
-                    guard canEdit, !busy, writing.files.contains(where: { $0.id == file.id }) else { throw Issue.file }
-                    writing.notes = notes
-                }
-            }
+            .draftTools(tools, draft: draftBinding)
             .alert("Sign in to \(offer?.place ?? "")?", isPresented: .presenting($offer), presenting: offer) { offer in
                 Button("Cancel", role: .cancel) {}
                 Button("Continue") { Task { await signIn(offer) } }
             } message: { Text(verbatim: $0.message) }
             .modifier(EmailHandoff(message: $emailing, sent: finishEmail) { error = $0 })
-            .failure($error)
         }.interactiveDismissDisabled(dirty || busy)
     }
 
@@ -894,13 +699,11 @@ struct Editor: View {
             Button(canEdit ? "Send" : "Retry") { Task { await sendReply() } }.mainButton()
                 .disabled(busy || writing.isBlank).keyboardShortcut(.return, modifiers: .command)
         } else if onlySaves {
-            Button("Save") { Task { await export() } }.mainButton().disabled(busy || isEmpty || report.subject?.valid == false)
+            Button("Save") { Task { await export() } }.mainButton().disabled(busy || report.isEmpty || report.subject?.valid == false)
         } else {
             sendButton.keyboardShortcut(.return, modifiers: .command)
         }
     }
-
-    private var isEmpty: Bool { report.files.isEmpty && report.message.allSatisfy(\.isWhitespace) }
 
     private var sendButton: some View {
         Button(needsLogin ? "Sign In" : locked ? "Retry" : emailTo == nil ? "Send" : "Next") {
@@ -914,7 +717,7 @@ struct Editor: View {
             }
         }
         .mainButton()
-        .disabled(busy || (!needsLogin && !locked && (isEmpty || report.subject?.valid == false)))
+        .disabled(busy || (!needsLogin && !locked && (report.isEmpty || report.subject?.valid == false)))
     }
 
     @ViewBuilder private var options: some View {
@@ -1000,14 +803,11 @@ struct Editor: View {
                 if let question { withAnimation { scroll.scrollTo(question, anchor: .top) } }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { problemBar }
+        .safeAreaInset(edge: .top, spacing: 0) { ProblemBar(tools: tools) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if conversation?.takesReply == true, canEdit { attachBar } else if busy {
-                ProgressView { Text(status) }.progressViewStyle(TightProgress())
-                    .padding(.horizontal, 10).frame(minHeight: 44).modifier(FloatingBar()).padding(.vertical, 8)
-            }
+            if conversation?.takesReply == true, canEdit { DraftBar(draft: draftBinding, tools: tools, offersMore: false) {} }
+            else { BusyBar(tools: tools) }
         }
-        .modifier(ClipboardWatch(hasImages: $canPaste))
         .animation(.snappy, value: problem)
         .animation(.snappy, value: conversation?.messages.count)
         .onChange(of: DraftSnapshot(writing)) { if canEdit { problem = nil } }
@@ -1055,18 +855,8 @@ struct Editor: View {
     }
 
     /// A message that can’t change anymore, with its files in place.
-    @ViewBuilder private func copy(of sent: Report) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            let message = sent.frozen?.message ?? ""
-            if !message.isEmpty {
-                MessageReading(message: message, files: sent.files, comments: sent.commentCounts,
-                               open: { opener($0) }) { saveFile($0) }
-                    .textSelection(.enabled)
-            }
-            AttachmentShelves(files: sent.files, placed: MessageDocument(message),
-                              comments: sent.commentCounts, open: { opener($0) }, remove: nil,
-                              actions: { saveFile($0) }, detail: { AttachmentPreview(file: $0) })
-        }
+    private func copy(of sent: Report) -> some View {
+        SettledMessage(sent.frozen?.message ?? "", files: sent.files, comments: sent.commentCounts, tools: tools)
     }
 
     @ViewBuilder private func followState(_ conversation: Conversation) -> some View {
@@ -1095,21 +885,8 @@ struct Editor: View {
     @ViewBuilder private var replyMessage: some View {
         if canEdit {
             VStack(alignment: .leading, spacing: 14) {
-                let comments = writing.commentCounts
-                MessageBlocks(draft: draftBinding, comments: comments, prompt: "Reply", open: { opener($0) }) { after, text in
-                    MessageEditor(text: text, draft: draftBinding, after: after, cursor: cursor, focusRequest: focusRequest,
-                                  paste: pasteImages) { moveToGallery(after) }
-                } actions: { actions($0) }
-                AttachmentShelves(files: writing.files, placed: writing.document, comments: comments,
-                                  open: { opener($0) }, remove: { file in writing.remove(file) },
-                                  actions: { actions($0) }, detail: { AttachmentPreview(file: $0) })
-                // Tapping below continues the message.
-                Color.clear.frame(height: 80).contentShape(Rectangle())
-                    .onTapGesture {
-                        cursor.focus = writing.document.end
-                        focusRequest += 1
-                    }
-                    .accessibilityHidden(true)
+                DraftMessage(draft: draftBinding, tools: tools, prompt: "Reply")
+                DraftEnd(draft: writing, tools: tools).frame(height: 80)
             }
             .padding(.horizontal, DraftSpace.margin).padding(.top, 14)
         } else {
@@ -1264,22 +1041,6 @@ struct Editor: View {
             .disabled(report.subject?.valid == false)
     }
 
-    private func pasteImages(_ providers: [NSItemProvider]) {
-        guard !busy, canEdit, !closing, !providers.isEmpty else { return }
-        busy = true
-        status = "Pasting images"
-        Task {
-            defer { busy = false }
-            do {
-                let files = try await writing.pastedImages(providers)
-                guard !closing, canEdit else { return }
-                let count = writing.files.count
-                writing.files.append(contentsOf: files)
-                placeAdded(from: count)
-            } catch { self.error = error.localizedDescription }
-        }
-    }
-
     private func autosave() {
         guard !closing, dirty else { return }
         let failure = "Couldn’t save this draft."
@@ -1341,9 +1102,9 @@ struct Editor: View {
         do {
             var copy = try await report.outgoing(locationRule)
             let title = try copy.written().fields["subject"]
-            document = ExportDocument(bundle: try copy.archive(), title: title)
+            let document = ExportDocument(bundle: try copy.archive(), title: title)
             report.exported = true
-            exporting = true
+            tools.save(document)
         } catch { self.error = error.localizedDescription }
     }
 
@@ -1559,60 +1320,5 @@ struct Editor: View {
         remember(place)
         if !Task.isCancelled { confirmation.show(afterSaving: report) }
         return true
-    }
-}
-
-
-/// A check that lands with a small bounce and a tap in the hand.
-private struct SentMark: View {
-    @Environment(\.accessibilityReduceMotion) private var still
-    @State private var landed = false
-
-    var body: some View {
-        Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(.green)
-            .scaleEffect(landed || still ? 1 : 0.4).opacity(landed || still ? 1 : 0)
-            .accessibilityHidden(true)
-            .sensoryFeedback(.success, trigger: landed)
-            .onAppear { withAnimation(.bouncy(duration: 0.45, extraBounce: 0.15)) { landed = true } }
-    }
-}
-
-/// A spinner and what it is waiting for, on one line.
-struct TightProgress: ProgressViewStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) {
-            ProgressView()
-            configuration.label.font(.callout).foregroundStyle(.secondary).lineLimit(1)
-        }
-    }
-}
-
-struct ExportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.data] }
-    let data: Data
-    let filename: String
-    let type: UTType
-
-    init(bundle: Data, title: String?) {
-        data = bundle
-        filename = FeedbackTitle.bundleFilename(title)
-        type = UTType(filenameExtension: "ufb", conformingTo: .data) ?? .data
-    }
-
-    init(file: Attachment) {
-        data = file.bytes
-        filename = file.exportName
-        type = UTType(filenameExtension: (filename as NSString).pathExtension, conformingTo: .data) ?? .data
-    }
-
-    init(configuration: ReadConfiguration) throws {
-        guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
-        data = bytes
-        filename = configuration.file.preferredFilename ?? "Attachment"
-        type = configuration.contentType
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
     }
 }

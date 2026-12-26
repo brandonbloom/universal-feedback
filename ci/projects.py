@@ -63,21 +63,11 @@ def affected(path):
         "apps/macos/Sources/Feedback/Choices.swift",
         "apps/macos/Sources/Feedback/ComposeFeedbackIntent.swift",
         "apps/macos/Sources/Feedback/DestinationSuggestions.swift",
-        "apps/macos/Sources/Feedback/DraftFile.swift",
         "apps/macos/Sources/Feedback/EmailMessage.swift",
         "apps/macos/Sources/Feedback/FeedbackBrand.swift",
-        "apps/macos/Sources/Feedback/FeedbackTitle.swift",
-        "apps/macos/Sources/Feedback/FromLine.swift",
-        "apps/macos/Sources/Feedback/MediaCommentEditor.swift",
-        "apps/macos/Sources/Feedback/MessageDocument.swift",
-        "apps/macos/Sources/Feedback/MessageViews.swift",
-        "apps/macos/Sources/Feedback/MissingAttachment.swift",
-        "apps/macos/Sources/Feedback/PhotoLocation.swift",
         "apps/macos/Sources/Feedback/ReportReference.swift",
         "apps/macos/Sources/Feedback/RuleSettings.swift",
-        "apps/macos/Sources/Feedback/Secrets.swift",
         "apps/macos/Sources/Feedback/SecurityRoute.swift",
-        "apps/macos/Sources/Feedback/SendQuestionRow.swift",
     }:
         return APPLE
     if path.startswith(("apps/ios/", "apps/macos/")):

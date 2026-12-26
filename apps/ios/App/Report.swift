@@ -1,9 +1,9 @@
 import Foundation
 import os
 import UFB
+@_spi(Apps) import UFBUI
 
 enum Issue: String, LocalizedError {
-    case file = "Choose up to 16 nonempty files totaling at most 16 MiB, with names up to 128 characters."
     case endpoint = "Enter a web address such as example.org. Leave out credentials, paths and queries."
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
     case sender = "This delivery started from another account. Sign in with that one, or choose Edit as New Draft."
@@ -14,12 +14,6 @@ enum Issue: String, LocalizedError {
     case moved = "This site now sends feedback somewhere else. Choose Edit as New Draft to send it there."
     case incomplete = "The receiver has not confirmed all files. Retry to check again."
     var errorDescription: String? { rawValue }
-}
-
-struct Attachment: Codable, DraftFile {
-    let info: FileInfo
-    let bytes: Data
-    var id: UUID { info.id }
 }
 
 struct ReportingApp: Codable {
@@ -57,7 +51,7 @@ struct Receipt: Codable {
 }
 
 /// A draft, and what became of it. The report that leaves this device is a `UFB.Report`.
-struct Report: Codable, Identifiable, MessageDraft {
+struct Report: Codable, Identifiable, ComposedDraft {
     var id = UUID()
     // Keep the library key stable when editing a previously exported draft.
     var submissionID: UUID?
@@ -71,10 +65,7 @@ struct Report: Codable, Identifiable, MessageDraft {
             if subject?.generated == true, MessageDocument.words(message) != MessageDocument.words(oldValue) {
                 subject = nil
             }
-            if message.contains(Secrets.mark) || oldValue.contains(Secrets.mark) {
-                secrecy = secrecy ?? Secrecy()
-                secrecy?.removals.follow(oldValue, message)
-            }
+            followRemovals(from: oldValue)
             edited()
         }
     }
@@ -101,7 +92,7 @@ struct Report: Codable, Identifiable, MessageDraft {
     var signed: Bool?
     /// Whether a photo keeps its location, where the person decided about it here. The rules say for the rest.
     var keepsLocation: [UUID: Bool]? { didSet { if keepsLocation != oldValue { edited() } } }
-    private(set) var secrecy: Secrecy?
+    var secrecy: Secrecy?
     private(set) var sentAs: SentAs?
     /// The receiver refused whoever sent this, so the next try may come from someone else.
     private(set) var senderRefused: Bool?
@@ -115,6 +106,8 @@ struct Report: Codable, Identifiable, MessageDraft {
     var delivered = false
     var modified = Date()
 
+    var isSettled: Bool { frozen != nil }
+
     static func newDraft(useHousehold: Bool) -> Report {
         Report(destination: useHousehold ? Household.origin.absoluteString : "")
     }
@@ -123,32 +116,6 @@ struct Report: Codable, Identifiable, MessageDraft {
         if let value = frozen?.subject ?? subject?.value { return value }
         let text = MessageDocument.words(message).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? files.first?.info.name ?? "No subject" : text
-    }
-
-    var remaining: Int { (16 << 20) - files.reduce(0) { $0 + $1.bytes.count } }
-
-    mutating func attach(_ bytes: Data, name: String, type: String) throws {
-        guard frozen == nil, files.count < 16, !bytes.isEmpty, bytes.count <= remaining,
-              !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              name.unicodeScalars.count <= 128 else { throw Issue.file }
-        files.append(Attachment(info: FileInfo(name: name, mediaType: type, data: bytes), bytes: bytes))
-    }
-
-    mutating func remove(_ file: Attachment) {
-        forget(file.id)
-        files.removeAll { $0.id == file.id }
-    }
-
-    /// Call this once the mark is in the message.
-    mutating func noteRemoval(of value: String, at location: Int, after id: UUID?) {
-        let index = index(ofMarkAt: location, after: id)
-        secrecy?.removals.note(value, at: index)
-    }
-
-    /// Stop asking about a value.
-    mutating func keepSecret(_ value: String) {
-        secrecy = secrecy ?? Secrecy()
-        secrecy?.kept.insert(value)
     }
 
     /// A local match only. No repository access or issue delivery is implied.
@@ -300,12 +267,6 @@ extension Report {
         guard delivery.missing.isEmpty else { throw Issue.incomplete }
         copy.delivered = true
         try checkpoint(copy)
-    }
-
-    /// Nothing to keep: no words, files or subject. A suggested subject doesn’t count.
-    var isBlank: Bool {
-        files.isEmpty && message.allSatisfy(\.isWhitespace) &&
-            (subject?.generated == true || subject?.text.allSatisfy(\.isWhitespace) != false)
     }
 }
 

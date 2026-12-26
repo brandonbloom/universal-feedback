@@ -1,5 +1,6 @@
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 /// The kind of address recognized in To, independent of delivery availability.
 enum DestinationIcon: String {

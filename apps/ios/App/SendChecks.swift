@@ -1,18 +1,6 @@
 import SwiftUI
 import UFB
-
-/// What the person decided about likely passwords and keys in a draft.
-/// It is never written to disk, so a removed value is gone once the draft closes.
-struct Secrecy: Codable {
-    var kept = Set<String>()
-    var removals = Removals()
-
-    private enum Nothing: CodingKey {}
-
-    init() {}
-    init(from decoder: Decoder) {}
-    func encode(to encoder: Encoder) { _ = encoder.container(keyedBy: Nothing.self) }
-}
+@_spi(Apps) import UFBUI
 
 /// Where a draft is about to go.
 struct SendPlace: Equatable {
@@ -100,42 +88,7 @@ extension KnownDestination {
 }
 
 extension Report {
-    /// Values from everything the person typed.
-    var secrets: [String] {
-        let document = document
-        return Secrets.values(in: [subject?.value ?? "", document.opening] + document.blocks.map(\.text) + [from ?? ""] + notes.map(\.comment))
-    }
-
-    /// What a mark in the message replaced, if this device still knows.
-    func original(at location: Int, after id: UUID?) -> String? {
-        let index = index(ofMarkAt: location, after: id), originals = secrecy?.removals.originals ?? []
-        return originals.indices.contains(index) ? originals[index] : nil
-    }
-
-    /// Takes a value out of everything the person typed.
-    mutating func removeSecret(_ value: String) {
-        guard !value.isEmpty, !Secrets.mark.contains(value) else { return }
-        for id in [nil] + document.blocks.map({ Optional($0.id) }) {
-            while true {
-                let text = document.text(after: id) as NSString, range = text.range(of: value)
-                guard range.location != NSNotFound else { break }
-                setText(text.replacingCharacters(in: range, with: Secrets.mark), after: id)
-                noteRemoval(of: value, at: range.location, after: id)
-            }
-        }
-        func clean(_ text: String) -> String { text.replacingOccurrences(of: value, with: Secrets.mark) }
-        if let title = subject, title.text.contains(value) { subject = FeedbackTitle(text: clean(title.text)) }
-        if let name = from, name.contains(value) { from = clean(name) }
-        if notes.contains(where: { $0.comment.contains(value) }) {
-            notes = notes.map {
-                FileNote(id: $0.id, file: $0.file, comment: clean($0.comment), x: $0.x, y: $0.y, startMS: $0.startMS, endMS: $0.endMS)
-            }
-        }
-    }
-
     // MARK: Photo locations
-
-    func keepsLocation(_ file: Attachment, rule: Choice) -> Bool { keepsLocation?[file.id] ?? (rule == .always) }
 
     @MainActor private func undecidedLocations(_ rule: Choice) -> [Attachment] {
         rule == .ask ? files.filter { keepsLocation?[$0.id] == nil && PhotoLocation.isIn($0) } : []
@@ -144,7 +97,7 @@ extension Report {
     /// The report as it leaves this device. The draft keeps its originals.
     @MainActor func outgoing(_ rule: Choice) async throws -> Report {
         guard frozen == nil else { return self }
-        let located = Set(files.filter { PhotoLocation.isIn($0) && !keepsLocation($0, rule: rule) }.map(\.id))
+        let located = located(rule)
         guard !located.isEmpty else { return self }
         // Photos can be large.
         return try await Task.detached { [self] in try withoutLocation(located) }.value
@@ -152,11 +105,7 @@ extension Report {
 
     private func withoutLocation(_ located: Set<UUID>) throws -> Report {
         var copy = self
-        for (index, file) in files.enumerated() where located.contains(file.id) {
-            let clean = try PhotoLocation.removed(from: file)
-            copy.files[index] = Attachment(info: clean.info, bytes: clean.bytes)
-            copy.refer(to: clean.info.id, insteadOf: file.id)
-        }
+        try copy.removeLocations(from: located)
         // None of this is an edit, so it is still the same report.
         copy.subject = subject
         copy.submissionID = submissionID
@@ -176,15 +125,8 @@ extension Report {
         let trusted = choices.trusts(place.key)
         var questions = [SendQuestion]()
         if place.takesTrust, !trusted, !following { questions.append(.site(place.visibility, to: place.forwards)) }
-        if let missing = MissingAttachment.check(message: message, mediaTypes: files.map(\.info.mediaType)) {
-            questions.append(.missing(missing))
-        }
-        questions += secrets.filter { secrecy?.kept.contains($0) != true }.map(SendQuestion.secret)
-        let findings = try written().screened().findings, paths = paths
-        for file in files {
-            guard let path = paths[file.id], findings[path]?.contains(where: { $0 != "email" }) == true else { continue }
-            questions.append(.secretFile(file.info.name))
-        }
+        let findings = try written().screened().findings
+        questions += contentQuestions(findings)
         if place.isOpen, !trusted, findings.values.contains(where: { $0.contains("email") }) { questions.append(.address) }
         let photos = undecidedLocations(choices.rule(.location, for: place.key))
         if !photos.isEmpty { questions.append(.locations(photos.map(\.info.name))) }
@@ -237,30 +179,11 @@ struct SendCheckSheet: View {
     /// Nil where the report couldn’t go anywhere more private.
     var security: (() -> Void)?
     let send: (SendAnswers) -> Void
-    @State private var answers = SendAnswers()
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            Form {
-                ForEach(questions, id: \.self) { question in
-                    Section { SendQuestionRow(question: question, place: place.name, answers: $answers).listRowSeparator(.hidden) }
-                }
-                if let security { Section { Button("It’s a Security Problem", action: security) } }
-            }
-            .listSectionSpacing(.compact)
-            .navigationTitle(Text(verbatim: place.isEmail ? "Email \(place.name)?" : "Send to \(place.name)?"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Back to Draft", systemImage: "xmark") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(place.isEmail ? "Next" : "Send") { send(answers) }.mainButton()
-                        .keyboardShortcut(.return, modifiers: .command)
-                }
-            }
+        SendQuestionSheet(place.isEmail ? "Email \(place.name)?" : "Send to \(place.name)?", place: place.name,
+                          action: place.isEmail ? "Next" : "Send", questions: questions, remembers: true, send: send) {
+            if let security { Section { Button("It’s a Security Problem", action: security) } }
         }
-        .presentationDetents(questions.count > 2 ? [.large] : [.medium, .large])
     }
 }

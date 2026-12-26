@@ -1,0 +1,40 @@
+name: LittleListApp
+packages:
+  UFB:
+    path: ../..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "1.0"
+targets:
+  LittleListApp:
+    type: application
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    sources: [App]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.ufb.littlelist.app
+      INFOPLIST_KEY_CFBundleDisplayName: Little List
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    dependencies:
+      - package: UFB
+        products: [UFB, UFBUI]
+  LittleListAppTests:
+    type: bundle.ui-testing
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    sources: [Tests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.ufb.littlelist.app.tests
+    dependencies:
+      - target: LittleListApp
+schemes:
+  LittleListApp:
+    build:
+      targets: {LittleListApp: all, LittleListAppTests: [test]}
+    test:
+      targets: [LittleListAppTests]

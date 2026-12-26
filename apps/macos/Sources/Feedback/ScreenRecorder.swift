@@ -1,5 +1,6 @@
 import AVFoundation
 import ScreenCaptureKit
+@_spi(Apps) import UFBUI
 
 @available(macOS 15, *)
 @MainActor

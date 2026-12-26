@@ -2,6 +2,7 @@ import XCTest
 import UIKit
 import UniformTypeIdentifiers
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 final class AttachmentPreviewTests: XCTestCase {
     @MainActor
@@ -16,13 +17,13 @@ final class AttachmentPreviewTests: XCTestCase {
         XCTAssertEqual(files.first?.info.mediaType, "image/png")
         for items in [[image, bad], Array(repeating: image, count: 17)] {
             do { _ = try await report.pastedImages(items); XCTFail("Unexpected successful paste") }
-            catch Issue.file {}
+            catch is FileLimit {}
         }
         XCTAssertTrue(report.files.isEmpty)
         XCTAssertEqual(report.message, "Original text")
         report.frozen = try report.sentCopy()
         do { _ = try await report.pastedImages([image]); XCTFail("Locked report") }
-        catch Issue.file {}
+        catch is FileLimit {}
     }
 
     func testBundleExportName() {

@@ -1,6 +1,7 @@
 import XCTest
 import UFB
 @testable import Feedback
+@testable @_spi(Apps) import UFBUI
 
 /// A sign-in as the Keychain holds it.
 func sampleSignIn(resource: String, seconds: TimeInterval = 900, person: String? = nil, refresh: String? = "again") throws -> SignIn {

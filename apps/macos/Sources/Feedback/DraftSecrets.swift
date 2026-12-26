@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Apps) import UFBUI
 
 extension Draft {
     /// Values from everything the person typed.

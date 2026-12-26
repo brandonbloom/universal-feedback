@@ -1,6 +1,7 @@
 import Combine
 import SwiftUI
 import Carbon.HIToolbox
+@_spi(Apps) import UFBUI
 
 @main
 struct FeedbackApp: App {

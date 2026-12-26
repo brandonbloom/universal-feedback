@@ -20,6 +20,7 @@ targets:
       INFOPLIST_KEY_LSUIElement: YES
     dependencies:
       - package: UFB
+        products: [UFB, UFBUI]
       - target: FeedbackSafari
   FeedbackSafari:
     templates: [SafariWebExtension]

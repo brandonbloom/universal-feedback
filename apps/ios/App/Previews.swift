@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import UFB
+@_spi(Apps) import UFBUI
 
 @MainActor
 private func editorPreview(delivered: Bool) -> some View {
