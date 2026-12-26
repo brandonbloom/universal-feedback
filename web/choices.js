@@ -8,12 +8,14 @@ const most = 500;
  * that changes its mind is a new place.
  * @param {object} place
  * @param {string} [place.email]
+ * @param {string} [place.address] Canonical address of a place of another kind, such as ufb+github://github.com/owner/repo.
  * @param {string} [place.origin] Origin of the site.
  * @param {string} [place.send] Where the site's feedback goes.
  * @param {"public"|"private"} [place.visibility]
  */
-export function placeKey({ email, origin, send, visibility }) {
+export function placeKey({ email, address, origin, send, visibility }) {
   if (email) return "mailto:" + email.toLowerCase();
+  if (address) return address;
   const site = new URL(origin), host = send && new URL(send, origin).host;
   return site.origin + (host && host !== site.host ? "?to=" + encodeURIComponent(host) : "") +
     (visibility ? "#" + visibility : "");
@@ -22,6 +24,7 @@ export function placeKey({ email, origin, send, visibility }) {
 /** The parts of a key again. */
 export function keyPlace(key) {
   if (key.startsWith("mailto:")) return { email: key.slice(7) };
+  if (!/^https?:/.test(key)) return { address: key };
   const { origin, searchParams, hash } = new URL(key);
   return { origin, forwards: searchParams.get("to") ?? undefined, visibility: hash.slice(1) || undefined };
 }

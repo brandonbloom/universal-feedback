@@ -57,10 +57,10 @@ async def agent(base):
 
 
 def docs_feedback(browser):
-    """Use local fixtures for both the hosted docs and the collector."""
+    """Use local fixtures for the docs, the collector and GitHub."""
     page = browser.new_page()
     page.set_default_timeout(5000)
-    pages = "https://ufb.brandonbloom.name/"
+    pages = "http://127.0.0.1:8787/"
     collector = "http://127.0.0.1:57704/feedback"
     dist = Path("dist").resolve()
     posts = []
@@ -72,7 +72,7 @@ def docs_feedback(browser):
         if urlparse(request.url).netloc == "127.0.0.1:57704":
             assert request.url == collector
             headers = {
-                "Access-Control-Allow-Origin": "https://ufb.brandonbloom.name",
+                "Access-Control-Allow-Origin": "http://127.0.0.1:8787",
                 "Access-Control-Allow-Headers": "Content-Type",
                 "Access-Control-Allow-Methods": "POST",
             }
@@ -120,7 +120,7 @@ def docs_feedback(browser):
     details = page.get_by_role("checkbox", name="Include app details", exact=True)
     assert details.is_checked()
     context = page.locator("#app-details").inner_text()
-    assert "Web SDK" in context and "UFB Docs 0.1.0" in context
+    assert context.split("\n") == ["App", "UFB Docs", "Version", "0.1.0", "Page", "Web SDK"]
     assert page.locator("#where, #notice").count() == 0
     assert not posts
     page.get_by_role("button", name="Send", exact=True).click()
@@ -188,6 +188,7 @@ def docs_feedback(browser):
     assert b"Suggested heading" in evidence and b"private=yes" not in evidence
     jsonschema.validate(json.loads(evidence), json.loads(Path("spec/annotations.schema.json").read_text()))
     # Clearing the grouped control must also change a draft that was already saved.
+    page.locator("#privacy summary").click()
     details.uncheck()
     page.get_by_role("button", name="Send", exact=True).click()
     confirmation = page.get_by_role("dialog", name="Feedback sent", exact=True)
@@ -200,14 +201,36 @@ def docs_feedback(browser):
     assert len(posts) == 3 and list(report.files) == ["data/annotations.json"]
     assert not {"app", "version", "page"}.intersection(report.fields)
 
-    page.goto("https://www.brandonbloom.name/universal-feedback/start.html")
+    # Anyone else opens an issue. Nothing reaches GitHub until the person submits it there.
+    page.goto("https://ufb.brandonbloom.name/start.html?private=yes")
     button.click()
     assert page.get_by_role("button", name="Send", exact=True).count() == 0
+    page.get_by_text("Anyone can read this report.").wait_for()
+    message.fill("Synthetic public note")
+    message.drop({"files": [{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"Dropped notes"}]})
+    page.get_by_role("button", name="Open issue", exact=True).click()
+    check = page.get_by_role("dialog", name="Open an issue on GitHub?")
+    page.context.route("https://github.com/**", lambda route: route.fulfill(body="GitHub"))
+    with page.expect_download() as download, page.expect_popup() as opened:
+        check.get_by_role("button", name="Open issue", exact=True).click()
+    assert download.value.suggested_filename == "notes.txt"
+    issue = urlparse(opened.value.url)
+    assert issue.path == "/brandonbloom/universal-feedback/issues/new"
+    assert "Synthetic+public+note" in issue.query and "private" not in issue.query
+    opened.value.close()
+    page.get_by_text("On GitHub, add notes.txt from your downloads. Then submit the issue.").wait_for()
+    assert message.input_value() == "Synthetic public note"
+    # A security problem goes to GitHub's private form instead.
+    page.locator("#more").click()
+    page.locator("#mark-security").click()
+    link = page.get_by_role("link", name="Open github.com")
+    assert link.get_attribute("href").endswith("/security/advisories/new")
+    assert page.get_by_role("button", name="Open issue", exact=True).count() == 0
 
     page.goto("https://other.test/universal-feedback/start.html")
     button.click()
-    assert page.get_by_role("button", name="Send", exact=True).count() == 0
     page.get_by_label("Message", exact=True).fill("Local only")
+    page.locator("#privacy summary").click()
     details.uncheck()
     report = save(page)
     assert report.message == "Local only" and set(report.fields) == {"ufb", "id"}

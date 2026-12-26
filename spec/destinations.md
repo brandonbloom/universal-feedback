@@ -40,4 +40,6 @@ Match the literal owner and repository segments before URL normalization. Reject
 
 `about`, `apps`, `collections`, `enterprise`, `explore`, `features`, `login`, `marketplace`, `notifications`, `organizations`, `orgs`, `search`, `settings`, `sponsors`, `topics`, `users`.
 
+**Delivery.** Without access to the person’s account, a composer can open `https://github.com/owner/repo/issues/new` with the report in its `title` and `body` parameters. The person submits it there, so a composer MUST NOT say that the issue was created. It names any files that the person has to add, and never cuts a report that is too long for the address. A security problem never goes there.
+
 Run the [shared examples](examples/destinations.json) against the GitHub matcher. Each input has an expected canonical URL or `null` for no GitHub match. Other integrations may still recognize the input. The examples exercise address parsing without repository access, a GitHub account or a UFB service.

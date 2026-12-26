@@ -2,10 +2,14 @@ import { present, selectedPageText } from "./web/embed.js";
 
 const trigger = document.querySelector("#site-feedback");
 const local = "http://127.0.0.1:57704/feedback";
-const trusted =
-  location.origin === "https://ufb.brandonbloom.name" ||
-  (["http://127.0.0.1:8787", "http://localhost:8787", "http://127.0.0.1:57704"].includes(location.origin) &&
-    location.pathname !== "/demo.html");
+// Our own checkouts send to the collector on this computer. Everyone else opens an issue.
+const collects = location.pathname !== "/demo.html" &&
+  ["http://127.0.0.1:8787", "http://localhost:8787", "http://127.0.0.1:57704"].includes(location.origin);
+const project = "brandonbloom/universal-feedback";
+const issues = {
+  github: project, name: "GitHub", visibility: "public",
+  security: `https://github.com/${project}/security/advisories/new`,
+};
 
 // Send only to the collector on this computer. Never probe it or attach credentials.
 async function send(report) {
@@ -60,8 +64,7 @@ trigger.onclick = async (event) => {
       visualFeedback: { design: true },
       fields: { app: "UFB Docs", version: trigger.dataset.version, page: trigger.dataset.page },
       extensionBridge: trigger.hasAttribute("data-bridge") ? extensionBridge : undefined,
-      exportOnly: !trusted,
-      delivery: trusted ? { url: local, send } : undefined,
+      delivery: collects ? { url: local, send } : issues,
     });
     dialog.addEventListener("close", () => {
       trigger.disabled = false;

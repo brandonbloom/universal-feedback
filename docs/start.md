@@ -23,7 +23,7 @@ To point out a passage, select it before opening **Feedback**. Check the suggest
 
 Paste an image into the message, drop files onto the draft or choose **Attach**. Check the file list and remove anything you want to leave out. Choose **Screenshot** to pick a screen or window. If the [extension](extension.html) is available, choose **Add tab screenshot**, then open the UFB toolbar popup. Check the preview, mask private details and choose **Share screenshot with page**. Confirm sharing to add it to the draft. You can remove the attachment before sending.
 
-**Send** on the hosted docs and local docs on port 8787 targets the optional UFB collector on this device at `127.0.0.1:57704`. The browser may ask for local network access. Only allow it if you trust the site and run that collector. If the collector is unavailable or access is denied, choose **Save a copy**. The site cannot read your collector’s history.
+**Open issue** takes you to GitHub, with your feedback filled in as a public issue. Submit it there. Files are in your downloads for you to add. Without a GitHub account, choose **Save a copy**.
 
 ## Try it in two minutes
 

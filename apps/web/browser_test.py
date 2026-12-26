@@ -436,7 +436,7 @@ def exercise(browser, base, folder):
     expect(ui("#send")).to_be_enabled()
     # Add an overlapping matcher to exercise the same field with two integrations.
     page.evaluate("""async () => {
-        const { destinationPlugins } = await import("/web/destination.js");
+        const { destinationPlugins } = await import("/web/plugins.js");
         destinationPlugins.push({
             id: "another", name: "Another", scheme: "ufb+another",
             match: text => text === "owner/repo" ? {title: text, url: "ufb+another://owner/repo"} : undefined,
@@ -461,12 +461,26 @@ def exercise(browser, base, folder):
     expect(ui("#send")).to_have_text("Save")
     look_up("https://github.com/Owner/Repo/issues/new?body=ignored")
     expect(ui("#to")).to_have_value("owner/repo")
-    expect(ui("#destination-error")).to_contain_text("GitHub Issues")
     expect(icon).to_have_accessible_name("GitHub Issues")
     expect(icon).to_have_attribute("title", "GitHub Issues")
-    expect(ui("#to")).to_have_attribute("aria-invalid", "true")
-    expect(ui("#target")).not_to_contain_text("GitHub Issues")
-    expect(ui("#destination-error")).to_be_hidden()
+    expect(ui(".destination-error")).to_be_hidden()
+    expect(ui("#send")).to_have_text("Open issue")
+    page.context.route("https://github.com/**", lambda route: route.fulfill(body="GitHub"))
+    ui("#send").click()
+    check = page.get_by_role("dialog", name="Open an issue on owner/repo?")
+    expect(check).to_contain_text("doesn’t say who can read what you send")
+    with page.expect_popup() as opened:
+        check.get_by_role("button", name="Open issue").click()
+    assert opened.value.url == ("https://github.com/owner/repo/issues/new"
+                                "?title=Something+to+send&body=Something+to+send%0A")
+    opened.value.close()
+    expect(ui("#status")).to_have_text("Submit the issue on GitHub.")
+    expect(ui("#message")).to_have_value("Something to send")
+    look_up("owner/repo")
+    ui("#to").focus()
+    ui("#to").press("ArrowDown")
+    ui("#to").press("Enter")
+    expect(ui("#send")).to_have_text("Save")
     ui(".destination-error").hover()
     expect(ui("#destination-error")).to_be_visible()
     ui("#message").hover()
@@ -887,6 +901,7 @@ def security(browser, base, folder):
     page.route(re.compile(r"https://\w+\.test/"), site)
     page.goto(base + "/app/")
     ui = page.locator
+    expect(ui("#to")).to_have_value("Local demo")
     panel = page.get_by_role("region", name="Security problem")
     undo = page.get_by_role("button", name="Not a security problem")
 
@@ -922,7 +937,7 @@ def security(browser, base, folder):
     expect(ui("#send")).to_be_disabled()
     undo.click()
     expect(ui("#to")).to_have_value("owner/repo")
-    expect(ui("#destination-error")).to_contain_text("GitHub Issues")
+    expect(ui("#send")).to_have_text("Open issue")
 
     # A site can have a security contact and nothing for other feedback.
     go("bare.test")

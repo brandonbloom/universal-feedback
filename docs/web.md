@@ -44,12 +44,14 @@ Set `subjectSource` to `"generated"` if software suggested the subject. The comp
 ```javascript
 present({ delivery: { url: "/support/feedback", visibility: "private" } });
 present({ delivery: { email: "feedback@example.org" } });
+present({ delivery: { github: "example/board", visibility: "public" } });
 ```
 
 | Option | Effect |
 | --- | --- |
 | `url` | Takes the report. The default is `/feedback`. |
 | `email` | [Writes an email](#email) instead, if you have nowhere to send reports. |
+| `github` | [Opens a GitHub issue](#github) in this repository instead. |
 | `visibility` | `"public"` or `"private"`. A public one shows a warning and asks before sending. Release 0.1.0 called this `audience`. |
 | `security` | Where [security problems](security.html) go instead: an email address or an `https` page. People can then mark a report as one. |
 | `from` | The account that the receiver will know, for someone signed in to your site. The form shows it in [From](#from). |
@@ -159,6 +161,26 @@ status.textContent = await openEmail({ to: "sam@example.org", report });
 Call it from a click. A short message without files opens the mail app directly. Otherwise the browser downloads `feedback.eml`, a draft with the files attached under their own names. Some mail apps can't open one, so the returned text says which files to attach by hand.
 
 The email reads like one a person wrote. App details follow the message as plain lines, and comments on pictures become text. Pass `signature` to end it with text of your own, such as a line that says how it was made.
+
+<h2 id="github">Open a GitHub issue</h2>
+
+An open source project can take feedback as issues, with no server of its own. This site does.
+
+```javascript
+present({
+  delivery: {
+    github: "example/board",
+    visibility: "public",
+    security: "https://github.com/example/board/security/advisories/new",
+  },
+});
+```
+
+**Open issue** opens GitHub’s form with the subject, message and app details filled in. The person needs a GitHub account and submits the issue there, so nothing is public before that. UFB never signs in to GitHub or asks for access.
+
+A link can’t carry files. The browser downloads them, and the form says which ones to add to the issue. If the message is too long for a link, the form copies it for the person to paste.
+
+To do the same from your own form, call `openIssue({ repository, report })` from a click. It returns what to tell the person.
 
 <h2 id="checks">What the form asks at Send</h2>
 

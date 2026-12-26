@@ -79,7 +79,13 @@ Load `extension-build` as an unpacked extension in a disposable Chromium develop
 
 The offline test simulates capture and denial, saves reports and checks masked pixels. Add `--installed` to the Python command for a real toolbar capture in a temporary profile. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed.
 
-The hosted docs send to a local test receiver at `http://127.0.0.1:57704/feedback`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
+The docs on port 8787 send to a local test receiver at `http://127.0.0.1:57704/feedback`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
+
+## Add a kind of destination
+
+Email, GitHub Issues and websites are plugins in `web/plugins.js`. Each one recognizes an address, and carries the button’s label, the question at **Send** and the delivery. The web composer, Studio and the extension all use them from there, so a new kind needs no change in those. Load the code that delivers on demand, as the others do.
+
+This is the project’s own code. [Published plugins](destinations.html#integrations) are only matching rules.
 
 ## Build the Safari host
 

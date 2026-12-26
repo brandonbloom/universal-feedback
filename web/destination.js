@@ -1,6 +1,6 @@
-import { validateMailbox } from "./mail.js";
 import { adoptStyles } from "./draft-media.js";
 import { icon } from "./icons.js";
+import { destinationPlugins, resolveDestinations, typedMailbox } from "./plugins.js";
 
 const css = `
   .to-field{position:relative;display:flex;align-items:center;min-width:0;min-height:40px}
@@ -32,76 +32,6 @@ const css = `
   @media (max-width:520px){.to-field input{font-size:16px}}
   @media (forced-colors:active){.places [aria-selected=true]{outline:2px solid Highlight}}`;
 
-/** The mailbox this text names, if it is complete. */
-export function typedMailbox(text) {
-  try {
-    return validateMailbox(text.trim().replace(/^mailto:/i, ""));
-  } catch { /* Not finished, or a website. */ }
-}
-
-const reservedOwners = new Set([
-  "settings", "orgs", "users", "search", "topics", "marketplace", "login", "notifications",
-  "features", "explore", "sponsors", "collections", "enterprise", "about", "apps", "organizations",
-]);
-const repositoryPages = new Set(["issues", "pull", "tree", "blob", "releases", "commit", "discussions", "actions"]);
-
-function github(text) {
-  // Inspect the original path. URL parsing collapses dot segments and default ports.
-  if (/[\s\p{Cc}]/u.test(text)) return;
-  const web = /^(?:https:\/\/)?github\.com\//i.test(text);
-  const canonical = /^ufb\+github:\/\/github\.com\//i.test(text);
-  let path = text.replace(/^(?:(?:https|ufb\+github):\/\/)?github\.com\//i, "");
-  if (web) path = path.split(/[?#]/, 1)[0];
-  if (!canonical) path = path.replace(/\/$/, "");
-  const [owner, repo, ...rest] = path.split("/");
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(owner) || reservedOwners.has(owner.toLowerCase()) ||
-      !repo || !/^[a-z0-9_.-]{1,100}$/i.test(repo) || repo === "." || repo === ".." || /\.git$/i.test(repo)) return;
-  if (rest.length && (!web || !repositoryPages.has(rest[0]))) return;
-  try {
-    if (rest.some(part => !part || /^(?:\.|\.\.)$|[\/\\]/.test(decodeURIComponent(part)))) return;
-  } catch { return; }
-  const title = (owner + "/" + repo).toLowerCase();
-  return { title, url: "ufb+github://github.com/" + title, page: "https://github.com/" + title };
-}
-
-function website(text) {
-  if (text.includes("@") || /\s/.test(text)) return;
-  try {
-    const site = new URL(text.includes("://") ? text : "https://" + text);
-    if (!["https:", "http:"].includes(site.protocol) || site.username || site.password) return;
-    if (!text.includes("://") && !site.hostname.includes(".") && site.hostname !== "localhost") return;
-    return { title: site.host, url: site.origin };
-  } catch { /* Still typing. */ }
-}
-
-export const destinationPlugins = [
-  {
-    id: "email", name: "Email", scheme: "mailto",
-    icon: "M2 4h16v12H2z M2 4l8 6 8-6",
-    patterns: ["name@example.org", "mailto:name@example.org"],
-    match(text) {
-      const title = typedMailbox(text);
-      if (title) return { title, url: "mailto:" + title };
-    },
-  },
-  {
-    id: "github", name: "GitHub Issues", scheme: "ufb+github",
-    // GitHub’s mark, from its MIT-licensed Octicons.
-    solid: true, icon: "M8.61 13.74C6.29 13.46 4.66 11.79 4.66 9.63C4.66 8.75 4.97 7.8 5.5 7.17C5.27 6.59 5.31 5.36 5.57 4.85C6.27 4.76 7.22 5.13 7.78 5.64C8.45 5.43 9.16 5.32 10.02 5.32C10.88 5.32 11.58 5.43 12.22 5.62C12.76 5.13 13.73 4.76 14.43 4.85C14.68 5.32 14.71 6.55 14.48 7.15C15.04 7.82 15.34 8.72 15.34 9.63C15.34 11.79 13.71 13.43 11.35 13.73C11.95 14.11 12.35 14.96 12.35 15.92L12.35 17.75C12.35 18.28 12.79 18.58 13.32 18.37C16.5 17.15 19 13.97 19 10.03C19 5.06 14.96 1 9.98 1C5.01 1 1 5.06 1 10.03C0.99 11.86 1.55 13.63 2.59 15.13C3.63 16.62 5.11 17.76 6.82 18.38C7.29 18.56 7.75 18.24 7.75 17.77L7.75 16.36C7.5 16.47 7.19 16.54 6.91 16.54C5.75 16.54 5.06 15.91 4.57 14.73C4.38 14.25 4.16 13.97 3.76 13.92C3.55 13.9 3.48 13.81 3.48 13.71C3.48 13.5 3.83 13.34 4.18 13.34C4.69 13.34 5.13 13.66 5.59 14.31C5.94 14.82 6.31 15.04 6.75 15.04C7.19 15.04 7.47 14.89 7.87 14.48C8.17 14.18 8.4 13.92 8.61 13.74z",
-    patterns: ["owner/repo", "github.com/owner/repo", "https://github.com/owner/repo",
-      ...Array.from(repositoryPages, page => "github.com/owner/repo/" + page),
-      "ufb+github://github.com/owner/repo"],
-    match: github,
-  },
-  {
-    id: "website", name: "Website", scheme: "https", fallback: true,
-    // The plug from UFB's own mark.
-    icon: "M6.7 1L13.3 1L13.3 5.2L6.7 5.2zM4.8 5.8L15.2 5.8L15.2 15.2L14.2 16.2L10.5 16.2L7.3 19L7.3 16.2L5.8 16.2L4.8 15.2zM7.9 3.8L9.2 3.8L9.2 2.4L7.9 2.4zM10.8 3.8L12.1 3.8L12.1 2.4L10.8 2.4zM6.9 10.3L13.1 10.3L13.1 9.1L6.9 9.1zM6.9 12.8L10.8 12.8L10.8 11.6L6.9 11.6z", solid: true,
-    patterns: ["example.org", "https://example.org/page"],
-    match: website,
-  },
-];
-
 /** Markup for a built-in kind of place. */
 export function pluginIcon(id, size = 16) {
   const { icon, solid } = destinationPlugins.find(plugin => plugin.id === id);
@@ -109,30 +39,10 @@ export function pluginIcon(id, size = 16) {
     solid ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"'}><path d="${icon}"/></svg>`;
 }
 
-/** Local candidates only. The host still checks website permissions and discovers the sink. */
-export function resolveDestinations(input, registry = destinationPlugins) {
-  const text = input.trim();
-  if (!text) return [];
-  const scheme = /^(mailto|ufb\+[^:]*):/i.exec(text)?.[1].toLowerCase();
-  const matches = [];
-  for (const plugin of registry) {
-    if (scheme && plugin.scheme !== scheme) continue;
-    const match = plugin.match(text);
-    if (match) matches.push({ plugin, ...match });
-  }
-  const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  const specific = matches.filter(item => !item.plugin.fallback);
-  const choices = specific.length ? specific : matches;
-  choices.sort((a, b) => compare(a.plugin.name, b.plugin.name) || compare(a.title, b.title) ||
-    compare(a.url, b.url) || compare(a.plugin.id, b.plugin.id));
-  const seen = new Set();
-  return choices.filter(({ url }) => !seen.has(url) && seen.add(url));
-}
-
 function unavailable(matches) {
   if (matches.length > 1) return "Choose a destination.";
   const match = matches[0];
-  if (match && !["email", "website"].includes(match.plugin.id))
+  if (match && !match.plugin.delivery)
     return `Can’t send to ${match.plugin.name} from here.`;
 }
 
@@ -239,6 +149,8 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
       }));
     } else if (search && matches[0]?.plugin.id === "website" && words.includes(".") && !items.some(item => item.title === words))
       items.push({ title: text, detail: "Ask this website where its feedback goes", pick: () => submit(text) });
+    else if (search && matches[0]?.plugin.place && !complete && !items.some(item => item.title === matches[0].title))
+      items.push({ title: matches[0].title, detail: matches[0].plugin.name, pick: () => submit(text) });
     list.replaceChildren(...items.map((item, index) => {
       const option = document.createElement("div");
       option.id = "place-" + index;

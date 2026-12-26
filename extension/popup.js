@@ -1,5 +1,6 @@
 import { openComposer } from "./web/composer.js";
-import { mountDestination, typedMailbox } from "./web/destination.js";
+import { mountDestination } from "./web/destination.js";
+import { deliveryFor, typedMailbox, typedPlace } from "./web/plugins.js";
 import { openChoices, placeKey } from "./web/choices.js";
 import { autosave, openDrafts } from "./web/drafts.js";
 import { icon } from "./web/icons.js";
@@ -73,8 +74,8 @@ const tool = {
     rememberFeedback(report);
     setAside();
   },
-  emailed(report, address) {
-    rememberFeedback(report, address, true, remembered({ email: address }));
+  handedOver(report, place) {
+    rememberFeedback(report, placeName(place), true, remembered(place));
     setAside();
   },
   changed,
@@ -130,8 +131,8 @@ function publicOrigin(page) {
 
 async function describeAddress(address) {
   // Anyone can get an email, whether or not they know about UFB.
-  const email = typedMailbox(address);
-  if (email) return { email };
+  const typed = typedPlace(address);
+  if (typed) return typed;
   if (address.includes("@")) throw Error("Enter an email address, such as sam@example.org.");
   const origin = publicOrigin(webPage(address));
   return findSite(origin).catch(() => {
@@ -156,7 +157,9 @@ function use(found) {
   ++lookupId;
   site = found;
   if (choosing) save();
-  place = found.docs || found.email && !found.origin ? undefined : place;
+  // Only a place on the web can have its own way for security problems.
+  if (found.docs) place = undefined;
+  else if (!found.origin) place = deliveryFor(found).quiet ? undefined : { page: deliveryFor(found).recipient(found) };
   if (found === openSite) place = openPlace;
   if (secure) return routeSecurity();
   showDestination(undefined, placeName(site));
@@ -203,7 +206,7 @@ async function routeSecurity() {
   showDestination(undefined, mark.route.kind === "email" ? mark.route.contact.email : from ? placeName(from) : undefined);
 }
 
-const placeName = ({ docs, email, origin, name }) => docs ? name : email ?? new URL(origin).host;
+const placeName = site => site.docs ? site.name : deliveryFor(site).name(site);
 
 // Typing drops the last destination, so nothing can go there by mistake.
 function edited(text, missing, resolved) {
@@ -222,7 +225,8 @@ function edited(text, missing, resolved) {
 
 function choose(address) {
   choosing = true;
-  to.set(typedMailbox(address) ?? address);
+  const typed = typedPlace(address);
+  to.set(typed ? placeName(typed) : address);
   return enter(address);
 }
 
@@ -264,7 +268,7 @@ function showDestination(missing, text) {
     shown = undefined;
     return draft.setDestination(undefined, { missing, text, security: secure, checking: secure && !route });
   }
-  const { send, email, name, visibility, privacy, form, identity, tab } = site;
+  const { send, name, visibility, privacy, form, identity, tab } = site;
   // A few sites take text only.
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
   if (shown?.site === site && shown.possible === possible && shown.secure === secure) return;
@@ -275,7 +279,7 @@ function showDestination(missing, text) {
   }
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only.", blocked: true, form, text, security: secure });
   draft.setDestination({
-    name, visibility, privacy, email, url: send?.url, ...remembered(site),
+    ...(!send && site), name, visibility, privacy, url: send?.url, ...remembered(site),
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
@@ -291,11 +295,12 @@ function showDestination(missing, text) {
 }
 
 /** What this device calls a place, and the other host that gets its reports, if there is one. */
-function remembered({ docs, email, origin, send, visibility }) {
-  if (docs) return {};
-  const forwards = !email && new URL(send.url).host;
+function remembered(site) {
+  if (site.docs) return {};
+  const { email, origin, send, visibility } = site;
+  const forwards = send?.url && new URL(send.url).host;
   return {
-    label: placeName({ email, origin }), key: placeKey({ email, origin, send: send?.url, visibility }),
+    label: placeName(site), key: placeKey({ email, address: deliveryFor(site).address?.(site), origin, send: send?.url, visibility }),
     forwards: forwards && forwards !== new URL(origin).host ? forwards : undefined,
   };
 }
@@ -495,12 +500,12 @@ function renderHistory() {
     for (const { subject, message, files, recipient, email, date } of entries) {
       const row = element("details"), summary = element("summary",
         subject || message.split("\n")[0].slice(0, 80) || "Feedback");
-      summary.append(element("time", (email ? "Opened an email to " + recipient
+      summary.append(element("time", (email ? deliveryFor(typedPlace(recipient)).past + " " + recipient
         : recipient ? "Sent to " + recipient.replace("https://", "") : "Saved a copy") +
         " · " + when(date)));
       row.append(summary, element("article", message));
       if (files) row.append(element("p", (files === 1 ? "1 file" : files + " files") +
-        (email ? " in the email" : recipient ? " sent" : " in the copy")));
+        (email ? typedPlace(recipient)?.email ? " in the email" : "" : recipient ? " sent" : " in the copy")));
       list.append(row);
     }
   } catch {
@@ -558,7 +563,7 @@ const save = autosave(async () => {
   }
   const saved = {
     ...draft.snapshot(), ...current, edited: Date.now(),
-    to: site ? site.docs ? undefined : site.origin ? new URL(site.origin).host : site.email : destined,
+    to: site ? site.docs ? undefined : placeName(site) : destined,
   };
   await store.put(saved);
   drafts = [saved, ...drafts.filter(old => old.id !== id)];

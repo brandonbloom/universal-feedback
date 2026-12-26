@@ -114,7 +114,7 @@ with sync_playwright() as playwright:
     assert set(requests) == {
         "embed.js", "selection.js", "composer.js", "draft-fields.js", "draft-media.js", "suggestions.js", "draft.js",
         "report.js", "message.js", "message-editor.js", "from.js", "destination-details.js", "icons.js", "signature.js",
-        "drafts.js", "id.js", "message-marks.js", "secrets.js", "send-check.js",
+        "drafts.js", "id.js", "message-marks.js", "secrets.js", "send-check.js", "plugins.js",
     }, requests
     # The embedded form handles only images pasted into its own editable message.
     page.evaluate("""() => {

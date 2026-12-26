@@ -411,7 +411,7 @@ def delivery(browser):
     expect(send).to_be_disabled()
     expect(page.locator("#export")).to_be_hidden()
 
-    # A repository address clears delivery without probing GitHub or losing the draft.
+    # A repository address opens an issue without probing GitHub or losing the draft.
     before = popup.lookups[:]
     popup.message.fill("Keep this")
     for address in ("ufb+github://github.com/owner/repo?query", "ufb+other://github.com/owner/repo"):
@@ -421,12 +421,9 @@ def delivery(browser):
     popup.find("ufb+github://github.com/owner/repo")
     expect(page.locator("#to")).to_have_value("owner/repo")
     expect(icon).to_have_accessible_name("GitHub Issues")
-    expect(page.locator("#to")).to_have_attribute("aria-invalid", "true")
-    page.locator(".destination-error").click()
-    expect(page.locator("#destination-error")).to_be_visible()
-    expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
-    expect(send).to_be_hidden()
-    expect(page.locator("#export")).to_have_text("Save")
+    expect(page.locator(".destination-error")).to_be_hidden()
+    expect(send).to_have_text("Open issue")
+    expect(send).to_be_enabled()
     expect(page.locator("#reason")).to_be_hidden()
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
@@ -450,15 +447,29 @@ def delivery(browser):
     assert not asking.posts
     asking.done()
 
-    # A page that changed under the popup never gets the report.
-    popup.open()
-    popup.message.fill("Late")
-    page.evaluate("activePage = 'https://site.test/elsewhere'")
-    count = len(popup.posts)
-    send.click()
-    expect(status).to_contain_text("The page changed")
-    assert len(popup.posts) == count
     popup.done()
+
+    # A page that changed under the popup never gets the report.
+    late = Popup(browser, {"https://site.test": {"visibility": "private", "send": {"url": "/in"}}})
+    late.message.fill("Late")
+    late.page.evaluate("activePage = 'https://site.test/elsewhere'")
+    late.button("Send").click()
+    expect(late.page.locator("dialog.composer output")).to_contain_text("The page changed")
+    assert not late.posts
+    late.done()
+
+    issue = Popup(browser, {})
+    issue.message.fill("Issue example")
+    issue.find("owner/repo")
+    issue.context.route("https://github.com/**", lambda route: route.fulfill(body="GitHub"))
+    issue.button("Open issue").click()
+    with issue.page.expect_popup() as opened:
+        issue.page.get_by_role("dialog", name="Open an issue on owner/repo?").get_by_role("button", name="Open issue").click()
+    assert opened.value.url.startswith("https://github.com/owner/repo/issues/new?title=Issue+example&body=Issue+example")
+    expect(issue.page.locator("dialog.composer output")).to_contain_text("Submit the issue on GitHub")
+    history = issue.page.evaluate("JSON.parse(localStorage['ufb.exports'])")
+    assert [entry["recipient"] for entry in history] == ["owner/repo"]
+    issue.done()
 
     mail = Popup(browser, {"https://site.test": {"email": "feedback@example.org"}})
     expect(mail.page.locator("#to")).to_have_value("feedback@example.org")
@@ -553,7 +564,7 @@ def security(browser):
     expect(page.locator("#send")).to_be_hidden()
     assert popup.lookups == before
     undo.click()
-    expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
+    expect(page.locator("#send")).to_have_text("Open issue")
     mark()
     expect(panel.get_by_role("link", name="Open github.com")).to_be_visible()
     popup.find("bare.test")

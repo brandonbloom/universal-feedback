@@ -104,7 +104,7 @@ In a standalone composer, **To** is a text field, as in a mail app. Selecting it
 - Use an email address as soon as it’s complete. Never fill in a guess that the person didn’t pick. Show the rest of a match in gray, and add it only on Tab, Right Arrow or Return. Return keeps an address that is already complete.
 - Show the matched destination type beside **To** with a small icon and an accessible name. Clear it when the address is incomplete or ambiguous. It identifies the integration, even when sending is unavailable. Use a service’s own mark where it has one, such as GitHub’s, because a generic symbol doesn’t say which service it is.
 - While the text is unfinished there is no destination, and **Send** is gray. Never keep the last one behind it.
-- When the chosen place can’t take the draft, such as a repository, **Save** takes over from **Send**. Don’t add a line about it. The mark on the address has the reason in its tip.
+- When the chosen place can’t take the draft, **Save** takes over from **Send**. Don’t add a line about it. The mark on the address has the reason in its tip.
 - Show who can read reports at the end of the line. A padlock alone is enough for private. Say **Public** or **Readers not stated** in words. Either one opens the name, exact address and privacy policy.
 - Show recipient errors in **To**. Use red text and an error icon with details on hover, keyboard focus or tap. Say the same beside **Send**. Let people finish typing before flagging an incomplete address.
 - A new draft starts in the message, not in **To**. Picking a destination returns there.
@@ -175,7 +175,7 @@ Before adding an explanation, try removing the decision that needs explaining. U
 | Word | Means |
 | --- | --- |
 | **New Feedback** | Starting a draft, and its title until it’s sent |
-| **Send** | The report goes out. **Open Email** or **Next** when another app takes over. |
+| **Send** | The report goes out. **Open Email**, **Open Issue** or **Next** when another app or page takes over. |
 | **Retry** | Sends the identical report again |
 | **Save** | The main button where the app can’t send. It saves the report as a bundle file. |
 | **Save a Copy…** | The same, from the menu beside a **Send** that works. Say “bundle” in guides and in tools for developers, not on a button. |

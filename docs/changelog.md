@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **Send feedback to [GitHub Issues](web.html#github).** Choose a repository in the [browser extension](extension.html) or [Bundle Studio](web-app.html), or set `delivery.github` in the web SDK. GitHub opens with the issue filled in, and you submit it there. **Feedback** on this site now works this way too.
 - **Send without a sign-in from an app that a receiver knows.** The [Swift SDK](swift.html#app-proof)'s `AppProof` proves with Apple's App Attest that a report comes from a genuine copy of your app.
 - **Add the [Swift SDK](swift.html) by this repository's address.** Swift Package Manager finds it without a local copy.
 - **A feedback form for [iPhone, iPad and Mac apps](swift.html#form).** The Swift SDK's new `UFBUI` library has the form that UFB's own apps use, with pictures between paragraphs, comments, privacy marks and drafts that save themselves. The Swift SDK now needs iOS 17 or macOS 14. Apple TV still needs tvOS 15.

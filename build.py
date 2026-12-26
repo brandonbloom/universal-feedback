@@ -47,6 +47,7 @@ def embed_sizes():
         ("Prepare annotations", graph("annotations.js") - opened),
         ("Send", graph("sink.js") - opened),
         ("Send by email", graph("mail.js") - opened),
+        ("Open a GitHub issue", graph("issue.js") - opened),
     ]
     table = ["| When | Files | Raw | Gzip |", "| --- | ---: | ---: | ---: |"]
     for label, files in rows:
