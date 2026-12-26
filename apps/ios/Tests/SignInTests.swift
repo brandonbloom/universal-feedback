@@ -127,7 +127,8 @@ private actor Login {
         report.from = Sender.name(typed: " Night\n shift ")
         XCTAssertTrue(saved.risksLosingEdits(in: report))
         XCTAssertEqual(try report.written().fields["from"], "Night shift")
-        XCTAssertEqual(try XCTUnwrap(report.emailMessage(signature: nil)).body, "Sample\n\nFrom: Night shift")
+        report.signed = false
+        XCTAssertEqual(try XCTUnwrap(report.handedMessage()).body, "Sample\n\nFrom: Night shift")
         XCTAssertNil(Sender.name(typed: "  "))
         XCTAssertEqual(Sender.name(typed: "ANONYMOUS"), Sender.anonymous)
     }

@@ -222,8 +222,9 @@ struct Editor: View {
     @AppStorage("householdDestination") private var useHousehold = false
     @ObservedObject private var choices: Choices
     @State private var emailing: EmailMessage?
-    /// The report as that email has it.
-    @State private var emailed: Report?
+    @State private var filing: EmailMessage?
+    /// The report as that email or issue has it.
+    @State private var handed: Report?
     @State private var offer: SignInOffer?
     @Environment(\.webAuthenticationSession) private var browser
 
@@ -312,7 +313,7 @@ struct Editor: View {
 
     private var placeName: String? {
         if household { return "Fulbloom household" }
-        if let email = report.email { return email }
+        if let match = report.handoverMatch() { return match.name }
         guard let origin = try? report.origin(), let host = origin.host else { return nil }
         return host + (origin.port.map { ":\($0)" } ?? "")
     }
@@ -333,8 +334,9 @@ struct Editor: View {
         return foundSecurity.route
     }
 
-    /// Who gets an ordinary email, if this goes out as one.
-    private var emailTo: String? { report.email ?? securityRoute?.email }
+    /// The place whose app or page takes this over.
+    private var handoverMatch: DestinationMatch? { report.handoverMatch(contact: securityRoute?.email) }
+    private var handover: Handover? { handoverMatch?.handover }
 
     /// The site to ask what it wants to know. Choosing one contacts it, but sends nothing from the draft.
     private var website: String? {
@@ -350,7 +352,7 @@ struct Editor: View {
 
     /// The place in To, once this device knows who can read what goes there.
     private var place: SendPlace? {
-        if let emailTo { return SendPlace(email: emailTo) }
+        if let place = handoverMatch.flatMap(SendPlace.init) { return place }
         guard let origin = try? report.origin(), let site = household ? self.site ?? Site() : self.site else { return nil }
         return SendPlace(name: report.destinationName, origin: origin, site: site)
     }
@@ -382,27 +384,27 @@ struct Editor: View {
     }
 
     private var sender: Sender {
-        if emailTo != nil { return Sender(known: .email, name: report.from, alwaysKnown: true) }
+        if let handover { return Sender(known: handover.learns, name: report.from, alwaysKnown: true) }
         if household { return Sender(known: session.sender, name: report.from, alwaysKnown: true) }
         let known = signIn(for: site).map { Sender.Known(name: accountName($0), icon: Sender.account) }
         return Sender(known: known, name: report.from, alwaysKnown: site?.identity?.required == true)
     }
 
     private var showsFrom: Bool {
-        // Everyone knows that an email shows their address.
-        showingFrom || report.from != nil || emailTo == nil && (sender.known != nil || sender.alwaysKnown || site?.identity != nil)
+        // Everyone knows that an email shows their address, and an issue their account.
+        showingFrom || report.from != nil || handover == nil && (sender.known != nil || sender.alwaysKnown || site?.identity != nil)
     }
 
     /// The site’s own reason for asking waits until someone taps Sign In.
     private var fromNote: String? {
-        guard !household, emailTo == nil, let identity = site?.identity, identity.required, identity.resource == nil,
+        guard !household, handover == nil, let identity = site?.identity, identity.required, identity.resource == nil,
               signIn(for: site) == nil else { return nil }
         return "This site requires signing in, and UFB can’t do that here yet."
     }
 
     private var fromLine: some View {
         let account = site?.send.flatMap { signIns.find(for: $0.url) }
-        let asks = site?.identity?.resource != nil && emailTo == nil
+        let asks = site?.identity?.resource != nil && handover == nil
         return HStack(alignment: .top, spacing: 8) {
             FromLine(sender: sender, note: fromNote, clear: sender.alwaysKnown ? nil : {
                 report.from = nil
@@ -412,7 +414,7 @@ struct Editor: View {
                 // Anonymous takes the account off too.
                 if name == Sender.anonymous { report.withholdsAccount = true }
             }) {
-                if let account, emailTo == nil {
+                if let account, handover == nil {
                     Button(accountName(account), systemImage: Sender.account) {
                         report.from = nil
                         report.withholdsAccount = nil
@@ -461,7 +463,7 @@ struct Editor: View {
                         .accessibilityHint("Change the destination")
                     }
                 }
-                if failure == nil, placeName != nil, report.email == nil, !addressing { destinationDetails }
+                if failure == nil, placeName != nil, handover == nil, !addressing { destinationDetails }
             }
             if let failure {
                 Text(verbatim: failure).font(.callout).foregroundStyle(.red)
@@ -522,7 +524,7 @@ struct Editor: View {
     }
 
     private var draft: some View {
-        DraftForm(draft: draftBinding, tools: tools, offersMore: !showsFrom || emailTo != nil) {
+        DraftForm(draft: draftBinding, tools: tools, offersMore: !showsFrom || handover?.signs == true) {
             fields
         } above: {
             if report.security {
@@ -531,10 +533,10 @@ struct Editor: View {
                               undo: { report.security = false })
             }
         } below: {
-            if emailTo != nil { SignatureLine(report: $report) }
+            if handover?.signs == true { SignatureLine(report: $report) }
         } more: {
             if !showsFrom { Button("From", systemImage: "person.crop.circle") { showingFrom = true } }
-            if emailTo != nil { SignatureItems(report: $report) { showingSignature = true } }
+            if handover?.signs == true { SignatureItems(report: $report) { showingSignature = true } }
         }
         .animation(.snappy, value: showsFrom)
         .animation(.snappy, value: report.security)
@@ -551,7 +553,7 @@ struct Editor: View {
                                   chosen: place.address.caseInsensitiveCompare(report.destinationName) == .orderedSame,
                                   address: place.destination)
         }
-        let repositories = library.repositories().compactMap { name in
+        let repositories = library.repositories().filter { !seen.contains($0) }.compactMap { name in
             DestinationPlugin.github.matches(name).first.map { match in
                 DestinationSuggestion(title: "GitHub Issues · " + match.name, icon: .github,
                                       chosen: match.url == report.repository?.url, address: match.url.absoluteString)
@@ -684,29 +686,25 @@ struct Editor: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Continue") { Task { await signIn(offer) } }
             } message: { Text(verbatim: $0.message) }
-            .modifier(EmailHandoff(message: $emailing, sent: finishEmail) { error = $0 })
+            .modifier(EmailHandoff(message: $emailing, sent: finishHandover) { error = $0 })
+            .modifier(IssueHandoff(message: $filing, sent: finishHandover) { error = $0 })
         }.interactiveDismissDisabled(dirty || busy)
     }
 
     /// A toolbar button already has a circle around it on newer systems.
     private var moreIcon: String { if #available(iOS 26, *) { "ellipsis" } else { "ellipsis.circle" } }
 
-    /// Where the app can’t send, saving takes the button.
-    private var onlySaves: Bool { !report.security && report.repository != nil }
-
     @ViewBuilder private var mainAction: some View {
         if report.delivered {
             Button(canEdit ? "Send" : "Retry") { Task { await sendReply() } }.mainButton()
                 .disabled(busy || writing.isBlank).keyboardShortcut(.return, modifiers: .command)
-        } else if onlySaves {
-            Button("Save") { Task { await export() } }.mainButton().disabled(busy || report.isEmpty || report.subject?.valid == false)
         } else {
             sendButton.keyboardShortcut(.return, modifiers: .command)
         }
     }
 
     private var sendButton: some View {
-        Button(needsLogin ? "Sign In" : locked ? "Retry" : emailTo == nil ? "Send" : "Next") {
+        Button(needsLogin ? "Sign In" : locked ? "Retry" : handover == nil ? "Send" : "Next") {
             if needsLogin {
                 perform { try save(report) }
                 Task { await offerSignIn() }
@@ -740,7 +738,7 @@ struct Editor: View {
                 Link(destination: page) { Label("Open in Browser", systemImage: "safari") }
             }
         }
-        if !onlySaves || locked { saveBundle }
+        saveBundle
         if locked {
             Button("Details", systemImage: "info.circle") { showingDetails = true }
             copyButton
@@ -842,7 +840,7 @@ struct Editor: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("To, \(report.destinationName)")
                 Spacer(minLength: 0)
-                if report.email == nil { destinationDetails }
+                if report.handoverMatch() == nil { destinationDetails }
             }.padding(.horizontal, DraftSpace.margin)
             line
             if report.from != nil || report.sentAs != nil {
@@ -1073,11 +1071,11 @@ struct Editor: View {
         do { try action() } catch { self.error = error.localizedDescription }
     }
 
-    private func finishEmail() {
+    private func finishHandover() {
         perform {
-            var copy = emailed ?? report
-            emailed = nil
-            try copy.markEmailed(contact: securityRoute?.email)
+            var copy = handed ?? report
+            handed = nil
+            try copy.markHandedOver(contact: securityRoute?.email)
             try finish(copy)
             if let place { remember(place) }
             report = copy
@@ -1181,14 +1179,13 @@ struct Editor: View {
         do {
             if confirmed == nil { await suggestTitle() }
             let draft = confirmed?.draft ?? report
-            if let address = draft.email ?? route?.email {
-                let place = SendPlace(email: address)
+            if let place = draft.handoverMatch(contact: route?.email).flatMap(SendPlace.init) {
                 let outgoing = try await draft.outgoing(choices.rule(.location, for: place.key))
-                guard let message = try outgoing.emailMessage(signature: draft.signature(), contact: route?.email) else { throw Issue.endpoint }
-                let questions = confirmed == nil ? try draft.questions(for: place, choices: choices, megabytes: message.oversized) : []
+                guard let message = try outgoing.handedMessage(contact: route?.email) else { throw Issue.endpoint }
+                let questions = confirmed == nil ? try draft.questions(for: place, choices: choices, megabytes: place.handover == .email ? message.oversized : nil) : []
                 if questions.isEmpty {
-                    emailed = outgoing
-                    emailing = message
+                    handed = outgoing
+                    if place.handover == .github { filing = message } else { emailing = message }
                 } else { pendingSend = PendingSend(draft: draft, place: place, site: nil, signIn: nil, questions: questions) }
             } else if household {
                 try await sendToHousehold(draft, confirmed: confirmed)

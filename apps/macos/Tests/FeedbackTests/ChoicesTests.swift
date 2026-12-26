@@ -37,7 +37,7 @@ final class ChoicesTests: XCTestCase {
     @MainActor
     func testAnswersApplyToTheDraftAndTheRules() async throws {
         let model = Composer(), mail = Mail()
-        model.mailApp = mail
+        model.takers[.email] = mail
         model.useEmail("support@shop.example")
         for kind in RuleKind.allCases { model.choices.setUsual(.ask, for: kind) }
         model.suggestion = SelectedApp(name: "Sample", version: "2")
@@ -45,12 +45,12 @@ final class ChoicesTests: XCTestCase {
         model.draft.message = "The password: sunflower-42 fails, and so does token: tulip-77."
         let photo = samplePhoto()
         model.draft.append([photo])
-        await model.openEmail { XCTFail() }
+        await model.handOver { XCTFail() }
         let checks = try XCTUnwrap(model.sendChecks)
         XCTAssertEqual(checks.questions, [.secret("sunflower-42"), .secret("tulip-77"), .app("Sample 2"), .locations(["Photo.jpg"])])
         let settled = try XCTUnwrap(model.answer(checks, with: SendAnswers(keptSecrets: ["tulip-77"], includesApp: false,
                                                                          includesLocations: true, remembered: [.app])))
-        await model.openEmail(confirmed: settled) {}
+        await model.handOver(confirmed: settled) {}
         XCTAssertNil(model.sendChecks)
         let email = try XCTUnwrap(mail.opened.first)
         XCTAssertEqual(email.subject, "Sign in with password: [removed]")
@@ -65,15 +65,15 @@ final class ChoicesTests: XCTestCase {
     @MainActor
     func testAnswersForAnOldDraftDoNotCount() async throws {
         let model = Composer(), mail = Mail()
-        model.mailApp = mail
+        model.takers[.email] = mail
         model.useEmail("support@shop.example")
         model.draft.title = FeedbackTitle(text: "Sample")
         model.draft.message = "See screenshot"
-        await model.openEmail { XCTFail() }
+        await model.handOver { XCTFail() }
         let checks = try XCTUnwrap(model.sendChecks)
         model.draft.message = "See screenshot. password: sunflower-42"
         XCTAssertNil(model.answer(checks, with: SendAnswers()))
-        await model.openEmail(confirmed: checks) { XCTFail() }
+        await model.handOver(confirmed: checks) { XCTFail() }
         XCTAssertEqual(model.sendChecks?.questions, [.missing(.screenshot), .secret("sunflower-42")])
         XCTAssertTrue(mail.opened.isEmpty)
     }
@@ -173,8 +173,8 @@ final class ChoicesTests: XCTestCase {
     }
 }
 
-@MainActor private final class Mail: MailApp {
+@MainActor private final class Mail: Taker {
     var opened = [EmailMessage]()
-    var takesFiles: Bool { true }
+    func questions(about message: EmailMessage) -> [SendQuestion] { [] }
     func open(_ email: EmailMessage) async throws { opened.append(email) }
 }

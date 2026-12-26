@@ -87,14 +87,15 @@ final class Composer: DraftHost {
         }
     }
     var plugins = DestinationPlugin.macPlugins
-    /// Resolved, but without direct delivery in this app.
+    /// A place that another app or page takes the report to, or that this app can’t send to.
     @Published var external: DestinationMatch? { didSet { draftChanged() } }
     /// What the person typed after “To” while it isn’t a destination yet. Nothing can be sent until it is.
     @Published var unfinished: String? { didSet { draftChanged() } }
     /// What a site answered, and the text it was asked about.
     @Published var foundSecurity: FoundSecurity?
     @Published var searchingSecurity = false
-    var mailApp: any MailApp = DefaultMailApp()
+    /// Stand-ins for the real apps and pages, for tests and samples.
+    var takers: [Handover: any Taker] = [:]
     @Published var busy = false
     /// Someone is dragging files over the message.
     @Published var receivingFiles = false
@@ -446,7 +447,7 @@ struct Editor: View {
                 // The last text box takes the space that is left. A click or a drop anywhere there lands in it.
                 DraftMessage(model: model, opened: $opened, minimumHeight: 80, fills: true)
                 AppLine(model: model)
-                if model.email != nil { SignatureLine(draft: $model.draft) }
+                if model.handover?.signs == true { SignatureLine(draft: $model.draft) }
                 suggestions
             }
             .environment(\.fileMarks, model.fileMarks)
@@ -531,10 +532,10 @@ struct Editor: View {
         }
     }
 
-    private var canAddSignature: Bool { model.email != nil && !(model.draft.signed ?? usuallySigned) }
+    private var canAddSignature: Bool { model.handover?.signs == true && !(model.draft.signed ?? usuallySigned) }
     private var canAddScreenshot: Bool { model.capture.choice == .excluded && model.capture.suggestion != nil }
     private var canAddApp: Bool { model.suggestion != nil && !model.includesAppDetails }
-    private var offersMore: Bool { !showsFrom || model.email != nil || canAddScreenshot || canAddApp }
+    private var offersMore: Bool { !showsFrom || model.handover?.signs == true || canAddScreenshot || canAddApp }
 
     /// What people add less often. It leaves out what the draft already has.
     private var addMenu: some View {
@@ -542,7 +543,7 @@ struct Editor: View {
             if !showsFrom { Button("From") { showingFrom = true } }
             if canAddScreenshot { Button("Screenshot") { model.capture.addSuggestion(to: model) } }
             if canAddApp { Button("App Details") { model.includesAppDetails = true } }
-            if model.email != nil {
+            if model.handover?.signs == true {
                 if canAddSignature { Button("Signature") { model.draft.signed = true } }
                 Divider()
                 Button("Signature Settings…", action: settings)
@@ -594,7 +595,7 @@ struct Editor: View {
 
     private func send(confirmed: LocalSendChecks? = nil) {
         Task {
-            if model.email != nil { await model.openEmail(confirmed: confirmed, dismiss: dismiss) }
+            if model.handover != nil { await model.handOver(confirmed: confirmed, dismiss: dismiss) }
             else { await model.sendDraft(connection: connection, confirmed: confirmed, dismiss: dismiss) }
         }
     }

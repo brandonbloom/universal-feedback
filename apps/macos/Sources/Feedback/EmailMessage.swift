@@ -3,6 +3,7 @@ import UFB
 @_spi(Apps) import UFBUI
 
 /// Feedback as an ordinary email. The person who gets it needs no account, app or special file.
+/// An issue on GitHub has the same words. See ``Handover``.
 struct EmailMessage: Identifiable, Sendable {
     struct File: Sendable {
         let name, type: String
@@ -15,6 +16,7 @@ struct EmailMessage: Identifiable, Sendable {
     static let addressNote = "They’ll see your email address, like any email."
 
     let id = UUID()
+    /// An email address, or a repository.
     let to, subject, body: String
     let files: [File]
 
@@ -83,11 +85,14 @@ struct EmailMessage: Identifiable, Sendable {
 
     /// A link carries the text but never the files.
     var link: URL? {
-        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-        func encode(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
         let lines = body.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
-        let mailbox = to.split(separator: "@").map { encode(String($0)) }.joined(separator: "@")
-        return URL(string: "mailto:\(mailbox)?subject=\(encode(subject))&body=\(encode(lines))")
+        let mailbox = to.split(separator: "@").map { Self.encode(String($0)) }.joined(separator: "@")
+        return URL(string: "mailto:\(mailbox)?subject=\(Self.encode(subject))&body=\(Self.encode(lines))")
+    }
+
+    static func encode(_ text: String) -> String {
+        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return text.addingPercentEncoding(withAllowedCharacters: plain) ?? ""
     }
 
     /// Copy the files where a mail app can read them. Copies older than a day are removed.

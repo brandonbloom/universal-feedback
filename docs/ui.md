@@ -192,6 +192,7 @@ In a **+** menu, name an item after what it adds: **From**, **Signature**. Label
 | Moment | Example |
 | --- | --- |
 | Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Once the mail app has it, assume it was sent: close the draft and keep the report with the sent ones. Say anything the person must still do, such as attaching a file, before that. Keep the draft if the mail app can’t open, says it wasn’t sent, or can’t be seen from the browser. |
+| Opening a GitHub issue | **Open Issue**, or **Next** on iPhone. The person submits it on GitHub, so never say that it was created. Name the files to add before GitHub opens. |
 | Sharing a page name and web app version | **Include page details** |
 | A system permission would help | Say what it’s for, beside **Allow**. Stay with the person through System Settings and bring them back to the draft. |
 | A screenshot seems to be missing | “You mention a screenshot, but no image is attached.” · **Add Screenshot** |
@@ -244,7 +245,7 @@ Don’t announce what people can already see, such as a file they just attached.
 
 ### One button, and a menu for the rest
 
-There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Retry** or **Save**. The menu beside it holds only other things about sending, without repeating the button: **Save a Copy…** and marking a security problem, which changes where the report goes. Leave the menu out when it would be empty.
+There is one prominent button, and it names what happens next: **Send**, **Open Email**, **Open Issue**, **Retry** or **Save**. The menu beside it holds only other things about sending, without repeating the button: **Save a Copy…** and marking a security problem, which changes where the report goes. Leave the menu out when it would be empty.
 
 **Send** is gray until there is something to send. Command-Return, or Control-Enter elsewhere, sends from anywhere in the draft.
 

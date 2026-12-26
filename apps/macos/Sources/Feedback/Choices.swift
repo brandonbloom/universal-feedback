@@ -1,4 +1,5 @@
 import SwiftUI
+import UFB
 @_spi(Apps) import UFBUI
 
 extension RuleKind {
@@ -23,16 +24,18 @@ struct KnownDestination: Codable, Equatable, Identifiable {
     }
 
     var icon: DestinationIcon {
-        if id.hasPrefix("mailto:") { return .email }
         #if os(iOS)
         if Household.matches(URL(string: id)) { return .household }
         #endif
-        return id.hasPrefix("https://") ? .website : .local
+        return DestinationPlugin.builtIns.first { id.hasPrefix($0.scheme + ":") }?.icon ?? .local
     }
+
+    /// Whether this is a web address, which UFB sends to itself.
+    var isSite: Bool { id.hasPrefix("https:") || id.hasPrefix("http:") }
 
     /// What someone would type in To.
     var address: String {
-        if icon == .email { return name }
+        guard isSite else { return name }
         let site = id.prefix { $0 != "?" && $0 != "#" }
         return String(site.trimmingPrefix("https://").trimmingPrefix("http://"))
     }

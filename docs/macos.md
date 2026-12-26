@@ -2,7 +2,7 @@
 
 **Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally and can [open an issue](#github) there. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
@@ -92,11 +92,11 @@ Edits and selected attachments save automatically on this Mac. Closing the windo
 
 To save a copy as a file, open the menu beside **Send** or **Retry** and choose **Save a Copy…**. It saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
 
-If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save**. Point at the red mark in **To** to see why.
+If the app recognizes the destination but can’t send there, such as a website, the button itself becomes **Save**. Point at the red mark in **To** to see why.
 
 Saving never sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email) and [GitHub issues](#github), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
@@ -135,6 +135,15 @@ Your signature comes last. The original one says “Sent with UFB” with a link
 Apple Mail receives the files directly. Other mail apps don’t accept files this way. The composer first names the files to attach, then opens the message and shows them in Finder.
 
 **Open Email** asks first if a file you mention seems to be missing, if your feedback may contain a password, or if the email is over about 20 MB.
+
+<h2 id="github">Open a GitHub issue</h2>
+
+1. Click **To** and type a repository, such as `example/board`, or paste a link to one.
+2. Choose **Open Issue**. GitHub opens in your browser with your subject, message and app details filled in. Submit the issue there with your own account.
+
+The composer then closes and lists the report under **Sent**. It can’t see whether you submitted the issue. If your browser doesn’t open, the draft stays.
+
+A link can’t carry files. The composer names them first and shows them in Finder, so you can drag them into the issue. If your message is too long for a link, UFB copies it for you to paste. A [security problem](#security) never opens an issue.
 
 <h2 id="from">Say who it’s from</h2>
 

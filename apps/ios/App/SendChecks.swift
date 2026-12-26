@@ -10,13 +10,24 @@ struct SendPlace: Equatable {
     let visibility: Site.Visibility?
     /// Another host that the site sends feedback to.
     var forwards: String?
-    var isEmail = false
+    /// Set where another app or page takes over.
+    var handover: Handover?
 
     init(email: String) {
-        name = email
-        key = KnownDestination.id(email: email)
+        self.init(name: email, key: KnownDestination.id(email: email), handover: .email)
+    }
+
+    init?(_ match: DestinationMatch) {
+        guard let handover = match.handover else { return nil }
+        if handover == .email { self.init(email: match.name); return }
+        self.init(name: match.name, key: match.url.absoluteString, handover: handover)
+    }
+
+    private init(name: String, key: String, handover: Handover) {
+        self.name = name
+        self.key = key
         visibility = nil
-        isEmail = true
+        self.handover = handover
     }
 
     init(name: String, origin: URL, site: Site) {
@@ -29,9 +40,9 @@ struct SendPlace: Equatable {
     }
 
     /// The site shares reports with people the person didn’t pick, or doesn’t say.
-    var isOpen: Bool { !isEmail && visibility != .private }
-    /// Whether the person can say that the place is fine.
-    var takesTrust: Bool { isOpen || forwards != nil }
+    var isOpen: Bool { handover?.isOpen ?? (visibility != .private) }
+    /// Whether the person can say that the place is fine. Another app or page shows that itself.
+    var takesTrust: Bool { handover == nil && (isOpen || forwards != nil) }
 }
 
 extension KnownDestination {
@@ -51,7 +62,7 @@ extension KnownDestination {
     var visibility: Site.Visibility? { URL(string: id)?.fragment.flatMap(Site.Visibility.init) }
 
     var place: SendPlace? {
-        guard icon != .email, let url = URL(string: id) else { return nil }
+        guard isSite, let url = URL(string: id) else { return nil }
         let host = URLComponents(string: id)?.queryItems?.first { $0.name == "to" }?.value
         var site = Site()
         site.visibility = visibility
@@ -60,7 +71,7 @@ extension KnownDestination {
     }
 
     /// The same place, for To. A bare domain there means HTTPS.
-    var destination: String { icon == .email ? name : String(id.prefix { $0 != "?" && $0 != "#" }) }
+    var destination: String { icon == .email ? name : !isSite ? id : String(id.prefix { $0 != "?" && $0 != "#" }) }
 }
 
 @MainActor extension Choices {
@@ -181,8 +192,8 @@ struct SendCheckSheet: View {
     let send: (SendAnswers) -> Void
 
     var body: some View {
-        SendQuestionSheet(place.isEmail ? "Email \(place.name)?" : "Send to \(place.name)?", place: place.name,
-                          action: place.isEmail ? "Next" : "Send", questions: questions, remembers: true, send: send) {
+        SendQuestionSheet(place.handover?.question(place.name) ?? "Send to \(place.name)?", place: place.name,
+                          action: place.handover != nil ? "Next" : "Send", questions: questions, remembers: true, send: send) {
             if let security { Section { Button("It’s a Security Problem", action: security) } }
         }
     }
