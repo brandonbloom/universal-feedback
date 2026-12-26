@@ -61,7 +61,7 @@ People write, place pictures between paragraphs, comment on them, attach files a
 - `fields` go along with the report. People can read them and leave them out under **Privacy Controls**.
 - Photos lose their location, likely passwords are underlined, and **Send** asks about anything that only the person can decide.
 - The draft and its files save themselves in your app's own storage for 30 days. Closing the form or a failed send loses nothing.
-- Your app chooses where reports go, and sends them however it likes. Return a `Delivery`. Its `ref` appears in the confirmation, such as “Feedback #45 sent”.
+- Your app chooses where reports go, and sends them however it likes. Return a `Delivery`. Its `ref` appears in the confirmation, such as “Feedback #45 sent”. To say why a report couldn't be sent, throw a `LocalizedError`.
 - Leave out the closure if your app has nowhere to send, and the form saves a file instead.
 
 | Option | Meaning |
