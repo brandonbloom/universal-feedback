@@ -84,11 +84,11 @@ enum GitHubTool {
         return GitHubAccount.SignedIn(person: person, token: token)
     }
 
-    static func find(home: URL = .homeDirectory) -> URL? {
-        let places = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin",
-                      "/etc/profiles/per-user/\(NSUserName())/bin"].map { URL(fileURLWithPath: $0) }
-            + [".local/bin", ".nix-profile/bin", "bin"].map { home.appendingPathComponent($0) }
-        return places.map { $0.appendingPathComponent("gh") }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    static func find(home: URL = .homeDirectory, path: String? = ProcessInfo.processInfo.environment["PATH"]) -> URL? {
+        let places = (path ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
+            + ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin", "/etc/profiles/per-user/\(NSUserName())/bin"]
+            + [".local/bin", ".local/share/mise/shims", ".nix-profile/bin", "bin"].map { home.appendingPathComponent($0).path }
+        return places.map { URL(fileURLWithPath: $0).appendingPathComponent("gh") }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
     /// What the tool printed, or nil if it failed, printed nothing or took too long.

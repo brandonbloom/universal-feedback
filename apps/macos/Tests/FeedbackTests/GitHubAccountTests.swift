@@ -166,6 +166,7 @@ final class GitHubAccountTests: XCTestCase {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         try "#!/bin/sh\n[ \"$1\" = fail ] && exit 1\n[ \"$1\" = wait ] && exec sleep 30\necho \"$@\"\n".write(to: tool, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        XCTAssertEqual(GitHubTool.find(home: home, path: "bin:\(home.path)")?.path, tool.path)
         let answer = await GitHubTool.run(tool, ["auth", "token"])
         XCTAssertEqual(answer, "auth token")
         let failed = await GitHubTool.run(tool, ["fail"]), slow = await GitHubTool.run(tool, ["wait"], limit: 0.2)
