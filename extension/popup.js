@@ -1,5 +1,6 @@
 import { openComposer } from "./web/composer.js";
 import { mountDestination, typedMailbox } from "./web/destination.js";
+import { matchRepository, repositoryPage } from "./web/destination-names.js";
 import { openChoices, placeKey } from "./web/choices.js";
 import { autosave, openDrafts } from "./web/drafts.js";
 import { icon } from "./web/icons.js";
@@ -73,8 +74,8 @@ const tool = {
     rememberFeedback(report);
     setAside();
   },
-  emailed(report, address) {
-    rememberFeedback(report, address, true, remembered({ email: address }));
+  handedOver(report, { email, github }) {
+    rememberFeedback(report, email ?? github, true, remembered({ email, github }));
     setAside();
   },
   changed,
@@ -132,6 +133,8 @@ async function describeAddress(address) {
   // Anyone can get an email, whether or not they know about UFB.
   const email = typedMailbox(address);
   if (email) return { email };
+  const repository = matchRepository(address);
+  if (repository) return { github: repository.title };
   if (address.includes("@")) throw Error("Enter an email address, such as sam@example.org.");
   const origin = publicOrigin(webPage(address));
   return findSite(origin).catch(() => {
@@ -157,6 +160,7 @@ function use(found) {
   site = found;
   if (choosing) save();
   place = found.docs || found.email && !found.origin ? undefined : place;
+  if (found.github) place = { page: repositoryPage(found.github) };
   if (found === openSite) place = openPlace;
   if (secure) return routeSecurity();
   showDestination(undefined, placeName(site));
@@ -203,7 +207,7 @@ async function routeSecurity() {
   showDestination(undefined, mark.route.kind === "email" ? mark.route.contact.email : from ? placeName(from) : undefined);
 }
 
-const placeName = ({ docs, email, origin, name }) => docs ? name : email ?? new URL(origin).host;
+const placeName = ({ docs, email, github, origin, name }) => docs ? name : email ?? github ?? new URL(origin).host;
 
 // Typing drops the last destination, so nothing can go there by mistake.
 function edited(text, missing, resolved) {
@@ -222,7 +226,7 @@ function edited(text, missing, resolved) {
 
 function choose(address) {
   choosing = true;
-  to.set(typedMailbox(address) ?? address);
+  to.set(typedMailbox(address) ?? matchRepository(address)?.title ?? address);
   return enter(address);
 }
 
@@ -264,7 +268,7 @@ function showDestination(missing, text) {
     shown = undefined;
     return draft.setDestination(undefined, { missing, text, security: secure, checking: secure && !route });
   }
-  const { send, email, name, visibility, privacy, form, identity, tab } = site;
+  const { send, email, github, name, visibility, privacy, form, identity, tab } = site;
   // A few sites take text only.
   const possible = !draft.contents.files || !send || send.accepts.includes("application/zip");
   if (shown?.site === site && shown.possible === possible && shown.secure === secure) return;
@@ -275,7 +279,7 @@ function showDestination(missing, text) {
   }
   if (!possible) return draft.setDestination(undefined, { missing: "This site takes text only.", blocked: true, form, text, security: secure });
   draft.setDestination({
-    name, visibility, privacy, email, url: send?.url, ...remembered(site),
+    name, visibility, privacy, email, github, url: send?.url, ...remembered(site),
     async send(report) {
       if (tab && !(await sameTab(tab)))
         throw Error("The page changed. Go back to it, or edit the draft and choose where to send it again.");
@@ -291,11 +295,11 @@ function showDestination(missing, text) {
 }
 
 /** What this device calls a place, and the other host that gets its reports, if there is one. */
-function remembered({ docs, email, origin, send, visibility }) {
+function remembered({ docs, email, github, origin, send, visibility }) {
   if (docs) return {};
-  const forwards = !email && new URL(send.url).host;
+  const forwards = send && new URL(send.url).host;
   return {
-    label: placeName({ email, origin }), key: placeKey({ email, origin, send: send?.url, visibility }),
+    label: placeName({ email, github, origin }), key: placeKey({ email, github, origin, send: send?.url, visibility }),
     forwards: forwards && forwards !== new URL(origin).host ? forwards : undefined,
   };
 }
@@ -495,12 +499,12 @@ function renderHistory() {
     for (const { subject, message, files, recipient, email, date } of entries) {
       const row = element("details"), summary = element("summary",
         subject || message.split("\n")[0].slice(0, 80) || "Feedback");
-      summary.append(element("time", (email ? "Opened an email to " + recipient
+      summary.append(element("time", (email ? (recipient.includes("@") ? "Opened an email to " : "Opened an issue on ") + recipient
         : recipient ? "Sent to " + recipient.replace("https://", "") : "Saved a copy") +
         " · " + when(date)));
       row.append(summary, element("article", message));
       if (files) row.append(element("p", (files === 1 ? "1 file" : files + " files") +
-        (email ? " in the email" : recipient ? " sent" : " in the copy")));
+        (email ? recipient.includes("@") ? " in the email" : "" : recipient ? " sent" : " in the copy")));
       list.append(row);
     }
   } catch {
@@ -558,7 +562,7 @@ const save = autosave(async () => {
   }
   const saved = {
     ...draft.snapshot(), ...current, edited: Date.now(),
-    to: site ? site.docs ? undefined : site.origin ? new URL(site.origin).host : site.email : destined,
+    to: site ? site.docs ? undefined : placeName(site) : destined,
   };
   await store.put(saved);
   drafts = [saved, ...drafts.filter(old => old.id !== id)];

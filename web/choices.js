@@ -2,18 +2,21 @@
 
 const storageKey = "ufb.choices";
 const most = 500;
+const repository = "ufb+github://github.com/";
 
 /**
  * What this device calls a place. Who can read reports is part of it, so a site
  * that changes its mind is a new place.
  * @param {object} place
  * @param {string} [place.email]
+ * @param {string} [place.github] A repository, such as owner/repo.
  * @param {string} [place.origin] Origin of the site.
  * @param {string} [place.send] Where the site's feedback goes.
  * @param {"public"|"private"} [place.visibility]
  */
-export function placeKey({ email, origin, send, visibility }) {
+export function placeKey({ email, github, origin, send, visibility }) {
   if (email) return "mailto:" + email.toLowerCase();
+  if (github) return repository + github.toLowerCase();
   const site = new URL(origin), host = send && new URL(send, origin).host;
   return site.origin + (host && host !== site.host ? "?to=" + encodeURIComponent(host) : "") +
     (visibility ? "#" + visibility : "");
@@ -22,6 +25,7 @@ export function placeKey({ email, origin, send, visibility }) {
 /** The parts of a key again. */
 export function keyPlace(key) {
   if (key.startsWith("mailto:")) return { email: key.slice(7) };
+  if (key.startsWith(repository)) return { github: key.slice(repository.length) };
   const { origin, searchParams, hash } = new URL(key);
   return { origin, forwards: searchParams.get("to") ?? undefined, visibility: hash.slice(1) || undefined };
 }

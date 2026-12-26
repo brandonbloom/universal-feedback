@@ -2,7 +2,7 @@
 
 The extension provides a [standalone composer](model.html#feedback-entry), even on sites without a feedback form. Open the page you want to comment on. Select a passage first if you want to quote it. Choose **UFB · Save feedback** from your browser’s extensions menu. It works in Chrome, Safari and other [browsers](#browsers).
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). **Open issue** takes you to GitHub with your words filled in, and [you submit it there](web.html#github).
 
 <img class="screen" src="screens/popup.png" alt="Extension popup with a local draft and destination lookup">
 
@@ -53,7 +53,7 @@ A site can suggest where to send feedback. You decide. **To** is a text field. C
 - **Another site.** Type its address, such as `example.org`, and press Return. The popup asks that site where it takes feedback, without sending your draft. The site must allow the extension to read its [description](sink.html).
 - **The open page’s site.** Pick it from the suggestions to go back.
 - **Somewhere you sent feedback before.** [Your destinations](#settings) are suggestions too.
-- **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as a GitHub repository, **Save** takes the place of **Send**.
+- **Nobody.** Choose the arrow beside **Send** and then **Save a copy** to share the file yourself. If the popup can’t send to the place you chose, such as one that takes text only, **Save** takes the place of **Send**.
 
 Your answers come along when you switch. Any that the new site doesn’t ask for move under **From your draft**, where you can clear them.
 

@@ -411,7 +411,7 @@ def delivery(browser):
     expect(send).to_be_disabled()
     expect(page.locator("#export")).to_be_hidden()
 
-    # A repository address clears delivery without probing GitHub or losing the draft.
+    # A repository address opens an issue without probing GitHub or losing the draft.
     before = popup.lookups[:]
     popup.message.fill("Keep this")
     for address in ("ufb+github://github.com/owner/repo?query", "ufb+other://github.com/owner/repo"):
@@ -421,12 +421,9 @@ def delivery(browser):
     popup.find("ufb+github://github.com/owner/repo")
     expect(page.locator("#to")).to_have_value("owner/repo")
     expect(icon).to_have_accessible_name("GitHub Issues")
-    expect(page.locator("#to")).to_have_attribute("aria-invalid", "true")
-    page.locator(".destination-error").click()
-    expect(page.locator("#destination-error")).to_be_visible()
-    expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
-    expect(send).to_be_hidden()
-    expect(page.locator("#export")).to_have_text("Save")
+    expect(page.locator(".destination-error")).to_be_hidden()
+    expect(send).to_have_text("Open issue")
+    expect(send).to_be_enabled()
     expect(page.locator("#reason")).to_be_hidden()
     expect(popup.message).to_have_value("Keep this")
     assert popup.lookups == before
@@ -451,6 +448,7 @@ def delivery(browser):
     asking.done()
 
     # A page that changed under the popup never gets the report.
+    popup.message.fill("")
     popup.open()
     popup.message.fill("Late")
     page.evaluate("activePage = 'https://site.test/elsewhere'")
@@ -553,7 +551,7 @@ def security(browser):
     expect(page.locator("#send")).to_be_hidden()
     assert popup.lookups == before
     undo.click()
-    expect(page.locator("#destination-error")).to_contain_text("GitHub Issues")
+    expect(page.locator("#send")).to_have_text("Open issue")
     mark()
     expect(panel.get_by_role("link", name="Open github.com")).to_be_visible()
     popup.find("bare.test")

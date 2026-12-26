@@ -1,8 +1,10 @@
 import { openEmail } from "../web/mail.js";
+import { openIssue } from "../web/issue.js";
+import { matchRepository, repositoryPage } from "../web/destination-names.js";
 import { openChoices, placeKey } from "../web/choices.js";
 import { openSettings } from "../web/settings.js";
 import { askToSend, matchScreenshot, rememberedPlace, sendQuestions, settle } from "../web/send-check.js";
-import { mountDestination, typedMailbox } from "../web/destination.js";
+import { destinationPlugins, mountDestination, typedMailbox } from "../web/destination.js";
 import { destinationDetails } from "../web/destination-details.js";
 import { bindFileDrop, bindImagePaste, mountDraftFields, mountSubject, showSuccessfulSend } from "../web/draft-fields.js";
 import { action, bindMenu, iconAction, isMedia, mountMedia } from "../web/draft-media.js";
@@ -175,19 +177,21 @@ let selected, usual, place, secure;
 let draftRecipient, formReady, lookupId = 0;
 // Destinations used in this visit, newest first.
 let used = [];
-const placeName = ({ name, email, origin }) => email ?? (origin ? new URL(origin).host : name);
+const placeName = ({ name, email, github, origin }) => email ?? github ?? (origin ? new URL(origin).host : name);
+const github = destinationPlugins.find(({ id }) => id === "github");
+const show = site => to.set(placeName(site), site.github && github);
 // Only a built-in demo can be restored without a fresh discovery.
 function recipient() {
-  return selected === local ? "local" : selected ? selected.email ?? new URL(selected.url).origin : null;
+  return selected === local ? "local" : selected ? selected.email ?? selected.github ?? new URL(selected.url).origin : null;
 }
 
 /** What this browser calls the place in “To”, and the other host that gets its reports, if there is one. */
 function remembered(site = selected) {
   if (!site || site === local) return;
-  const { email, origin, url, visibility } = site, name = placeName(site);
-  const host = !email && new URL(url).host;
+  const { email, github, origin, url, visibility } = site, name = placeName(site);
+  const host = url && new URL(url).host;
   return {
-    name, email, visibility, key: placeKey({ email, origin, send: url, visibility }),
+    name, email, github, visibility, key: placeKey({ email, github, origin, send: url, visibility }),
     forwards: host && host !== new URL(origin).host ? host : undefined,
   };
 }
@@ -201,7 +205,7 @@ async function markSecurity(on) {
   draft = undefined;
   if (on) await routeSecurity();
   else {
-    to.set(usual ? placeName(usual) : place?.title ?? place ?? "", place?.plugin);
+    usual ? show(usual) : to.set(place?.title ?? place ?? "", place?.plugin);
     selectDestination(usual, place?.missing);
     draftRecipient &&= recipient();
   }
@@ -212,7 +216,7 @@ async function markSecurity(on) {
 // Only a marked draft makes us ask for security.txt.
 async function routeSecurity() {
   to.error();
-  const mark = secure, site = usual, page = site?.origin ?? place?.page ?? (typeof place === "string" ? place : null);
+  const mark = secure, site = usual, page = site?.github ? repositoryPage(site.github) : site?.origin ?? place?.page ?? (typeof place === "string" ? place : null);
   if (site === local) mark.route = { kind: "usual", say: "Marked as a security problem." };
   else if (site?.email && !site.origin) mark.route = securityRoute({ typed: site.email });
   else if (!page) mark.route = waiting;
@@ -261,12 +265,12 @@ function showDestination(missing) {
     marks.push(mark);
   }
   $("about").replaceChildren(...(selected || place) && marks.length ? destinationDetails(document, {
-    name: selected?.name, address: selected?.url, visibility: selected?.visibility, privacy: selected?.privacy,
+    name: selected?.name, address: selected?.url ?? (selected?.github && repositoryPage(selected.github)), visibility: selected?.visibility, privacy: selected?.privacy,
     quiet: !selected || demo || Boolean(email), choices: marks,
     ...(selected && !demo && { trusted: choices.trusts(remembered().key), trust: on => choices.setTrust(remembered().key, remembered().name, on) }),
   }) : []);
   showSecurity();
-  from.learns(email && "Your email address");
+  from.learns(email ? "Your email address" : selected?.github && "Your GitHub account");
   renderSend();
 }
 
@@ -274,7 +278,7 @@ function showDestination(missing) {
 function renderSend() {
   const save = !selected && !secure && Boolean(place?.missing || refused);
   const [name, text] = save ? ["", "Save"] : failed ? ["retry", "Retry"]
-    : selected?.email ? ["mail", "Open email"] : ["send", "Send"];
+    : selected?.email ? ["mail", "Open email"] : ["send", selected?.github ? "Open issue" : "Send"];
   $("send").innerHTML = name && icon(name, 16);
   $("send").append(text);
   $("send").disabled = !hasContent() || !(selected || save);
@@ -321,7 +325,7 @@ function routeDraft(destination, missing, typing, resolved) {
   return askDetails().then(save);
 }
 function pick(destination) {
-  to.set(placeName(destination));
+  show(destination);
   return routeDraft(destination);
 }
 function remember(destination) {
@@ -334,10 +338,10 @@ async function lookUp(text) {
   if (selected?.email && selected.email === typedMailbox(text)) return true;
   routeDraft(null, "Checking…");
   const started = lookupId;
-  const email = typedMailbox(text);
-  let destination = email && { email }, missing;
-  if (!email && text.includes("@")) missing = "Check the email address.";
-  else if (!email) {
+  const email = typedMailbox(text), repository = matchRepository(text)?.title;
+  let destination = email ? { email } : repository && { github: repository }, missing;
+  if (!destination && text.includes("@")) missing = "Check the email address.";
+  else if (!destination) {
     try {
       // Anyone can get an email, whether or not they know about UFB.
       const { send, ...site } = await findSite(text);
@@ -489,11 +493,11 @@ async function restore({ draft: saved, receipts: sent }, found) {
   draftRecipient = saved.originalRecipient ?? saved.recipient ?? undefined;
   const demo = saved.recipient === "local" && !hosted;
   const address = saved.recipient && saved.recipient !== "local" ? saved.recipient : "";
-  const email = typedMailbox(address);
+  const email = typedMailbox(address), repository = matchRepository(address)?.title;
   secure = saved.security ? {} : undefined;
   to.set(demo ? local.name : address.replace("https://", ""));
   // Coming back must not contact a website.
-  selectDestination(demo ? local : email ? { email } : null, address && !email
+  selectDestination(demo ? local : email ? { email } : repository ? { github: repository } : null, address && !email && !repository
     ? "Press Enter in “To” to check this website again." : undefined);
   const placed = items(saved.files);
   fill(saved.values, (saved.blocks ?? [saved.values.message ?? ""])
@@ -600,7 +604,7 @@ function reset() {
   imported = false;
   if (secure) {
     secure = undefined;
-    to.set(usual ? placeName(usual) : place?.title ?? place ?? "", place?.plugin);
+    usual ? show(usual) : to.set(place?.title ?? place ?? "", place?.plugin);
     selectDestination(usual, place?.missing);
   }
   fill({}, [""], []);
@@ -675,7 +679,7 @@ async function load(file) {
   // The report carries its own mark.
   if (secure) {
     secure = undefined;
-    to.set(usual ? placeName(usual) : place?.title ?? place ?? "", place?.plugin);
+    usual ? show(usual) : to.set(place?.title ?? place ?? "", place?.plugin);
   }
   selectDestination(usual, place?.missing);
   draftRecipient = recipient();
@@ -796,9 +800,9 @@ async function check(sending = false) {
   const undecided = imported ? [] : suggested.choices(questions.some(({ screenshot }) => screenshot) ? "screenshot" : undefined);
   if (!questions.length && !undecided.length) return true;
   const name = known?.name ?? local.name, email = known?.email;
-  const verb = email ? "Open email" : sending ? "Send" : "Save";
+  const verb = email ? "Open email" : known?.github ? "Open issue" : sending ? "Send" : "Save";
   const said = await askToSend(document, {
-    title: !sending ? "Save a copy?" : email ? `Email ${name}?` : `Send to ${name}?`,
+    title: !sending ? "Save a copy?" : email ? `Email ${name}?` : known?.github ? `Open an issue on ${name}?` : `Send to ${name}?`,
     questions: matchScreenshot(questions, undecided), verb, place: known?.name, trusts: true,
     capture: imported || $("capture").hidden ? undefined : () => { next = () => $("capture").click(); },
     customize(panel, list, go) {
@@ -935,6 +939,11 @@ $("send").onclick = async () => {
     if (!selected) throw Error("Choose a destination.");
     if (selected.email) {
       $("status").textContent = await openEmail({ to: selected.email, report: draft, signature: signature.text });
+      remember(selected);
+      return;
+    }
+    if (selected.github) {
+      $("status").textContent = await openIssue({ repository: selected.github, report: draft });
       remember(selected);
       return;
     }

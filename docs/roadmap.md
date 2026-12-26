@@ -49,4 +49,4 @@ Send ten real pieces of feedback by email to people who have never heard of UFB.
 
 Before UFB is published as stable, move the site and schemas to a permanent domain and redirect the old addresses.
 
-The site’s own **Feedback** button needs a public destination too. Today it only reaches a collector on your own computer.
+The Mac and iPhone apps recognize a GitHub repository but can’t [open an issue](web.html#github) there yet.

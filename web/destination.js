@@ -1,6 +1,7 @@
 import { validateMailbox } from "./mail.js";
 import { adoptStyles } from "./draft-media.js";
 import { icon } from "./icons.js";
+import { matchRepository, repositoryPages } from "./destination-names.js";
 
 const css = `
   .to-field{position:relative;display:flex;align-items:center;min-width:0;min-height:40px}
@@ -39,31 +40,6 @@ export function typedMailbox(text) {
   } catch { /* Not finished, or a website. */ }
 }
 
-const reservedOwners = new Set([
-  "settings", "orgs", "users", "search", "topics", "marketplace", "login", "notifications",
-  "features", "explore", "sponsors", "collections", "enterprise", "about", "apps", "organizations",
-]);
-const repositoryPages = new Set(["issues", "pull", "tree", "blob", "releases", "commit", "discussions", "actions"]);
-
-function github(text) {
-  // Inspect the original path. URL parsing collapses dot segments and default ports.
-  if (/[\s\p{Cc}]/u.test(text)) return;
-  const web = /^(?:https:\/\/)?github\.com\//i.test(text);
-  const canonical = /^ufb\+github:\/\/github\.com\//i.test(text);
-  let path = text.replace(/^(?:(?:https|ufb\+github):\/\/)?github\.com\//i, "");
-  if (web) path = path.split(/[?#]/, 1)[0];
-  if (!canonical) path = path.replace(/\/$/, "");
-  const [owner, repo, ...rest] = path.split("/");
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(owner) || reservedOwners.has(owner.toLowerCase()) ||
-      !repo || !/^[a-z0-9_.-]{1,100}$/i.test(repo) || repo === "." || repo === ".." || /\.git$/i.test(repo)) return;
-  if (rest.length && (!web || !repositoryPages.has(rest[0]))) return;
-  try {
-    if (rest.some(part => !part || /^(?:\.|\.\.)$|[\/\\]/.test(decodeURIComponent(part)))) return;
-  } catch { return; }
-  const title = (owner + "/" + repo).toLowerCase();
-  return { title, url: "ufb+github://github.com/" + title, page: "https://github.com/" + title };
-}
-
 function website(text) {
   if (text.includes("@") || /\s/.test(text)) return;
   try {
@@ -91,7 +67,7 @@ export const destinationPlugins = [
     patterns: ["owner/repo", "github.com/owner/repo", "https://github.com/owner/repo",
       ...Array.from(repositoryPages, page => "github.com/owner/repo/" + page),
       "ufb+github://github.com/owner/repo"],
-    match: github,
+    match: matchRepository,
   },
   {
     id: "website", name: "Website", scheme: "https", fallback: true,
@@ -132,7 +108,7 @@ export function resolveDestinations(input, registry = destinationPlugins) {
 function unavailable(matches) {
   if (matches.length > 1) return "Choose a destination.";
   const match = matches[0];
-  if (match && !["email", "website"].includes(match.plugin.id))
+  if (match && !["email", "github", "website"].includes(match.plugin.id))
     return `Can’t send to ${match.plugin.name} from here.`;
 }
 
@@ -239,6 +215,8 @@ export function mountDestination(container, { suggestions, edited, enter, done, 
       }));
     } else if (search && matches[0]?.plugin.id === "website" && words.includes(".") && !items.some(item => item.title === words))
       items.push({ title: text, detail: "Ask this website where its feedback goes", pick: () => submit(text) });
+    else if (search && matches[0]?.plugin.id === "github" && !items.some(item => item.title === matches[0].title))
+      items.push({ title: matches[0].title, detail: matches[0].plugin.name, pick: () => submit(text) });
     list.replaceChildren(...items.map((item, index) => {
       const option = document.createElement("div");
       option.id = "place-" + index;

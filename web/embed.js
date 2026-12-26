@@ -19,6 +19,8 @@ export { selectedPageText };
  * @param {object} [options.delivery] Where Send goes. Defaults to /feedback on the page's own site.
  * @param {string} [options.delivery.url] Address that takes the report.
  * @param {string} [options.delivery.email] An email address to use instead. The person's mail app sends it.
+ * @param {string} [options.delivery.github] A GitHub repository to use instead, such as owner/repo. The person
+ * submits the issue on GitHub.
  * @param {string} [options.delivery.name] Who receives it, for display.
  * @param {"public"|"private"} [options.delivery.visibility] Who can read reports. A public one is announced and confirmed.
  * @param {string} [options.delivery.security] Where security problems go instead: an email address or an https page.

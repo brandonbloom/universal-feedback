@@ -400,7 +400,7 @@ export function openComposer({
       if (!tool) {
         const caption = document.createElement("span"), place = document.createElement("strong"), name = document.createElement("bdi");
         caption.textContent = "To ";
-        name.textContent = delivery ? delivery.name || recipient() : "Nobody yet";
+        name.textContent = delivery ? delivery.name || delivery.github || recipient() : "Nobody yet";
         place.append(name);
         row.firstChild.replaceChildren(caption, place);
       }
@@ -424,6 +424,7 @@ export function openComposer({
       }
     }
     if (delivery?.email) from.learns("Your email address");
+    else if (delivery?.github) from.learns("Your GitHub account");
     else from.learns(delivery?.from, { surprising: Boolean(delivery?.from) });
     signature.email = Boolean(delivery?.email);
     // A standalone draft says who can read it beside To.
@@ -444,7 +445,7 @@ export function openComposer({
     const problem = !delivery && !checking && destination?.problem;
     const save = !delivery && !checking && Boolean(problem || blocked || secure);
     const send = $("#send"), reason = $("#reason");
-    send.innerHTML = icon(delivery?.email ? "mail" : "send", 16) + (delivery?.email ? "Open email" : "Send");
+    send.innerHTML = icon(delivery?.email ? "mail" : "send", 16) + verb();
     send.hidden = save || Boolean(frozen);
     if (save) send.before($("#export"));
     else actions.prepend($("#export"));
@@ -601,7 +602,7 @@ export function openComposer({
     const target = [[app, version].filter(Boolean).join(" "), ...Object.values(others)].filter(Boolean).join(" / ");
     if (target && !embedded) context("app-details", "Include app details", target,
       includeApp, checked => { includeApp = checked; });
-    if (via && !delivery?.email) context("made-with", "Include reporting app", via,
+    if (via && !delivery?.email && !delivery?.github) context("made-with", "Include reporting app", via,
       includeVia, checked => { includeVia = checked; });
     section.hidden = !section.childElementCount;
     syncPrivacy();
@@ -892,10 +893,15 @@ export function openComposer({
     });
     return prepared;
   }
-  /** Who gets the report, as a site or a mailbox. */
+  /** What the main button does. */
+  function verb() {
+    return delivery?.email ? "Open email" : delivery?.github ? "Open issue" : "Send";
+  }
+  /** Who gets the report, as a site, a mailbox or a repository. */
   function recipient(full = false) {
     if (!delivery) return "";
     if (delivery.email) return delivery.email;
+    if (delivery.github) return "https://github.com/" + delivery.github;
     const { origin, pathname } = new URL(delivery.url, location.origin);
     return full && pathname !== "/" ? origin + pathname : origin;
   }
@@ -907,7 +913,7 @@ export function openComposer({
     if (comments.length) types.push("application/json");
     const answers = Object.values(suggested.details?.values() ?? {});
     const host = sending && (delivery.email ?? new URL(recipient()).host);
-    const name = sending && (delivery.label ?? delivery.name ?? host), open = delivery?.visibility === "public";
+    const name = sending && (delivery.label ?? delivery.name ?? delivery.github ?? host), open = delivery?.visibility === "public";
     const place = sending && (choices ? rememberedPlace({ ...delivery, name }, choices) : {
       name, email: delivery.email, visibility: delivery.visibility, quiet: !open,
       open: open || !delivery.email && !delivery.visibility &&
@@ -924,14 +930,14 @@ export function openComposer({
     const undecided = suggested.choices(questions.some(({ screenshot }) => screenshot) ? "screenshot" : undefined);
     if (!questions.length && !undecided.length) return true;
     const offerPrivate = sending && open && canMark() && !secure && (await import("./security.js")).offerPrivate;
-    const verb = !sending ? "Save" : delivery.email ? "Open email" : "Send";
+    const act = sending ? verb() : "Save";
     const said = await askToSend(root, {
-      title: !sending ? "Save a copy?" : delivery.email ? `Email ${name}?` : `Send to ${name}?`,
-      questions: matchScreenshot(questions, undecided), verb, place: choices && delivery?.key && name,
+      title: !sending ? "Save a copy?" : delivery.email ? `Email ${name}?` : delivery.github ? `Open an issue on ${name}?` : `Send to ${name}?`,
+      questions: matchScreenshot(questions, undecided), verb: act, place: choices && delivery?.key && name,
       trusts: true,
       capture: $("#capture").hidden || $("#shoot").hidden ? undefined : () => { next = () => $("#capture").click(); },
       customize(panel, list, go) {
-        if (undecided.length) suggested.showChoices(panel, list, go, undecided, verb);
+        if (undecided.length) suggested.showChoices(panel, list, go, undecided, act);
         if (offerPrivate) offerPrivate(root, panel, () => { next = () => markSecurity(true); });
       },
     });
@@ -1072,8 +1078,14 @@ export function openComposer({
       if (delivery.email) {
         const { openEmail } = await import("./mail.js");
         handedOver = await openEmail({ to: delivery.email, report: frozen, signature: signature.text });
-        tool?.emailed?.(frozen, delivery.email);
+        tool?.handedOver?.(frozen, delivery);
         keepCopy();
+      } else if (delivery.github) {
+        const { openIssue } = await import("./issue.js");
+        handedOver = await openIssue({ repository: delivery.github, report: frozen, opening() {
+          tool?.handedOver?.(frozen, delivery);
+          keepCopy();
+        } });
       } else {
         tell("Sending feedback…");
         if (delivery.send) receipt = await delivery.send(frozen);

@@ -66,7 +66,7 @@ The live suite starts disposable receivers on loopback. It exercises the browser
 
 ## Before release
 
-- Give the documentation site a public destination. Until then its Feedback button sends to a collector on the reader’s own computer. Remove that address from `site/feedback.js`, `extension/popup.js` and their tests, and leave `-docs-feedback` off.
+- The site’s Feedback button opens a GitHub issue. The extension still sends feedback about the site to a collector on the reader’s own computer. Remove that address from `extension/popup.js` and its tests, and leave `-docs-feedback` off.
 - Review which sites the extension can reach.
 - Check the deployed pages in a clean browser with no collector running. Nothing should contact localhost. Test text, attachments and **Save a copy**.
 - Run the full CI workflow on the exact release candidate and verify every job.

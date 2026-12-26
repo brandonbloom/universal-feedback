@@ -9,6 +9,7 @@
     "./report": "./report.js",
     "./sink": "./sink.js",
     "./mail": "./mail.js",
+    "./issue": "./issue.js",
     "./extension": "./extension.js",
     "./shake": "./shake.js",
     "./collect": "./collect.js",

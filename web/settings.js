@@ -75,7 +75,7 @@ const drawn = (markup, className) => {
   if (className) holder.content.firstElementChild.classList.add(className);
   return holder.content;
 };
-const kindIcon = key => drawn(pluginIcon(keyPlace(key).email ? "email" : "website"));
+const kindIcon = key => drawn(pluginIcon(keyPlace(key).email ? "email" : keyPlace(key).github ? "github" : "website"));
 
 /**
  * What this device remembers: how emails end, where feedback went and what to do
@@ -201,11 +201,11 @@ export function openSettings(root, choices, { pane = "destinations", changed = (
   };
 
   function showPlace(key) {
-    const known = choices.find(key), { email, origin, forwards, visibility } = keyPlace(key);
+    const known = choices.find(key), { email, github, origin, forwards, visibility } = keyPlace(key);
     start("destinations", known.name);
     back.hidden = false;
     const about = el("div", "group");
-    const address = line("Address", el("span", "value", email ?? origin.replace("https://", "")));
+    const address = line("Address", el("span", "value", email ?? (github ? "github.com/" + github : origin.replace("https://", ""))));
     about.append(address);
     if (!email) {
       const seen = el("span", "value");

@@ -55,7 +55,8 @@ function commentText({ comment, file, region, time, page }) {
   return place.join(", ") + ": " + comment;
 }
 
-function attached(report) {
+/** The files someone would attach by hand, with their names. */
+export function attached(report) {
   return [...report.files].filter(([path]) => path !== commentsPath)
     .map(([path, file]) => ({ name: path.split("/").at(-1), file }));
 }

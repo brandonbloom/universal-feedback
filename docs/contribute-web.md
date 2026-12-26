@@ -79,7 +79,7 @@ Load `extension-build` as an unpacked extension in a disposable Chromium develop
 
 The offline test simulates capture and denial, saves reports and checks masked pixels. Add `--installed` to the Python command for a real toolbar capture in a temporary profile. This requires a full Chromium build with the DevTools `Extensions.triggerAction` command. Set `CHROMIUM` to a Chrome for Testing executable if needed.
 
-The hosted docs send to a local test receiver at `http://127.0.0.1:57704/feedback`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
+The docs on port 8787 send to a local test receiver at `http://127.0.0.1:57704/feedback`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
 
 ## Build the Safari host
 
