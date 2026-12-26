@@ -20,7 +20,7 @@ struct Entry: Identifiable {
     init(_ report: Report) {
         reference = report.receipt == nil ? nil : report.frozen?.id
         tracked = HouseholdReport(report)
-        repository = report.security ? nil : report.repository?.name
+        repository = report.security || report.frozen != nil ? nil : report.repository?.name
         place = report.destinationName.isEmpty ? nil : report.destinationName
         files = report.files.count
         delivered = report.delivered
@@ -51,7 +51,7 @@ struct Entry: Identifiable {
             .map { try Entry(load($0)) }.sorted { $0.modified > $1.modified }
     }
 
-    /// The repositories in saved drafts. The app can’t send to one, so ``Choices`` doesn’t have them.
+    /// The repositories in saved drafts. ``Choices`` has only the ones the person sent to.
     func repositories() -> [String] {
         var seen = Set<String>()
         return entries.compactMap(\.repository).filter { seen.insert($0.lowercased()).inserted }

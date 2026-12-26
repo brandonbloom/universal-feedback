@@ -106,11 +106,13 @@ extension Composer {
     func destinationSuggestions(for typed: String?) -> [DestinationSuggestion] {
         let choices = pendingMatches
         if choices.count > 1 { return choices.map(suggestion) }
-        var seen = Set<String>()
+        var seen = Set(self.choices.destinations.map(\.id))
         // The preset has its own row, under its own name.
         let preset = presetPort.flatMap(LocalReceiver.endpoint)?.absoluteString
         var all = self.choices.destinations.filter { $0.id != preset }
-            .map { DestinationSuggestion(title: $0.address, icon: $0.icon, chosen: $0.id == placeID) }
+            .map { DestinationSuggestion(title: $0.address, icon: $0.icon, chosen: $0.id == placeID,
+                                         // Another plugin may know the same words.
+                                         address: $0.isSite || $0.icon == .email ? nil : $0.id) }
         for entry in draftEntries {
             guard let url = entry.externalURL, seen.insert(url.absoluteString).inserted,
                   let match = restoredDestination(url) else { continue }
@@ -141,7 +143,7 @@ extension Composer {
     /// A recognized but unsupported address fails immediately. Wait for Return or blur
     /// before treating an incomplete address as an error.
     func destinationError(editing: Bool) -> String? {
-        guard receiver == nil, email == nil, !destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard receiver == nil, handover == nil, !destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !canFindSecurity, !searchingSecurity, securityRoute == nil else { return nil }
         let choices = pendingMatches
         if editing && external == nil && choices.count != 1 { return nil }
@@ -208,7 +210,7 @@ extension Composer {
         var route: SecurityRoute
         do { route = try await SecurityRoute.find(place, using: connection) }
         catch { route = .none }
-        // This app sends to websites only by email.
+        // This app never sends to a website itself.
         if route == .usual { route = .none }
         guard localID == draftID, draft.security, securityPlace == place else { return }
         if let address = route.email { useEmail(address) }

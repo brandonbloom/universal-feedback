@@ -9,6 +9,8 @@ struct SentFeedback: Codable, Identifiable {
     let message: String
     let files: [String]
     let email: String?
+    /// The canonical address of another place that took it over, such as a repository.
+    let address: URL?
     /// Where the receiver keeps the report, if it can show it again.
     var report: URL?
     /// How many replies the person has seen. Entries from before replies were tracked have none.
@@ -17,7 +19,7 @@ struct SentFeedback: Codable, Identifiable {
     /// What the person added later, by the reply’s ID.
     var replies: [SentReply]?
 
-    init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil) {
+    init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil, address: URL? = nil) {
         id = reviewed.report.id
         self.date = date
         subject = reviewed.draft.title?.value
@@ -25,6 +27,7 @@ struct SentFeedback: Codable, Identifiable {
         files = reviewed.draft.files.map(\.info.name)
         report = delivery?.report
         self.email = email
+        self.address = address
         repliesRead = 0
     }
 
@@ -33,6 +36,13 @@ struct SentFeedback: Codable, Identifiable {
         let text = (subject ?? (words.isEmpty ? files.first ?? "Files only" : words))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
+    }
+
+    /// The app or page that took it over, and who it was for.
+    var handedTo: (way: Handover, name: String)? {
+        if let email { return (.email, email) }
+        guard let address, let match = DestinationPlugin.matches(address.absoluteString).first else { return nil }
+        return match.handover.map { ($0, match.name) }
     }
 
     /// The report and everything added to it.
@@ -57,7 +67,7 @@ final class HistorySelection {
     var matches: [SentFeedback] {
         guard !query.isEmpty else { return entries }
         return entries.filter { entry in
-            ([entry.subject ?? "", entry.message, entry.email ?? "", entry.id.uuidString] + entry.files)
+            ([entry.subject ?? "", entry.message, entry.handedTo?.name ?? "", entry.id.uuidString] + entry.files)
                 .contains { $0.localizedStandardContains(query) }
         }
     }
@@ -163,7 +173,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         composer.didSend = { [weak self, weak composer] reviewed, delivery in
             // History would keep an unfixed problem in the open.
             guard !reviewed.draft.security else { return }
-            self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
+            self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email, address: composer?.external?.url))
             self?.keep(reviewed)
             // Without an address for replies there is nowhere to add it later.
             guard delivery?.report != nil, let store = self?.replying?.leftOut, let items = composer?.leftOut, !items.isEmpty else { return }
@@ -577,8 +587,8 @@ private struct SentRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
             HStack(spacing: 5) {
-                if let email = entry.email {
-                    Text(verbatim: email).lineLimit(1).truncationMode(.middle)
+                if let name = entry.handedTo?.name {
+                    Text(verbatim: name).lineLimit(1).truncationMode(.middle)
                     Text(verbatim: "·")
                 }
                 Text(verbatim: entry.date.brief).layoutPriority(1)
@@ -674,7 +684,7 @@ struct SentFeedbackView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }
-                    if let email = entry.email { Text(verbatim: "To \(email)").font(.callout).foregroundStyle(.secondary) }
+                    if let (way, name) = entry.handedTo { Text(verbatim: way.past(name)).font(.callout).foregroundStyle(.secondary) }
                     else { ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary) }
                 }
                 if let report = entry.report {

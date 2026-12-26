@@ -21,7 +21,8 @@ final class Samples: NSObject, NSWindowDelegate {
     enum Screen: String, CaseIterable {
         case new = "New feedback"
         case pictures = "Draft with a picture"
-        case github = "A place it can’t send to"
+        case github = "GitHub issue"
+        case website = "A place it can’t send to"
         case email = "Email"
         case checks = "Questions at Send"
         case failed = "Delivery that failed"
@@ -33,7 +34,8 @@ final class Samples: NSObject, NSWindowDelegate {
             switch self {
             case .new: "square.and.pencil"
             case .pictures: "photo"
-            case .github: "exclamationmark.circle"
+            case .github: "smallcircle.filled.circle"
+            case .website: "exclamationmark.circle"
             case .email: "envelope"
             case .checks: "questionmark.bubble"
             case .failed: "arrow.clockwise"
@@ -211,7 +213,7 @@ final class Samples: NSObject, NSWindowDelegate {
         let model = Composer()
         // Nothing listens here, and the sample connection never leaves the app anyway.
         model.configureReceiver(port: "9", approval: nil)
-        model.mailApp = SampleMail()
+        model.takers = [.email: SampleTaker(), .github: SampleTaker(real: IssuePage())]
         model.choices = choices
         switch screen {
         case .pictures, .email:
@@ -227,8 +229,8 @@ final class Samples: NSObject, NSWindowDelegate {
                                      FileNote(file: picture, comment: "It happens on every search.")]
             }
             if screen == .email { model.email = "sam@example.org" }
-        case .github:
-            model.enterDestination("github.com/example/catalog/issues")
+        case .github, .website:
+            model.enterDestination(screen == .github ? "github.com/example/catalog/issues" : "catalog.example")
             model.finishDestination()
             model.draft.message = "The search results disappear when I go back."
         case .checks:
@@ -254,15 +256,16 @@ final class Samples: NSObject, NSWindowDelegate {
     }
 
     private static func history(_ picture: Evidence) -> [SentFeedback] {
-        func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil, asks: Bool = false) -> SentFeedback {
+        func sent(_ title: String, _ message: String, ago: TimeInterval, email: String? = nil, address: String? = nil, asks: Bool = false) -> SentFeedback {
             var draft = Draft(title: FeedbackTitle(text: title), message: message, files: asks ? [picture] : [])
             if asks { draft.place(picture, at: nil) }
-            var entry = SentFeedback(try! draft.review(), at: Date().addingTimeInterval(-ago), email: email)
-            if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
+            var entry = SentFeedback(try! draft.review(), at: Date().addingTimeInterval(-ago), email: email, address: address.flatMap(URL.init))
+            if entry.handedTo == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
             return entry
         }
         return [sent("Search filters reset on return", "Search loses my filters when I go back to the results.", ago: 7200),
                 sent("Checkout button hidden", "The checkout button is under the keyboard on my phone.", ago: 100_000, email: "support@shop.example"),
+                sent("Empty search page", "Searching for a single letter shows an empty page.", ago: 200_000, address: "ufb+github://github.com/example/catalog"),
                 sent("Results scroll position", "The results list scrolls back to the top.", ago: 400_000, asks: true)]
     }
 }
@@ -322,9 +325,11 @@ private final class SampleReplies: @unchecked Sendable {
     }
 }
 
-private struct SampleMail: MailApp {
-    var takesFiles: Bool { true }
-    func open(_ email: EmailMessage) async throws { try await Task.sleep(for: .milliseconds(600)) }
+private struct SampleTaker: Taker {
+    /// Asks what the real one would, but opens nothing.
+    var real: (any Taker)?
+    func questions(about message: EmailMessage) -> [SendQuestion] { real?.questions(about: message) ?? [] }
+    func open(_ message: EmailMessage) async throws { try await Task.sleep(for: .milliseconds(600)) }
 }
 
 private extension Connection {

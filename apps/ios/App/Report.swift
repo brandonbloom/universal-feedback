@@ -118,11 +118,8 @@ struct Report: Codable, Identifiable, ComposedDraft {
         return text.isEmpty ? files.first?.info.name ?? "No subject" : text
     }
 
-    /// A local match only. No repository access or issue delivery is implied.
-    var repository: DestinationMatch? {
-        guard frozen == nil else { return nil }
-        return DestinationPlugin.github.matches(destination).first
-    }
+    /// A local match only. It says nothing about access to the repository.
+    var repository: DestinationMatch? { DestinationPlugin.github.matches(destination).first }
 
     /// The destination recognized by the composer, independent of delivery availability.
     var destinationIcon: DestinationIcon? {

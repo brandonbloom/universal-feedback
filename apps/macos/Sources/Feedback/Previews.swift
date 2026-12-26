@@ -104,6 +104,14 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     ], screenshotID: UUID())!
     return SendCheckPanel(model: model, checks: checks) { _ in }.padding(20).frame(width: 440)
 }
+#Preview("Questions for an issue") {
+    let model = Composer()
+    model.enterDestination("example/catalog")
+    let checks = LocalSendChecks(id: model.draft.id, endpoint: URL(string: "ufb+github://github.com/example/catalog")!, questions: [
+        .address, .unattachedIssue(["Results.png"])
+    ], screenshotID: nil)!
+    return SendCheckPanel(model: model, checks: checks) { _ in }.padding(20).frame(width: 440)
+}
 #Preview("Marks in a draft") {
     let model = Composer()
     model.useEmail("support@shop.example")

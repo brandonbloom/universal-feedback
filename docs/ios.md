@@ -2,7 +2,7 @@
 
 **Alpha · iOS 17 or later.** Write feedback, attach a photo or file and save a draft on your device. You can also [capture a Safari tab](extension.html#browsers).
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a copy or change destinations. Creating GitHub issues is unavailable, so **Save** takes the place of **Send** and exports the report as a `.ufb` file.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally and can [open an issue](#github) there.
 
 ## Start a draft
 
@@ -89,6 +89,14 @@ If the tracker can’t confirm the device, **Sign In** replaces **Send**. It sav
 The household tracker stores your feedback and a stable identifier for your account or device in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
 
 To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). The app reads that description when you choose the site, and again when you tap **Send**. Reading it says nothing about your draft. If the site takes feedback by email, the app tells you the address.
+
+<h2 id="github">Open a GitHub issue</h2>
+
+Tap **To** and enter a repository, such as `example/board`. Tap **Next**. GitHub opens with your subject, message and app details filled in, and you submit the issue there with your own account. Come back to UFB and tap **I Submitted It**, or **Keep Draft** if you changed your mind.
+
+A link can’t carry files. UFB first saves them to a folder you choose, so you can add them to the issue. If your message is too long for a link, UFB copies it for you to paste. A [security problem](#security) never opens an issue.
+
+## During a transfer
 
 Keep the app open during transfer. The app saves the report and locks its contents and destination before it sends anything. It never follows redirects. **Sent** means the receiver confirmed the report and every file.
 
