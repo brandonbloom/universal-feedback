@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { destinationPlugins, resolveDestinations } from "../destination.js";
+import { deliveryFor, destinationPlugins, resolveDestinations, typedPlace } from "../plugins.js";
 
 test("GitHub addresses resolve locally and never fall back to website lookup", () => {
   const fixtures = new URL("../../spec/examples/destinations.json", import.meta.url);
@@ -31,4 +31,22 @@ test("website fallback does not compete with a third-party path matcher", () => 
   const plugin = { id: "example", name: "Example", match: () => ({ title: "Board", url: "ufb+example://example.org/board" }) };
   const matches = resolveDestinations("example.org/board", [...destinationPlugins, plugin]);
   assert.deepEqual(matches.map(item => item.plugin.id), ["example"]);
+});
+
+test("a plugin carries its own delivery", async () => {
+  assert.equal(deliveryFor({ email: "sam@example.net" }).action, "Open email");
+  assert.equal(deliveryFor({ url: "/feedback" }).action, "Send");
+  assert.equal(deliveryFor(undefined).action, "Send");
+  assert.deepEqual(typedPlace("Example/Board"), { github: "example/board" });
+  assert.equal(typedPlace("example.org"), undefined);
+  destinationPlugins.push({
+    id: "board", name: "Board", scheme: "ufb+board",
+    match: text => text === "ufb+board://one" ? { title: "one", url: text } : undefined,
+    place: ({ title }) => ({ board: title }),
+    delivery: { takes: place => Boolean(place.board), deliver: async place => ({ said: "Pinned to " + place.board }) },
+  });
+  try {
+    const place = typedPlace("ufb+board://one");
+    assert.deepEqual(await deliveryFor(place).deliver(place), { said: "Pinned to one" });
+  } finally { destinationPlugins.pop(); }
 });

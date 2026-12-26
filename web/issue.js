@@ -1,6 +1,6 @@
 /** @module issue */
 import { attached, emailText } from "./mail.js";
-import { repositoryPage } from "./destination-names.js";
+import { matchRepository } from "./plugins.js";
 
 // GitHub refuses a longer address.
 const longest = 8000;
@@ -13,7 +13,7 @@ const longest = 8000;
  * @returns {Promise<object>} href of GitHub's form, text, the files to add by hand, and whether the text has to be pasted.
  */
 export async function draftIssue({ repository, report }) {
-  const page = repositoryPage(repository);
+  const page = matchRepository(repository)?.page;
   if (!page) throw Error("Enter a repository, such as owner/repo.");
   const { subject, text } = await emailText(report, { signature: "" });
   const address = body => page + "/issues/new?" + new URLSearchParams({ title: subject, ...(body && { body }) });

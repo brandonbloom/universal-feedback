@@ -436,7 +436,7 @@ def exercise(browser, base, folder):
     expect(ui("#send")).to_be_enabled()
     # Add an overlapping matcher to exercise the same field with two integrations.
     page.evaluate("""async () => {
-        const { destinationPlugins } = await import("/web/destination.js");
+        const { destinationPlugins } = await import("/web/plugins.js");
         destinationPlugins.push({
             id: "another", name: "Another", scheme: "ufb+another",
             match: text => text === "owner/repo" ? {title: text, url: "ufb+another://owner/repo"} : undefined,
@@ -901,6 +901,7 @@ def security(browser, base, folder):
     page.route(re.compile(r"https://\w+\.test/"), site)
     page.goto(base + "/app/")
     ui = page.locator
+    expect(ui("#to")).to_have_value("Local demo")
     panel = page.get_by_role("region", name="Security problem")
     undo = page.get_by_role("button", name="Not a security problem")
 

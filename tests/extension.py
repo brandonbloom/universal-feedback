@@ -447,16 +447,29 @@ def delivery(browser):
     assert not asking.posts
     asking.done()
 
-    # A page that changed under the popup never gets the report.
-    popup.message.fill("")
-    popup.open()
-    popup.message.fill("Late")
-    page.evaluate("activePage = 'https://site.test/elsewhere'")
-    count = len(popup.posts)
-    send.click()
-    expect(status).to_contain_text("The page changed")
-    assert len(popup.posts) == count
     popup.done()
+
+    # A page that changed under the popup never gets the report.
+    late = Popup(browser, {"https://site.test": {"visibility": "private", "send": {"url": "/in"}}})
+    late.message.fill("Late")
+    late.page.evaluate("activePage = 'https://site.test/elsewhere'")
+    late.button("Send").click()
+    expect(late.page.locator("dialog.composer output")).to_contain_text("The page changed")
+    assert not late.posts
+    late.done()
+
+    issue = Popup(browser, {})
+    issue.message.fill("Issue example")
+    issue.find("owner/repo")
+    issue.context.route("https://github.com/**", lambda route: route.fulfill(body="GitHub"))
+    issue.button("Open issue").click()
+    with issue.page.expect_popup() as opened:
+        issue.page.get_by_role("dialog", name="Open an issue on owner/repo?").get_by_role("button", name="Open issue").click()
+    assert opened.value.url.startswith("https://github.com/owner/repo/issues/new?title=Issue+example&body=Issue+example")
+    expect(issue.page.locator("dialog.composer output")).to_contain_text("Submit the issue on GitHub")
+    history = issue.page.evaluate("JSON.parse(localStorage['ufb.exports'])")
+    assert [entry["recipient"] for entry in history] == ["owner/repo"]
+    issue.done()
 
     mail = Popup(browser, {"https://site.test": {"email": "feedback@example.org"}})
     expect(mail.page.locator("#to")).to_have_value("feedback@example.org")

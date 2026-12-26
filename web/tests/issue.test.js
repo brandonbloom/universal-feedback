@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { writeReport } from "@fulbloom/ufb/report";
 import { draftIssue } from "@fulbloom/ufb/issue";
+import { deliveryFor } from "../plugins.js";
 import { keyPlace, placeKey } from "../choices.js";
 
 const shot = new File(["pixels"], "Screenshot 12.png", { type: "image/png" });
@@ -33,7 +34,7 @@ test("only a repository can take an issue", async () => {
 });
 
 test("a repository is remembered", () => {
-  const key = placeKey({ github: "Example/Board" });
+  const key = placeKey({ address: deliveryFor({ github: "Example/Board" }).address({ github: "Example/Board" }) });
   assert.equal(key, "ufb+github://github.com/example/board");
-  assert.deepEqual(keyPlace(key), { github: "example/board" });
+  assert.deepEqual(keyPlace(key), { address: "ufb+github://github.com/example/board" });
 });

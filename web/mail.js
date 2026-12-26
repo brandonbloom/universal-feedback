@@ -1,18 +1,13 @@
 /** @module mail */
 import { credit, plainText } from "./message.js";
+import { validateMailbox } from "./plugins.js";
 
-const mailbox = /^(?=.{1,64}@)[A-Za-z0-9_+-]+(?:\.[A-Za-z0-9_+-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+export { validateMailbox };
+
 const commentsPath = "data/annotations.json";
 
 /** Mail services often refuse more than this. */
 export const mailBytes = 20 * 1000 ** 2;
-
-/** Require one ASCII mailbox with no display name or header syntax. */
-export function validateMailbox(email) {
-  if (typeof email !== "string" || email.length > 254 || !mailbox.test(email))
-    throw Error("Enter an email address, such as sam@example.org.");
-  return email;
-}
 
 /**
  * Write a report as an ordinary email. Whoever gets it needs nothing from UFB.

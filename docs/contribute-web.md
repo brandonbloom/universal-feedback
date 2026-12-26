@@ -81,6 +81,12 @@ The offline test simulates capture and denial, saves reports and checks masked p
 
 The docs on port 8787 send to a local test receiver at `http://127.0.0.1:57704/feedback`. **Open local sender** and **Open local Studio history** target Studio on that port. The default development server on port 8787 does not serve those links.
 
+## Add a kind of destination
+
+Email, GitHub Issues and websites are plugins in `web/plugins.js`. Each one recognizes an address, and carries the button’s label, the question at **Send** and the delivery. The web composer, Studio and the extension all use them from there, so a new kind needs no change in those. Load the code that delivers on demand, as the others do.
+
+This is the project’s own code. [Published plugins](destinations.html#integrations) are only matching rules.
+
 ## Build the Safari host
 
 The iOS and macOS Xcode projects embed the same Safari Web Extension. XcodeGen reads `apps/safari/extension.yml`. Safari and Chromium run the same files: everything in `extension` and every module at the top of `web`. A new file there reaches both without a list to update. Keep browser differences to feature checks in the shared code, and note them in the [compatibility table](extension.html#browsers).
