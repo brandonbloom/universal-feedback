@@ -40,13 +40,13 @@ import XCTest
         picture("4 Question at Send")
         // The question covers the form, so its button is the one that can be pressed.
         app.buttons.matching(identifier: "Send").allElementsBoundByIndex.last { $0.isHittable }?.press()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH ' sent' OR value ENDSWITH ' sent'")).firstMatch
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' sent' OR value ENDSWITH ' sent'")).firstMatch
             .waitForExistence(timeout: 20))
         picture("5 Sent")
     }
 
     private var message: XCUIElement {
-        app.textViews.containing(NSPredicate(format: "value CONTAINS %@", words)).firstMatch
+        app.textViews.matching(NSPredicate(format: "value CONTAINS %@", words)).firstMatch
     }
 
     private func openFeedback() {
