@@ -41,7 +41,7 @@ struct DestinationField: View {
         let error = model.destinationError(editing: focused && !search.submitted)
         FieldRow(label: "To") {
             if model.destination != nil {
-                Text(verbatim: model.receiverName).fontWeight(.medium)
+                Text(verbatim: model.external?.name ?? model.receiverName).fontWeight(.medium)
                     .help("A retry goes to the same place")
                     .frame(maxWidth: .infinity, alignment: .leading)
                 details

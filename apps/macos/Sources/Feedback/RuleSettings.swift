@@ -7,11 +7,13 @@ extension DestinationPlugin {
 }
 
 /// The kinds of place that To recognizes.
-struct ProviderSettings: View {
+struct ProviderSettings<Accounts: View>: View {
     let plugins: [DestinationPlugin]
+    @ViewBuilder var accounts: Accounts
 
     var body: some View {
         Form {
+            accounts
             Section {
                 ForEach(plugins, id: \.id) { plugin in
                     DisclosureGroup {

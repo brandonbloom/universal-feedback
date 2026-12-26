@@ -102,8 +102,8 @@ struct IssuePage: Taker {
 }
 
 extension Composer {
-    /// The place in To, if another app or page takes the report over. A security problem only goes to a private contact.
-    var handoverMatch: DestinationMatch? {
+    /// The place in To, if it isn’t on this Mac. A security problem only goes to a private contact.
+    var elsewhereMatch: DestinationMatch? {
         guard receiver == nil else { return nil }
         if let email { return DestinationPlugin.email.matches(email).first }
         let choices = external.map { [$0] } ?? pendingMatches
@@ -111,11 +111,15 @@ extension Composer {
         return choices[0]
     }
 
+    /// The same place, if another app or page takes the report over.
+    var handoverMatch: DestinationMatch? { issueMatch == nil ? elsewhereMatch : nil }
+
     var handover: Handover? { handoverMatch?.handover }
 
     /// A receiver on this Mac doesn’t ask who is writing. An email shows its address, and an issue its author.
     var sender: Sender {
-        Sender(known: handover?.learns, name: draft.from, alwaysKnown: handover != nil)
+        let account = issueMatch.flatMap { _ in github.person }.map { Sender.Known(name: $0, icon: Sender.account) }
+        return Sender(known: account ?? elsewhereMatch?.handover?.learns, name: draft.from, alwaysKnown: elsewhereMatch != nil)
     }
 
     func useEmail(_ value: String) {

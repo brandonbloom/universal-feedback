@@ -1,9 +1,9 @@
 import SwiftUI
-import UFB
+@_spi(Apps) import UFB
 
 /// One message in a report’s thread. It takes the full width, as in an email thread.
 struct ThreadMessage<Content: View>: View {
-    let author: LocalizedStringKey
+    let author: String
     /// It waits for the person.
     var asks = false
     let date: Date?
@@ -13,7 +13,7 @@ struct ThreadMessage<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
             HStack(alignment: .firstTextBaseline) {
-                Text(author).fontWeight(.semibold).foregroundStyle(asks ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
+                Text(verbatim: author).fontWeight(.semibold).foregroundStyle(asks ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
                 Spacer()
                 if let date {
                     Text(date.formatted(date: .abbreviated, time: .shortened)).font(.callout).foregroundStyle(.secondary)
@@ -28,6 +28,7 @@ struct ThreadMessage<Content: View>: View {
 struct ReportStatus<Original: View, Added: View>: View {
     let address: URL
     var connection = Connection.direct
+    let github: GitHubAccount
     /// Changes when there is something new to load.
     var refresh = 0
     let didLoad: (TrackedReport) -> Void
@@ -39,9 +40,15 @@ struct ReportStatus<Original: View, Added: View>: View {
     @State private var attempt = 0
     @State private var failure: String?
 
-    // The receiver chose this address. It has to stay on this Mac.
+    private var isIssue: Bool { GitHubIssues.owns(address) }
+
+    // The receiver chose this address. It has to stay on this Mac. The one for an issue is checked already.
     private var page: URL? {
-        report?.page.flatMap(URL.init(string:)).flatMap { LocalReceiver.owns($0, at: address) ? $0 : nil }
+        report?.page.flatMap(URL.init(string:)).flatMap { isIssue || LocalReceiver.owns($0, at: address) ? $0 : nil }
+    }
+
+    private func author(_ message: TrackedReport.Message, asks: Bool) -> String {
+        message.isFromTeam ? message.author ?? (asks ? "Question" : "Reply") : "You"
     }
 
     /// Receivers write times for software.
@@ -75,11 +82,11 @@ struct ReportStatus<Original: View, Added: View>: View {
                 }
                 ForEach(Array((report.messages ?? []).enumerated()), id: \.offset) { index, message in
                     let question = message.isFromTeam && asks(report, at: index)
-                    ThreadMessage(author: !message.isFromTeam ? "You" : question ? "Question" : "Reply", asks: question, date: date(message.time)) {
+                    ThreadMessage(author: author(message, asks: question), asks: question, date: date(message.time)) {
                         if let own = added(message) { own } else { Text(verbatim: message.text ?? "").font(.title3) }
                     }
                 }
-                if let page { Link("Open Report in Browser", destination: page) }
+                if let page { Link(isIssue ? "Open Issue in Browser" : "Open Report in Browser", destination: page) }
             } else if let failure {
                 Text(failure)
                 Button("Try Again") { attempt += 1 }
@@ -90,14 +97,16 @@ struct ReportStatus<Original: View, Added: View>: View {
         .task(id: [attempt, refresh]) {
             failure = nil
             do {
-                let result = try await connection.report(address)
+                let result = try await github.report(address, using: connection)
                 guard !Task.isCancelled else { return }
                 report = result
                 didLoad(result)
             } catch let refusal as RefusedReport where [404, 410].contains(refusal.status) {
-                failure = "The receiver no longer has this report."
+                failure = isIssue ? "GitHub no longer has this issue, or your account can’t see it." : "The receiver no longer has this report."
+            } catch let problem as Problem {
+                failure = problem.localizedDescription
             } catch {
-                if !Task.isCancelled { failure = "Couldn’t load this report. Check the local receiver." }
+                if !Task.isCancelled { failure = isIssue ? "Couldn’t reach GitHub." : "Couldn’t load this report. Check the local receiver." }
             }
         }
     }

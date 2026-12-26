@@ -52,7 +52,7 @@ final class Samples: NSObject, NSWindowDelegate {
     /// The draft of the feedback window, while it is in a window of its own.
     private var popped: NSWindow?
     private lazy var settings: NSWindow = {
-        NSWindow(feedback: SettingsView(choices: Self.choices, plugins: DestinationPlugin.macPlugins), title: "Sample settings", size: .settingsWindow)
+        NSWindow(feedback: SettingsView(choices: Self.choices, github: .sample, plugins: DestinationPlugin.macPlugins), title: "Sample settings", size: .settingsWindow)
     }()
     private lazy var picker: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SamplePicker { [weak self] in self?.open($0) }))
@@ -122,8 +122,8 @@ final class Samples: NSObject, NSWindowDelegate {
         try? FileManager.default.removeItem(at: folder)
         let sent = SentStore(directory: folder.appendingPathComponent("Sent"))
         history.sent = sent
-        composer.didSend = { [history] reviewed, delivery in
-            let entry = SentFeedback(reviewed, delivery: delivery)
+        composer.didSend = { [history, weak composer] reviewed, delivery in
+            let entry = SentFeedback(reviewed, delivery: delivery, address: composer?.external?.url)
             history.entries.insert(entry, at: 0)
             history.show(entry.id)
             Task {
@@ -131,7 +131,7 @@ final class Samples: NSObject, NSWindowDelegate {
                 history.refresh += 1
             }
         }
-        let replying = Replying(composer: Composer(), store: DraftStore(directory: folder.appendingPathComponent("Answers")),
+        let replying = Replying(composer: Self.composer(.sent), store: DraftStore(directory: folder.appendingPathComponent("Answers")),
                                 leftOut: LeftOutStore(directory: folder.appendingPathComponent("Unsent")))
         replying.composer.didSend = { [history] reviewed, _ in
             guard let report = replying.composer.question, let index = history.entries.firstIndex(where: { $0.id == report.report }) else { return }
@@ -215,6 +215,7 @@ final class Samples: NSObject, NSWindowDelegate {
         model.configureReceiver(port: "9", approval: nil)
         model.takers = [.email: SampleTaker(), .github: SampleTaker(real: IssuePage())]
         model.choices = choices
+        model.github = .sample
         switch screen {
         case .pictures, .email:
             model.draft.message = "I filtered the list and opened a result."
@@ -260,7 +261,8 @@ final class Samples: NSObject, NSWindowDelegate {
             var draft = Draft(title: FeedbackTitle(text: title), message: message, files: asks ? [picture] : [])
             if asks { draft.place(picture, at: nil) }
             var entry = SentFeedback(try! draft.review(), at: Date().addingTimeInterval(-ago), email: email, address: address.flatMap(URL.init))
-            if entry.handedTo == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
+            if address != nil { entry.report = URL(string: "https://api.github.com/repos/example/catalog/issues/12") }
+            else if email == nil { entry.report = URL(string: "http://127.0.0.1:9/reports/\(asks ? 2 : 1)") }
             return entry
         }
         return [sent("Search filters reset on return", "Search loses my filters when I go back to the results.", ago: 7200),
@@ -317,6 +319,15 @@ private final class SampleReplies: @unchecked Sendable {
 
     func add(_ reply: SentReply, to path: String) { lock.withLock { sent[path, default: []].append((reply, Date())) } }
 
+    /// The same, as comments on GitHub.
+    func comments(for path: String) -> [String] {
+        lock.withLock { sent[path] ?? [] }.map { item in
+            """
+            {"id": 2, "html_url": "https://github.com/example/catalog/issues/12", "created_at": "\(item.date.formatted(.iso8601))", "user": {"login": "sam-example"}, "body": "<!-- ufb:\(item.reply.id) -->"}
+            """
+        }
+    }
+
     /// More items for a list of messages, or nothing.
     func json(for path: String) -> String {
         lock.withLock { sent[path] ?? [] }.map { item in
@@ -332,7 +343,32 @@ private struct SampleTaker: Taker {
     func open(_ message: EmailMessage) async throws { try await Task.sleep(for: .milliseconds(600)) }
 }
 
+extension GitHubAccount {
+    /// Someone made up, who can push to every repository that anyone types.
+    static let sample = GitHubAccount(person: "sam-example", connection: .sampleGitHub) { SignedIn(person: "sam-example", token: "sample") }
+}
+
 private extension Connection {
+    /// Answers like GitHub, slowly enough to see.
+    static let sampleGitHub = Connection { request in
+        try await Task.sleep(for: .milliseconds(500))
+        let path = request.url?.path ?? "", post = request.httpMethod == "POST"
+        func time(ago: TimeInterval) -> String { Date().addingTimeInterval(-ago).formatted(.iso8601) }
+        let issue = """
+            {"number": 12, "html_url": "https://github.com/example/catalog/issues/12", "state": "open", "created_at": "\(time(ago: 200_000))", "title": "Empty search page"}
+            """
+        let comment = """
+            {"id": 1, "html_url": "https://github.com/example/catalog/issues/12", "created_at": "\(time(ago: 100_000))", "user": {"login": "alex-example"}, "body": "Thanks! I can see it too. Does it also happen with two letters?"}
+            """
+        let own = SampleReplies.shared.comments(for: path.replacingOccurrences(of: "/comments", with: ""))
+        let body = path == "/user-attachments/assets" ? #"{"url": "https://github.com/user-attachments/assets/1"}"#
+            : path.hasSuffix("/comments") ? post ? comment : "[\(([comment] + own).joined(separator: ","))]"
+            : path.hasSuffix("/issues") && !post ? "[]"
+            : path.contains("/issues") ? issue
+            : #"{"id": 1, "private": false, "has_issues": true, "permissions": {"push": true}}"#
+        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: post ? 201 : 200, httpVersion: nil, headerFields: nil)!)
+    }
+
     /// Answers like a receiver, slowly enough to see.
     static let sample = Connection { request in
         try await Task.sleep(for: .milliseconds(700))

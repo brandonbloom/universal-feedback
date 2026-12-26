@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UFB
 @_spi(Apps) import UFBUI
@@ -86,6 +87,11 @@ final class Composer: DraftHost {
             draftChanged()
         }
     }
+    /// Who is signed in to GitHub on this Mac. Each composer in the app shares one.
+    var github = GitHubAccount() { didSet { followAccount() } }
+    private var accountChanges: AnyCancellable?
+    /// The person would rather finish this issue on GitHub’s page.
+    @Published var usesBrowser = false
     var plugins = DestinationPlugin.macPlugins
     /// A place that another app or page takes the report to, or that this app can’t send to.
     @Published var external: DestinationMatch? { didSet { draftChanged() } }
@@ -112,6 +118,10 @@ final class Composer: DraftHost {
     let capture = CaptureSession()
     var titles = TitleSuggestions()
 
+    private func followAccount() {
+        accountChanges = github.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+    }
+
     func suggestTitle(whileBusy: Bool = false) async {
         let id = localID
         let message = draft.message
@@ -137,6 +147,7 @@ final class Composer: DraftHost {
         keptSecrets = []
         email = nil
         external = nil
+        usesBrowser = false
         unfinished = nil
         foundSecurity = nil
         cursor.position = nil
@@ -165,7 +176,7 @@ final class Composer: DraftHost {
 
     /// Words that help the person, or nil when the cause means nothing to them.
     func explain(_ error: Error) -> String? {
-        error is Problem || error is InvalidReport ? error.localizedDescription : nil
+        error is Problem || error is InvalidReport || error is GitHubRefusal ? error.localizedDescription : nil
     }
 
     func choose() {
@@ -230,7 +241,12 @@ final class Composer: DraftHost {
 
     func sendDraft(connection: Connection = .direct, confirmed: LocalSendChecks? = nil,
                    dismiss: () -> Void) async {
-        guard !busy, !capture.active, !capture.preparing, let url = receiver else { return }
+        finishDestination()
+        guard !busy, !capture.active, !capture.preparing, let url = receiver ?? issueMatch?.url else { return }
+        guard issueMatch == nil || !sender.brokenPromise else {
+            status = Sender.brokenPromiseNote
+            return
+        }
         if report == nil {
             busy = true
             await suggestTitle(whileBusy: true)
@@ -239,19 +255,24 @@ final class Composer: DraftHost {
                 let screenshotID = capture.automatic?.id
                 let asked = ruleQuestions, kept = keptSecrets
                 let snapshot = try await reviewedInBackground()
+                let issue = receiver == nil ? issueMatch : nil
                 // An answer goes where its report went.
                 let custom = question == nil && url.port.map(String.init) != presetPort
                 let changed = draft.originalPort.map { $0 != port } ?? false
                 let unfamiliar = (custom || changed) && !choices.trusts(placeID)
                 let place = unfamiliar ? url.absoluteString : nil
                 let mayAddApp = asksAboutApp
-                let questions = await Task.detached {
-                    snapshot.questions(kept: kept, place: place, mayAddApp: mayAddApp,
-                                       checksAddresses: unfamiliar, checksFiles: unfamiliar) + asked
-                }.value
+                let questions = if let issue {
+                    try await issueQuestions(issue, about: snapshot, kept: kept) + asked
+                } else {
+                    await Task.detached {
+                        snapshot.questions(kept: kept, place: place, mayAddApp: mayAddApp,
+                                           checksAddresses: unfamiliar, checksFiles: unfamiliar) + asked
+                    }.value
+                }
                 let checks = LocalSendChecks(id: draftID, endpoint: url, questions: questions, screenshotID: screenshotID)
                 busy = false
-                guard receiver == url, draftID == draft.id, capture.automatic?.id == screenshotID else {
+                guard (receiver ?? issueMatch?.url) == url, draftID == draft.id, capture.automatic?.id == screenshotID else {
                     status = "Draft or screenshot changed. Check it and send again."
                     return
                 }
@@ -304,13 +325,20 @@ final class Composer: DraftHost {
                 }
             }
             let delivery: Delivery
-            if let question { delivery = try await reviewed.answer(question, using: connection, stored: stored) }
+            if receiver == nil, let issueMatch {
+                delivery = try await reviewed.send(to: issueMatch, answering: question, as: github)
+            } else if let question { delivery = try await reviewed.answer(question, using: connection, stored: stored) }
             else { delivery = try await reviewed.send(to: url, using: connection, stored: stored) }
             if let approval, approval.endpoint == url { try approval.record(reviewed.report) }
             remember(reviewed)
             didSend?(reviewed, delivery)
             status = "Sent."
             sent = true
+        } catch let refusal as GitHubRefusal {
+            // Nothing is there, so the draft can change or go somewhere else.
+            destination = nil
+            report = nil
+            status = refusal.localizedDescription
         } catch let refusal as RefusedReport {
             status = "The receiver returned an error. Delivery unconfirmed."
             statusDetail = "HTTP \(refusal.status)"
@@ -336,7 +364,8 @@ struct Editor: View {
     @FocusState private var addressing: Bool
     @State private var search = DestinationSearch()
 
-    private var showsFrom: Bool { showingFrom || model.draft.from != nil }
+    // The identity spec asks for it when the receiver learns an account.
+    private var showsFrom: Bool { showingFrom || model.draft.from != nil || model.issueMatch != nil }
     /// The report no longer changes, even if it still has to arrive.
     private var settled: Bool { model.report != nil }
 
@@ -360,6 +389,7 @@ struct Editor: View {
         .background(Color(nsColor: .textBackgroundColor))
         .toolbar { if showsTools { tools } }
         .disabled(model.busy)
+        .task(id: model.issueLookup) { await model.prepareIssue() }
         .task(id: model.draft.message) {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             await model.suggestTitle()
@@ -387,7 +417,7 @@ struct Editor: View {
             DestinationField(model: model, focused: $addressing, search: $search,
                              choose: choose, leave: leaveDestination)
             if settled {
-                if model.draft.from != nil {
+                if model.draft.from != nil || model.issueMatch != nil {
                     line
                     FieldRow(label: "From") { Label(model.sender.text, systemImage: model.sender.icon) }
                 }
@@ -579,6 +609,12 @@ struct Editor: View {
         return SendControl(model: model, save: save) { send() } options: {
             if save == nil {
                 Button("Save a Copy…", action: saveBundle).disabled(!model.canSave)
+            }
+            if model.issueMatch != nil, !settled {
+                Button("Open Issue in Browser") {
+                    model.usesBrowser = true
+                    send()
+                }.disabled(!model.canSend)
             }
             Toggle("This Is a Security Problem", isOn: Binding(
                 get: { model.draft.security }, set: { model.markSecurity($0) }))

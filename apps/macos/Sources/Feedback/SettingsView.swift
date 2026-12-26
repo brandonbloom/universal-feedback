@@ -30,7 +30,7 @@ enum SettingsPane: Hashable {
         case .destinations: "address book recipients people trust"
         case .rule(.app): "version always ask never"
         case .rule(.location): "gps map pictures privacy always ask never"
-        case .providers: "github email website local plugins addresses"
+        case .providers: "github account sign in gh email website local plugins addresses"
         }
     }
 
@@ -43,6 +43,7 @@ enum SettingsPane: Hashable {
 /// Settings with a sidebar, as in System Settings.
 struct SettingsView: View {
     @ObservedObject var choices: Choices
+    let github: GitHubAccount
     let plugins: [DestinationPlugin]
     @State var pane: SettingsPane? = .signature
     /// The open destination.
@@ -87,7 +88,7 @@ struct SettingsView: View {
         case .signature: SignatureSettings()
         case .destinations: DestinationList(choices: choices, filter: findsDestination ? search : "") { shown = $0 }
         case .rule(let kind): RuleSettings(choices: choices, kind: kind)
-        case .providers: ProviderSettings(plugins: plugins)
+        case .providers: ProviderSettings(plugins: plugins) { GitHubAccountSection(github: github) }
         }
     }
 }
@@ -109,15 +110,18 @@ extension Choices {
     }
 }
 
-#Preview("Settings signature") { SettingsView(choices: .sample, plugins: DestinationPlugin.macPlugins).frame(width: 780, height: 540) }
+#Preview("Settings signature") { SettingsView(choices: .sample, github: .sample, plugins: DestinationPlugin.macPlugins).frame(width: 780, height: 540) }
 #Preview("Settings destinations") {
-    SettingsView(choices: .sample, plugins: DestinationPlugin.macPlugins, pane: .destinations).frame(width: 780, height: 540)
+    SettingsView(choices: .sample, github: .sample, plugins: DestinationPlugin.macPlugins, pane: .destinations).frame(width: 780, height: 540)
 }
 #Preview("Settings destination") {
-    SettingsView(choices: .sample, plugins: DestinationPlugin.macPlugins, pane: .destinations, shown: "mailto:support@shop.example")
+    SettingsView(choices: .sample, github: .sample, plugins: DestinationPlugin.macPlugins, pane: .destinations, shown: "mailto:support@shop.example")
         .frame(width: 780, height: 540)
 }
 #Preview("Settings rule") {
-    SettingsView(choices: .sample, plugins: DestinationPlugin.macPlugins, pane: .rule(.app)).frame(width: 780, height: 540)
+    SettingsView(choices: .sample, github: .sample, plugins: DestinationPlugin.macPlugins, pane: .rule(.app)).frame(width: 780, height: 540)
+}
+#Preview("Settings providers") {
+    SettingsView(choices: .sample, github: .sample, plugins: DestinationPlugin.macPlugins, pane: .providers).frame(width: 780, height: 540)
 }
 #endif

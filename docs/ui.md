@@ -192,7 +192,7 @@ In a **+** menu, name an item after what it adds: **From**, **Signature**. Label
 | Moment | Example |
 | --- | --- |
 | Handing an email to a mail app | **Open Email**, or **Next** on iPhone. Once the mail app has it, assume it was sent: close the draft and keep the report with the sent ones. Say anything the person must still do, such as attaching a file, before that. Keep the draft if the mail app can’t open, says it wasn’t sent, or can’t be seen from the browser. |
-| Opening a GitHub issue | **Open Issue**, or **Next** on iPhone. The person submits it on GitHub, so never say that it was created. Name the files to add before GitHub opens. |
+| Opening a GitHub issue in the browser | **Open Issue**, or **Next** on iPhone. The person submits it on GitHub, so never say that it was created. Name the files to add before GitHub opens. |
 | Sharing a page name and web app version | **Include page details** |
 | A system permission would help | Say what it’s for, beside **Allow**. Stay with the person through System Settings and bring them back to the draft. |
 | A screenshot seems to be missing | “You mention a screenshot, but no image is attached.” · **Add Screenshot** |

@@ -4,7 +4,7 @@ import UFB
 
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }
-    var receiver: URL? { destination ?? (email == nil && external == nil && unfinished == nil ? LocalReceiver.endpoint(port: port) : nil) }
+    var receiver: URL? { external == nil ? destination ?? (email == nil && unfinished == nil ? LocalReceiver.endpoint(port: port) : nil) : nil }
     var presetName: String { approval == nil ? "Local feedback" : "Codex on this Mac" }
     var receiverName: String {
         if approvesMessage { return "Codex on this Mac" }
@@ -82,6 +82,7 @@ extension Composer {
         }
         email = nil
         external = nil
+        usesBrowser = false
         unfinished = text
     }
 
@@ -143,7 +144,7 @@ extension Composer {
     /// A recognized but unsupported address fails immediately. Wait for Return or blur
     /// before treating an incomplete address as an error.
     func destinationError(editing: Bool) -> String? {
-        guard receiver == nil, handover == nil, !destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard receiver == nil, elsewhereMatch == nil, !destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !canFindSecurity, !searchingSecurity, securityRoute == nil else { return nil }
         let choices = pendingMatches
         if editing && external == nil && choices.count != 1 { return nil }

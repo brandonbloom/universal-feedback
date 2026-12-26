@@ -138,6 +138,10 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     /// Called when the window closes with the draft in it.
     var didStopWriting: (() -> Void)?
     var isWriting: Bool { detail?.isVisible == true && history.writing && history.elsewhere == nil }
+    var github: GitHubAccount { content?.composer.github ?? Self.nobody }
+    private static let nobody = GitHubAccount()
+    /// When this last asked GitHub about replies.
+    var checkedGitHub = Date.distantPast
     /// Set before `install` to let people add to sent reports.
     var replying: Replying?
     var replyElsewhere: Bool {
@@ -567,7 +571,7 @@ struct HistoryView: View {
                                    systemImage: history.failure ? "exclamationmark.triangle" : "paperplane")
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry, copies: history.copies, connection: connection, replying: replying, replyElsewhere: history.replyElsewhere,
+            SentFeedbackView(entry: entry, copies: history.copies, connection: connection, github: composer.github, replying: replying, replyElsewhere: history.replyElsewhere,
                              refresh: history.refresh, didRead: history.didRead).id(entry.id)
                 .task(id: Shown(report: entry.id, refresh: history.refresh)) {
                     guard let found = await history.sent?.files(for: entry.messages), !Task.isCancelled else { return }
@@ -658,6 +662,7 @@ struct SentFeedbackView: View {
     /// The files of the report and its replies, by message.
     var copies: [UUID: SentFiles] = [:]
     var connection = Connection.direct
+    let github: GitHubAccount
     var replying: Replying?
     /// The reply is in Quick Feedback. It can be edited in one place at a time.
     var replyElsewhere = false
@@ -669,7 +674,7 @@ struct SentFeedbackView: View {
     @State private var leftOut: LeftOut?
 
     var body: some View {
-        if let replying, let address = entry.report, LocalReceiver.isLocal(address) {
+        if let replying, let address = entry.report, GitHubAccount.follows(address) {
             ReplyOpener(model: replying.composer, entry: entry, address: address, store: replying.store, elsewhere: replyElsewhere) { ready in
                 thread(reply: replying, ready: open && ready)
             }
@@ -688,7 +693,7 @@ struct SentFeedbackView: View {
                     else { ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary) }
                 }
                 if let report = entry.report {
-                    ReportStatus(address: report, connection: connection, refresh: refresh, didLoad: {
+                    ReportStatus(address: report, connection: connection, github: github, refresh: refresh, didLoad: {
                         open = true
                         didRead?(entry.id, $0)
                     }) {

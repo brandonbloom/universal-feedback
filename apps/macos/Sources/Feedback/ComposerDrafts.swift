@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 // Keep file I/O off the main actor. An explicit save, switch or delete must
@@ -126,7 +127,7 @@ extension Composer {
         suggestion = saved.draft.app ?? saved.draft.offeredApp
         if let snapshot {
             report = snapshot
-            destination = LocalReceiver.endpoint(port: port)
+            destination = external?.url ?? LocalReceiver.endpoint(port: port)
             status = "Delivery unconfirmed."
         }
     }
@@ -209,7 +210,8 @@ extension Composer {
     /// - Parameter focusing: Whether the text takes the keyboard.
     func openAnswer(to question: Question, in store: DraftStore, focusing: Bool = true) async -> Bool {
         await restoreDrafts(from: store)
-        guard let port = question.address.port else { return false }
+        let issue = GitHubIssues.repository(of: question.address).flatMap { DestinationPlugin.github.matches($0).first }
+        guard issue != nil || question.address.port != nil else { return false }
         if draftEntries.contains(where: { $0.id == question.report }) {
             guard await openDraft(question.report) else { return false }
         } else if localID != question.report {
@@ -218,7 +220,7 @@ extension Composer {
         }
         replacingDraft = true
         defer { replacingDraft = false }
-        self.port = String(port)
+        if let issue { external = issue } else if let port = question.address.port { self.port = String(port) }
         if !focusing { cursor.focus = nil }
         self.question = question
         return true

@@ -2,7 +2,7 @@
 
 **Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally and can [open an issue](#github) there. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally and can [send an issue](#github) there. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
@@ -136,14 +136,25 @@ Apple Mail receives the files directly. Other mail apps don’t accept files thi
 
 **Open Email** asks first if a file you mention seems to be missing, if your feedback may contain a password, or if the email is over about 20 MB.
 
-<h2 id="github">Open a GitHub issue</h2>
+<h2 id="github">Send to GitHub Issues</h2>
 
-1. Click **To** and type a repository, such as `example/board`, or paste a link to one.
-2. Choose **Open Issue**. GitHub opens in your browser with your subject, message and app details filled in. Submit the issue there with your own account.
+If you use GitHub’s [`gh` tool](https://cli.github.com), the Mac app can open issues with the account you signed in to there.
 
-The composer then closes and lists the report under **Sent**. It can’t see whether you submitted the issue. If your browser doesn’t open, the draft stays.
+1. In Terminal, run `gh auth login` once. **Settings > Providers** then shows your account.
+2. In UFB, click **To** and type a repository, such as `example/board`, or paste a link to one. **From** shows your account.
+3. Choose **Send**. If anyone can read the repository’s issues, UFB asks first.
 
-A link can’t carry files. The composer names them first and shows them in Finder, so you can drag them into the issue. If your message is too long for a link, UFB copies it for you to paste. A [security problem](#security) never opens an issue.
+The issue appears under **Sent** with its status and comments, and you can answer there. If UFB can’t tell whether an issue arrived, **Retry** finds the first one instead of opening another. To make that work, UFB ends each text with a comment that GitHub doesn’t show.
+
+UFB asks `gh` for its token each time and never saves it. To stop, run `gh auth logout`.
+
+### Finish in the browser
+
+Without an account, the button is **Open Issue**. GitHub opens with your subject, message and app details filled in, and you submit the issue there. UFB can’t see whether you did, so it lists the report under **Sent** without comments. To do this while signed in, open the menu beside **Send** and choose **Open Issue in Browser**.
+
+GitHub takes files from other apps only if you can push to the repository, and only pictures and videos. For anything else, UFB opens the browser too. It names the files first and shows them in Finder, so you can drag them into the issue. If your message is too long for a link, UFB copies it for you to paste.
+
+A [security problem](#security) never becomes an issue.
 
 <h2 id="from">Say who it’s from</h2>
 

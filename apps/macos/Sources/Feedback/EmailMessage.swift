@@ -1,5 +1,5 @@
 import Foundation
-import UFB
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 /// Feedback as an ordinary email. The person who gets it needs no account, app or special file.
@@ -23,14 +23,20 @@ struct EmailMessage: Identifiable, Sendable {
     /// - Parameters:
     ///   - fields: The report’s fields. The tool that made it stays out of the email.
     ///   - signature: The last lines, if the person wants any.
-    init(to: String, draft: some MessageDraft, fields: [String: String], signature: String?) {
+    ///   - links: Where GitHub keeps each file, by name. Then the text shows the files.
+    init(to: String, draft: some MessageDraft, fields: [String: String], signature: String?, links: [String: URL] = [:]) {
         self.to = to
         // Mail apps save attachments by name, so two files can’t share one.
         let names = draft.paths.mapValues { String($0.dropFirst("attachments/".count)) }
         files = draft.files.map { File(name: names[$0.id]!, type: $0.info.mediaType, bytes: $0.bytes) }
         let document = draft.document
+        func reference(_ file: File) -> String {
+            links[file.name].map { GitHubIssues.markdown(file.name, type: file.type, at: $0) } ?? "[\(file.name)]"
+        }
+        let shown = Dictionary(uniqueKeysWithValues: zip(draft.files.map(\.id), files.map(reference)))
         var parts = [document.opening]
-        for block in document.blocks { parts += ["[\(names[block.id]!)]", block.text] }
+        for block in document.blocks { parts += [shown[block.id]!, block.text] }
+        if !links.isEmpty { parts += draft.files.filter { !document.contains($0.id) }.map { shown[$0.id]! } }
         let notes = draft.files.flatMap { file in
             draft.notes.filter { $0.file == file.id }.map { Self.line($0, on: names[file.id]!) }
         }

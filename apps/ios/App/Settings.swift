@@ -33,7 +33,7 @@ struct SettingsSheet: View {
                         }
                     }
                     NavigationLink {
-                        ProviderSettings(plugins: DestinationPlugin.builtIns.sorted { $0.name < $1.name })
+                        ProviderSettings(plugins: DestinationPlugin.builtIns.sorted { $0.name < $1.name }) {}
                             .navigationTitle("Providers").navigationBarTitleDisplayMode(.inline)
                     } label: { Label("Providers", systemImage: "puzzlepiece.extension") }
                 }

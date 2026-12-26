@@ -252,6 +252,15 @@ public struct SignIn: Codable, Sendable, Equatable, Identifiable, CustomStringCo
         self.token = token
     }
 
+    /// Use a token that another program on this device keeps, such as a command-line tool.
+    /// Only that program can renew it or end it, so ask it again each time instead of saving this.
+    @_spi(Apps) public init(resource: URL, person: String?, borrowing token: String) throws {
+        guard Token.isSafe(token) else { throw SignInError.unavailable }
+        self.init(resource: resource, clientID: "", tokenAddress: resource, revocation: nil,
+                  token: Token(access: token, refresh: nil, expires: nil))
+        self.person = person
+    }
+
     public var description: String { "SignIn(\(resource.host ?? ""))" }
     public var debugDescription: String { description }
 
@@ -294,13 +303,14 @@ struct Token: Codable, Sendable, Equatable {
     var refresh: String?
     let expires: Date?
 
+    /// Nothing here may add to the header.
+    static func isSafe(_ token: String) -> Bool { !token.isEmpty && token.utf8.allSatisfy { $0 > 0x20 && $0 < 0x7f } }
+
     static func request(_ fields: [(String, String)], from address: URL, using connection: Connection) async throws -> Token {
         let data = try await connection.request("POST", address, type: formType, body: Data(form(fields).utf8))
         guard let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               (answer["token_type"] as? String)?.lowercased() == "bearer",
-              let access = answer["access_token"] as? String, !access.isEmpty,
-              // Nothing here may add to the header.
-              access.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7f }) else { throw SignInError.refused }
+              let access = answer["access_token"] as? String, isSafe(access) else { throw SignInError.refused }
         let seconds = (answer["expires_in"] as? NSNumber)?.doubleValue ?? (answer["expires_in"] as? String).flatMap(Double.init)
         return Token(access: access, refresh: answer["refresh_token"] as? String,
                      expires: seconds.map { Date().addingTimeInterval($0) })
@@ -356,7 +366,7 @@ func covers(_ resource: URL, _ address: URL) -> Bool {
 
 private let formType = "application/x-www-form-urlencoded"
 
-private func form(_ fields: [(String, String)]) -> String {
+func form(_ fields: [(String, String)]) -> String {
     let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
     return fields.map { name, value in
         name + "=" + (value.addingPercentEncoding(withAllowedCharacters: plain) ?? "")
