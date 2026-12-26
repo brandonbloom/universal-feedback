@@ -55,6 +55,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("examples/go/main.go"), {"go"})
         self.assertEqual(affected("examples/python/__main__.py"), {"python"})
         self.assertEqual(affected("swift/Examples/LittleList/Package.swift"), {"swift"})
+        self.assertEqual(affected("Package.swift"), {"swift"})
         self.assertEqual(affected("android/examples/little-list/build.gradle"), {"android"})
 
     def test_storybook_dependencies(self):

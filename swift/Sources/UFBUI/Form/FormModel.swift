@@ -204,6 +204,9 @@ struct FormOptions {
         case let refusal as RefusedReport where refusal.status < 500: "\(appName) didn’t accept this."
         case is RefusedReport: "\(appName) has a problem right now."
         case let error as URLError where error.code == .notConnectedToInternet: "This device is offline."
+        case is URLError: "Couldn’t send."
+        // The app’s own words, such as where it couldn’t save the report.
+        case let error as LocalizedError: error.errorDescription ?? "Couldn’t send."
         default: "Couldn’t send."
         }
     }

@@ -6,6 +6,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
+- **Add the [Swift SDK](swift.html) by this repository's address.** Swift Package Manager finds it without a local copy.
 - **A feedback form for [iPhone, iPad and Mac apps](swift.html#form).** The Swift SDK's new `UFBUI` library has the form that UFB's own apps use, with pictures between paragraphs, comments, privacy marks and drafts that save themselves. The Swift SDK now needs iOS 17 or macOS 14. Apple TV still needs tvOS 15.
 - **Connect an AI agent to the private tracker** in `relay/`. Claude, ChatGPT and other MCP clients can list and read your reports, see their pictures, and send or reply as you. The team’s agents can also ask questions and update status.
 - **The [browser extension](extension.html#settings) and [Bundle Studio](web-app.html#settings) remember your choices.** Settings, behind the gear, has your signature, your destinations and a rule for photo locations. You can trust a place so **Send** stops asking about it.

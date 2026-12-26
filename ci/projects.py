@@ -49,7 +49,7 @@ def affected(path):
         return {"go"}
     if path.startswith("examples/python/"):
         return {"python"}
-    if path.startswith("swift/Examples/"):
+    if path == "Package.swift" or path.startswith("swift/Examples/"):
         return {"swift"}
     if path.startswith("swift/"):
         return {"swift"} if path.startswith("swift/Tests/") else {"swift", *APPLE}

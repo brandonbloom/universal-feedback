@@ -71,6 +71,14 @@ import XCTest
         XCTAssertEqual(ids[2], ids[3])
     }
 
+    func testAnAppCanSayWhySendingFailed() async throws {
+        struct Full: LocalizedError { let errorDescription: String? = "The folder is full." }
+        let form = model(send: Receiver(.failure(Full())).send)
+        form.draft.message = "It broke"
+        await form.submit()
+        XCTAssertEqual(form.problem, "The folder is full.")
+    }
+
     func testAppDetailsCanBeLeftOut() async throws {
         let receiver = Receiver(.success(Delivery()))
         let form = model(send: receiver.send)
