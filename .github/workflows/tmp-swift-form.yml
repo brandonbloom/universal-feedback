@@ -1,0 +1,29 @@
+# Temporary, for this branch only. Removed before merging. 1798246757
+name: Try the shared form
+on:
+  push:
+    branches: [claude/project-thread-b702k5]
+    paths: [.github/workflows/tmp-swift-form.yml]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: true
+      - shell: bash
+        run: |
+          set +e
+          cd swift/Examples/LittleListApp; which xcodegen >/dev/null || brew install xcodegen >/dev/null 2>&1
+          sed -i '' 's/try await Connection.direct.send(report, to: receiver)/try await Task.sleep(for: .seconds(1)); return Delivery(ref: "#45")/' App/*.swift; grep -n "Delivery" App/*.swift
+          sed -i '' 's/org.ufb.littlelist.app/org.ufb.littlelist.trial/' project.yml
+          xcodegen generate >/dev/null
+          xcodebuild build -scheme LittleListApp -configuration Release -destination 'generic/platform=macOS' -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- > /tmp/o 2>&1; r=$?; grep -E "error:|BUILD" /tmp/o | head
+          cd /tmp/dd/Build/Products/Release; mv LittleListApp.app "Little List Trial.app"; codesign -dv "Little List Trial.app" 2>&1 | head -5
+          ditto -c -k --keepParent "Little List Trial.app" /tmp/t.zip; ls -la /tmp/t.zip; shasum -a 256 /tmp/t.zip; echo "@@FILE little-list-trial.zip"; base64 -i /tmp/t.zip -b 200; echo "@@END"
+          exit $r
