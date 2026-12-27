@@ -293,7 +293,8 @@ function checkPaths(paths) {
   }
 }
 
-async function parseMarkdown(markdown) {
+/** Read the details and message from Markdown, without checking detached files. */
+export async function parseMarkdown(markdown) {
   const text = markdown.replace(/^\ufeff/, "");
   if (!/^---\r?(\n|$)/.test(text)) return { fields: {}, message: text };
   const from = text.indexOf("\n");

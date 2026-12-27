@@ -39,13 +39,13 @@ const phone = new File([draw(390, 700, [[0, 0, 390, 90, mint], [24, 44, 140, 16,
   [24, 600, 342, 56, ink]])], "checkout.png", { type: "image/png" });
 
 const samples = [
-  { age: 20 * 6e4, subject: "Search results appear twice", message: "Every result shows up two times when I search from the home page.", ask: "Which browser are you using?" },
-  { age: 3 * hour, subject: "Search filters reset on return", status: "in_progress", files: [catalog],
+  { age: 20 * 6e4, app: "Library", subject: "Search results appear twice", message: "Every result shows up two times when I search from the home page.", ask: "Which browser are you using?" },
+  { age: 3 * hour, app: "Catalog", subject: "Search filters reset on return", status: "in_progress", files: [catalog],
     message: "I filtered the list and opened a result.\n\n![The filtered list](attachments/results.png)\n\nThen I went back, and every result was there again.",
     added: { message: "I tried a few more things tonight. With one filter, the list comes back whole about half the time. With two or more, it happens every time I use the back button.\n\nIt happens with a saved search too, but only on a small screen. If I open the result in a new tab and close it, the filters are still there.", files: [phone] } },
-  { age: 4 * hour, by: "other", from: "Robin", subject: "Photos open upside down", files: [phone], ask: "Which phone took them?",
+  { age: 4 * hour, by: "other", from: "Robin", app: "Photos", subject: "Photos open upside down", files: [phone], ask: "Which phone took them?",
     message: "Pictures from my old phone are upside down when I open them." },
-  { age: 7 * hour, by: "tv", message: "The picture froze after I paused, but the sound went on." },
+  { age: 7 * hour, by: "tv", app: "Movie player", message: "The picture froze after I paused, but the sound went on." },
   { age: 2 * day, by: "other", from: "Robin", subject: "Search by color", status: "resolved", message: "I remember the color of the cover, never the title.", more: "You can now." },
   { age: 5 * hour, message: "Can the weekly summary come on Sunday evening instead of Monday morning? I plan the week on Sundays." },
   { age: day, subject: "Checkout button hidden", status: "resolved", message: "On my phone, the button sits under the keyboard until I scroll.",
@@ -61,9 +61,9 @@ const samples = [
 export async function fill({ db, env }) {
   const call = (identity, path, type, body, revision) => handle(new Request("http://localhost" + path, { method: "POST", body,
     headers: { "Content-Type": type, ...revision && { "If-Match": `"${revision}"` } } }), env, identity);
-  for (const { age, by = "sample", from, subject, message, files, status, ask, answer, more, added } of samples.toReversed()) {
+  for (const { age, by = "sample", from, subject, app, message, files, status, ask, answer, more, added } of samples.toReversed()) {
     const user = { kind: "user", subject: by };
-    const report = await writeReport({ message, fields: { subject, from }, files });
+    const report = await writeReport({ message, fields: { subject, from, app }, files });
     const body = await packReport(report);
     await call(user, "/feedback", body.type, body);
     const { id } = report.fields;

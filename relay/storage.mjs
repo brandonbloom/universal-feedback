@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { InvalidReport, packReport, readReport, ReportTooLarge, writeReport } from "../web/report.js";
+import { InvalidReport, packReport, parseMarkdown, readReport, ReportTooLarge, writeReport } from "../web/report.js";
 import { detail, labels, security, tracker, trouble } from "./tracker.mjs";
 
 const maxBytes = 32 << 20;
@@ -295,10 +295,13 @@ function claimed(markdown) {
   try { return JSON.parse(value); } catch {}
 }
 
-function pageItem(base, row, subject) {
+async function pageItem(base, row, subject) {
   const { message, markdown, files } = JSON.parse(row.manifest);
   const messages = JSON.parse(row.requests).map(({ files = [], ...message }) => ({ ...message, files, missing: waiting(row, message.id) }));
-  const item = { ...describe(base, row, false), message, files, messages };
+  // The original Markdown is retained, including metadata on earlier reports.
+  const { fields } = await parseMarkdown(markdown ?? "");
+  const app = typeof fields.app === "string" ? fields.app.trim() : undefined;
+  const item = { ...describe(base, row, false), app, message, files, messages };
   return row.subject === subject ? item :
     { ...item, id: pageID(row, subject), needsReply: false, reporter: claimed(markdown)?.slice(0, 80) || "Someone else" };
 }
@@ -322,8 +325,9 @@ async function listing(request, db, who, base, row) {
     const text = String(new URLSearchParams({ ...after && { after }, ...q && { q }, ...team && mine && { mine: 1 } }));
     return text && "?" + text;
   };
-  const items = list => list.map(row => pageItem(base, row, subject));
-  return { reports: items(rows), waiting: items(waiting), query, part, team, mine, next: next && link(next),
+  const items = list => Promise.all(list.map(row => pageItem(base, row, subject)));
+  const [reports, needsReply] = await Promise.all([items(rows), items(waiting)]);
+  return { reports, waiting: needsReply, query, part, team, mine, next: next && link(next),
     here: link(from ? undefined : after), zone: request.cf?.timezone };
 }
 
@@ -427,7 +431,7 @@ async function userRoute(request, env, who, prefix) {
   const route = [method, folder, action].filter(Boolean).join(" ");
   const viewing = ["GET tracker", "GET reports files", "GET reports bundle"].includes(route);
   const row = await (viewing ? readable(db, id, who) : owned(db, id, subject));
-  if (route === "GET tracker") return detail(pageItem(base, row, subject), await listing(request, db, who, base, row));
+  if (route === "GET tracker") return detail(await pageItem(base, row, subject), await listing(request, db, who, base, row));
   if (route === "POST tracker reply") return answerForm(request, env, row);
   if (route === "GET reports") return json(describe(base, row, true));
   if (route === "POST reports") return answer(request, env, row, base);
