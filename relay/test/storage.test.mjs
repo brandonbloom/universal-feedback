@@ -148,6 +148,39 @@ test("people reach only their own reports, from this site", async t => {
   assert.doesNotMatch(await (await call("/tracker")).text(), /Theirs/);
 });
 
+test("tracker pages show the originating app only when supplied by the report", async t => {
+  const { markdown, call, send } = setup(t);
+  const boss = { kind: "user", subject: "boss", team: true };
+  const { page } = await (await markdown('---\napp: "Calendar & <notes>"\n---\nSwipe between days.')).json();
+  const facts = html => html.match(/<div class="facts">([^]*?)<\/div>/)[1];
+  const render = async (path, who = sender) => {
+    const response = await call(path, { who });
+    assert.equal(response.status, 200, path);
+    return response.text();
+  };
+
+  // No subject, and a quoted YAML value such as embedded reports send.
+  for (const path of [page, "/tracker"]) {
+    const html = await render(path);
+    assert.match(facts(html), /App: <bdi>Calendar &amp; &lt;notes&gt;<\/bdi>/);
+    assert.match(html.split("</nav>")[0], /<bdi>Calendar &amp; &lt;notes&gt;<\/bdi> · /);
+    assert.doesNotMatch(html, /Calendar & <notes>/);
+  }
+  assert.match(facts(await render("/tracker/1", boss)), /App: <bdi>Calendar &amp; &lt;notes&gt;<\/bdi>/);
+
+  const withAttachment = await writeReport({
+    message: "The image is wrong.",
+    fields: { app: "Gallery", subject: "Image" },
+    files: [new File(["abc"], "example.txt")],
+  });
+  const attached = await (await send(withAttachment)).json();
+  assert.match(facts(await render(attached.page)), /App: <bdi>Gallery<\/bdi>/);
+  for (const source of ["No app metadata", "---\napp: '   '\n---\nBlank app", "---\napp: [One, Two]\n---\nNontext app"]) {
+    const { page } = await (await markdown(source)).json();
+    assert.doesNotMatch(facts(await render(page)), /App:/);
+  }
+});
+
 test("lists come in pages, newest first, also with equal times", async t => {
   const { markdown, get, call, db } = setup(t);
   for (let i = 0; i < 51; i++) await markdown("Hi");
