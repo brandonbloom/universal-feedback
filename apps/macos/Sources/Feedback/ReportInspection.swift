@@ -39,7 +39,7 @@ struct ReportStatus<Original: View, Added: View>: View {
     @State private var attempt = 0
     @State private var failure: String?
 
-    // The receiver chose this address. It has to stay on this Mac.
+    // The receiver chose this address. It has to stay there.
     private var page: URL? {
         report?.page.flatMap(URL.init(string:)).flatMap { LocalReceiver.owns($0, at: address) ? $0 : nil }
     }
@@ -97,7 +97,8 @@ struct ReportStatus<Original: View, Added: View>: View {
             } catch let refusal as RefusedReport where [404, 410].contains(refusal.status) {
                 failure = "The receiver no longer has this report."
             } catch {
-                if !Task.isCancelled { failure = "Couldn’t load this report. Check the local receiver." }
+                if !Task.isCancelled { failure = (error as? Tracker.Refusal)?.localizedDescription
+                    ?? (LocalReceiver.isLocal(address) ? "Couldn’t load this report. Check the local receiver." : "Couldn’t load this report.") }
             }
         }
     }

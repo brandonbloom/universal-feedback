@@ -139,13 +139,16 @@ def loaded(label):
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
 
 
-def check_install(port, directory):
-    if not 49152 <= port <= 65535 or not directory.is_absolute() or directory.stat().st_mode & 0o077:
-        raise ValueError("Expected a high loopback port and a private absolute feedback directory")
+def check_tools():
     for tool in ("git", "gh", "go", "xcodebuild", os.getenv("XCODEGEN", "xcodegen")):
         if not shutil.which(tool):
             raise ValueError(f"Install {tool} first")
     run("gh", "api", "repos/brandonbloom/universal-feedback", "--silent")
+
+
+def check_receiver(port, directory):
+    if not 49152 <= port <= 65535 or not directory.is_absolute() or directory.stat().st_mode & 0o077:
+        raise ValueError("Expected a high loopback port and a private absolute feedback directory")
     listener = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
                               capture_output=True, text=True).stdout.split()
     if listener and not loaded(RECEIVER_JOB):
@@ -165,7 +168,12 @@ def register(label, args, **options):
         run("launchctl", "bootstrap", f"gui/{os.getuid()}", plist)
 
 
-def install(revision, port, directory, local_sender):
+def install_composer(*options):
+    register(COMPOSER_JOB, [str(APP / "Contents/MacOS/Feedback"), "-UFBManagedBuild", str(APP), *options],
+             KeepAlive=True, ThrottleInterval=3, LimitLoadToSessionType="Aqua")
+
+
+def install_receiver(port, directory, local_sender):
     approved = directory / "approved"
     serve = [str(RECEIVER / "ufb"), "serve", "-site", str(RECEIVER / "site"), "-port", str(port), "-dir", str(directory / "feedback")]
     if port == 57704:
@@ -175,11 +183,7 @@ def install(revision, port, directory, local_sender):
         serve += ["-local-sender-dir", str(approved)]
     logs = dict(StandardOutPath=str(SUPPORT / "receiver.log"), StandardErrorPath=str(SUPPORT / "receiver.log"))
     register(RECEIVER_JOB, serve, KeepAlive=True, ThrottleInterval=3, **logs)
-    register(COMPOSER_JOB, [
-        str(APP / "Contents/MacOS/Feedback"), "-UFBManagedBuild", str(APP),
-        "-UFBPort", str(port), "-UFBApprovalDirectory", str(approved),
-    ], KeepAlive=True, ThrottleInterval=3, LimitLoadToSessionType="Aqua")
-    install_updater(revision)
+    install_composer("-UFBPort", str(port), "-UFBApprovalDirectory", str(approved))
 
 
 def install_updater(revision):
@@ -207,22 +211,31 @@ if __name__ == "__main__":
     parser.add_argument("--install", action="store_true")
     parser.add_argument("--port", type=int)
     parser.add_argument("--directory", type=Path)
+    parser.add_argument("--tracker", help="send to this private tracker instead of a receiver on this Mac")
     parser.add_argument("--local-sender", action="store_true",
                         help="treat messages from local docs and Studio as your own (see docs/receiver.md)")
     parser.add_argument("--verified-tree")
     args = parser.parse_args()
     if args.verified_tree:
         ROOT = Path.cwd()
-    if args.install and not (args.port and args.directory):
-        parser.error("--install requires --port and --directory")
+    if args.install and bool(args.tracker) == bool(args.port and args.directory):
+        parser.error("--install requires either --tracker, or --port and --directory")
+    if args.tracker and not re.fullmatch(r"https://[^/?#@\s]+/([^?#\s]+/)?", args.tracker):
+        parser.error("--tracker needs an HTTPS address that ends in a slash")
     SUPPORT.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (SUPPORT / "stage.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if args.install:
-            check_install(args.port, args.directory)
+            check_tools()
+            if not args.tracker:
+                check_receiver(args.port, args.directory)
             IDENTITY = signing_identity()
             # Like automatic updates, don't let a changed screenshot block the build.
             os.environ["UFB_SKIP_SNAPSHOTS"] = "1"
         staged = stage(args.verified_tree)
         if args.install:
-            install(staged, args.port, args.directory, args.local_sender)
+            if args.tracker:
+                install_composer("-UFBTracker", args.tracker)
+            else:
+                install_receiver(args.port, args.directory, args.local_sender)
+            install_updater(staged)

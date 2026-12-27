@@ -34,7 +34,7 @@ Clicking the icon opens the menu instead when something waits for you. Right-cli
 | Red timer | A recording is running. Click it to stop. |
 | Check mark | Your feedback arrived. It shows the receiver’s number for a few seconds. |
 
-**New Feedback…** always starts fresh and keeps your other draft. Hold Option to record instead. The app looks for replies once a minute, only from receivers on this Mac.
+**New Feedback…** always starts fresh and keeps your other draft. Hold Option to record instead. The app looks for replies once a minute from receivers on this Mac, and every ten minutes from [your tracker](#tracker).
 
 ## The Dock
 
@@ -96,11 +96,19 @@ If the app recognizes the destination but can’t send there, such as a GitHub r
 
 Saving never sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1`. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1` and to [your tracker](#tracker), if it has one. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
 If something needs your answer, **Send** asks everything in one panel: a screenshot you mention but didn’t attach, a likely password, a rule set to **Ask**, or a receiver this Mac doesn’t trust yet. Tick **Trust … from now on** to stop hearing about that receiver. **Back to Draft** sends nothing. The checks run on this Mac. They can miss things, and pictures and large files go unchecked.
+
+<h2 id="tracker">Send to a private tracker</h2>
+
+Whoever installs the app can name one private tracker with `-UFBTracker`, and new drafts then go there. See [how to install it that way](contribute-apple.html#send-to-a-tracker). You don’t sign in. The app proves to the tracker with Apple’s App Attest that it is a genuine copy, which takes macOS 27 and a build that the tracker accepts.
+
+The tracker recognizes this Mac, so **From** shows it and **Anonymous** isn’t offered. To have the reports count as yours, click **From** and choose **Link to My Account**. Your browser opens a page where you sign in once and confirm. Reports you already sent from this Mac move to your account too.
+
+If the tracker or Apple refuses the app, nothing is sent and your draft stays open.
 
 <h2 id="secrets">Passwords, keys and photo locations</h2>
 
@@ -163,7 +171,7 @@ Under **Sent**, select a report to read its subject, message and date, with its 
 
 <img class="screen" src="screens/mac-sent.png" alt="Sent feedback showing the subject, message and picture">
 
-Selecting a report loads its status and any replies from the receiver on this Mac. Choose **Open Report in Browser** to see it there. A report that waits for your answer moves to **Needs Your Reply** at the top of the list. If the receiver is unavailable, the local summary remains readable. Choose **Try Again** to check again. Reports sent by earlier versions show only the local summary.
+Selecting a report loads its status and any replies from where you sent it. Choose **Open Report in Browser** to see it there. A report that waits for your answer moves to **Needs Your Reply** at the top of the list. If the receiver is unavailable, the local summary remains readable. Choose **Try Again** to check again. Reports sent by earlier versions show only the local summary.
 
 To add something to a report you already sent, write under the last message. Add files and captures with the same buttons as in a draft, or drop or paste them anywhere on the report. It joins the conversation as a new message, and the original stays as you sent it. An unfinished reply is saved with its report. Receivers that don’t give reports an address, and emails, have no reply box.
 

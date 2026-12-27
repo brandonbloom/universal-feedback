@@ -163,7 +163,7 @@ struct QuickFeedbackForm: View {
 
     /// The full form has the choices. This only says what the reader will learn.
     @ViewBuilder private var from: some View {
-        if model.email != nil || model.draft.from != nil {
+        if model.email != nil || model.trackerSender != nil || model.draft.from != nil {
             Button(action: expand) {
                 Label { Text(verbatim: "From \(model.sender.text)") } icon: { Image(systemName: model.sender.icon) }
                     .lineLimit(1).truncationMode(.middle)

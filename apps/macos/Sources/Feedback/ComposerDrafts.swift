@@ -85,8 +85,8 @@ extension Composer {
             let entries = try await library.write(hasDraft ? draft : nil, id: localID, port: destination?.port.map(String.init) ?? port,
                                                   // Leave out unfinished text. It can hold anything, such as a pasted password.
                                                   // Older versions see an empty address, so they never fall back to the local receiver.
-                                                  email: unfinished == nil && external == nil ? email : "",
-                                                  externalURL: external?.url,
+                                                  email: unfinished == nil && external == nil && trackerURL == nil ? email : "",
+                                                  externalURL: external?.url ?? trackerURL,
                                                   retry: destination != nil)
             guard !Task.isCancelled, version == revision else { return false }
             draftEntries = entries
@@ -100,6 +100,9 @@ extension Composer {
             return false
         }
     }
+
+    /// Saved with the draft, so it goes to the same place later.
+    private var trackerURL: URL? { receiver.flatMap { LocalReceiver.isLocal($0) ? nil : $0 } }
 
     func refreshDrafts() async {
         guard let library else { return }
@@ -117,16 +120,19 @@ extension Composer {
         activity = Date()
         draft = saved.draft
         port = saved.port
+        usesTracker = tracker != nil && saved.externalURL == tracker?.resource
         if let url = saved.externalURL {
-            external = restoredDestination(url)
-            if external == nil { unfinished = "" }
+            if !usesTracker {
+                external = restoredDestination(url)
+                if external == nil { unfinished = "" }
+            }
         } else if let address = saved.email {
             if address.isEmpty { unfinished = "" } else { email = address }
         }
         suggestion = saved.draft.app ?? saved.draft.offeredApp
         if let snapshot {
             report = snapshot
-            destination = LocalReceiver.endpoint(port: port)
+            destination = saved.externalURL ?? LocalReceiver.endpoint(port: port)
             status = "Delivery unconfirmed."
         }
     }
@@ -209,7 +215,7 @@ extension Composer {
     /// - Parameter focusing: Whether the text takes the keyboard.
     func openAnswer(to question: Question, in store: DraftStore, focusing: Bool = true) async -> Bool {
         await restoreDrafts(from: store)
-        guard let port = question.address.port else { return false }
+        guard follows(question.address) else { return false }
         if draftEntries.contains(where: { $0.id == question.report }) {
             guard await openDraft(question.report) else { return false }
         } else if localID != question.report {
@@ -218,7 +224,8 @@ extension Composer {
         }
         replacingDraft = true
         defer { replacingDraft = false }
-        self.port = String(port)
+        usesTracker = !LocalReceiver.isLocal(question.address)
+        if !usesTracker, let port = question.address.port { self.port = String(port) }
         if !focusing { cursor.focus = nil }
         self.question = question
         return true

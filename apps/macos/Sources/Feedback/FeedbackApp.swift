@@ -67,7 +67,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private var shortcut: EventHotKeyRef?
     private lazy var window: NSWindow = {
         let window = NSWindow(feedback: Editor(
-            model: model, compact: { [weak self] in self?.continueDraft(leavingFullForm: true) },
+            model: model, connection: model.tracker?.connection ?? .direct,
+            compact: { [weak self] in self?.continueDraft(leavingFullForm: true) },
             settings: { [weak self] in self?.showSettings() }) { [weak self] in
                 self?.window.close()
             }, title: "New Feedback", size: .draftWindow, name: "Draft")
@@ -116,6 +117,12 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         item.button?.target = self
         item.button?.action = #selector(clickIcon)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        let tracker = Tracker(arguments["UFBTracker"] as? String)
+        if let tracker {
+            for draft in [model, answers] { draft.configure(tracker) }
+            quick.connection = tracker.connection
+        }
         buildMenu()
         connectQuickFeedback()
 
@@ -135,9 +142,9 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         showModifiers()
 
         // A local demo opens the composer without sampling the foreground app.
-        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        if let port = arguments["UFBPort"] as? String, LocalReceiver.endpoint(port: port) != nil {
-            model.configureReceiver(port: port, approval: Approval(arguments: arguments))
+        let port = (arguments["UFBPort"] as? String).flatMap { LocalReceiver.endpoint(port: $0) == nil ? nil : $0 }
+        if tracker != nil || port != nil {
+            if tracker == nil, let port { model.configureReceiver(port: port, approval: Approval(arguments: arguments)) }
             if let path = arguments["UFBManagedBuild"] as? String {
                 monitorBuild(URL(fileURLWithPath: path))
             } else {

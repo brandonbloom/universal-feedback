@@ -1,7 +1,7 @@
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
-import UFB
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 struct Problem: LocalizedError {
@@ -213,10 +213,11 @@ struct ReviewedDraft: Sendable {
     let draft: Draft
     let report: Report
 
-    /// Send to a receiver on this Mac. Sending again after a failure is safe.
+    /// Send to a receiver on this Mac, or to the tracker. Sending again after a failure is safe.
     func send(to endpoint: URL, using connection: Connection,
               stored: @Sendable (Delivery) async -> Void) async throws -> Delivery {
-        let site = try await Site.find(endpoint.absoluteString, using: connection)
+        let site = LocalReceiver.isLocal(endpoint) ? try await Site.find(endpoint.absoluteString, using: connection)
+            : try await Site.find(in: endpoint, using: connection)
         guard let destination = site.send, LocalReceiver.owns(destination.url, at: endpoint) else {
             throw Problem("This receiver sends feedback somewhere else. Choose another destination.")
         }

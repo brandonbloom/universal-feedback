@@ -80,6 +80,11 @@ final class Composer: DraftHost {
             draftChanged()
         }
     }
+    var tracker: Tracker?
+    /// Whether the draft goes to the tracker, unless something else is in To.
+    @Published var usesTracker = false { didSet { draftChanged() } }
+    /// The person went to the browser to link this Mac.
+    var linking = false
     /// The address for an ordinary email. Set, it replaces the receiver.
     @Published var email: String? {
         didSet {
@@ -141,6 +146,7 @@ final class Composer: DraftHost {
         cursor.position = nil
         cursor.focus = MessagePosition()
         if let presetPort { port = presetPort }
+        usesTracker = tracker != nil
         suggestion = nil
         edit()
     }
@@ -164,7 +170,7 @@ final class Composer: DraftHost {
 
     /// Words that help the person, or nil when the cause means nothing to them.
     func explain(_ error: Error) -> String? {
-        error is Problem || error is InvalidReport ? error.localizedDescription : nil
+        error is Problem || error is InvalidReport || error is Tracker.Refusal ? error.localizedDescription : nil
     }
 
     func choose() {
@@ -230,6 +236,10 @@ final class Composer: DraftHost {
     func sendDraft(connection: Connection = .direct, confirmed: LocalSendChecks? = nil,
                    dismiss: () -> Void) async {
         guard !busy, !capture.active, !capture.preparing, let url = receiver else { return }
+        guard !sender.brokenPromise else {
+            status = Sender.brokenPromiseNote
+            return
+        }
         if report == nil {
             busy = true
             await suggestTitle(whileBusy: true)
@@ -239,7 +249,7 @@ final class Composer: DraftHost {
                 let asked = ruleQuestions, kept = keptSecrets
                 let snapshot = try await reviewedInBackground()
                 // An answer goes where its report went.
-                let custom = question == nil && url.port.map(String.init) != presetPort
+                let custom = question == nil && url != presetReceiver
                 let changed = draft.originalPort.map { $0 != port } ?? false
                 let unfamiliar = (custom || changed) && !choices.trusts(placeID)
                 let place = unfamiliar ? url.absoluteString : nil
@@ -287,6 +297,7 @@ final class Composer: DraftHost {
 
     func send(_ reviewed: ReviewedDraft, to url: URL, connection: Connection = .direct) async {
         guard !busy, !sent, destination == nil || destination == url else { return }
+        let retrying = destination != nil
         busy = true
         destination = url
         defer { busy = false }
@@ -310,6 +321,13 @@ final class Composer: DraftHost {
             didSend?(reviewed, delivery)
             status = "Sent."
             sent = true
+        } catch let refusal as Tracker.Refusal {
+            if !retrying {
+                // Nothing is there, so the draft can change or go somewhere else.
+                report = nil
+                destination = nil
+            }
+            status = refusal.localizedDescription
         } catch let refusal as RefusedReport {
             status = "The receiver returned an error. Delivery unconfirmed."
             statusDetail = "HTTP \(refusal.status)"
@@ -335,7 +353,8 @@ struct Editor: View {
     @FocusState private var addressing: Bool
     @State private var search = DestinationSearch()
 
-    private var showsFrom: Bool { showingFrom || model.draft.from != nil }
+    // The identity spec asks for it when the receiver learns a device or an account.
+    private var showsFrom: Bool { showingFrom || model.draft.from != nil || model.trackerSender != nil }
     /// The report no longer changes, even if it still has to arrive.
     private var settled: Bool { model.report != nil }
 
@@ -386,14 +405,21 @@ struct Editor: View {
             DestinationField(model: model, focused: $addressing, search: $search,
                              choose: choose, leave: leaveDestination)
             if settled {
-                if model.draft.from != nil {
+                if model.draft.from != nil || model.trackerSender != nil {
                     line
                     FieldRow(label: "From") { Label(model.sender.text, systemImage: model.sender.icon) }
                 }
             } else if showsFrom {
                 line
                 FromLine(sender: model.sender, clear: model.sender.alwaysKnown ? nil : { model.draft.from = nil },
-                         rename: { model.draft.from = $0 }) {}
+                         rename: { model.draft.from = $0 }) {
+                    if model.canLink {
+                        Button("Link to My Account", systemImage: "link") { Task { await model.link() } }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    Task { await model.finishLinking() }
+                }
             }
             if !settled {
                 line
