@@ -37,10 +37,15 @@ struct WaitingReply: Equatable, Identifiable {
 }
 
 extension RecentFeedback {
-    /// Ask the receivers on this Mac about recent reports. A receiver that doesn’t answer changes nothing.
-    func checkReplies(using connection: Connection = .direct) async {
+    /// Ask about recent reports. A receiver that doesn’t answer changes nothing.
+    /// This runs every minute. A tracker elsewhere serves everyone, so that waits longer.
+    func checkReplies(using connection: Connection? = nil, now: Date = Date()) async {
+        let tracker = replying?.composer.tracker
+        let connection = connection ?? tracker?.connection ?? .direct
+        let asksTracker = now.timeIntervalSince(checkedTracker) > 600
+        if asksTracker { checkedTracker = now }
         for entry in entries {
-            guard let address = entry.report, LocalReceiver.isLocal(address),
+            guard let address = entry.report, LocalReceiver.isLocal(address) || asksTracker && tracker?.owns(address) == true,
                   let tracked = try? await connection.report(address) else { continue }
             noteReplies(tracked, to: entry.id)
         }

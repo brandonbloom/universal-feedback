@@ -53,6 +53,19 @@ public struct Site: Sendable, Equatable {
         return try Site(description: await connection.request("GET", base), from: base)
     }
 
+    /// Read what a part of a site says about itself, such as the part for devices. It has to take reports itself.
+    @_spi(Apps) public static func find(in resource: URL, using connection: Connection = .direct) async throws -> Site {
+        let page = resource.appendingPathComponent(".well-known/ufb.json")
+        let site = try Site(description: await connection.request("GET", checkAddress(page)), from: page)
+        guard let send = site.send, covers(resource, send.url) else {
+            throw InvalidReport("This site sends feedback somewhere else.")
+        }
+        return site
+    }
+
+    /// Whether an address is at a resource or below it.
+    @_spi(Apps) public static func covers(_ resource: URL, _ address: URL) -> Bool { UFB.covers(resource, address) }
+
     /// Describe a site yourself, such as one built into your app.
     public init(send: Destination? = nil) { self.send = send }
 

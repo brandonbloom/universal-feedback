@@ -124,6 +124,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             didChange?()
         }
     }
+    /// When a tracker elsewhere was last asked about replies.
+    var checkedTracker = Date.distantPast
     var didChange: (() -> Void)?
     /// Called when the window closes with the draft in it.
     var didStopWriting: (() -> Void)?
@@ -156,7 +158,8 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
     }
 
     func install(in parent: NSMenu, composer: Composer, actions: DraftActions) {
-        content = HistoryView(history: history, composer: composer, replying: replying, actions: actions)
+        content = HistoryView(history: history, composer: composer, replying: replying, actions: actions,
+                              connection: composer.tracker?.connection ?? .direct)
         prune()
         parent.addItem(withTitle: "Show All Feedback", action: #selector(openHistory), keyEquivalent: "o").target = self
         parent.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
@@ -659,7 +662,7 @@ struct SentFeedbackView: View {
     @State private var leftOut: LeftOut?
 
     var body: some View {
-        if let replying, let address = entry.report, LocalReceiver.isLocal(address) {
+        if let replying, let address = entry.report, replying.composer.follows(address) {
             ReplyOpener(model: replying.composer, entry: entry, address: address, store: replying.store, elsewhere: replyElsewhere) { ready in
                 thread(reply: replying, ready: open && ready)
             }

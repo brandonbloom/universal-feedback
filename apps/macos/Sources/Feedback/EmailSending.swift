@@ -59,14 +59,16 @@ struct DefaultMailApp: MailApp {
 }
 
 extension Composer {
-    /// A receiver on this Mac doesn’t ask who is writing, but an email shows its address.
+    /// A receiver on this Mac doesn’t ask who is writing, but an email shows its address and a tracker knows this Mac.
     var sender: Sender {
-        email == nil ? Sender(name: draft.from) : Sender(known: .email, name: draft.from, alwaysKnown: true)
+        if let trackerSender { return Sender(known: trackerSender, name: draft.from, alwaysKnown: true) }
+        return email == nil ? Sender(name: draft.from) : Sender(known: .email, name: draft.from, alwaysKnown: true)
     }
 
     func useEmail(_ value: String) {
         guard destination == nil, !busy, let address = EmailMessage.address(value) else { return }
         external = nil
+        usesTracker = false
         email = address
         unfinished = nil
     }

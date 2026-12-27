@@ -26,6 +26,9 @@ struct KnownDestination: Codable, Equatable, Identifiable {
         if id.hasPrefix("mailto:") { return .email }
         #if os(iOS)
         if Household.matches(URL(string: id)) { return .household }
+        #else
+        // The Mac app sends to one tracker, and to no other website.
+        if id.hasPrefix("https://") { return .household }
         #endif
         return id.hasPrefix("https://") ? .website : .local
     }

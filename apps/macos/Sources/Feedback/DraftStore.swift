@@ -145,6 +145,11 @@ struct DraftStore: Sendable {
         return try JSONDecoder().decode(Record.self, from: data)
     }
 
+    /// Only a receiver on this Mac or a tracker recognizes a report that it already has.
+    private static func takesRetry(_ external: URL?, port: String) -> Bool {
+        external.map { $0.scheme == "https" } ?? (LocalReceiver.endpoint(port: port) != nil)
+    }
+
     func entries() throws -> [DraftEntry] {
         guard manager.fileExists(atPath: directory.path) else { return [] }
         try privateDirectory(directory, create: false)
@@ -164,7 +169,7 @@ struct DraftStore: Sendable {
     func save(_ draft: Draft, id: UUID, port: String, email: String? = nil, externalURL: URL? = nil, retry: Bool = false,
               modified: Date = Date()) throws -> DraftEntry {
         if retry {
-            guard externalURL == nil, LocalReceiver.endpoint(port: port) != nil else { throw Problem("Invalid retry destination.") }
+            guard Self.takesRetry(externalURL, port: port) else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
         let record = Record(submission: draft.id, producer: draft.producer, title: draft.title, message: draft.message, app: draft.app?.name,
@@ -224,7 +229,7 @@ struct DraftStore: Sendable {
                           }),
                           files: files, notes: saved.notes ?? [])
         if saved.retry {
-            guard saved.externalURL == nil, LocalReceiver.endpoint(port: saved.port) != nil else { throw Problem("Invalid retry destination.") }
+            guard Self.takesRetry(saved.externalURL, port: saved.port) else { throw Problem("Invalid retry destination.") }
             _ = try draft.review()
         }
         return (draft, saved.port, saved.email.map { EmailMessage.address($0) ?? "" }, saved.externalURL, saved.retry)
