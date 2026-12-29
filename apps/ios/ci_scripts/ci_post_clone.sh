@@ -1,5 +1,7 @@
 #!/bin/bash
 # Xcode Cloud checks out the sources without the generated iOS project.
+# The apps/ios start rule covers this script. See docs/contribute-apple.md
+# for how to verify the trigger before debugging a missing build here.
 set -euo pipefail
 : "${CI_PRIMARY_REPOSITORY_PATH:?}"
 cd "$CI_PRIMARY_REPOSITORY_PATH/apps/ios"

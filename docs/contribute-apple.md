@@ -179,6 +179,10 @@ For TestFlight, the workflow on main needs:
 - An **Archive** action for iOS with **TestFlight (Internal Testing Only)**.
 - A **TestFlight Internal Testing** post-action for the tester group.
 
+Use repository-relative directories such as `apps/ios` in the saved start condition. Xcode’s folder picker can save a local `file://` URL that never matches a push. When editing start conditions through the API, submit the manual and automatic rules together to keep both restricted to main.
+
+After a matching merge, check that Xcode Cloud shows the merge commit and a branch change (`GIT_REF_CHANGE`) as the start reason. A manual build skips the file filters. Check the internal testing post-action separately to confirm delivery.
+
 Apple signs these builds, so the workflow needs no key. Xcode Cloud numbers builds 1, 2, 3 within a version. The [script above](#testflight) uses much larger UTC build numbers, so use one uploader for each version. Raise `MARKETING_VERSION` in `apps/ios/project.yml` before switching between them. Version 0.2.0 is for Xcode Cloud.
 
 ### Run in Simulator
