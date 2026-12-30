@@ -36,12 +36,13 @@ struct FeedbackCommand {
         Feedback read [-to PLACE] ADDRESS
         Feedback reply [-to PLACE] [-id ID] [-message TEXT|-] ADDRESS [FILE ...]
 
-        PLACE is a tracker’s address for devices, which ends in a slash, or a port on this Mac. Without it, feedback goes where the installed app sends it.
+        PLACE is owner/repo on GitHub, a tracker’s address for devices, which ends in a slash, or a port on this Mac. Without it, feedback goes where the installed app sends it.
+        GitHub knows you as the account in gh. Add -public to write where anyone can read it.
         After an error, use the same ID and content again, so the report can’t arrive twice.
         """
 
     private static let flags: [Name: Set<String>] = [
-        .send: ["to", "subject", "from", "app", "version", "id", "message"], .reply: ["to", "id", "message"], .reports: ["to"], .read: ["to"], .help: [],
+        .send: ["to", "subject", "from", "app", "version", "id", "message", "public"], .reply: ["to", "id", "message", "public"], .reports: ["to"], .read: ["to"], .help: [],
     ]
 
     let name: Name
@@ -55,7 +56,8 @@ struct FeedbackCommand {
             rest.removeFirst()
             if next == "--" { break }
             let flag = String(next.drop { $0 == "-" })
-            guard Self.flags[name]!.contains(flag), options[flag] == nil, let value = rest.popFirst() else { throw Problem(Self.usage) }
+            guard Self.flags[name]!.contains(flag), options[flag] == nil,
+                  let value = flag == "public" ? "yes" : rest.popFirst() else { throw Problem(Self.usage) }
             options[flag] = value
         }
         values = Array(rest)
@@ -113,6 +115,7 @@ struct FeedbackCommand {
 
     func run() async throws -> [String: Any] {
         if name == .help { throw Problem(Self.usage) }
+        if let match = repository { return try await run(on: match, as: .tool()) }
         guard let place = options["to"] ?? Self.installedPlace() else {
             throw Problem("Say where feedback goes with -to.")
         }
@@ -183,5 +186,52 @@ struct FeedbackCommand {
                                      "page": report.page, "subject": report.subject, "status": report.status,
                                      "needsReply": report.needsReply, "missing": report.missing, "messages": messages]
         return parts.compactMapValues { $0 }
+    }
+}
+
+extension FeedbackCommand {
+    /// The repository on GitHub, if a command is about one.
+    var repository: DestinationMatch? {
+        if name == .read || name == .reply, let address = URL(string: values[0]), let found = GitHubIssues.repository(of: address) {
+            return DestinationPlugin.github.matches(found).first
+        }
+        return options["to"].flatMap { DestinationPlugin.github.matches($0).first }
+    }
+
+    /// Never opens GitHub’s page. What the app can’t do as the account fails here.
+    @MainActor func run(on match: DestinationMatch, as account: GitHubAccount) async throws -> [String: Any] {
+        do {
+            switch name {
+            case .help, .reports: throw Problem("GitHub lists your issues. Use read with the address of one.")
+            case .read: return describe(try await account.report(address(), using: .direct))
+            case .send:
+                let reviewed = try review(values)
+                return try await send(reviewed, to: match, answering: nil, as: account)
+            case .reply:
+                let question = Question(report: UUID(), address: try address(), title: "", text: "")
+                return try await send(review(Array(values.dropFirst())), to: match, answering: question, as: account)
+            }
+        } catch { throw Problem.gitHub(error, at: match.name) }
+    }
+
+    private func address() throws -> URL {
+        guard let url = URL(string: values[0]), GitHubIssues.owns(url) else {
+            throw Problem("Use the report address that send printed.")
+        }
+        return url
+    }
+
+    @MainActor private func send(_ reviewed: ReviewedDraft, to match: DestinationMatch, answering question: Question?,
+                                 as account: GitHubAccount) async throws -> [String: Any] {
+        let repository = try await account.look(up: match.name)
+        guard repository.isPrivate || options["public"] != nil else {
+            throw Problem("Anyone can read \(match.name). Add -public to send there anyway.")
+        }
+        guard question != nil || repository.takesIssues else { throw Problem("\(match.name) doesn’t take issues.") }
+        guard account.takes(reviewed.draft.files, in: match.name) else {
+            throw Problem("GitHub can’t take these files in \(match.name) from this account.")
+        }
+        announce(reviewed, to: match.name)
+        return try await delivered(reviewed) { try await reviewed.send(to: match, answering: question, as: account) }
     }
 }

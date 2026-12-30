@@ -191,7 +191,7 @@ struct GitHubRefusal: LocalizedError {
 
 extension Problem {
     /// GitHub’s refusals in words. Any other error stays as it is, because the report may have arrived.
-    fileprivate static func gitHub(_ error: Error, at name: String) -> Error {
+    static func gitHub(_ error: Error, at name: String) -> Error {
         guard let refusal = error as? RefusedReport, (300..<500).contains(refusal.status) else { return error }
         switch refusal.status {
         case 401: return GitHubRefusal(errorDescription: "GitHub no longer accepts this sign-in. " + GitHubAccount.signedOut)
