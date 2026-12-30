@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +20,7 @@ import (
 
 	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/google/uuid"
+	"github.com/urfave/cli/v3"
 )
 
 const relayOrigin = "https://feedback.fulbloom.com"
@@ -133,19 +133,32 @@ func (r relay) request(ctx context.Context, method, path, revision string, body 
 	return data, nil
 }
 
-func runTracker(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("tracker", flag.ContinueOnError)
-	credentials := flags.String("credentials", "", "private service credentials file (default environment)")
-	if err := flags.Parse(args); err != nil {
-		return err
+func trackerCommand() *cli.Command {
+	var credentials string
+	command := func(name, usage, args string, least, most int) *cli.Command {
+		return &cli.Command{Name: name, Usage: usage, ArgsUsage: args, Action: takes(least, most, func(ctx context.Context, cmd *cli.Command) error {
+			r, err := loadRelayCredentials(credentials)
+			if err != nil {
+				return err
+			}
+			r.origin = relayOrigin
+			return r.command(ctx, append([]string{name}, cmd.Args().Slice()...), os.Stdin, os.Stdout)
+		})}
 	}
-	r, err := loadRelayCredentials(*credentials)
-	if err != nil {
-		return err
-	}
-	r.origin = relayOrigin
-	return r.command(ctx, flags.Args(), os.Stdin, os.Stdout)
+	return &cli.Command{Name: "tracker", Category: project, Usage: "work on the reports in the private tracker",
+		Flags: []cli.Flag{&cli.StringFlag{Name: "credentials", Usage: "private service credentials `FILE`", DefaultText: "environment", Destination: &credentials}},
+		Commands: []*cli.Command{
+			command("list", "list reports, oldest first", "[AFTER_REVISION]", 0, 1),
+			command("read", "print a screened report", "ID REVISION", 2, 2),
+			command("preview", "print a screened file, or write a screened image", "ID REVISION FILE_NUMBER [PNG_OUTPUT]", 3, 4),
+			command("download", "write a raw, unscreened file", "ID REVISION FILE_NUMBER OUTPUT", 4, 4),
+			command("ask", "ask the reporter the question on stdin", "ID REVISION", 2, 2),
+			command("status", "change the status", "ID REVISION STATUS", 3, 3),
+		},
+		Action: group}
 }
+
+var errArguments = errors.New("wrong arguments (see ufb tracker --help)")
 
 type trackerStatus struct {
 	Revision uuid.UUID `json:"revision"`
@@ -233,7 +246,7 @@ func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.
 		return enc.Encode(page)
 	}
 	if len(args) < 3 {
-		return errors.New(usage)
+		return errArguments
 	}
 	id, err := parseTrackerID(args[1])
 	if err != nil {
@@ -271,7 +284,7 @@ func (r relay) command(ctx context.Context, args []string, in io.Reader, out io.
 		args[0] == "preview" && (len(args) == 4 || len(args) == 5),
 		args[0] == "download" && len(args) == 5:
 	default:
-		return errors.New(usage)
+		return errArguments
 	}
 
 	raw, err := r.request(ctx, "GET", path, rev, nil, 8<<20)

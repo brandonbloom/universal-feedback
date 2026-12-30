@@ -31,13 +31,13 @@ struct FeedbackCommand {
     enum Name: String { case send, reply, reports, read, help }
 
     static let usage = """
-        Feedback send [-to PLACE] [-subject TEXT] [-from NAME] [-app NAME [-version VERSION]] [-id ID] [-message TEXT|-] [FILE ...]
-        Feedback reports [-to PLACE]
-        Feedback read [-to PLACE] ADDRESS
-        Feedback reply [-to PLACE] [-id ID] [-message TEXT|-] ADDRESS [FILE ...]
+        Feedback send [--to PLACE] [--subject TEXT] [--from NAME] [--app NAME [--version VERSION]] [--id ID] [--message TEXT|-] [FILE ...]
+        Feedback reports [--to PLACE]
+        Feedback read [--to PLACE] ADDRESS
+        Feedback reply [--to PLACE] [--id ID] [--message TEXT|-] ADDRESS [FILE ...]
 
         PLACE is owner/repo on GitHub, a tracker’s address for devices, which ends in a slash, or a port on this Mac. Without it, feedback goes where the installed app sends it.
-        GitHub knows you as the account in gh. Add -public to write where anyone can read it.
+        GitHub knows you as the account in gh. Add --public to write where anyone can read it.
         After an error, use the same ID and content again, so the report can’t arrive twice.
         """
 
@@ -52,15 +52,24 @@ struct FeedbackCommand {
     init(_ name: Name, _ arguments: [String]) throws {
         self.name = name
         var rest = arguments[...]
-        while let next = rest.first, next.hasPrefix("-") {
-            rest.removeFirst()
-            if next == "--" { break }
-            let flag = String(next.drop { $0 == "-" })
-            guard Self.flags[name]!.contains(flag), options[flag] == nil,
-                  let value = flag == "public" ? "yes" : rest.popFirst() else { throw Problem(Self.usage) }
+        while let next = rest.popFirst() {
+            if next == "--" {
+                values += rest
+                break
+            }
+            guard next.hasPrefix("-"), next != "-" else {
+                values.append(next)
+                continue
+            }
+            let parts = next.drop { $0 == "-" }.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            let flag = parts.first ?? ""
+            if flag == "help" || next == "-h" { throw Problem(Self.usage) }
+            guard Self.flags[name]!.contains(flag), options[flag] == nil else { throw Problem("Unknown or repeated flag \(next).\n\n" + Self.usage) }
+            // Someone who writes --public=no doesn’t want it public.
+            guard flag != "public" || parts.count == 1 else { throw Problem("--public takes no value.") }
+            guard let value = parts.count > 1 ? parts[1] : flag == "public" ? "yes" : rest.popFirst() else { throw Problem("\(next) needs a value.") }
             options[flag] = value
         }
-        values = Array(rest)
         let fits = switch name {
         case .send: true
         case .reply: !values.isEmpty
@@ -117,7 +126,7 @@ struct FeedbackCommand {
         if name == .help { throw Problem(Self.usage) }
         if let match = repository { return try await run(on: match, as: .tool()) }
         guard let place = options["to"] ?? Self.installedPlace() else {
-            throw Problem("Say where feedback goes with -to.")
+            throw Problem("Say where feedback goes with --to.")
         }
         return try await run(at: Place(place))
     }
@@ -225,7 +234,7 @@ extension FeedbackCommand {
                                  as account: GitHubAccount) async throws -> [String: Any] {
         let repository = try await account.look(up: match.name)
         guard repository.isPrivate || options["public"] != nil else {
-            throw Problem("Anyone can read \(match.name). Add -public to send there anyway.")
+            throw Problem("Anyone can read \(match.name). Add --public to send there anyway.")
         }
         guard question != nil || repository.takesIssues else { throw Problem("\(match.name) doesn’t take issues.") }
         guard account.takes(reviewed.draft.files, in: match.name) else {

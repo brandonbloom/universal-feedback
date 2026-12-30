@@ -60,17 +60,18 @@ final class GitHubAccountTests: XCTestCase {
         do {
             _ = try await quiet.run(on: match, as: account)
             XCTFail("Sent in public without being told to")
-        } catch { XCTAssertTrue(error.localizedDescription.contains("-public"), error.localizedDescription) }
+        } catch { XCTAssertTrue(error.localizedDescription.contains("--public"), error.localizedDescription) }
         var posts = await server.posts
         XCTAssertTrue(posts.isEmpty)
-        let sent = try await FeedbackCommand(.send, ["-public"] + start).run(on: match, as: account)
+        let sent = try await FeedbackCommand(.send, ["--public"] + start).run(on: match, as: account)
         XCTAssertEqual(sent["report"] as? String, "https://api.github.com/repos/example/board/issues/1")
         posts = await server.posts
         XCTAssertEqual(posts, ["/repos/example/board/issues"])
         do {
-            _ = try await FeedbackCommand(.send, ["-public"] + start).run(on: match, as: GitHubAccount())
+            _ = try await FeedbackCommand(.send, ["--public"] + start).run(on: match, as: GitHubAccount())
             XCTFail("Sent while signed out")
         } catch { XCTAssertEqual(error.localizedDescription, GitHubAccount.signedOut) }
+        XCTAssertThrowsError(try FeedbackCommand(.send, ["--public=no"] + start))
         XCTAssertNil(try FeedbackCommand(.send, ["-to", "57704", "-message", "x"]).repository)
         XCTAssertNil(try FeedbackCommand(.send, ["-to", "https://feedback.example.org/device/", "-message", "x"]).repository)
         XCTAssertEqual(try FeedbackCommand(.read, ["https://api.github.com/repos/example/board/issues/1"]).repository?.name, "example/board")

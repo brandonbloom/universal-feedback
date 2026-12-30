@@ -31,17 +31,17 @@ func TestPackFinishedReport(t *testing.T) {
 		}
 	}
 	output := filepath.Join(dir, "out.ufb")
-	if err := pack([]string{"-from", filepath.Join(dir, "report"), output}); err != nil {
+	if err := run([]string{"pack", "--from", filepath.Join(dir, "report"), output}); err != nil {
 		t.Fatal(err)
 	}
 	r := open(t, output)
 	if string(r.Markdown) != source || !slices.Equal(r.Paths(), []string{"attachments/order.png"}) {
 		t.Error(string(r.Markdown), r.Paths())
 	}
-	if err := pack([]string{"-message", "overwrite", output}); err == nil {
+	if err := run([]string{"pack", "--message", "overwrite", output}); err == nil {
 		t.Error("overwrote an existing file")
 	}
-	if err := pack([]string{"-from", output, "-subject", "x", output + ".2"}); err == nil {
+	if err := run([]string{"pack", "--from", output, "--subject", "x", output + ".2"}); err == nil {
 		t.Error("ignored a flag")
 	}
 }
@@ -53,10 +53,10 @@ func TestScrub(t *testing.T) {
 	if err := os.WriteFile(log, []byte("sam sample"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := pack([]string{"-message", "sam", "-app", "sam", "-field", "team=x=y", input, log}); err != nil {
+	if err := run([]string{"pack", "--message", "sam", "--app", "sam", "--field", "team=x=y", input, log}); err != nil {
 		t.Fatal(err)
 	}
-	if err := scrub([]string{"-pattern", `\bsam\b`, input, output}); err != nil {
+	if err := run([]string{"scrub", "--pattern", `\bsam\b`, input, output}); err != nil {
 		t.Fatal(err)
 	}
 	original, result := open(t, input), open(t, output)
@@ -77,10 +77,10 @@ func TestRefuseBinaryScrub(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := path + ".ufb"
-	if err := pack([]string{input, path}); err != nil {
+	if err := run([]string{"pack", input, path}); err != nil {
 		t.Fatal(err)
 	}
-	if err := scrub([]string{"-pattern", "word", input, input + ".out"}); err == nil {
+	if err := run([]string{"scrub", "--pattern", "word", input, input + ".out"}); err == nil {
 		t.Error("accepted a binary file")
 	}
 	if _, err := os.Stat(input + ".out"); !os.IsNotExist(err) {

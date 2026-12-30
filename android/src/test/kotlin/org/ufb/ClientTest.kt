@@ -105,7 +105,7 @@ class ClientTest {
         }
     }
 
-    /** Run with UFB_TEST_SINK set to the origin of a disposable `ufb sink -tracker`. */
+    /** Run with UFB_TEST_SINK set to the origin of a disposable `ufb sink --tracker`. */
     @Test fun liveSink() {
         val origin = System.getenv("UFB_TEST_SINK")
         org.junit.Assume.assumeNotNull(origin)
