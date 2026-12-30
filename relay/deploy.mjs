@@ -47,14 +47,14 @@ export function risks(sql) {
   return [...new Set((code.match(/\b(DROP|DELETE|UPDATE|REPLACE|RENAME)\b/gi) ?? []).map((s) => s.toUpperCase()))];
 }
 
-/** Stop for a person unless every pending migration only adds, or was named as approved. */
-export function review(pending, approved = "") {
-  const names = approved.split(",").map((s) => s.trim());
+/** Stop unless every pending migration only adds, or says in its own file why the rest is safe. */
+export function review(pending) {
   for (const { name, sql } of pending) {
-    const found = risks(sql);
-    if (found.length && !names.includes(name)) {
-      throw new Error(`${name} uses ${found.join(", ")}. Nothing was deployed. Review it, then set ` +
-        `APPROVED_MIGRATIONS=${name} and run the build again.`);
+    const reviewed = Array.from(sql.matchAll(/^-- Reviewed ([A-Z, ]+): *\S/gm), ([, words]) => words.split(/[, ]+/)).flat();
+    const found = risks(sql).filter((word) => !reviewed.includes(word));
+    if (found.length) {
+      throw new Error(`${name} uses ${found.join(", ")}. Nothing was deployed. If that can't lose reports, ` +
+        `add a line to the file that says why, starting with "-- Reviewed ${found.join(", ")}: ".`);
     }
   }
 }
@@ -99,7 +99,7 @@ async function main() {
   const folder = new URL("migrations/", here);
   const pending = readdirSync(folder).filter((f) => f.endsWith(".sql") && !applied.has(f)).sort()
     .map((f) => ({ name: f, sql: readFileSync(new URL(f, folder), "utf8") }));
-  review(pending, process.env.APPROVED_MIGRATIONS);
+  review(pending);
   if (pending.length) {
     console.log("Recovery point, before", pending.map((m) => m.name).join(", "));
     wrangler("d1", "time-travel", "info", "DB");

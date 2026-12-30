@@ -76,6 +76,12 @@ bin/ufb send reviewed.ufb
 bin/ufb reports
 ```
 
+To write a report and send it in one step, use `-message` with any of the flags and files that [`pack`](#write-a-report-offline) takes. If it fails after writing, the CLI saves the report and says how to send the same one again.
+
+```sh
+bin/ufb send -message "Playback paused" -subject "Playback issue" README.md
+```
+
 Set `UFB_URL` to any page of the site that should get the report. The CLI reads the site's description, prints where the report goes and who can read it, then sends it. Check the exit status. To retry, run the same command again.
 
 If the receiver is a [tracker](tracker.html), the answer includes a `report` address. Use it to follow up.
@@ -86,7 +92,32 @@ echo "It works now." | bin/ufb reply ADDRESS -
 bin/ufb remove ADDRESS
 ```
 
-Use `reply ADDRESS FILE.ufb` to answer with files. Only a tracker on your own computer works today, because the CLI can't sign in yet.
+Use `reply ADDRESS FILE.ufb` to answer with files. The CLI can't sign in, so these commands work only where nobody has to. For a private tracker that knows your Mac app, use `ufb app`.
+
+<h2 id="app">Send as the Mac app</h2>
+
+macOS lets only an app prove itself to a tracker, so the [Mac app](macos.html) has commands of its own. No window opens, and they work while the app is running. The tracker sees the same Mac as when you send from the form.
+
+```sh
+bin/ufb app send -message "Playback paused" -subject "Playback issue" README.md
+bin/ufb app reports
+bin/ufb app read ADDRESS
+bin/ufb app reply -message "It works now." ADDRESS
+```
+
+Feedback goes where the installed app sends it. Use `-to` for another tracker’s [address for devices](https://github.com/brandonbloom/universal-feedback/tree/main/relay#phones-without-a-sign-in) or a port on this Mac. Set `UFB_APP` to use another copy of the app.
+
+These commands skip the questions that the form asks before sending, and the app doesn’t list what they send under **Sent**. `send` and `reply` print an ID first. After an error, repeat the command with that `-id` and the same content, so it can’t arrive twice.
+
+## Test without the real tracker
+
+This runs the tracker’s own code with made-up reports. Everything stays in memory.
+
+```sh
+npm ci --prefix relay
+npm run samples --prefix relay
+UFB_URL=http://localhost:8790 bin/ufb send -message "Playback paused"
+```
 
 ## Work with a private tracker
 

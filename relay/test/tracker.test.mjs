@@ -13,7 +13,7 @@ const item = {
 
 test("the list links to reports without showing their messages", async () => {
   const html = await tracker({ reports: [item], next: "?after=" + item.id }).text();
-  assert.ok(html.includes(`href="/tracker/${item.id}#here"`));
+  assert.ok(html.includes(`href="/tracker/${item.id}#3"`));
   assert.ok(html.includes(`href="/tracker?after=${item.id}"`));
   assert.match(html, /Needs your reply/);
   assert.match(html, /&lt;img src=x&gt;/);

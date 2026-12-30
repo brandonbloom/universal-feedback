@@ -6,7 +6,7 @@ import { detail, labels, security, tracker, trouble } from "./tracker.mjs";
 const maxBytes = 32 << 20;
 const maxText = 512 << 10;
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-export const current = "number IS NOT NULL AND removed=0";
+export const current = "own_number IS NOT NULL AND removed=0";
 const now = () => Math.floor(Date.now() / 1000);
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const json = data => Response.json(data, { headers });
@@ -102,9 +102,11 @@ async function insist(db, row, change) {
 const find = (db, id, subject) =>
   db.prepare("SELECT * FROM reports WHERE id=? AND subject=?").bind(id, subject).first();
 
-/** What a report is to its reporter. Older reports keep the number they had when everyone shared one count. */
-export const ownNumber = "coalesce(own_number,number)";
-export const ownRef = row => "#" + (row.own_number ?? row.number);
+/** What a report is to its reporter. */
+export const ownRef = row => "#" + row.own_number;
+
+/** The code finds the report, and the number is only for people. So a link still works if the number changed. */
+export const pagePath = (row, search = "") => `/tracker/${codeOf(row.storage_id)}${search}${ownRef(row)}`;
 
 /**
  * Find a report by its code, whoever sent it, or by the reporter's own number for it.
@@ -112,7 +114,7 @@ export const ownRef = row => "#" + (row.own_number ?? row.number);
  */
 export async function lookup(db, name, subject) {
   if (/^#?[1-9]\d{0,6}$/.test(name))
-    return db.prepare(`SELECT * FROM reports WHERE subject=? AND ${ownNumber}=?`).bind(subject, Number(name.replace("#", ""))).first();
+    return db.prepare(`SELECT * FROM reports WHERE subject=? AND own_number=?`).bind(subject, Number(name.replace("#", ""))).first();
   const start = readCode(name);
   return start ? db.prepare("SELECT * FROM reports WHERE storage_id>=? AND storage_id<?").bind(start, start + "~").first() : null;
 }
@@ -121,7 +123,7 @@ export async function lookup(db, name, subject) {
 async function owned(db, id, subject) {
   const row = uuid.test(id) ? await find(db, id, subject) : await lookup(db, id, subject);
   check(row?.subject === subject, 404, missing);
-  check(row && row.number !== null, 404, missing);
+  check(row && row.own_number !== null, 404, missing);
   check(!row.removed, 410, "This report was removed.");
   return row;
 }
@@ -132,7 +134,7 @@ async function owned(db, id, subject) {
  */
 async function readable(db, id, { subject, team }) {
   const row = team && !uuid.test(id) && await lookup(db, id, subject);
-  return row && row.number !== null && !row.removed ? row : owned(db, id, subject);
+  return row && row.own_number !== null && !row.removed ? row : owned(db, id, subject);
 }
 
 async function receive(request) {
@@ -191,9 +193,8 @@ async function submit(request, env, subject, base) {
     for (const { path } of files)
       progress.push({ path, keys: bodies.has(path) ? [await stage(env, storageID, bodies.get(path))] : [] });
     await env.DB.prepare(`INSERT INTO reports
-      (storage_id,id,subject,received,manifest,progress,revision,ready,updated,number,own_number)
-      SELECT ?,?,?,?,?,?,?,1,?,coalesce(max(number),0)+1,coalesce(max(${ownNumber}) FILTER (WHERE subject=?),0)+1
-      FROM reports WHERE true ON CONFLICT(id,subject) DO NOTHING`)
+      (storage_id,id,subject,received,manifest,progress,revision,ready,updated,own_number)
+      SELECT ?,?,?,?,?,?,?,1,?,coalesce(max(own_number),0)+1 FROM reports WHERE subject=? ON CONFLICT(id,subject) DO NOTHING`)
       .bind(storageID, id, subject, new Date().toISOString(), manifest, JSON.stringify(progress),
         crypto.randomUUID(), now(), subject).run();
     const saved = await find(env.DB, id, subject);
@@ -203,8 +204,8 @@ async function submit(request, env, subject, base) {
 }
 
 /** The page is for a browser, which signs in. Only `base` differs for a phone. */
-function addresses(base, { id, storage_id }) {
-  return { report: `${base}/reports/${id}`, page: `${new URL(base).origin}/tracker/${codeOf(storage_id)}` };
+function addresses(base, row) {
+  return { report: `${base}/reports/${row.id}`, page: new URL(base).origin + pagePath(row) };
 }
 
 export const waiting = (row, reply) => stored(JSON.parse(row.progress), reply).filter(file => !file.keys.length).map(file => file.path);
@@ -295,7 +296,7 @@ async function history(db, { subject, team }, { after, from, mine = !team, query
   const cursor = from ?? (after ? await readable(db, after, { subject, team }) : undefined);
   const { results } = await db.prepare(`SELECT * FROM reports WHERE (? OR subject=?) AND ${current}
     AND (received,storage_id) ${from ? "<=" : "<"} (?,?)
-    AND (?='' OR '#' || ${ownNumber} = '#' || ltrim(?,'#') OR substr(storage_id,1,11)=? OR instr(lower(${words}), lower(?)))
+    AND (?='' OR '#' || own_number = '#' || ltrim(?,'#') OR substr(storage_id,1,11)=? OR instr(lower(${words}), lower(?)))
     ORDER BY received DESC,storage_id DESC LIMIT 51`)
     .bind(mine ? 0 : 1, subject, cursor?.received ?? "Z", cursor?.storage_id ?? "", query, query, readCode(query) ?? "", query).all();
   const more = results.length > 50 && results.pop();
@@ -330,7 +331,7 @@ async function listing(request, db, who, base, row) {
   let from;
   let { rows, next } = await history(db, who, { after, mine, query });
   // Someone can follow a link to a report that is too old for the first page.
-  if (row && !query && !rows.some(({ number }) => number === row.number) && row.status !== "needs_info")
+  if (row && !query && !rows.some(({ storage_id }) => storage_id === row.storage_id) && row.status !== "needs_info")
     ({ rows, next } = await history(db, who, { from: from = row, mine }));
   const part = Boolean(after || from);
   const { results: waiting } = part || query ? { results: [] } : await db.prepare(`SELECT * FROM reports
@@ -447,7 +448,7 @@ async function userRoute(request, env, who, prefix) {
   const row = await (viewing ? readable(db, id, who) : owned(db, id, subject));
   // Links from before there were codes still work. They and the reporter's own number turn into the code.
   if (route === "GET tracker" && id !== codeOf(row.storage_id))
-    return new Response(null, { status: 302, headers: { ...headers, Location: `/tracker/${codeOf(row.storage_id)}${new URL(request.url).search}` } });
+    return new Response(null, { status: 302, headers: { ...headers, Location: pagePath(row, new URL(request.url).search) } });
   if (route === "GET tracker") return detail(await pageItem(base, row, subject), await listing(request, db, who, base, row));
   if (route === "POST tracker reply") return answerForm(request, env, row);
   if (route === "GET reports") return json(describe(base, row, true));

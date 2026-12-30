@@ -46,7 +46,7 @@ test("people send, find and follow only their own feedback", async t => {
   const { one, two, db } = await setup(t);
   const sent = await one.ok("send_report", { message: "The list lost its order.", subject: "Lost order", app: "Lists" });
   assert.equal(sent.number, "#1");
-  assert.equal(sent.page, "https://feedback.fulbloom.com/tracker/" + sent.ref);
+  assert.equal(sent.page, `https://feedback.fulbloom.com/tracker/${sent.ref}#1`);
   const { reports } = await one.ok("list_reports", { search: "ORDER" });
   assert.deepEqual(reports.map(({ ref, number, subject, status }) => [ref, number, subject, status]), [[sent.ref, "#1", "Lost order", "received"]]);
   const report = await one.ok("read_report", { report: "1" });
@@ -85,7 +85,7 @@ test("only the team's agents reach other people's feedback and change its status
   assert.match((await team.ok("read_report", { report: "#1" })).markdown, /Two/, "A number is the person's own");
   assert.deepEqual((await team.ok("list_reports", { mine: true })).reports.map(({ ref }) => ref), [own]);
   const { revision, page } = await team.ok("read_report", { report: theirs });
-  assert.equal(page, "https://feedback.fulbloom.com/tracker/" + theirs);
+  assert.equal(page, `https://feedback.fulbloom.com/tracker/${theirs}#1`);
   await team.refused("reply_to_report", { report: theirs, message: "Hi" }, /Only the person who sent/);
   const asked = await team.ok("update_report", { report: theirs, revision, status: "needs_info", message: "Which screen?" });
   assert.equal(asked.status, "needs_info");

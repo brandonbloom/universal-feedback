@@ -3,7 +3,6 @@ import SwiftUI
 import Carbon.HIToolbox
 @_spi(Apps) import UFBUI
 
-@main
 struct FeedbackApp: App {
     @NSApplicationDelegateAdaptor(MenuAgent.self) var agent
     var body: some Scene {

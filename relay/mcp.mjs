@@ -3,7 +3,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { writeReport } from "../web/report.js";
 import { codeOf, readCode } from "./code.mjs";
-import { current, handle, lookup, ownRef, pictureType, waiting, words } from "./storage.mjs";
+import { current, handle, lookup, ownRef, pagePath, pictureType, waiting, words } from "./storage.mjs";
 import { labels } from "./tracker.mjs";
 
 const tracker = "https://feedback.fulbloom.com";
@@ -50,7 +50,7 @@ function serve(env, { subject, team }) {
   /** Find a report that this person may read. */
   async function open(ref) {
     const row = await lookup(env.DB, ref, subject);
-    if (!row || row.number === null || row.removed || !team && row.subject !== subject) throw new Refusal("There is no such report, or it isn't yours.");
+    if (!row || row.own_number === null || row.removed || !team && row.subject !== subject) throw new Refusal("There is no such report, or it isn't yours.");
     return row;
   }
 
@@ -94,10 +94,11 @@ function serve(env, { subject, team }) {
     },
     annotations: reading,
   }, async ({ search = "", status = "", mine, before }) => {
-    const last = before ? (await open(before)).number : 1e9;
+    const last = before && await open(before);
     const { results } = await env.DB.prepare(`SELECT * FROM reports WHERE ${current} AND (? OR subject=?)
-      AND (?='' OR status=?) AND (?='' OR instr(lower(${words}), lower(?))) AND number < ? ORDER BY number DESC LIMIT ${pageSize + 1}`)
-      .bind(team && !mine ? 1 : 0, subject, status, status, search, search, last).all();
+      AND (?='' OR status=?) AND (?='' OR instr(lower(${words}), lower(?)))
+      AND (received,storage_id) < (?,?) ORDER BY received DESC,storage_id DESC LIMIT ${pageSize + 1}`)
+      .bind(team && !mine ? 1 : 0, subject, status, status, search, search, last?.received ?? "Z", last?.storage_id ?? "").all();
     const more = results.length > pageSize && results.pop();
     return answer({
       reports: results.map(row => {
@@ -126,7 +127,7 @@ function serve(env, { subject, team }) {
     return answer({
       note: untrusted, ...names(row), reporter: reporter(row), received: row.received, status: row.status,
       revision: team ? row.revision : undefined,
-      page: `${tracker}/tracker/${codeOf(row.storage_id)}`,
+      page: tracker + pagePath(row),
       markdown: cut(JSON.parse(row.manifest).markdown), files: listed(files.filter(({ reply }) => !reply)),
       conversation, leftOut: all.length - conversation.length || undefined,
     });
@@ -172,7 +173,7 @@ function serve(env, { subject, team }) {
   }, async ({ message, ...fields }) => {
     const { markdown } = await writeReport({ message, fields: { ...fields, via: "Feedback MCP" } });
     const { ref: number, page } = await (await ask(env, user, "/feedback", { type: "text/markdown", body: markdown })).json();
-    return answer({ ref: page.split("/").at(-1), number, page });
+    return answer({ ref: new URL(page).pathname.split("/").at(-1), number, page });
   });
 
   tool("reply_to_report", {
