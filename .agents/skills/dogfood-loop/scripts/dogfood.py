@@ -28,7 +28,7 @@ async def connect(*, operator=True, confirmation=""):
         env["UFB_EVIDENCE_HELPER"] = os.getenv("UFB_EVIDENCE_HELPER", str(helper))
     server = StdioServerParameters(
         env=env,
-        command=str(root / "bin" / "ufb"),
+        command=str(root / "bin" / "ufb-server"),
         args=args,
     )
     async with stdio_client(server) as (rx, tx), ClientSession(rx, tx) as session:

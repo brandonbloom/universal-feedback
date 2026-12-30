@@ -152,13 +152,7 @@ extension Connection {
         }
         guard body.count <= limit else { throw InvalidReport("This report is larger than the site accepts.") }
 
-        let data = try await request("POST", url, type: type, body: body)
-        // The report is stored, whatever the answer says.
-        let answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        let uploads = answer["uploads"] as? [String: String] ?? [:]
-        func link(_ name: String) -> URL? { (answer[name] as? String).flatMap { try? resolve($0, from: url) } }
-        var delivery = Delivery(ref: answer["ref"] as? String, page: link("page"), report: link("report"),
-                                missing: uploads.keys.sorted())
+        var (delivery, uploads) = delivery(try await request("POST", url, type: type, body: body), from: url)
         await stored(delivery)
         for path in delivery.missing {
             guard sending.later.contains(path), let file = report.files[path], let address = uploads[path]
@@ -167,6 +161,22 @@ extension Connection {
             delivery.missing.removeAll { $0 == path }
         }
         return delivery
+    }
+
+    /// Send a finished report as it is. The receiver checks it.
+    @_spi(Apps) public func send(_ finished: Data, type: String, to destination: Site.Destination) async throws -> Delivery {
+        let url = try checkAddress(destination.url)
+        guard destination.accepts.contains(type) else { throw InvalidReport("This site doesn’t accept this kind of report.") }
+        guard finished.count <= destination.maxBytes ?? .max else { throw InvalidReport("This report is larger than the site accepts.") }
+        return delivery(try await request("POST", url, type: type, body: finished), from: url).delivery
+    }
+
+    private func delivery(_ data: Data, from url: URL) -> (delivery: Delivery, uploads: [String: String]) {
+        // The report is stored, whatever the answer says.
+        let answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        let uploads = answer["uploads"] as? [String: String] ?? [:]
+        func link(_ name: String) -> URL? { (answer[name] as? String).flatMap { try? resolve($0, from: url) } }
+        return (Delivery(ref: answer["ref"] as? String, page: link("page"), report: link("report"), missing: uploads.keys.sorted()), uploads)
     }
 
     private func encode(_ report: Report, accepts: [String]) throws -> (String, Data) {

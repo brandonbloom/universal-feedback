@@ -19,7 +19,7 @@ import (
 
 func mcpCommand() *cli.Command {
 	var origin, queue string
-	return &cli.Command{Name: "mcp", Category: sending, Usage: "let an AI agent write and send reports, over stdio",
+	return &cli.Command{Name: "mcp", Category: agents, Usage: "let an AI agent write and send reports, over stdio",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "receiver", Usage: "HTTPS origin or loopback HTTP `ORIGIN`", Required: true, Destination: &origin},
 			&cli.StringFlag{Name: "queue", Usage: "private local dogfood `DIRECTORY` (operator mode)", Destination: &queue},

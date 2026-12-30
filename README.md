@@ -21,7 +21,7 @@ Run `git lfs install --local` and `git lfs pull` before building the site. The g
 
 ## Start here
 
-Use Go 1.26+, Python 3.12, Graphviz (dot), Make and a modern browser. The [Go CLI](docs/cli.md) builds independently with `make build`. A prebuilt CLI can serve an existing dist directory without Python.
+Use Go 1.26+, Python 3.12, Graphviz (dot), Make and a modern browser. [`ufb-server`](docs/cli.md) builds independently with `make build`. A prebuilt one can serve an existing dist directory without Python.
 
 ```sh
 python3 -m venv .venv
@@ -32,7 +32,7 @@ make serve
 
 Open [the local site](http://127.0.0.1:8787/) and try **Demo**. On the Little List page, click Send feedback, review the optional data and try Save a copy or Send. Sent shows all reports in this single-user demo. Use only sample data on a trusted computer. The receiver has no accounts or network authorization. Never expose it to other users.
 
-`ufb serve` keeps each report as a folder in `feedback`.
+`ufb-server serve` keeps each report as a folder in `feedback`.
 
 ## SDK documentation
 

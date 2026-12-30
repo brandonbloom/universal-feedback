@@ -1,7 +1,7 @@
 import XCTest
 
 /// Drives the sample. One test needs nothing listening, because a failed send keeps the draft.
-/// The other needs `ufb sink` and `TEST_RUNNER_UFB_SINK=1`.
+/// The other needs `ufb-server sink` and `TEST_RUNNER_UFB_SINK=1`.
 @MainActor final class FeedbackTests: XCTestCase {
     private let app = XCUIApplication()
     private let words = "The list jumps to the top."

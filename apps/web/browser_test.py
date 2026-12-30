@@ -982,7 +982,7 @@ def main():
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         ufb = str(folder / "ufb")
-        subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb"], cwd=ROOT, check=True)
+        subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb-server"], cwd=ROOT, check=True)
         base = f"http://127.0.0.1:{port}"
         receiver = subprocess.Popen([ufb, "sink", "--tracker", "--port", str(port), "--dir", tmp + "/feedback"])
         try:

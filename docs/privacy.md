@@ -25,7 +25,7 @@ If the report is about a security hole, [find a private contact](security.html) 
 - Binary downloads use attachment disposition and a generic media type. Display labels as text. Do not execute content.
 - The web composer can replace a whole identifier in the subject, message, filenames and UTF-8 text attachments before export or submission. Enter an identifier in the draft and choose **Preview scrub**, then **Apply changes**. Matching is case-sensitive. Edited files become plain text. Remove unsupported files and files over 4 MiB before using this option. Review the result and any remaining collector metadata.
 - To remove a report you sent to a tracker, open it under **Sent** and choose **Remove report**. Removal can't reach copies elsewhere.
-- The [Go CLI](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
+- [`ufb-server`](cli.html) can screen a bundle offline or scrub a copy using a regular expression. It checks literal text. Encoded values, escaped JSON strings and sensitive media can evade matching. Inspect the copy before sharing. Screenshots, audio, video and other binary attachments require separate review.
 - The [local receiver](receiver.html) keeps each report as it was sent and doesn't scan it. The [MCP read tool](mcp.html) limits results to reports sent in its session. Draft previews and exports still expose the full report to the host.
 
 [Annotations](annotations.html) can expose a page URL, selector or quotation independently of a masked image. Review both before sharing.

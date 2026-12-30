@@ -2,6 +2,7 @@
 import ImageIO
 import SwiftUI
 import UFB
+import UFBCommands
 @_spi(Apps) import UFBUI
 
 /// Every screen with made-up feedback, to try by hand next to the real app.
@@ -345,7 +346,7 @@ private struct SampleTaker: Taker {
 
 extension GitHubAccount {
     /// Someone made up, who can push to every repository that anyone types.
-    static let sample = GitHubAccount(person: "sam-example", connection: .sampleGitHub) { SignedIn(person: "sam-example", token: "sample") }
+    static let sample = GitHubAccount(person: "sam-example", connection: .sampleGitHub) { GitHubTool.Account(person: "sam-example", token: "sample") }
 }
 
 private extension Connection {

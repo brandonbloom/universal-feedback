@@ -1,12 +1,12 @@
 # Go receiver
 
-`ufb sink` receives reports on your own computer. It follows the [sink spec](sink.html) and keeps each report as a folder you can open without any software.
+`ufb-server sink` receives reports on your own computer. It follows the [sink spec](sink.html) and keeps each report as a folder you can open without any software.
 
 ```sh
-bin/ufb sink --tracker --dir "$(mktemp -d)" --name "Little List" --visibility private
+bin/ufb-server sink --tracker --dir "$(mktemp -d)" --name "Little List" --visibility private
 ```
 
-It listens on `http://127.0.0.1:8788`. Send it something with the [CLI](cli.html), or with nothing but curl.
+It listens on `http://127.0.0.1:8788`. Send it something with [`ufb`](cli.html), or with nothing but curl.
 
 ```sh
 curl -H 'Content-Type: text/markdown' -d 'Captions stop after the ad.' http://127.0.0.1:8788/feedback
@@ -26,7 +26,7 @@ There are no accounts. With `--tracker`, everyone on this computer counts as the
 
 <h2 id="serve">Receiver with the site and Studio</h2>
 
-`ufb serve` is `ufb sink --tracker` with this site, Studio and the demo in front of it. It keeps each report as a folder in `--dir`. It is for one trusted user on loopback.
+`ufb-server serve` is `ufb-server sink --tracker` with this site, Studio and the demo in front of it. It keeps each report as a folder in `--dir`. It is for one trusted user on loopback.
 
 ### Run a disposable inbox
 
@@ -35,7 +35,7 @@ With the Go toolchain installed, run this from the repository root. Choose an un
 ```sh
 inbox=$(mktemp -d)
 echo "$inbox"
-go run ./cmd/ufb serve --site '' --dir "$inbox/feedback" --port 18787
+go run ./cmd/ufb-server serve --site '' --dir "$inbox/feedback" --port 18787
 ```
 
 Use synthetic data. Read the site description at `http://127.0.0.1:18787/.well-known/ufb.json`. Restart with the same folder to resume.
@@ -47,7 +47,7 @@ The server checks the connecting peer, Host, Origin and browser fetch metadata. 
 For a private test, use the disposable directory above and start a separate receiver on the required address, `127.0.0.1:57704`.
 
 ```sh
-go run ./cmd/ufb serve --site '' --dir "$inbox/docs" --port 57704 --docs-feedback
+go run ./cmd/ufb-server serve --site '' --dir "$inbox/docs" --port 57704 --docs-feedback
 ```
 
 This trusts **every page and script** on each of these origins to submit reports and files, including unrelated pages and any process serving the local preview port.
@@ -65,7 +65,7 @@ Stop the receiver or restart without `--docs-feedback` to disable access. Leave 
 Only on a private development machine, opt into treating local browser messages as the operator's own feedback. Use a private, existing `approved` directory in the same queue that the MCP operator reads. Leave this option off on shared machines.
 
 ```sh
-ufb serve --port 57704 --docs-feedback --dir "$queue/feedback" \
+ufb-server serve --port 57704 --docs-feedback --dir "$queue/feedback" \
   --local-sender-dir "$queue/approved"
 ```
 

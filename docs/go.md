@@ -1,6 +1,6 @@
 # Go SDK
 
-The root package writes, reads and sends reports as the [sink spec](sink.html) and [tracker spec](tracker.html) describe. The [CLI](cli.html) uses the same API. Run `go doc -all .` in the checkout for exported types and methods.
+The root package writes, reads and sends reports as the [sink spec](sink.html) and [tracker spec](tracker.html) describe. [`ufb-server`](cli.html) uses the same API. Run `go doc -all .` in the checkout for exported types and methods.
 
 <h2 id="go-embedding">Embedding</h2>
 

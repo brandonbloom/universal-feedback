@@ -20,7 +20,7 @@ AGENTS = Path.home() / "Library/LaunchAgents"
 COMPOSER_JOB = "com.fulbloom.ufb.composer"
 RECEIVER_JOB = "com.fulbloom.ufb.receiver"
 UPDATER_JOB = "com.fulbloom.ufb.updater"
-APP_INPUTS = ["apps/macos", "apps/safari", "swift", "extension", "web"]
+APP_INPUTS = ["apps/macos", "apps/safari", "cli", "swift", "extension", "web"]
 GO_INPUTS = {"go.mod", "go.sum", "cmd", "receiver", "sink"}
 STUDIO_INPUTS = ["apps/web", "web"]
 # macOS ties Screen Recording and folder permissions to the signature. An
@@ -81,7 +81,7 @@ def build_receiver(work):
             if asset.suffix in {".html", ".css", ".js"}:
                 shutil.copy(asset, site / target, follow_symlinks=False)
     binary = product / "ufb"
-    run("go", "-C", work, "build", "-o", binary, "./cmd/ufb")
+    run("go", "-C", work, "build", "-o", binary, "./cmd/ufb-server")
     sign(binary, "--identifier=" + RECEIVER_JOB)
     return product
 

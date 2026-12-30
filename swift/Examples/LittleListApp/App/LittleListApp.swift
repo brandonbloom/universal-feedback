@@ -6,7 +6,7 @@ import UFBUI
 struct LittleListApp: App {
     @State private var showingFeedback = false
 
-    // `ufb sink` on this Mac, which the simulator can reach.
+    // `ufb-server sink` on this Mac, which the simulator can reach.
     private let receiver = Site.Destination(url: URL(string: "http://127.0.0.1:8788/feedback")!)
 
     var body: some Scene {

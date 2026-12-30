@@ -84,7 +84,7 @@ case "$project" in
   go|cli|receiver)
     case "$project" in
       go) package=. ;;
-      cli) package=./cmd/ufb ;;
+      cli) package=./cmd/ufb-server ;;
       receiver) package=./receiver ;;
     esac
     if [[ "$project" == go ]]; then go run ./examples/go; fi
@@ -96,6 +96,7 @@ case "$project" in
     fi ;;
   swift)
     swift test --package-path swift
+    swift test --package-path cli
     # The manifest that other apps depend on.
     swift build
     swift build --package-path swift/Examples/LittleList ;;
@@ -110,7 +111,7 @@ case "$project" in
     make extension
     python tests/extension.py ;;
   live)
-    make build site
+    make build cli site
     python tests/live.py ;;
   android)
     gradle -p android testDebugUnitTest assembleRelease

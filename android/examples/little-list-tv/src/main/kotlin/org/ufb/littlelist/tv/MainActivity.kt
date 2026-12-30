@@ -12,7 +12,7 @@ import org.ufb.Destination
 import org.ufb.tv.TvFeedback
 
 class MainActivity : Activity() {
-    // `ufb sink` on your computer, after `adb reverse tcp:8788 tcp:8788`.
+    // `ufb-server sink` on your computer, after `adb reverse tcp:8788 tcp:8788`.
     private val receiver = Destination("http://127.0.0.1:8788/feedback")
 
     private val feedback by lazy {

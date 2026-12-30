@@ -27,7 +27,7 @@ def affected(path):
         return {"docs", "swift", "web"}
     if path.startswith("spec/"):
         return {"docs", "sink"}
-    if path == "cmd/ufb/sink.go":
+    if path == "cmd/ufb-server/sink.go":
         return {"sink", "cli"}
     if len(p.parts) == 1 and p.suffix == ".go":
         return {"go"} if path.endswith("_test.go") else {"go", "sink", "cli"}
@@ -36,12 +36,12 @@ def affected(path):
     if path.startswith("receiver/"):
         return {"receiver"} if path.endswith("_test.go") else {"receiver", "cli"}
     if path.startswith(".agents/skills/dogfood-loop/") or path in {
-        "cmd/ufb/queue.go", "cmd/ufb/evidence.go", "cmd/ufb/mcp.go", "tests/dogfood.py"
+        "cmd/ufb-server/queue.go", "cmd/ufb-server/evidence.go", "cmd/ufb-server/mcp.go", "tests/dogfood.py"
     }:
         return {"cli", "dogfood"} if path.startswith("cmd/") else {"dogfood"}
     if path.startswith("ci/evidence/"):
         return {"macos"}
-    if path.startswith("cmd/ufb/"):
+    if path.startswith("cmd/ufb-server/"):
         return {"cli"}
     if path.startswith("web/examples/little-list/"):
         return {"docs", "live"}
@@ -53,6 +53,8 @@ def affected(path):
         return {"swift"}
     if path.startswith("swift/"):
         return {"swift"} if path.startswith("swift/Tests/") else {"swift", *APPLE}
+    if path.startswith("cli/"):
+        return {"swift", "macos"}
     if path.startswith("android/"):
         return {"android"}
     if path.startswith("ci/ios/"):

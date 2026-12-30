@@ -6,8 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
-- **`ufb` takes flags in the usual form**, such as `--message`, anywhere on the line, and `ufb COMMAND --help` describes each command. One dash still works. Building it needs Go 1.26.
-- **Send feedback from the [command line](cli.html#send-and-follow) in one step** with `ufb send --message`. On a Mac, [`ufb app`](cli.html#app) sends, lists, reads and replies as the installed Mac app, for a private tracker that knows it or GitHub Issues.
+- **The Go command is now `ufb-server`.** It keeps `sink`, `serve`, `mcp`, `tracker` and the commands for report files. If an MCP host starts `ufb mcp`, change it to `ufb-server mcp`. Flags are written with two dashes, such as `--port`, and one dash still works. Building it needs Go 1.26.
+- **Send feedback from the [command line](cli.html#send-and-follow)** to a site, a private tracker or GitHub Issues, and follow it there. `ufb` is now written in Swift and sends with the same code as the apps. On a Mac, it can send as the installed app, so a private tracker knows it.
 - **Send feedback to [GitHub Issues](web.html#github).** Choose a repository in the [browser extension](extension.html) or [Bundle Studio](web-app.html), or set `delivery.github` in the web SDK. The [iPhone app](ios.html#github) can do it too. GitHub opens with the issue filled in, and you submit it there. The [Mac app](macos.html#github) sends the issue itself if you’re signed in with GitHub’s `gh` tool, and shows the comments. **Feedback** on this site now works this way too.
 - **Send without a sign-in from an app that a receiver knows.** The [Swift SDK](swift.html#app-proof)'s `AppProof` proves with Apple's App Attest that a report comes from a genuine copy of your app.
 - **Add the [Swift SDK](swift.html) by this repository's address.** Swift Package Manager finds it without a local copy.

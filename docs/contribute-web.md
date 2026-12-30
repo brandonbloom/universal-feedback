@@ -16,12 +16,12 @@ make serve
 
 Open the [local site](http://127.0.0.1:8787/) or [Bundle Studio](http://127.0.0.1:8787/app/). The receiver keeps each report as a folder in `feedback`, in the working directory.
 
-In a second shell, use the [Go CLI](cli.html) to generate a sample for **Open a report**.
+In a second shell, use [`ufb-server`](cli.html) to generate a sample for **Open a report**.
 
 ```sh
-bin/ufb pack --message 'Please add sorting' example.ufb
-bin/ufb inspect example.ufb
-UFB_URL=http://127.0.0.1:8787 bin/ufb send example.ufb
+bin/ufb-server pack --message 'Please add sorting' example.ufb
+bin/ufb-server inspect example.ufb
+bin/ufb send --to 8787 example.ufb
 ```
 
 ## Release the web and Android SDKs
@@ -112,7 +112,7 @@ Select the Feedback scheme. For a signed build configure the signing team for Fe
 1. Invoke the extension on a sample page. Enter a note and subject, save a copy and verify the download before closing.
 2. In **To**, look up a website, then type an email address. Pick each again from the suggestions with the keyboard. Confirm that a lookup sends no draft data and that **Write email** opens the mail app.
 3. Capture a synthetic page and mask a test value if Safari allows it. Deny capture and confirm a note alone still works.
-4. Inspect the file and masked pixels in [Studio](web-app.html). Check the file with `bin/ufb inspect feedback.ufb`.
+4. Inspect the file and masked pixels in [Studio](web-app.html). Check the file with `bin/ufb-server inspect feedback.ufb`.
 5. Inspect **Drafts and history**. Check that clearing history preserves the download.
 
 Verify toolbar invocation, permission prompts, screenshot support and downloads on each platform. The shared Chromium tests cannot establish Safari behavior.

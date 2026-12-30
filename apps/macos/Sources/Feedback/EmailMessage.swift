@@ -41,28 +41,15 @@ struct EmailMessage: Identifiable, Sendable {
             draft.notes.filter { $0.file == file.id }.map { Self.line($0, on: names[file.id]!) }
         }
         parts.append(notes.joined(separator: "\n"))
-        let details = [("From", fields["from"]), ("App", fields["app"]), ("Version", fields["version"]), ("Security", fields["security"])]
-        parts.append(details.compactMap { label, value in value.map { "\(label): \($0)" } }.joined(separator: "\n"))
+        parts.append(GitHubIssues.details(fields))
         if let signature { parts.append(signature) }
         body = parts.filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
-        subject = fields["subject"] ?? Self.firstWords(MessageDocument.words(draft.message)) ?? "Feedback"
+        subject = fields["subject"] ?? GitHubIssues.title(MessageDocument.words(draft.message))
     }
 
     /// One ASCII mailbox with no display name or header syntax, matching web/mail.js.
     static func address(_ text: String) -> String? {
         DestinationPlugin.email.matches(text).first?.name
-    }
-
-    private static func firstWords(_ message: String) -> String? {
-        let lines = message.split(whereSeparator: \.isNewline)
-        guard let line = lines.first(where: { !$0.allSatisfy(\.isWhitespace) }) else { return nil }
-        let words = line.split(whereSeparator: \.isWhitespace)
-        var result = String(words[0].prefix(60))
-        for word in words.dropFirst() {
-            guard result.count + word.count < 60 else { return result + "…" }
-            result += " " + word
-        }
-        return result.count < words[0].count ? result + "…" : result
     }
 
     // "Screenshot.png, near the top left: The label is cut off"

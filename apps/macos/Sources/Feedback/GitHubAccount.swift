@@ -1,5 +1,6 @@
 import SwiftUI
 @_spi(Apps) import UFB
+import UFBCommands
 @_spi(Apps) import UFBUI
 
 /// The GitHub account on this Mac, as GitHub’s own `gh` tool knows it.
@@ -7,23 +8,17 @@ import SwiftUI
 /// UFB keeps only the account’s name. It asks `gh` for the token each time, so signing out there ends it here.
 @MainActor
 final class GitHubAccount: ObservableObject {
-    struct SignedIn: Sendable {
-        let person, token: String
-    }
-
-    nonisolated static let signedOut = "Sign in to GitHub with “gh auth login” in Terminal, then try again."
-
     /// The account’s name, or nil if nobody is signed in.
     @Published private(set) var person: String?
     /// What GitHub said about each repository since the app opened.
     @Published private(set) var repositories: [String: GitHubIssues.Repository] = [:]
-    private let ask: @Sendable () async -> SignedIn?
+    private let ask: @Sendable () async -> GitHubTool.Account?
     private let connection: Connection
 
     /// - Parameters:
     ///   - person: Who was signed in last. Nil until `ask` says.
     ///   - ask: Nobody is signed in unless a test, a sample or `tool` says so.
-    init(person: String? = nil, connection: Connection = .direct, ask: @escaping @Sendable () async -> SignedIn? = { nil }) {
+    init(person: String? = nil, connection: Connection = .direct, ask: @escaping @Sendable () async -> GitHubTool.Account? = { nil }) {
         self.person = person
         self.connection = connection
         self.ask = ask
@@ -33,7 +28,7 @@ final class GitHubAccount: ObservableObject {
     static func tool() -> GitHubAccount { GitHubAccount { await GitHubTool.signedIn() } }
 
     @discardableResult
-    private func current() async -> SignedIn? {
+    private func current() async -> GitHubTool.Account? {
         let found = await ask()
         if person != found?.person {
             person = found?.person
@@ -46,7 +41,7 @@ final class GitHubAccount: ObservableObject {
 
     /// GitHub, as this person.
     func issues() async throws -> GitHubIssues {
-        guard let account = await current() else { throw Problem(Self.signedOut) }
+        guard let account = await current() else { throw Problem(GitHubTool.signedOut) }
         return try GitHubIssues(person: account.person, token: account.token, using: connection)
     }
 
@@ -67,49 +62,6 @@ final class GitHubAccount: ObservableObject {
     func takes(_ files: [Evidence], in name: String) -> Bool {
         files.isEmpty || repositories[name]?.takesFiles == true
             && files.allSatisfy { GitHubIssues.accepts($0.info.mediaType, size: $0.bytes.count) }
-    }
-}
-
-/// Runs `gh`. An app opened from the Dock doesn’t have the shell’s path, so this looks where installers put it.
-enum GitHubTool {
-    static func signedIn() async -> GitHubAccount.SignedIn? {
-        guard let tool = find() else { return nil }
-        // Neither of these contacts GitHub.
-        async let person = run(tool, ["config", "get", "user", "--host", "github.com"])
-        async let token = run(tool, ["auth", "token", "--hostname", "github.com"])
-        guard let person = await person, let token = await token else { return nil }
-        return GitHubAccount.SignedIn(person: person, token: token)
-    }
-
-    static func find(home: URL = .homeDirectory, path: String? = ProcessInfo.processInfo.environment["PATH"]) -> URL? {
-        let places = (path ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
-            + ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin", "/etc/profiles/per-user/\(NSUserName())/bin"]
-            + [".local/bin", ".local/share/mise/shims", ".nix-profile/bin", "bin"].map { home.appendingPathComponent($0).path }
-        return places.map { URL(fileURLWithPath: $0).appendingPathComponent("gh") }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
-    }
-
-    /// What the tool printed, or nil if it failed, printed nothing or took too long.
-    static func run(_ tool: URL, _ arguments: [String], limit: TimeInterval = 10) async -> String? {
-        await withCheckedContinuation { answer in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let process = Process(), output = Pipe()
-                process.executableURL = tool
-                process.arguments = arguments
-                process.environment = ProcessInfo.processInfo.environment
-                    .merging(["GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"]) { $1 }
-                process.standardInput = FileHandle.nullDevice
-                process.standardOutput = output
-                process.standardError = FileHandle.nullDevice
-                do { try process.run() } catch { return answer.resume(returning: nil) }
-                let timer = DispatchWorkItem { process.terminate() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + limit, execute: timer)
-                let data = output.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                timer.cancel()
-                let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                answer.resume(returning: process.terminationStatus == 0 && !text.isEmpty ? text : nil)
-            }
-        }
     }
 }
 
@@ -142,7 +94,7 @@ extension Composer {
         busy = true
         defer { busy = false }
         do { _ = try await github.look(up: match.name) } catch let refusal as RefusedReport where refusal.status == 404 {
-            return Problem.gitHub(refusal, at: match.name).localizedDescription
+            return GitHubRefusal.explaining(refusal, at: match.name).localizedDescription
         } catch {}
         return nil
     }
@@ -151,7 +103,7 @@ extension Composer {
     func issueQuestions(_ match: DestinationMatch, about reviewed: ReviewedDraft, kept: Set<String>) async throws -> [SendQuestion] {
         let repository: GitHubIssues.Repository
         do { repository = try await github.look(up: match.name) } catch {
-            let reason = Problem.gitHub(error, at: match.name)
+            let reason = GitHubRefusal.explaining(error, at: match.name)
             throw reason is Problem || reason is GitHubRefusal ? reason : Problem("Couldn’t reach GitHub. Your draft is still here.")
         }
         guard question != nil || repository.takesIssues else { throw Problem("\(match.name) doesn’t take issues.") }
@@ -180,25 +132,7 @@ extension ReviewedDraft {
             }
             return try await github.open(report.id, title: plain.subject, files: files,
                                          in: github.repository(match.name)) { message($0).body }
-        } catch { throw Problem.gitHub(error, at: match.name) }
-    }
-}
-
-/// GitHub answered, and didn’t take the report.
-struct GitHubRefusal: LocalizedError {
-    let errorDescription: String?
-}
-
-extension Problem {
-    /// GitHub’s refusals in words. Any other error stays as it is, because the report may have arrived.
-    static func gitHub(_ error: Error, at name: String) -> Error {
-        guard let refusal = error as? RefusedReport, (300..<500).contains(refusal.status) else { return error }
-        switch refusal.status {
-        case 401: return GitHubRefusal(errorDescription: "GitHub no longer accepts this sign-in. " + GitHubAccount.signedOut)
-        case 300..<400: return GitHubRefusal(errorDescription: "\(name) has moved. Enter its new address in To.")
-        case 404: return GitHubRefusal(errorDescription: "GitHub can’t find \(name), or your account can’t use it.")
-        default: return GitHubRefusal(errorDescription: ["GitHub refused this", refusal.detail].compactMap { $0 }.joined(separator: ": "))
-        }
+        } catch { throw GitHubRefusal.explaining(error, at: match.name) }
     }
 }
 

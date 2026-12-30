@@ -204,6 +204,25 @@ import FoundationNetworking
         return "![\(words)](\(link.absoluteString))"
     }
 
+    /// The details that someone reading an issue or an email needs. The tool that made the report stays out.
+    public static func details(_ fields: [String: String]) -> String {
+        [("From", "from"), ("App", "app"), ("Version", "version"), ("Security", "security")]
+            .compactMap { label, name in fields[name].map { "\(label): \($0)" } }.joined(separator: "\n")
+    }
+
+    /// The first words of a message, for a report without a subject.
+    public static func title(_ message: String) -> String {
+        let lines = message.split(whereSeparator: \.isNewline)
+        guard let line = lines.first(where: { !$0.allSatisfy(\.isWhitespace) }) else { return "Feedback" }
+        let words = line.split(whereSeparator: \.isWhitespace)
+        var result = String(words[0].prefix(60))
+        for word in words.dropFirst() {
+            guard result.count + word.count < 60 else { return result + "…" }
+            result += " " + word
+        }
+        return result.count < words[0].count ? result + "…" : result
+    }
+
     private static func path(_ address: URL) -> String { String(address.path.dropFirst()) }
 
     private static func page(_ text: String) -> URL? {

@@ -1,4 +1,5 @@
-// Command ufb writes, reads and sends feedback reports, and runs small receivers.
+// Command ufb-server receives feedback, works on received reports and serves an MCP server.
+// The ufb command, which people send with, is in cli.
 package main
 
 import (
@@ -9,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"regexp"
@@ -29,31 +29,27 @@ func main() {
 	if err == nil {
 		return
 	}
-	// The Mac app already said what went wrong.
-	if exit := new(exec.ExitError); errors.As(err, &exit) {
-		os.Exit(max(exit.ExitCode(), 1))
-	}
 	fmt.Fprintln(os.Stderr, err)
 	os.Exit(1)
 }
 
 func run(args []string) error {
-	return root().Run(context.Background(), append([]string{"ufb"}, args...))
+	return root().Run(context.Background(), append([]string{"ufb-server"}, args...))
 }
 
 // Help lists commands under these headings.
 const (
 	writing   = "Reports on this computer"
-	sending   = "Sending"
+	agents    = "AI agents"
 	receiving = "Receiving"
 	project   = "This project's site and tracker"
 )
 
 func root() *cli.Command {
 	return &cli.Command{
-		Name:        "ufb",
-		Usage:       "write, read, send and receive feedback reports",
-		Description: "UFB_URL names the site that send and reports use (default " + defaultSite + ").",
+		Name:        "ufb-server",
+		Usage:       "receive feedback and work on reports",
+		Description: "To send feedback, use ufb.",
 		Commands: []*cli.Command{
 			packCommand(), collectCommand(),
 			readingCommand("inspect", "print the details, message and files as JSON", inspect),
@@ -67,23 +63,6 @@ func root() *cli.Command {
 				return output(review)
 			}),
 			catCommand(), scrubCommand(),
-			sendCommand(), appCommand(),
-			{Name: "reports", Category: sending, Usage: "list the reports you sent", Action: takes(0, 0, func(ctx context.Context, _ *cli.Command) error {
-				return listReports(ctx)
-			})},
-			{Name: "read", Category: sending, Usage: "print a sent report and its conversation", ArgsUsage: "ADDRESS", Action: takes(1, 1, func(ctx context.Context, cmd *cli.Command) error {
-				report, err := ufb.Client{}.Read(ctx, cmd.Args().First())
-				if err != nil {
-					return err
-				}
-				return output(report)
-			})},
-			{Name: "reply", Category: sending, Usage: "answer with a report, or with text from stdin", ArgsUsage: "ADDRESS REPORT|-", Action: takes(2, 2, func(ctx context.Context, cmd *cli.Command) error {
-				return reply(ctx, cmd.Args().Get(0), cmd.Args().Get(1))
-			})},
-			{Name: "remove", Category: sending, Usage: "remove a sent report", ArgsUsage: "ADDRESS", Action: takes(1, 1, func(ctx context.Context, cmd *cli.Command) error {
-				return ufb.Client{}.Remove(ctx, cmd.Args().First())
-			})},
 			sinkCommand(), mcpCommand(), serveCommand(), trackerCommand(),
 		},
 		Action: group,
