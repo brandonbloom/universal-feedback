@@ -158,7 +158,7 @@ import FoundationNetworking
         let issue: Issue = try await read(path)
         let messages = try await comments(path + "/comments").map { comment in
             let own = comment.user.map { $0.login.caseInsensitiveCompare(person) == .orderedSame } ?? false
-            return TrackedReport.Message(id: Self.mark(in: comment.body)?.uuidString ?? String(comment.id), time: comment.created_at,
+            return TrackedReport.Message(id: Self.mark(in: comment.body)?.uuidString.lowercased() ?? String(comment.id), time: comment.created_at,
                                          from: own ? "reporter" : "team", text: Self.unmarked(comment.body ?? ""),
                                          author: comment.user?.login)
         }
@@ -234,7 +234,7 @@ import FoundationNetworking
     private static let mark = #"\s*<!-- ufb:([0-9A-Fa-f-]{36}) -->\s*\z"#
 
     private static func marked(_ text: String, _ id: UUID) -> String {
-        [text, "<!-- ufb:\(id.uuidString) -->"].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        [text, "<!-- ufb:\(id.uuidString.lowercased()) -->"].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     private static func mark(in text: String?) -> UUID? {

@@ -81,7 +81,7 @@ final class GitHubIssuesTests: XCTestCase {
         let stored = await server.firstBody
         let body = try XCTUnwrap(stored)
         XCTAssertTrue(body.hasPrefix(#"Search loses them.\#n\#n![Results \[1\].png](https://github.com/user-attachments/assets/"#), body)
-        XCTAssertTrue(body.hasSuffix("\n\n<!-- ufb:\(id.uuidString) -->"), body)
+        XCTAssertTrue(body.hasSuffix("\n\n<!-- ufb:\(id.uuidString.lowercased()) -->"), body)
 
         let requests = await server.requests
         XCTAssertTrue(requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer secret" })
@@ -119,7 +119,7 @@ final class GitHubIssuesTests: XCTestCase {
         XCTAssertEqual(report.messages?.map(\.text), ["Which browser?", "Safari"])
         XCTAssertEqual(report.messages?.map(\.isFromTeam), [true, false])
         XCTAssertEqual(report.messages?.map(\.author), ["alex", "Sam"])
-        XCTAssertEqual(report.messages?.last?.id, id.uuidString)
+        XCTAssertEqual(report.messages?.last?.id, id.uuidString.lowercased())
         await server.close(as: "not_planned")
         let closed = try await github.report(address)
         XCTAssertEqual(closed.status, "Closed as not planned")
