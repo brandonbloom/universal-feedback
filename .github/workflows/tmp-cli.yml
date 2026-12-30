@@ -35,6 +35,8 @@ jobs:
           A=$(python3 -c 'import json;print(json.load(open("/tmp/sent"))["report"])')
           echo "More" | /tmp/ufb app reply -to 8788 -message - "$A" README.md
           /tmp/ufb app read -to 8788 "$A"
+          I=$(python3 -c 'import json;print(json.load(open("/tmp/sent"))["id"])')
+          /tmp/ufb app send -to 8788 -id "$I" -message "From the app" -subject Test README.md
           /tmp/ufb app reports -to 8788
           ! /tmp/ufb app send -message x
           ! /tmp/ufb app send -to 9 -message x

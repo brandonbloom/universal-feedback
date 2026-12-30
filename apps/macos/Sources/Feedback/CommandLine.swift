@@ -31,16 +31,17 @@ struct FeedbackCommand {
     enum Name: String { case send, reply, reports, read, help }
 
     static let usage = """
-        Feedback send [-to PLACE] [-subject TEXT] [-from NAME] [-app NAME [-version VERSION]] [-message TEXT|-] [FILE ...]
+        Feedback send [-to PLACE] [-subject TEXT] [-from NAME] [-app NAME [-version VERSION]] [-id ID] [-message TEXT|-] [FILE ...]
         Feedback reports [-to PLACE]
         Feedback read [-to PLACE] ADDRESS
-        Feedback reply [-to PLACE] [-message TEXT|-] ADDRESS [FILE ...]
+        Feedback reply [-to PLACE] [-id ID] [-message TEXT|-] ADDRESS [FILE ...]
 
         PLACE is a tracker’s address for devices, which ends in a slash, or a port on this Mac. Without it, feedback goes where the installed app sends it.
+        After an error, use the same ID and content again, so the report can’t arrive twice.
         """
 
     private static let flags: [Name: Set<String>] = [
-        .send: ["to", "subject", "from", "app", "version", "message"], .reply: ["to", "message"], .reports: ["to"], .read: ["to"], .help: [],
+        .send: ["to", "subject", "from", "app", "version", "id", "message"], .reply: ["to", "id", "message"], .reports: ["to"], .read: ["to"], .help: [],
     ]
 
     let name: Name
@@ -122,12 +123,13 @@ struct FeedbackCommand {
         switch name {
         case .help: return [:]
         case .send:
-            let reviewed = try draft(values).review()
-            FileHandle.standardError.write(Data("Sending to \(place.endpoint.absoluteString)\n".utf8))
+            let reviewed = try review(values)
+            announce(reviewed, to: place.endpoint.absoluteString)
             return try await delivered(reviewed) { try await reviewed.send(to: place.endpoint, using: place.connection) { _ in } }
         case .reply:
             let question = Question(report: UUID(), address: try place.report(values[0]), title: "", text: "")
-            let reviewed = try draft(Array(values.dropFirst())).review()
+            let reviewed = try review(Array(values.dropFirst()))
+            announce(reviewed, to: values[0])
             return try await delivered(reviewed) { try await reviewed.answer(question, using: place.connection) { _ in } }
         case .read:
             return describe(try await place.connection.report(place.report(values[0])))
@@ -141,6 +143,17 @@ struct FeedbackCommand {
                 next = more
             }
         }
+    }
+
+    private func announce(_ reviewed: ReviewedDraft, to place: String) {
+        FileHandle.standardError.write(Data("Sending \(reviewed.report.id.uuidString.lowercased()) to \(place)\n".utf8))
+    }
+
+    private func review(_ files: [String]) throws -> ReviewedDraft {
+        let reviewed = try draft(files).review()
+        guard let text = options["id"] else { return reviewed }
+        guard let id = UUID(uuidString: text) else { throw Problem("“\(text)” isn’t an ID that this command printed.") }
+        return ReviewedDraft(draft: reviewed.draft, report: try reviewed.draft.written(id: id, fields: reviewed.draft.fields))
     }
 
     private func draft(_ files: [String]) throws -> Draft {

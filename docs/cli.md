@@ -107,7 +107,7 @@ bin/ufb app reply -message "It works now." ADDRESS
 
 Feedback goes where the installed app sends it. Use `-to` for another tracker’s [address for devices](https://github.com/brandonbloom/universal-feedback/tree/main/relay#phones-without-a-sign-in) or a port on this Mac. Set `UFB_APP` to use another copy of the app.
 
-These commands skip the questions that the form asks before sending, and the app doesn’t list what they send under **Sent**. Sending again after an error can make a second report, so check `reports` first.
+These commands skip the questions that the form asks before sending, and the app doesn’t list what they send under **Sent**. `send` and `reply` print an ID first. After an error, repeat the command with that `-id` and the same content, so it can’t arrive twice.
 
 ## Test without the real tracker
 

@@ -241,6 +241,11 @@ final class TrackerTests: XCTestCase {
         let request = await receiver.requests.last
         XCTAssertEqual(request?.url?.path, "/device/feedback")
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/zip")
+        let again = try await FeedbackCommand(.send, ["-id", XCTUnwrap(sent["id"] as? String), "-subject", "Example",
+                                                      "-message", "The list is empty", file.path]).run(at: place)
+        XCTAssertEqual(again["id"] as? String, sent["id"] as? String)
+        let repeated = await receiver.requests.last
+        XCTAssertEqual(repeated?.httpBody, request?.httpBody)
         let read = try await FeedbackCommand(.read, [address]).run(at: place)
         XCTAssertEqual(read["status"] as? String, "Received")
         _ = try await FeedbackCommand(.reply, ["-message", "Still empty", address]).run(at: place)
