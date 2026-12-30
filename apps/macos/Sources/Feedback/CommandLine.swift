@@ -18,6 +18,6 @@ enum Launch {
 extension CommandHost {
     /// This app, which trackers can know.
     static var app: CommandHost {
-        CommandHost(via: ReportingApp.current.via, preset: chosenPlace ?? installedPlace()) { Tracker($0)?.connection }
+        CommandHost(via: ReportingApp.current.via, preset: chosenPlace ?? installedPlace(), proves: { Tracker($0)?.connection })
     }
 }

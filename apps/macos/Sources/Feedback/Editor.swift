@@ -1,6 +1,7 @@
 import Combine
 import SwiftUI
 import UFB
+import UFBCommands
 @_spi(Apps) import UFBUI
 
 @MainActor

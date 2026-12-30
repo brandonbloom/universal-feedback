@@ -232,7 +232,7 @@ final class TrackerTests: XCTestCase {
 
     func testCommandsProveThisApp() async throws {
         let receiver = Receiver(), tracker = try tracker(receiver)
-        let host = CommandHost(via: "test", preset: "https://feedback.example.org/device/", connection: receiver.connection) { _ in tracker.connection }
+        let host = CommandHost(via: "test", preset: "https://feedback.example.org/device/", connection: receiver.connection, proves: { _ in tracker.connection })
         try await UFBCommand.perform(["send", "--message", "The list is empty"], as: host)
         let request = await receiver.requests.last
         XCTAssertEqual(request?.url?.path, "/device/feedback")
