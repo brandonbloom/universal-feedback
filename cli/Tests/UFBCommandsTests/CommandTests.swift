@@ -53,7 +53,7 @@ final class CommandTests: XCTestCase {
 
     private func run(_ arguments: String..., preset: String? = nil, signedIn: Bool = true, proves: Bool = false) async throws {
         let plain = server.connection
-        let host = Host(via: "test", preset: preset, connection: plain,
+        let host = CommandHost(via: "test", preset: preset, connection: plain,
                         account: { signedIn ? .init(person: "sam", token: "secret") : nil }) { _ in
             guard proves else { return nil }
             return Connection { request in
@@ -116,7 +116,7 @@ final class CommandTests: XCTestCase {
         let tracker = "https://feedback.example.org/device/"
         for arguments in [["send", "--message", "x"], ["reports"], ["read", tracker + "reports/1"]] {
             do {
-                try await UFBCommand.perform(arguments, as: Host(via: "test", preset: tracker, connection: server.connection))
+                try await UFBCommand.perform(arguments, as: CommandHost(via: "test", preset: tracker, connection: server.connection))
                 XCTFail("\(arguments) went without proof")
             } catch { XCTAssertTrue(error is NeedsApp, "\(error)") }
         }
@@ -200,7 +200,7 @@ final class CommandTests: XCTestCase {
         let job = folder.appendingPathComponent("job.plist")
         try PropertyListSerialization.data(fromPropertyList: ["ProgramArguments": ["Feedback", "-UFBTracker", "https://feedback.example.org/device/"]],
                                            format: .xml, options: 0).write(to: job)
-        XCTAssertEqual(Host.installedPlace(job), "https://feedback.example.org/device/")
+        XCTAssertEqual(CommandHost.installedPlace(job), "https://feedback.example.org/device/")
     }
     #endif
 }

@@ -11,7 +11,7 @@ enum Place {
     case site(String, Connection)
 
     init(_ text: String) throws {
-        let host = Host.current
+        let host = CommandHost.current
         if let port = UInt16(text), port > 0 {
             self = .site("http://127.0.0.1:\(port)", host.connection)
         } else if let match = DestinationPlugin.github.matches(text).first {
@@ -26,7 +26,7 @@ enum Place {
 
     /// The place that `--to` names, or the one that needs no naming.
     static func chosen(_ text: String?) throws -> Place {
-        guard let text = text ?? Host.current.preset else { throw Problem("Say where feedback goes with --to or UFB_URL.") }
+        guard let text = text ?? CommandHost.current.preset else { throw Problem("Say where feedback goes with --to or UFB_URL.") }
         return try Place(text)
     }
 
@@ -36,10 +36,10 @@ enum Place {
             throw Problem("Use the report address that send printed.")
         }
         if let repository = GitHubIssues.repository(of: address) { return (.repository(repository), address) }
-        for place in [text, Host.current.preset].compactMap({ $0 }) {
+        for place in [text, CommandHost.current.preset].compactMap({ $0 }) {
             if let resource = resource(place), Site.covers(resource, address) { return (try Place(place), address) }
         }
-        return (.site(report, Host.current.connection), address)
+        return (.site(report, CommandHost.current.connection), address)
     }
 
     /// An HTTPS address with a path that ends in a slash.
@@ -52,7 +52,7 @@ enum Place {
     /// Reaches a report here.
     var connection: Connection {
         switch self {
-        case .repository: Host.current.connection
+        case .repository: CommandHost.current.connection
         case .tracker(_, let connection), .site(_, let connection): connection
         }
     }

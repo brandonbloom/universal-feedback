@@ -78,9 +78,9 @@ struct IssueDesk {
     let github: GitHubIssues
 
     init(_ name: String) async throws {
-        guard let account = await Host.current.account() else { throw Problem(GitHubTool.signedOut) }
+        guard let account = await CommandHost.current.account() else { throw Problem(GitHubTool.signedOut) }
         self.name = name
-        github = try GitHubIssues(person: account.person, token: account.token, using: Host.current.connection)
+        github = try GitHubIssues(person: account.person, token: account.token, using: CommandHost.current.connection)
     }
 
     func read(_ address: URL) async throws -> TrackedReport {

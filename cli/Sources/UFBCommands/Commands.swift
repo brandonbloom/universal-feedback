@@ -8,7 +8,7 @@ public struct UFBCommand: AsyncParsableCommand {
         commandName: "ufb", abstract: "Write, send and follow feedback.",
         discussion: """
             PLACE is a website, owner/repo on GitHub, a port on this computer, or a tracker’s address for devices, which ends in a slash. \
-            Without --to, feedback goes to the place in UFB_URL. On a Mac, it then goes where the installed app sends it.
+            Without --to, feedback goes to the place in UFB_URL or, on a Mac, where the installed app sends it.
             """,
         subcommands: [SendCommand.self, ReplyCommand.self, ReportsCommand.self, ReadCommand.self, RemoveCommand.self, PackCommand.self])
 
@@ -21,7 +21,7 @@ public struct UFBCommand: AsyncParsableCommand {
     }
 
     /// Run the command in the arguments, then exit.
-    public static func run(_ arguments: [String] = Array(CommandLine.arguments.dropFirst()), as host: Host) async -> Never {
+    public static func run(_ arguments: [String] = Array(CommandLine.arguments.dropFirst()), as host: CommandHost) async -> Never {
         do {
             try await perform(arguments, as: host)
             leave(0)
@@ -39,8 +39,8 @@ public struct UFBCommand: AsyncParsableCommand {
         }
     }
 
-    static func perform(_ arguments: [String], as host: Host) async throws {
-        try await Host.$current.withValue(host) {
+    static func perform(_ arguments: [String], as host: CommandHost) async throws {
+        try await CommandHost.$current.withValue(host) {
             var command = try parseAsRoot(arguments)
             if var command = command as? AsyncParsableCommand { try await command.run() } else { try command.run() }
         }

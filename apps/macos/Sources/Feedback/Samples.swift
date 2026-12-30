@@ -2,6 +2,7 @@
 import ImageIO
 import SwiftUI
 import UFB
+import UFBCommands
 @_spi(Apps) import UFBUI
 
 /// Every screen with made-up feedback, to try by hand next to the real app.

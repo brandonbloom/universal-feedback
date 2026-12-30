@@ -2,7 +2,7 @@ import Foundation
 @_spi(Apps) import UFB
 
 /// The program that runs the commands: a plain executable, or an app that can prove itself to a tracker.
-public struct Host: Sendable {
+public struct CommandHost: Sendable {
     /// The tool that reports name in `via`.
     public var via: String
     /// Where feedback goes if nobody says.
@@ -26,14 +26,14 @@ public struct Host: Sendable {
         self.proves = proves
     }
 
-    @TaskLocal static var current = Host(via: "ufb")
+    @TaskLocal static var current = CommandHost(via: "ufb")
 
     /// The `ufb` executable. On a Mac, the installed app talks to trackers that have to know it.
-    public static var shell: Host {
+    public static var shell: CommandHost {
         #if os(macOS)
-        Host(via: "ufb", preset: chosenPlace ?? installedPlace(), app: installedApp)
+        CommandHost(via: "ufb", preset: chosenPlace ?? installedPlace(), app: installedApp)
         #else
-        Host(via: "ufb", preset: chosenPlace)
+        CommandHost(via: "ufb", preset: chosenPlace)
         #endif
     }
 

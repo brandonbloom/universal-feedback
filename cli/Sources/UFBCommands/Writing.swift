@@ -62,7 +62,7 @@ struct Writing {
         var message = message ?? ""
         if message == "-" { message = String(decoding: try FileHandle.standardInput.readToEnd() ?? Data(), as: UTF8.self) }
         var fields = try details?.fields() ?? [:]
-        fields["via"] = fields["via"] ?? Host.current.via
+        fields["via"] = fields["via"] ?? CommandHost.current.via
         var files = [String: Data](), room = Self.capacity
         for (path, name) in zip(paths, Report.attachmentPaths(paths.map { URL(fileURLWithPath: $0).lastPathComponent })) {
             let data = try Self.read(path, room: room)

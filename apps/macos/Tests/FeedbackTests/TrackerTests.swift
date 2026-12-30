@@ -232,14 +232,14 @@ final class TrackerTests: XCTestCase {
 
     func testCommandsProveThisApp() async throws {
         let receiver = Receiver(), tracker = try tracker(receiver)
-        let host = Host(via: "test", preset: "https://feedback.example.org/device/", connection: receiver.connection) { _ in tracker.connection }
+        let host = CommandHost(via: "test", preset: "https://feedback.example.org/device/", connection: receiver.connection) { _ in tracker.connection }
         try await UFBCommand.perform(["send", "--message", "The list is empty"], as: host)
         let request = await receiver.requests.last
         XCTAssertEqual(request?.url?.path, "/device/feedback")
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer "), true)
-        XCTAssertNotNil(Host.app.proves("https://feedback.example.org/device/"))
-        XCTAssertNil(Host.app.proves("example.org"))
+        XCTAssertNotNil(CommandHost.app.proves("https://feedback.example.org/device/"))
+        XCTAssertNil(CommandHost.app.proves("example.org"))
         // A command here must never wait for another copy of the app.
-        XCTAssertNil(Host.app.app)
+        XCTAssertNil(CommandHost.app.app)
     }
 }
