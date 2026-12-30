@@ -26,11 +26,21 @@ Failing tests stop the deploy. [deploy.mjs](deploy.mjs) then:
 
 The old Worker runs briefly against the new schema, so add columns in one release and stop using old ones in a later one. After two quick merges, check that the newest commit is live. To deploy by hand, run `npm ci`, `npm test` and `npm run deploy` in `relay` with `CLOUDFLARE_API_TOKEN` set. The first deployment needs its Worker, database, bucket and Access set up first.
 
+## Names for a report
+
+| Name | Where it works |
+| --- | --- |
+| A code, such as `7K3M-9QXR` | Everywhere. It is random, and it is the address of the report's page. |
+| A number, such as `#12` | Only for the person who sent the report. Everyone counts from 1, so numbers don't show how many reports there are. |
+| The `id` in the report | For apps, retries and `/sync`. Links that contain it redirect to the code. |
+
+A code is the start of the report's random `storage_id` in [Crockford's base 32](https://www.crockford.com/base32.html), so capitals and the hyphen don't matter, and O, I and L are read as 0 and 1. No name gives access. Reports from before this keep the number they had, and their sender's next one follows it. When someone links a phone, its reports get the next numbers of that person, and their codes stay.
+
+`number` in the database counts everyone's reports. Never show it.
+
 ## Changing the pages
 
 `npm run samples` opens the pages with made-up reports at `http://localhost:8790/tracker`. Everything stays in memory. Use it for pictures and for trying things, never the live tracker.
-
-A report's page is at `/tracker/` and its number, so report #117 is at `/tracker/117`. Links with the report's ID, from before that, redirect there. Apps and retries still use the ID.
 
 [tracker.mjs](tracker.mjs) draws the pages without scripts, and their content security policy blocks any. A wide window shows the list beside a report, and a phone shows one at a time. Times use the time zone that Cloudflare reports for the visitor. PNG, JPEG, GIF and WebP files appear in the page if their first bytes match. Everything else downloads.
 

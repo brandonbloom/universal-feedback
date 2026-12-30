@@ -45,10 +45,10 @@ async function setup(t) {
 test("people send, find and follow only their own feedback", async t => {
   const { one, two, db } = await setup(t);
   const sent = await one.ok("send_report", { message: "The list lost its order.", subject: "Lost order", app: "Lists" });
-  assert.equal(sent.ref, "#1");
-  assert.match(sent.page, /^https:\/\/feedback\.fulbloom\.com\/tracker\//);
+  assert.equal(sent.number, "#1");
+  assert.equal(sent.page, "https://feedback.fulbloom.com/tracker/" + sent.ref);
   const { reports } = await one.ok("list_reports", { search: "ORDER" });
-  assert.deepEqual(reports.map(({ ref, subject, status }) => [ref, subject, status]), [["#1", "Lost order", "received"]]);
+  assert.deepEqual(reports.map(({ ref, number, subject, status }) => [ref, number, subject, status]), [[sent.ref, "#1", "Lost order", "received"]]);
   const report = await one.ok("read_report", { report: "1" });
   assert.match(report.markdown, /app: "Lists"[^]*The list lost its order\./);
   assert.equal(report.page, sent.page);
@@ -56,6 +56,7 @@ test("people send, find and follow only their own feedback", async t => {
 
   assert.deepEqual((await two.ok("list_reports")).reports, []);
   await two.refused("read_report", { report: "#1" }, /isn't yours/);
+  await two.refused("read_report", { report: sent.ref }, /isn't yours/);
   await two.refused("view_file", { report: "#1", file: 1 }, /isn't yours/);
   await two.refused("reply_to_report", { report: "#1", message: "Hi" }, /isn't yours/);
   await one.ok("reply_to_report", { report: "#1", message: "It works now." });
@@ -72,26 +73,28 @@ test("only the team's agents reach other people's feedback and change its status
   const everyone = ["list_reports", "read_report", "reply_to_report", "send_report", "view_file"];
   assert.deepEqual(await names(one), everyone);
   assert.deepEqual(await names(team), [...everyone, "update_report"].sort());
-  await one.ok("send_report", { message: "One" });
-  await team.ok("send_report", { message: "Two" });
+  const { ref: theirs } = await one.ok("send_report", { message: "One" });
+  const { ref: own } = await team.ok("send_report", { message: "Two" });
   await assert.rejects(async () => {
-    const result = await one.call("update_report", { report: "#2", revision: crypto.randomUUID(), status: "closed" });
+    const result = await one.call("update_report", { report: own, revision: crypto.randomUUID(), status: "closed" });
     if (result.isError) throw Error("refused");
   });
 
-  assert.deepEqual((await team.ok("list_reports")).reports.map(({ ref, reporter }) => [ref, reporter]), [["#2", "you"], ["#1", "one"]]);
-  assert.deepEqual((await team.ok("list_reports", { mine: true })).reports.map(({ ref }) => ref), ["#2"]);
-  const { revision, page } = await team.ok("read_report", { report: "#1" });
-  assert.equal(page, "https://feedback.fulbloom.com/tracker/1");
-  await team.refused("reply_to_report", { report: "#1", message: "Hi" }, /Only the person who sent/);
-  const asked = await team.ok("update_report", { report: "#1", revision, status: "needs_info", message: "Which screen?" });
+  assert.deepEqual((await team.ok("list_reports")).reports.map(({ ref, number, reporter }) => [ref, number, reporter]),
+    [[own, "#1", "you"], [theirs, undefined, "one"]]);
+  assert.match((await team.ok("read_report", { report: "#1" })).markdown, /Two/, "A number is the person's own");
+  assert.deepEqual((await team.ok("list_reports", { mine: true })).reports.map(({ ref }) => ref), [own]);
+  const { revision, page } = await team.ok("read_report", { report: theirs });
+  assert.equal(page, "https://feedback.fulbloom.com/tracker/" + theirs);
+  await team.refused("reply_to_report", { report: theirs, message: "Hi" }, /Only the person who sent/);
+  const asked = await team.ok("update_report", { report: theirs, revision, status: "needs_info", message: "Which screen?" });
   assert.equal(asked.status, "needs_info");
-  await team.refused("update_report", { report: "#1", revision, status: "closed" }, /changed/);
+  await team.refused("update_report", { report: theirs, revision, status: "closed" }, /changed/);
   assert.equal((await one.ok("list_reports", { status: "needs_info" })).reports.length, 1);
   await one.ok("reply_to_report", { report: "#1", message: "The first." });
-  await team.refused("update_report", { report: "#1", revision: asked.revision, status: "closed" }, /changed/);
-  const { revision: latest } = await team.ok("read_report", { report: "#1" });
-  await team.ok("update_report", { report: "#1", revision: latest, status: "resolved", message: "Fixed." });
+  await team.refused("update_report", { report: theirs, revision: asked.revision, status: "closed" }, /changed/);
+  const { revision: latest } = await team.ok("read_report", { report: theirs });
+  await team.ok("update_report", { report: theirs, revision: latest, status: "resolved", message: "Fixed." });
   const done = await one.ok("read_report", { report: "#1" });
   assert.equal(done.status, "resolved");
   assert.equal(done.revision, undefined);
@@ -102,11 +105,11 @@ test("pictures and text can be viewed, and nothing else", async t => {
   const { one, team, send } = await setup(t);
   await send("one", { message: "Look", files: [new File([png], "a.png"), new File(["hello"], "b.txt"), new File([new Uint8Array([0, 255])], "c.bin"),
     new File([new Uint8Array((3 << 20) + 1)], "d.bin")] });
-  const { files } = await one.ok("read_report", { report: "#1" });
+  const { ref, files } = await one.ok("read_report", { report: "#1" });
   assert.deepEqual(files.map(({ number, path }) => [number, path]),
     [[1, "attachments/a.png"], [2, "attachments/b.txt"], [3, "attachments/c.bin"], [4, "attachments/d.bin"]]);
   for (const who of [one, team]) {
-    const [picture] = (await who.call("view_file", { report: "#1", file: 1 })).content;
+    const [picture] = (await who.call("view_file", { report: ref, file: 1 })).content;
     assert.deepEqual(picture, { type: "image", mimeType: "image/png", data: png.toString("base64") });
   }
   assert.equal((await one.ok("view_file", { report: "#1", file: 2 })).text, "hello");
@@ -121,7 +124,7 @@ test("long lists have pages and long text is cut", async t => {
   const first = await one.ok("list_reports");
   assert.equal(first.reports.length, 25);
   const last = await one.ok("list_reports", { before: first.next });
-  assert.deepEqual(last.reports.map(({ ref }) => ref), ["#2", "#1"]);
+  assert.deepEqual(last.reports.map(({ number }) => number), ["#2", "#1"]);
   assert.equal(last.next, undefined);
   assert.match((await one.ok("read_report", { report: "#1" })).markdown, /more characters are left out\]$/);
 });

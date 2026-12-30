@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { packReport, readReport, withoutFiles, writeReport } from "../../web/report.js";
+import { codeOf, readCode } from "../code.mjs";
 import { cleanup, handle } from "../storage.mjs";
 import { local, migrate } from "./local.mjs";
 
@@ -33,7 +34,9 @@ function setup(t) {
   const pending = async () => (await get("/sync/pending", { who: sync })).items;
   const post = (path, value, revision, who = sync) =>
     call(path, { who, method: "POST", body: JSON.stringify(value), type: "application/json", revision });
-  return { db, env, objects, call, get, send, markdown, pending, post };
+  // `number` counts everyone's reports and stays inside the database.
+  const code = number => codeOf(db.prepare("SELECT storage_id FROM reports WHERE number=?").get(number).storage_id);
+  return { code, db, env, objects, call, get, send, markdown, pending, post };
 }
 
 const report = (files = {}, message = "Example") => writeReport({
@@ -52,10 +55,10 @@ test("a site description points only to this tracker", async t => {
 });
 
 test("reports are kept as sent and repeats are recognized", async t => {
-  const { send, get, call, objects } = setup(t);
+  const { send, get, call, objects, code } = setup(t);
   const sent = await report({ "Größe #1.txt": "abc" });
   const answer = await (await send(sent)).json();
-  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/1` });
+  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/${code(1)}` });
   assert.deepEqual(await (await send(sent)).json(), answer);
   assert.equal(objects.size, 1);
   const changed = await writeReport({ message: "Changed", fields: sent.fields });
@@ -142,7 +145,7 @@ test("people reach only their own reports, from this site", async t => {
   assert.equal((await handle(new Request(origin + "/reports"), {}, undefined)).status, 403);
 
   // The same ID can come from two people.
-  assert.equal((await (await send(sent, other)).json()).ref, "#2");
+  assert.equal((await (await send(sent, other)).json()).ref, "#1");
   await markdown("---\nsubject: Theirs\n---\nHi", "/feedback", other);
   assert.equal((await get("/reports")).reports.length, 1);
   assert.doesNotMatch(await (await call("/tracker")).text(), /Theirs/);
@@ -166,7 +169,7 @@ test("tracker pages show the originating app only when supplied by the report", 
     assert.match(html.split("</nav>")[0], /<bdi>Calendar &amp; &lt;notes&gt;<\/bdi> · /);
     assert.doesNotMatch(html, /Calendar & <notes>/);
   }
-  assert.match(facts(await render("/tracker/1", boss)), /App: <bdi>Calendar &amp; &lt;notes&gt;<\/bdi>/);
+  assert.match(facts(await render(page, boss)), /App: <bdi>Calendar &amp; &lt;notes&gt;<\/bdi>/);
 
   const withAttachment = await writeReport({
     message: "The image is wrong.",
@@ -197,7 +200,7 @@ test("lists come in pages, newest first, also with equal times", async t => {
 });
 
 test("a person finds reports by words or number, and old ones by address", async t => {
-  const { markdown, call, db, pending, post } = setup(t);
+  const { markdown, call, code, db, pending, post } = setup(t);
   const page = async path => (await call(path)).text();
   const listed = html => [...html.split("</nav>")[0].matchAll(/<bdi>([^<]*)/g)].map(([, name]) => name);
   await markdown("---\nsubject: Theirs\n---\nApple", "/feedback", other);
@@ -206,14 +209,16 @@ test("a person finds reports by words or number, and old ones by address", async
   db.exec("UPDATE reports SET received=printf('2026-12-20T00:00:00.%03dZ', number)");
   assert.deepEqual(listed(await page("/tracker?q=APPLE")), ["Oldest"]);
   assert.deepEqual(listed(await page("/tracker?q=100%25")), ["Oldest"]);
-  assert.deepEqual(listed(await page("/tracker?q=%232")), ["Oldest"]);
+  assert.deepEqual(listed(await page("/tracker?q=%231")), ["Oldest"]);
+  assert.deepEqual(listed(await page("/tracker?q=" + code(2).toLowerCase())), ["Oldest"]);
+  assert.deepEqual(listed(await page("/tracker?q=" + code(1))), []);
   assert.match(await page("/tracker?q=%3Cb%3E"), /Nothing matches “&lt;b&gt;”/);
   assert.match(await page("/tracker?q=Later"), /href="\/tracker\?after=[^"&]+&amp;q=Later">Older/);
 
   const direct = await page(new URL(old.page).pathname);
   assert.deepEqual(listed(direct), ["Oldest"]);
   assert.match(direct, /Newest reports/);
-  const item = (await pending()).find(({ ref }) => ref === "#2");
+  const item = (await pending()).find(({ ref }) => ref === code(2));
   await post(`/sync/reports/${item.id}/messages`, { text: "Which?" }, item.revision);
   assert.equal(listed(await page("/tracker"))[0], "Oldest");
 });
@@ -241,11 +246,11 @@ test("someone in a browser gets a page when something is wrong", async t => {
 });
 
 test("the team asks, the reporter answers and the report returns to the queue", async t => {
-  const { send, get, call, markdown, pending, post } = setup(t);
+  const { send, get, call, code, markdown, pending, post } = setup(t);
   const sent = await report({ "a.txt": "abc" });
   const { report: address } = await (await send(sent)).json();
   const [item] = await pending();
-  assert.deepEqual(item, { id: sent.fields.id, ref: "#1", reporter: "one", status: "received", missing: 0,
+  assert.deepEqual(item, { id: sent.fields.id, ref: code(1), reporter: "one", status: "received", missing: 0,
     received: item.received, revision: item.revision });
   const path = "/sync/reports/" + item.id;
   assert.equal((await call(path, { who: sync })).status, 412);
@@ -372,20 +377,45 @@ test("a conversation from before replies had files goes on", async t => {
   assert.equal((await call(`${address}/messages/${old.id}/bundle`)).status, 404);
 });
 
-test("a report's page has a short address, and longer links from before still lead to it", async t => {
-  const { send, call } = setup(t);
-  await send(await report(), other);
+test("a report has a code for everyone and a number for its reporter", async t => {
+  const { send, call, code } = setup(t);
+  for (let i = 0; i < 3; i++) await send(await report(), other);
   const sent = await report();
-  const { page } = await (await send(sent)).json();
-  assert.equal(page, origin + "/tracker/2");
-  assert.equal((await call(page)).status, 200);
-  const old = await call(`/tracker/${sent.fields.id}?q=example`);
-  assert.deepEqual([old.status, old.headers.get("Location")], [302, "/tracker/2?q=example"]);
-  assert.equal((await call(`/tracker/${sent.fields.id}`, { who: other })).status, 404);
-  for (const path of ["/tracker/1", "/tracker/3", "/tracker/0", "/tracker/02", "/tracker/2e0"])
-    assert.equal((await call(path)).status, 404, path);
+  const { ref, page } = await (await send(sent)).json();
+  assert.equal(ref, "#1", "Nobody learns how many others there are");
+  assert.match(page, /\/tracker\/[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+  const { pathname } = new URL(page);
+  const html = await (await call(page)).text();
+  assert.ok(html.includes(">#1</span>") && html.includes(`>${code(4)}</span>`));
+
+  // The number, the ID in older links, and a code as someone types it all lead to one address.
+  for (const name of ["1", sent.fields.id, code(4).toLowerCase(), code(4).replace("-", "").replaceAll("0", "o").replaceAll("1", "l")]) {
+    const response = await call(`/tracker/${name}?q=example`);
+    assert.deepEqual([response.status, response.headers.get("Location")], [302, pathname + "?q=example"], name);
+  }
+  for (const name of [code(1), "2", "4", "0", "UUUU-UUUU", "7K3M"]) assert.equal((await call("/tracker/" + name)).status, 404, name);
+  assert.equal((await call(page, { who: other })).status, 404);
   assert.equal((await call(`/reports/${sent.fields.id}`, { method: "DELETE" })).status, 204);
   assert.equal((await call(page)).status, 410);
+  assert.equal((await (await send(await report())).json()).ref, "#2");
+});
+
+test("codes keep the start of the storage ID", () => {
+  assert.equal(codeOf("00000000-0000-4000-8000-000000000000"), "0000-0000");
+  assert.equal(codeOf("ffffffff-ffff-4fff-bfff-ffffffffffff"), "ZZZZ-ZZZZ");
+  for (let i = 0; i < 100; i++) {
+    const id = crypto.randomUUID();
+    assert.equal(readCode(codeOf(id)), id.slice(0, 11));
+  }
+});
+
+test("reports from before own numbers keep theirs, and the next one follows", async t => {
+  const { markdown, get, db } = setup(t);
+  for (const who of [other, other, sender]) await markdown("Hi", "/feedback", who);
+  db.exec("UPDATE reports SET own_number=NULL");
+  assert.equal((await get("/reports")).reports[0].ref, "#3");
+  assert.equal((await (await markdown("Hi")).json()).ref, "#4");
+  assert.equal((await (await markdown("Hi", "/feedback", other)).json()).ref, "#3");
 });
 
 test("the reply form works only from this site", async t => {
@@ -450,7 +480,7 @@ test("older rows stay as they are and out of sight", async t => {
     VALUES('s',?,'one','2026-12-20','{"message":"Old"}','[]','r',1,0)`).run(id);
   const before = { ...db.prepare("SELECT * FROM reports").get() };
   migrate(db, "0003_requests.sql");
-  assert.deepEqual({ ...db.prepare("SELECT * FROM reports").get() }, { ...before, number: null, removed: 0 });
+  assert.deepEqual({ ...db.prepare("SELECT * FROM reports").get() }, { ...before, number: null, removed: 0, own_number: null });
 
   const { db: live, get, call, markdown, env } = setup(t);
   live.prepare(`INSERT INTO reports (storage_id,id,subject,received,manifest,progress,revision,ready,updated)
@@ -463,7 +493,7 @@ test("older rows stay as they are and out of sight", async t => {
 });
 
 test("only an operator sees everyone's reports, and can't act as their reporter", async t => {
-  const { markdown, send, call, get, db } = setup(t);
+  const { markdown, send, call, code, get, db } = setup(t);
   const boss = { kind: "user", subject: "boss", team: true };
   await markdown("Mine alone", "/feedback", boss);
   const theirs = await writeReport({ message: "Theirs", fields: { subject: "From two", from: "<b>Kim" }, files: [new File(["abc"], "a.txt")] });
@@ -473,22 +503,23 @@ test("only an operator sees everyone's reports, and can't act as their reporter"
     return { status: response.status, html: await response.text() };
   };
 
+  const [own, its] = [code(1), code(2)];
   const list = await page("/tracker", boss);
   assert.match(list.html, /From two[^]*&lt;b&gt;Kim[^]*Mine alone/);
   const mine = await page("/tracker?mine=1", boss);
   assert.match(mine.html, /Mine alone/);
   assert.doesNotMatch(mine.html, /From two/);
-  const open = await page("/tracker/2", boss);
+  const open = await page("/tracker/" + its, boss);
   assert.match(open.html, /<strong><bdi>&lt;b&gt;Kim<\/bdi><\/strong>/);
-  assert.doesNotMatch(open.html, /action="\/tracker\/2\/reply"|<textarea/);
-  assert.match(open.html, /href="\/reports\/2\/bundle"/);
-  assert.equal(await (await call("/reports/2/files/attachments%2Fa.txt", { who: boss })).text(), "abc");
-  assert.equal((await call("/reports/2/bundle", { who: boss })).status, 200);
+  assert.doesNotMatch(open.html, /\/reply"|<textarea/);
+  assert.ok(open.html.includes(`href="/reports/${its}/bundle"`));
+  assert.equal(await (await call(`/reports/${its}/files/attachments%2Fa.txt`, { who: boss })).text(), "abc");
+  assert.equal((await call(`/reports/${its}/bundle`, { who: boss })).status, 200);
   assert.match((await page("/tracker?q=theirs", boss)).html, /From two/);
 
   // Apps list only the operator's own, and nothing that changes a report works.
   assert.equal((await get("/reports", { who: boss })).reports.length, 1);
-  for (const path of ["/reports/2", new URL(address).pathname]) {
+  for (const path of ["/reports/" + its, "/reports/2", new URL(address).pathname]) {
     assert.equal((await call(path, { who: boss })).status, 404);
     assert.equal((await call(path, { who: boss, method: "DELETE" })).status, 404);
     assert.equal((await markdown("Hi", path, boss)).status, 404);
@@ -502,11 +533,11 @@ test("only an operator sees everyone's reports, and can't act as their reporter"
   assert.match(asked.html, /Needs information/);
 
   // Without the role, numbers and parameters reach nothing more.
-  for (const path of ["/tracker/1", "/reports/1/bundle", "/reports/1/files/a", "/tracker?after=1"])
+  for (const path of ["/tracker/" + own, `/reports/${own}/bundle`, `/reports/${own}/files/a`, "/tracker?after=" + own, "/tracker/2"])
     assert.equal((await page(path, other)).status, 404, path);
-  const own = await page("/tracker", other);
-  assert.doesNotMatch(own.html, /Mine alone|Everyone/);
-  assert.match(own.html, /My feedback/);
+  const theirList = await page("/tracker", other);
+  assert.doesNotMatch(theirList.html, /Mine alone|Everyone/);
+  assert.match(theirList.html, /My feedback/);
 });
 
 test("an operator can page through everyone's reports", async t => {
