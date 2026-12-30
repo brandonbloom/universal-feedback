@@ -63,9 +63,6 @@ final class GitHubAccount: ObservableObject {
         return try await issues().report(address)
     }
 
-    /// Whether this app can read a sent report again.
-    static func follows(_ address: URL) -> Bool { LocalReceiver.isLocal(address) || GitHubIssues.owns(address) }
-
     /// Whether GitHub takes these files from this person, as far as this Mac knows.
     func takes(_ files: [Evidence], in name: String) -> Bool {
         files.isEmpty || repositories[name]?.takesFiles == true

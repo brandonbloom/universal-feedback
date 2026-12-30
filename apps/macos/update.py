@@ -22,6 +22,10 @@ def job(label):
     return f"gui/{os.getuid()}/{label}"
 
 
+def loaded(label):
+    return not subprocess.run(["launchctl", "print", job(label)], capture_output=True).returncode
+
+
 def running(label, target):
     """Check whether a job's process came from this build. Links hide the difference."""
     status = subprocess.run(["launchctl", "print", job(label)], capture_output=True, text=True).stdout
@@ -38,7 +42,8 @@ def settle():
     app, receiver = APP.resolve(), RECEIVER.resolve()
     if not running(COMPOSER_JOB, app):
         return False
-    if not running(RECEIVER_JOB, receiver):
+    # An app that sends to a tracker needs no receiver here.
+    if loaded(RECEIVER_JOB) and not running(RECEIVER_JOB, receiver):
         # The receiver finishes open requests, exits, and launchd starts the new build.
         subprocess.run(["launchctl", "kill", "SIGTERM", job(RECEIVER_JOB)], capture_output=True)
         return False

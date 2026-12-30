@@ -26,6 +26,9 @@ struct KnownDestination: Codable, Equatable, Identifiable {
     var icon: DestinationIcon {
         #if os(iOS)
         if Household.matches(URL(string: id)) { return .household }
+        #else
+        // The Mac app sends to one tracker, and to no other website.
+        if id.hasPrefix("https://") { return .household }
         #endif
         return DestinationPlugin.builtIns.first { id.hasPrefix($0.scheme + ":") }?.icon ?? .local
     }

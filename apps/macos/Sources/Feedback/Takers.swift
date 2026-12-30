@@ -116,8 +116,9 @@ extension Composer {
 
     var handover: Handover? { handoverMatch?.handover }
 
-    /// A receiver on this Mac doesn’t ask who is writing. An email shows its address, and an issue its author.
+    /// A receiver on this Mac doesn’t ask who is writing. An email shows its address, an issue its author, and a tracker knows this Mac.
     var sender: Sender {
+        if let trackerSender { return Sender(known: trackerSender, name: draft.from, alwaysKnown: true) }
         let account = issueMatch.flatMap { _ in github.person }.map { Sender.Known(name: $0, icon: Sender.account) }
         return Sender(known: account ?? elsewhereMatch?.handover?.learns, name: draft.from, alwaysKnown: elsewhereMatch != nil)
     }
@@ -125,6 +126,7 @@ extension Composer {
     func useEmail(_ value: String) {
         guard destination == nil, !busy, let address = EmailMessage.address(value) else { return }
         external = nil
+        usesTracker = false
         email = address
         unfinished = nil
     }

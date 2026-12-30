@@ -32,6 +32,7 @@ class UpdateTest(unittest.TestCase):
         update.RECEIVER.symlink_to(receiver)
         live = set()
         with mock.patch.object(update, "running", lambda label, target: target in live), \
+                mock.patch.object(update, "loaded", return_value=True), \
                 mock.patch.object(update.subprocess, "run", wraps=subprocess.run) as run:
             self.assertFalse(update.settle())
             run.assert_not_called()
@@ -45,6 +46,18 @@ class UpdateTest(unittest.TestCase):
             self.assertTrue(update.settle())
         self.assertFalse(older.exists() or old.parent.exists())
         self.assertTrue(app.exists() and receiver.exists())
+
+    def test_no_receiver_to_wait_for(self):
+        app, receiver = self.state / ("a" * 64 + "-app/Feedback.app"), self.state / ("c" * 64 + ".ufb")
+        app.mkdir(parents=True)
+        receiver.touch()
+        update.APP.symlink_to(app)
+        update.RECEIVER.symlink_to(receiver)
+        with mock.patch.object(update, "running", lambda label, target: target == app), \
+                mock.patch.object(update, "loaded", return_value=False), \
+                mock.patch.object(update.subprocess, "run") as run:
+            self.assertTrue(update.settle())
+            run.assert_not_called()
 
     def test_failed_commit_stops_retrying_until_main_moves(self):
         def fail(count, tip="one"):

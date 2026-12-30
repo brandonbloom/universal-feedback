@@ -42,7 +42,7 @@ struct ReportStatus<Original: View, Added: View>: View {
 
     private var isIssue: Bool { GitHubIssues.owns(address) }
 
-    // The receiver chose this address. It has to stay on this Mac. The one for an issue is checked already.
+    // The receiver chose this address. It has to stay there. The one for an issue is checked already.
     private var page: URL? {
         report?.page.flatMap(URL.init(string:)).flatMap { isIssue || LocalReceiver.owns($0, at: address) ? $0 : nil }
     }
@@ -106,7 +106,9 @@ struct ReportStatus<Original: View, Added: View>: View {
             } catch let problem as Problem {
                 failure = problem.localizedDescription
             } catch {
-                if !Task.isCancelled { failure = isIssue ? "Couldn’t reach GitHub." : "Couldn’t load this report. Check the local receiver." }
+                if !Task.isCancelled { failure = (error as? Tracker.Refusal)?.localizedDescription
+                    ?? (isIssue ? "Couldn’t reach GitHub."
+                        : LocalReceiver.isLocal(address) ? "Couldn’t load this report. Check the local receiver." : "Couldn’t load this report.") }
             }
         }
     }

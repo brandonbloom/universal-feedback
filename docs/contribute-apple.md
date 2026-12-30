@@ -45,6 +45,17 @@ Add `--local-sender` to treat messages from local docs and Studio as your own. R
 
 The installer signs builds with your Apple Development certificate if you have one. Choose **Always Allow** if macOS asks about the key. Without a certificate, macOS may ask for Screen Recording and folder access after every update. Set `UFB_SIGN_IDENTITY` to pick a specific certificate.
 
+### Send to a tracker
+
+To send to a private [tracker](https://github.com/brandonbloom/universal-feedback/tree/main/relay) instead of a receiver on this Mac, install with its address for devices, which ends in a slash:
+
+```sh
+python3 /tmp/ufb-install.py --verified-tree origin/main --install \
+  --tracker https://feedback.example.org/device/
+```
+
+The tracker has to accept `com.fulbloom.ufb.mac:developer`, as its [`APP_BUNDLES` setting](https://github.com/brandonbloom/universal-feedback/tree/main/relay#phones-without-a-sign-in) describes, and the build needs your team’s certificate. This installs no receiver. If an earlier install left one, stop `com.fulbloom.ufb.receiver` and move its file out of `~/Library/LaunchAgents`. Bundle Studio and the local docs then have nothing to send to on this Mac, and there is no local handoff to Codex. Use [`ufb tracker`](cli.html) to work on reports.
+
 ### Automatic updates
 
 Every minute a login job compares main with the installed version. When main moves, it runs the trusted builder below at low priority in its own clone, so your checkout stays untouched. It skips the screenshot comparison.
@@ -167,6 +178,10 @@ For TestFlight, the workflow on main needs:
 - A **Test** action for iOS that must pass. It runs the `FeedbackTests` target in the `Feedback` scheme. Pull requests only parse the Swift, so this and the archive are what stop a broken build.
 - An **Archive** action for iOS with **TestFlight (Internal Testing Only)**.
 - A **TestFlight Internal Testing** post-action for the tester group.
+
+Use repository-relative directories such as `apps/ios` in the saved start condition. Xcode’s folder picker can save a local `file://` URL that never matches a push. When editing start conditions through the API, submit the manual and automatic rules together to keep both restricted to main.
+
+After a matching merge, check that Xcode Cloud shows the merge commit and a branch change (`GIT_REF_CHANGE`) as the start reason. A manual build skips the file filters. Check the internal testing post-action separately to confirm delivery.
 
 Apple signs these builds, so the workflow needs no key. Xcode Cloud numbers builds 1, 2, 3 within a version. The [script above](#testflight) uses much larger UTC build numbers, so use one uploader for each version. Raise `MARKETING_VERSION` in `apps/ios/project.yml` before switching between them. Version 0.2.0 is for Xcode Cloud.
 

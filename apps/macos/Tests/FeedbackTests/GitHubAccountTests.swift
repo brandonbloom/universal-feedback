@@ -144,7 +144,7 @@ final class GitHubAccountTests: XCTestCase {
         let server = FakeServer(), model = Composer()
         model.github = GitHubAccount(connection: server.connection) { .init(person: "sam", token: "secret") }
         let address = try XCTUnwrap(URL(string: "https://api.github.com/repos/example/board/issues/1"))
-        XCTAssertTrue(GitHubAccount.follows(address))
+        XCTAssertTrue(model.follows(address))
         let question = Question(report: UUID(), address: address, title: "Filters", text: "")
         let opened = await model.openAnswer(to: question, in: DraftStore(directory: directory))
         XCTAssertTrue(opened)

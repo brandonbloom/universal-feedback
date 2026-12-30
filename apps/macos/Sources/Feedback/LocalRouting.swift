@@ -4,11 +4,19 @@ import UFB
 
 extension Composer {
     var presetPort: String? { approval?.endpoint.port.map(String.init) ?? launchPort }
-    var receiver: URL? { external == nil ? destination ?? (email == nil && unfinished == nil ? LocalReceiver.endpoint(port: port) : nil) : nil }
-    var presetName: String { approval == nil ? "Local feedback" : "Codex on this Mac" }
+    /// Where a new draft goes.
+    var presetReceiver: URL? { tracker?.resource ?? presetPort.flatMap { LocalReceiver.endpoint(port: $0) } }
+    var receiver: URL? {
+        guard external == nil else { return nil }
+        if let destination { return destination }
+        guard email == nil, unfinished == nil else { return nil }
+        return usesTracker ? tracker?.resource : LocalReceiver.endpoint(port: port)
+    }
+    var presetName: String { tracker?.name ?? (approval == nil ? "Local feedback" : "Codex on this Mac") }
     var receiverName: String {
         if approvesMessage { return "Codex on this Mac" }
-        if let presetPort, receiver == LocalReceiver.endpoint(port: presetPort) { return "Local feedback" }
+        if let receiver, receiver == presetReceiver { return presetName }
+        if let receiver, !LocalReceiver.isLocal(receiver) { return receiver.host() ?? "" }
         return "Custom local receiver"
     }
 
@@ -24,15 +32,17 @@ extension Composer {
         email = nil
         external = nil
         unfinished = nil
+        usesTracker = false
         port = value
     }
 
     func usePreset() {
-        guard destination == nil, !busy, let presetPort else { return }
+        guard destination == nil, !busy, presetReceiver != nil else { return }
         email = nil
         external = nil
         unfinished = nil
-        port = presetPort
+        usesTracker = tracker != nil
+        if let presetPort { port = presetPort }
     }
 
     /// The text after “To”.
@@ -41,7 +51,7 @@ extension Composer {
         if let email { return email }
         if let external { return external.name }
         guard let receiver else { return "" }
-        if approvesMessage || port == presetPort { return receiverName }
+        if receiver == presetReceiver || !LocalReceiver.isLocal(receiver) { return receiverName }
         return "127.0.0.1:\(receiver.port ?? 0)"
     }
 
@@ -57,7 +67,10 @@ extension Composer {
     var pendingMatches: [DestinationMatch] { unfinished.map(matches) ?? [] }
 
     var matchedPlugin: DestinationPlugin? {
-        if receiver != nil { return .localReceiver }
+        if let receiver {
+            if LocalReceiver.isLocal(receiver) { return .localReceiver }
+            return tracker.map { DestinationPlugin.tracker($0) }
+        }
         if email != nil { return .email }
         let choices = external.map { [$0] } ?? pendingMatches
         guard choices.count == 1, let match = choices.first else { return nil }
@@ -69,7 +82,7 @@ extension Composer {
     func enterDestination(_ text: String) {
         guard destination == nil, !busy, text != destinationText else { return }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if presetPort != nil, words.caseInsensitiveCompare(presetName) == .orderedSame {
+        if presetReceiver != nil, words.caseInsensitiveCompare(presetName) == .orderedSame {
             usePreset()
             return
         }
@@ -83,14 +96,16 @@ extension Composer {
         email = nil
         external = nil
         usesBrowser = false
+        usesTracker = false
         unfinished = text
     }
 
     func finishDestination() {
         guard !busy, destination == nil else { return }
         let choices = pendingMatches
-        guard choices.count == 1, let match = choices.first,
-              match.pluginID != DestinationPlugin.website.id else { return }
+        guard choices.count == 1, let match = choices.first else { return }
+        if match.url.absoluteString == tracker?.place { return usePreset() }
+        guard match.pluginID != DestinationPlugin.website.id else { return }
         external = match
         unfinished = nil
     }
@@ -109,7 +124,7 @@ extension Composer {
         if choices.count > 1 { return choices.map(suggestion) }
         var seen = Set(self.choices.destinations.map(\.id))
         // The preset has its own row, under its own name.
-        let preset = presetPort.flatMap(LocalReceiver.endpoint)?.absoluteString
+        let preset = tracker?.place ?? presetReceiver?.absoluteString
         var all = self.choices.destinations.filter { $0.id != preset }
             .map { DestinationSuggestion(title: $0.address, icon: $0.icon, chosen: $0.id == placeID,
                                          // Another plugin may know the same words.
@@ -119,9 +134,9 @@ extension Composer {
                   let match = restoredDestination(url) else { continue }
             all.append(suggestion(match))
         }
-        if let presetPort {
-            all.insert(DestinationSuggestion(title: presetName, icon: .local,
-                                             chosen: receiver == LocalReceiver.endpoint(port: presetPort)), at: 0)
+        if let presetReceiver {
+            all.insert(DestinationSuggestion(title: presetName, icon: tracker == nil ? .local : .household,
+                                             chosen: receiver == presetReceiver), at: 0)
         }
         // The list has to fit in the smallest window. Typing finds the rest.
         return Array(DestinationSuggestion.matching(typed ?? "", in: all).prefix(8))

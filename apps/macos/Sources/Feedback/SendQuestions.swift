@@ -64,7 +64,9 @@ extension ReviewedDraft {
 extension Composer {
     /// The key for what this Mac remembers about the place in To.
     var placeID: String? {
-        email.map(KnownDestination.id(email:)) ?? elsewhereMatch?.url.absoluteString ?? receiver?.absoluteString
+        email.map(KnownDestination.id(email:)) ?? elsewhereMatch?.url.absoluteString ?? receiver.map {
+            $0 == tracker?.resource ? tracker?.place ?? "" : $0.absoluteString
+        }
     }
 
     func rule(_ kind: RuleKind) -> Choice { choices.rule(kind, for: placeID) }

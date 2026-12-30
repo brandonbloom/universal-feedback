@@ -213,7 +213,7 @@ function sidebar(list, current, top) {
     const label = items === waiting || text === labels.received ? "" : `<span class="${tone}">${escape(text)}</span> · `;
     const chosen = item.id === current;
     return `<li${chosen ? ` id="here"` : ""}><a ${chosen ? `aria-current="${top ? "true" : "page"}" ` : ""}href="/tracker/${encodeURIComponent(item.id)}${escape(here)}#here">
-      <bdi>${escape(name(item))}</bdi><span class="quiet">${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> · ` : ""}${label}${when(item.received, zone, true)}</span></a></li>`;
+      <bdi>${escape(name(item))}</bdi><span class="quiet">${item.app ? `<bdi>${escape(item.app)}</bdi> · ` : ""}${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> · ` : ""}${label}${when(item.received, zone, true)}</span></a></li>`;
   };
   const group = (title, items) => items.length ? `<h2${items === waiting ? ` class="asked"` : ""}>${title}</h2><ul>${items.map(row).join("")}</ul>` : "";
   const sent = reports.filter(item => !waiting.some(({ id }) => id === item.id));
@@ -283,7 +283,7 @@ function entry({ id, time, from, text, files, missing }, report, zone, asking, a
 function report(item, list, level) {
   const { here, zone } = list;
   const author = item.reporter ? `<bdi>${escape(item.reporter)}</bdi>` : "You";
-  const { id, ref, subject, messages, status, needsReply } = item;
+  const { id, ref, subject, app, messages, status, needsReply } = item;
   const { text, tone } = state(item);
   const address = `/reports/${encodeURIComponent(id)}`;
   const prompt = needsReply ? "Your reply" : [labels.resolved, labels.closed].includes(status) ? "Reply to reopen" : "Add a message";
@@ -291,7 +291,7 @@ function report(item, list, level) {
   const optional = `required aria-required="false" aria-invalid="false"`;
   return `<main class="pane">${back(here, heading(list))}
     <${level} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${level}>
-    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${escape(ref)}</span></div>
+    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> ` : ""}${escape(ref)}</span><span class="quiet">${escape(id)}</span>${app ? `<span class="quiet">App: <bdi>${escape(app)}</bdi></span>` : ""}</div>
     <section class="talk" aria-label="Conversation">${message(author, item.received, zone, { ...item, address })}
       ${messages.map((message, i) => entry(message, address, zone, status === labels.needs_info && i === messages.length - 1, author)).join("")}</section>
     ${item.reporter ? "" : `<form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>

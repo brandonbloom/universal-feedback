@@ -38,12 +38,15 @@ struct WaitingReply: Equatable, Identifiable {
 
 extension RecentFeedback {
     /// Ask about recent reports. A place that doesn’t answer changes nothing.
-    /// This runs every minute. GitHub limits how often an account may ask, so that waits longer.
-    func checkReplies(using connection: Connection = .direct, now: Date = Date()) async {
-        let asksGitHub = now.timeIntervalSince(checkedGitHub) > 600
-        if asksGitHub { checkedGitHub = now }
+    /// This runs every minute. A tracker elsewhere and GitHub serve everyone, so those wait longer.
+    func checkReplies(using connection: Connection? = nil, now: Date = Date()) async {
+        let tracker = replying?.composer.tracker
+        let connection = connection ?? tracker?.connection ?? .direct
+        let asksElsewhere = now.timeIntervalSince(checkedElsewhere) > 600
+        if asksElsewhere { checkedElsewhere = now }
         for entry in entries {
-            guard let address = entry.report, LocalReceiver.isLocal(address) || asksGitHub && GitHubIssues.owns(address),
+            guard let address = entry.report,
+                  LocalReceiver.isLocal(address) || asksElsewhere && (tracker?.owns(address) == true || GitHubIssues.owns(address)),
                   let tracked = try? await github.report(address, using: connection) else { continue }
             noteReplies(tracked, to: entry.id)
         }

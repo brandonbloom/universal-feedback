@@ -146,9 +146,9 @@ struct DraftStore: Sendable {
         return try JSONDecoder().decode(Record.self, from: data)
     }
 
-    /// Only these recognize a report that they already have.
+    /// Only a receiver on this Mac, a tracker or GitHub recognizes a report that it already has.
     private static func takesRetry(_ external: URL?, port: String) -> Bool {
-        external.map { $0.scheme == DestinationPlugin.github.scheme } ?? (LocalReceiver.endpoint(port: port) != nil)
+        external.map { ["https", DestinationPlugin.github.scheme].contains($0.scheme) } ?? (LocalReceiver.endpoint(port: port) != nil)
     }
 
     func entries() throws -> [DraftEntry] {
