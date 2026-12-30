@@ -690,7 +690,7 @@ struct SentFeedbackView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }
-                    if let (way, name) = entry.handedTo { Text(verbatim: way.past(name)).font(.callout).foregroundStyle(.secondary) }
+                    if let (way, name) = entry.handedTo { Text(verbatim: way.past(name, confirmed: entry.report != nil)).font(.callout).foregroundStyle(.secondary) }
                     else { ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary) }
                 }
                 if let report = entry.report {

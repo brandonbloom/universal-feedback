@@ -136,6 +136,17 @@ extension Composer {
         _ = try? await github.look(up: match.name)
     }
 
+    /// Why GitHub’s page can’t help either, if the account can’t find the repository. The person may still ask for the page.
+    func missingRepository(_ match: DestinationMatch) async -> String? {
+        guard match.handover == .github, !usesBrowser, github.person != nil, github.repositories[match.name] == nil else { return nil }
+        busy = true
+        defer { busy = false }
+        do { _ = try await github.look(up: match.name) } catch let refusal as RefusedReport where refusal.status == 404 {
+            return Problem.gitHub(refusal, at: match.name).localizedDescription
+        } catch {}
+        return nil
+    }
+
     /// What to ask before other people can read this on GitHub, or a reason not to send it.
     func issueQuestions(_ match: DestinationMatch, about reviewed: ReviewedDraft, kept: Set<String>) async throws -> [SendQuestion] {
         let repository: GitHubIssues.Repository

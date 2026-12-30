@@ -78,6 +78,22 @@ final class GitHubAccountTests: XCTestCase {
         XCTAssertEqual(allowed.handover, .github)
     }
 
+    func testMissingRepositoryKeepsTheDraft() async throws {
+        let server = FakeServer(), model = await composer(server)
+        await server.fail(.missing)
+        let problem = "GitHub can’t find example/board, or your account can’t use it."
+        await model.sendDraft { XCTFail() }
+        XCTAssertEqual(model.status, problem)
+        try model.draft.addImage(sampleScreenshot(rows: 2))
+        model.enterDestination("example/missing")
+        await model.prepareIssue()
+        model.didSend = { _, _ in XCTFail() }
+        await model.handOver { XCTFail() }
+        XCTAssertEqual(model.status, "GitHub can’t find example/missing, or your account can’t use it.")
+        XCTAssertTrue(model.hasDraft)
+        XCTAssertFalse(model.busy)
+    }
+
     func testBrowserIsStillThere() async {
         let model = await composer(FakeServer())
         model.usesBrowser = true
@@ -184,7 +200,7 @@ private struct NoPage: Taker {
 
 /// One public repository.
 private actor FakeServer {
-    enum Failure { case refuse, loseAnswer }
+    enum Failure { case refuse, loseAnswer, missing }
     private(set) var posts = [String]()
     private var issues = [[String: Any]]()
     private var failure: Failure?
@@ -198,7 +214,9 @@ private actor FakeServer {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer secret")
         let path = request.url!.path
         var status = 200, body: Any = [String: Any]()
-        if request.httpMethod == "POST" {
+        if failure == .missing {
+            (status, body) = (404, ["message": "Not Found"])
+        } else if request.httpMethod == "POST" {
             status = 201
             if path == "/user-attachments/assets" {
                 body = ["url": "https://github.com/user-attachments/assets/1"]

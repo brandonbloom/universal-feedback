@@ -140,6 +140,10 @@ extension Composer {
             status = Sender.brokenPromiseNote
             return
         }
+        if let problem = await missingRepository(match) {
+            status = problem
+            return
+        }
         guard let reviewed = await open(match, by: handover, confirmed: confirmed) else { return }
         remember(reviewed)
         didSend?(reviewed, nil)

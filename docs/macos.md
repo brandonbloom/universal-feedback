@@ -158,7 +158,7 @@ UFB asks `gh` for its token each time and never saves it. To stop, run `gh auth 
 
 ### Finish in the browser
 
-Without an account, the button is **Open Issue**. GitHub opens with your subject, message and app details filled in, and you submit the issue there. UFB can’t see whether you did, so it lists the report under **Sent** without comments. To do this while signed in, open the menu beside **Send** and choose **Open Issue in Browser**.
+Without an account, the button is **Open Issue**. GitHub opens with your subject, message and app details filled in, and you submit the issue there. UFB can’t see whether you did, so it lists the report under **Sent** without comments. If you’re signed in and GitHub can’t find the repository, UFB says so and keeps your draft open. To do this while signed in, open the menu beside **Send** and choose **Open Issue in Browser**.
 
 GitHub takes files from other apps only if you can push to the repository, and only pictures and videos. For anything else, UFB opens the browser too. It names the files first and shows them in Finder, so you can drag them into the issue. If your message is too long for a link, UFB copies it for you to paste.
 

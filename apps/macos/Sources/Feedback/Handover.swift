@@ -45,11 +45,11 @@ enum Handover: String, Sendable {
         }
     }
 
-    /// For the list of what the person sent. Only they know whether they finished it.
-    func past(_ name: String) -> String {
+    /// For the list of what the person sent. Unless it is confirmed, only they know whether they finished it.
+    func past(_ name: String, confirmed: Bool) -> String {
         switch self {
         case .email: "To \(name)"
-        case .github: "Opened an issue on \(name)"
+        case .github: confirmed ? "Opened an issue on \(name)" : "Opened GitHub’s form for \(name)"
         }
     }
 }
