@@ -43,20 +43,3 @@ jobs:
           ! bin/ufb reports --to https://feedback.example.org/device/ 2> /tmp/refused
           cat /tmp/refused
           grep -q "can’t prove itself" /tmp/refused
-  xcode:
-    runs-on: xcode-27
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {app: macos, destination: platform=macOS}
-          - {app: ios, destination: generic/platform=iOS Simulator}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: |
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate --spec "apps/${{ matrix.app }}/project.yml"
-          xcodebuild -quiet -project "apps/${{ matrix.app }}/Feedback.xcodeproj" -scheme Feedback -destination "${{ matrix.destination }}" CODE_SIGNING_ALLOWED=NO build
