@@ -21,7 +21,7 @@ Failing tests stop the deploy. [deploy.mjs](deploy.mjs) then:
 
 1. Copies the live Worker's variables and bindings, so none are kept here. Secrets, the domain and Access stay as they are. It stops if anything is missing or would be dropped.
 2. Bundles the Worker.
-3. Checks migrations that have not run. One that contains `DROP`, `DELETE`, `UPDATE`, `REPLACE` or `RENAME` stops the deploy, because it could lose reports. Review it, set the build variable `APPROVED_MIGRATIONS` to its file name and run the build again.
+3. Checks migrations that have not run. One that contains `DROP`, `DELETE`, `UPDATE`, `REPLACE` or `RENAME` stops the deploy, because it could lose reports. If it can't, say what it changes and why that is safe in a line of the file that names each of those words, such as `-- Reviewed UPDATE: fills only empty values.` Merging the pull request approves it.
 4. Prints a D1 recovery point, applies the migrations and deploys. The version is tagged with the commit.
 
 The old Worker runs briefly against the new schema, so add columns in one release and stop using old ones in a later one. After two quick merges, check that the newest commit is live. To deploy by hand, run `npm ci`, `npm test` and `npm run deploy` in `relay` with `CLOUDFLARE_API_TOKEN` set. The first deployment needs its Worker, database, bucket and Access set up first.
