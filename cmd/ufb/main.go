@@ -33,10 +33,14 @@ const usage = `Write and read reports. Nothing is sent.
 
 Send reports and follow them. UFB_URL names the site (default http://127.0.0.1:8788).
   ufb send [-reviewed-dumps] REPORT
+  ufb send -message TEXT|- [flags] [FILE ...]   (writes the report too, see ufb send -h)
   ufb reports
   ufb read ADDRESS
   ufb reply ADDRESS REPORT|-
   ufb remove ADDRESS
+
+Send as the UFB Mac app, which its own tracker knows. No window opens.
+  ufb app send|reply|reports|read ...      (see ufb app help)
 
 Receive reports on this computer.
   ufb sink [-tracker] [-port 8788] [-dir feedback] [-name NAME] [-visibility public|private] [-form FILE] [-max-bytes N] [-any-origin]
@@ -82,6 +86,8 @@ func run(args []string) error {
 		return scrub(args)
 	case "send":
 		return send(ctx, args)
+	case "app":
+		return runApp(ctx, args)
 	case "tracker":
 		return runTracker(ctx, args)
 	case "mcp":
@@ -177,15 +183,20 @@ func inspect(r *ufb.Report) error {
 	return output(view)
 }
 
-func pack(args []string) error {
-	flags := flag.NewFlagSet("pack", flag.ContinueOnError)
-	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "ufb pack [flags] OUTPUT.ufb [FILE ...]\nPut flags before the output. Only the files and details you choose are included. Nothing is sent.")
-		flags.PrintDefaults()
-	}
-	from := flags.String("from", "", "pack a finished feedback.md, or a `directory` holding one with its files")
-	message := flags.String("message", "", "report text in Markdown, or - for stdin")
+// draftFlags are the parts of a report that a command line can give.
+type draftFlags struct {
+	flags          *flag.FlagSet
+	draft          *ufb.Draft
+	message        *string
+	selection      diagnostics
+	reviewed       *bool
+	stacks, memory *string
+}
+
+func newDraftFlags(flags *flag.FlagSet) *draftFlags {
 	d := ufb.NewDraft("")
+	f := &draftFlags{flags: flags, draft: d}
+	f.message = flags.String("message", "", "report text in Markdown, or - for stdin")
 	for name, help := range map[string]string{
 		"subject": "one line that sums up the report",
 		"app":     "app the report is about",
@@ -201,11 +212,70 @@ func pack(args []string) error {
 		d.Fields[name] = value
 		return nil
 	})
-	var selection diagnostics
-	selection.register(flags)
-	reviewed := reviewedDumps(flags)
-	stacks := flags.String(goroutines, "", "attach a reviewed `file` of goroutine stacks (requires -reviewed-dumps)")
-	memory := flags.String(core, "", "attach a reviewed core dump `file` (requires -reviewed-dumps)")
+	f.selection.register(flags)
+	f.reviewed = reviewedDumps(flags)
+	f.stacks = flags.String(goroutines, "", "attach a reviewed `file` of goroutine stacks (requires -reviewed-dumps)")
+	f.memory = flags.String(core, "", "attach a reviewed core dump `file` (requires -reviewed-dumps)")
+	return f
+}
+
+// write finishes the draft with the chosen details and files.
+func (f *draftFlags) write(files []string) (*ufb.Draft, error) {
+	d := f.draft
+	if *f.stacks+*f.memory != "" && !*f.reviewed {
+		return nil, errors.New("review selected Go dumps before packing, then pass -reviewed-dumps")
+	}
+
+	remaining := int64(ufb.MaxUnpacked)
+	d.Message = *f.message
+	if *f.message == "-" {
+		data, err := io.ReadAll(io.LimitReader(os.Stdin, remaining+1))
+		if err != nil {
+			return nil, err
+		}
+		d.Message = string(data)
+	}
+	if fields := f.selection.snapshot(); len(fields) > 0 {
+		data, err := json.MarshalIndent(fields, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		if err := d.AddData("system.json", append(data, '\n')); err != nil {
+			return nil, err
+		}
+	}
+	for _, dump := range []struct{ profile, path string }{{goroutines, *f.stacks}, {core, *f.memory}} {
+		if dump.path == "" {
+			continue
+		}
+		data, err := readFile(dump.path, remaining)
+		if err != nil {
+			return nil, err
+		}
+		if err := addDump(d, dump.profile, data); err != nil {
+			return nil, err
+		}
+		remaining -= int64(len(data))
+	}
+	for _, path := range files {
+		data, err := readFile(path, remaining)
+		if err != nil {
+			return nil, err
+		}
+		d.Attach(filepath.Base(path), data)
+		remaining -= int64(len(data))
+	}
+	return d, nil
+}
+
+func pack(args []string) error {
+	flags := flag.NewFlagSet("pack", flag.ContinueOnError)
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "ufb pack [flags] OUTPUT.ufb [FILE ...]\nPut flags before the output. Only the files and details you choose are included. Nothing is sent.")
+		flags.PrintDefaults()
+	}
+	from := flags.String("from", "", "pack a finished feedback.md, or a `directory` holding one with its files")
+	parts := newDraftFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -222,48 +292,9 @@ func pack(args []string) error {
 		}
 		return errors.Join(save(flags.Arg(0), r), r.Close())
 	}
-	if *stacks+*memory != "" && !*reviewed {
-		return errors.New("review selected Go dumps before packing, then pass -reviewed-dumps")
-	}
-
-	remaining := int64(ufb.MaxUnpacked)
-	d.Message = *message
-	if *message == "-" {
-		data, err := io.ReadAll(io.LimitReader(os.Stdin, remaining+1))
-		if err != nil {
-			return err
-		}
-		d.Message = string(data)
-	}
-	if fields := selection.snapshot(); len(fields) > 0 {
-		data, err := json.MarshalIndent(fields, "", "  ")
-		if err != nil {
-			return err
-		}
-		if err := d.AddData("system.json", append(data, '\n')); err != nil {
-			return err
-		}
-	}
-	for _, dump := range []struct{ profile, path string }{{goroutines, *stacks}, {core, *memory}} {
-		if dump.path == "" {
-			continue
-		}
-		data, err := readFile(dump.path, remaining)
-		if err != nil {
-			return err
-		}
-		if err := addDump(d, dump.profile, data); err != nil {
-			return err
-		}
-		remaining -= int64(len(data))
-	}
-	for _, path := range flags.Args()[1:] {
-		data, err := readFile(path, remaining)
-		if err != nil {
-			return err
-		}
-		d.Attach(filepath.Base(path), data)
-		remaining -= int64(len(data))
+	d, err := parts.write(flags.Args()[1:])
+	if err != nil {
+		return err
 	}
 	return save(flags.Arg(0), d)
 }

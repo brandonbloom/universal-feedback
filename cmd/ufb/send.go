@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 
 	ufb "github.com/brandonbloom/universal-feedback"
@@ -21,19 +22,38 @@ func siteAddress() string {
 
 func send(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("send", flag.ContinueOnError)
-	reviewed := reviewedDumps(flags)
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "ufb send REPORT\nufb send -message TEXT|- [flags] [FILE ...]\nPut flags before the files. With -message, this writes the report and sends it to UFB_URL.")
+		flags.PrintDefaults()
+	}
+	parts := newDraftFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 {
-		return errors.New(usage)
+	writing, details := false, false
+	flags.Visit(func(f *flag.Flag) {
+		writing = writing || f.Name == "message"
+		details = details || f.Name != "reviewed-dumps"
+	})
+	var r *ufb.Report
+	var err error
+	switch {
+	case writing:
+		d, writeErr := parts.write(flags.Args())
+		if writeErr != nil {
+			return writeErr
+		}
+		r, err = d.Report()
+	case details || flags.NArg() != 1:
+		return errors.New("name one finished report, or write one with -message (see ufb send -h)")
+	default:
+		r, err = ufb.Open(flags.Arg(0), ufb.MaxUnpacked)
 	}
-	r, err := ufb.Open(flags.Arg(0), ufb.MaxUnpacked)
 	if err != nil {
 		return err
 	}
 	defer r.Close()
-	if !*reviewed && slices.ContainsFunc(r.Paths(), isDump) {
+	if !*parts.reviewed && slices.ContainsFunc(r.Paths(), isDump) {
 		return errors.New("review Go dumps and destination before sending, then pass -reviewed-dumps")
 	}
 	var client ufb.Client
@@ -46,10 +66,27 @@ func send(ctx context.Context, args []string) error {
 	}
 	fmt.Fprintln(os.Stderr, "Sending to", describe(site))
 	sent, err := client.Send(ctx, site, r)
+	if err != nil && writing {
+		err = errors.Join(err, keep(r))
+	}
 	if sent != nil {
 		err = errors.Join(err, output(sent))
 	}
 	return err
+}
+
+// keep saves a report that may have arrived. Sending it again can't make a second
+// one, but writing it again would.
+func keep(r *ufb.Report) error {
+	dir, err := os.MkdirTemp("", "ufb-")
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(dir, "report.ufb")
+	if err := save(path, r); err != nil {
+		return err
+	}
+	return fmt.Errorf("the report is saved, so try again with: ufb send %q", path)
 }
 
 // describe says who gets a report, in words that a site can't disguise.

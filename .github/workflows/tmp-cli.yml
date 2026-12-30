@@ -1,0 +1,41 @@
+name: Temporary Mac check
+on:
+  push:
+    branches: [claude/project-thread-jlvama]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          lfs: true
+      - run: |
+          set -o pipefail
+          swift test --package-path apps/macos 2>&1 | tee /tmp/log | grep -E "error:|failed|Executed" | tail -60
+  command:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -eo pipefail
+          swift build --package-path apps/macos --product Feedback 2>&1 | tail -20
+          go build -o /tmp/ufb ./cmd/ufb
+          mkdir -p /tmp/Test.app/Contents
+          ln -s "$PWD/$(dirname "$(find apps/macos/.build -type f -name Feedback -perm +111 | grep /debug/ | head -1)")" /tmp/Test.app/Contents/MacOS
+          export UFB_APP=/tmp/Test.app
+          /tmp/ufb sink -tracker -dir "$(mktemp -d)" & sleep 2
+          time /tmp/ufb app send -to 8788 -message "From the app" -subject Test README.md | tee /tmp/sent
+          A=$(python3 -c 'import json;print(json.load(open("/tmp/sent"))["report"])')
+          echo "More" | /tmp/ufb app reply -to 8788 -message - "$A" README.md
+          /tmp/ufb app read -to 8788 "$A"
+          /tmp/ufb app reports -to 8788
+          ! /tmp/ufb app send -message x
+          ! /tmp/ufb app send -to 9 -message x
+          ! /tmp/ufb app send -to https://feedback.fulbloom.com/device/ -message x
