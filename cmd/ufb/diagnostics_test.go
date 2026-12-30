@@ -18,12 +18,12 @@ func TestDiagnosticSelection(t *testing.T) {
 		keys  []string
 	}{
 		{},
-		{[]string{"-cpu"}, []string{"logicalCPUs"}},
-		{[]string{"-system"}, []string{"os", "arch"}},
-		{[]string{"-runtime", "-cpu"}, []string{"logicalCPUs", "goVersion", "gomaxprocs"}},
+		{[]string{"--cpu"}, []string{"logicalCPUs"}},
+		{[]string{"--system"}, []string{"os", "arch"}},
+		{[]string{"--runtime", "--cpu"}, []string{"logicalCPUs", "goVersion", "gomaxprocs"}},
 	} {
 		path := filepath.Join(t.TempDir(), "test.ufb")
-		if err := pack(append(tc.flags, "-message", "test", path)); err != nil {
+		if err := run(append(append([]string{"pack"}, tc.flags...), "--message", "test", path)); err != nil {
 			t.Fatal(err)
 		}
 		r := open(t, path)
@@ -58,11 +58,11 @@ func TestDumpReview(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	args := []string{"-go-goroutines", stacks, "-go-core", memory, path}
-	if err := pack(args); err == nil || !strings.Contains(err.Error(), "-reviewed-dumps") {
+	args := []string{"--go-goroutines", stacks, "--go-core", memory, path}
+	if err := run(append([]string{"pack"}, args...)); err == nil || !strings.Contains(err.Error(), "--reviewed-dumps") {
 		t.Fatal(err)
 	}
-	if err := pack(append([]string{"-reviewed-dumps"}, args...)); err != nil {
+	if err := run(append([]string{"pack", "--reviewed-dumps"}, args...)); err != nil {
 		t.Fatal(err)
 	}
 	r := open(t, path)
@@ -78,7 +78,7 @@ func TestDumpReview(t *testing.T) {
 		!slices.Equal(review.Unchecked, dumps[:1]) || !slices.Equal(review.Dumps, dumps) {
 		t.Fatal(review, err)
 	}
-	if err := scrub([]string{"-pattern", "example", path, path + ".out"}); err == nil {
+	if err := run([]string{"scrub", "--pattern", "example", path, path + ".out"}); err == nil {
 		t.Fatal("scrub accepted core")
 	}
 
@@ -89,11 +89,11 @@ func TestDumpReview(t *testing.T) {
 	server := httptest.NewServer(&sink.Handler{Store: store, Tracker: true})
 	defer server.Close()
 	t.Setenv("UFB_URL", server.URL)
-	if err := run([]string{"send", path}); err == nil || !strings.Contains(err.Error(), "-reviewed-dumps") {
+	if err := run([]string{"send", path}); err == nil || !strings.Contains(err.Error(), "--reviewed-dumps") {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := run([]string{"send", "-reviewed-dumps", path}); err != nil {
+		if err := run([]string{"send", "--reviewed-dumps", path}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -118,7 +118,7 @@ func TestInvalidDump(t *testing.T) {
 		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := pack([]string{"-reviewed-dumps", "-go-goroutines", path, path + ".ufb"}); err == nil {
+		if err := run([]string{"pack", "--reviewed-dumps", "--go-goroutines", path, path + ".ufb"}); err == nil {
 			t.Fatal("accepted invalid dump")
 		}
 		if _, err := os.Stat(path + ".ufb"); !os.IsNotExist(err) {

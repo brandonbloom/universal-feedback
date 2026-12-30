@@ -164,7 +164,7 @@ final class SiteTests: XCTestCase {
         XCTAssertNil(try visibility(""))
     }
 
-    /// Run with UFB_TEST_SINK set to the origin of a disposable `ufb sink -tracker`.
+    /// Run with UFB_TEST_SINK set to the origin of a disposable `ufb sink --tracker`.
     func testLiveSink() async throws {
         guard let origin = ProcessInfo.processInfo.environment["UFB_TEST_SINK"] else { throw XCTSkip("No sink") }
         let site = try await Site.find(origin)

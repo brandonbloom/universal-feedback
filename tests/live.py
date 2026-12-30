@@ -34,7 +34,7 @@ def save(page):
 
 async def agent(base):
     args = StdioServerParameters(
-        command="bin/ufb", args=["mcp", "-receiver", base]
+        command="bin/ufb", args=["mcp", "--receiver", base]
     )
     async with (
         stdio_client(args) as (receive, send),
@@ -373,7 +373,7 @@ def tools(tmp):
     """Run the CLI, the MCP server and the SDKs against the Go sink."""
     port, base = local_address()
     proc = subprocess.Popen(
-        ["bin/ufb", "sink", "-tracker", "-port", str(port), "-dir", str(tmp / "feedback")]
+        ["bin/ufb", "sink", "--tracker", "--port", str(port), "--dir", str(tmp / "feedback")]
     )
     try:
         with httpx.Client(trust_env=False, transport=httpx.HTTPTransport(retries=8)) as http:
@@ -381,7 +381,7 @@ def tools(tmp):
         asyncio.run(agent(base))
         bundle = tmp / "go.ufb"
         subprocess.run(
-            ["bin/ufb", "pack", "-message", "File from Go", "-system", bundle], check=True
+            ["bin/ufb", "pack", "--message", "File from Go", "--system", bundle], check=True
         )
         ufb = lambda *args: json.loads(
             subprocess.run(
@@ -420,7 +420,7 @@ def tools(tmp):
 def site(tmp):
     """Run the browser against the receiver with the site."""
     port, base = local_address()
-    proc = subprocess.Popen(["bin/ufb", "serve", "-port", str(port), "-dir", str(tmp / "reports")])
+    proc = subprocess.Popen(["bin/ufb", "serve", "--port", str(port), "--dir", str(tmp / "reports")])
     try:
         with httpx.Client(trust_env=False, transport=httpx.HTTPTransport(retries=8)) as http:
             assert http.get(base + "/.well-known/ufb.json").is_success

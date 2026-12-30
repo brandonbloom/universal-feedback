@@ -1,11 +1,12 @@
 module github.com/brandonbloom/universal-feedback
 
-go 1.25.4
+go 1.26
 
 require (
 	github.com/google/uuid v1.6.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	go.yaml.in/yaml/v3 v3.0.4
+	github.com/urfave/cli/v3 v3.17.1
+	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/text v0.34.0
 )
 

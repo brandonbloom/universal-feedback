@@ -21,7 +21,7 @@ Run `git lfs install --local` and `git lfs pull` before building the site. The g
 
 ## Start here
 
-Use Go 1.25.4+, Python 3.12, Graphviz (dot), Make and a modern browser. The [Go CLI](docs/cli.md) builds independently with `make build`. A prebuilt CLI can serve an existing dist directory without Python.
+Use Go 1.26+, Python 3.12, Graphviz (dot), Make and a modern browser. The [Go CLI](docs/cli.md) builds independently with `make build`. A prebuilt CLI can serve an existing dist directory without Python.
 
 ```sh
 python3 -m venv .venv

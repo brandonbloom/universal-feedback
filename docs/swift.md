@@ -85,7 +85,7 @@ The form doesn't ask for [extra fields](web.html) or offer a private route for s
 Run the [Little List app](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleListApp) in the iOS simulator or on your Mac, with a receiver on your Mac:
 
 ```sh
-bin/ufb sink -tracker -dir "$(mktemp -d)" &
+bin/ufb sink --tracker --dir "$(mktemp -d)" &
 cd swift/Examples/LittleListApp && xcodegen generate && open LittleListApp.xcodeproj
 ```
 
@@ -133,7 +133,7 @@ It pictures your app, then opens tvOS's keyboard, so someone can dictate, type w
 Run the [Little List TV app](https://github.com/brandonbloom/universal-feedback/tree/main/swift/Examples/LittleListTV) in the tvOS simulator with a receiver on your Mac:
 
 ```sh
-bin/ufb sink -tracker -dir "$(mktemp -d)" &
+bin/ufb sink --tracker --dir "$(mktemp -d)" &
 cd swift/Examples/LittleListTV && xcodegen generate && open LittleListTV.xcodeproj
 ```
 
@@ -248,4 +248,4 @@ if let address = delivery.report {
 
 ## Verify locally
 
-From the repository root, run `swift test --package-path swift` and `python -m swift.interop` with the Python SDK dependencies installed. The second command reads Swift's reports with the Python SDK. To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address.
+From the repository root, run `swift test --package-path swift` and `python -m swift.interop` with the Python SDK dependencies installed. The second command reads Swift's reports with the Python SDK. To test against a real receiver, start a disposable `ufb sink --tracker` and set `UFB_TEST_SINK` to its address.

@@ -984,7 +984,7 @@ def main():
         ufb = str(folder / "ufb")
         subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb"], cwd=ROOT, check=True)
         base = f"http://127.0.0.1:{port}"
-        receiver = subprocess.Popen([ufb, "sink", "-tracker", "-port", str(port), "-dir", tmp + "/feedback"])
+        receiver = subprocess.Popen([ufb, "sink", "--tracker", "--port", str(port), "--dir", tmp + "/feedback"])
         try:
             with httpx.Client(trust_env=False, transport=httpx.HTTPTransport(retries=8)) as http:
                 http.get(base + "/.well-known/ufb.json").raise_for_status()

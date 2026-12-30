@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory() as tmp:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     server = subprocess.Popen([
-        "bin/ufb", "serve", "-site", "", "-port", str(port), "-dir", str(directory / "feedback")
+        "bin/ufb", "serve", "--site", "", "--port", str(port), "--dir", str(directory / "feedback")
     ])
     try:
         exercise(directory, f"http://127.0.0.1:{port}")

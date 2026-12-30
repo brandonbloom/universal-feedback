@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"flag"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -15,29 +14,29 @@ import (
 
 	ufb "github.com/brandonbloom/universal-feedback"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/urfave/cli/v3"
 )
 
-func serveMCP(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("mcp", flag.ContinueOnError)
-	queue := flags.String("queue", "", "private local dogfood directory (operator mode)")
-	origin := flags.String("receiver", "", "HTTPS origin or loopback HTTP origin")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	if flags.NArg() != 0 {
-		return errors.New(usage)
-	}
-	var server *mcp.Server
-	var err error
-	if *queue != "" {
-		server, err = queueServer(*origin, *queue)
-	} else {
-		server, err = feedbackServer(*origin, 100)
-	}
-	if err != nil {
-		return err
-	}
-	return server.Run(ctx, &mcp.StdioTransport{})
+func mcpCommand() *cli.Command {
+	var origin, queue string
+	return &cli.Command{Name: "mcp", Category: sending, Usage: "let an AI agent write and send reports, over stdio",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "receiver", Usage: "HTTPS origin or loopback HTTP `ORIGIN`", Required: true, Destination: &origin},
+			&cli.StringFlag{Name: "queue", Usage: "private local dogfood `DIRECTORY` (operator mode)", Destination: &queue},
+		},
+		Action: takes(0, 0, func(ctx context.Context, _ *cli.Command) error {
+			var server *mcp.Server
+			var err error
+			if queue != "" {
+				server, err = queueServer(origin, queue)
+			} else {
+				server, err = feedbackServer(origin, 100)
+			}
+			if err != nil {
+				return err
+			}
+			return server.Run(ctx, &mcp.StdioTransport{})
+		})}
 }
 
 type draftInput struct {

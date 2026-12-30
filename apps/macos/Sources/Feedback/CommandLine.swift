@@ -31,10 +31,10 @@ struct FeedbackCommand {
     enum Name: String { case send, reply, reports, read, help }
 
     static let usage = """
-        Feedback send [-to PLACE] [-subject TEXT] [-from NAME] [-app NAME [-version VERSION]] [-id ID] [-message TEXT|-] [FILE ...]
-        Feedback reports [-to PLACE]
-        Feedback read [-to PLACE] ADDRESS
-        Feedback reply [-to PLACE] [-id ID] [-message TEXT|-] ADDRESS [FILE ...]
+        Feedback send [--to PLACE] [--subject TEXT] [--from NAME] [--app NAME [--version VERSION]] [--id ID] [--message TEXT|-] [FILE ...]
+        Feedback reports [--to PLACE]
+        Feedback read [--to PLACE] ADDRESS
+        Feedback reply [--to PLACE] [--id ID] [--message TEXT|-] ADDRESS [FILE ...]
 
         PLACE is a tracker’s address for devices, which ends in a slash, or a port on this Mac. Without it, feedback goes where the installed app sends it.
         After an error, use the same ID and content again, so the report can’t arrive twice.
@@ -51,14 +51,22 @@ struct FeedbackCommand {
     init(_ name: Name, _ arguments: [String]) throws {
         self.name = name
         var rest = arguments[...]
-        while let next = rest.first, next.hasPrefix("-") {
-            rest.removeFirst()
-            if next == "--" { break }
-            let flag = String(next.drop { $0 == "-" })
-            guard Self.flags[name]!.contains(flag), options[flag] == nil, let value = rest.popFirst() else { throw Problem(Self.usage) }
+        while let next = rest.popFirst() {
+            if next == "--" {
+                values += rest
+                break
+            }
+            guard next.hasPrefix("-"), next != "-" else {
+                values.append(next)
+                continue
+            }
+            let parts = next.drop { $0 == "-" }.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            let flag = parts.first ?? ""
+            if flag == "help" || next == "-h" { throw Problem(Self.usage) }
+            guard Self.flags[name]!.contains(flag), options[flag] == nil else { throw Problem("Unknown or repeated flag \(next).\n\n" + Self.usage) }
+            guard let value = parts.count > 1 ? parts[1] : rest.popFirst() else { throw Problem("\(next) needs a value.") }
             options[flag] = value
         }
-        values = Array(rest)
         let fits = switch name {
         case .send: true
         case .reply: !values.isEmpty
@@ -114,7 +122,7 @@ struct FeedbackCommand {
     func run() async throws -> [String: Any] {
         if name == .help { throw Problem(Self.usage) }
         guard let place = options["to"] ?? Self.installedPlace() else {
-            throw Problem("Say where feedback goes with -to.")
+            throw Problem("Say where feedback goes with --to.")
         }
         return try await run(at: Place(place))
     }
