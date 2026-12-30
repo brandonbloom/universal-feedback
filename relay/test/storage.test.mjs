@@ -34,8 +34,8 @@ function setup(t) {
   const pending = async () => (await get("/sync/pending", { who: sync })).items;
   const post = (path, value, revision, who = sync) =>
     call(path, { who, method: "POST", body: JSON.stringify(value), type: "application/json", revision });
-  // `number` counts everyone's reports and stays inside the database.
-  const code = number => codeOf(db.prepare("SELECT storage_id FROM reports WHERE number=?").get(number).storage_id);
+  /** The code of the nth report that anyone sent. */
+  const code = n => codeOf(db.prepare("SELECT storage_id FROM reports ORDER BY rowid LIMIT 1 OFFSET ?").get(n - 1).storage_id);
   return { code, db, env, objects, call, get, send, markdown, pending, post };
 }
 
@@ -58,7 +58,7 @@ test("reports are kept as sent and repeats are recognized", async t => {
   const { send, get, call, objects, code } = setup(t);
   const sent = await report({ "Größe #1.txt": "abc" });
   const answer = await (await send(sent)).json();
-  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/${code(1)}` });
+  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/${code(1)}#1` });
   assert.deepEqual(await (await send(sent)).json(), answer);
   assert.equal(objects.size, 1);
   const changed = await writeReport({ message: "Changed", fields: sent.fields });
@@ -206,7 +206,7 @@ test("a person finds reports by words or number, and old ones by address", async
   await markdown("---\nsubject: Theirs\n---\nApple", "/feedback", other);
   const old = await (await markdown("---\nsubject: Oldest\n---\nAn apple & 100%")).json();
   for (let i = 0; i < 51; i++) await markdown(`---\nsubject: Later ${i}\n---\nHi`);
-  db.exec("UPDATE reports SET received=printf('2026-12-20T00:00:00.%03dZ', number)");
+  db.exec("UPDATE reports SET received=printf('2026-12-20T00:00:00.%03dZ', rowid)");
   assert.deepEqual(listed(await page("/tracker?q=APPLE")), ["Oldest"]);
   assert.deepEqual(listed(await page("/tracker?q=100%25")), ["Oldest"]);
   assert.deepEqual(listed(await page("/tracker?q=%231")), ["Oldest"]);
@@ -383,7 +383,7 @@ test("a report has a code for everyone and a number for its reporter", async t =
   const sent = await report();
   const { ref, page } = await (await send(sent)).json();
   assert.equal(ref, "#1", "Nobody learns how many others there are");
-  assert.match(page, /\/tracker\/[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+  assert.match(page, /\/tracker\/[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}#1$/);
   const { pathname } = new URL(page);
   const html = await (await call(page)).text();
   assert.ok(html.includes(">#1</span>") && html.includes(`>${code(4)}</span>`));
@@ -391,7 +391,7 @@ test("a report has a code for everyone and a number for its reporter", async t =
   // The number, the ID in older links, and a code as someone types it all lead to one address.
   for (const name of ["1", sent.fields.id, code(4).toLowerCase(), code(4).replace("-", "").replaceAll("0", "o").replaceAll("1", "l")]) {
     const response = await call(`/tracker/${name}?q=example`);
-    assert.deepEqual([response.status, response.headers.get("Location")], [302, pathname + "?q=example"], name);
+    assert.deepEqual([response.status, response.headers.get("Location")], [302, pathname + "?q=example#1"], name);
   }
   for (const name of [code(1), "2", "4", "0", "UUUU-UUUU", "7K3M"]) assert.equal((await call("/tracker/" + name)).status, 404, name);
   assert.equal((await call(page, { who: other })).status, 404);
@@ -412,7 +412,9 @@ test("codes keep the start of the storage ID", () => {
 test("reports from before own numbers keep theirs, and the next one follows", async t => {
   const { markdown, get, db } = setup(t);
   for (const who of [other, other, sender]) await markdown("Hi", "/feedback", who);
-  db.exec("UPDATE reports SET own_number=NULL");
+  // As they were when everyone shared one count.
+  db.exec("UPDATE reports SET own_number=NULL, number=rowid");
+  migrate(db, "0006_own_numbers.sql");
   assert.equal((await get("/reports")).reports[0].ref, "#3");
   assert.equal((await (await markdown("Hi")).json()).ref, "#4");
   assert.equal((await (await markdown("Hi", "/feedback", other)).json()).ref, "#3");
@@ -422,7 +424,7 @@ test("the reply form works only from this site", async t => {
   const { send, call, get } = setup(t);
   const { report: address, page } = await (await send(await report())).json();
   const [, id] = /name="id" value="([^"]+)"/.exec(await (await call(page)).text());
-  const submit = (from, text = "Yes & no") => call(page + "/reply", { method: "POST", from,
+  const submit = (from, text = "Yes & no") => call(new URL(page).pathname + "/reply", { method: "POST", from,
     type: "application/x-www-form-urlencoded", body: String(new URLSearchParams({ id, text })) });
   for (const from of [undefined, "null", origin + ".evil.example"]) assert.equal((await submit(from)).status, 403);
   const done = await submit(origin);
@@ -441,8 +443,8 @@ test("the reply form takes files, with or without words", async t => {
     body.set("text", text);
     // What a browser sends when nobody chose a file.
     for (const file of files ?? [new File([], "")]) body.append("files", file);
-    const request = new Request(new URL(page + "/reply"), { method: "POST", body, headers: { Origin: origin } });
-    return request.arrayBuffer().then(body => call(page + "/reply", { method: "POST", from: origin, type: request.headers.get("Content-Type"), body }));
+    const request = new Request(new URL(new URL(page).pathname + "/reply", origin), { method: "POST", body, headers: { Origin: origin } });
+    return request.arrayBuffer().then(body => call(new URL(page).pathname + "/reply", { method: "POST", from: origin, type: request.headers.get("Content-Type"), body }));
   };
   assert.equal((await submit("Words")).status, 303);
   assert.equal((await submit(" ")).status, 303);
@@ -453,7 +455,7 @@ test("the reply form takes files, with or without words", async t => {
   assert.deepEqual([...saved.files.keys()], ["attachments/a (2).png", "attachments/a.png"]);
   const html = await (await call(page)).text();
   assert.ok(html.includes(`/messages/${messages[1].id}/files/attachments%2Fa%20(2).png?show`));
-  assert.equal((await call(page + "/reply", { method: "POST", from: origin, type: "multipart/form-data; boundary=x", body: "junk" })).status, 400);
+  assert.equal((await call(new URL(page).pathname + "/reply", { method: "POST", from: origin, type: "multipart/form-data; boundary=x", body: "junk" })).status, 400);
 });
 
 test("removing keeps only the ID", async t => {
@@ -527,7 +529,7 @@ test("only an operator sees everyone's reports, and can't act as their reporter"
   }
 
   // A question for someone else doesn't wait for the operator.
-  db.exec("UPDATE reports SET status='needs_info' WHERE number=2");
+  db.exec("UPDATE reports SET status='needs_info' WHERE subject='two'");
   const asked = await page("/tracker", boss);
   assert.doesNotMatch(asked.html, /Needs your reply/);
   assert.match(asked.html, /Needs information/);

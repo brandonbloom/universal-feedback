@@ -30,13 +30,11 @@ The old Worker runs briefly against the new schema, so add columns in one releas
 
 | Name | Where it works |
 | --- | --- |
-| A code, such as `7K3M-9QXR` | Everywhere. It is random, and it is the address of the report's page. |
+| A code, such as `7K3M-9QXR` | Everywhere. It is random, and it is the address of the report's page, as in `/tracker/7K3M-9QXR#12`. The number at the end is only for people to read. |
 | A number, such as `#12` | Only for the person who sent the report. Everyone counts from 1, so numbers don't show how many reports there are. |
 | The `id` in the report | For apps, retries and `/sync`. Links that contain it redirect to the code. |
 
 A code is the start of the report's random `storage_id` in [Crockford's base 32](https://www.crockford.com/base32.html), so capitals and the hyphen don't matter, and O, I and L are read as 0 and 1. No name gives access. Reports from before this keep the number they had, and their sender's next one follows it. When someone links a phone, its reports get the next numbers of that person, and their codes stay.
-
-`number` in the database counts everyone's reports. Never show it.
 
 ## Changing the pages
 
@@ -46,7 +44,7 @@ A code is the start of the report's random `storage_id` in [Crockford's base 32]
 
 ## Upgrading from the older format
 
-Migration 4 adds a report number and changes no stored report. Older reports stay in the database, but nobody sees them until someone converts them: rewrite `manifest`, `progress` and `requests` as the migration describes, then set `number`. The R2 objects can stay as they are, because a file may have several, in order. Take a D1 export first. Older senders can't use the new version, so update the iPhone app at about the same time.
+Migration 4 adds a report number and changes no stored report. Older reports stay in the database, but nobody sees them until someone converts them: rewrite `manifest`, `progress` and `requests` as the migration describes, then set `own_number`. The R2 objects can stay as they are, because a file may have several, in order. Take a D1 export first. Older senders can't use the new version, so update the iPhone app at about the same time.
 
 ## Boundaries
 

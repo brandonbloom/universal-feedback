@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { assertion, attest, developer, testFlight } from "./appattest.mjs";
-import { ownNumber, readJSON, site } from "./storage.mjs";
+import { readJSON, site } from "./storage.mjs";
 import { linking } from "./tracker.mjs";
 
 /** Phones and Macs send without a sign-in, by proving that they run a genuine copy of an app that this tracker accepts.
@@ -160,9 +160,9 @@ export async function linkRoute(request, env, person) {
   // Both could hold the same report if it was sent twice. Then each keeps its own.
   // The phone counted its reports from 1 too, so they continue after the person's own.
   await db.prepare(`UPDATE OR IGNORE reports SET subject=?1, own_number=moved.own_number FROM (
-      SELECT storage_id, row_number() OVER (ORDER BY number) +
-        (SELECT coalesce(max(${ownNumber}),0) FROM reports WHERE subject=?1) AS own_number
-      FROM reports WHERE subject=?2 AND number IS NOT NULL) AS moved
+      SELECT storage_id, row_number() OVER (ORDER BY received, storage_id) +
+        (SELECT coalesce(max(own_number),0) FROM reports WHERE subject=?1) AS own_number
+      FROM reports WHERE subject=?2 AND own_number IS NOT NULL) AS moved
     WHERE reports.storage_id=moved.storage_id`).bind(person, subject).run();
   return linking("done");
 }
