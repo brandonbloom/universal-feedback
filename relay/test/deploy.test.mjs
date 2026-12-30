@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { configure, review, risks } from "../deploy.mjs";
@@ -41,12 +42,20 @@ test("a deploy stops when a setting is missing or would be dropped", () => {
   assert.throws(() => configure("tracker", "account", [...live, { type: "queue", name: "MAIL" }]), /MAIL/);
 });
 
-test("a migration that could lose reports waits for a person", () => {
+test("a migration that could lose reports has to say why it doesn't", () => {
   const safe = { name: "0005.sql", sql: "-- DROP nothing\nALTER TABLE reports ADD COLUMN color TEXT;" };
   const risky = { name: "0006.sql", sql: "alter table reports drop column color;" };
+  const saying = line => ({ ...risky, sql: line + "\n" + risky.sql });
   assert.deepEqual(risks(safe.sql), []);
   review([safe]);
   assert.throws(() => review([safe, risky]), /0006\.sql uses DROP/);
-  assert.throws(() => review([risky], "0005.sql"), /0006/);
-  review([safe, risky], "0006.sql");
+  review([safe, saying("-- Reviewed DROP: nothing reads it.")]);
+  for (const line of ["-- Reviewed UPDATE: fills blanks.", "-- Reviewed DROP:", "-- Reviewed DROP"])
+    assert.throws(() => review([saying(line)]), /uses DROP/, line);
+});
+
+test("every migration here can deploy", () => {
+  const folder = new URL("../migrations/", import.meta.url);
+  // The others ran before migrations had to say this.
+  review(readdirSync(folder).filter(name => name > "0005").map(name => ({ name, sql: readFileSync(new URL(name, folder), "utf8") })));
 });

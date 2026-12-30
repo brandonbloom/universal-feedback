@@ -21,7 +21,7 @@ Failing tests stop the deploy. [deploy.mjs](deploy.mjs) then:
 
 1. Copies the live Worker's variables and bindings, so none are kept here. Secrets, the domain and Access stay as they are. It stops if anything is missing or would be dropped.
 2. Bundles the Worker.
-3. Checks migrations that have not run. One that contains `DROP`, `DELETE`, `UPDATE`, `REPLACE` or `RENAME` stops the deploy, because it could lose reports. Review it, set the build variable `APPROVED_MIGRATIONS` to its file name and run the build again.
+3. Checks migrations that have not run. One that contains `DROP`, `DELETE`, `UPDATE`, `REPLACE` or `RENAME` stops the deploy, because it could lose reports. If it can't, say what it changes and why that is safe in a line of the file that names each of those words, such as `-- Reviewed UPDATE: fills only empty values.` Merging the pull request approves it.
 4. Prints a D1 recovery point, applies the migrations and deploys. The version is tagged with the commit.
 
 The old Worker runs briefly against the new schema, so add columns in one release and stop using old ones in a later one. After two quick merges, check that the newest commit is live. To deploy by hand, run `npm ci`, `npm test` and `npm run deploy` in `relay` with `CLOUDFLARE_API_TOKEN` set. The first deployment needs its Worker, database, bucket and Access set up first.
@@ -30,13 +30,11 @@ The old Worker runs briefly against the new schema, so add columns in one releas
 
 | Name | Where it works |
 | --- | --- |
-| A code, such as `7K3M-9QXR` | Everywhere. It is random, and it is the address of the report's page. |
+| A code, such as `7K3M-9QXR` | Everywhere. It is random, and it is the address of the report's page, as in `/tracker/7K3M-9QXR#12`. The number at the end is only for people to read. |
 | A number, such as `#12` | Only for the person who sent the report. Everyone counts from 1, so numbers don't show how many reports there are. |
 | The `id` in the report | For apps, retries and `/sync`. Links that contain it redirect to the code. |
 
 A code is the start of the report's random `storage_id` in [Crockford's base 32](https://www.crockford.com/base32.html), so capitals and the hyphen don't matter, and O, I and L are read as 0 and 1. No name gives access. Reports from before this keep the number they had, and their sender's next one follows it. When someone links a phone, its reports get the next numbers of that person, and their codes stay.
-
-`number` in the database counts everyone's reports. Never show it.
 
 ## Changing the pages
 
@@ -46,7 +44,7 @@ A code is the start of the report's random `storage_id` in [Crockford's base 32]
 
 ## Upgrading from the older format
 
-Migration 4 adds a report number and changes no stored report. Older reports stay in the database, but nobody sees them until someone converts them: rewrite `manifest`, `progress` and `requests` as the migration describes, then set `number`. The R2 objects can stay as they are, because a file may have several, in order. Take a D1 export first. Older senders can't use the new version, so update the iPhone app at about the same time.
+Migration 4 adds a report number and changes no stored report. Older reports stay in the database, but nobody sees them until someone converts them: rewrite `manifest`, `progress` and `requests` as the migration describes, then set `own_number`. The R2 objects can stay as they are, because a file may have several, in order. Take a D1 export first. Older senders can't use the new version, so update the iPhone app at about the same time.
 
 ## Boundaries
 

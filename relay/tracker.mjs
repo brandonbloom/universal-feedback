@@ -77,7 +77,7 @@ ul { list-style: none; }
 .side .scope a[aria-current] { color: var(--ink); background: var(--chosen); }
 .side p, .more { display: block; padding: .6rem; }
 /* Opening a report that is already in view leaves the list where it is. */
-#here { scroll-margin-top: 65vh; }
+.side li[id] { scroll-margin-top: 65vh; }
 .side .asked, .asked { color: var(--orange); font-weight: 600; }
 .moving { color: var(--blue); font-weight: 600; }
 .fixed { color: var(--green); font-weight: 600; }
@@ -86,6 +86,8 @@ ul { list-style: none; }
 .pane > * { max-width: 44rem; margin-inline: auto; }
 .pane .title { font-size: 1.5rem; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; margin-top: .6rem; }
+.number { font-size: .875rem; font-weight: 600; }
+.code { color: var(--quiet); font-size: .75rem; }
 .pill { padding: .15rem .65rem; border-radius: 1rem; font-size: .8125rem; font-weight: 600; background: var(--field); }
 .pill.asked { background: var(--orange-soft); }
 .pill.moving { background: var(--blue-soft); }
@@ -212,7 +214,7 @@ function sidebar(list, current, top) {
     // The heading already says who is waiting, and everyone expects Received.
     const label = items === waiting || text === labels.received ? "" : `<span class="${tone}">${escape(text)}</span> · `;
     const chosen = item.id === current;
-    return `<li${chosen ? ` id="here"` : ""}><a ${chosen ? `aria-current="${top ? "true" : "page"}" ` : ""}href="/tracker/${encodeURIComponent(item.id)}${escape(here)}#here">
+    return `<li${chosen ? ` id="${escape(item.ref.slice(1))}"` : ""}><a ${chosen ? `aria-current="${top ? "true" : "page"}" ` : ""}href="/tracker/${encodeURIComponent(item.id)}${escape(here)}${escape(item.ref)}">
       <bdi>${escape(name(item))}</bdi><span class="quiet">${item.app ? `<bdi>${escape(item.app)}</bdi> · ` : ""}${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> · ` : ""}${label}${when(item.received, zone, true)}</span></a></li>`;
   };
   const group = (title, items) => items.length ? `<h2${items === waiting ? ` class="asked"` : ""}>${title}</h2><ul>${items.map(row).join("")}</ul>` : "";
@@ -291,7 +293,7 @@ function report(item, list, level) {
   const optional = `required aria-required="false" aria-invalid="false"`;
   return `<main class="pane">${back(here, heading(list))}
     <${level} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${level}>
-    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> ` : ""}${escape(ref)}</span><span class="quiet">${escape(id)}</span>${app ? `<span class="quiet">App: <bdi>${escape(app)}</bdi></span>` : ""}</div>
+    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="number">${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> ` : ""}${escape(ref)}</span>${app ? `<span class="quiet">App: <bdi>${escape(app)}</bdi></span>` : ""}<span class="code">${escape(id)}</span></div>
     <section class="talk" aria-label="Conversation">${message(author, item.received, zone, { ...item, address })}
       ${messages.map((message, i) => entry(message, address, zone, status === labels.needs_info && i === messages.length - 1, author)).join("")}</section>
     ${item.reporter ? "" : `<form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>
