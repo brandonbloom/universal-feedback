@@ -103,7 +103,7 @@ function setup(t) {
     return { ...device, ...answer, token: answer.access_token };
   };
   const link = (url, person, options) => linkRoute(request(url, options), env, person);
-  const as = (path, subject) => handle(request(path), env, { kind: "user", subject });
+  const as = (path, subject, options) => handle(request(path, options), env, { kind: "user", subject });
   return { db, env, call, post, challenge, accept, start, known, link, as };
 }
 
@@ -230,16 +230,17 @@ test("a person links their phone and gets its feedback", async t => {
   const { call, known, start, link, as } = setup(t);
   const one = await known("one"), person = "a".repeat(64), other = "b".repeat(64);
   await call("/device/feedback", { ...one, method: "POST", body: "Before", type: text });
+  await as("/feedback", person, { method: "POST", body: "Mine", type: text });
   const { url } = await (await call("/device/link", { ...one, method: "POST" })).json();
   assert.ok(url.startsWith(origin + "/link?code="));
   assert.match(await (await link(url, person)).text(), /Is this your phone\?/);
   assert.equal((await link(url, person, { method: "POST", from: "https://example.org" })).status, 403);
   assert.equal((await link(url, person, { method: "POST" })).status, 403);
-  assert.deepEqual((await (await as("/reports", person)).json()).reports, []);
+  assert.deepEqual((await (await as("/reports", person)).json()).reports.map(({ ref }) => ref), ["#1"]);
   assert.match(await (await link(url, person, { method: "POST", from: origin })).text(), /Phone linked/);
   await call("/device/feedback", { ...one, method: "POST", body: "After", type: text });
-  assert.equal((await (await as("/reports", person)).json()).reports.length, 2);
-  assert.equal((await (await call("/device/reports", one)).json()).reports.length, 2);
+  assert.deepEqual((await (await as("/reports", person)).json()).reports.map(({ ref }) => ref).sort(), ["#1", "#2", "#3"]);
+  assert.equal((await (await call("/device/reports", one)).json()).reports.length, 3);
   // The phone keeps its own name, so the app can match what it sent before.
   const renewed = await (await start(one)).json();
   assert.deepEqual([renewed.reporter, renewed.person], [one.subject, person]);

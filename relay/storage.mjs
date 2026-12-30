@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { InvalidReport, packReport, parseMarkdown, readReport, ReportTooLarge, writeReport } from "../web/report.js";
+import { codeOf, readCode } from "./code.mjs";
 import { detail, labels, security, tracker, trouble } from "./tracker.mjs";
 
 const maxBytes = 32 << 20;
@@ -101,26 +102,38 @@ async function insist(db, row, change) {
 const find = (db, id, subject) =>
   db.prepare("SELECT * FROM reports WHERE id=? AND subject=?").bind(id, subject).first();
 
+/** What a report is to its reporter. Older reports keep the number they had when everyone shared one count. */
+export const ownNumber = "coalesce(own_number,number)";
+export const ownRef = row => "#" + (row.own_number ?? row.number);
+
+/**
+ * Find a report by its code, whoever sent it, or by the reporter's own number for it.
+ * The caller decides who may see it.
+ */
+export async function lookup(db, name, subject) {
+  if (/^#?[1-9]\d{0,6}$/.test(name))
+    return db.prepare(`SELECT * FROM reports WHERE subject=? AND ${ownNumber}=?`).bind(subject, Number(name.replace("#", ""))).first();
+  const start = readCode(name);
+  return start ? db.prepare("SELECT * FROM reports WHERE storage_id>=? AND storage_id<?").bind(start, start + "~").first() : null;
+}
+
+/** Pages use a report's code. Apps use its ID, as do links from before there were codes. */
 async function owned(db, id, subject) {
-  check(uuid.test(id), 404, missing);
-  const row = await find(db, id, subject);
+  const row = uuid.test(id) ? await find(db, id, subject) : await lookup(db, id, subject);
+  check(row?.subject === subject, 404, missing);
   check(row && row.number !== null, 404, missing);
   check(!row.removed, 410, "This report was removed.");
   return row;
 }
 
 /**
- * An ID is unique only for its reporter, so the team reaches other people's reports by number.
+ * The team reaches other people's reports by code, because an ID is unique only for its reporter.
  * Only pages and downloads use this. Everything that changes a report needs `owned`.
  */
 async function readable(db, id, { subject, team }) {
-  if (!team || !/^\d{1,9}$/.test(id)) return owned(db, id, subject);
-  const row = await db.prepare(`SELECT * FROM reports WHERE number=? AND ${current}`).bind(Number(id)).first();
-  check(row, 404, missing);
-  return row;
+  const row = team && !uuid.test(id) && await lookup(db, id, subject);
+  return row && row.number !== null && !row.removed ? row : owned(db, id, subject);
 }
-
-const pageID = (row, subject) => row.subject === subject ? row.id : String(row.number);
 
 async function receive(request) {
   const type = kind(request);
@@ -178,10 +191,11 @@ async function submit(request, env, subject, base) {
     for (const { path } of files)
       progress.push({ path, keys: bodies.has(path) ? [await stage(env, storageID, bodies.get(path))] : [] });
     await env.DB.prepare(`INSERT INTO reports
-      (storage_id,id,subject,received,manifest,progress,revision,ready,updated,number)
-      SELECT ?,?,?,?,?,?,?,1,?,coalesce(max(number),0)+1 FROM reports WHERE true ON CONFLICT(id,subject) DO NOTHING`)
+      (storage_id,id,subject,received,manifest,progress,revision,ready,updated,number,own_number)
+      SELECT ?,?,?,?,?,?,?,1,?,coalesce(max(number),0)+1,coalesce(max(${ownNumber}) FILTER (WHERE subject=?),0)+1
+      FROM reports WHERE true ON CONFLICT(id,subject) DO NOTHING`)
       .bind(storageID, id, subject, new Date().toISOString(), manifest, JSON.stringify(progress),
-        crypto.randomUUID(), now()).run();
+        crypto.randomUUID(), now(), subject).run();
     const saved = await find(env.DB, id, subject);
     if (saved?.storage_id === storageID) return accepted(base, saved);
   }
@@ -189,8 +203,8 @@ async function submit(request, env, subject, base) {
 }
 
 /** The page is for a browser, which signs in. Only `base` differs for a phone. */
-function addresses(base, id) {
-  return { report: `${base}/reports/${id}`, page: `${new URL(base).origin}/tracker/${id}` };
+function addresses(base, { id, storage_id }) {
+  return { report: `${base}/reports/${id}`, page: `${new URL(base).origin}/tracker/${codeOf(storage_id)}` };
 }
 
 export const waiting = (row, reply) => stored(JSON.parse(row.progress), reply).filter(file => !file.keys.length).map(file => file.path);
@@ -201,8 +215,8 @@ function uploads(address, paths) {
 }
 
 function accepted(base, row) {
-  const { report, page } = addresses(base, row.id);
-  return json({ ref: "#" + row.number, report, page, uploads: uploads(report, waiting(row)) });
+  const { report, page } = addresses(base, row);
+  return json({ ref: ownRef(row), report, page, uploads: uploads(report, waiting(row)) });
 }
 
 /** Find a reply that has files of its own, or the original report. Both have `markdown` and `files`. */
@@ -263,9 +277,9 @@ async function bundle(env, row, reply) {
 
 /** What spec/tracker.md says about a report. */
 function describe(base, row, messages) {
-  const { report } = addresses(base, row.id);
+  const { report } = addresses(base, row);
   return {
-    ...addresses(base, row.id), id: row.id, ref: "#" + row.number,
+    ...addresses(base, row), id: row.id, ref: ownRef(row),
     subject: JSON.parse(row.manifest).subject,
     received: row.received, status: labels[row.status], needsReply: row.status === "needs_info",
     missing: waiting(row), bundle: report + "/bundle",
@@ -281,11 +295,11 @@ async function history(db, { subject, team }, { after, from, mine = !team, query
   const cursor = from ?? (after ? await readable(db, after, { subject, team }) : undefined);
   const { results } = await db.prepare(`SELECT * FROM reports WHERE (? OR subject=?) AND ${current}
     AND (received,storage_id) ${from ? "<=" : "<"} (?,?)
-    AND (?='' OR '#' || number = '#' || ltrim(?,'#') OR instr(lower(${words}), lower(?)))
+    AND (?='' OR '#' || ${ownNumber} = '#' || ltrim(?,'#') OR substr(storage_id,1,11)=? OR instr(lower(${words}), lower(?)))
     ORDER BY received DESC,storage_id DESC LIMIT 51`)
-    .bind(mine ? 0 : 1, subject, cursor?.received ?? "Z", cursor?.storage_id ?? "", query, query, query).all();
+    .bind(mine ? 0 : 1, subject, cursor?.received ?? "Z", cursor?.storage_id ?? "", query, query, readCode(query) ?? "", query).all();
   const more = results.length > 50 && results.pop();
-  return { rows: results, next: more ? pageID(results.at(-1), subject) : undefined };
+  return { rows: results, next: more ? codeOf(results.at(-1).storage_id) : undefined };
 }
 
 /** What a reporter called themselves. It proves nothing. */
@@ -301,9 +315,9 @@ async function pageItem(base, row, subject) {
   // The original Markdown is retained, including metadata on earlier reports.
   const { fields } = await parseMarkdown(markdown ?? "");
   const app = typeof fields.app === "string" ? fields.app.trim() : undefined;
-  const item = { ...describe(base, row, false), app, message, files, messages };
+  const item = { ...describe(base, row, false), id: codeOf(row.storage_id), app, message, files, messages };
   return row.subject === subject ? item :
-    { ...item, id: pageID(row, subject), needsReply: false, reporter: claimed(markdown)?.slice(0, 80) || "Someone else" };
+    { ...item, needsReply: false, reporter: claimed(markdown)?.slice(0, 80) || "Someone else" };
 }
 
 /** What the pages show beside a report. `row` is the open one, if any. */
@@ -367,7 +381,7 @@ async function answer(request, env, row, base) {
   const id = report.fields.id ?? crypto.randomUUID();
   await append(env, row, id, report);
   const paths = waiting(await owned(env.DB, row.id, row.subject), id);
-  return paths.length ? json({ uploads: uploads(`${addresses(base, row.id).report}/messages/${id}`, paths) }) :
+  return paths.length ? json({ uploads: uploads(`${addresses(base, row).report}/messages/${id}`, paths) }) :
     new Response(null, { status: 204, headers });
 }
 
@@ -383,7 +397,7 @@ async function answerForm(request, env, row) {
   // A browser sends a nameless, empty file if nobody chose one.
   const files = form.getAll("files").filter(file => typeof file !== "string" && (file.name || file.size));
   if (message.trim() || files.length) await append(env, row, id, await writeReport({ message, fields: { id }, files }));
-  return new Response(null, { status: 303, headers: { ...headers, Location: `/tracker/${row.id}#reply` } });
+  return new Response(null, { status: 303, headers: { ...headers, Location: `/tracker/${codeOf(row.storage_id)}#reply` } });
 }
 
 async function remove(db, row) {
@@ -431,6 +445,9 @@ async function userRoute(request, env, who, prefix) {
   const route = [method, folder, action].filter(Boolean).join(" ");
   const viewing = ["GET tracker", "GET reports files", "GET reports bundle"].includes(route);
   const row = await (viewing ? readable(db, id, who) : owned(db, id, subject));
+  // Links from before there were codes still work. They and the reporter's own number turn into the code.
+  if (route === "GET tracker" && id !== codeOf(row.storage_id))
+    return new Response(null, { status: 302, headers: { ...headers, Location: `/tracker/${codeOf(row.storage_id)}${new URL(request.url).search}` } });
   if (route === "GET tracker") return detail(await pageItem(base, row, subject), await listing(request, db, who, base, row));
   if (route === "POST tracker reply") return answerForm(request, env, row);
   if (route === "GET reports") return json(describe(base, row, true));
@@ -461,7 +478,7 @@ async function queue(request, db, pending) {
   const cursor = after === null ? undefined :
     await db.prepare("SELECT received,storage_id FROM reports WHERE revision=?").bind(after).first();
   check(after === null || cursor, 412, "The list changed. Start again.");
-  const query = db.prepare(`SELECT id,number,subject AS reporter,revision,status,received,progress FROM reports
+  const query = db.prepare(`SELECT id,storage_id,subject AS reporter,revision,status,received,progress FROM reports
     WHERE ${current} ${pending ? "AND status='received'" : ""} AND (received,storage_id) > (?,?)
     ORDER BY received,storage_id LIMIT 51`).bind(cursor?.received ?? "", cursor?.storage_id ?? "");
   for (let i = 0; ; i++) {
@@ -470,7 +487,7 @@ async function queue(request, db, pending) {
     if (results.length || left <= 0 || i === 10) {
       const more = results.length > 50 && results.pop();
       return json({
-        items: results.map(({ number, progress, ...item }) => ({ ...item, ref: "#" + number, missing: JSON.parse(progress).filter(file => !file.keys.length).length })),
+        items: results.map(({ storage_id, progress, ...item }) => ({ ...item, ref: codeOf(storage_id), missing: JSON.parse(progress).filter(file => !file.keys.length).length })),
         next: more ? results.at(-1).revision : undefined,
       });
     }
@@ -501,7 +518,7 @@ async function syncRoute(request, env) {
     const { markdown, files } = JSON.parse(row.manifest);
     const present = (files, reply) => files.map(file => ({ ...file, missing: waiting(row, reply).includes(file.path) }));
     return json({
-      id, ref: "#" + row.number, reporter: row.subject, received: row.received, status: row.status, revision, markdown,
+      id, ref: codeOf(row.storage_id), reporter: row.subject, received: row.received, status: row.status, revision, markdown,
       files: present(files), messages: JSON.parse(row.requests).map(({ files, ...message }) =>
         ({ ...message, files: files && present(files, message.id) })),
     });

@@ -291,7 +291,7 @@ function report(item, list, level) {
   const optional = `required aria-required="false" aria-invalid="false"`;
   return `<main class="pane">${back(here, heading(list))}
     <${level} class="title${subject ? "" : " hidden"}"><bdi>${escape(subject ?? "Report " + ref)}</bdi></${level}>
-    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${escape(ref)}</span>${app ? `<span class="quiet">App: <bdi>${escape(app)}</bdi></span>` : ""}</div>
+    <div class="facts"><span class="pill ${tone}">${escape(text)}</span><span class="quiet">${item.reporter ? `<bdi>${escape(item.reporter)}</bdi> ` : ""}${escape(ref)}</span><span class="quiet">${escape(id)}</span>${app ? `<span class="quiet">App: <bdi>${escape(app)}</bdi></span>` : ""}</div>
     <section class="talk" aria-label="Conversation">${message(author, item.received, zone, { ...item, address })}
       ${messages.map((message, i) => entry(message, address, zone, status === labels.needs_info && i === messages.length - 1, author)).join("")}</section>
     ${item.reporter ? "" : `<form class="reply" id="reply" method="post" action="/tracker/${encodeURIComponent(id)}/reply" enctype="multipart/form-data" novalidate>
