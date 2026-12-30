@@ -6,7 +6,8 @@ These changes are in the alpha source builds. An installed app may have a differ
 
 <!-- Add user-visible changes at the top of Unreleased. At release, combine related entries into a short summary under the shipped component, version and date. Leave unshipped changes in Unreleased. Keep releases newest first. -->
 
-- **Send feedback from the [command line](cli.html#send-and-follow) in one step** with `ufb send -message`. On a Mac, [`ufb app`](cli.html#app) sends, lists, reads and replies as the installed Mac app, for a private tracker that knows it.
+- **`ufb` takes flags in the usual form**, such as `--message`, anywhere on the line, and `ufb COMMAND --help` describes each command. One dash still works. Building it needs Go 1.26.
+- **Send feedback from the [command line](cli.html#send-and-follow) in one step** with `ufb send --message`. On a Mac, [`ufb app`](cli.html#app) sends, lists, reads and replies as the installed Mac app, for a private tracker that knows it.
 - **Send feedback to [GitHub Issues](web.html#github).** Choose a repository in the [browser extension](extension.html) or [Bundle Studio](web-app.html), or set `delivery.github` in the web SDK. GitHub opens with the issue filled in, and you submit it there. **Feedback** on this site now works this way too.
 - **Send without a sign-in from an app that a receiver knows.** The [Swift SDK](swift.html#app-proof)'s `AppProof` proves with Apple's App Attest that a report comes from a genuine copy of your app.
 - **Add the [Swift SDK](swift.html) by this repository's address.** Swift Package Manager finds it without a local copy.
@@ -32,7 +33,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 - The private tracker in `relay/` takes files with a reply, so people can add to a report after sending it. `ufb tracker` numbers them after the report’s own files.
 - **The website is easier to get around.** The sidebar lists the sections of the open page, every section has its own link, and code examples have a **Copy** button. Search marks what it matched. The home page shows the app.
 - The private tracker in `relay/` has a new look. The list stays beside the open report, questions that wait for you come first, and you can search. Pictures appear where the message puts them, and times are in your time zone.
-- **`audience` is now `visibility`** in the [site description](sink.html#32-who-can-read-a-report), every SDK, `ufb sink -visibility` and the MCP tools. Rename it in your `ufb.json` and in `delivery` for the [web composer](web.html). The old name is ignored, so composers would say that the site hasn't said who can read reports.
+- **`audience` is now `visibility`** in the [site description](sink.html#32-who-can-read-a-report), every SDK, `ufb sink --visibility` and the MCP tools. Rename it in your `ufb.json` and in `delivery` for the [web composer](web.html). The old name is ignored, so composers would say that the site hasn't said who can read reports.
 - **Shake to give feedback.** Apps can add it with the [web](web.html#shake), [Swift](swift.html#shake) and [Android](android.html#shake) SDKs. It’s off unless an app turns it on. Try it on a phone in [Little List](demo.html).
 - The [Android sample](android.html#android-embedding) opens feedback in its own screen, keeps an unfinished message, suggests the task status without including it, and follows the system’s dark theme.
 - **[Bundle Studio](web-app.html#drafts-save-themselves) always saves your draft.** It comes back with its files when you open the page again, and so does what you sent. **Save draft** and the checkbox for saving are gone.
@@ -53,7 +54,7 @@ These changes are in the alpha source builds. An installed app may have a differ
 - **Report a [security problem](security.html) privately.** Choose **Security problem?** in the browser extension or Bundle Studio, or **This Is a Security Problem** in the [Mac](macos.html#security) and [iPhone](ios.html#security) apps. UFB finds the site’s private contact in its `security.txt` or `ufb.json`. A web form can name its own with `delivery.security`.
 - **To** is a text field in the [Mac](macos.html#email) and [iPhone](ios.html#email) apps, the [browser extension](extension.html#destination) and [Bundle Studio](web-app.html). Type an email address, or pick a suggestion such as someone you wrote to recently.
 - The [Mac](macos.html) and [iPhone](ios.html) apps save and send the new [report format](sink.html). On iPhone, enter a website to send feedback where the site asks for it. Sent reports on the Mac show the receiver's status and replies. Update the receiver with the app: `ufb serve` on the Mac, or the household tracker for the iPhone.
-- The older format is gone. `ufb serve` keeps every report in `-dir` and no longer has `-db` or the `/ufb` address, so a database from an earlier version stays on disk unread. The Python receiver, `python -m ufb` and the Python modules other than `report` and `sink` are gone too.
+- The older format is gone. `ufb serve` keeps every report in `--dir` and no longer has `--db` or the `/ufb` address, so a database from an earlier version stays on disk unread. The Python receiver, `python -m ufb` and the Python modules other than `report` and `sink` are gone too.
 - The older types are gone from the [Swift SDK](swift.html).
 - The private tracker in `relay/` follows the [sink](sink.html) and [tracker](tracker.html) specs. A message is safe before its files arrive, reporters can write or remove a report at any time, and `ufb tracker` names files by number.
 - The [Android SDK](android.html) writes and sends the new [report format](sink.html) with `Report` and `Client`. It can follow, answer and remove tracked reports. `Draft`, `SendChecks` and the older bundle are gone.
@@ -67,14 +68,14 @@ These changes are in the alpha source builds. An installed app may have a differ
 - The [Go SDK](go.html), [CLI](cli.html) and [MCP server](mcp.html) write and send the new [report format](sink.html): one Markdown file, alone or in a ZIP with its files. They no longer read the older bundle. The native apps and SDKs move next.
 - The [Python SDK](python.html) can write, read and send the new format with its `report` and `sink` modules.
 - The [browser extension](extension.html#browsers) has one guide for every browser, with a compatibility table.
-- `ufb sink -tracker` runs a [receiver](receiver.html) on your own computer where you can follow, answer and remove reports.
+- `ufb sink --tracker` runs a [receiver](receiver.html) on your own computer where you can follow, answer and remove reports.
 - The [browser extension](extension.html) uses the redesigned composer. Write between pictures, answer what the site asks for, and choose **Change** to send to another site. The tab screenshot is now a suggestion that stays out until you add it.
 - Choose **Cover details…** in a picture’s menu to black out private parts, in the web composer and the extension. If delivery fails, choose **Edit** to change the report before trying again.
 - Sites can publish a form, who can read reports and a privacy link in their [description](sink.html).
 - [Bundle Studio](web-app.html) has the new composer. Write between pictures, check the **To** line, and answer the details a site asks for. The app, component and trace ID fields are gone. Details in a bundle you open are kept.
 - In the [web composer](web.html#narrative), write before, between and after pictures. The order is saved in the message. Undecided suggestions are left out without a prompt, unless the app marks one as important.
 - Apps can [ask for details](web.html#form) in the web composer, with fields that depend on earlier answers.
-- **Subject** replaces **Title**. Update SDK calls, manifest fields and MCP inputs from `title` and `titleSource` to `subject` and `subjectSource`. Use `-subject` with the Go CLI. Upgrade receivers before sending the new fields.
+- **Subject** replaces **Title**. Update SDK calls, manifest fields and MCP inputs from `title` and `titleSource` to `subject` and `subjectSource`. Use `--subject` with the Go CLI. Upgrade receivers before sending the new fields.
 - The docs and screenshots follow your system appearance. See the [iOS guide](ios.html) for draft and sent previews.
 - The web confirmation closes automatically. Select the feedback number to keep it open and see the reference.
 - The embedded [feedback form](web.html) groups the page name and version under **Include app details**. Clear it to leave them out.

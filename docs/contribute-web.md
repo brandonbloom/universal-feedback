@@ -4,7 +4,7 @@ Run commands from the repository root. Use synthetic data in a disposable browse
 
 ## Run the site
 
-Use Go 1.25.4+, Python 3.12, Node 24 and Graphviz with `dot` on your path. On macOS or Linux, run
+Use Go 1.26+, Python 3.12, Node 24 and Graphviz with `dot` on your path. On macOS or Linux, run
 
 ```sh
 python3 -m venv .venv
@@ -19,7 +19,7 @@ Open the [local site](http://127.0.0.1:8787/) or [Bundle Studio](http://127.0.0.
 In a second shell, use the [Go CLI](cli.html) to generate a sample for **Open a report**.
 
 ```sh
-bin/ufb pack -message 'Please add sorting' example.ufb
+bin/ufb pack --message 'Please add sorting' example.ufb
 bin/ufb inspect example.ufb
 UFB_URL=http://127.0.0.1:8787 bin/ufb send example.ufb
 ```

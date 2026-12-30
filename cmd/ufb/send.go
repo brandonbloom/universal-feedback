@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -11,50 +10,51 @@ import (
 	"slices"
 
 	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/urfave/cli/v3"
 )
+
+const defaultSite = "http://127.0.0.1:8788"
 
 func siteAddress() string {
 	if address := os.Getenv("UFB_URL"); address != "" {
 		return address
 	}
-	return "http://127.0.0.1:8788"
+	return defaultSite
 }
 
-func send(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("send", flag.ContinueOnError)
-	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "ufb send REPORT\nufb send -message TEXT|- [flags] [FILE ...]\nPut flags before the files. With -message, this writes the report and sends it to UFB_URL.")
-		flags.PrintDefaults()
-	}
-	parts := newDraftFlags(flags)
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	writing, details := false, false
-	flags.Visit(func(f *flag.Flag) {
-		writing = writing || f.Name == "message"
-		details = details || f.Name != "reviewed-dumps"
-	})
+func sendCommand() *cli.Command {
+	var parts draftFlags
+	return &cli.Command{Name: "send", Category: sending, Usage: "send a report to UFB_URL",
+		UsageText:                 "ufb send REPORT\nufb send --message TEXT|- [options] [FILE ...]",
+		Description:               "With --message, this writes the report too.",
+		ArgsUsage:                 "REPORT",
+		DisableSliceFlagSeparator: true, Flags: parts.flags(),
+		Action: func(ctx context.Context, cmd *cli.Command) error { return send(ctx, cmd, &parts) }}
+}
+
+func send(ctx context.Context, cmd *cli.Command, parts *draftFlags) error {
+	writing := cmd.IsSet("message")
+	details := slices.ContainsFunc(cmd.FlagNames(), func(name string) bool { return name != "reviewed-dumps" })
 	var r *ufb.Report
 	var err error
 	switch {
 	case writing:
-		d, writeErr := parts.write(flags.Args())
+		d, writeErr := parts.write(cmd.Args().Slice())
 		if writeErr != nil {
 			return writeErr
 		}
 		r, err = d.Report()
-	case details || flags.NArg() != 1:
-		return errors.New("name one finished report, or write one with -message (see ufb send -h)")
+	case details || cmd.NArg() != 1:
+		return misused(cmd, errors.New("name one finished report, or write one with --message"))
 	default:
-		r, err = ufb.Open(flags.Arg(0), ufb.MaxUnpacked)
+		r, err = ufb.Open(cmd.Args().First(), ufb.MaxUnpacked)
 	}
 	if err != nil {
 		return err
 	}
 	defer r.Close()
-	if !*parts.reviewed && slices.ContainsFunc(r.Paths(), isDump) {
-		return errors.New("review Go dumps and destination before sending, then pass -reviewed-dumps")
+	if !parts.reviewed && slices.ContainsFunc(r.Paths(), isDump) {
+		return errors.New("review Go dumps and destination before sending, then pass --reviewed-dumps")
 	}
 	var client ufb.Client
 	site, err := client.Discover(ctx, siteAddress())

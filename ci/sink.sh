@@ -15,7 +15,7 @@ export HURL
 port=${PORT:-18788}
 echo '[{"fields": [{"name": "browser", "label": "Browser", "when": {"platform": ["web"]}}]}]' > "$work/form.json"
 go build -o "$work/ufb" ./cmd/ufb
-"$work/ufb" sink -dir "$work/feedback" -form "$work/form.json" -port "$port" &
+"$work/ufb" sink --dir "$work/feedback" --form "$work/form.json" --port "$port" &
 sink=$!
 curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null "http://127.0.0.1:$port/.well-known/ufb.json"
 python3 spec/conformance.py "http://127.0.0.1:$port"

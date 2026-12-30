@@ -2,8 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	ufb "github.com/brandonbloom/universal-feedback"
+	"github.com/urfave/cli/v3"
 )
 
 type diagnostics struct {
@@ -19,10 +20,12 @@ type diagnostics struct {
 	Runtime bool
 }
 
-func (d *diagnostics) register(f *flag.FlagSet) {
-	f.BoolVar(&d.System, "system", false, "include OS and architecture")
-	f.BoolVar(&d.CPU, "cpu", false, "include logical CPUs available to the CLI")
-	f.BoolVar(&d.Runtime, "runtime", false, "include CLI Go version and GOMAXPROCS")
+func (d *diagnostics) flags() []cli.Flag {
+	return []cli.Flag{
+		&cli.BoolFlag{Name: "system", Usage: "include OS and architecture", Destination: &d.System},
+		&cli.BoolFlag{Name: "cpu", Usage: "include logical CPUs available to the CLI", Destination: &d.CPU},
+		&cli.BoolFlag{Name: "runtime", Usage: "include CLI Go version and GOMAXPROCS", Destination: &d.Runtime},
+	}
 }
 
 func (d diagnostics) snapshot() map[string]any {
@@ -41,20 +44,15 @@ func (d diagnostics) snapshot() map[string]any {
 	return fields
 }
 
-func collect(args []string) error {
-	flags := flag.NewFlagSet("collect", flag.ContinueOnError)
+func collectCommand() *cli.Command {
 	var selection diagnostics
-	selection.register(flags)
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	if flags.NArg() != 0 {
-		return errors.New("collect accepts only diagnostic flags")
-	}
-	if flags.NFlag() == 0 {
-		selection.System = true
-	}
-	return output(selection.snapshot())
+	return &cli.Command{Name: "collect", Category: writing, Usage: "preview diagnostics (default --system)", Flags: selection.flags(),
+		Action: takes(0, 0, func(_ context.Context, cmd *cli.Command) error {
+			if cmd.NumFlags() == 0 {
+				selection.System = true
+			}
+			return output(selection.snapshot())
+		})}
 }
 
 const (
@@ -66,8 +64,8 @@ const (
 func isDump(path string) bool { return path == "data/"+goroutines+".txt" || isCore(path) }
 func isCore(path string) bool { return path == "data/"+core+".bin" }
 
-func reviewedDumps(flags *flag.FlagSet) *bool {
-	return flags.Bool("reviewed-dumps", false, "confirm review of all selected Go dumps for this operation (may expose secrets and process memory)")
+func reviewedDumps(reviewed *bool) cli.Flag {
+	return &cli.BoolFlag{Name: "reviewed-dumps", Usage: "confirm review of all selected Go dumps for this operation (may expose secrets and process memory)", Destination: reviewed}
 }
 
 func addDump(d *ufb.Draft, profile string, data []byte) error {

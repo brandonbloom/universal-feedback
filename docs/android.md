@@ -110,7 +110,7 @@ Call `feedback.open()` from a button, and from a spare key on the remote if your
 Run the [Little List TV app](https://github.com/brandonbloom/universal-feedback/tree/main/android/examples/little-list-tv) on an Android TV emulator with a receiver on your computer:
 
 ```sh
-bin/ufb sink -tracker -dir "$(mktemp -d)" &
+bin/ufb sink --tracker --dir "$(mktemp -d)" &
 adb reverse tcp:8788 tcp:8788
 gradle -p android :little-list-tv:installDebug
 ```
@@ -166,4 +166,4 @@ gradle -p android assembleRelease testDebugUnitTest lintDebug dokkaGenerate
 
 The local AAR is `android/build/outputs/aar/ufb-release.aar`. A host consuming the bare AAR must also include Kotlin stdlib 2.0.21, Gson 2.11.0 and OkHttp 4.12.0 with its transitive dependencies. The generated KDoc reference starts at `android/build/dokka/html/index.html`. No package is published.
 
-To test against a real receiver, start a disposable `ufb sink -tracker` and set `UFB_TEST_SINK` to its address before running the tests. They run on the JVM and cover Kotlin and Java callers. Device behavior and background scheduling need separate testing.
+To test against a real receiver, start a disposable `ufb sink --tracker` and set `UFB_TEST_SINK` to its address before running the tests. They run on the JVM and cover Kotlin and Java callers. Device behavior and background scheduling need separate testing.

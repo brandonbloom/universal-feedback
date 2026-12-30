@@ -175,12 +175,12 @@ def install_composer(*options):
 
 def install_receiver(port, directory, local_sender):
     approved = directory / "approved"
-    serve = [str(RECEIVER / "ufb"), "serve", "-site", str(RECEIVER / "site"), "-port", str(port), "-dir", str(directory / "feedback")]
+    serve = [str(RECEIVER / "ufb"), "serve", "--site", str(RECEIVER / "site"), "--port", str(port), "--dir", str(directory / "feedback")]
     if port == 57704:
-        serve.append("-docs-feedback")
+        serve.append("--docs-feedback")
     if local_sender:
         approved.mkdir(mode=0o700, exist_ok=True)
-        serve += ["-local-sender-dir", str(approved)]
+        serve += ["--local-sender-dir", str(approved)]
     logs = dict(StandardOutPath=str(SUPPORT / "receiver.log"), StandardErrorPath=str(SUPPORT / "receiver.log"))
     register(RECEIVER_JOB, serve, KeepAlive=True, ThrottleInterval=3, **logs)
     install_composer("-UFBPort", str(port), "-UFBApprovalDirectory", str(approved))

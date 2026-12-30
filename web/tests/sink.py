@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb"], cwd=ROOT, check=True)
     base = f"http://127.0.0.1:{port}"
     sink = subprocess.Popen(
-        [ufb, "sink", "-tracker", "-any-origin", "-max-bytes", str(1 << 20), "-port", str(port), "-dir", tmp + "/feedback"]
+        [ufb, "sink", "--tracker", "--any-origin", "--max-bytes", str(1 << 20), "--port", str(port), "--dir", tmp + "/feedback"]
     )
     pages = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=ROOT))
     threading.Thread(target=pages.serve_forever, daemon=True).start()
