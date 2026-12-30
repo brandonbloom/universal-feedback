@@ -121,7 +121,7 @@ function serve(env, { subject, team }) {
     return answer({
       note: untrusted, ref: "#" + row.number, reporter: reporter(row), received: row.received, status: row.status,
       revision: team ? row.revision : undefined,
-      page: row.subject === subject ? `${tracker}/tracker/${row.id}` : undefined,
+      page: `${tracker}/tracker/${row.number}`,
       markdown: cut(JSON.parse(row.manifest).markdown), files: listed(files.filter(({ reply }) => !reply)),
       conversation, leftOut: all.length - conversation.length || undefined,
     });

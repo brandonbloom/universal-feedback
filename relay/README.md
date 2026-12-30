@@ -30,6 +30,8 @@ The old Worker runs briefly against the new schema, so add columns in one releas
 
 `npm run samples` opens the pages with made-up reports at `http://localhost:8790/tracker`. Everything stays in memory. Use it for pictures and for trying things, never the live tracker.
 
+A report's page is at `/tracker/` and its number, so report #117 is at `/tracker/117`. Links with the report's ID, from before that, redirect there. Apps and retries still use the ID.
+
 [tracker.mjs](tracker.mjs) draws the pages without scripts, and their content security policy blocks any. A wide window shows the list beside a report, and a phone shows one at a time. Times use the time zone that Cloudflare reports for the visitor. PNG, JPEG, GIF and WebP files appear in the page if their first bytes match. Everything else downloads.
 
 ## Upgrading from the older format

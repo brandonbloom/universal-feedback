@@ -82,7 +82,7 @@ test("only the team's agents reach other people's feedback and change its status
   assert.deepEqual((await team.ok("list_reports")).reports.map(({ ref, reporter }) => [ref, reporter]), [["#2", "you"], ["#1", "one"]]);
   assert.deepEqual((await team.ok("list_reports", { mine: true })).reports.map(({ ref }) => ref), ["#2"]);
   const { revision, page } = await team.ok("read_report", { report: "#1" });
-  assert.equal(page, undefined);
+  assert.equal(page, "https://feedback.fulbloom.com/tracker/1");
   await team.refused("reply_to_report", { report: "#1", message: "Hi" }, /Only the person who sent/);
   const asked = await team.ok("update_report", { report: "#1", revision, status: "needs_info", message: "Which screen?" });
   assert.equal(asked.status, "needs_info");

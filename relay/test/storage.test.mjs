@@ -55,7 +55,7 @@ test("reports are kept as sent and repeats are recognized", async t => {
   const { send, get, call, objects } = setup(t);
   const sent = await report({ "Größe #1.txt": "abc" });
   const answer = await (await send(sent)).json();
-  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/${sent.fields.id}` });
+  assert.deepEqual(answer, { ref: "#1", report: `${origin}/reports/${sent.fields.id}`, page: `${origin}/tracker/1` });
   assert.deepEqual(await (await send(sent)).json(), answer);
   assert.equal(objects.size, 1);
   const changed = await writeReport({ message: "Changed", fields: sent.fields });
@@ -372,6 +372,22 @@ test("a conversation from before replies had files goes on", async t => {
   assert.equal((await call(`${address}/messages/${old.id}/bundle`)).status, 404);
 });
 
+test("a report's page has a short address, and longer links from before still lead to it", async t => {
+  const { send, call } = setup(t);
+  await send(await report(), other);
+  const sent = await report();
+  const { page } = await (await send(sent)).json();
+  assert.equal(page, origin + "/tracker/2");
+  assert.equal((await call(page)).status, 200);
+  const old = await call(`/tracker/${sent.fields.id}?q=example`);
+  assert.deepEqual([old.status, old.headers.get("Location")], [302, "/tracker/2?q=example"]);
+  assert.equal((await call(`/tracker/${sent.fields.id}`, { who: other })).status, 404);
+  for (const path of ["/tracker/1", "/tracker/3", "/tracker/0", "/tracker/02", "/tracker/2e0"])
+    assert.equal((await call(path)).status, 404, path);
+  assert.equal((await call(`/reports/${sent.fields.id}`, { method: "DELETE" })).status, 204);
+  assert.equal((await call(page)).status, 410);
+});
+
 test("the reply form works only from this site", async t => {
   const { send, call, get } = setup(t);
   const { report: address, page } = await (await send(await report())).json();
@@ -486,7 +502,7 @@ test("only an operator sees everyone's reports, and can't act as their reporter"
   assert.match(asked.html, /Needs information/);
 
   // Without the role, numbers and parameters reach nothing more.
-  for (const path of ["/tracker/1", "/tracker/2", "/reports/2/bundle", "/reports/1/files/a", "/tracker?after=2"])
+  for (const path of ["/tracker/1", "/reports/1/bundle", "/reports/1/files/a", "/tracker?after=1"])
     assert.equal((await page(path, other)).status, 404, path);
   const own = await page("/tracker", other);
   assert.doesNotMatch(own.html, /Mine alone|Everyone/);
