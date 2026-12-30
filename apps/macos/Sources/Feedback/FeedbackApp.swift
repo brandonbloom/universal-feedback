@@ -42,6 +42,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     private let model = Composer()
     private let recent = RecentFeedback()
     private let choices = Choices(.standard)
+    private let github = GitHubAccount.tool()
     /// Holds an answer to the team apart from the person’s own drafts.
     private let answers = Composer()
     private let answerStore = DraftStore(directory: URL.applicationSupportDirectory
@@ -76,7 +77,7 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     }()
 
     private lazy var settingsWindow: NSWindow = {
-        let window = NSWindow(feedback: SettingsView(choices: choices, plugins: model.plugins),
+        let window = NSWindow(feedback: SettingsView(choices: choices, github: github, plugins: model.plugins),
                               title: "Settings", size: .settingsWindow, name: "Settings")
         window.delegate = self
         return window
@@ -183,6 +184,8 @@ final class MenuAgent: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         if choices.isNew { recent.fill(choices) }
         model.choices = choices
         answers.choices = choices
+        model.github = github
+        answers.github = github
         recent.replying = Replying(composer: answers, store: answerStore, leftOut: LeftOutStore())
         recent.install(in: menu, composer: model, actions: DraftActions(
             popOut: { [weak self] in self?.presentComposer() },

@@ -197,8 +197,9 @@ extension LocalRoutingTests {
         XCTAssertEqual(model.matchedPlugin?.icon, .local)
         model.enterDestination("owner/repo")
         XCTAssertEqual(model.matchedPlugin?.icon, .github)
-        XCTAssertTrue(model.destinationError(editing: true)?.contains("GitHub Issues") == true)
-        XCTAssertNotNil(model.unsendable(editing: true))
+        XCTAssertNil(model.destinationError(editing: true))
+        XCTAssertNil(model.unsendable(editing: true))
+        XCTAssertEqual(model.handover, .github)
         model.finishDestination()
         XCTAssertEqual(model.matchedPlugin?.name, "GitHub Issues")
         model.enterDestination("owner/")
@@ -214,6 +215,8 @@ extension LocalRoutingTests {
         XCTAssertNil(model.unsendable(editing: false))
         model.enterDestination("example.org")
         XCTAssertEqual(model.matchedPlugin?.icon, .website)
+        XCTAssertNil(model.handover)
+        XCTAssertNotNil(model.unsendable(editing: false))
     }
 
     @MainActor
@@ -225,7 +228,7 @@ extension LocalRoutingTests {
         XCTAssertNil(model.email)
         model.finishDestination()
         XCTAssertEqual(model.destinationText, "owner/repo")
-        XCTAssertTrue(model.destinationError(editing: false)?.contains("GitHub Issues") == true)
+        XCTAssertNil(model.destinationError(editing: false))
         let probe = PortProbe()
         await model.sendDraft(connection: probe.connection) { XCTFail() }
         let requests = await probe.ports
@@ -272,6 +275,7 @@ extension LocalRoutingTests {
         XCTAssertNil(model.matchedPlugin)
         let options = model.destinationSuggestions(for: "owner/repo")
         XCTAssertEqual(options.map(\.title), ["Alternative · owner/repo", "GitHub Issues · owner/repo"])
+        XCTAssertNil(model.handover)
         model.enterDestination(try XCTUnwrap(options.last?.address))
         model.finishDestination()
         XCTAssertEqual(model.external?.pluginID, "github")
@@ -287,6 +291,10 @@ extension LocalRoutingTests {
         model.enterDestination("owner/repo")
         model.finishDestination()
         XCTAssertTrue(model.canFindSecurity)
+        // A security problem never becomes an issue.
+        XCTAssertNil(model.handover)
+        XCTAssertFalse(model.canSend)
+        await model.handOver { XCTFail() }
         await model.newDraft()
         XCTAssertTrue(model.destinationSuggestions(for: "repo").isEmpty)
     }

@@ -134,7 +134,7 @@ extension Composer {
     }
 
     /// Whether this app can read a sent report again.
-    func follows(_ address: URL) -> Bool { LocalReceiver.isLocal(address) || tracker?.owns(address) == true }
+    func follows(_ address: URL) -> Bool { LocalReceiver.isLocal(address) || tracker?.owns(address) == true || GitHubIssues.owns(address) }
 
     /// The tracker learns which Mac this is, or whose.
     var trackerSender: Sender.Known? {

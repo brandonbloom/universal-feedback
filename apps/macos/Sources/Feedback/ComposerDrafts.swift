@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 // Keep file I/O off the main actor. An explicit save, switch or delete must
@@ -216,6 +217,7 @@ extension Composer {
     func openAnswer(to question: Question, in store: DraftStore, focusing: Bool = true) async -> Bool {
         await restoreDrafts(from: store)
         guard follows(question.address) else { return false }
+        let issue = GitHubIssues.repository(of: question.address).flatMap { DestinationPlugin.github.matches($0).first }
         if draftEntries.contains(where: { $0.id == question.report }) {
             guard await openDraft(question.report) else { return false }
         } else if localID != question.report {
@@ -224,8 +226,9 @@ extension Composer {
         }
         replacingDraft = true
         defer { replacingDraft = false }
-        usesTracker = !LocalReceiver.isLocal(question.address)
-        if !usesTracker, let port = question.address.port { self.port = String(port) }
+        external = issue
+        usesTracker = issue == nil && !LocalReceiver.isLocal(question.address)
+        if issue == nil, !usesTracker, let port = question.address.port { self.port = String(port) }
         if !focusing { cursor.focus = nil }
         self.question = question
         return true

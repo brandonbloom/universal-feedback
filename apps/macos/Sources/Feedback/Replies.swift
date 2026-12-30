@@ -1,5 +1,5 @@
 import Foundation
-import UFB
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 /// A sent report to add to, and what the team asked about it, if anything.
@@ -37,16 +37,17 @@ struct WaitingReply: Equatable, Identifiable {
 }
 
 extension RecentFeedback {
-    /// Ask about recent reports. A receiver that doesn’t answer changes nothing.
-    /// This runs every minute. A tracker elsewhere serves everyone, so that waits longer.
+    /// Ask about recent reports. A place that doesn’t answer changes nothing.
+    /// This runs every minute. A tracker elsewhere and GitHub serve everyone, so those wait longer.
     func checkReplies(using connection: Connection? = nil, now: Date = Date()) async {
         let tracker = replying?.composer.tracker
         let connection = connection ?? tracker?.connection ?? .direct
-        let asksTracker = now.timeIntervalSince(checkedTracker) > 600
-        if asksTracker { checkedTracker = now }
+        let asksElsewhere = now.timeIntervalSince(checkedElsewhere) > 600
+        if asksElsewhere { checkedElsewhere = now }
         for entry in entries {
-            guard let address = entry.report, LocalReceiver.isLocal(address) || asksTracker && tracker?.owns(address) == true,
-                  let tracked = try? await connection.report(address) else { continue }
+            guard let address = entry.report,
+                  LocalReceiver.isLocal(address) || asksElsewhere && (tracker?.owns(address) == true || GitHubIssues.owns(address)),
+                  let tracked = try? await github.report(address, using: connection) else { continue }
             noteReplies(tracked, to: entry.id)
         }
     }

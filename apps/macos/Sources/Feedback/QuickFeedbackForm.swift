@@ -48,6 +48,7 @@ struct QuickFeedbackForm: View {
         .fixedSize()
         .environment(\.fileMarks, model.fileMarks)
         .disabled(model.busy)
+        .task(id: model.issueLookup) { await model.prepareIssue() }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
         .frame(maxHeight: .infinity, alignment: .bottom)
         .id(model.localID)
@@ -163,7 +164,7 @@ struct QuickFeedbackForm: View {
 
     /// The full form has the choices. This only says what the reader will learn.
     @ViewBuilder private var from: some View {
-        if model.email != nil || model.trackerSender != nil || model.draft.from != nil {
+        if model.elsewhereMatch != nil || model.trackerSender != nil || model.draft.from != nil {
             Button(action: expand) {
                 Label { Text(verbatim: "From \(model.sender.text)") } icon: { Image(systemName: model.sender.icon) }
                     .lineLimit(1).truncationMode(.middle)
@@ -215,7 +216,7 @@ struct QuickFeedbackForm: View {
 
     private func send(confirmed: LocalSendChecks? = nil) {
         Task {
-            if model.email != nil { await model.openEmail(confirmed: confirmed, dismiss: close) }
+            if model.handover != nil { await model.handOver(confirmed: confirmed, dismiss: close) }
             else { await model.sendDraft(connection: connection, confirmed: confirmed, dismiss: close) }
         }
     }
@@ -228,6 +229,6 @@ extension Composer {
     /// An empty form has nothing to send yet.
     var canSend: Bool {
         hasDraft && !sent && draft.title?.valid != false && !searchingSecurity && !capture.active && !capture.preparing
-            && (receiver != nil || email != nil)
+            && (receiver != nil || elsewhereMatch != nil)
     }
 }

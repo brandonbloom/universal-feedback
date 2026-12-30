@@ -9,8 +9,8 @@ struct SendCheckPanel: View {
 
     var body: some View {
         let place = model.destinationText
-        SendQuestionPanel(model.email == nil ? "Send to \(place)?" : "Email \(place)?", place: place,
-                          action: model.email == nil ? "Send" : "Open Email", questions: checks.questions, remembers: true,
+        SendQuestionPanel(model.handover?.question(place) ?? "Send to \(place)?", place: place,
+                          action: model.handover?.action ?? "Send", questions: checks.questions, remembers: true,
                           addScreenshot: checks.offersScreenshot ? {
                               // Adding returns to the draft, so the person sees the picture before it goes anywhere.
                               model.sendChecks = nil

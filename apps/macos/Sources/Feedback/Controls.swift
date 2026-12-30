@@ -43,7 +43,7 @@ extension SendControl {
     /// - Parameter save: Set when saving is the way to finish this draft.
     @MainActor init(model: Composer, save: (() -> Void)?, send: @escaping () -> Void, @ViewBuilder options: () -> Options) {
         let action: SendAction = model.busy && model.destination != nil ? .sending : save != nil ? .save
-            : model.email != nil ? .email : model.destination == nil ? .send : .retry
+            : model.handover.map { .open($0.action, symbol: $0.symbol) } ?? (model.destination == nil ? .send : .retry)
         self.init(action, isReady: save == nil ? model.canSend : model.canSave, perform: save ?? send, options: options)
     }
 }

@@ -19,6 +19,10 @@ import UFB
     case size(megabytes: Int)
     /// The mail app opens without these files.
     case unattached([String])
+    /// A new issue opens without these files.
+    case unattachedIssue([String])
+    /// The text is too long for the link that opens the issue.
+    case paste
 }
 
 /// What the panel’s controls say.
@@ -60,7 +64,8 @@ import UFB
         case .app: RuleKind.app.symbol
         case .locations: RuleKind.location.symbol
         case .size: "externaldrive.badge.exclamationmark"
-        case .unattached: "paperclip"
+        case .unattached, .unattachedIssue: "paperclip"
+        case .paste: "doc.on.clipboard"
         }
     }
 }
@@ -107,6 +112,9 @@ struct SendQuestionRow: View {
         case .size(let megabytes): text("This email is about \(megabytes) MB. Many mail services stop at 20 MB.")
         case .unattached(let names):
             text("Your mail app can’t take files from UFB. Drag \(names.formatted()) into the email from the Finder window that opens.")
+        case .unattachedIssue(let names):
+            text("Drag \(names.formatted()) into the issue from the Finder window that opens.")
+        case .paste: text("This is too long for a link. UFB copies it for you to paste into the issue.")
         }
     }
 

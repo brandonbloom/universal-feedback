@@ -76,6 +76,16 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
 }
 
+#Preview("GitHub account") {
+    let model = Composer()
+    model.github = .sample
+    model.enterDestination("github.com/example/catalog/issues")
+    model.finishDestination()
+    model.draft.message = "The search results disappear when I go back."
+    model.cursor.focus = MessagePosition(offset: .max)
+    return Editor(model: model, dismiss: {}).frame(width: 720, height: 600)
+}
+
 #Preview("Quick Feedback") {
     quickPreview { model in
         model.draft.message = "The filters are gone when I come back from a result."
@@ -102,6 +112,14 @@ private func quickPreview(access: Bool = true, _ change: (Composer) -> Void = { 
     let checks = LocalSendChecks(id: model.draft.id, endpoint: URL(string: "mailto:support@shop.example")!, questions: [
         .missing(.screenshot), .secret("sunflower-42"), .app("Sample Catalog 2.1.0"), .locations(["Photo.jpg"])
     ], screenshotID: UUID())!
+    return SendCheckPanel(model: model, checks: checks) { _ in }.padding(20).frame(width: 440)
+}
+#Preview("Questions for an issue") {
+    let model = Composer()
+    model.enterDestination("example/catalog")
+    let checks = LocalSendChecks(id: model.draft.id, endpoint: URL(string: "ufb+github://github.com/example/catalog")!, questions: [
+        .address, .unattachedIssue(["Results.png"])
+    ], screenshotID: nil)!
     return SendCheckPanel(model: model, checks: checks) { _ in }.padding(20).frame(width: 440)
 }
 #Preview("Marks in a draft") {

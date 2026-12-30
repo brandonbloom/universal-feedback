@@ -40,7 +40,7 @@ enum Samples {
         case .new: Report(destination: "https://catalog.example")
         case .draft: story(to: "https://catalog.example", located: true)
         case .email: story(to: "sam@example.org")
-        case .github: Report(message: "The search results disappear when I go back.", destination: "ufb+github://github.com/example/catalog")
+        case .github: story(to: "ufb+github://github.com/example/catalog")
         case .account: Report(message: "Can I sort the list by date?", destination: "https://feedback.example")
         case .asks: Report(message: "Can I sort the list by date?", destination: "https://board.example")
         case .security: security
@@ -75,6 +75,7 @@ enum Samples {
             (asked, 5),
             (sent("Search filters reset on return", "Search loses my filters when I go back to the results."), 2),
             (sent("Checkout button hidden", "The checkout button is under the keyboard on my phone.", to: "support@shop.example"), 28),
+            (sent("Empty search page", "Searching for a single letter shows an empty page.", to: "ufb+github://github.com/example/catalog"), 40),
             (sent("Sorting by date", "Sorting by date would help me find new results.", to: "sam@example.org"), 24 * 3),
             (sent("Results scroll position", "The results list scrolls back to the top."), 24 * 5),
         ]
@@ -134,7 +135,7 @@ enum Samples {
     private static func sent(_ title: String, _ message: String, to destination: String = "https://catalog.example") -> Report {
         var report = Report(subject: FeedbackTitle(text: title), message: message, destination: destination)
         report.frozen = try! report.sentCopy()
-        if report.email == nil {
+        if report.handoverMatch() == nil {
             let id = report.frozen!.id.uuidString.lowercased()
             report.receipt = Receipt(received: "2026-12-23T18:04:00Z", ref: "#12",
                                      report: URL(string: destination + "/reports/" + id))

@@ -9,6 +9,8 @@ struct SentFeedback: Codable, Identifiable {
     let message: String
     let files: [String]
     let email: String?
+    /// The canonical address of another place that took it over, such as a repository.
+    let address: URL?
     /// Where the receiver keeps the report, if it can show it again.
     var report: URL?
     /// How many replies the person has seen. Entries from before replies were tracked have none.
@@ -17,7 +19,7 @@ struct SentFeedback: Codable, Identifiable {
     /// What the person added later, by the reply’s ID.
     var replies: [SentReply]?
 
-    init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil) {
+    init(_ reviewed: ReviewedDraft, at date: Date = Date(), delivery: Delivery? = nil, email: String? = nil, address: URL? = nil) {
         id = reviewed.report.id
         self.date = date
         subject = reviewed.draft.title?.value
@@ -25,6 +27,7 @@ struct SentFeedback: Codable, Identifiable {
         files = reviewed.draft.files.map(\.info.name)
         report = delivery?.report
         self.email = email
+        self.address = address
         repliesRead = 0
     }
 
@@ -33,6 +36,13 @@ struct SentFeedback: Codable, Identifiable {
         let text = (subject ?? (words.isEmpty ? files.first ?? "Files only" : words))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return text.count > 54 ? String(text.prefix(53)) + "…" : text
+    }
+
+    /// The app or page that took it over, and who it was for.
+    var handedTo: (way: Handover, name: String)? {
+        if let email { return (.email, email) }
+        guard let address, let match = DestinationPlugin.matches(address.absoluteString).first else { return nil }
+        return match.handover.map { ($0, match.name) }
     }
 
     /// The report and everything added to it.
@@ -57,7 +67,7 @@ final class HistorySelection {
     var matches: [SentFeedback] {
         guard !query.isEmpty else { return entries }
         return entries.filter { entry in
-            ([entry.subject ?? "", entry.message, entry.email ?? "", entry.id.uuidString] + entry.files)
+            ([entry.subject ?? "", entry.message, entry.handedTo?.name ?? "", entry.id.uuidString] + entry.files)
                 .contains { $0.localizedStandardContains(query) }
         }
     }
@@ -124,12 +134,14 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
             didChange?()
         }
     }
-    /// When a tracker elsewhere was last asked about replies.
-    var checkedTracker = Date.distantPast
+    /// When a tracker elsewhere and GitHub were last asked about replies.
+    var checkedElsewhere = Date.distantPast
     var didChange: (() -> Void)?
     /// Called when the window closes with the draft in it.
     var didStopWriting: (() -> Void)?
     var isWriting: Bool { detail?.isVisible == true && history.writing && history.elsewhere == nil }
+    var github: GitHubAccount { content?.composer.github ?? Self.nobody }
+    private static let nobody = GitHubAccount()
     /// Set before `install` to let people add to sent reports.
     var replying: Replying?
     var replyElsewhere: Bool {
@@ -166,7 +178,7 @@ final class RecentFeedback: NSObject, NSWindowDelegate {
         composer.didSend = { [weak self, weak composer] reviewed, delivery in
             // History would keep an unfixed problem in the open.
             guard !reviewed.draft.security else { return }
-            self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email))
+            self?.record(SentFeedback(reviewed, delivery: delivery, email: composer?.email, address: composer?.external?.url))
             self?.keep(reviewed)
             // Without an address for replies there is nowhere to add it later.
             guard delivery?.report != nil, let store = self?.replying?.leftOut, let items = composer?.leftOut, !items.isEmpty else { return }
@@ -560,7 +572,7 @@ struct HistoryView: View {
                                    systemImage: history.failure ? "exclamationmark.triangle" : "paperplane")
                 .frame(minWidth: 320)
         } else if let entry = history.selected, history.matches.contains(where: { $0.id == entry.id }) {
-            SentFeedbackView(entry: entry, copies: history.copies, connection: connection, replying: replying, replyElsewhere: history.replyElsewhere,
+            SentFeedbackView(entry: entry, copies: history.copies, connection: connection, github: composer.github, replying: replying, replyElsewhere: history.replyElsewhere,
                              refresh: history.refresh, didRead: history.didRead).id(entry.id)
                 .task(id: Shown(report: entry.id, refresh: history.refresh)) {
                     guard let found = await history.sent?.files(for: entry.messages), !Task.isCancelled else { return }
@@ -580,8 +592,8 @@ private struct SentRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: entry.title).fontWeight(.medium).lineLimit(1)
             HStack(spacing: 5) {
-                if let email = entry.email {
-                    Text(verbatim: email).lineLimit(1).truncationMode(.middle)
+                if let name = entry.handedTo?.name {
+                    Text(verbatim: name).lineLimit(1).truncationMode(.middle)
                     Text(verbatim: "·")
                 }
                 Text(verbatim: entry.date.brief).layoutPriority(1)
@@ -651,6 +663,7 @@ struct SentFeedbackView: View {
     /// The files of the report and its replies, by message.
     var copies: [UUID: SentFiles] = [:]
     var connection = Connection.direct
+    let github: GitHubAccount
     var replying: Replying?
     /// The reply is in Quick Feedback. It can be edited in one place at a time.
     var replyElsewhere = false
@@ -677,11 +690,11 @@ struct SentFeedbackView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let subject = entry.subject { Text(verbatim: subject).font(.title2.weight(.semibold)) }
-                    if let email = entry.email { Text(verbatim: "To \(email)").font(.callout).foregroundStyle(.secondary) }
+                    if let (way, name) = entry.handedTo { Text(verbatim: way.past(name, confirmed: entry.report != nil)).font(.callout).foregroundStyle(.secondary) }
                     else { ReportReference(id: entry.id).font(.callout).foregroundStyle(.secondary) }
                 }
                 if let report = entry.report {
-                    ReportStatus(address: report, connection: connection, refresh: refresh, didLoad: {
+                    ReportStatus(address: report, connection: connection, github: github, refresh: refresh, didLoad: {
                         open = true
                         didRead?(entry.id, $0)
                     }) {

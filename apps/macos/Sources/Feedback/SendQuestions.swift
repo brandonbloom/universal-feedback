@@ -64,7 +64,7 @@ extension ReviewedDraft {
 extension Composer {
     /// The key for what this Mac remembers about the place in To.
     var placeID: String? {
-        email.map(KnownDestination.id(email:)) ?? receiver.map {
+        email.map(KnownDestination.id(email:)) ?? elsewhereMatch?.url.absoluteString ?? receiver.map {
             $0 == tracker?.resource ? tracker?.place ?? "" : $0.absoluteString
         }
     }
@@ -145,7 +145,7 @@ extension Composer {
     }
 
     /// Where the draft goes, as the checks name it.
-    var checkedEndpoint: URL? { email.flatMap { URL(string: "mailto:" + $0) } ?? receiver }
+    var checkedEndpoint: URL? { elsewhereMatch?.url ?? receiver }
 
     /// Whether to go on. If not, the panel or the status says why.
     func passes(_ checks: LocalSendChecks?, confirmed: LocalSendChecks?, endpoint: URL) -> Bool {

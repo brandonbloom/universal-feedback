@@ -129,7 +129,7 @@ extension Connection {
         let (data, response) = try await perform(request)
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            var refusal = RefusedReport(status: response.statusCode, detail: problem?["detail"] as? String)
+            var refusal = RefusedReport(status: response.statusCode, detail: (problem?["detail"] ?? problem?["message"]) as? String)
             if response.statusCode == 401, let challenge = response.value(forHTTPHeaderField: "WWW-Authenticate"),
                challenge.range(of: #"\bbearer\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
                 refusal.resourceMetadata = parameter("resource_metadata", in: challenge).flatMap { try? resolve($0, from: url) }

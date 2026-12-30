@@ -4,7 +4,19 @@ import Foundation
 public struct TrackedReport: Decodable, Sendable, Equatable {
     public struct Message: Decodable, Sendable, Equatable {
         public let id, time, from, text: String?
+        /// Who wrote it, if the tracker names people.
+        @_spi(Apps) public var author: String?
         public var isFromTeam: Bool { from == "team" }
+
+        private enum CodingKeys: String, CodingKey { case id, time, from, text }
+
+        init(id: String?, time: String?, from: String?, text: String?, author: String?) {
+            self.id = id
+            self.time = time
+            self.from = from
+            self.text = text
+            self.author = author
+        }
     }
 
     /// The report's address.
@@ -27,6 +39,21 @@ public struct TrackedReport: Decodable, Sendable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case report, received, id, ref, page, subject, status, needsReply, missing, messages
         case ownVisibility = "visibility"
+    }
+
+    /// Describe a report from a tracker that has a form of its own.
+    init(report: String, received: String, ref: String?, page: String?, subject: String?, status: String?, messages: [Message]) {
+        self.report = report
+        self.received = received
+        self.ref = ref
+        self.page = page
+        self.subject = subject
+        self.status = status
+        self.messages = messages
+        id = nil
+        needsReply = nil
+        missing = nil
+        ownVisibility = nil
     }
 }
 

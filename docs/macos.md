@@ -2,7 +2,7 @@
 
 **Alpha · macOS 14 or later.** Send feedback from the menu bar while you’re using another app. You can also [capture a Safari tab](extension.html#browsers) or save your feedback offline.
 
-In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally. You can save a bundle or change destinations. Creating GitHub issues is unavailable. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
+In **To**, enter `owner/repo` or paste a [GitHub repository link](destinations.html#github-issues). UFB recognizes the repository locally and can [send an issue](#github) there. Open **Settings** and choose **Providers** to see which addresses each one recognizes.
 
 <img class="screen" src="screens/mac-draft.png" alt="Mac feedback draft with a picture between two paragraphs, a generated subject and a suggested screenshot">
 
@@ -34,7 +34,7 @@ Clicking the icon opens the menu instead when something waits for you. Right-cli
 | Red timer | A recording is running. Click it to stop. |
 | Check mark | Your feedback arrived. It shows the receiver’s number for a few seconds. |
 
-**New Feedback…** always starts fresh and keeps your other draft. Hold Option to record instead. The app looks for replies once a minute from receivers on this Mac, and every ten minutes from [your tracker](#tracker).
+**New Feedback…** always starts fresh and keeps your other draft. Hold Option to record instead. The app looks for replies once a minute from receivers on this Mac, and every ten minutes from [your tracker](#tracker) and [GitHub](#github).
 
 ## The Dock
 
@@ -92,11 +92,11 @@ Edits and selected attachments save automatically on this Mac. Closing the windo
 
 To save a copy as a file, open the menu beside **Send** or **Retry** and choose **Save a Copy…**. It saves the [report](sink.html) as an unencrypted `.ufb` file, which any unzip tool opens, and leaves the draft open.
 
-If the app recognizes the destination but can’t send there, such as a GitHub repository, the button itself becomes **Save**. Point at the red mark in **To** to see why.
+If the app recognizes the destination but can’t send there, such as a website, the button itself becomes **Save**. Point at the red mark in **To** to see why.
 
 Saving never sends feedback. If saving fails, the composer keeps your edits in memory and pauses delivery until it can save a copy for retries.
 
-Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email), the Mac app sends only to `127.0.0.1` and to [your tracker](#tracker), if it has one. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
+Check **To** at the top of the draft. Click the info button to inspect the exact receiver address. Apart from [email](#email) and [GitHub issues](#github), the Mac app sends only to `127.0.0.1` and to [your tracker](#tracker), if it has one. New drafts use the named destination supplied at launch, if configured. To send to another receiver on this Mac, type its address after **To**, such as `127.0.0.1:57704`. Pick the named destination from the suggestions to switch back. Saved drafts keep their own port across restarts, even if the preset changes.
 
 **Codex on this Mac** means Codex can act on your message. Attachments provide context only. Other local receivers do not get that handoff from this app. Choose **Send** or press Command-Return.
 
@@ -143,6 +143,26 @@ Your signature comes last. The original one says “Sent with UFB” with a link
 Apple Mail receives the files directly. Other mail apps don’t accept files this way. The composer first names the files to attach, then opens the message and shows them in Finder.
 
 **Open Email** asks first if a file you mention seems to be missing, if your feedback may contain a password, or if the email is over about 20 MB.
+
+<h2 id="github">Send to GitHub Issues</h2>
+
+If you use GitHub’s [`gh` tool](https://cli.github.com), the Mac app can open issues with the account you signed in to there.
+
+1. In Terminal, run `gh auth login` once. **Settings > Providers** then shows your account.
+2. In UFB, click **To** and type a repository, such as `example/board`, or paste a link to one. **From** shows your account.
+3. Choose **Send**. If anyone can read the repository’s issues, UFB asks first.
+
+The issue appears under **Sent** with its status and comments, and you can answer there. If UFB can’t tell whether an issue arrived, **Retry** finds the first one instead of opening another. To make that work, UFB ends each text with a comment that GitHub doesn’t show.
+
+UFB asks `gh` for its token each time and never saves it. To stop, run `gh auth logout`.
+
+### Finish in the browser
+
+Without an account, the button is **Open Issue**. GitHub opens with your subject, message and app details filled in, and you submit the issue there. UFB can’t see whether you did, so it lists the report under **Sent** without comments. If you’re signed in and GitHub can’t find the repository, UFB says so and keeps your draft open. To do this while signed in, open the menu beside **Send** and choose **Open Issue in Browser**.
+
+GitHub takes files from other apps only if you can push to the repository, and only pictures and videos. For anything else, UFB opens the browser too. It names the files first and shows them in Finder, so you can drag them into the issue. If your message is too long for a link, UFB copies it for you to paste.
+
+A [security problem](#security) never becomes an issue.
 
 <h2 id="from">Say who it’s from</h2>
 

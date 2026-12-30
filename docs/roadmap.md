@@ -48,5 +48,3 @@ Send ten real pieces of feedback by email to people who have never heard of UFB.
 - Check that independent apps and receivers can exchange reports before opening the [registry](registry.html) to third parties.
 
 Before UFB is published as stable, move the site and schemas to a permanent domain and redirect the old addresses.
-
-The Mac and iPhone apps recognize a GitHub repository but can’t [open an issue](web.html#github) there yet.

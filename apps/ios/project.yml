@@ -25,6 +25,7 @@ targets:
       - ../macos/Sources/Feedback/ComposeFeedbackIntent.swift
       - ../macos/Sources/Feedback/ReportReference.swift
       - ../macos/Sources/Feedback/EmailMessage.swift
+      - ../macos/Sources/Feedback/Handover.swift
       - ../macos/Sources/Feedback/DestinationSuggestions.swift
       - ../macos/Sources/Feedback/SecurityRoute.swift
       - ../macos/Sources/Feedback/Choices.swift

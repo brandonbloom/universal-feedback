@@ -87,7 +87,7 @@ struct DestinationPage: View {
                         LabeledContent("Last Sent") { Text(last, format: .dateTime.month().day().year()) }
                         LabeledContent("Sent") { Text(place.count, format: .number) }
                     }
-                    if place.icon == .local {
+                    if place.icon == .local || place.icon == .github {
                         Toggle("Trust This Destination", isOn: Binding(
                             get: { place.trusted }, set: { choices.setTrust($0, for: id, name: place.name) }))
                     }

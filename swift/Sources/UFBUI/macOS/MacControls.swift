@@ -74,8 +74,10 @@ extension View {
 }
 
 /// What the main button does next.
-@_spi(Apps) public enum SendAction {
-    case send, sending, retry, email
+@_spi(Apps) public enum SendAction: Equatable {
+    case send, sending, retry
+    /// Another app or page takes over.
+    case open(String, symbol: String)
     /// Where the draft can’t be sent.
     case save
 
@@ -84,8 +86,16 @@ extension View {
         case .send: "Send"
         case .sending: "Sending…"
         case .retry: "Retry"
-        case .email: "Open Email"
+        case .open(let title, _): LocalizedStringKey(title)
         case .save: "Save"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .save: "Save a copy (⌘↩)"
+        case .open(let title, _): "\(title) (⌘↩)"
+        default: "Send (⌘↩)"
         }
     }
 
@@ -93,7 +103,7 @@ extension View {
         switch self {
         case .send, .sending: "paperplane.fill"
         case .retry: "arrow.clockwise"
-        case .email: "envelope.fill"
+        case .open(_, let symbol): symbol
         case .save: "square.and.arrow.down"
         }
     }
@@ -151,7 +161,7 @@ extension View {
             .labelStyle(.titleAndIcon)
         }
         .keyboardShortcut(.return, modifiers: .command)
-        .help(action == .save ? "Save a copy (⌘↩)" : action == .email ? "Open Email (⌘↩)" : "Send (⌘↩)")
+        .help(action.help)
         .disabled(!isReady)
     }
 }

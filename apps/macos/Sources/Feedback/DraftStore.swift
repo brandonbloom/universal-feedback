@@ -1,4 +1,5 @@
 import Foundation
+import UFB
 @_spi(Apps) import UFBUI
 
 struct DraftEntry: Identifiable, Sendable {
@@ -145,9 +146,9 @@ struct DraftStore: Sendable {
         return try JSONDecoder().decode(Record.self, from: data)
     }
 
-    /// Only a receiver on this Mac or a tracker recognizes a report that it already has.
+    /// Only a receiver on this Mac, a tracker or GitHub recognizes a report that it already has.
     private static func takesRetry(_ external: URL?, port: String) -> Bool {
-        external.map { $0.scheme == "https" } ?? (LocalReceiver.endpoint(port: port) != nil)
+        external.map { ["https", DestinationPlugin.github.scheme].contains($0.scheme) } ?? (LocalReceiver.endpoint(port: port) != nil)
     }
 
     func entries() throws -> [DraftEntry] {

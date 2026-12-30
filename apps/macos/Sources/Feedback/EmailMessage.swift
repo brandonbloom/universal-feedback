@@ -1,8 +1,9 @@
 import Foundation
-import UFB
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 /// Feedback as an ordinary email. The person who gets it needs no account, app or special file.
+/// An issue on GitHub has the same words. See ``Handover``.
 struct EmailMessage: Identifiable, Sendable {
     struct File: Sendable {
         let name, type: String
@@ -15,20 +16,27 @@ struct EmailMessage: Identifiable, Sendable {
     static let addressNote = "They’ll see your email address, like any email."
 
     let id = UUID()
+    /// An email address, or a repository.
     let to, subject, body: String
     let files: [File]
 
     /// - Parameters:
     ///   - fields: The report’s fields. The tool that made it stays out of the email.
     ///   - signature: The last lines, if the person wants any.
-    init(to: String, draft: some MessageDraft, fields: [String: String], signature: String?) {
+    ///   - links: Where GitHub keeps each file, by name. Then the text shows the files.
+    init(to: String, draft: some MessageDraft, fields: [String: String], signature: String?, links: [String: URL] = [:]) {
         self.to = to
         // Mail apps save attachments by name, so two files can’t share one.
         let names = draft.paths.mapValues { String($0.dropFirst("attachments/".count)) }
         files = draft.files.map { File(name: names[$0.id]!, type: $0.info.mediaType, bytes: $0.bytes) }
         let document = draft.document
+        func reference(_ file: File) -> String {
+            links[file.name].map { GitHubIssues.markdown(file.name, type: file.type, at: $0) } ?? "[\(file.name)]"
+        }
+        let shown = Dictionary(uniqueKeysWithValues: zip(draft.files.map(\.id), files.map(reference)))
         var parts = [document.opening]
-        for block in document.blocks { parts += ["[\(names[block.id]!)]", block.text] }
+        for block in document.blocks { parts += [shown[block.id]!, block.text] }
+        if !links.isEmpty { parts += draft.files.filter { !document.contains($0.id) }.map { shown[$0.id]! } }
         let notes = draft.files.flatMap { file in
             draft.notes.filter { $0.file == file.id }.map { Self.line($0, on: names[file.id]!) }
         }
@@ -83,11 +91,14 @@ struct EmailMessage: Identifiable, Sendable {
 
     /// A link carries the text but never the files.
     var link: URL? {
-        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-        func encode(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
         let lines = body.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
-        let mailbox = to.split(separator: "@").map { encode(String($0)) }.joined(separator: "@")
-        return URL(string: "mailto:\(mailbox)?subject=\(encode(subject))&body=\(encode(lines))")
+        let mailbox = to.split(separator: "@").map { Self.encode(String($0)) }.joined(separator: "@")
+        return URL(string: "mailto:\(mailbox)?subject=\(Self.encode(subject))&body=\(Self.encode(lines))")
+    }
+
+    static func encode(_ text: String) -> String {
+        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return text.addingPercentEncoding(withAllowedCharacters: plain) ?? ""
     }
 
     /// Copy the files where a mail app can read them. Copies older than a day are removed.

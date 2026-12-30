@@ -78,6 +78,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | Why name `platform`, `os`, `browser` and `device`? | So a composer can fill them in for any site that asks. | 1 | |
 | Are `component`, `traceId` and `subjectSource` fields? | No. Unknown fields are kept, so an app can still add them. | 5 | Two receivers need one |
 | How does a receiver ask for sign-in? | `identity` in the site description to ask, or to warn that it is required. A 401 pointing to OAuth metadata to insist. | Brandon's asking and requiring, 4 | |
+| Can a composer use a sign-in that another tool keeps? | Yes, only for that service, and without saving the token. | Brandon asked for `gh` on the Mac, 4 | A tool asks other apps not to |
 | What can a signed-in description change? | The form, tracker and limits. Never where the report goes or who can read it. | 1 | A receiver needs separate inboxes for each person |
 | Where does a typed From go? | A `from` field in the report. A verified account never goes there. | 1, 3 | |
 | What does Anonymous do? | Writes `from: anonymous`, and takes the account, device and `reply` off. It isn't offered where the receiver would know anyway. | 1 | |

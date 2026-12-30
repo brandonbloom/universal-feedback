@@ -113,6 +113,8 @@ Content-Type: application/problem+json
 
 **Device login.** A tool without a browser, such as a command line on a server, MAY use the [device authorization grant](https://www.rfc-editor.org/rfc/rfc8628) if the service has it.
 
+**A sign-in that another tool keeps.** The reporter may already be signed in to a service with that service's own tool, such as GitHub's `gh`. A composer MAY use that tool's token, for that service's addresses and nowhere else. It SHOULD ask the tool each time, and MUST NOT save the token. The [From line](#51-the-from-line) shows the account, as for any other sign-in.
+
 **A composer in a web page** can do all this only if the receiver allows its origin with CORS, including the `Authorization` header and reading `WWW-Authenticate`. It keeps the token in memory. It MAY leave sign-in out and offer the receiver's own page instead.
 
 **An embedded composer** usually needs none of this. The app or site already knows its user, and sends with its own session.
@@ -236,6 +238,7 @@ Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST ma
 | `identity` in a site description, and signing in | Built in the Swift SDK and the iPhone app. The web composers say when a site asks or insists, and can't sign in. |
 | `apple-app-attest` | Built in one private tracker, the Swift SDK, and the iPhone and Mac apps. App versions up to 0.2 use an older form, with a last step named `session`. |
 | `oauth-client-attestation` | Not built |
+| A sign-in that another tool keeps | Built in the Mac app, for GitHub Issues with `gh` |
 | The From line | Built in the web, Mac and iPhone composers, except the Android sample. The SDKs keep and show a `from` field, as they do any field they don't know. |
 
 ## 9. Why it works this way

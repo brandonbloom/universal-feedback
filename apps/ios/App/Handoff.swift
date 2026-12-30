@@ -1,20 +1,30 @@
 import MessageUI
 import SwiftUI
+import UFB
 @_spi(Apps) import UFBUI
 
 extension Report {
     /// The address when this goes out as an ordinary email.
     var email: String? { EmailMessage.address(destination) }
 
+    /// The destination, if another app or page takes the report over. A security problem only goes to a private contact.
     /// - Parameter contact: Where the site wants security problems, if that isn’t the address the person typed.
-    func emailMessage(signature: String?, contact: String? = nil) throws -> EmailMessage? {
-        guard let email = email ?? contact else { return nil }
-        return EmailMessage(to: email, draft: self, fields: try written().fields, signature: signature)
+    func handoverMatch(contact: String? = nil) -> DestinationMatch? {
+        let typed = DestinationPlugin.matches(destination).first { $0.handover != nil }
+        if let typed, !security || typed.handover?.isOpen == false { return typed }
+        return contact.flatMap { DestinationPlugin.email.matches($0).first }
     }
 
-    /// A mail app has it, or the person said it was sent. An email has no receipt.
-    mutating func markEmailed(contact: String? = nil) throws {
-        guard email != nil || contact != nil, frozen == nil else { throw Issue.endpoint }
+    /// What the app or page gets.
+    func handedMessage(contact: String? = nil) throws -> EmailMessage? {
+        guard let match = handoverMatch(contact: contact) else { return nil }
+        return EmailMessage(to: match.name, draft: self, fields: try written().fields,
+                            signature: match.handover?.signs == true ? signature() : nil)
+    }
+
+    /// A mail app has it, or the person said that they sent it. There is no receipt.
+    mutating func markHandedOver(contact: String? = nil) throws {
+        guard handoverMatch(contact: contact) != nil, frozen == nil else { throw Issue.endpoint }
         frozen = try sentCopy()
         delivered = true
     }
@@ -176,6 +186,108 @@ struct EmailHandoff: ViewModifier {
         case .saved: failed("The email is in Mail’s drafts.")
         case .failed: failed("Mail couldn’t send this.")
         case .cancelled, nil: break
+        }
+    }
+}
+
+/// Saves copies of files where another app can pick them.
+private struct FileSaver: UIViewControllerRepresentable {
+    let files: [URL]
+    let finish: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: files, asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let finish: (Bool) -> Void
+        init(_ finish: @escaping (Bool) -> Void) { self.finish = finish }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finish(true) }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(false) }
+    }
+}
+
+/// Opens GitHub’s page for a new issue. A link can’t carry files, so the person saves those first.
+/// Only the person knows whether they submitted it.
+struct IssueHandoff: ViewModifier {
+    private struct Files: Identifiable {
+        let id = UUID()
+        let urls: [URL]
+    }
+
+    @Binding var message: EmailMessage?
+    let sent: () -> Void
+    let failed: (String) -> Void
+    @Environment(\.openURL) private var openURL
+    @State private var form: IssueForm?
+    @State private var preparing: EmailMessage?
+    @State private var saving: Files?
+    /// The file picker closes by itself, sometimes before it says what happened.
+    @State private var saved = false
+    @State private var pickerClosed = false
+    @State private var asking = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: message?.id) {
+                guard let next = message else { return }
+                message = nil
+                saved = false
+                pickerClosed = false
+                form = IssueForm(next)
+                if next.files.isEmpty, form?.paste == nil { open() } else { preparing = next }
+            }
+            .alert(preparing?.files.isEmpty == false ? "Save your files first" : "Paste your feedback on GitHub",
+                   isPresented: .presenting($preparing), presenting: preparing) { message in
+                Button(message.files.isEmpty ? "Copy and Continue" : "Save Files…") {
+                    guard !message.files.isEmpty else { return open() }
+                    do { saving = Files(urls: try message.writeFiles()) } catch { failed("Couldn’t prepare the files.") }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { message in
+                Text(verbatim: Self.steps(message, pastes: form?.paste != nil))
+            }
+            .sheet(item: $saving, onDismiss: {
+                pickerClosed = true
+                openAfterSaving()
+            }) { files in
+                FileSaver(files: files.urls) {
+                    saved = $0
+                    saving = nil
+                    openAfterSaving()
+                }.ignoresSafeArea()
+            }
+            .alert("Did you submit the issue?", isPresented: $asking) {
+                Button("I Submitted It", action: sent)
+                Button("Keep Draft", role: .cancel) {}
+            }
+    }
+
+    static func steps(_ message: EmailMessage, pastes: Bool) -> String {
+        [message.files.isEmpty ? nil : "Then add \(message.files.map(\.name).formatted()) to the issue.",
+         pastes ? "Your feedback is too long for a link. UFB copies it for you to paste." : nil].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private func openAfterSaving() {
+        guard saved, pickerClosed else { return }
+        saved = false
+        open()
+    }
+
+    private func open() {
+        guard let form else { return failed("Couldn’t open GitHub.") }
+        if let text = form.paste { UIPasteboard.general.string = text }
+        #if DEBUG
+        if Samples.requested { return asking = true }
+        #endif
+        openURL(form.link) { opened in
+            if opened { asking = true } else { failed("Couldn’t open GitHub.") }
         }
     }
 }

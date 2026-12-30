@@ -33,7 +33,7 @@ struct SettingsSheet: View {
                         }
                     }
                     NavigationLink {
-                        ProviderSettings(plugins: DestinationPlugin.builtIns.sorted { $0.name < $1.name })
+                        ProviderSettings(plugins: DestinationPlugin.builtIns.sorted { $0.name < $1.name }) {}
                             .navigationTitle("Providers").navigationBarTitleDisplayMode(.inline)
                     } label: { Label("Providers", systemImage: "puzzlepiece.extension") }
                 }
@@ -69,7 +69,7 @@ struct DestinationList: View {
                     Text(verbatim: place.name).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
                     if let last = place.last { Text(verbatim: last.brief).font(.subheadline).foregroundStyle(.secondary).fixedSize() }
-                    if place.icon != .email { VisibilityIcon(visibility: place.place?.visibility, trusted: place.trusted).font(.callout) }
+                    if place.isSite { VisibilityIcon(visibility: place.visibility, trusted: place.trusted).font(.callout) }
                 }
             }
             .swipeActions { Button("Remove", role: .destructive) { choices.forget(place.id) } }
