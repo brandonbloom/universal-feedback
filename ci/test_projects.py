@@ -8,7 +8,7 @@ from ci.projects import affected, plan
 class Projects(unittest.TestCase):
     def test_scope(self):
         self.assertEqual(affected("ci/evidence/scrub.swift"), {"macos"})
-        self.assertEqual(affected("cmd/ufb/evidence.go"), {"cli", "dogfood"})
+        self.assertEqual(affected("cmd/ufb-server/evidence.go"), {"cli", "dogfood"})
         self.assertEqual(affected("relay/worker.mjs"), {"relay"})
         self.assertEqual(affected("ci/ios/testflight"), {"ios"})
         self.assertEqual(affected("apps/ios/Snapshots/Proof/phone.dark.png"), {"docs"})
@@ -29,6 +29,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("apps/safari/Info.plist"), {"ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFB/Report.swift"), {"swift", "ios", "macos"})
         self.assertEqual(affected("swift/Sources/UFBUI/MessageViews.swift"), {"swift", "ios", "macos"})
+        self.assertEqual(affected("cli/Package.swift"), {"swift", "macos"})
         self.assertEqual(affected("web/tests/review.test.js"), {"web"})
         self.assertEqual(affected("web/vendor/js-yaml.js"), {"docs", "web", "studio", "storybook", "relay"})
         for name in ("annotations", "mail", "sink"):
@@ -37,7 +38,7 @@ class Projects(unittest.TestCase):
             self.assertEqual(affected(f"web/{name}.js"), affected("web/draft.js") | {"relay"})
         self.assertEqual(affected("web/draft.js"), {"docs", "web", "studio", "extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("android/build.gradle"), {"android"})
-        self.assertEqual(affected("cmd/ufb/mcp.go"), {"cli", "dogfood"})
+        self.assertEqual(affected("cmd/ufb-server/mcp.go"), {"cli", "dogfood"})
         self.assertEqual(affected(".agents/skills/dogfood-loop/SKILL.md"), {"dogfood"})
         self.assertEqual(affected("receiver/receiver.go"), {"receiver", "cli"})
         self.assertEqual(affected("draft.go"), {"go", "sink", "cli"})
@@ -45,7 +46,7 @@ class Projects(unittest.TestCase):
     def test_sink(self):
         self.assertEqual(affected("sink/store.go"), {"sink", "cli"})
         self.assertEqual(affected("sink/sink_test.go"), {"sink"})
-        self.assertEqual(affected("cmd/ufb/sink.go"), {"sink", "cli"})
+        self.assertEqual(affected("cmd/ufb-server/sink.go"), {"sink", "cli"})
         self.assertEqual(affected("spec/hurl/sending.hurl"), {"docs", "sink"})
         self.assertEqual(affected("ci/sink.sh"), {"sink"})
         self.assertEqual(affected("go.mod"), {"go", "receiver", "cli", "sink"})
@@ -70,7 +71,7 @@ class Projects(unittest.TestCase):
             self.assertEqual(affected(path), {"web", "extension", "storybook", "ios", "macos"})
 
     def test_pr_checks_are_scoped_and_deduplicated(self):
-        rows = plan("pull_request", ["docs/mcp.md", "cmd/ufb/mcp.go", "cmd/ufb/queue.go"])
+        rows = plan("pull_request", ["docs/mcp.md", "cmd/ufb-server/mcp.go", "cmd/ufb-server/queue.go"])
         self.assertEqual([row["job"] for row in rows], ["cli", "docs", "dogfood"])
         self.assertEqual({row["suite"] for row in rows}, {"basic"})
         self.assertEqual(plan("pull_request", ["README.md"]), [])

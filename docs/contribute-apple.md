@@ -32,7 +32,7 @@ After confirmed delivery, the app records one `<lowercase-uuid>.sha256` file con
 
 ### Keep a local build running
 
-On a trusted Mac, one command installs the app and `ufb serve`, starts both at login and keeps them updated from main. It needs Xcode, XcodeGen, Go and a signed-in GitHub CLI on PATH, plus a private feedback directory. Save any open draft, quit a manually launched copy and stop a receiver on the same port first. If a login job runs that receiver, move its plist out of `~/Library/LaunchAgents` too.
+On a trusted Mac, one command installs the app and `ufb-server serve`, starts both at login and keeps them updated from main. It needs Xcode, XcodeGen, Go and a signed-in GitHub CLI on PATH, plus a private feedback directory. Save any open draft, quit a manually launched copy and stop a receiver on the same port first. If a login job runs that receiver, move its plist out of `~/Library/LaunchAgents` too.
 
 ```sh
 git fetch origin main
@@ -54,13 +54,13 @@ python3 /tmp/ufb-install.py --verified-tree origin/main --install \
   --tracker https://feedback.example.org/device/
 ```
 
-The tracker has to accept `com.fulbloom.ufb.mac:developer`, as its [`APP_BUNDLES` setting](https://github.com/brandonbloom/universal-feedback/tree/main/relay#phones-without-a-sign-in) describes, and the build needs your team’s certificate. This installs no receiver. If an earlier install left one, stop `com.fulbloom.ufb.receiver` and move its file out of `~/Library/LaunchAgents`. Bundle Studio and the local docs then have nothing to send to on this Mac, and there is no local handoff to Codex. Use [`ufb tracker`](cli.html) to work on reports.
+The tracker has to accept `com.fulbloom.ufb.mac:developer`, as its [`APP_BUNDLES` setting](https://github.com/brandonbloom/universal-feedback/tree/main/relay#phones-without-a-sign-in) describes, and the build needs your team’s certificate. This installs no receiver. If an earlier install left one, stop `com.fulbloom.ufb.receiver` and move its file out of `~/Library/LaunchAgents`. Bundle Studio and the local docs then have nothing to send to on this Mac, and there is no local handoff to Codex. Use [`ufb-server tracker`](cli.html) to work on reports.
 
 ### Automatic updates
 
 Every minute a login job compares main with the installed version. When main moves, it runs the trusted builder below at low priority in its own clone, so your checkout stays untouched. It skips the screenshot comparison.
 
-The app switches after 30 seconds with no open or minimized window, no unsaved draft and no transfer in progress. Saved drafts come back afterward. The receiver restarts right after the app, so both speak the same format, and it finishes open requests first. A change to only the receiver or Studio doesn't restart the app. An `ufb mcp` or event watcher process keeps its own version until you restart it.
+The app switches after 30 seconds with no open or minimized window, no unsaved draft and no transfer in progress. Saved drafts come back afterward. The receiver restarts right after the app, so both speak the same format, and it finishes open requests first. A change to only the receiver or Studio doesn't restart the app. An `ufb-server mcp` or event watcher process keeps its own version until you restart it.
 
 A failed build leaves the running version in place. The updater retries twice, shows one notification and then waits for the next commit. Look in `update.log` and `receiver.log` under `~/Library/Application Support/UFB/Dogfood`. To retry the same commit, delete `update-failure.json` there.
 

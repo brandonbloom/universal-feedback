@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     ufb = str(Path(tmp, "ufb"))
-    subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb"], cwd=ROOT, check=True)
+    subprocess.run(["go", "build", "-o", ufb, "./cmd/ufb-server"], cwd=ROOT, check=True)
     base = f"http://127.0.0.1:{port}"
     sink = subprocess.Popen(
         [ufb, "sink", "--tracker", "--any-origin", "--max-bytes", str(1 << 20), "--port", str(port), "--dir", tmp + "/feedback"]

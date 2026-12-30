@@ -2,14 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/brandonbloom/universal-feedback/sink"
 )
 
 func TestDiagnosticSelection(t *testing.T) {
@@ -80,35 +78,6 @@ func TestDumpReview(t *testing.T) {
 	}
 	if err := run([]string{"scrub", "--pattern", "example", path, path + ".out"}); err == nil {
 		t.Fatal("scrub accepted core")
-	}
-
-	store, err := sink.OpenStore(filepath.Join(dir, "feedback"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(&sink.Handler{Store: store, Tracker: true})
-	defer server.Close()
-	t.Setenv("UFB_URL", server.URL)
-	if err := run([]string{"send", path}); err == nil || !strings.Contains(err.Error(), "--reviewed-dumps") {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := run([]string{"send", "--reviewed-dumps", path}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	address := server.URL + "/reports/" + r.Field("id")
-	note := filepath.Join(dir, "note.md")
-	if err := os.WriteFile(note, []byte("One more thing"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{{"reports"}, {"reply", address, note}, {"read", address}, {"remove", address}} {
-		if err := run(args); err != nil {
-			t.Fatal(args, err)
-		}
-	}
-	if err := run([]string{"read", address}); err == nil {
-		t.Fatal("read a removed report")
 	}
 }
 

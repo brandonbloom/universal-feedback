@@ -345,7 +345,7 @@ private struct SampleTaker: Taker {
 
 extension GitHubAccount {
     /// Someone made up, who can push to every repository that anyone types.
-    static let sample = GitHubAccount(person: "sam-example", connection: .sampleGitHub) { SignedIn(person: "sam-example", token: "sample") }
+    static let sample = GitHubAccount(person: "sam-example", connection: .sampleGitHub) { GitHubTool.Account(person: "sam-example", token: "sample") }
 }
 
 private extension Connection {

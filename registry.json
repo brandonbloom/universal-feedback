@@ -65,9 +65,9 @@
   {
     "name": "UFB command line",
     "kind": "Producer",
-    "stack": "Go \u00b7 CLI",
-    "entry": "cmd/ufb/main.go",
-    "use": "Create, validate, screen and send portable bundles.",
+    "stack": "Swift \u00b7 CLI",
+    "entry": "cli/Sources/UFBCommands/Commands.swift",
+    "use": "Write, send and follow reports from a terminal.",
     "data": "Arguments and explicitly selected local files",
     "guide": "cli"
   },
@@ -75,7 +75,7 @@
     "name": "MCP server",
     "kind": "Producer",
     "stack": "Go \u00b7 stdio",
-    "entry": "cmd/ufb/mcp.go",
+    "entry": "cmd/ufb-server/mcp.go",
     "use": "Prepare a draft for review, deliver it separately and read a submission.",
     "data": "Draft text, application and report ID",
     "guide": "mcp"

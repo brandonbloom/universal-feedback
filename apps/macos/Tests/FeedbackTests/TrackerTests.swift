@@ -3,6 +3,7 @@ import DeviceCheck
 import XCTest
 @_spi(Apps) import UFB
 @testable import Feedback
+@testable import UFBCommands
 @testable @_spi(Apps) import UFBUI
 
 private final class Counter: @unchecked Sendable {
@@ -229,50 +230,16 @@ final class TrackerTests: XCTestCase {
         XCTAssertTrue(requests.isEmpty)
     }
 
-    func testCommandsSendAndReadWithoutTheComposer() async throws {
+    func testCommandsProveThisApp() async throws {
         let receiver = Receiver(), tracker = try tracker(receiver)
-        let place = try FeedbackCommand.Place("the tracker", tracker: { _ in tracker })
-        let file = scratch.appendingPathComponent("notes.txt")
-        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        try Data("Sample".utf8).write(to: file)
-        let sent = try await FeedbackCommand(.send, ["--subject", "Example", "--message", "The list is empty", file.path]).run(at: place)
-        let address = try XCTUnwrap(sent["report"] as? String)
-        XCTAssertEqual(address, "https://feedback.example.org/device/reports/1")
+        let host = Host(via: "test", preset: "https://feedback.example.org/device/", connection: receiver.connection) { _ in tracker.connection }
+        try await UFBCommand.perform(["send", "--message", "The list is empty"], as: host)
         let request = await receiver.requests.last
         XCTAssertEqual(request?.url?.path, "/device/feedback")
-        XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/zip")
-        let again = try await FeedbackCommand(.send, ["--id", XCTUnwrap(sent["id"] as? String), "--subject", "Example",
-                                                      "--message", "The list is empty", file.path]).run(at: place)
-        XCTAssertEqual(again["id"] as? String, sent["id"] as? String)
-        let repeated = await receiver.requests.last
-        XCTAssertEqual(repeated?.httpBody, request?.httpBody)
-        let read = try await FeedbackCommand(.read, [address]).run(at: place)
-        XCTAssertEqual(read["status"] as? String, "Received")
-        _ = try await FeedbackCommand(.reply, ["--message", "Still empty", address]).run(at: place)
-        let last = await receiver.requests.last
-        XCTAssertEqual(last?.httpMethod, "POST")
-        XCTAssertEqual(last?.url?.absoluteString, address)
-        do {
-            _ = try await FeedbackCommand(.read, ["https://example.org/reports/1"]).run(at: place)
-            XCTFail("Read from another place")
-        } catch {}
-    }
-
-    func testCommandArguments() throws {
-        for (name, arguments) in [(FeedbackCommand.Name.send, ["--message"]), (.send, ["--nonsense", "x"]), (.send, ["--version", "1"]),
-                                  (.read, []), (.reply, ["--message", "x"]), (.reports, ["x"])] {
-            XCTAssertThrowsError(try FeedbackCommand(name, arguments), "\(name) \(arguments)")
-        }
-        XCTAssertEqual(try FeedbackCommand(.send, ["--message", "-", "--", "-odd.txt"]).values, ["-odd.txt"])
-        let mixed = try FeedbackCommand(.send, ["a.txt", "--message=x=y", "b.txt", "-subject", "Example"])
-        XCTAssertEqual(mixed.values, ["a.txt", "b.txt"])
-        XCTAssertEqual(mixed.options, ["message": "x=y", "subject": "Example"])
-        XCTAssertEqual(try FeedbackCommand.Place("57704").endpoint.absoluteString, "http://127.0.0.1:57704")
-        XCTAssertThrowsError(try FeedbackCommand.Place("example.org"))
-        let job = scratch.appendingPathComponent("job.plist")
-        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        try PropertyListSerialization.data(fromPropertyList: ["ProgramArguments": ["Feedback", "-UFBTracker", "https://feedback.example.org/device/"]],
-                                           format: .xml, options: 0).write(to: job)
-        XCTAssertEqual(FeedbackCommand.installedPlace(job), "https://feedback.example.org/device/")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer "), true)
+        XCTAssertNotNil(Host.app.proves("https://feedback.example.org/device/"))
+        XCTAssertNil(Host.app.proves("example.org"))
+        // A command here must never wait for another copy of the app.
+        XCTAssertNil(Host.app.app)
     }
 }

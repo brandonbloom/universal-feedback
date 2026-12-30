@@ -16,16 +16,16 @@ Run `python spec/check.py` to check the schemas and every example. The checker i
 
 ## Test a sink
 
-`ufb sink` runs the Go sink on this computer. It keeps each report as a folder you can open. `conformance.py` tests any sink with [Hurl](https://hurl.dev) 8.1 or later:
+`ufb-server sink` runs the Go sink on this computer. It keeps each report as a folder you can open. `conformance.py` tests any sink with [Hurl](https://hurl.dev) 8.1 or later:
 
 ```sh
-go run ./cmd/ufb sink --dir "$(mktemp -d)" &
+go run ./cmd/ufb-server sink --dir "$(mktemp -d)" &
 python spec/conformance.py http://127.0.0.1:8788
 ```
 
 It generates one request per example, then runs the HTTP rules in `hurl/`. `bash ci/sink.sh` does all of this on Linux, including fetching Hurl.
 
-`ufb sink --form form.json` publishes a form, for trying a composer against it. `ufb sink --tracker` also serves the reporter's side of the tracker spec.
+`ufb-server sink --form form.json` publishes a form, for trying a composer against it. `ufb-server sink --tracker` also serves the reporter's side of the tracker spec.
 
 ## The format before this one
 

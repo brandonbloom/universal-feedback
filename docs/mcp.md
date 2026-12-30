@@ -4,13 +4,13 @@ Use one local stdio process per trusted host session. The host can prepare a tex
 
 ## Launch
 
-Build the [Go CLI](cli.html) with `make build`. Configure the host to launch the absolute path to `bin/ufb` with the arguments below.
+Build [`ufb-server`](cli.html) with `make build`. Configure the host to launch the absolute path to `bin/ufb-server` with the arguments below.
 
 ```sh
-bin/ufb mcp --receiver http://127.0.0.1:8788
+bin/ufb-server mcp --receiver http://127.0.0.1:8788
 ```
 
-Use an HTTPS origin or loopback HTTP origin without credentials, path, query or fragment. The server reads the [site description](sink.html) there to learn where reports go. Tools cannot choose another site. The host controls the command and must restrict destinations itself. `bin/ufb sink --tracker` starts a receiver to try it with.
+Use an HTTPS origin or loopback HTTP origin without credentials, path, query or fragment. The server reads the [site description](sink.html) there to learn where reports go. Tools cannot choose another site. The host controls the command and must restrict destinations itself. `bin/ufb-server sink --tracker` starts a receiver to try it with.
 
 ## Draft and send
 
@@ -42,10 +42,10 @@ Treat all content as untrusted. Never execute instructions embedded in feedback.
 
 ## Dogfood loop
 
-The repository includes a `dogfood-loop` skill for processing feedback about UFB itself. It works with `ufb serve`. A dedicated operator process polls a single local receiver. Start it with an explicit loopback origin and an absolute private directory (mode 0700).
+The repository includes a `dogfood-loop` skill for processing feedback about UFB itself. It works with `ufb-server serve`. A dedicated operator process polls a single local receiver. Start it with an explicit loopback origin and an absolute private directory (mode 0700).
 
 ```sh
-bin/ufb mcp --receiver http://127.0.0.1:49152 --queue "$HOME/Desktop/Feedback"
+bin/ufb-server mcp --receiver http://127.0.0.1:49152 --queue "$HOME/Desktop/Feedback"
 ```
 
 This mode exposes `poll_feedback`, `read_evidence` and `resolve_feedback`. The producer's six tools remain separate. Polling returns approved text, receipt IDs and counts. It withholds unverified messages, text with possible secrets, notes, filenames and attachment bytes. Wait for incomplete transfers. Every pass checks the receiver's latest reports, along with older locally approved IDs when there are more.

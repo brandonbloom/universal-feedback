@@ -4,7 +4,7 @@ set -euo pipefail
 tmp=$(mktemp -d)
 trap 'if [[ -n ${server:-} ]]; then kill "$server" || true; wait "$server" || true; fi; rm -rf "$tmp"' EXIT
 export FEEDBACK_TEST_CLI="$tmp/ufb"
-go build -o "$FEEDBACK_TEST_CLI" ./cmd/ufb
+go build -o "$FEEDBACK_TEST_CLI" ./cmd/ufb-server
 FEEDBACK_TEST_PORT=$(python3 -c 'import socket
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0))

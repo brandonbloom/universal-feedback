@@ -1,0 +1,62 @@
+name: Temporary Mac check
+on:
+  push:
+    branches: [claude/project-thread-jlvama]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          set -eo pipefail
+          swift test --package-path cli 2>&1 | tee /tmp/cli.log | grep -E "error:|failed|Executed" | tail -40
+      - run: |
+          set -eo pipefail
+          swift test --package-path apps/macos 2>&1 | tee /tmp/app.log | grep -E "error:|failed|Executed" | tail -60
+      - run: |
+          set -eo pipefail
+          go build -o /tmp/ufb-server ./cmd/ufb-server
+          make cli
+          mkdir -p /tmp/Test.app/Contents
+          ln -s "$(swift build --package-path apps/macos --show-bin-path)" /tmp/Test.app/Contents/MacOS
+          export UFB_APP=/tmp/Test.app
+          /tmp/ufb-server sink --tracker --dir "$(mktemp -d)" & sleep 2
+          for ufb in bin/ufb /tmp/Test.app/Contents/MacOS/Feedback; do
+            "$ufb" send README.md --to 8788 --message="From here" --subject Test | tee /tmp/sent
+            A=$(python3 -c 'import json;print(json.load(open("/tmp/sent"))["report"])')
+            echo More | "$ufb" reply "$A" --message -
+            "$ufb" read "$A"
+            "$ufb" reports --to 8788 > /dev/null
+            "$ufb" remove "$A"
+            "$ufb" send --help > /dev/null
+          done
+          # The app takes over here. A build that nobody signed can't prove itself, and says so.
+          ! bin/ufb reports --to https://feedback.example.org/device/ 2> /tmp/refused
+          cat /tmp/refused
+          grep -q "can’t prove itself" /tmp/refused
+  xcode:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {app: macos, destination: platform=macOS}
+          - {app: ios, destination: generic/platform=iOS Simulator}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec "apps/${{ matrix.app }}/project.yml"
+          xcodebuild -quiet -project "apps/${{ matrix.app }}/Feedback.xcodeproj" -scheme Feedback -destination "${{ matrix.destination }}" CODE_SIGNING_ALLOWED=NO build

@@ -92,7 +92,7 @@ A server elsewhere can pass on reports from a device where nobody signs in, such
 2. Set the Worker variable `APP_SERVICES` to the token's client ID. Separate several with commas. Deploys keep it.
 3. The server sends `POST /feedback` with the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers.
 
-The token can read the site description and send reports, and nothing else. Its reports belong to the server and not to a person, so they don't appear on anyone's tracker page. `ufb tracker` lists them. The server should leave `later` out of what it tells its app. Anyone who can reach the server's own address can send through it, so keep that on the home network or behind a sign-in. Take the client ID out of `APP_SERVICES` to stop it.
+The token can read the site description and send reports, and nothing else. Its reports belong to the server and not to a person, so they don't appear on anyone's tracker page. `ufb-server tracker` lists them. The server should leave `later` out of what it tells its app. Anyone who can reach the server's own address can send through it, so keep that on the home network or behind a sign-in. Take the client ID out of `APP_SERVICES` to stop it.
 
 ## Agents with a sign-in
 
@@ -115,7 +115,7 @@ Take out `MCP_AUD` to turn it off. An update names the `revision` that the agent
 
 ## Agent access
 
-Only the service identity can use `/sync/`. It works without a person, for a queue that runs unattended. Send both Access service headers and refuse redirects. [`ufb tracker`](../docs/cli.md) does this.
+Only the service identity can use `/sync/`. It works without a person, for a queue that runs unattended. Send both Access service headers and refuse redirects. [`ufb-server tracker`](../docs/cli.md) does this.
 
 - `GET /sync/reports` lists every report, oldest first. `GET /sync/pending?wait=20` lists only those with the status `received`, and waits for one. Pass `next` as `after` to continue.
 

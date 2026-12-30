@@ -3,6 +3,8 @@ include: [../safari/extension.yml]
 packages:
   UFB:
     path: ../../swift
+  Commands:
+    path: ../../cli
 settings:
   SWIFT_VERSION: "5.0"
   MACOSX_DEPLOYMENT_TARGET: "14.0"
@@ -21,6 +23,8 @@ targets:
     dependencies:
       - package: UFB
         products: [UFB, UFBUI]
+      - package: Commands
+        product: UFBCommands
       - target: FeedbackSafari
   FeedbackSafari:
     templates: [SafariWebExtension]
