@@ -5,17 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
-  tests:
+  github:
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          lfs: true
       - run: |
-          set -o pipefail
-          swift test --package-path apps/macos 2>&1 | tee /tmp/log | grep -E "error:|failed|Executed" | tail -60
+          set -eo pipefail
+          cp .github/tmp/github.patch /tmp
+          git fetch -q --depth=1 origin refs/pull/74/head
+          git checkout -q FETCH_HEAD
+          git apply /tmp/github.patch
+          swift test --package-path apps/macos --filter 'GitHubAccountTests|TrackerTests' 2>&1 | tee /tmp/log | grep -E "error:|failed|Executed" | tail -60
   command:
     runs-on: xcode-27
     timeout-minutes: 40
@@ -23,6 +26,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
       - run: |
           set -eo pipefail
           swift build --package-path apps/macos --product Feedback 2>&1 | tail -20
