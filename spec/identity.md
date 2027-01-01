@@ -227,6 +227,8 @@ This one is only for Apple devices, and for a receiver run by the app's own make
 | `POST keys` | Offers a new key. `proof` is Apple's attestation. The receiver answers with a 2xx status. |
 | `POST token` | Asks for a token. `proof` is an assertion by the key. The answer is an ordinary [OAuth token answer](https://www.rfc-editor.org/rfc/rfc6749#section-5.1), or 404 if the receiver doesn't know the key. |
 
+A login may cover the whole site, and with it the description. Then the receiver can keep a part for devices outside the login, by convention at `/device/`, with a description of its own at `/device/.well-known/ufb.json`. A composer that is turned away from the site's description may look there. It MUST ignore that description unless `url` and `send` are both under `/device/` on the same origin.
+
 Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST make every check that Apple lists, including that the count in each assertion has grown. If it matters how the app was installed, such as only from TestFlight, it checks the validation category too.
 
 ## 8. What exists today
@@ -236,7 +238,7 @@ Both proofs sign the SHA-256 of the challenge's UTF-8 text. The receiver MUST ma
 | Keeping the draft after a 401 or 403 | Built. The iPhone app then offers to sign in. Other senders treat them like any other refusal. |
 | Following a report as a guest or a signed-in person | Built, as in the [tracker spec](tracker.md#2-access) |
 | `identity` in a site description, and signing in | Built in the Swift SDK and the iPhone app. The web composers say when a site asks or insists, and can't sign in. |
-| `apple-app-attest` | Built in one private tracker, the Swift SDK, and the iPhone and Mac apps. App versions up to 0.2 use an older form, with a last step named `session`. |
+| `apple-app-attest` | Built in one private tracker, the Swift SDK, and the iPhone and Mac apps. Only the iPhone app finds the part for devices by itself. App versions up to 0.2 use an older form, with a last step named `session`. |
 | `oauth-client-attestation` | Not built |
 | A sign-in that another tool keeps | Built in the Mac app, for GitHub Issues with `gh` |
 | The From line | Built in the web, Mac and iPhone composers, except the Android sample. The SDKs keep and show a `from` field, as they do any field they don't know. |

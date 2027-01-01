@@ -8,9 +8,9 @@ enum Issue: String, LocalizedError {
     case content = "Include a file or a message. Messages can contain up to 16,384 Unicode scalars."
     case sender = "This delivery started from another account. Sign in with that one, or choose Edit as New Draft."
     case keychain = "Couldn’t keep this sign-in on your device. Try again."
-    case account = "Sign in with the Fulbloom account that started this delivery, or choose Edit as New Draft."
-    case signedOut = "Sign in to Fulbloom again to send."
-    case unconfirmed = "Couldn’t confirm this device with Fulbloom. Try again."
+    case account = "Sign in with the account that started this delivery, or choose Edit as New Draft."
+    case signedOut = "Sign in again to send."
+    case unconfirmed = "Couldn’t confirm this device. Try again."
     case moved = "This site now sends feedback somewhere else. Choose Edit as New Draft to send it there."
     case incomplete = "The receiver has not confirmed all files. Retry to check again."
     var errorDescription: String? { rawValue }
@@ -96,7 +96,7 @@ struct Report: Codable, Identifiable, ComposedDraft {
     private(set) var sentAs: SentAs?
     /// The receiver refused whoever sent this, so the next try may come from someone else.
     private(set) var senderRefused: Bool?
-    // A local retry binding only. Never add it to the report or exported bundle.
+    // Who the private tracker takes this to be from, for a retry. Never add it to the report or exported bundle.
     var householdReporter: String?
     private(set) var frozenOrigin: URL?
     // Where the site asked for this report to go.
@@ -108,8 +108,8 @@ struct Report: Codable, Identifiable, ComposedDraft {
 
     var isSettled: Bool { frozen != nil }
 
-    static func newDraft(useHousehold: Bool) -> Report {
-        Report(destination: useHousehold ? Household.origin.absoluteString : "")
+    static func newDraft() -> Report {
+        Report(destination: Trackers.usual?.origin.absoluteString ?? "")
     }
 
     var title: String {
@@ -117,6 +117,9 @@ struct Report: Codable, Identifiable, ComposedDraft {
         let text = MessageDocument.words(message).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? files.first?.info.name ?? "No subject" : text
     }
+
+    /// The private tracker that this goes to, if this device knows it.
+    var tracker: Tracker? { Trackers.find(try? origin()) }
 
     /// A local match only. It says nothing about access to the repository.
     var repository: DestinationMatch? { DestinationPlugin.github.matches(destination).first }
@@ -126,7 +129,7 @@ struct Report: Codable, Identifiable, ComposedDraft {
         if repository != nil { return .github }
         if email != nil { return .email }
         guard let site = try? origin() else { return nil }
-        if Household.matches(site) { return .household }
+        if tracker != nil { return .household }
         return site.scheme == "http" ? .local : .website
     }
 
@@ -143,13 +146,11 @@ struct Report: Codable, Identifiable, ComposedDraft {
     var destinationText: String {
         get {
             if destination.hasPrefix("ufb+github://"), let repository { return repository.name }
-            return Household.matches(try? origin()) ? Household.name : destination
+            return tracker?.title ?? destination
         }
         set {
             guard newValue != destinationText else { return }
-            let words = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            destination = words.caseInsensitiveCompare(Household.name) == .orderedSame
-                ? Household.origin.absoluteString : newValue
+            destination = newValue
         }
     }
 
@@ -209,10 +210,11 @@ struct Report: Codable, Identifiable, ComposedDraft {
                          as sender: SentAs? = nil, checkpoint: (Report) throws -> Void) async throws {
         let url = try origin()
         guard let destination = site.send else { throw Issue.endpoint }
-        guard frozenAddress == nil || Household.sameInbox(frozenAddress, destination.url) else { throw Issue.moved }
+        let tracker = Trackers.find(url)
+        guard frozenAddress == nil || (tracker?.sameInbox(frozenAddress, destination.url) ?? (frozenAddress == destination.url)) else { throw Issue.moved }
         var copy = self
-        if Household.matches(url) {
-            guard let reporter, Household.validReporter(reporter),
+        if tracker != nil {
+            guard let reporter, Tracker.validReporter(reporter),
                   frozen == nil || householdReporter == reporter else { throw Issue.account }
             copy.householdReporter = reporter
         } else if householdReporter != nil || reporter != nil {
@@ -230,7 +232,7 @@ struct Report: Codable, Identifiable, ComposedDraft {
         let stored = OSAllocatedUnfairLock(initialState: false)
         let delivery: Delivery
         do { delivery = try await connection.send(report, to: destination) { _ in stored.withLock { $0 = true } } }
-        catch let refusal as RefusedReport where [401, 403].contains(refusal.status) && !Household.matches(url) {
+        catch let refusal as RefusedReport where [401, 403].contains(refusal.status) && tracker == nil {
             guard !stored.withLock({ $0 }) else { throw refusal }
             // Nothing arrived, so a first try goes back to being a draft.
             if frozen == nil { copy = self } else { copy.senderRefused = true }

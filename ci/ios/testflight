@@ -45,7 +45,7 @@ if [[ "$mode" != archive ]]; then
   # Build only tracked sources, excluding ignored files in the developer checkout.
   source_root="$out/source"
   mkdir "$source_root"
-  git archive "$candidate" apps extension swift web | tar -xf - -C "$source_root"
+  git archive "$candidate" Package.swift apps extension swift web | tar -xf - -C "$source_root"
 fi
 echo "Archiving $bundle build $build ($candidate)"
 "${XCODEGEN:-xcodegen}" generate --spec "$source_root/apps/ios/project.yml"

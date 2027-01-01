@@ -2,7 +2,7 @@
 
 [Official SDKs](clients.html) · Alpha 0.1.0
 
-Add this repository as a Swift Package Manager dependency and link `UFB`, or `UFBUI` for the [ready-made form](#form). There are no tagged versions yet, so pin a commit.
+Add this repository as a Swift Package Manager dependency and link `UFB`, or `UFBUI` for the [ready-made form](#form). `UFBApp` is a [whole app](#app) for your own tracker. There are no tagged versions yet, so pin a commit.
 
 ```swift
 .package(url: "https://github.com/brandonbloom/universal-feedback.git", revision: "<commit>")
@@ -88,6 +88,31 @@ Run the [Little List app](https://github.com/brandonbloom/universal-feedback/tre
 bin/ufb-server sink --tracker --dir "$(mktemp -d)" &
 cd swift/Examples/LittleListApp && xcodegen generate && open LittleListApp.xcodeproj
 ```
+
+<h2 id="app">A feedback app of your own</h2>
+
+The `UFBApp` library is the whole [iPhone app](ios.html), for an app under your own name that reports to your own [private tracker](tracker.html). People don’t choose a destination, and the app opens on a new draft. It needs Xcode 26 or later.
+
+```swift
+import AppIntents
+import SwiftUI
+import UFBApp
+
+@main struct ExampleFeedback: App {
+    var body: some Scene {
+        FeedbackScene(tracker: Tracker(name: "Example", address: URL(string: "https://feedback.example.org")!))
+    }
+}
+
+// Lets Shortcuts find Compose Feedback.
+struct ExamplePackage: AppIntentsPackage {
+    static var includedPackages: [any AppIntentsPackage.Type] { [FeedbackIntents.self] }
+}
+```
+
+The tracker has to accept [Apple’s proof](#app-proof) from your app’s bundle ID at `/device/`, as the one in `relay/` does.
+
+For a share extension, link `UFBShare` and subclass `FeedbackShareController`. The extension’s bundle ID has to be the app’s with `.share` at the end. The app group is `group.` and the app’s bundle ID, for both. UFB’s own app in [`apps/ios`](https://github.com/brandonbloom/universal-feedback/tree/main/apps/ios) is set up the same way, without a tracker.
 
 <h2 id="shake">Shake to give feedback</h2>
 

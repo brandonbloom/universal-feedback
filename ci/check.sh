@@ -33,7 +33,7 @@ if [[ "$suite" == basic ]]; then
       find "apps/$project" apps/safari -name .build -prune -o -name '*.swift' -print0 |
         xargs -0 swiftc -frontend -parse
       plists=(apps/safari/Info.plist)
-      if [[ "$project" == ios ]]; then plists+=(apps/ios/Share/Info.plist apps/ios/AppGroup.entitlements); fi
+      if [[ "$project" == ios ]]; then plists+=(apps/ios/ShareExtension/Info.plist apps/ios/AppGroup.entitlements); fi
       python3 -c 'import plistlib, sys; [plistlib.load(open(p, "rb")) for p in sys.argv[1:]]' "${plists[@]}"
       exit ;;
   esac

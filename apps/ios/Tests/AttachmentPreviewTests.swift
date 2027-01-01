@@ -1,7 +1,7 @@
 import XCTest
 import UIKit
 import UniformTypeIdentifiers
-@testable import Feedback
+@testable import UFBApp
 @testable @_spi(Apps) import UFBUI
 
 final class AttachmentPreviewTests: XCTestCase {

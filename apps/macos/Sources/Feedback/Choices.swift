@@ -23,9 +23,12 @@ struct KnownDestination: Codable, Equatable, Identifiable {
         self.name = name
     }
 
+    /// The web address without what this device noted about it.
+    private var site: URL? { isSite ? URL(string: String(id.prefix { $0 != "?" && $0 != "#" })) : nil }
+
     var icon: DestinationIcon {
         #if os(iOS)
-        if Household.matches(URL(string: id)) { return .household }
+        if Trackers.find(site) != nil { return .household }
         #else
         // The Mac app sends to one tracker, and to no other website.
         if id.hasPrefix("https://") { return .household }

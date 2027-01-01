@@ -20,7 +20,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("extension/build.py"), {"extension"})
         self.assertEqual(affected("extension/popup.js"), {"extension", "ios", "macos", "storybook"})
         self.assertEqual(affected("README.md"), set())
-        for name in ("Choices", "EmailMessage", "FeedbackBrand", "RuleSettings"):
+        for name in ("Choices", "EmailMessage", "FeedbackBrand", "Handover", "RuleSettings"):
             self.assertEqual(affected(f"apps/macos/Sources/Feedback/{name}.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/ComposeFeedbackIntent.swift"), {"ios", "macos"})
         self.assertEqual(affected("apps/macos/Sources/Feedback/ReportReference.swift"), {"ios", "macos"})
@@ -56,7 +56,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(affected("examples/go/main.go"), {"go"})
         self.assertEqual(affected("examples/python/__main__.py"), {"python"})
         self.assertEqual(affected("swift/Examples/LittleList/Package.swift"), {"swift"})
-        self.assertEqual(affected("Package.swift"), {"swift"})
+        self.assertEqual(affected("Package.swift"), {"swift", "ios"})
         self.assertEqual(affected("android/examples/little-list/build.gradle"), {"android"})
 
     def test_storybook_dependencies(self):

@@ -2,7 +2,7 @@ name: Feedback
 include: [../safari/extension.yml]
 packages:
   UFB:
-    path: ../../swift
+    path: ../..
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -20,16 +20,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - App
-      - ../macos/Sources/Feedback/FeedbackBrand.swift
-      - ../macos/Sources/Feedback/ComposeFeedbackIntent.swift
-      - ../macos/Sources/Feedback/ReportReference.swift
-      - ../macos/Sources/Feedback/EmailMessage.swift
-      - ../macos/Sources/Feedback/Handover.swift
-      - ../macos/Sources/Feedback/DestinationSuggestions.swift
-      - ../macos/Sources/Feedback/SecurityRoute.swift
-      - ../macos/Sources/Feedback/Choices.swift
-      - ../macos/Sources/Feedback/RuleSettings.swift
+      - Main
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID)
       CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements
@@ -43,7 +34,7 @@ targets:
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
     dependencies:
       - package: UFB
-        products: [UFB, UFBUI]
+        products: [UFB, UFBUI, UFBApp]
       - target: FeedbackSafari
       - target: FeedbackShare
   FeedbackSafari:
@@ -55,15 +46,16 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - path: Share
+      - path: ShareExtension
         excludes: [Info.plist]
-      - App/SharedInbox.swift
-      - ../macos/Sources/Feedback/FeedbackBrand.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(UFB_BUNDLE_ID).share
       CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements
-      INFOPLIST_FILE: Share/Info.plist
+      INFOPLIST_FILE: ShareExtension/Info.plist
       APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: UFB
+        product: UFBShare
   FeedbackTests:
     type: bundle.unit-test
     platform: iOS

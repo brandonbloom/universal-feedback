@@ -7,7 +7,7 @@ struct Entry: Identifiable {
     let modified: Date
     let status: String
     let reference: UUID?
-    let tracked: HouseholdReport?
+    let tracked: PrivateReport?
     /// A repository chosen for a saved draft.
     let repository: String?
     /// The destination to show, if there is one yet.
@@ -19,7 +19,7 @@ struct Entry: Identifiable {
 
     init(_ report: Report) {
         reference = report.receipt == nil ? nil : report.frozen?.id
-        tracked = HouseholdReport(report)
+        tracked = PrivateReport(report)
         repository = report.security || report.frozen != nil ? nil : report.repository?.name
         place = report.destinationName.isEmpty ? nil : report.destinationName
         files = report.files.count
@@ -90,7 +90,7 @@ struct Entry: Identifiable {
     }
 
     // Keep a share until its draft is saved. A repeated import must not replace later edits.
-    @discardableResult func receive(_ inbox: SharedInbox, useHousehold: Bool) throws -> UUID? {
+    @discardableResult func receive(_ inbox: SharedInbox) throws -> UUID? {
         let pending = try inbox.pending()
         guard !pending.isEmpty else { return nil }
         try reload()
@@ -100,7 +100,7 @@ struct Entry: Identifiable {
             do {
                 if !entries.contains(where: { $0.id == id }) {
                     let shared = try inbox.load(id)
-                    var report = Report.newDraft(useHousehold: useHousehold)
+                    var report = Report.newDraft()
                     report.id = id
                     report.message = shared.message
                     for file in shared.files {
