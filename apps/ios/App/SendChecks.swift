@@ -32,10 +32,10 @@ struct SendPlace: Equatable {
 
     init(name: String, origin: URL, site: Site) {
         self.name = name
-        // The household’s tracker is private, whether or not it answers.
-        let household = Household.matches(origin), send = household ? nil : site.send?.url
-        visibility = household ? .private : site.visibility
-        key = KnownDestination.id(site: household ? Household.origin : origin, send: send, visibility: visibility)
+        // A tracker that this device knows has said who can read it, whether or not it answers now.
+        let tracker = Trackers.find(origin), send = tracker == nil ? site.send?.url : nil
+        visibility = tracker == nil ? site.visibility : site.visibility ?? tracker?.visibility
+        key = KnownDestination.id(site: tracker?.origin ?? origin, send: send, visibility: visibility)
         if let host = send?.host(), host.lowercased() != origin.host()?.lowercased() { forwards = host }
     }
 
@@ -90,8 +90,8 @@ extension KnownDestination {
             guard let report = try? library.load(entry.id), !report.security else { continue }
             if let email = report.email {
                 record(KnownDestination.id(email: email), name: email, at: report.modified)
-            } else if let origin = try? report.origin(), Household.matches(origin) {
-                let place = SendPlace(name: Household.name, origin: origin, site: Site())
+            } else if let origin = try? report.origin(), let tracker = report.tracker {
+                let place = SendPlace(name: tracker.title, origin: origin, site: Site())
                 record(place.key, name: place.name, at: report.modified)
             }
         }

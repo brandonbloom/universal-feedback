@@ -35,7 +35,21 @@ enum Samples {
         UserDefaults.standard.string(forKey: "UFBSampleScreen").flatMap(Screen.init).map(report)
     }
 
-    static func report(_ screen: Screen) -> Report {
+    static func report(_ screen: Screen) -> Report { atHome(made(screen)) }
+
+    /// An app with one tracker sends everything there.
+    private static func atHome(_ report: Report) -> Report {
+        guard let only = Trackers.only, report.tracker == nil else { return report }
+        var report = report
+        report.destination = only.origin.absoluteString
+        if report.delivered {
+            report.householdReporter = asked.householdReporter
+            report.receipt = Receipt(ref: "#12")
+        }
+        return report
+    }
+
+    private static func made(_ screen: Screen) -> Report {
         switch screen {
         case .new: Report(destination: "https://catalog.example")
         case .draft: story(to: "https://catalog.example", located: true)
@@ -81,12 +95,15 @@ enum Samples {
         ]
         try? FileManager.default.createDirectory(at: library.folder, withIntermediateDirectories: true)
         for (report, age) in reports {
-            var copy = report
+            var copy = atHome(report)
             copy.modified = Date().addingTimeInterval(-age * hour)
             try? JSONEncoder().encode(copy).write(to: library.folder.appending(path: copy.id.uuidString))
         }
         return library
     }
+
+    /// Made up, like everything here. An app with a tracker of its own shows that one.
+    static let tracker = Tracker(name: "Home", address: URL(string: "https://home.example")!)
 
     static let vault = sampleVault([("https://feedback.example/", "sam@example.org")])
 
@@ -101,7 +118,7 @@ enum Samples {
 
     /// The tracker has a question about this one.
     static let asked: Report = {
-        var report = sent("List stops loading", "The list stops loading after the first page.", to: "https://" + Household.origin.host()!)
+        var report = sent("List stops loading", "The list stops loading after the first page.", to: (Trackers.only ?? tracker).origin.absoluteString)
         report.householdReporter = String(repeating: "a", count: 64)
         return report
     }()
@@ -163,7 +180,7 @@ enum Samples {
                 return try answer([:], 201)
             }
             let added = threads.withLock { $0[url.path] ?? [] }
-            let asks = Household.matches(url)
+            let asks = Trackers.find(url) != nil
             let start = asks ? [
                 ["id": "1", "from": "team", "time": "2026-12-24T20:15:00Z", "text": "Which list was it, and how many items does it have?"],
             ] : [

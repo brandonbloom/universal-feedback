@@ -1,9 +1,9 @@
+import AppIntents
 import AuthenticationServices
 import SwiftUI
 import UFB
 @_spi(Apps) import UFBUI
 
-#if !SWIFT_PACKAGE
 @MainActor @Observable final class FeedbackPresentation {
     static let shared = FeedbackPresentation()
     let library: Library
@@ -23,9 +23,9 @@ import UFB
         self.init(library: Library())
     }
 
-    func compose(_ message: String, useHousehold: Bool) throws {
+    func compose(_ message: String) throws {
         guard selected == nil, deleting == nil, error == nil else { throw DraftIntentError.unavailable }
-        var draft = Report.newDraft(useHousehold: useHousehold)
+        var draft = Report.newDraft()
         if !message.isEmpty {
             // The editor treats its initial value as a saved checkpoint.
             draft.message = message
@@ -36,31 +36,48 @@ import UFB
     }
 
     // Open what was just shared unless the person is already doing something.
-    func receive(_ inbox: SharedInbox?, useHousehold: Bool) {
+    func receive(_ inbox: SharedInbox?) {
         guard let inbox else { return }
         do {
-            let shared = try library.receive(inbox, useHousehold: useHousehold)
+            let shared = try library.receive(inbox)
             guard let shared, selected == nil, deleting == nil, error == nil else { return }
             selected = try library.load(shared)
         } catch { self.error = "Couldn’t add some shared items. \(error.localizedDescription)" }
     }
 }
 
-@main struct FeedbackApp: App {
-    var body: some Scene {
+/// The whole UFB app for iPhone and iPad. This is all that an app of your own needs:
+///
+///     @main struct Example: App {
+///         var body: some Scene {
+///             FeedbackScene(tracker: Tracker(name: "Example", address: URL(string: "https://feedback.example.org")!))
+///         }
+///     }
+///
+/// The tracker has to accept your app’s bundle ID, as ``UFB/AppProof`` describes.
+public struct FeedbackScene: Scene {
+    /// - Parameter tracker: The one place that the app sends to. Without it, people can send anywhere.
+    public init(tracker: Tracker? = nil) {
+        if let tracker, Trackers.only != tracker { Trackers.use([], only: tracker) }
+    }
+
+    public var body: some Scene {
         WindowGroup { FeedbackList() }
     }
 }
+
+/// Lets an app that uses this package offer ``ComposeFeedbackIntent`` in Shortcuts.
+public struct FeedbackIntents: AppIntentsPackage {}
 
 private struct FeedbackList: View {
     @Environment(\.scenePhase) private var phase
     // An App's color scheme doesn't follow the device, so read it in a view.
     @Environment(\.colorScheme) private var colors
-    @AppStorage("householdDestination") private var useHousehold = false
-    @State private var session = HouseholdSession.app
+    @State private var sessions = TrackerSessions()
     private let signIns = SignIns.shared
     @ObservedObject private var choices = Choices.app
     @State private var showingSettings = false
+    @State private var started = false
     @State private var presentation = FeedbackPresentation.shared
     private var library: Library { presentation.library }
     @State private var search = ""
@@ -75,14 +92,14 @@ private struct FeedbackList: View {
         @Bindable var presentation = presentation
         return NavigationStack {
             List {
-                section("Needs Your Reply", matches.filter(session.awaitsReply))
+                section("Needs Your Reply", matches.filter(sessions.awaitsReply))
                 section("Drafts", matches.filter { !$0.delivered })
-                section("Sent", matches.filter { $0.delivered && !session.awaitsReply($0) })
+                section("Sent", matches.filter { $0.delivered && !sessions.awaitsReply($0) })
             }
             .scrollContentBackground(.hidden)
             .background(colors == .dark ? Color(.systemGroupedBackground) : colors.feedbackBackground)
             .animation(.default, value: matches.map(\.id))
-            .animation(.default, value: session.waiting)
+            .animation(.default, value: matches.filter(sessions.awaitsReply).map(\.id))
             .searchable(text: $search, prompt: "Search feedback")
             .overlay {
                 if !search.isEmpty && matches.isEmpty {
@@ -90,7 +107,7 @@ private struct FeedbackList: View {
                 } else if library.entries.isEmpty {
                     ContentUnavailableView {
                         VStack(spacing: 16) {
-                            Image("Gus").resizable().scaledToFit().frame(height: 112)
+                            Image("Gus", bundle: .module).resizable().scaledToFit().frame(height: 112)
                                 .foregroundStyle(colors.feedbackForeground).accessibilityHidden(true)
                             Text("No feedback yet")
                         }
@@ -115,21 +132,28 @@ private struct FeedbackList: View {
                 }
             }
             .sheet(isPresented: $showingSettings) {
-                SettingsSheet(choices: choices, signIns: signIns) { if session.account?.access.onDevice == false { session.reset() } }
+                SettingsSheet(choices: choices, signIns: signIns) { sessions.signedOut() }
             }
             .task {
-                do { try library.reload() }
+                do {
+                    try library.reload()
+                    if Trackers.adopt(from: library) { try library.reload() }
+                }
                 catch { presentation.error = error.localizedDescription }
                 choices.learn(from: library)
             }
             .task(id: phase) {
                 guard phase == .active else { return }
-                presentation.receive(SharedInbox(), useHousehold: useHousehold)
+                presentation.receive(SharedInbox())
+                // An app with one place to send to starts with a new draft, unless something is unfinished.
+                if Trackers.only != nil, !started, !samples, presentation.selected == nil, presentation.error == nil,
+                   library.entries.allSatisfy(\.delivered) { compose() }
+                started = true
                 // Look for questions about what was sent before.
-                if library.entries.contains(where: { $0.tracked != nil }) { await session.resume() }
+                await sessions.resume(for: library.entries)
             }
             .sheet(item: $presentation.selected) { report in
-                Editor(report: report, library: library, session: session, signIns: signIns, choices: choices)
+                Editor(report: report, library: library, sessions: sessions, signIns: signIns, choices: choices)
             }
             .confirmationDialog("Delete only the local copy?", isPresented: .presenting($presentation.deleting),
                                 titleVisibility: .visible, presenting: presentation.deleting) { entry in
@@ -142,7 +166,15 @@ private struct FeedbackList: View {
         }
     }
 
-    private func compose() { presentation.selected = Report.newDraft(useHousehold: useHousehold) }
+    private var samples: Bool {
+        #if DEBUG
+        Samples.requested
+        #else
+        false
+        #endif
+    }
+
+    private func compose() { presentation.selected = Report.newDraft() }
 
     @ViewBuilder private func section(_ title: LocalizedStringKey, _ entries: [Entry]) -> some View {
         if !entries.isEmpty {
@@ -153,7 +185,7 @@ private struct FeedbackList: View {
                         catch { presentation.error = error.localizedDescription }
                     } label: {
                         // A button would otherwise tint the whole row.
-                        EntryRow(entry: entry, session: session).foregroundStyle(Color.primary)
+                        EntryRow(entry: entry, session: entry.tracked.map { sessions[$0.tracker] }).foregroundStyle(Color.primary)
                     }
                     .swipeActions { delete(entry) }
                     .contextMenu { delete(entry) }
@@ -169,7 +201,10 @@ private struct FeedbackList: View {
 
 private struct EntryRow: View {
     let entry: Entry
-    let session: HouseholdSession
+    let session: TrackerSession?
+
+    /// Every row of an app with one tracker would name the same place.
+    private var place: String? { Trackers.only == nil ? entry.place ?? String(localized: "No destination") : nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -180,8 +215,7 @@ private struct EntryRow: View {
             }
             HStack(spacing: 6) {
                 if entry.unconfirmed { Text("Unconfirmed").fontWeight(.medium).foregroundStyle(.orange) }
-                if let place = entry.place { Text(verbatim: place).lineLimit(1).truncationMode(.middle) }
-                else { Text("No destination") }
+                if let place { Text(verbatim: place).lineLimit(1).truncationMode(.middle) }
                 if entry.files > 0 {
                     Label("\(entry.files)", systemImage: "paperclip").labelStyle(TightLabel())
                         .accessibilityLabel(entry.files == 1 ? "1 file" : "\(entry.files) files")
@@ -193,8 +227,6 @@ private struct EntryRow: View {
         .modifier(QuestionCheck(report: entry.tracked, session: session))
     }
 }
-
-#endif
 
 struct SendConfirmation {
     private(set) var reportID: UUID?
@@ -217,9 +249,8 @@ struct Editor: View {
     @State private var confirmDelete = false
     @Environment(\.scenePhase) private var phase
     let library: Library
-    let session: HouseholdSession
+    let sessions: TrackerSessions
     let signIns: SignIns
-    @AppStorage("householdDestination") private var useHousehold = false
     @ObservedObject private var choices: Choices
     @State private var emailing: EmailMessage?
     @State private var filing: EmailMessage?
@@ -228,7 +259,11 @@ struct Editor: View {
     @State private var offer: SignInOffer?
     @Environment(\.webAuthenticationSession) private var browser
 
-    private var household: Bool { Household.matches(try? report.origin()) }
+    /// The private tracker in To, if it is one that knows this device.
+    private var tracker: Tracker? { report.tracker }
+    private var session: TrackerSession? { tracker.map { sessions[$0] } }
+    /// The app sends to one place, so nobody has to read or change it.
+    private var fixed: Bool { Trackers.only != nil }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     private struct PendingSend: Identifiable {
@@ -258,7 +293,7 @@ struct Editor: View {
     /// What came back from that try, for looking up.
     @State private var answer: String?
 
-    init(report: Report, library: Library, session: HouseholdSession, signIns: SignIns? = nil, choices: Choices? = nil,
+    init(report: Report, library: Library, sessions: TrackerSessions, signIns: SignIns? = nil, choices: Choices? = nil,
          found: (place: String, site: Site)? = nil, conversation: Conversation? = nil) {
         _choices = ObservedObject(wrappedValue: choices ?? .app)
         _conversation = State(initialValue: conversation)
@@ -267,7 +302,7 @@ struct Editor: View {
         _saved = State(initialValue: DraftSnapshot(report))
         _tools = State(initialValue: DraftTools(report))
         self.library = library
-        self.session = session
+        self.sessions = sessions
         self.signIns = signIns ?? .shared
     }
 
@@ -280,7 +315,7 @@ struct Editor: View {
     private var closing: Bool { get { tools.closing } nonmutating set { tools.closing = newValue } }
 
     private var locked: Bool { report.frozen != nil }
-    private var needsLogin: Bool { household && session.needsSignIn }
+    private var needsLogin: Bool { session?.needsSignIn == true }
     private var dirty: Bool { saved.risksLosingEdits(in: writing) }
 
     /// The draft on screen: this report, or what the person adds once it was sent.
@@ -297,7 +332,7 @@ struct Editor: View {
 
     var body: some View {
         if showingConfirmation {
-            SentConfirmation("Feedback sent", detail: [report.destinationName, report.receipt?.ref].compactMap { $0 }.joined(separator: " · "),
+            SentConfirmation("Feedback sent", detail: [fixed ? nil : report.destinationName, report.receipt?.ref].compactMap { $0 }.joined(separator: " · "),
                              finish: finishSend) {
                 Button("Details") { confirmation.showDetails() }.sideButton()
             }
@@ -312,7 +347,7 @@ struct Editor: View {
     }
 
     private var placeName: String? {
-        if household { return "Fulbloom household" }
+        if let tracker { return tracker.title }
         if let match = report.handoverMatch() { return match.name }
         guard let origin = try? report.origin(), let host = origin.host else { return nil }
         return host + (origin.port.map { ":\($0)" } ?? "")
@@ -320,7 +355,7 @@ struct Editor: View {
 
     /// The site to ask for its private contact. It may be a repository page.
     private var securitySite: String? {
-        guard report.security, !locked, !household, report.email == nil else { return nil }
+        guard report.security, !locked, tracker == nil, report.email == nil else { return nil }
         if let repository = report.repository { return "https://github.com/" + repository.name }
         let text = report.destination.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.contains(".") && !text.contains("@") ? text : nil
@@ -328,7 +363,7 @@ struct Editor: View {
 
     private var securityRoute: SecurityRoute? {
         guard report.security else { return nil }
-        if household { return .chosen(Household.name) }
+        if let tracker { return .chosen(tracker.title) }
         if let email = report.email { return .chosen(email) }
         guard let securitySite, let foundSecurity, foundSecurity.place == securitySite else { return nil }
         return foundSecurity.route
@@ -340,7 +375,7 @@ struct Editor: View {
 
     /// The site to ask what it wants to know. Choosing one contacts it, but sends nothing from the draft.
     private var website: String? {
-        guard !household, report.email == nil, report.repository == nil else { return nil }
+        guard tracker == nil, report.email == nil, report.repository == nil else { return nil }
         return (try? report.origin())?.absoluteString
     }
     private var site: Site? {
@@ -353,7 +388,7 @@ struct Editor: View {
     /// The place in To, once this device knows who can read what goes there.
     private var place: SendPlace? {
         if let place = handoverMatch.flatMap(SendPlace.init) { return place }
-        guard let origin = try? report.origin(), let site = household ? self.site ?? Site() : self.site else { return nil }
+        guard let origin = try? report.origin(), let site = tracker == nil ? self.site : self.site ?? Site() else { return nil }
         return SendPlace(name: report.destinationName, origin: origin, site: site)
     }
 
@@ -373,7 +408,7 @@ struct Editor: View {
 
     /// The account this would go out with. A retry keeps the one it started with.
     private func signIn(for site: Site?) -> SignIn? {
-        guard !household, let address = site?.send?.url else { return nil }
+        guard tracker == nil, let address = site?.send?.url else { return nil }
         let current = signIns.find(for: address)
         if locked, report.senderRefused != true { return current?.id == report.sentAs?.signIn ? current : nil }
         return report.withholdsAccount == true && site?.identity?.required != true ? nil : current
@@ -385,7 +420,7 @@ struct Editor: View {
 
     private var sender: Sender {
         if let handover { return Sender(known: handover.learns, name: report.from, alwaysKnown: true) }
-        if household { return Sender(known: session.sender, name: report.from, alwaysKnown: true) }
+        if let session { return Sender(known: session.sender, name: report.from, alwaysKnown: true) }
         let known = signIn(for: site).map { Sender.Known(name: accountName($0), icon: Sender.account) }
         return Sender(known: known, name: report.from, alwaysKnown: site?.identity?.required == true)
     }
@@ -397,7 +432,7 @@ struct Editor: View {
 
     /// The site’s own reason for asking waits until someone taps Sign In.
     private var fromNote: String? {
-        guard !household, handover == nil, let identity = site?.identity, identity.required, identity.resource == nil,
+        guard tracker == nil, handover == nil, let identity = site?.identity, identity.required, identity.resource == nil,
               signIn(for: site) == nil else { return nil }
         return "This site requires signing in, and UFB can’t do that here yet."
     }
@@ -495,18 +530,20 @@ struct Editor: View {
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 0) {
-            destinationField
-                .overlay {
-                    if addressing {
-                        GeometryReader { field in
-                            DestinationSuggestions(suggestions: destinationSuggestions) { choose($0) }
-                                .padding(.horizontal, DraftSpace.margin - 6)
-                                .offset(y: field.size.height)
+            if !fixed {
+                destinationField
+                    .overlay {
+                        if addressing {
+                            GeometryReader { field in
+                                DestinationSuggestions(suggestions: destinationSuggestions) { choose($0) }
+                                    .padding(.horizontal, DraftSpace.margin - 6)
+                                    .offset(y: field.size.height)
+                            }
                         }
                     }
-                }
-                .zIndex(1) // The suggestions float over the message.
-            line
+                    .zIndex(1) // The suggestions float over the message.
+                line
+            }
             if showsFrom, !addressing {
                 fromLine.padding(.horizontal, DraftSpace.margin).padding(.bottom, fromNote == nil ? 0 : 12)
                 line
@@ -547,7 +584,7 @@ struct Editor: View {
     private var destinationSuggestions: [DestinationSuggestion] {
         // A place that changed who can read its reports is in the list twice.
         var seen = Set<String>()
-        let places = choices.destinations.filter { $0.icon != .household && seen.insert($0.address.lowercased()).inserted }
+        let places = choices.destinations.filter { seen.insert($0.address.lowercased()).inserted }
         let known = places.map { place in
             DestinationSuggestion(title: place.address, icon: place.icon,
                                   chosen: place.address.caseInsensitiveCompare(report.destinationName) == .orderedSame,
@@ -559,12 +596,11 @@ struct Editor: View {
                                       chosen: match.url == report.repository?.url, address: match.url.absoluteString)
             }
         }
-        let home = [DestinationSuggestion(title: Household.name, icon: .household, chosen: household)]
         // The destination that was there is something to change, not something to search for.
         let words = report.destination == previousDestination ? "" : report.destinationText
         // The list doesn’t scroll, so both kinds get a share of it.
-        guard !words.allSatisfy(\.isWhitespace) else { return home + Array(known.prefix(4)) + Array(repositories.prefix(2)) }
-        return Array(DestinationSuggestion.matching(words, in: home + known + repositories).prefix(6))
+        guard !words.allSatisfy(\.isWhitespace) else { return Array(known.prefix(5)) + Array(repositories.prefix(2)) }
+        return Array(DestinationSuggestion.matching(words, in: known + repositories).prefix(6))
     }
 
     private func choose(_ suggestion: DestinationSuggestion) {
@@ -586,9 +622,9 @@ struct Editor: View {
             }
         } else if let repository = report.repository {
             report.destination = repository.url.absoluteString
-            useHousehold = false
+            Trackers.usual = nil
         } else if placeName != nil, report.destination != previousDestination {
-            useHousehold = household // New drafts start with the household only while it is the choice.
+            Trackers.usual = tracker // New drafts start with a tracker only while it is the choice.
         }
     }
 
@@ -613,8 +649,11 @@ struct Editor: View {
             }
             .task(id: addressing || locked && !follows ? nil : website) {
                 guard !addressing, !locked || follows, let website,
-                      let site = try? await Site.find(website, using: .app), !Task.isCancelled else { return }
+                      let origin = URL(string: website),
+                      let site = try? await Tracker.lookUp(origin, using: .app), !Task.isCancelled else { return }
                 found = (website, site)
+                // It may have turned out to be a tracker.
+                if !locked, let tracker { Trackers.usual = tracker }
                 if let signIn = signIn(for: site) { await identify(signIn, at: site) }
             }
             .task(id: report.delivered ? report.id : nil) { await openConversation() }
@@ -730,7 +769,7 @@ struct Editor: View {
                 }
                 Divider()
             }
-            if linkable, household {
+            if linkable, let session {
                 Button("Link to My Account", systemImage: "link") {
                     Task { await reach { openURL(try await session.linkAddress()) } }
                 }
@@ -739,13 +778,17 @@ struct Editor: View {
             }
         }
         saveBundle
-        if locked {
+        if locked || fixed {
             Button("Details", systemImage: "info.circle") { showingDetails = true }
+        }
+        if locked {
             copyButton
         } else {
             Divider()
-            Toggle("This Is a Security Problem", systemImage: "exclamationmark.shield", isOn: $report.security)
-            Divider()
+            if !fixed {
+                Toggle("This Is a Security Problem", systemImage: "exclamationmark.shield", isOn: $report.security)
+                Divider()
+            }
             Button("Delete Draft", systemImage: "trash", role: .destructive) { confirmDelete = true }.disabled(report.isBlank)
         }
     }
@@ -835,14 +878,16 @@ struct Editor: View {
                 }
                 .padding(.horizontal, DraftSpace.margin).padding(.top, 8).padding(.bottom, 10)
             }
-            FieldRow(label: "To") {
-                DestinationToken(name: report.destinationName, icon: report.destinationIcon ?? .other)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("To, \(report.destinationName)")
-                Spacer(minLength: 0)
-                if report.handoverMatch() == nil { destinationDetails }
-            }.padding(.horizontal, DraftSpace.margin)
-            line
+            if !fixed {
+                FieldRow(label: "To") {
+                    DestinationToken(name: report.destinationName, icon: report.destinationIcon ?? .other)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("To, \(report.destinationName)")
+                    Spacer(minLength: 0)
+                    if report.handoverMatch() == nil { destinationDetails }
+                }.padding(.horizontal, DraftSpace.margin)
+                line
+            }
             if report.from != nil || report.sentAs != nil {
                 let sender = Sender(known: report.sentAs.map { .init(name: $0.name, icon: Sender.account) }, name: report.from)
                 FieldRow(label: "From") { Label { Text(verbatim: sender.text) } icon: { Image(systemName: sender.icon) } }
@@ -861,7 +906,7 @@ struct Editor: View {
         Group {
             switch conversation.failure {
             // A device that Apple confirms has nothing to sign in to.
-            case .signIn where !household || session.needsSignIn: Button("Sign In…") { Task { await offerSignIn() } }
+            case .signIn where session?.needsSignIn != false: Button("Sign In…") { Task { await offerSignIn() } }
             case .otherAccount: Text("Sent from another account").foregroundStyle(.secondary)
             case .gone: Text("The receiver no longer has this report.").foregroundStyle(.secondary)
             case .signIn, .unavailable:
@@ -912,12 +957,11 @@ struct Editor: View {
     }
 
     /// Whether the receiver said where to follow this report.
-    private var follows: Bool { report.delivered && (HouseholdReport(report) != nil || !household && report.receipt?.report != nil) }
+    private var follows: Bool { report.delivered && (PrivateReport(report) != nil || tracker == nil && report.receipt?.report != nil) }
 
     /// The report’s page, if it is a safe one to open.
     private var page: URL? {
-        if household { return HouseholdReport(report)?.tracker }
-        return conversation?.tracked?.page.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+        conversation?.tracked?.page.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
 
     private func openConversation() async {
@@ -934,14 +978,15 @@ struct Editor: View {
 
     private func refresh() async {
         await conversation?.load { try await followUp() }
-        if household, conversation?.failure == .signIn { session.reset() }
-        guard let tracked = conversation?.tracked, conversation?.failure == nil, let id = HouseholdReport(report)?.id else { return }
+        if conversation?.failure == .signIn { session?.reset() }
+        guard let tracked = conversation?.tracked, conversation?.failure == nil, let id = PrivateReport(report)?.id, let session else { return }
         if tracked.needsReply == true { session.waiting.insert(id) } else { session.waiting.remove(id) }
     }
 
     /// Follow the report as whoever sent it.
     private func followUp() async throws -> FollowUp {
-        if let sent = HouseholdReport(report) {
+        if let sent = PrivateReport(report) {
+            let session = sessions[sent.tracker]
             try await session.connect()
             guard let account = session.account else { throw Issue.signedOut }
             guard account.owns(sent.reporter) else { throw Issue.account }
@@ -982,15 +1027,15 @@ struct Editor: View {
                 saved = DraftSnapshot(conversation.reply)
             }
             cursor.position = nil
-            if let id = HouseholdReport(report)?.id { session.waiting.remove(id) }
+            if let id = PrivateReport(report)?.id { session?.waiting.remove(id) }
         } catch {
             switch Conversation.failure(error) {
-            case .signIn: problem = household && session.usesDevice ? Issue.unconfirmed.localizedDescription : "Sign in again to send this."
+            case .signIn: problem = session?.usesDevice == true ? Issue.unconfirmed.localizedDescription : "Sign in again to send this."
             case .gone: problem = "The receiver no longer has this report."
             case .otherAccount: problem = "This report was sent from another account."
             case .unavailable: problem = explain(error)
             }
-            if household, Household.isLoginFailure(error) { session.reset() }
+            if Tracker.isLoginFailure(error) { session?.reset() }
         }
         await refresh()
     }
@@ -1007,30 +1052,30 @@ struct Editor: View {
 
     /// This device sends as itself until someone links it.
     private var linkable: Bool {
-        session.signedIn && session.account?.access.onDevice == true && session.account?.person == nil
+        session?.signedIn == true && session?.account?.access.onDevice == true && session?.account?.person == nil
     }
 
     private func reach(_ action: () async throws -> Void) async {
         guard !busy else { return }
         busy = true
-        status = "Contacting Fulbloom"
+        status = "Contacting \(report.destinationName)"
         defer { busy = false }
         do { try await action() } catch { self.error = error.localizedDescription }
     }
 
     private var destination: some View {
         Section {
-            if household { Label("Fulbloom household", systemImage: "house") }
+            if let tracker { Label(tracker.title, systemImage: "house") }
             else if let name = site?.name { Text(verbatim: name) }
             Text(verbatim: report.destination).textSelection(.enabled)
-            if !household, let site {
+            if tracker == nil, let site {
                 VisibilityRow(visibility: site.visibility, trusted: choices.trusts(place?.key))
                 if let privacy = site.privacy { Link("Privacy Policy", destination: privacy) }
             }
             if !locked, let place, place.takesTrust { TrustToggle(choices: choices, place: place) }
             if !locked, let producer = report.producer { LabeledContent("Sent with", value: "\(producer.name) \(producer.version)") }
-            if household, !session.needsSignIn, !session.usesDevice { Label("Signed in", systemImage: "checkmark.circle") }
-            if household { Link("Security & Privacy", destination: Household.origin.appending(path: "security")) }
+            if let session, !session.needsSignIn, !session.usesDevice { Label("Signed in", systemImage: "checkmark.circle") }
+            if let tracker { Link("Security & Privacy", destination: tracker.origin.appending(path: "security")) }
         }
     }
 
@@ -1108,15 +1153,15 @@ struct Editor: View {
 
     /// Look for the login service, and say where it is before anything opens.
     private func offerSignIn(refusal: RefusedReport? = nil) async {
-        let address = household ? Household.origin.appending(path: "feedback") : site?.send?.url
+        let address = tracker?.origin.appending(path: "feedback") ?? site?.send?.url
         guard !busy, let address else { return }
         busy = true
         status = "Looking for the sign-in page"
         defer { busy = false }
-        let identity = household ? Household.identity : site?.identity
+        let identity = tracker?.identity ?? site?.identity
         do {
             let service = try await LoginService.find(for: address, identity: identity, refusal: refusal, using: .app)
-            offer = SignInOffer(service: service, place: household ? Household.name : site?.name ?? address.host() ?? "",
+            offer = SignInOffer(service: service, place: tracker?.title ?? site?.name ?? address.host() ?? "",
                                 why: identity?.why)
         } catch SignInError.unavailable {
             error = "This destination asks who is writing, and this app can’t sign in there."
@@ -1133,7 +1178,7 @@ struct Editor: View {
             let returned = try await browser.authenticate(using: request.page, callbackURLScheme: request.returnScheme)
             let signIn = try await request.finish(returned, using: .app)
             try signIns.add(signIn)
-            if household {
+            if let session {
                 try await session.verify(signIn)
                 if report.delivered { await refresh() }
                 return
@@ -1187,18 +1232,18 @@ struct Editor: View {
                     handed = outgoing
                     if place.handover == .github { filing = message } else { emailing = message }
                 } else { pendingSend = PendingSend(draft: draft, place: place, site: nil, signIn: nil, questions: questions) }
-            } else if household {
-                try await sendToHousehold(draft, confirmed: confirmed)
+            } else if let session {
+                try await send(draft, to: session, confirmed: confirmed)
             } else {
                 asks = try await !sendToSite(draft, confirmed: confirmed, route: route, shown: shown)
             }
         } catch Issue.account {
-            session.reset()
+            session?.reset()
             error = Issue.account.localizedDescription
-        } catch SignInError.ended where !household {
+        } catch SignInError.ended where tracker == nil {
             error = "Your sign-in here has ended. Sign in again to send this."
         } catch {
-            if household, Household.isLoginFailure(error) {
+            if let session, Tracker.isLoginFailure(error) {
                 session.reset()
                 self.error = (session.usesDevice ? Issue.unconfirmed : .signedOut).localizedDescription
                 if !locked { perform { try save(report) } }
@@ -1243,8 +1288,8 @@ struct Editor: View {
         report = update
     }
 
-    private func sendToHousehold(_ draft: Report, confirmed: PendingSend?) async throws {
-        status = "Contacting Fulbloom"
+    private func send(_ draft: Report, to session: TrackerSession, confirmed: PendingSend?) async throws {
+        status = "Contacting \(session.tracker.title)"
         try await session.connect()
         guard let account = session.account else { throw Issue.signedOut }
         let connection = account.access.connection(progress: progress)
@@ -1269,7 +1314,12 @@ struct Editor: View {
         var site: Site
         if let known = confirmed?.site { site = known }
         else {
-            site = try await Site.find(origin.absoluteString, using: .app)
+            site = try await Tracker.lookUp(origin, using: .app)
+            // It turned out to be a tracker, which takes the report from this device.
+            if let tracker = Trackers.find(origin) {
+                try await send(draft, to: sessions[tracker], confirmed: nil)
+                return true
+            }
             found = (origin.absoluteString, site)
         }
         if route == .usual, site.visibility != .private {

@@ -24,7 +24,7 @@ private func editorPreview(delivered: Bool) -> some View {
         report.delivered = true
     }
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-    return Editor(report: report, library: library, session: HouseholdSession())
+    return Editor(report: report, library: library, sessions: TrackerSessions())
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
 }
@@ -41,7 +41,7 @@ private func editorPreview(delivered: Bool) -> some View {
     report.setText("Then I went back, and every result was there again.", after: report.files[0].id)
     report.subject = FeedbackTitle(text: "Search filters reset on return")
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-    return Editor(report: report, library: library, session: HouseholdSession())
+    return Editor(report: report, library: library, sessions: TrackerSessions())
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
 }
@@ -49,7 +49,7 @@ private func editorPreview(delivered: Bool) -> some View {
     let report = Report(message: "When I go back, the search filters reset.",
                         destination: "ufb+github://github.com/example/board")
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-    return Editor(report: report, library: library, session: HouseholdSession())
+    return Editor(report: report, library: library, sessions: TrackerSessions())
 }
 #Preview("Security problem") {
     var report = Report(
@@ -59,7 +59,7 @@ private func editorPreview(delivered: Bool) -> some View {
         destination: "security@example.org")
     report.security = true
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-    return Editor(report: report, library: library, session: HouseholdSession())
+    return Editor(report: report, library: library, sessions: TrackerSessions())
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
 }
@@ -84,7 +84,7 @@ private func conversationPreview() -> some View {
            {"id": "3", "from": "team", "time": "2026-12-21T09:20:00Z", "text": "Which filters did you choose?"}]}
         """.utf8))
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-    return Editor(report: report, library: library, session: HouseholdSession(),
+    return Editor(report: report, library: library, sessions: TrackerSessions(),
                   conversation: try! Conversation(report, in: library, tracked: tracked))
         .environment(\.locale, Locale(identifier: "en_US"))
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
@@ -104,7 +104,7 @@ private func askingPreview(from: String? = nil, person: String? = nil, required:
                              resource: URL(string: "https://feedback.example/")!)
     let signIns = SignIns(vault: sampleVault(person.map { [("https://feedback.example/", $0)] } ?? []))
     let library = Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-    return Editor(report: report, library: library, session: HouseholdSession(), signIns: signIns,
+    return Editor(report: report, library: library, sessions: TrackerSessions(), signIns: signIns,
                   found: ("https://feedback.example", site))
         .environment(\.locale, Locale(identifier: "en_US"))
 }
@@ -145,7 +145,7 @@ private let publicSite: Site = {
 }()
 #Preview("Marks in a draft") {
     Editor(report: Samples.marks, library: Library(folder: URL.temporaryDirectory.appending(path: UUID().uuidString)),
-           session: HouseholdSession(), choices: Choices(), found: ("https://board.example", publicSite))
+           sessions: TrackerSessions(), choices: Choices(), found: ("https://board.example", publicSite))
         .environment(\.locale, Locale(identifier: "en_US"))
 }
 #Preview("Questions at Send") {

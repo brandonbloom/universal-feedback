@@ -88,7 +88,7 @@ struct FollowUp {
         case Issue.account: .otherAccount
         case Issue.signedOut, SignInError.ended: .signIn
         case let refusal as RefusedReport where [404, 410].contains(refusal.status): .gone
-        case let refusal as RefusedReport where Household.isLoginStatus(refusal.status): .signIn
+        case let refusal as RefusedReport where Tracker.isLoginStatus(refusal.status): .signIn
         default: .unavailable
         }
     }

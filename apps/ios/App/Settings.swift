@@ -8,13 +8,17 @@ struct SettingsSheet: View {
     let signIns: SignIns
     let signedOut: () -> Void
     @Environment(\.dismiss) private var dismiss
+    /// Email, signatures and a choice of places mean nothing in an app with one tracker.
+    private var fixed: Bool { Trackers.only != nil }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink { SignatureForm() } label: { Label("Signature", systemImage: "signature") }
-                    NavigationLink { DestinationList(choices: choices) } label: { Label("Destinations", systemImage: "tray.full") }
+                if !fixed {
+                    Section {
+                        NavigationLink { SignatureForm() } label: { Label("Signature", systemImage: "signature") }
+                        NavigationLink { DestinationList(choices: choices) } label: { Label("Destinations", systemImage: "tray.full") }
+                    }
                 }
                 Section("Rules") {
                     ForEach(RuleKind.allCases, id: \.self) { kind in
@@ -26,16 +30,20 @@ struct SettingsSheet: View {
                         }
                     }
                 }
-                Section("Other") {
-                    if !signIns.all.isEmpty {
-                        NavigationLink { AccountList(signIns: signIns, signedOut: signedOut) } label: {
-                            Label("Accounts", systemImage: "person.crop.circle")
+                if !fixed || !signIns.all.isEmpty {
+                    Section("Other") {
+                        if !signIns.all.isEmpty {
+                            NavigationLink { AccountList(signIns: signIns, signedOut: signedOut) } label: {
+                                Label("Accounts", systemImage: "person.crop.circle")
+                            }
+                        }
+                        if !fixed {
+                            NavigationLink {
+                                ProviderSettings(plugins: DestinationPlugin.builtIns.sorted { $0.name < $1.name }) {}
+                                    .navigationTitle("Providers").navigationBarTitleDisplayMode(.inline)
+                            } label: { Label("Providers", systemImage: "puzzlepiece.extension") }
                         }
                     }
-                    NavigationLink {
-                        ProviderSettings(plugins: DestinationPlugin.builtIns.sorted { $0.name < $1.name }) {}
-                            .navigationTitle("Providers").navigationBarTitleDisplayMode(.inline)
-                    } label: { Label("Providers", systemImage: "puzzlepiece.extension") }
                 }
             }
             .navigationTitle("Settings")

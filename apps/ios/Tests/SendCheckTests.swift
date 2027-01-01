@@ -1,6 +1,6 @@
 import UFB
 import XCTest
-@testable import Feedback
+@testable import UFBApp
 @testable @_spi(Apps) import UFBUI
 
 @MainActor final class SendCheckTests: XCTestCase {
@@ -12,6 +12,9 @@ import XCTest
         site.send = Site.Destination(url: URL(string: send)!)
         return SendPlace(name: "board.example", origin: origin ?? home, site: site)
     }
+
+    override func setUp() async throws { useSampleTracker() }
+    override func tearDown() async throws { forgetTrackers() }
 
     func testWhoCanReadItIsPartOfThePlace() throws {
         let keys = [place(.private), place(.public), place(nil), place(.public, send: "https://other.example/in")].map(\.key)
@@ -27,11 +30,11 @@ import XCTest
             XCTAssertEqual(known.icon, .website)
         }
         XCTAssertEqual(choices[keys[3]]?.place?.forwards, "other.example")
-        let household = place(nil, at: Household.origin)
-        XCTAssertEqual(household.key, Household.origin.absoluteString + "#private")
-        XCTAssertFalse(household.takesTrust)
-        choices.record(household.key, name: Household.name)
-        XCTAssertEqual(choices[household.key]?.icon, .household)
+        let tracker = place(nil, at: sampleTracker.origin)
+        XCTAssertEqual(tracker.key, sampleTracker.origin.absoluteString + "#private")
+        XCTAssertFalse(tracker.takesTrust)
+        choices.record(tracker.key, name: sampleTracker.title)
+        XCTAssertEqual(choices[tracker.key]?.icon, .household)
     }
 
     func testAsksOnceAboutWhoCanRead() throws {

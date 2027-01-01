@@ -1,8 +1,10 @@
 import ImageIO
 import SwiftUI
 
-@objc(ShareViewController) final class ShareViewController: UIViewController {
-    override func viewDidLoad() {
+/// The share sheet’s screen. It saves a draft in the app’s group, and the app sends it.
+/// Name a subclass as your share extension’s principal class.
+open class FeedbackShareController: UIViewController {
+    open override func viewDidLoad() {
         super.viewDidLoad()
         // Swiping down would drop the message without asking.
         isModalInPresentation = true

@@ -1,6 +1,6 @@
 import UniformTypeIdentifiers
 import XCTest
-@testable import Feedback
+@testable import UFBApp
 @testable @_spi(Apps) import UFBUI
 
 @MainActor final class SharedInboxTests: XCTestCase {
@@ -8,11 +8,15 @@ import XCTest
     private var inbox: SharedInbox { SharedInbox(folder: root.appending(path: "Shared")) }
 
     override func setUp() async throws {
+        useSampleTracker(usual: true)
         root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDown() async throws { try? FileManager.default.removeItem(at: root) }
+    override func tearDown() async throws {
+        forgetTrackers()
+        try? FileManager.default.removeItem(at: root)
+    }
 
     private func share(_ message: String, _ providers: [NSItemProvider] = []) async throws {
         var items = try SharedItems(staging: root.appending(path: UUID().uuidString))
@@ -40,12 +44,12 @@ import XCTest
 
         let library = Library(folder: root.appending(path: "Library"))
         let presentation = FeedbackPresentation(library: library)
-        presentation.receive(inbox, useHousehold: true)
+        presentation.receive(inbox)
         XCTAssertNil(presentation.error)
         let draft = try XCTUnwrap(presentation.selected)
         XCTAssertEqual(draft.document.opening, "The button is missing")
         XCTAssertEqual(draft.document.blocks.map(\.id), draft.files.map(\.id))
-        XCTAssertEqual(draft.destination, Household.origin.absoluteString)
+        XCTAssertEqual(draft.destination, sampleTracker.origin.absoluteString)
         XCTAssertEqual(draft.files.map(\.bytes), [bytes])
         XCTAssertEqual(draft.files.first?.info.name, "Screenshot.png")
         XCTAssertEqual(draft.files.first?.info.mediaType, "image/png")
@@ -61,10 +65,10 @@ import XCTest
         presentation.selected = open
         try await share("First")
         try await share("Second")
-        presentation.receive(inbox, useHousehold: false)
+        presentation.receive(inbox)
         XCTAssertEqual(presentation.selected?.id, open.id)
         XCTAssertEqual(library.entries.map(\.title), ["Second", "First"])
-        presentation.receive(inbox, useHousehold: false)
+        presentation.receive(inbox)
         XCTAssertEqual(library.entries.count, 2)
     }
 
@@ -76,7 +80,7 @@ import XCTest
         var edited = Report(message: "Edited")
         edited.id = id
         try library.save(edited)
-        try library.receive(inbox, useHousehold: false)
+        try library.receive(inbox)
         XCTAssertEqual(try library.load(id).message, "Edited")
         XCTAssertTrue(try inbox.pending().isEmpty)
     }
@@ -86,7 +90,7 @@ import XCTest
         try FileManager.default.createDirectory(at: inbox.folder.appending(path: UUID().uuidString),
                                                 withIntermediateDirectories: true)
         let library = Library(folder: root.appending(path: "Library"))
-        XCTAssertThrowsError(try library.receive(inbox, useHousehold: false))
+        XCTAssertThrowsError(try library.receive(inbox))
         XCTAssertEqual(library.entries.map(\.title), ["Good"])
         XCTAssertEqual(try inbox.pending().count, 1)
     }

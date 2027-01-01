@@ -1,6 +1,6 @@
 import UFB
 import XCTest
-@testable import Feedback
+@testable import UFBApp
 @testable @_spi(Apps) import UFBUI
 
 final class EmailTests: XCTestCase {

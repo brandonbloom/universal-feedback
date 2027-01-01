@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UFB
 import XCTest
-@testable import Feedback
+@testable import UFBApp
 @testable @_spi(Apps) import UFBUI
 
 /// Drives the real text views the way typing, pasting and deleting do.
@@ -165,7 +165,7 @@ final class MessageEditorTests: XCTestCase {
         for (report, open) in [(Report(), nil), (sent, conversation)] {
             let window = UIWindow(windowScene: scene)
             window.rootViewController = UIHostingController(rootView: Editor(
-                report: report, library: library, session: HouseholdSession(device: nil),
+                report: report, library: library, sessions: TrackerSessions(),
                 signIns: SignIns(vault: sampleVault([])), conversation: open))
             window.makeKeyAndVisible()
             defer { window.isHidden = true }

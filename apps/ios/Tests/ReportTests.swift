@@ -1,6 +1,6 @@
 import XCTest
 import UFB
-@testable import Feedback
+@testable import UFBApp
 @testable @_spi(Apps) import UFBUI
 
 func answer(_ request: URLRequest, _ body: [String: Any], status: Int = 200) throws -> (Data, HTTPURLResponse) {
@@ -172,7 +172,7 @@ final class ReportTests: XCTestCase {
 
 final class DraftSnapshotTests: XCTestCase {
     func testCleanNewDraftAndRevertedChanges() throws {
-        var report = Report(destination: Household.origin.absoluteString)
+        var report = Report(destination: sampleTracker.origin.absoluteString)
         let saved = DraftSnapshot(report)
         XCTAssertFalse(saved.risksLosingEdits(in: report))
         report.message = "changed"
@@ -184,7 +184,7 @@ final class DraftSnapshotTests: XCTestCase {
         XCTAssertFalse(saved.risksLosingEdits(in: report))
         report.destination = ""
         XCTAssertTrue(saved.risksLosingEdits(in: report))
-        report.destination = Household.origin.absoluteString
+        report.destination = sampleTracker.origin.absoluteString
         try report.attach(Data([1]), name: "sample", type: "application/octet-stream")
         XCTAssertTrue(saved.risksLosingEdits(in: report))
         report.files.removeAll()
@@ -213,17 +213,21 @@ final class DraftSnapshotTests: XCTestCase {
 }
 
 final class DestinationTests: XCTestCase {
+    override func setUp() { useSampleTracker(usual: true) }
+    override func tearDown() { forgetTrackers() }
+
     func testPresetOnlyAppliesToNewDrafts() throws {
         let draft = Report(message: "note", destination: "https://example.invalid:8443")
         let bytes = try JSONEncoder().encode(draft)
-        XCTAssertEqual(Report.newDraft(useHousehold: true).destination, Household.origin.absoluteString)
-        XCTAssertEqual(Report.newDraft(useHousehold: false).destination, "")
+        XCTAssertEqual(Report.newDraft().destination, sampleTracker.origin.absoluteString)
+        Trackers.usual = nil
+        XCTAssertEqual(Report.newDraft().destination, "")
         let restored = try JSONDecoder().decode(Report.self, from: bytes)
         XCTAssertEqual(try restored.origin().absoluteString, draft.destination)
     }
 
     func testDestinationIconTracksTheCurrentAddress() {
-        var draft = Report.newDraft(useHousehold: true)
+        var draft = Report.newDraft()
         XCTAssertEqual(draft.destinationIcon, .household)
         draft.destinationText = "sam@example.org"
         XCTAssertEqual(draft.destinationIcon, .email)
@@ -255,14 +259,14 @@ final class DestinationTests: XCTestCase {
         XCTAssertNil(draft.destinationError(editing: false))
     }
 
-    func testTypingTheHouseholdName() {
-        var draft = Report.newDraft(useHousehold: true)
-        XCTAssertEqual(draft.destinationText, "Fulbloom household")
-        draft.destinationText = "Fulbloom househol"
-        XCTAssertEqual(draft.destination, "Fulbloom househol")
-        XCTAssertThrowsError(try draft.origin())
-        draft.destinationText = "fulbloom household "
-        XCTAssertEqual(draft.destination, Household.origin.absoluteString)
+    func testTypingATrackersAddress() {
+        var draft = Report.newDraft()
+        XCTAssertEqual(draft.destinationText, "tracker.example.net")
+        draft.destinationText = "tracker.example.ne"
+        XCTAssertEqual(draft.destination, "tracker.example.ne")
+        XCTAssertNil(draft.tracker)
+        draft.destinationText = "tracker.example.net "
+        XCTAssertEqual(draft.tracker, sampleTracker)
         draft.destinationText = "sam@example.org"
         XCTAssertEqual(draft.email, "sam@example.org")
     }
@@ -291,7 +295,7 @@ final class DestinationTests: XCTestCase {
         let library = Library(folder: folder)
         try library.reload()
         for (address, sent) in [("alex@example.org", true), ("sam@example.org", true), ("Alex@example.org", true),
-                                ("unsent@example.org", false), (Household.origin.absoluteString, true)] {
+                                ("unsent@example.org", false), (sampleTracker.origin.absoluteString, true)] {
             var report = Report(message: "Sample", destination: address)
             report.delivered = sent
             try library.save(report)
@@ -301,7 +305,7 @@ final class DestinationTests: XCTestCase {
         let choices = Choices(defaults)
         choices.learn(from: library)
         XCTAssertEqual(Set(choices.destinations.map(\.id)),
-                       ["mailto:alex@example.org", "mailto:sam@example.org", Household.origin.absoluteString + "#private"])
+                       ["mailto:alex@example.org", "mailto:sam@example.org", sampleTracker.origin.absoluteString + "#private"])
         XCTAssertEqual(choices["mailto:alex@example.org"]?.count, 2)
         // Forgetting one is final, even though its report is still here.
         choices.forget("mailto:sam@example.org")
@@ -334,7 +338,7 @@ final class AutosaveTests: XCTestCase {
 
     @MainActor func testKeepsTheLatestWordsAndFiles() throws {
         let library = try emptyLibrary()
-        var draft = Report(message: "original", destination: Household.origin.absoluteString)
+        var draft = Report(message: "original", destination: sampleTracker.origin.absoluteString)
         try library.keep(draft)
         draft.message = "updated"
         try draft.attach(Data([1]), name: "photo.png", type: "image/png")
@@ -348,7 +352,7 @@ final class AutosaveTests: XCTestCase {
 
     @MainActor func testDropsAnEmptyDraft() throws {
         let library = try emptyLibrary()
-        var draft = Report(destination: Household.origin.absoluteString)
+        var draft = Report(destination: sampleTracker.origin.absoluteString)
         try library.keep(draft)
         XCTAssertTrue(library.entries.isEmpty)
         draft.message = "hello"
@@ -372,7 +376,7 @@ final class AutosaveTests: XCTestCase {
 
     @MainActor func testNeverTouchesALockedReport() throws {
         let library = try emptyLibrary()
-        var draft = Report(message: "hello", destination: Household.origin.absoluteString)
+        var draft = Report(message: "hello", destination: sampleTracker.origin.absoluteString)
         draft.frozen = try draft.sentCopy()
         try library.keep(draft)
         XCTAssertTrue(library.entries.isEmpty)
@@ -380,22 +384,26 @@ final class AutosaveTests: XCTestCase {
 }
 
 final class ShortcutTests: XCTestCase {
+    override func setUp() { useSampleTracker(usual: true) }
+    override func tearDown() { forgetTrackers() }
+
     @MainActor
     func testComposeKeepsDraftAndDoesNotReplaceOpenEditor() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = Library(folder: folder)
         let presentation = FeedbackPresentation(library: library)
-        try presentation.compose("Dictated text", useHousehold: true)
+        try presentation.compose("Dictated text")
         let draft = try XCTUnwrap(presentation.selected)
         XCTAssertEqual(try library.load(draft.id).message, "Dictated text")
-        XCTAssertEqual(draft.destination, Household.origin.absoluteString)
+        XCTAssertEqual(draft.destination, sampleTracker.origin.absoluteString)
         XCTAssertNil(draft.frozen)
         XCTAssertNil(draft.receipt)
-        XCTAssertThrowsError(try presentation.compose("Another", useHousehold: false))
+        XCTAssertThrowsError(try presentation.compose("Another"))
         XCTAssertEqual(presentation.selected?.id, draft.id)
         presentation.selected = nil
-        try presentation.compose("", useHousehold: false)
+        Trackers.usual = nil
+        try presentation.compose("")
         XCTAssertEqual(presentation.selected?.destination, "")
         XCTAssertEqual(library.entries.count, 1)
     }
