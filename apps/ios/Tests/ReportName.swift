@@ -1,4 +1,4 @@
-@testable import Foundation
+import Foundation
 @testable import UFBApp
 
 // The Swift SDK has a Report too. The tests mean the app's own draft.

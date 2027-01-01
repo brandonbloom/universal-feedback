@@ -166,7 +166,7 @@ On a trusted Mac, set `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC
 
 ## iOS
 
-The app targets iOS 17 or later. Use synthetic data with a trusted test receiver and a separate test database.
+The app targets iOS 17 or later. All of it is in the package at the repository root, so that [other apps can configure it](swift.html#app): `App` is `UFBApp` and `Share` is `UFBShare`. `Main` and `ShareExtension` only start them for UFB’s own app. Use synthetic data with a trusted test receiver and a separate test database.
 
 ### Xcode Cloud
 
@@ -174,7 +174,7 @@ Use `apps/ios/Feedback.xcodeproj` and the shared `Feedback` scheme. Generate the
 
 For TestFlight, the workflow on main needs:
 
-- A start condition for changes to `apps/ios`, `apps/safari`, `apps/macos/Sources/Feedback`, `extension`, `swift` or `web`, with auto-cancel on.
+- A start condition for changes to `Package.swift`, `apps/ios`, `apps/safari`, `apps/macos/Sources/Feedback`, `extension`, `swift` or `web`, with auto-cancel on.
 - A **Test** action for iOS that must pass. It runs the `FeedbackTests` target in the `Feedback` scheme. Pull requests only parse the Swift, so this and the archive are what stop a broken build.
 - An **Archive** action for iOS with **TestFlight (Internal Testing Only)**.
 - A **TestFlight Internal Testing** post-action for the tester group.

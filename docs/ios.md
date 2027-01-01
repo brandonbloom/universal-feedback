@@ -82,13 +82,15 @@ To delete a draft, tap the ellipsis beside **Send** and choose **Delete Draft**,
 
 **Save a Copy…** exports the [report](sink.html) to Files as an unencrypted `.ufb` file, which any unzip tool opens. Saving works offline.
 
-For the private household test, tap **To**, choose **Fulbloom household**, then **Send**. You don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of UFB from TestFlight, and a key in this device identifies it from then on. The app remembers the household destination for new drafts only. Opening a saved draft keeps its own destination. Choosing another destination clears that preference.
-
-If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft locally and opens the household’s login in the browser. To sign out, tap the gear in the feedback list and choose **Accounts**. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
-
-The household tracker stores your feedback and a stable identifier for your account or device in the cloud. **Sent** confirms cloud delivery. Completed reports, attachments and replies have no automatic expiry. Authorized agents can read your reports, download files on demand, ask questions and update status. Open **Security & privacy** in the tracker for details and removal requests.
-
 To send to a website, tap **To** and enter its address, such as `example.org`. This works for sites that [publish where their feedback goes](sink.html#3-finding-a-destination). The app reads that description when you choose the site, and again when you tap **Send**. Reading it says nothing about your draft. If the site takes feedback by email, the app tells you the address.
+
+<h2 id="private-trackers">Send to a private tracker</h2>
+
+Tap **To** and enter the tracker’s address, such as `feedback.example.org`. If it knows UFB, you don’t need to sign in: Apple confirms to the tracker that this is a genuine copy of the app, and a key in this device identifies it there from then on. Each tracker gets its own key, so two of them can’t tell that it’s the same device. New drafts go to the same tracker until you choose another destination.
+
+If the tracker can’t confirm the device, **Sign In** replaces **Send**. It saves the draft and opens the tracker’s login in the browser. To sign out, tap the gear in the feedback list and choose **Accounts**. Sign in with the original account to retry a partially sent report. Reinstalling the app makes it a new device.
+
+A tracker stores your feedback and an identifier for your account or device. How long it keeps them, and who can read them, is up to the people who run it.
 
 <h2 id="github">Open a GitHub issue</h2>
 
@@ -138,11 +140,11 @@ Write below the last message to answer, or to add something you left out. Photos
 
 <img class="screen" src="screens/ios-conversation.png" alt="Sent report with replies below it, a question in orange and an empty reply">
 
-This works for the household tracker and for any site that [gives your report an address](tracker.html#3-following-a-report). For other sites and for email, the app shows only what you sent. If you signed in to send, stay signed in with the same account to read the replies.
+This works for private trackers and for any site that [gives your report an address](tracker.html#3-following-a-report). For other sites and for email, the app shows only what you sent. If you signed in to send, stay signed in with the same account to read the replies.
 
-The list checks household reports for questions when you return to the app, and puts them under **Needs Your Reply**.
+The list checks reports at private trackers for questions when you return to the app, and puts them under **Needs Your Reply**.
 
-To see household reports in the browser too, the tracker needs to know that this device is yours. Tap the ellipsis in a sent household report and choose **Link to My Account**. Sign in to Fulbloom in the browser and tap **Link this phone**. You do this once. What the device already sent moves to your account, and the menu then has **Open in Browser**.
+To see a private tracker’s reports in the browser too, it needs to know that this device is yours. Tap the ellipsis in a report you sent there and choose **Link to My Account**. Sign in to the tracker in the browser and tap **Link this phone**. You do this once. What the device already sent moves to your account, and the menu then has **Open in Browser**.
 
 ## Inspect a sent report
 

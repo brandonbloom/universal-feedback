@@ -49,7 +49,9 @@ def affected(path):
         return {"go"}
     if path.startswith("examples/python/"):
         return {"python"}
-    if path == "Package.swift" or path.startswith("swift/Examples/"):
+    if path == "Package.swift":
+        return {"swift", "ios"}
+    if path.startswith("swift/Examples/"):
         return {"swift"}
     if path.startswith("swift/"):
         return {"swift"} if path.startswith("swift/Tests/") else {"swift", *APPLE}
@@ -67,6 +69,7 @@ def affected(path):
         "apps/macos/Sources/Feedback/DestinationSuggestions.swift",
         "apps/macos/Sources/Feedback/EmailMessage.swift",
         "apps/macos/Sources/Feedback/FeedbackBrand.swift",
+        "apps/macos/Sources/Feedback/Handover.swift",
         "apps/macos/Sources/Feedback/ReportReference.swift",
         "apps/macos/Sources/Feedback/RuleSettings.swift",
         "apps/macos/Sources/Feedback/SecurityRoute.swift",

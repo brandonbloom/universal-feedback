@@ -85,6 +85,7 @@ If none applies, try the options on four reports: a screenshot from a phone, one
 | What is the standard proof from a device? | The IETF draft for client attestation: the app's maker vouches, so receivers never deal with Apple or Google. | Brandon's "as standard as possible", 4 | It stalls |
 | Why keep a separate Apple proof? | It needs no service from the app's maker, which suits an app that reports to its own maker. | 2 | The standard one is as easy to run |
 | Does one device key work for several receivers? | No. That would let them compare notes. | 1 | |
+| How does an app find a tracker behind a login? | It looks for a part for devices at `/device/`, on the same origin. Claude's proposal. | 1, 2 | A tracker can't use that path |
 | What must a tracker have? | A reference and a web page. The API is optional. | 2 | |
 | What does private promise? | That the receiver chose the people who can read it. Anywhere a stranger can join is public. | 1 | Sites need to say "members can read this" |
 | What is the field called? | `visibility`, the same word as the idea. It was `audience` before. | Brandon's word, no outside users yet | |

@@ -1,7 +1,7 @@
 import Foundation
 import os
 import SwiftUI
-import UFB
+@_spi(Apps) import UFB
 @_spi(Apps) import UFBUI
 
 /// A private tracker that knows this device, so nobody has to sign in.
